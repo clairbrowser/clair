@@ -8,31 +8,44 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failures=0
 
-# What the lookup said of each macOS job, for the calls that follow.
-scripts_passed=false native_passed=false
+areas="linux_scripts native mac_scripts runtime_build probe_build"
+macos_jobs="native scripts runtime-compile probe-compile"
 
-# gate <event> <docs-only> [<job>=<result>...]: every job passes unless given.
+# gate <event> <changed areas> [<job>=<result>...]: runs the gate with every
+# area in the list as true and the others as false. A job passes unless its
+# result is given, but for those the event and the areas leave out, which are
+# skipped. "none" is no area, and "unknown" gives every area as empty, as when
+# the Changes job didn't finish.
 gate() {
-  local event="$1" docs="$2"
+  local event="$1" changed="$2" area job rule result args=()
   shift 2
-  "$script" --event "$event" --docs-only "$docs" \
-    --scripts-passed "$scripts_passed" --native-passed "$native_passed" changes=success lint=success \
-    scripts=success linux-scripts=success native=success engine-check=success \
-    "$@" >"$work/out" 2>&1
-}
-
-# A job given twice is refused, so the overrides go through this instead.
-override() {
-  local event="$1" docs="$2" job args=()
-  shift 2
-  local -a defaults=(changes=success lint=success scripts=success linux-scripts=success
-    native=success engine-check=success)
-  for job in "${defaults[@]}"; do
-    [[ " $* " == *" ${job%%=*}="* ]] || args+=("$job")
+  for area in $areas; do
+    if [[ "$changed" == unknown ]]; then
+      args+=(--area "$area=")
+    elif [[ " $changed " == *" $area "* ]]; then
+      args+=(--area "$area=true")
+    else
+      args+=(--area "$area=false")
+    fi
   done
-  "$script" --event "$event" --docs-only "$docs" \
-    --scripts-passed "$scripts_passed" --native-passed "$native_passed" \
-    ${args[@]+"${args[@]}"} "$@" >"$work/out" 2>&1
+  for job in changes lint linux-scripts engine-check $macos_jobs; do
+    [[ " $* " != *" $job="* ]] || continue
+    case "$job" in
+      linux-scripts) rule=linux_scripts ;;
+      native) rule=native ;;
+      scripts) rule=mac_scripts ;;
+      runtime-compile) rule=runtime_build ;;
+      probe-compile) rule=probe_build ;;
+      *) rule=always ;;
+    esac
+    result=success
+    if [[ "$rule" != always ]]; then
+      [[ " $changed " == *" $rule "* ]] || result=skipped
+      [[ "$event" != pull_request || "$job" == linux-scripts ]] || result=skipped
+    fi
+    args+=("$job=$result")
+  done
+  "$script" --event "$event" "${args[@]}" "$@" >"$work/out" 2>&1
 }
 
 check() {
@@ -46,147 +59,125 @@ check() {
   fi
 }
 
-# Everything passed.
-gate pull_request false
-check "a pull request whose jobs passed passes" 0 $?
+# A pull request runs no macOS job, whatever changed.
+gate pull_request none
+check "a pull request that changes no area passes with only the jobs that always run" 0 $?
 grep -q "The merge gate passed" "$work/out"
 check "it says so" 0 $?
-gate merge_group false
-check "a merge group whose jobs passed passes" 0 $?
-
-# Documentation-only changes skip the macOS jobs.
-override pull_request true scripts=skipped native=skipped
-check "a docs-only pull request may skip the macOS jobs" 0 $?
-override merge_group true scripts=skipped native=skipped
-check "a docs-only merge group may skip the macOS jobs" 0 $?
-gate pull_request true
-check "a docs-only pull request whose macOS jobs ran passes" 0 $?
-override pull_request true scripts=failure native=skipped
-check "a docs-only pull request whose script tests failed fails" 1 $?
-
-# A skip that isn't for documentation fails.
-override pull_request false scripts=skipped
-check "skipped script tests fail a code change" 1 $?
-grep -q "FAIL     scripts: skipped, expected success" "$work/out"
+gate pull_request "$areas"
+check "a pull request that changes every area passes with its macOS jobs skipped" 0 $?
+grep -q "ok       native: skipped (it doesn't run for a pull_request)" "$work/out"
+check "it says why a macOS job was skipped" 0 $?
+for job in $macos_jobs; do
+  gate pull_request "$areas" "$job=success"
+  check "a pull request whose $job job ran fails, though the job passed" 1 $?
+  gate pull_request "$areas" "$job=failure"
+  check "a pull request whose $job job ran and failed fails" 1 $?
+done
+grep -q "FAIL     probe-compile: failure, expected skipped (it doesn't run for a pull_request)" "$work/out"
 check "it names the job, its result and the expected one" 0 $?
-override pull_request false native=skipped
-check "a skipped native build fails a code change" 1 $?
-override pull_request "" scripts=skipped native=skipped
-check "skipped macOS jobs fail when the changes job said nothing" 1 $?
-override pull_request true changes=failure scripts=skipped native=skipped
-check "skipped macOS jobs fail when the changes job failed, whatever it said" 1 $?
-override pull_request true changes=cancelled
-check "a cancelled changes job fails" 1 $?
-override pull_request false lint=skipped
-check "skipped lint fails" 1 $?
-override pull_request true lint=skipped scripts=skipped native=skipped
-check "skipped lint fails a docs-only change" 1 $?
 
-# A merge group may skip a macOS job that a run already passed on its tree.
-scripts_passed=true native_passed=true
-override merge_group false scripts=skipped native=skipped
-check "a merge group may skip both macOS jobs when each already passed on its tree" 0 $?
-gate merge_group false
-check "a merge group whose macOS jobs ran anyway passes" 0 $?
-override merge_group false scripts=failure native=skipped
-check "a merge group whose script tests ran and failed fails" 1 $?
-override merge_group false scripts=cancelled native=skipped
-check "a merge group whose script tests were cancelled fails" 1 $?
-override merge_group false changes=failure scripts=skipped native=skipped
-check "skipped macOS jobs fail when the changes job failed, whatever the lookup said" 1 $?
-override pull_request false scripts=skipped native=skipped
-check "a pull request may not skip the macOS jobs for a passed run" 1 $?
-scripts_passed=true native_passed=false
-override merge_group false scripts=skipped
-check "a merge group may skip the script tests alone" 0 $?
-override merge_group false native=skipped
-check "a merge group may not skip the native build when only the script tests passed before" 1 $?
-grep -q "FAIL     native: skipped, expected success" "$work/out"
-check "it names the native build" 0 $?
-scripts_passed=false native_passed=true
-override merge_group false native=skipped
-check "a merge group may skip the native build alone" 0 $?
-override merge_group false scripts=skipped
-check "a merge group may not skip the script tests when only the native build passed before" 1 $?
-for said in false ""; do
-  scripts_passed="$said" native_passed="$said"
-  override merge_group false scripts=skipped native=skipped
-  check "skipped macOS jobs fail a merge group when the lookup said '$said'" 1 $?
-done
-scripts_passed=false native_passed=false
+# A merge group runs each macOS job whose area changed, and no other.
+gate merge_group none
+check "a merge group that changes no area passes with its macOS jobs skipped" 0 $?
+gate merge_group "$areas"
+check "a merge group that changes every area passes when every job passed" 0 $?
+while read -r job area; do
+  gate merge_group "$area"
+  check "a merge group that changes only $area passes when $job ran alone" 0 $?
+  gate merge_group "$area" "$job=skipped"
+  check "a merge group that changes $area fails when $job was skipped" 1 $?
+  gate merge_group "$area" "$job=failure"
+  check "a merge group that changes $area fails when $job failed" 1 $?
+  gate merge_group "$area" "$job=cancelled"
+  check "a merge group that changes $area fails when $job was cancelled" 1 $?
+  gate merge_group none "$job=success"
+  check "a merge group that doesn't change $area fails when $job ran" 1 $?
+done <<'EOF'
+native native
+scripts mac_scripts
+runtime-compile runtime_build
+probe-compile probe_build
+EOF
+gate merge_group native scripts=success
+grep -q "FAIL     scripts: success, expected skipped (mac_scripts didn't change)" "$work/out"
+check "it says which area a job that ran belongs to" 0 $?
+gate merge_group "native mac_scripts" native=success scripts=failure
+check "a merge group fails when one of two macOS jobs failed" 1 $?
 
-# The Linux script tests run on every event, documentation-only or not.
+# The Linux script tests run by area on both events.
 for event in pull_request merge_group; do
-  override "$event" false linux-scripts=skipped
-  check "skipped Linux script tests fail a $event" 1 $?
-  override "$event" true linux-scripts=skipped scripts=skipped native=skipped
-  check "skipped Linux script tests fail a docs-only $event" 1 $?
-done
-grep -q "FAIL     linux-scripts: skipped, expected success" "$work/out"
-check "it names the Linux script tests" 0 $?
-override merge_group true scripts=skipped native=skipped
-check "a docs-only merge group whose Linux script tests passed passes" 0 $?
-
-# Each job's failure fails the gate.
-for job in changes lint scripts linux-scripts native engine-check; do
-  override pull_request false "$job=failure"
-  check "a failed $job fails the gate" 1 $?
-  override pull_request false "$job=cancelled"
-  check "a cancelled $job fails the gate" 1 $?
+  gate "$event" linux_scripts
+  check "a $event that changes scripts passes when the Linux script tests passed" 0 $?
+  gate "$event" linux_scripts linux-scripts=skipped
+  check "a $event that changes scripts fails when the Linux script tests were skipped" 1 $?
+  gate "$event" none linux-scripts=success
+  check "a $event that changes no script fails when the Linux script tests ran" 1 $?
 done
 
-# The engine check.
-override pull_request false engine-check=skipped
-check "a skipped engine check fails a pull request" 1 $?
-override merge_group false engine-check=skipped
-check "a skipped engine check fails a merge group" 1 $?
+# The Changes job said nothing: no job may pass by being skipped.
+gate merge_group unknown changes=failure native=skipped scripts=skipped \
+  runtime-compile=skipped probe-compile=skipped linux-scripts=skipped
+check "a merge group whose Changes job failed fails" 1 $?
+for job in linux-scripts $macos_jobs; do
+  grep -q "FAIL     $job: skipped, expected success (the Changes job didn't say" "$work/out"
+  check "it fails the skipped $job job when no area is known" 0 $?
+done
+gate merge_group unknown native=skipped scripts=skipped \
+  runtime-compile=skipped probe-compile=skipped linux-scripts=skipped
+check "skipped jobs fail when the areas are empty, even if the Changes job passed" 1 $?
+gate pull_request unknown changes=cancelled linux-scripts=skipped
+check "a pull request whose Changes job was cancelled fails" 1 $?
+gate merge_group "$areas" changes=failure
+check "a failed Changes job fails the gate, whatever it said" 1 $?
+
+# The jobs that always run.
+for event in pull_request merge_group; do
+  for job in changes lint engine-check; do
+    for result in failure cancelled skipped; do
+      gate "$event" none "$job=$result"
+      check "a $event whose $job job was $result fails" 1 $?
+    done
+  done
+done
 
 # Bad input is refused.
-"$script" --event pull_request --docs-only false --scripts-passed false --native-passed false \
-  changes=success >"$work/out" 2>&1
+"$script" --event pull_request --area linux_scripts=false --area native=false --area mac_scripts=false \
+  --area runtime_build=false --area probe_build=false changes=success >"$work/out" 2>&1
 check "a missing job is refused" 2 $?
-"$script" --event pull_request --docs-only false --scripts-passed false --native-passed false \
-  changes=success lint=success scripts=success \
-  native=success engine-check=success >"$work/out" 2>&1
-check "a missing Linux script tests result is refused" 2 $?
-grep -q "no result given for 'linux-scripts'" "$work/out"
+grep -q "no result given for 'lint'" "$work/out"
 check "it names the missing job" 0 $?
-gate pull_request false changes=success
-check "a job given twice is refused" 2 $?
-gate pull_request false other=success
-check "an unknown job is refused" 2 $?
-override pull_request false lint=passed
-check "an unknown result is refused" 2 $?
-gate workflow_dispatch false
-check "an unknown event is refused" 2 $?
-gate push false
-check "a push is refused, as ci.yml doesn't run for one" 2 $?
-gate pull_request yes
-check "an unknown docs-only value is refused" 2 $?
-"$script" --docs-only false --scripts-passed false --native-passed false \
-  changes=success lint=success scripts=success linux-scripts=success \
-  native=success engine-check=success >"$work/out" 2>&1
+"$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=false \
+  --area runtime_build=false changes=success lint=success linux-scripts=skipped engine-check=success \
+  native=skipped scripts=skipped runtime-compile=skipped probe-compile=skipped >"$work/out" 2>&1
+check "a missing area is refused" 2 $?
+grep -q "no --area given for 'probe_build'" "$work/out"
+check "it names the missing area" 0 $?
+"$script" --area linux_scripts=false --area native=false --area mac_scripts=false \
+  --area runtime_build=false --area probe_build=false changes=success lint=success linux-scripts=skipped \
+  engine-check=success native=skipped scripts=skipped runtime-compile=skipped probe-compile=skipped >"$work/out" 2>&1
 check "a missing event is refused" 2 $?
-"$script" --event pull_request --scripts-passed false --native-passed false \
-  changes=success lint=success scripts=success \
-  linux-scripts=success native=success engine-check=success >"$work/out" 2>&1
-check "a missing docs-only value is refused" 2 $?
-"$script" --event merge_group --docs-only false --scripts-passed true \
-  changes=success lint=success scripts=skipped \
-  linux-scripts=success native=success engine-check=success >"$work/out" 2>&1
-check "a missing native-passed value is refused" 2 $?
-"$script" --event merge_group --docs-only false --native-passed true \
-  changes=success lint=success scripts=success \
-  linux-scripts=success native=skipped engine-check=success >"$work/out" 2>&1
-check "a missing scripts-passed value is refused" 2 $?
-scripts_passed=yes
-gate merge_group false
-check "an unknown scripts-passed value is refused" 2 $?
-scripts_passed=false native_passed=1
-gate merge_group false
-check "an unknown native-passed value is refused" 2 $?
-native_passed=false
-gate pull_request false --verbose
+gate pull_request none changes=success changes=success
+check "a job given twice is refused" 2 $?
+gate pull_request none other=success
+check "an unknown job is refused" 2 $?
+gate pull_request none lint=passed
+check "an unknown result is refused" 2 $?
+gate workflow_dispatch none
+check "an unknown event is refused" 2 $?
+gate push none
+check "a push is refused, as ci.yml doesn't run for one" 2 $?
+gate pull_request none --area native=false
+check "an area given twice is refused" 2 $?
+gate pull_request none --area patch=true
+check "an area no job runs by is refused" 2 $?
+gate pull_request none --area docs=true
+check "an unknown area is refused" 2 $?
+"$script" --event pull_request --area native=yes >"$work/out" 2>&1
+check "an unknown area value is refused" 2 $?
+"$script" --event pull_request --area native >"$work/out" 2>&1
+check "an area without a value is refused" 2 $?
+gate pull_request none --verbose
 check "an unknown option is refused" 2 $?
 
 echo

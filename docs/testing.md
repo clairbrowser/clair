@@ -4,7 +4,7 @@ Which tests Clair keeps, where each belongs, and how they're looked after. `CLAU
 
 ## What the tests cost
 
-Every pull request waits for the unit tests, in the merge gate. The runtime suite runs every night on `main` and before a release, so its time is paid once a day, but a test that fails there fails for everyone who merged that day. Counts and times are from 21 December 2026; measure again before relying on them.
+Every merge that changes the native layer waits for the unit tests, in its merge group; a pull request's own pushes run none of them, so run the suites you changed locally before queueing. The runtime suite runs every night on `main` and before a release, so its time is paid once a day, but a test that fails there fails for everyone who merged that day. Counts and times are from 21 December 2026; measure again before relying on them.
 
 | Layer | Where | Tests | Time on a hosted Mac | What one more costs |
 | --- | --- | --- | --- | --- |

@@ -6,18 +6,19 @@ The runtime suite runs in `main`'s merge queue, so every code change waits for i
 
 What the suite protects is what users get, and a release already refuses a commit the suite hasn't passed on. So the suite can leave the queue without a release getting any less safe. The author agreed to this change of specified behavior.
 
+The pipeline also decided what to skip by looking for earlier runs on the same file tree (`find-quality-pass.sh`). Nobody could tell from a commit whether the suite would run, so that goes too: whether it runs follows from the event alone.
+
 ## What Changes
 
 - **BREAKING (specified behavior):** a merge group runs the merge gate only. `ci.yml` no longer calls `quality.yml`, and `merge-gate.sh` no longer takes a quality result. `main` can now hold a commit that fails the runtime suite.
 - `quality.yml` runs on a schedule, `0 7 * * *` UTC, on `main`'s latest commit, and still by hand on any branch and when `release.yml` calls it. It no longer runs for a push to `main`.
-- The nightly run keeps the lookup that skips the suite when a passed run covers the commit (`find-quality-pass.sh`), so a night with no merges, or with documentation-only merges, uses no Mac.
-- Only a successful run of `quality.yml` counts as a passed quality run. A merge group's successful `ci.yml` run stops counting, in the nightly lookup and in the release's.
+- **BREAKING (specified behavior):** no run of the quality checks is reused. `find-quality-pass.sh` and its test are deleted, with `quality.yml`'s `lookup` job and `release.yml`'s lookup step. The nightly run always runs the suite, and so does a release, on the commit it ships.
 - A nightly run whose first attempt fails has its failed jobs re-run once, by a new Linux-only workflow, `retry-quality.yml`. The `quality-failure` issue hears of a failure only from the second attempt, and now links the commits merged since the last run that passed on `main`.
-- The release is gated as before: no release without a passed `quality.yml` run that covers its commit (same file tree, or a documentation-only step from one), and it runs the suite itself when there is none.
+- The release is gated as before, by its own run: it calls `quality.yml` on its commit and packages only if that passes.
 
 Out of scope:
 - What the suite tests, its three groups, packaging and `verify-app.sh`.
-- The merge gate's own jobs and its reuse of passed macOS jobs.
+- The merge gate's own jobs, and when each runs (`gate-by-event-and-changed-area`).
 - Running the suite for some pull requests by label or by path.
 - `main`'s ruleset and the merge queue's settings.
 
@@ -29,13 +30,13 @@ None.
 
 ### Modified Capabilities
 
-- `build-pipeline`: "Quality checks before merge" is replaced by "Quality checks run nightly" and a new requirement, "A failed nightly run retries once, then reports". "Quality checks reuse a passed run" is replaced by "Nightly run reuses a passed quality run", which says that only the quality checks' own runs count. "Merge gate verdict" is replaced by "Verdict of the merge gate", without its scenario about quality checks. "Releases need passing quality checks" gains the morning-after scenarios. "Fast merge gate", "Merge gate reuses a passed macOS job" and "Quality runs started by hand on a branch" lose what they said about quality checks in the merge queue and on pushes.
+- `build-pipeline`: "Quality checks before merge" is replaced by "Quality checks run nightly" and a new requirement, "A failed nightly run retries once, then reports". "Quality checks reuse a passed run" is removed. "Merge gate verdict" is replaced by "Verdict of the merge gate", without its scenario about quality checks. "Releases need passing quality checks" says the release runs the suite itself, every time. "Fast merge gate" and "Quality runs started by hand on a branch" lose what they said about quality checks in the merge queue and on pushes.
 
 ## Impact
 
-- **Workflows:** `ci.yml` (the `Quality` job and the gate's use of it removed), `quality.yml` (triggers, lookup and report conditions, the unused `workflow_call` input removed), `retry-quality.yml` (new). `release.yml` is unchanged: its lookup script changes under it.
-- **Scripts:** `.github/scripts/merge-gate/merge-gate.sh`, `.github/scripts/quality/find-quality-pass.sh` and `.github/scripts/quality/report-quality.sh`, each with its test.
-- **Runners:** no macOS job or matrix entry is added. A merge group holds at most the gate's two macOS runners, and usually none. The nightly run holds three for about half an hour, at most twice.
+- **Workflows:** `ci.yml` (the `Quality` job and the gate's use of it removed), `quality.yml` (triggers, the `lookup` job and the unused `workflow_call` input removed, report conditions), `retry-quality.yml` (new), `release.yml` (the lookup step removed; `package` needs the `quality` job to have passed).
+- **Scripts:** `.github/scripts/merge-gate/merge-gate.sh` and `.github/scripts/quality/report-quality.sh`, each with its test; `.github/scripts/quality/find-quality-pass.sh` and its test are deleted.
+- **Runners:** no macOS job or matrix entry is added. A merge group holds only the gate's macOS runners. The nightly run holds three for about half an hour, at most twice, and so does each release.
 - **Repository settings:** none. `Merge gate` stays the one required check.
 - **Engine key:** unchanged. No file this change touches is an engine input.
 - **Specs and docs:** `build-pipeline`, ADR 003, `docs/building.md`, `docs/releasing.md`, `docs/testing.md`, `.github/scripts/README.md` and `CLAUDE.md`.

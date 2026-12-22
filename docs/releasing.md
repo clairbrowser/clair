@@ -1,13 +1,13 @@
 # Releasing Clair
 
-A release runs from `main` through `.github/workflows/release.yml`, mostly on the self-hosted Mac runner (see [The self-hosted runner](runner.md)). It works out the version, makes sure the commit has an engine and passing quality checks, packages and notarizes the app, and publishes it. `main` gets the appcast last, so no entry points at a file that doesn't exist yet.
+A release runs from `main` through `.github/workflows/release.yml`, mostly on the self-hosted Mac runner (see [The self-hosted runner](runner.md)). It works out the version, makes sure the commit has an engine, runs the quality checks on it, packages and notarizes the app, and publishes it. `main` gets the appcast last, so no entry points at a file that doesn't exist yet.
 
 ## Before you start
 
 - **Notes:** `.changes/unreleased/` needs at least one Changie fragment. User-facing pull requests add their own; see [`.changes/README.md`](../.changes/README.md).
 - **Runner:** the self-hosted Mac must be online and awake. Its runner starts at boot.
 - **Certificate:** the Developer ID certificate expires on 2027-02-01. The release warns in the last 30 days and stops once it has expired.
-- **Quality checks:** the release ships only a commit that a passed run of `quality.yml` covers: one on the same file tree, or on its parent when the commit changed only documentation. Merging doesn't run them. They run every night at 07:00 UTC on `main` (see [Quality checks](building.md#quality-checks)), so the morning after, `main` is covered unless something other than documentation merged after the night's run. Check with `gh run list --workflow quality.yml --branch main --limit 3`: the newest run should be a success on `main`'s commit. If it isn't, either start one with `gh workflow run quality.yml` and wait about half an hour, or start the release, whose `quality` job runs the suite itself before anything is packaged. If the `quality-failure` issue is open, fix it first: the release would run the suite and stop at the same failure.
+- **Quality checks:** the release runs the whole runtime suite on its commit, about half an hour on hosted Macs, before anything is packaged, and stops if it fails. Merging doesn't run it, and no earlier run is reused. The suite also runs every night at 07:00 UTC on `main` (see [Quality checks](building.md#quality-checks)), which is how a regression is found before release day: if the `quality-failure` issue is open, fix it first, because the release would stop at the same failure.
 - **`main`:** merge nothing between the dry run you test and the release being published. The release ships `main` as it is when you start it, and stops if `main` moves before the Release is created.
 
 ## Start a release
@@ -24,7 +24,7 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 |---|---|---|
 | `validate` | Mac | Refuses a run with no fragments, an existing tag or notes, a build number Sparkle wouldn't offer, or notes that won't render |
 | `engine` | Mac, then hosted | Builds the engine only if `chromium-engine-<key>` isn't published in `clairbrowser/engine`, which can take about 4 hours. A hosted Mac smoke-tests it, and a hosted job in the `engine-publish` environment publishes it there |
-| `quality` | Hosted | Runs the quality checks only if no passed run covers the commit |
+| `quality` | Hosted | Runs the quality checks on the commit |
 | `package` | Mac, `release` environment | Checks the credentials, then signs, notarizes and staples the app and the DMG, verifies them, makes the deltas and signs every asset |
 | `publish` | Mac, `release` environment | Makes the release commit, tags it, creates the GitHub Release, and pushes to `main` |
 

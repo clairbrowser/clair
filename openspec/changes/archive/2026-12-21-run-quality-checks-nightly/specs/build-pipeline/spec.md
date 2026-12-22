@@ -4,11 +4,11 @@
 
 ### Requirement: Quality checks before merge
 **Reason**: Replaced by "Quality checks run nightly" and "A failed nightly run retries once, then reports". The quality checks no longer run in the merge queue or for a push to `main`, so its scenarios about merge groups go; its two scenarios about what the suite covers move to "Quality checks run nightly" unchanged.
-**Migration**: None for users. A pull request merges on the merge gate alone; run `gh workflow run quality.yml --ref <branch>` to check a branch before merging it.
+**Migration**: None for users. A pull request merges on the merge gate alone; the author can start `quality.yml` by hand on a branch to check it before merging.
 
 ### Requirement: Quality checks reuse a passed run
-**Reason**: Replaced by "Nightly run reuses a passed quality run". No merge group or push runs the quality checks, and a merge group's passed merge gate no longer counts as a passed quality run.
-**Migration**: None for users. A release whose commit only a merge group's run covered runs the suite itself.
+**Reason**: No run of the quality checks is reused. The nightly run and a release each run the whole suite, so nothing lists earlier runs or compares file trees, and `find-quality-pass.sh` is retired.
+**Migration**: None for users. A release takes about half an hour longer than one that found a passed run.
 
 ### Requirement: Merge gate verdict
 **Reason**: Replaced by "Verdict of the merge gate", which keeps its text and drops the scenario about quality checks skipped in the merge queue: the gate has no quality job.
@@ -17,11 +17,15 @@
 ## ADDED Requirements
 
 ### Requirement: Quality checks run nightly
-The quality checks SHALL run on hosted runners every night, on the latest commit of `main`, and MAY be started by hand on any branch. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. No pull request, merge group or push SHALL start them: they gate releases, not merges.
+The quality checks SHALL run on hosted runners every night, on the latest commit of `main`, and MAY be started by hand on any branch. They package the app from the published engine and the commit's native layer, run the static app checks, and run the automated runtime suite against the app. No pull request, merge group or push SHALL start them: they gate releases, not merges. Every run SHALL run the whole suite: none SHALL be skipped because an earlier run passed.
 
 #### Scenario: Nightly run
-- **WHEN** the night's scheduled time comes and `main` holds code that no passed quality run covers
+- **WHEN** the night's scheduled time comes
 - **THEN** the quality checks run on `main`'s latest commit
+
+#### Scenario: Night with no merges
+- **WHEN** the night's scheduled time comes and nothing has merged since the last nightly run passed
+- **THEN** the quality checks run the whole suite again, and no step looks for an earlier run
 
 #### Scenario: Pull request merged
 - **WHEN** the merge queue merges a pull request that changes code
@@ -66,35 +70,8 @@ A nightly quality run whose first attempt fails SHALL have its failed jobs run o
 - **WHEN** a quality run started by hand on a branch fails
 - **THEN** nothing re-runs it, and it changes no issue unless it was started with the request to report
 
-### Requirement: Nightly run reuses a passed quality run
-The nightly run SHALL skip the runtime suite and count as passed when a quality run has already passed on a commit with the same file tree, or, when only documentation was added since, on the tree it was added to. Only a successful run of the quality checks' own workflow SHALL count as a passed quality run; a merge gate that passed SHALL NOT. A release SHALL look for a passed run the same way. A run started by hand SHALL always run the suite.
-
-#### Scenario: Night with no merges
-- **WHEN** the nightly run starts and `main` is where it was when the last nightly run passed
-- **THEN** it finds that run, skips the suite, runs no macOS job, and passes
-
-#### Scenario: Documentation-only merges
-- **WHEN** the nightly run starts and every commit merged since the last passed run changes only files under `openspec/` and `docs/`
-- **THEN** it skips the suite, runs no macOS job, and passes
-
-#### Scenario: Code merged since the last pass
-- **WHEN** the nightly run starts and a commit merged since the last passed run changes code, so `main`'s file tree is new
-- **THEN** it runs the whole suite
-
-#### Scenario: Merge of a branch that passed
-- **WHEN** an up-to-date branch whose quality run, started by hand, passed is squash-merged, so `main` has the branch's file tree, and nothing else merges that day
-- **THEN** the nightly run finds the branch's run and skips the suite, and a release of that commit finds the same run
-
-#### Scenario: Merge gate passed
-- **WHEN** the only successful runs on a commit's file tree are the merge gate's, for its pull request and its merge group
-- **THEN** no passed quality run covers the commit
-
-#### Scenario: Lookup fails
-- **WHEN** the nightly run can't list the passed runs
-- **THEN** it runs the whole suite
-
 ### Requirement: Verdict of the merge gate
-One job of the merge gate SHALL pass only when each other job of the gate passed, or was skipped where the gate expects it to be. It SHALL be the required check for merging into `main`. A skipped macOS job SHALL count only when the job that decides what runs passed and said why: that the change is documentation-only, or, in a merge group, that a run already passed that job on the merge group's file tree.
+One job of the merge gate SHALL pass only when each other job of the gate passed, or was skipped where the gate expects it to be. It SHALL be the required check for merging into `main`.
 
 #### Scenario: A job skipped after a failure
 - **WHEN** a job of the merge gate is skipped because a job it needs failed
@@ -103,14 +80,6 @@ One job of the merge gate SHALL pass only when each other job of the gate passed
 #### Scenario: Deciding what changed fails
 - **WHEN** the job that decides whether a change is documentation-only fails or is cancelled
 - **THEN** the macOS jobs run, and the merge gate fails
-
-#### Scenario: macOS job skipped for a passed run
-- **WHEN** a merge group's macOS job is skipped, and the lookup found a run that passed that job on the merge group's file tree
-- **THEN** the merge gate counts the job as passed, and still needs every other job
-
-#### Scenario: macOS job skipped with no passed run
-- **WHEN** a macOS job is skipped in a merge group whose lookup found no run for that job, found one only for the other job, or didn't finish, or in a pull request that isn't documentation-only
-- **THEN** the merge gate fails
 
 ## MODIFIED Requirements
 
@@ -123,17 +92,17 @@ Every pull request that is ready for review, and every merge group in `main`'s m
 
 #### Scenario: Merge group
 - **WHEN** a pull request is added to `main`'s merge queue
-- **THEN** the merge gate runs on its merge group's commit, but for a macOS job that already passed on that commit's file tree, and the queue merges it only if the gate passes there
+- **THEN** the merge gate runs on its merge group's commit, and the queue merges it only if the gate passes there
 
 #### Scenario: Merge group runs no runtime test
 - **WHEN** a merge group's merge gate passes
 - **THEN** the queue merges it without packaging the app or running the runtime suite
 
 ### Requirement: Releases need passing quality checks
-A release SHALL ship only a commit whose quality checks have passed, counting a reused run as a pass. The release process SHALL run the quality checks for its commit when they haven't already passed, and SHALL stop if they fail or haven't finished. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
+A release SHALL run the quality checks on the commit it ships, and SHALL stop before packaging if they fail or don't finish. No earlier run SHALL count in their place. If no engine is published for the release commit's key, the release SHALL build it on the owner's Mac first.
 
 #### Scenario: Quality checks failed
-- **WHEN** a release is started on a commit whose quality checks failed
+- **WHEN** a release is started on a commit that fails a runtime test
 - **THEN** the release stops before packaging, with no tag, GitHub Release or appcast change
 
 #### Scenario: Engine missing at release
@@ -141,15 +110,11 @@ A release SHALL ship only a commit whose quality checks have passed, counting a 
 - **THEN** the release builds and publishes the engine, runs the quality checks against it, and continues only if they pass
 
 #### Scenario: Release the morning after
-- **WHEN** a release is started on `main` and nothing but documentation has merged since the nightly run passed
-- **THEN** the release finds that run and packages without running the suite
-
-#### Scenario: Release after the day's merges
-- **WHEN** a release is started on a commit that changed code after the last nightly run, and no quality run started by hand has passed on its file tree
+- **WHEN** a release is started on the commit the nightly run passed on
 - **THEN** the release runs the whole suite on that commit before packaging, and continues only if it passes
 
 #### Scenario: Only the merge gate passed
-- **WHEN** a release is started on a commit whose merge group passed the merge gate, and no quality run covers it
+- **WHEN** a release is started on a commit whose merge group passed the merge gate
 - **THEN** the merge gate's run doesn't count, and the release runs the suite
 
 ### Requirement: Quality runs started by hand on a branch
@@ -162,26 +127,3 @@ A quality run started by hand on a branch SHALL cancel an older run started by h
 #### Scenario: Runs on main
 - **WHEN** the quality checks are started by hand on `main` while the nightly run is still running
 - **THEN** both quality runs finish
-
-### Requirement: Merge gate reuses a passed macOS job
-A merge group SHALL skip a macOS job of the merge gate (the script tests, or the native layer's build and tests) only when a run already passed that job on a commit with the merge group's file tree and left a record of it that counts. Each of the two jobs SHALL be decided by itself. When no such run is found, or the lookup fails, the job SHALL run. A pull request's own merge gate SHALL always run both jobs, unless the change is documentation-only.
-
-#### Scenario: Queued pull request whose merge already passed
-- **WHEN** the merge gate of a pull request from this repository passed while `main` was where it is when the pull request is queued, so its merge group has the file tree those jobs tested, and both jobs left their records
-- **THEN** the merge group runs neither macOS job of the merge gate, so it holds no hosted Mac and merges once its Linux jobs pass
-
-#### Scenario: Main moved after the pull request's run
-- **WHEN** `main` gained a commit that changes files after the pull request's merge gate ran, so the merge group's file tree is one no run has tested
-- **THEN** the merge group runs both macOS jobs
-
-#### Scenario: Only one job passed before
-- **WHEN** the pull request's run passed the script tests and left their record, and its native layer tests failed or were cancelled
-- **THEN** the merge group skips the script tests and runs the native layer's build and tests
-
-#### Scenario: Lookup fails
-- **WHEN** the merge group can't list the records or read a run, as when GitHub's API fails or limits it
-- **THEN** the job runs, with a warning in the log
-
-#### Scenario: Merge group queued again
-- **WHEN** a merge group passed its macOS jobs, which left their records, and failed its engine check, and the pull request is queued again with `main` unchanged
-- **THEN** the new merge group skips both macOS jobs

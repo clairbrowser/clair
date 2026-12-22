@@ -6,7 +6,7 @@ Tooling for the product: the engine, packaging, releases and local development. 
 
 Ask one question: is the script about how the CI itself works, or about the product, with CI merely being what runs it?
 
-- **About how the CI works** (what the merge gate counts as a pass, which quality run covers a commit, preparing or checking a runner): [`.github/scripts/`](../.github/scripts/).
+- **About how the CI works** (which jobs of the merge gate a change runs, what the gate counts as a pass, preparing or checking a runner): [`.github/scripts/`](../.github/scripts/).
 - **About the product** (computing the engine key, packaging the app, publishing a release): here, even when only a workflow runs it.
 
 Then, inside either folder:

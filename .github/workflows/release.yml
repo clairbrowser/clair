@@ -4,8 +4,8 @@
 #   gh workflow run release.yml -f release-type=auto
 #   gh workflow run release.yml -f release-type=auto -f dry-run=true
 #
-# It works out the version, makes sure the commit has an engine and passing quality
-# checks, then packages, signs and notarizes the app. A dry run stops there, with
+# It works out the version, makes sure the commit has an engine, runs the quality
+# checks on it, then packages, signs and notarizes the app. A dry run stops there, with
 # the DMG as a workflow artifact and nothing changed. See docs/releasing.md.
 name: 🚀 Release
 
@@ -47,16 +47,12 @@ jobs:
     name: Validate
     runs-on: [self-hosted, clair-release]
     timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
     outputs:
       version: ${{ steps.preflight.outputs.version }}
       build: ${{ steps.preflight.outputs.build }}
       tag: ${{ steps.preflight.outputs.tag }}
       key: ${{ steps.engine.outputs.key }}
       engine_published: ${{ steps.engine.outputs.published }}
-      quality_passed: ${{ steps.quality.outputs.passed }}
     defaults:
       run:
         working-directory: release
@@ -110,22 +106,6 @@ jobs:
             echo "published=$published"
           } >> "$GITHUB_OUTPUT"
 
-      # A pass that covers the commit counts: one on the same file tree, or on its
-      # parent when the commit changes only documentation.
-      - name: Look for the commit's quality checks
-        id: quality
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          passed=false
-          if url="$(./.github/scripts/quality/find-quality-pass.sh --commit HEAD)"; then
-            passed=true
-            echo "Quality checks covering this commit passed: $url"
-          fi
-          echo "Quality checks already passed for ${GITHUB_SHA:0:7}: $passed"
-          echo "passed=$passed" >> "$GITHUB_OUTPUT"
-
   engine:
     name: Engine
     needs: validate
@@ -149,7 +129,7 @@ jobs:
   quality:
     name: Quality
     needs: [validate, engine]
-    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) && needs.validate.outputs.quality_passed == 'false' }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) }}
     uses: ./.github/workflows/quality.yml
     # What quality.yml's jobs ask for. It reports to no issue from here.
     permissions:
@@ -160,7 +140,7 @@ jobs:
   package:
     name: Package
     needs: [validate, engine, quality]
-    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) && contains(fromJSON('["success", "skipped"]'), needs.quality.result) }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.engine.result) && needs.quality.result == 'success' }}
     runs-on: [self-hosted, clair-release]
     environment: release
     timeout-minutes: 240

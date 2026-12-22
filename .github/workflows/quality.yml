@@ -4,16 +4,10 @@
 # run's timings (.github/scripts/quality/runtime-test-group.sh); the last takes
 # every class the others don't name, so a new class always runs.
 #
-# They run every night on main's latest commit, and gate releases, not merges:
-# release.yml ships a commit only when a passed run of this workflow covers it,
-# and calls this workflow itself when none does. They can also be started by
-# hand on any branch.
-#
-# The nightly run skips the suite when a passed run already covers the commit
-# (.github/scripts/quality/find-quality-pass.sh): a run on a commit with the
-# same file tree, such as last night's when nothing has merged since, or, for a
-# documentation-only change, a run that covers its parent. The run then counts
-# as a pass.
+# They run every night on main's latest commit, whatever merged that day, and
+# gate releases, not merges: release.yml calls this workflow on the commit it
+# ships, and ships it only if the suite passes. The author can also start them
+# by hand on any branch. No run looks for an earlier one to reuse.
 #
 # The nightly run reports to the quality-failure issue: a pass closes it, and a
 # failure opens it or comments on it, but only on the run's second attempt.
@@ -50,43 +44,6 @@ env:
   ENGINE_REPO: clairbrowser/engine
 
 jobs:
-  lookup:
-    name: Look for a passed run that covers the commit
-    # The nightly run only: one started by hand, or by a release that found no
-    # passed run itself, runs the suite.
-    if: ${{ github.event_name == 'schedule' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      passed: ${{ steps.find.outputs.passed }}
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The documentation-only commits it may walk back through.
-          fetch-depth: 25
-          persist-credentials: false
-
-      - name: Find a passed run
-        id: find
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          status=0
-          url="$(./.github/scripts/quality/find-quality-pass.sh --commit HEAD)" || status=$?
-          case "$status" in
-            0) echo "::notice::Skipping the suite: $url already covers these files"
-               echo "passed=true" >> "$GITHUB_OUTPUT" ;;
-            1) echo "No passed run covers ${GITHUB_SHA:0:7}"
-               echo "passed=false" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::warning::Couldn't look for a passed run, so the suite runs"
-               echo "passed=false" >> "$GITHUB_OUTPUT" ;;
-          esac
-
   quality:
     # One key only: GitHub shows each job as "Runtime Tests (1)" and so on, and
     # a skipped one as "Runtime Tests", where a name built from the matrix
@@ -94,8 +51,6 @@ jobs:
     # .github/scripts/quality/runtime-test-group.sh, numbered, not described, since tests move
     # between them to keep them even.
     name: Runtime Tests
-    needs: lookup
-    if: ${{ !cancelled() && needs.lookup.outputs.passed != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 60
     # run.sh deletes Clair's data and keychain item for the current user, so it
@@ -191,7 +146,7 @@ jobs:
   report:
     # Only this job can write issues.
     name: Report to the quality-failure issue
-    needs: [lookup, quality]
+    needs: quality
     if: ${{ always() && (github.event_name == 'schedule' || inputs.report_issue) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -218,8 +173,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          # A skipped suite passed on the same tree.
-          RESULT: ${{ needs.lookup.outputs.passed == 'true' && 'success' || needs.quality.result }}
+          RESULT: ${{ needs.quality.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT: ${{ github.event_name }}
           ATTEMPT: ${{ github.run_attempt }}

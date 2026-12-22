@@ -1,28 +1,42 @@
-# The merge gate, for every pull request and merge group in main's merge
-# queue: script tests, lint, the native layer's build and unit tests, and the
-# engine check. The engine is built only on the author's Mac, by engine.yml,
-# which re-runs the engine check once it publishes an engine. The runtime suite
-# is no part of the gate: quality.yml runs it nightly on main, and releases
-# wait for it.
+# The merge gate, for every pull request and every merge group in main's merge
+# queue. Which jobs run follows from the event and the changed paths alone:
 #
-# A documentation-only change (.github/scripts/merge-gate/docs-only.sh) runs no macOS job: the
-# lint job, on Linux, still validates its OpenSpec files and Changie fragments.
-# The Merge gate job passes only when every other job passed or was skipped for
-# that reason (.github/scripts/merge-gate/merge-gate.sh), so it is the one check main's ruleset
-# needs to require.
+#   Job                            Runner   pull_request           merge_group
+#   Changes                        Linux    always                 always
+#   Lint                           Linux    always                 always
+#   Linux script tests             Linux    linux_scripts          linux_scripts
+#   Engine key                     Linux    always                 always
+#   Patch check                    macOS    patch, engine unbuilt  never
+#   Engine check                   Linux    always                 always
+#   Native layer build and tests   macOS    never                  native
+#   Script tests                   macOS    never                  mac_scripts
+#   Runtime compile                macOS    never                  runtime_build
+#   Probe compile                  macOS    never                  probe_build
+#   Merge gate                     Linux    always                 always
 #
-# A merge group skips either macOS job when a run already passed it on the
-# merge group's file tree (.github/scripts/merge-gate/find-gate-pass.sh;
-# reuse-passed-gate-jobs): normally the pull request's own run, minutes
-# earlier, which tested the same merge. The merge group then runs only the
-# Linux jobs, about a minute, and holds no hosted Mac.
+# A lower-case name is an area of the repository: the job runs only when the
+# change touches a path in it. .github/scripts/merge-gate/changed-areas.sh is
+# the path map, and the Changes job runs it. A change to a workflow counts as
+# every area. Documentation, OpenSpec files, Changie fragments, the appcast,
+# crowdin.yml and version.txt are in no area, so they run only the jobs marked
+# always.
 #
-# A draft pull request runs no job, and marking it ready for review starts the
-# gate. Each job that doesn't follow from another's result checks that itself.
-# The exception is the branch engine-update, whose draft the bot marks ready
-# only once its patch check passes (engine-update-status.yml). A draft's skipped
-# Merge gate counts as passed to GitHub, but a draft can't merge, and the merge
-# queue runs the gate again.
+# A pull request gets fast feedback from Linux, and uses a Mac only for the
+# patch check. The merge group is the last check before main: it runs each
+# macOS job whose area changed, on the commit that will land. It runs no patch
+# check, because the engine check passes only once the engine is published,
+# and engine.yml applied the same patches to build it; engine.yml re-runs the
+# engine check when it publishes an engine. The runtime suite is no part of
+# the gate: quality.yml runs it nightly on main, and a release runs it.
+#
+# The Merge gate job passes only when every other job did what this table says
+# (.github/scripts/merge-gate/merge-gate.sh, which holds the same table), so
+# it is the one check main's ruleset needs to require.
+#
+# A draft pull request runs the same jobs as any other, and marking one ready
+# for review starts no run: its last push was already checked. So the engine
+# update pull request, which the bot marks ready once its patch check passes
+# (engine-update-status.yml), isn't checked twice on one commit.
 #
 # A push to main runs no gate. A commit that came through the merge queue
 # already passed it as its merge group. One pushed past main's ruleset never
@@ -33,7 +47,7 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   merge_group:
 
 permissions:
@@ -49,22 +63,18 @@ concurrency:
 
 jobs:
   changes:
-    # Whether the change is documentation-only, and, in the merge queue,
-    # whether a run already passed each macOS job on these files. Each macOS
-    # job runs unless this job says it needn't, so a failure here runs them,
-    # and fails the Merge gate.
+    # Which areas the change touches. The jobs that run by area need it, so
+    # none of them runs if it fails, and the Merge gate fails.
     name: Changes
-    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # actions: read lists the records of passed jobs, and reads their runs.
-    permissions:
-      contents: read
-      actions: read
     outputs:
-      docs_only: ${{ steps.changes.outputs.docs_only }}
-      scripts_passed: ${{ steps.passed.outputs.scripts }}
-      native_passed: ${{ steps.passed.outputs.native }}
+      native: ${{ steps.areas.outputs.native }}
+      patch: ${{ steps.areas.outputs.patch }}
+      mac_scripts: ${{ steps.areas.outputs.mac_scripts }}
+      linux_scripts: ${{ steps.areas.outputs.linux_scripts }}
+      runtime_build: ${{ steps.areas.outputs.runtime_build }}
+      probe_build: ${{ steps.areas.outputs.probe_build }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,8 +82,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Look for changes outside the documentation
-        id: changes
+      - name: Map the changed files to areas
+        id: areas
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -89,50 +99,23 @@ jobs:
             merge_group) range="$GROUP_BASE..$GROUP_HEAD" ;;
             *) echo "::error::Unexpected event $EVENT"; exit 1 ;;
           esac
-          docs_only=false
           if [[ "$range" =~ ^[0-9a-f]{40}\.\.\.?[0-9a-f]{40}$ && "$range" != 0000000000000000000000000000000000000000* ]]; then
-            # Without renames, so moving code into docs/ lists the code path.
+            # Without renames, so moving a file out of an area lists its old path.
             git diff --name-only --no-renames "$range" >"$RUNNER_TEMP/changed.txt"
             echo "::group::Changed files"
             cat "$RUNNER_TEMP/changed.txt"
             echo "::endgroup::"
-            if ./.github/scripts/merge-gate/docs-only.sh <"$RUNNER_TEMP/changed.txt"; then
-              docs_only=true
-            fi
+            ./.github/scripts/merge-gate/changed-areas.sh <"$RUNNER_TEMP/changed.txt" >"$RUNNER_TEMP/areas.txt"
           else
-            echo "No range to compare ($range), so every job runs."
+            echo "::warning::No range to compare ($range), so every area counts as changed."
+            ./.github/scripts/merge-gate/changed-areas.sh --all >"$RUNNER_TEMP/areas.txt"
           fi
-          echo "Documentation-only: $docs_only"
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-
-      # In the merge queue only: the pull request's run has normally just
-      # passed both macOS jobs on the merge this merge group holds. Each job
-      # is looked up by itself, and one that no run covers, or whose lookup
-      # fails, runs as usual.
-      - name: Look for runs that passed the macOS jobs on these files
-        id: passed
-        if: ${{ github.event_name == 'merge_group' && steps.changes.outputs.docs_only != 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          for job in scripts native; do
-            status=0
-            url="$(./.github/scripts/merge-gate/find-gate-pass.sh --job "$job")" || status=$?
-            case "$status" in
-              0) echo "::notice::Skipping the $job job: it passed on these files in $url"
-                 echo "$job=true" >> "$GITHUB_OUTPUT" ;;
-              1) echo "No run passed the $job job on these files"
-                 echo "$job=false" >> "$GITHUB_OUTPUT" ;;
-              *) echo "::warning::Couldn't look for a run that passed the $job job, so it runs"
-                 echo "$job=false" >> "$GITHUB_OUTPUT" ;;
-            esac
-          done
+          cat "$RUNNER_TEMP/areas.txt"
+          cat "$RUNNER_TEMP/areas.txt" >> "$GITHUB_OUTPUT"
 
   lint:
     # Everything in the gate that doesn't need a Mac.
     name: Lint
-    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -203,14 +186,18 @@ jobs:
           command -v xmllint >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils; }
           xmllint --noout .sparkle/appcast.xml
 
+      - name: Check the ClairUI project is in Xcode's JSON format
+        run: |
+          test -f native/ClairUI.xcodeproj/project.xcproj
+          if [[ -e native/ClairUI.xcodeproj/project.pbxproj ]]; then
+            echo "::error::native/ClairUI.xcodeproj has a project.pbxproj; keep only the JSON project.xcproj"
+            exit 1
+          fi
+
   scripts:
-    # Keep this name the same in .github/scripts/merge-gate/find-gate-pass.sh.
     name: Script tests
     needs: changes
-    if: >-
-      ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' &&
-          needs.changes.outputs.scripts_passed != 'true' &&
-          (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.mac_scripts == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -218,15 +205,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # The record this job leaves when it passes, named for the tree it
-      # checked out: for a pull request, the merge of the branch into its base.
-      - name: Name the record of a pass
-        id: record
-        run: |
-          name="$(./.github/scripts/merge-gate/find-gate-pass.sh --job scripts --name)"
-          echo "$name" > "$RUNNER_TEMP/gate-pass.txt"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Select Xcode
         run: ./.github/scripts/runner/select-xcode.sh
@@ -270,50 +248,15 @@ jobs:
             scripts/*.test.sh scripts/*/*.test.sh .github/scripts/*.test.sh .github/scripts/*/*.test.sh \
             engine/steps/*.test.sh tests/probe/*.test.sh
 
-      # These two builds are here, not in the native job, to keep that job
-      # short: they need nothing it builds. They come after the script tests,
-      # as the actool tests do, because Xcode's tools can unmount dmgbuild's
-      # disk images.
-      # Only quality.yml runs the suite. This keeps it compiling.
-      - name: Build the runtime suite
-        run: |
-          xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests \
-            -destination "platform=macOS,arch=arm64" \
-            -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
-            -quiet build-for-testing
-
-      # The probe tooling runs by hand (tests/probe/README.md). This keeps it compiling.
-      - name: Build the probe tooling
-        env:
-          CLAIR_PROBE_WORK: ${{ runner.temp }}/probe
-        run: |
-          xcodebuild -project tests/probe/ClairProbe.xcodeproj -scheme ClairProbe \
-            -destination "platform=macOS,arch=arm64" \
-            -derivedDataPath "$RUNNER_TEMP/ProbeDerivedData" \
-            -quiet build-for-testing
-          tests/probe/tools/build.sh
-
-      # The last step, so the record exists only if every step above passed. A
-      # merge group with the same file tree then skips this job
-      # (.github/scripts/merge-gate/find-gate-pass.sh). If the upload fails, the job still
-      # passed, and the merge group only runs it again.
-      - name: Record the pass
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.record.outputs.name }}
-          path: ${{ runner.temp }}/gate-pass.txt
-          retention-days: 7
-          overwrite: true
-
   # engine-update.yml, engine-update-status.yml and crowdin.yml run their scripts on
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
   # there, as do those of the scripts that Linux jobs of this workflow,
   # quality.yml, retry-quality.yml and engine.yml run, the Merge gate's own
-  # among them. It runs on every event, even for a documentation-only change.
+  # among them.
   linux-scripts:
     name: Linux script tests
-    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.linux_scripts == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -326,10 +269,8 @@ jobs:
         run: |
           failures=0
           for test in scripts/engine/engine-update.test.sh .github/scripts/engine-update-status.test.sh \
-            .github/scripts/merge-gate/docs-only.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
-            .github/scripts/merge-gate/find-gate-pass.test.sh \
-            .github/scripts/quality/find-quality-pass.test.sh .github/scripts/quality/report-quality.test.sh \
-            scripts/engine/engine-published.test.sh \
+            .github/scripts/merge-gate/changed-areas.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
+            .github/scripts/quality/report-quality.test.sh scripts/engine/engine-published.test.sh \
             .github/scripts/crowdin/translation-pr.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
@@ -337,13 +278,9 @@ jobs:
           exit "$failures"
 
   native:
-    # Keep this name the same in .github/scripts/merge-gate/find-gate-pass.sh.
     name: Native layer build and tests
     needs: changes
-    if: >-
-      ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' &&
-          needs.changes.outputs.native_passed != 'true' &&
-          (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native == 'true' }}
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -351,15 +288,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # The record this job leaves when it passes, named for the tree it
-      # checked out: for a pull request, the merge of the branch into its base.
-      - name: Name the record of a pass
-        id: record
-        run: |
-          name="$(./.github/scripts/merge-gate/find-gate-pass.sh --job native --name)"
-          echo "$name" > "$RUNNER_TEMP/gate-pass.txt"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Select Xcode
         run: ./.github/scripts/runner/select-xcode.sh
@@ -369,14 +297,6 @@ jobs:
       # runner stops caffeinate when the job ends.
       - name: Keep the display awake
         run: caffeinate -d -u -t 1800 >/dev/null 2>&1 &
-
-      - name: Check the project is in Xcode's JSON format
-        run: |
-          test -f native/ClairUI.xcodeproj/project.xcproj
-          if [[ -e native/ClairUI.xcodeproj/project.pbxproj ]]; then
-            echo "::error::native/ClairUI.xcodeproj has a project.pbxproj; keep only the JSON project.xcproj"
-            exit 1
-          fi
 
       - name: Build and test ClairUI (unsigned)
         run: |
@@ -391,22 +311,64 @@ jobs:
       - name: Check the native layer's text is translatable
         run: scripts/check-localization.sh --derived-data "$RUNNER_TEMP/DerivedData"
 
-      # The last step, so the record exists only if every step above passed. A
-      # merge group with the same file tree then skips this job
-      # (.github/scripts/merge-gate/find-gate-pass.sh). If the upload fails, the job still
-      # passed, and the merge group only runs it again.
-      - name: Record the pass
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+  runtime-compile:
+    # Only quality.yml runs the suite. This keeps it compiling, and every test
+    # class in one of the groups quality.yml runs.
+    name: Runtime compile
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.runtime_build == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: ${{ steps.record.outputs.name }}
-          path: ${{ runner.temp }}/gate-pass.txt
-          retention-days: 7
-          overwrite: true
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: ./.github/scripts/runner/select-xcode.sh
+
+      # A group that names a class the sources no longer have would run
+      # nothing for it. The Script tests job runs this test too, but only
+      # when a script changed.
+      - name: Check the groups against the test classes
+        run: ./.github/scripts/quality/runtime-test-group.test.sh
+
+      - name: Build the runtime suite
+        run: |
+          xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
+            -quiet build-for-testing
+
+  probe-compile:
+    # The probe tooling runs by hand (tests/probe/README.md). This keeps it compiling.
+    name: Probe compile
+    needs: changes
+    if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.probe_build == 'true' }}
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: ./.github/scripts/runner/select-xcode.sh
+
+      - name: Build the probe tooling
+        env:
+          CLAIR_PROBE_WORK: ${{ runner.temp }}/probe
+        run: |
+          xcodebuild -project tests/probe/ClairProbe.xcodeproj -scheme ClairProbe \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/ProbeDerivedData" \
+            -quiet build-for-testing
+          tests/probe/tools/build.sh
 
   engine-key:
     name: Engine key
-    if: ${{ github.event.pull_request.draft != true || github.head_ref == 'engine-update' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -482,12 +444,16 @@ jobs:
   patch-check:
     # Fetches the Chromium source and applies every patch and the overlay, so a
     # patch that no longer applies fails here, named in the log. It compiles no
-    # Chromium. Skipped when this key's engine is already published: engine.yml
-    # applied the same inputs to build it. Not in the merge queue: a merge
-    # group can't land without its engine, so the engine check alone decides.
+    # Chromium. For a pull request only, and only when it changes what this
+    # job applies (the patch area) and its engine isn't published yet:
+    # engine.yml applied the same inputs to build a published one. Not in the
+    # merge queue: a merge group can't land without its engine, so the engine
+    # check alone decides.
     name: Patch check
-    needs: engine-key
-    if: ${{ github.event_name == 'pull_request' && needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
+    needs: [changes, engine-key]
+    if: >-
+      ${{ github.event_name == 'pull_request' && needs.changes.outputs.patch == 'true' &&
+          needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
     runs-on: xcode-27
     # Keep .github/scripts/engine-update-status.sh's default the same.
     timeout-minutes: 60
@@ -519,7 +485,7 @@ jobs:
     # finds the job by its name and the key in its annotation.
     name: Engine check
     needs: [engine-key, patch-check]
-    if: ${{ always() && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -552,8 +518,9 @@ jobs:
           fi
           tag="chromium-engine-$KEY"
           echo "::notice title=Engine needed::$tag"
-          # Skipped means the engine was published when this run started. The
-          # lookup below still decides whether it's published now.
+          # Skipped means the engine was published when this run started, the
+          # change touches nothing the patch check applies, or this is a merge
+          # group. The lookup below still decides whether it's published now.
           if [[ "$PATCH_RESULT" != success && "$PATCH_RESULT" != skipped ]]; then
             echo "::error::The patch check did not pass ($PATCH_RESULT); see its log."
             exit 1
@@ -575,13 +542,14 @@ jobs:
           exit 1
 
   gate:
-    # The one check main's ruleset needs to require. Except on a draft, it runs
-    # whatever the other jobs' results, and fails unless each passed, or was
-    # skipped where that is intended (.github/scripts/merge-gate/merge-gate.sh): GitHub counts a skipped required check
-    # as passed, so no job may pass the gate by being skipped after a failure.
+    # The one check main's ruleset needs to require. It runs whatever the
+    # other jobs' results, and fails unless each did what its event and the
+    # changed areas call for (.github/scripts/merge-gate/merge-gate.sh):
+    # GitHub counts a skipped required check as passed, so no job may pass
+    # the gate by being skipped after a failure.
     name: Merge gate
-    needs: [changes, lint, scripts, linux-scripts, native, engine-check]
-    if: ${{ always() && (github.event.pull_request.draft != true || github.head_ref == 'engine-update') }}
+    needs: [changes, lint, linux-scripts, engine-check, native, scripts, runtime-compile, probe-compile]
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -595,17 +563,23 @@ jobs:
       - name: Check every job's result
         env:
           EVENT: ${{ github.event_name }}
-          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
-          SCRIPTS_PASSED: ${{ needs.changes.outputs.scripts_passed }}
-          NATIVE_PASSED: ${{ needs.changes.outputs.native_passed }}
+          NATIVE_CHANGED: ${{ needs.changes.outputs.native }}
+          MAC_SCRIPTS_CHANGED: ${{ needs.changes.outputs.mac_scripts }}
+          LINUX_SCRIPTS_CHANGED: ${{ needs.changes.outputs.linux_scripts }}
+          RUNTIME_BUILD_CHANGED: ${{ needs.changes.outputs.runtime_build }}
+          PROBE_BUILD_CHANGED: ${{ needs.changes.outputs.probe_build }}
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
-          SCRIPTS: ${{ needs.scripts.result }}
           LINUX_SCRIPTS: ${{ needs.linux-scripts.result }}
-          NATIVE: ${{ needs.native.result }}
           ENGINE_CHECK: ${{ needs.engine-check.result }}
+          NATIVE: ${{ needs.native.result }}
+          SCRIPTS: ${{ needs.scripts.result }}
+          RUNTIME_COMPILE: ${{ needs.runtime-compile.result }}
+          PROBE_COMPILE: ${{ needs.probe-compile.result }}
         run: |
-          ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" --docs-only "$DOCS_ONLY" \
-            --scripts-passed "$SCRIPTS_PASSED" --native-passed "$NATIVE_PASSED" \
-            changes="$CHANGES" lint="$LINT" scripts="$SCRIPTS" linux-scripts="$LINUX_SCRIPTS" \
-            native="$NATIVE" engine-check="$ENGINE_CHECK"
+          ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" \
+            --area native="$NATIVE_CHANGED" --area mac_scripts="$MAC_SCRIPTS_CHANGED" \
+            --area linux_scripts="$LINUX_SCRIPTS_CHANGED" \
+            --area runtime_build="$RUNTIME_BUILD_CHANGED" --area probe_build="$PROBE_BUILD_CHANGED" \
+            changes="$CHANGES" lint="$LINT" linux-scripts="$LINUX_SCRIPTS" engine-check="$ENGINE_CHECK" \
+            native="$NATIVE" scripts="$SCRIPTS" runtime-compile="$RUNTIME_COMPILE" probe-compile="$PROBE_COMPILE"
