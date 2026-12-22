@@ -54,7 +54,7 @@ Working on Clair's interface needs no Chromium checkout and no engine build: the
 
    A pull request builds nothing on a Mac, so these are the only checks before the merge queue. See [Before queueing a pull request](docs/testing.md#before-queueing-a-pull-request).
 
-4. **Open a pull request.** [Contributing](docs/contributing.md) describes the whole path: the worktree, when a change needs an OpenSpec proposal, commits and release notes, review and the merge queue.
+4. **Open a pull request.** [Contributing](docs/CONTRIBUTING.md) describes the whole path: the worktree, when a change needs an OpenSpec proposal, commits and release notes, review and the merge queue.
 
 A change to a patch, to `engine/overlay/` or to `native/ClairHost.h` needs a new engine, which only the project's own Mac builds: see [Building](docs/building.md).
 

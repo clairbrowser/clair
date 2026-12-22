@@ -8,19 +8,19 @@ Read the document for an area before changing anything in it. `native/` and `tes
 
 | Working on | Read |
 |---|---|
-| Any change: the worktree, OpenSpec, commits, review, the merge queue | `docs/contributing.md` |
+| Any change: the worktree, OpenSpec, commits, review, the merge queue | `docs/CONTRIBUTING.md` |
 | `ClairUI` | `native/CLAUDE.md`, then `docs/native-window.md` |
 | The engine: a patch, the overlay, `ClairHost.h`, an engine build or update | `docs/building.md` |
 | A test at any layer, or a CI or quality run's results | `docs/testing.md`, `tests/CLAUDE.md` |
 | Comparing with Dia or Arc, or driving the UI by hand | `tests/probe/README.md` |
 | A release, or how Clair updates itself | `docs/releasing.md`, `docs/updates.md` |
-| A script | `scripts/README.md`, and "Scripts" in `docs/contributing.md` |
+| A script | `scripts/README.md`, and "Scripts" in `docs/CONTRIBUTING.md` |
 | GitHub settings, Apps, secrets, the runner | `docs/setup.md`, `docs/runner.md` |
 | Why something is the way it is | `docs/adrs/` |
 
 ## Rules that always hold
 
-- **Worktree and pull request.** Before starting any work, open a new worktree for it (`EnterWorktree`) and work only there. Everything reaches `main` through a pull request: rebase onto `origin/main`, push, get it approved (`ai-review` label, or `@coderabbitai approve`), queue it with `gh pr merge <number> --squash`, and watch it in the background. `docs/contributing.md` has each step.
+- **Worktree and pull request.** Before starting any work, open a new worktree for it (`EnterWorktree`) and work only there. Everything reaches `main` through a pull request: rebase onto `origin/main`, push, get it approved (`ai-review` label, or `@coderabbitai approve`), queue it with `gh pr merge <number> --squash`, and watch it in the background. `docs/CONTRIBUTING.md` has each step.
 - **OpenSpec.** New behavior, a breaking change or work across several systems needs an OpenSpec change, proposed, implemented and archived in one pull request. Read its proposal, design and specs before implementing; changing what they specify needs the author's agreement first.
 - **Conventional Commits** for commits and pull request titles, and a Changie fragment (`changie new`) for a change users notice.
 - **Never fetch or build Chromium by hand.** Only `engine.yml` builds it, on the self-hosted Mac: push the branch, then `gh workflow run engine.yml -f ref=<branch>`. Start a branch's engine build whenever its work needs one, without asking first, except on `engine-update`, which is also never rebased or force-pushed.

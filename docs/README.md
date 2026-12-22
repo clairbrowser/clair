@@ -4,7 +4,7 @@ Where do I find...
 
 ## Working on Clair
 
-- **[Contributing](contributing.md).** How a change gets to `main`: the worktree, when it needs an OpenSpec change, commits and release notes, review and the merge queue.
+- **[Contributing](CONTRIBUTING.md).** How a change gets to `main`: the worktree, when it needs an OpenSpec change, commits and release notes, review and the merge queue.
 - **[Building](building.md).** The engine and the app, and how each is built: in GitHub Actions, locally, the native layer, packaging, running a checkout, editing patches, updating the engine.
 - **[The native window](native-window.md).** `ClairUI`'s architecture and its contract with Chromium, the rules and traps of AppKit layout and observation, localization, and how to add a hook.
 - **[Testing](testing.md).** Every check, where it runs and how long it may take; which kind of test a behavior belongs to; when to add one and how to keep it cheap.
@@ -29,7 +29,7 @@ Where do I find...
 
 - **How to do something, or how something works across files:** here, in the document for its area. Add a document only for a new area, and add it to this list.
 - **What one folder holds:** that folder's `README.md`.
-- **What Clair must do:** a spec, through an OpenSpec change ([Contributing](contributing.md#planning-openspec)).
+- **What Clair must do:** a spec, through an OpenSpec change ([Contributing](CONTRIBUTING.md#planning-openspec)).
 - **Why a hard-to-change decision was made:** an ADR.
 - **Why one line of code is the way it is:** a comment beside it. A comment says what the code can't; it doesn't repeat these documents.
 - **A rule every agent session needs:** `CLAUDE.md`, kept short. A rule for one area goes in that area's `CLAUDE.md` (`native/`, `tests/`) or its document here.

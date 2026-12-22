@@ -154,7 +154,7 @@ gh api orgs/clairbrowser/installations --jq '.installations[] | "\(.app_slug) \(
 
 ## 7. CodeRabbit
 
-`main` requires one approval, and [CodeRabbit](https://coderabbit.ai) gives it. Install its GitHub App on `clairbrowser`, for `clair` only, and sign in to CodeRabbit with the organization. Everything else is `.coderabbit.yaml`: it reviews only a pull request labelled `ai-review`, once, and approves on `@coderabbitai approve`. [Contributing](contributing.md#review) describes how a pull request uses it.
+`main` requires one approval, and [CodeRabbit](https://coderabbit.ai) gives it. Install its GitHub App on `clairbrowser`, for `clair` only, and sign in to CodeRabbit with the organization. Everything else is `.coderabbit.yaml`: it reviews only a pull request labelled `ai-review`, once, and approves on `@coderabbitai approve`. [Contributing](CONTRIBUTING.md#review) describes how a pull request uses it.
 
 ## 8. GetMac
 
