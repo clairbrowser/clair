@@ -1,0 +1,16 @@
+# This folder is a project of its own, not part of a larger workspace.
+packages:
+  - "."
+
+# Share Vite+'s core with Cloudflare's plugin, so only one copy of Vite runs.
+overrides:
+  vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+
+# The build script the dependencies need: Cloudflare's runtime, for the build.
+allowBuilds:
+  workerd: true
+
+# pnpm added this on the first install: the version was newer than this
+# machine's minimum release age.
+minimumReleaseAgeExclude:
+  - cf@1.3.0

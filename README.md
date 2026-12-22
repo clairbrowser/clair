@@ -30,6 +30,7 @@ TODO
 | .sparkle           | the appcast that installed copies read for updates                                     |
 | docs               | building, testing, releasing and operations documentation, and architecture decisions  |
 | engine             | what the build adds to ungoogled-chromium: patches, new source files, flags and steps  |
+| infra              | services outside GitHub that the project runs, as code: the nightly checks' clock      |
 | native             | the native interface, ClairUI, and its contract with Chromium                          |
 | openspec           | specs and change proposals that plan the work                                          |
 | resources          | icon and logos, disk image layout and signing entitlements                             |

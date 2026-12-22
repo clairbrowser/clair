@@ -23,11 +23,11 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 - **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
 - **The gate's Mac jobs are to move to a second provider's runners,** with a monthly budget of minutes and two machines at once, which is why the gate has two Mac jobs and no more. Until then they stay on `xcode-27`. The night keeps GitHub's Macs either way.
 - **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are most likely to be free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
-- **The night's run is scheduled for 23:00 UTC,** 6pm in New York in winter and 7pm in summer, because GitHub starts this repository's scheduled runs hours late: 5.5 to 8 hours in the week it was measured, and 11 once. So the run starts between about 11:30pm and 2am in New York. This is the only place the time is written; `quality.yml`'s `cron` sets it.
+- **A Cloudflare Worker starts the night's run at 07:00 UTC,** 2am in New York in winter and 3am in summer ([`infra/nightly-quality`](../infra/README.md)). GitHub's own schedule started this repository's runs 5.5 to 11 hours late, in the working day, when a hosted Mac is hardest to get. This is the only place the time is written; the Worker's `cloudflare.config.ts` sets it.
 - **One retry, then an issue.** A failed night re-runs its failed jobs once, then opens the `quality-failure` issue with the failing tests and the commits since the last pass.
 - **A release counts only a run on exactly its commit.** Releasing the commit the night tested needs no Mac by day. Any other commit runs the suite in the release.
 - **One condition a job.** Each job runs by its event and its area, and the table below is the whole of it. Don't add a skip on top of another to save minutes: what runs must be readable from a pull request.
-- **Agents never start the runtime suite.** A run holds three hosted Macs for half an hour. `quality.yml` starts on its schedule, in a release, or when the author starts it.
+- **Agents never start the runtime suite.** A run holds three hosted Macs for half an hour. `quality.yml` starts each night, in a release, or when the author starts it.
 - **No test compiles Chromium, and none runs on the self-hosted Mac.** That Mac builds engines and signs releases, has no login session, and never runs a pull request's code ([ADR 001](adrs/001-where-to-build-the-chromium-engine.md)). A change to the engine merges only once its engine is published.
 
 ## What runs
@@ -57,7 +57,7 @@ The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A 
 | `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**` |
 | `runtime_build` | `tests/runtime/ClairRuntimeTests*` |
 
-A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is.
+A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `infra/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is.
 
 `Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
 

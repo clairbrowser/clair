@@ -377,7 +377,7 @@ The quality checks SHALL run on hosted runners every night, on the latest commit
 - **THEN** the runtime suite also covers the native window's fundamentals: the window's structure, launch and session restore, the page shown in the card, tab selection, creation (at the top), closing and reordering in the sidebar, navigation controls, opening and switching tabs through the command bar, hiding and revealing the sidebar, a permission prompt with the sidebar shown and hidden, an extension action's popup, the downloads indicator, page full screen, and docked DevTools
 
 ### Requirement: A failed nightly run retries once, then reports
-A nightly quality run whose first attempt fails SHALL have its failed jobs run once more, without anyone starting them. Its result SHALL be reported in the `quality-failure` issue only once no retry remains: a failure opens the issue, or adds to the open one, and a pass closes it. A run started by hand SHALL NOT be retried, and SHALL report to the issue only when asked to.
+A quality run on `main` whose first attempt fails, the nightly run or one started by hand, SHALL have its failed jobs run once more, without anyone starting them. The nightly run's result SHALL be reported in the `quality-failure` issue only once no retry remains: a failure opens the issue, or adds to the open one, and a pass closes it. A run on another branch SHALL NOT be retried. A run started by hand SHALL report to the issue only when asked to.
 
 #### Scenario: Regression on main
 - **WHEN** a commit that reached `main` breaks a runtime test, and the nightly run fails in its first attempt and again when its failed jobs are re-run

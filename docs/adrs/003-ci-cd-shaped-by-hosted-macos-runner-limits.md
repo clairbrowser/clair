@@ -63,8 +63,8 @@ Every hosted macOS job runs on GitHub's `xcode-27` runner. The native build and 
 | Merge gate: native build and tests | GitHub-hosted Mac | A merge group that changes the native layer |
 | Merge gate: script tests, and compiling the runtime tests | GitHub-hosted Mac | A merge group that changes a script or a file its tests read, or a runtime test |
 | Engine smoke test | GitHub-hosted Mac | Each engine build, before the engine is published. It needs an unlocked login session, which the self-hosted Mac's runner doesn't have |
-| Quality checks: the runtime suite | GitHub-hosted Mac, 3 jobs | The nightly schedule; a release whose commit no run passed on; the author, by hand |
-| Retry of a failed night | Linux | The end of a nightly run whose first attempt failed |
+| Quality checks: the runtime suite | GitHub-hosted Mac, 3 jobs | Each night, started by a Cloudflare Worker (`infra/nightly-quality`); a release whose commit no run passed on; the author, by hand |
+| Retry of a failed night | Linux | The end of a run on `main` whose first attempt failed |
 | Release: package, sign, notarize, publish | Self-hosted Mac | The author, by hand from `main` |
 
 ### Consequences
