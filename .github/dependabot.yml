@@ -1,5 +1,6 @@
-# Upgrades the actions in .github/workflows and the Python packages in
-# resources/dmg. Each action is pinned to a commit SHA with its version in a
+# Upgrades the actions in .github/workflows, the Python packages in
+# resources/dmg and the packages that build the Worker in infra/nightly-quality.
+# Each action is pinned to a commit SHA with its version in a
 # comment (uses: owner/name@<sha> # vX.Y.Z), and Dependabot updates both. Pin a
 # new action the same way.
 #
@@ -33,4 +34,19 @@ updates:
       include: scope
     groups:
       dmg-minor-and-patch:
+        update-types: [minor, patch]
+
+  # pnpm's lockfile. A merged update changes nothing until the Worker is
+  # deployed again (infra/README.md).
+  - package-ecosystem: npm
+    directory: /infra/nightly-quality
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      nightly-quality-minor-and-patch:
         update-types: [minor, patch]
