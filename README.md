@@ -38,7 +38,7 @@ TODO
 
 ### Testing
 
-Which tests to write, at which layer, and how they're kept few and fast: [docs/testing.md](docs/testing.md).
+How the tests are arranged, every check with where it runs and how long it may take, and why: [docs/testing.md](docs/testing.md).
 
 ### Architecture decision records
 

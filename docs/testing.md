@@ -1,165 +1,119 @@
 # Testing
 
-Which tests Clair keeps, where each belongs, and how they're looked after. `CLAUDE.md` has the rules in short ("Unit tests in ClairUI", "Runtime tests", "Maintaining tests"); this page has the reasons, the examples they come from and the costs. [Building](building.md#quality-checks) describes how the suites run.
+How Clair's tests are arranged: what exists, where each runs, how long it may take, and why it is set up this way. The rules for writing a test are in `CLAUDE.md` ("Testing policy", "Unit tests in ClairUI", "Runtime tests", "Maintaining tests"). [Building](building.md#quality-checks) has the detail of running and debugging the runtime suite, and [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) the options that were weighed.
 
-## What the tests cost
+## The shape
 
-Every merge that changes the native layer waits for the unit tests, in its merge group; a pull request's own pushes run none of them, so run the suites you changed locally before queueing. The runtime suite runs every night on `main` and before a release, so its time is paid once a day, but a test that fails there fails for everyone who merged that day. Counts and times are from 21 December 2026; measure again before relying on them.
+A change is checked in four places, each with one job:
 
-| Layer | Where | Tests | Time on a hosted Mac | What one more costs |
+| Stage | When | What it is for | Runs on |
+| --- | --- | --- | --- |
+| Local | Before queueing | The only build and test of Swift before the merge queue | The development Mac |
+| Pull request | Each push | Fast feedback: lint, script tests, the engine check | Linux, about a minute |
+| Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a Mac for each area the change touches |
+| Night | 07:00 UTC, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
+
+A release ships only a commit the night's run passed on, and runs the suite itself when that commit has no passed run.
+
+## Why it is arranged this way
+
+- **GitHub's hosted Macs are scarce.** The organization gets at most five at once, on a preview image (`xcode-27`). By day a job can wait a long time, and GitHub cancels one that no runner took after about half an hour ("The job was not acquired by Runner of type hosted"). So Mac work is kept small, and placed where a missing runner hurts least.
+- **A pull request's pushes use no Mac.** A pull request is pushed to several times and merged once: in one week, pushes started 72 native builds and merges 35. Mac time should follow merges. The one exception is the patch check, which is due to move to Linux.
+- **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
+- **The gate's Mac jobs are meant to move to a second provider's runners,** with a monthly budget of minutes and two machines at once. Until then they stay on `xcode-27`, and the night keeps GitHub's Macs to itself either way.
+- **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs. In the queue it made every merge take 45 to 50 minutes, and 12 of the queue's last 18 failures were runtime tests. At night the hosted Macs are free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
+- **One retry, then an issue.** A failed night re-runs its failed jobs once, then opens the `quality-failure` issue with the failing tests and the commits since the last pass.
+- **A release counts only a run on exactly its commit.** Releasing the commit the night tested needs no Mac by day. Matching by file tree, or across documentation-only commits, was dropped with the other skips below.
+- **One condition a job.** Skips had been added one at a time to save minutes, until nobody could tell from a pull request what would run. Each job now has one condition, from its event and its area, and the table below is the whole of it. Don't add a skip on top of another.
+- **Agents never start the runtime suite.** In one week, runs started by hand on branches used 1,760 Mac minutes, second only to the merge queue. `quality.yml` starts on its schedule, in a release, or when the author starts it.
+- **No test compiles Chromium, and none runs on the self-hosted Mac.** That Mac builds engines and signs releases, has no login session, and never runs a pull request's code ([ADR 001](adrs/001-where-to-build-the-chromium-engine.md)). A change to the engine merges only once its engine is published.
+
+## What runs
+
+Every check, with its time on 21 December 2026 and the time it should stay under. The goal for the whole merge gate is 5 minutes; the native job is what keeps it from that today.
+
+| Check | What it does | Runs for | Runner | Now | Goal |
+| --- | --- | --- | --- | --- | --- |
+| `Lint` | shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the ClairUI project's format | Every pull request push and merge group | Linux | 30 s | 1 min |
+| `Linux script tests` | The tests of the scripts that run on Linux: the engine update, the translation sync, the gate's own | The same, when `linux_scripts` changed | Linux | 20 s | 1 min |
+| `Engine key`, `Engine check` | Works out the engine key; passes when it is unchanged or its engine is published | Every pull request push and merge group | Linux | 20 s | 1 min |
+| `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos. Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | Mac | 20 min | Move to Linux |
+| `Native layer build and tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 15 min | 5 min |
+| `Script tests` | Every other `*.test.sh`, three at a time | A merge group, when `mac_scripts` changed | Mac | 3 min | 3 min |
+| `Runtime compile` | Builds the runtime suite, and checks its groups name real classes | A merge group, when `runtime_build` changed | Mac | 1 min | 2 min |
+| `Probe compile` | Builds the probe and its tools | A merge group, when `probe_build` changed | Mac | 2 min | 2 min |
+| `Merge gate` | The verdict: every job above did what this table says. The one required check | Every pull request push and merge group | Linux | 5 s | |
+| `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite | The night, a release whose commit has no passed run, the author by hand | 3 Macs | 26 to 32 min each | 25 min each, within 5 min of each other |
+| `Smoke test` | Launches a newly built engine and loads a page | Each engine build, before it is published | Mac | under 1 min | 1 min |
+| The probe (`tests/probe/`) | Compares windows with Arc, Dia or another build, and walks the window through its sizes | By hand, when a view changes | The development Mac | | |
+
+The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A change under `.github/workflows/` counts as every area.
+
+| Area | Paths |
+| --- | --- |
+| `native` | `native/**`, `resources/icon/logo-mono-large.svg`, `resources/icon/logo-mono-tile.svg`, `scripts/package/fetch-sparkle.sh`, `scripts/check-localization.sh` |
+| `patch` | `engine/**` but for `*.test.sh`, `resources/icon/**`, `ungoogled-chromium`, `build.sh`, `native/ClairHost.h` |
+| `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h`, `tests/probe/**` |
+| `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**`, `tests/probe/**` |
+| `runtime_build` | `tests/runtime/ClairRuntimeTests*` |
+| `probe_build` | `tests/probe/ClairProbe*`, `tests/probe/lib.sh`, `tests/probe/tools/**` |
+
+A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is.
+
+`Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
+
+## The kinds of test
+
+A behavior is tested once, at the cheapest kind that can show it's broken.
+
+| Kind | Where | How many | Cost of one more | Checked by |
 | --- | --- | --- | --- | --- |
-| Logic unit test | `native/ClairUITests`, a suite that opens no window | about 1,270 | 2.5 minutes together | about 0.1 s |
-| Window unit test | `native/ClairUITests`, the `@Suite(.serialized)` suites that open a window or run the run loop | about 200 | 8.5 minutes together | about 2.5 s |
-| Script test | `*.test.sh` beside its script | one file a script | seconds | seconds |
-| Runtime test | `tests/runtime/ClairRuntimeTests`, XCUITest against the packaged app | 168 | 71 minutes, over three jobs | 26 s on average, 6 s before its first step |
+| Logic unit test | `native/ClairUITests`, a suite that opens no window | about 1,270 | 0.1 s | `Native layer build and tests` |
+| Window unit test | `native/ClairUITests`, a suite that opens a window or runs the run loop | about 200, and three quarters of the unit tests' time | 2.5 s | The same |
+| Script test | `*.test.sh` beside its script | 45 files | seconds | `Script tests`, `Linux script tests` |
+| Runtime test | `tests/runtime/ClairRuntimeTests`, XCUITest against the packaged app | 148, in 27 classes | 26 s on average, 6 s before its first step | `Runtime Tests` |
+| Probe | `tests/probe/` | no permanent tests | a manual run | Nobody: it is a tool |
 
-The unit tests grew from 444 to 1,478 in five weeks, and the runtime suite from 103 to 168. While the suite ran in the merge queue, 12 of its last 18 failures there were in the runtime suite, each costing about 50 minutes; that is why it now runs nightly.
+Which kind a behavior belongs to:
 
-A runtime test's cheapest part is the launch: the tests that do almost nothing else take 6 to 7 s (`NativeWindowStructureTests.testBrowserWindowLayoutWithoutTheToolbar`, `EngineTextTests.testTheEnginesTextComesFromTheCatalog`). A second profile and its Space add about 10 s (`ProfilesTests.startWithWorkProfile`), and a relaunch 8 to 12 s.
+| What decides the behavior | Kind |
+| --- | --- |
+| Swift in `ClairUI` that needs no view: a list's order, a filter, a menu's items, a schedule | Logic unit test, against `FakeHost` and `FakeBrowser` |
+| A view of `ClairUI`: its layout, what it reads from the model, its keyboard and pointer handling | Window unit test: one layout test and one observation test for the view |
+| How a view looks: a colour, a spacing, an animation, a place checked against Arc | The probe, when the change is made |
+| A shell script, or C++ in `engine/overlay` that includes no Chromium header | Script test |
+| The engine: Chromium's behavior, or overlay code that needs Chromium | Runtime test |
+| What one launch writes and another reads: preferences, the session, a profile's folder | Runtime test |
+| The data folder, the keychain item, the first run, a reset | Runtime test |
+| The package: Sparkle, an update and its relaunch | Runtime test |
+| Another process: an extension, a link from another app | Runtime test |
+| The keyboard or pointer crossing between `ClairUI` and a page | Runtime test |
 
-## Which layer a test belongs to
+When a behavior crosses kinds, the runtime test walks one path through the seam and the unit tests walk the branches.
 
-A behavior is tested once, at the cheapest layer that can show it's broken. The other layers rely on that test and don't repeat it.
+## Before queueing a pull request
 
-| What decides the behavior | Layer | How |
-| --- | --- | --- |
-| Swift in `ClairUI` that needs no view: a list's order, a filter, a menu's items, what a control is left out at a width, a schedule | Logic unit test | Call the function, or drive the controller against `FakeHost` and `FakeBrowser` (`FolderPopoverListTests`, `TabSelectionLogicTests`, `IdleInstallScheduleTests`) |
-| A view of `ClairUI`: its layout, what it reads from the model, its keyboard and pointer handling | Window unit test | One `expectSoundLayout` test and one observation test for the view; another only for an edge case the logic can't show |
-| How a view looks: a place checked against Arc, a colour, an opacity, an animation | No permanent test | `tests/probe/compare.sh` and `resize-walk.sh` when the change is made; the layout test keeps it sound afterwards |
-| C++ in `engine/overlay` that includes no Chromium header | Script test | Compile it alone with the system's clang, as `scripts/engine/order-key.test.sh` does for `clair_order_key.mm` |
-| A shell script | Script test | Its `*.test.sh` |
-| The engine: Chromium's own behavior, or `engine/overlay` code that needs Chromium | Runtime test | |
-| What is written to disk and read by another launch or another version: Local State, preferences, the session, a profile's folder | Runtime test | Quit, read or edit the file, start again (`FoldersTests.testFolderRecords`) |
-| The data folder and the keychain item, the first run, a reset | Runtime test | `AppTests.testUsesClairsDataDirectoryAndKeychainItem`, `DataResetTests` |
-| The package: Sparkle, the update and its relaunch, the app's icon and Info.plist | Runtime test | `UpdateMenuTests`, `IdleInstallTests` |
-| Another process: an extension, a page's script, a link from another app, the Dock | Runtime test | `LinkRulesTests`, `ExtensionActionTests` |
-| The keyboard or the pointer crossing between `ClairUI` and a page | Runtime test | `FindTests`, the rename step of `PinsTests.testPinLifecycle` |
+A pull request's own run builds nothing on a Mac, so a Swift error or a failing unit test first shows in the merge group, which removes the pull request from the queue. Run what the change touches first:
 
-Most of the runtime suite's time is there because the decision is made in the engine, where only a launch can reach it: the tab shown after a close, the session, idle tabs. Where a design leaves a choice, a decision made in `ClairUI`, or in plain C++ a script test can compile, is checked in seconds.
+- **Swift:** `xcodebuild … test -only-testing:ClairUITests/<Suite>` for each suite whose code changed or that tests the views it touches.
+- **A view:** `tests/probe/resize-walk.sh` and `tests/probe/compare.sh`, with the states and modes it touches.
+- **A script:** its `*.test.sh`, and `shellcheck -S warning`.
+- **A runtime test:** build the suite, and leave running it to the night: `xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests -destination "platform=macOS,arch=arm64" build-for-testing`.
 
-When a behavior crosses layers, the runtime test walks one path through the seam, and the unit tests walk the branches. `UpdateTests.anIdleInstallWaitsForEveryBlocker` shows that any blocker stops the install and `IdleInstallScheduleTests` when it's tried again; `IdleInstallTests.testIdleInstallWaitsForEveryBlocker` then only has to show that the engine reports each blocker, not hold each for three idle periods.
+## Keeping the suites small
 
-## What makes the suites grow
-
-Each pattern below was found in the suites as they stood on 21 December 2026 (unit tests as of `26f79f0`).
-
-### A runtime test repeats what a unit test pins
-
-`NestedFoldersTests.testAClosedFoldersPopover` checks that the popover lists a folder's tabs flat, in the sidebar's order, and that typing filters them. `FolderPopoverListTests.nestedFoldersAreListedFlat` and `searching` pin both, in milliseconds. What needs the app there is the pointer resting on the row and the keyboard going back to the page.
-
-`NewTabPageTests.testANewWindowShowsTheShortcuts` compared the rows' labels and keys with the test's own copy of them, three times, though `NewTabPageViewTests.theFourRowsInOrder` pins both. `ProfilesTests.testWarnBeforeQuitting` checked the quit dialog's sentence and that its buttons exist, which `ClairDialogTests.quitDialogIsWordedAndLaidOutAsDias` pins, before the part that needs the app: that Always quit is remembered by the next launch. Both now leave those checks to the unit tests.
-
-### Several runtime tests launch the same app
-
-A test class's functions often start alike and check one thing each, so each pays the launch and the setup again. These were found, and merged since:
-
-- `NewTabPageTests`: four tests started with `startWithPage()` and took 47 s; three of them checked the view in a new window, and are now `testANewWindowShowsItAndAnIncognitoWindowDoesnt`.
-- `ProfilesTests`: 13 of 15 tests called `startWithWorkProfile()`, about 16 s each time. Two loaded the same extension into the same two profiles, and are now `testAnExtensionAndAHiddenProfilesWindow`. It's 10 of 12 now.
-- `OnboardingTests`: two tests shared their first seven steps, a first run and an Arc import, and are now `testAnImportsTodayTabsOpenInTheFirstWindowAndSurviveAClose`.
-- `TabCloseTests`: all six tests called `startInHome()`. Two became steps of `testATabClosedByItsPageAndOneThatStays`.
-
-A shared launch isn't always enough. `FullscreenTests.testHiddenCursorNoticeEndsWithEscape` and `testPointerLockInPageFullscreenShowsTheFullscreenNotice` both open `pointer-lock.html` and lock the pointer, but each ends its lock with Esc, and Chromium refuses a new lock for 1.25 s after that: merged, the second would need a fixed sleep. They stay apart.
-
-The long scenarios show the other way works: `PinsTests.testPinLifecycle` walks a pin's whole life, from pinning to Restore Last Closed Tab, on one launch in 33 s.
-
-### Fixed sleeps
-
-The suite's own `Task.sleep` calls added up to at least 330 s of its 71 minutes, and helpers that sleep are called many times. About 300 s of fixed waiting has gone since, as each entry says.
-
-- **Before a quit.** `// Let session restore write the tabs.` and a 3 s sleep came before most quits and before the last window's close: most of `RestoreTests`' 33 sleeps were this one, and `FoldersTests`' `relaunch()` helper slept 3 s before each quit. They waited for nothing: Chromium's session service does save 2.5 s after a change, but a quit ends each profile's session service first, which saves what's pending, and commits the preferences (`Browser.quit()`'s comment has the calls). Those sleeps are gone. What a test waits for before a quit is its own last step, when XCUITest sent it: the key or click may reach Clair after the quit does.
-- **To show nothing happens.** `ProfilesTests.testAnExtensionAndAHiddenProfilesWindow` slept 2 s after each of six `chrome.windows.update` calls, though each call's promise had resolved and the engine refuses at once; it checks after each call now, and after the next step. `IdleInstallTests` held each of four blockers for three idle periods, 60 s; it now waits for the line Clair logs when an idle install is held back by that blocker alone, which says more in a third of the time.
-- **A clock that's too slow.** `TabAutoCloseTests.testIdleTimeAcrossARelaunch` sleeps about 45 of its 65 s, because the test clock's smallest unit is a second and a relaunch has to fit well inside the setting: a hosted runner's relaunch and checks take 15 to 20 of the setting's 24 s already. Its sleeps count from when the tab went idle, so the test's own steps are part of them.
-- **In unit tests.** `KeyboardAfterRenameTests.settle(for:)` sleeps 0.1 s on each call, `DownloadFlightTests.theCatchLeavesTheButtonInPlace` 0.6 s, and `FindBarTests` 50 ms four times to show nothing searched. `OverlayViewsTests` and `PeekTests` show the other way: the wait is a closure the test replaces (`state.wait`, `confirm.wait`), so no time passes.
-
-### The real network
-
-`CertificateDataTests.testFetchesPKIMetadataOnAFreshDataFolder` took 63 s: it waited out the component updater's first check, a minute after launch, and then downloads from Google, the one request the suite still sends to the real network. Chromium's `--component-updater=initial-delay=10` makes the wait ten seconds.
-
-`SearchTests.testSuggestionsFromGoogle` needed Google to answer with suggestions, and failed a merge group when it didn't. Its successor, `testTheSearchEnginesSuggestionsAreListedAndSearched`, gets them from `tests/runtime/server.py`: `run.sh` makes a certificate for `www.google.com` for the run, and the test starts Clair with `--host-resolver-rules` and `--ignore-certificate-errors-spki-list`, so the suggest request Clair builds for Google reaches the server over HTTPS, and the test reads what it sent (`/paths`). Use the same two switches for any other host a test must hear from. `SearchTests.testSearchingOpensGoogle` reads the request the tab is about to send and needs no answer.
-
-### Tests that never run
-
-`FoldersTests.testDraggingIntoAndOutOfFolders`, `NestedFoldersTests.testDraggingNestedFolders` and `SplitViewTests.testAMiddleClickClosesASplit` threw `XCTSkip` wherever the runner may not post mouse events, which is every hosted runner. They and their helpers were kept up to date and checked nothing in CI, so they were deleted: the unit tests cover the drops (`FolderRowsTests`, through `PinsLogic.listDrop`) and the row's middle-click (`TabListCellTests`). One step is left that only runs where the runner may post events: `SplitViewTests.testASplitComesBack` drags the divider there, and goes on without the drag elsewhere.
-
-### A unit test goes through a window for a decision
-
-`FolderPopoverViewTests.aSplitsPagesHaveItsButton` opens a window to click a row's button and find `closeSplit` called. `FolderPopoverListTests.aSplitsPagesHaveARowEach` already pins that the row's action is `.closeSplit`, without a window. The window test's own part is that the button is wired to the row's action, which one test shows for every kind of row.
-
-### A unit test checks how a view looks
-
-`SidebarFooterTests.aWholeStripsItemsLook` and `aCompactStripsItemsLook` compare layers' opacities and dot sizes with the view's own constants (`views[0].look.dotInk == Item.currentDotOpacity`). `MediaPlayerViewTests.theListEndsEightPointsAboveTheBanner` lays a window out four times for one spacing. What's a decision in them, such as which item is the wide one, has its own test.
-
-### Arguments that take the same branch
-
-`MediaPlayerViewTests.theSidebarLaysOutSoundlyWithCards` takes six pairs of a card count and a banner, each at rest and fanned, at two widths: 24 layout passes, where the rule asks for the smallest and the largest. `MediaPlayerViewTests.oneLineShowsWhileTheListOverflows` runs `.waiting` and `.complete` for a line that only depends on whether a banner shows. `SidebarFooterTests.nineSpacesFitBetweenTheButtons` and `SidebarPaneTests.theWindowLaysOutSoundlyFromItsSmallestSize` are parameterized over one value.
-
-### "A spec scenario" as a reason
-
-`CLAUDE.md` asked for a test for each spec scenario no other test covers. The specs have scenarios for where a control sits and what a title reads, so each got a test, often at both layers: the sidebar spec's "The keyboard after a rename" has the ten tests of `KeyboardAfterRenameTests` and a runtime test. A scenario needs a test at one layer, and a scenario about looks needs none.
-
-## Runtime tests
-
-### What a new one must justify
-
-Say in the test's comment which row of the table above makes it a runtime test. Without one, it's a unit test. A regression test names the bug and why a unit test couldn't have caught it.
-
-Don't write one for:
-
-- what a unit test pins: a title, a menu's items and their order, a list's order or its filter, a dialog's wording;
-- how something looks;
-- each branch of a decision: one path through the seam, and the branches in unit tests;
-- a variant of an existing test's path: add its step there;
-- a behavior that can't run on a hosted runner. A test that always skips is deleted, or rewritten so it runs (`SplitViewTests.testDroppingATabOnATabsRow` drags with XCUITest's own drag for that reason).
-
-The build-pipeline spec lists what the suite covers at least ("Runtime suite contents", "Native window coverage"). Those stay, whatever else is merged or removed.
-
-### Extend a launch before adding one
-
-Before adding a test function, look for one in the class that starts the same way: the same arguments, preferences, profiles and pages. Add the new steps to it, and say in its comment what it now covers. A new function needs a launch the others can't share: other arguments or preferences, a first run, or a state the earlier steps would spoil.
-
-A scenario still has to fail clearly. Keep it under about 60 s (the allowance is 120 s, and `LinkRulesTests.testLinksFromOtherApps` already takes 96), give each step's assertion a message that says which step it was, and use `require()` for a step the later ones depend on.
-
-### What makes one cheap
-
-- **Wait on a condition.** `Harness.wait(for:until:)`, `waitForTabs`, `waitForSpace`, `waitForExistence`. A new `Task.sleep` needs a comment saying what can't be waited for. Where the harness has nothing to wait on, add it to the harness once rather than sleeping in each test.
-- **Showing that nothing happens.** Don't sleep after each case. Do the cases, then one step the app must finish after them, and check once.
-- **Clocks.** Shorten them through the test's environment (`CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS`, `CLAIR_TEST_UPDATE_IDLE_SECONDS`, Chromium's own switches), and wait the shortest time that still shows the behavior.
-- **No real network.** Pages come from `tests/runtime/pages` through `server.py`. A request that must go elsewhere is read as it's sent, not answered, or sent to `server.py` in that host's name, as `SearchTests` does.
-- **Relaunches.** Each costs 8 to 12 s. Check everything a relaunch can show after the one relaunch.
-- **Setup.** Write state to the data folder before the launch where the test isn't about making it (`NestedFoldersTests.start(with:)` writes its folders' records), rather than clicking through the UI to build it.
+- **Extend a launch before adding a runtime test.** A test with the same arguments, preferences, profiles and pages takes the new steps. A relaunch costs 8 to 12 s: check everything it can show after one.
+- **Wait on a condition, never for a time.** No sleep is needed before a quit: quitting saves the session and the preferences. To show that nothing happens, check once after a later step.
+- **No real network.** Pages come from `tests/runtime/pages`. A request for another host is sent to the suite's server in that host's name, with `--host-resolver-rules` and `--ignore-certificate-errors-spki-list`, as `SearchTests` does.
+- **Each change that adds a test** merges or removes what it supersedes, and says in its pull request what it cost: launches added and removed, or window tests added and removed.
+- **When a runtime job grows,** shorten it by merging, moving to a unit test or removing. Moving classes between the three groups (`.github/scripts/quality/runtime-test-group.sh`) evens them out without shortening any, so do it last.
 
 ### A retried pass is a failure
 
-`tests/runtime/run.sh` retries a failed test once, so a test that fails half the time passes most runs and fails a night now and then. A test that failed and then passed has a bug, in the test or in Clair. Find them in a job's log:
+`tests/runtime/run.sh` retries a failed test once, so a test that fails half the time passes most nights and fails one now and then. A test that failed and then passed has a bug, in the test or in Clair. Find them in a job's log:
 
 ```sh
 gh run view --job <id> --log | grep -E "Test Case .* failed \("
 ```
 
 Fix the wait or the race, or delete the test. Don't raise a timeout to get past it, and don't leave it for the retry.
-
-## Unit tests
-
-`CLAUDE.md`'s "Unit tests in ClairUI" has the rules. What the patterns above add to them:
-
-- **Test the decision, not the view.** Put the decision in a function or a type that needs no view, and test that. The window suites are 14% of the tests and 77% of the time.
-- **Looks have no test.** A colour, an opacity, a spacing or a curve is checked with the probe when it changes. A test that compares a view with its own constants passes whatever the constants are.
-- **One layer.** A scenario the runtime suite has to walk, such as the keyboard reaching the page, doesn't also need every variant through a window.
-- **Showing that nothing happens** takes no time when the wait is a closure the test replaces.
-
-## Maintaining tests
-
-Each time a change adds or changes a test:
-
-1. **Read the suite or the class it lands in**, all of it, before writing the test.
-2. **Merge or remove what the new test supersedes**, in the same pull request: a test whose path the new one walks, a variant that now takes the same branch, a runtime test whose decision moved into `ClairUI`. Delete a removed test with the helpers only it used.
-3. **Say what it cost.** For a runtime class, give in the pull request the class's time in the latest run on `main`, and the launches and relaunches the change adds and removes (6 s a launch, 8 to 12 s a relaunch). Don't start a quality run only to time it: that takes three hosted Macs for half an hour. The next nightly run after the merge has the real time; read the class there, and follow up if it grew by more than the pull request predicted. Each job's log has a line for each class and each test:
-
-   ```sh
-   gh run view --job <id> --log | grep -E "Test Case .* (passed|failed) \(|Executed [0-9]+ tests"
-   ```
-
-   For unit tests, give the number of tests added and removed in suites that open a window. A pull request that adds runtime time also says what it merged or removed to make room, or why nothing could go.
-4. **Fix or delete a test that passed on its retry**, whoever's change it was.
-
-Moving classes between the three runtime jobs (`.github/scripts/quality/runtime-test-group.sh`) evens them out without making any of them shorter. Do it last: once the longest job's classes have nothing left to merge, move or remove.
