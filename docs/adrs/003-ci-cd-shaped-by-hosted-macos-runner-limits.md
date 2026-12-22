@@ -45,21 +45,21 @@ Chosen option: "Quality checks nightly, gating releases, behind a fast merge gat
 
 Each stage has one job:
 
-* **A pull request** gets fast feedback from Linux: lint, the engine check, and the tests of the scripts that run on Linux. It builds nothing on a Mac. The one macOS job it can start is the patch check, when it changes what that check applies and its engine isn't published yet.
-* **Its merge group** is the last check before `main`. It runs the Linux jobs again on the commit that will land, and each of its two macOS jobs whose area of the repository changed: `ClairUI tests` (the native build and unit tests) and `Script tests` (the script tests, and the compiling of the runtime tests). It runs no patch check, because it can't land without a published engine, which the same patches built.
+* **A pull request** gets fast feedback from Linux: lint, the engine check, and the tests of the scripts that run on Linux. It starts no macOS job. Its patch check, when it changes what that check applies and its engine isn't published yet, runs on Linux too: it applies every patch, the overlay and the logos, and leaves the two steps that need a Mac, compiling the icon and unpacking the macOS toolchains, to the engine build.
+* **Its merge group** is the last check before `main`. It runs the Linux jobs again on the commit that will land, and each of its two macOS jobs whose area of the repository changed: `ClairUI tests` (the native build and unit tests) and `Script tests (macOS)` (the script tests, and the compiling of the runtime tests). It runs no patch check, because it can't land without a published engine, which the same patches built.
 * **The night** runs the runtime suite on `main`'s latest commit, whatever merged that day. A failed night re-runs its failed jobs once, and then opens the `quality-failure` issue with the commits merged since the last pass.
 * **A release** ships only a commit the suite passed on. It counts a quality run that passed on exactly that commit, normally the night's, and runs the suite itself when there is none. Releases are packaged and signed on the self-hosted Mac, the only place the signing secrets go.
 
 One path map says which paths each job owns (`.github/scripts/merge-gate/changed-areas.sh`). Documentation, OpenSpec files, Changie fragments, the appcast, `crowdin.yml` and `version.txt` are in no area, so such a change uses no Mac at any stage before the night. An earlier design also skipped a merge group's macOS jobs, and the night's suite, when a run had already passed on the same file tree or a documentation-only step from it. Those skips had been added one at a time, for speed, until nobody could tell from a pull request what would run, and they were dropped. The one result still reused is the plain one: a release counts a quality run on its own commit.
 
-The merge group's two macOS jobs run on GetMac's runners, a third-party provider's, which give two Macs at once outside GitHub's limit of five. Every other hosted macOS job runs on GitHub's `xcode-27` runner: the patch check, because a pull request's pushes would spend GetMac's minutes, the night's suite, which is three jobs at once, and the engine's smoke test. GetMac's Macs start each job with the display asleep and the screen locked, so the native build and tests run `caffeinate` to wake the display: on a Mac whose display is asleep, AppKit finishes no animation. [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how GetMac's runners are locked down.
+The merge group's two macOS jobs run on GetMac's runners, a third-party provider's, which give two Macs at once outside GitHub's limit of five. Every other hosted macOS job runs on GitHub's `xcode-27` runner: the night's suite, which is three jobs at once, and the engine's smoke test. GetMac's Macs start each job with the display asleep and the screen locked, so the native build and tests run `caffeinate` to wake the display: on a Mac whose display is asleep, AppKit finishes no animation. [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how GetMac's runners are locked down.
 
 | Work | Runs on | Started by |
 |---|---|---|
 | Engine build | Self-hosted Mac | The author, by hand or through a release |
 | Merge gate: lint, engine check | Linux | Every pull request and merge group |
 | Merge gate: Linux script tests | Linux | The same, when a script changed |
-| Patch check | GitHub-hosted Mac | A pull request that changes what the check applies, until its engine is published |
+| Patch check | Linux | A pull request that changes what the check applies, until its engine is published |
 | Merge gate: native build and tests | GetMac-hosted Mac | A merge group that changes the native layer |
 | Merge gate: script tests, and compiling the runtime tests | GetMac-hosted Mac | A merge group that changes a script or a file its tests read, or a runtime test |
 | Engine smoke test | GitHub-hosted Mac | Each engine build, before the engine is published. It needs an unlocked login session, which the self-hosted Mac's runner doesn't have |
@@ -74,6 +74,7 @@ The merge group's two macOS jobs run on GetMac's runners, a third-party provider
 * Good, because a change to documentation, specs or release notes needs no macOS runner and merges in about a minute.
 * Good, because what runs can be read from the workflow's table: an event and the changed paths.
 * Good, because a release is as safe as before: it ships only a commit the suite passed on.
+* Bad, because the patch check, on Linux, can't show what only a Mac can: that the icon compiles, that the macOS toolchains download and unpack, and that the Mac's own `patch` and case-insensitive disk agree with Linux's. The engine build shows all three, and nothing merges without its engine, but a pull request learns of such a failure only when its engine is built.
 * Bad, because a pull request learns that its Swift doesn't build, or that a unit test fails, only in the merge queue, where the failure removes it from the queue. The local checks before queueing are what catch it earlier.
 * Bad, because `main` can hold a commit that fails the suite, from its merge until a fix lands. The release gate is what keeps this honest: nothing ships from a red `main`.
 * Bad, because a failure points at up to a day of merges, not at one pull request. The issue links the range, and whoever fixes it has to find the change in it.

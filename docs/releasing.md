@@ -30,6 +30,29 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 
 A dry run stops after `package` and leaves the DMG as a workflow artifact. It adds no tag, Release or appcast change.
 
+Each box is a job, and a label on an arrow says when the job it points to is skipped:
+
+```mermaid
+flowchart TD
+  start(["Start a release"])
+  night(["Nightly quality run"])
+  released(["Released"])
+
+  validate["Validate"]
+  engine["Engine"]
+  quality["Quality"]
+  package["Package"]
+  publish["Publish"]
+
+  start --> validate
+  validate -->|"skipped if the engine is published"| engine
+  engine -->|"skipped if a quality run passed on this commit, or with skip-quality"| quality
+  night -.->|"counts if it passed on this commit"| quality
+  quality --> package
+  package -->|"skipped on a dry run"| publish
+  publish --> released
+```
+
 If `publish` fails, see [If `publish` fails](#if-publish-fails).
 
 ## Manual release checklist

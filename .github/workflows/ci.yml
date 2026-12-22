@@ -4,12 +4,12 @@
 #   Job                            Runner   pull_request           merge_group
 #   Changes                        Linux    always                 always
 #   Lint                           Linux    always                 always
-#   Linux script tests             Linux    linux_scripts          linux_scripts
+#   Script tests (Linux)           Linux    linux_scripts          linux_scripts
 #   Engine key                     Linux    always                 always
-#   Patch check                    macOS    patch, engine unbuilt  never
+#   Patch check                    Linux    patch, engine unbuilt  never
 #   Engine check                   Linux    always                 always
 #   ClairUI tests                  macOS    never                  native
-#   Script tests                   macOS    never                  mac_scripts or runtime_build
+#   Script tests (macOS)           macOS    never                  mac_scripts or runtime_build
 #   Merge gate                     Linux    always                 always
 #
 # A lower-case name is an area of the repository: the job runs only when the
@@ -17,17 +17,20 @@
 # the path map, and the Changes job runs it. A change to a workflow counts as
 # every area. Documentation, OpenSpec files, Changie fragments, the appcast,
 # crowdin.yml and version.txt are in no area, so they run only the jobs marked
-# always. Script tests has two parts: the script tests, for mac_scripts, and
-# the compiling of the runtime tests, for runtime_build. The merge gate holds
-# two Macs at most.
+# always. Script tests (macOS) has two parts: the script tests, for
+# mac_scripts, and the compiling of the runtime tests, for runtime_build. The
+# two script test jobs are divided by where the scripts run: a script's test
+# runs on the kind of runner the script runs on. The merge gate holds two Macs
+# at most.
 #
-# A pull request gets fast feedback from Linux, and uses a Mac only for the
-# patch check. The merge group is the last check before main: it runs each
-# macOS job whose area changed, on the commit that will land. It runs no patch
-# check, because the engine check passes only once the engine is published,
-# and engine.yml applied the same patches to build it; engine.yml re-runs the
-# engine check when it publishes an engine. The runtime suite is no part of
-# the gate: quality.yml runs it nightly on main, and releases wait for it.
+# A pull request gets fast feedback from Linux, and uses no Mac: its patch
+# check runs on Linux too. The merge group is the last check before main: it
+# runs each macOS job whose area changed, on the commit that will land. It
+# runs no patch check, because the engine check passes only once the engine is
+# published, and engine.yml applied the same patches to build it; engine.yml
+# re-runs the engine check when it publishes an engine. The runtime suite is
+# no part of the gate: quality.yml runs it nightly on main, and releases wait
+# for it.
 #
 # The Merge gate job passes only when every other job did what this table says
 # (.github/scripts/merge-gate/merge-gate.sh, which holds the same table), so
@@ -192,7 +195,7 @@ jobs:
     # Two parts, each for its own area: the script tests (mac_scripts), then
     # the compiling of the runtime tests (runtime_build). They share a job so
     # that the merge gate holds two Macs at most.
-    name: Script tests
+    name: Script tests (macOS)
     needs: changes
     if: >-
       ${{ github.event_name == 'merge_group' &&
@@ -240,8 +243,8 @@ jobs:
       # actool run alone afterwards, as they used to run after package.test.sh:
       # Xcode's tools can start CoreSimulator, whose disk image service has
       # unmounted DMGs under dmgbuild (see package.sh). The engine update
-      # and translation sync scripts' tests run in the Linux script tests job,
-      # where those scripts run.
+      # and translation sync scripts' tests run in the Script tests (Linux)
+      # job, where those scripts run.
       - name: Run script tests
         if: ${{ env.SCRIPTS_CHANGED == 'true' }}
         env:
@@ -277,9 +280,12 @@ jobs:
   # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
   # there, as do those of the scripts that Linux jobs of this workflow,
   # quality.yml, retry-quality.yml and engine.yml run, the Merge gate's own
-  # among them.
+  # among them. The patch check runs build.sh's steps on Linux, with GNU
+  # patch, so the tests of the steps it runs are here too; they also run in
+  # Script tests (macOS), because the engine build runs the same steps on the
+  # Mac.
   linux-scripts:
-    name: Linux script tests
+    name: Script tests (Linux)
     needs: changes
     if: ${{ needs.changes.outputs.linux_scripts == 'true' }}
     runs-on: ubuntu-latest
@@ -296,7 +302,9 @@ jobs:
           for test in scripts/engine/engine-update.test.sh .github/scripts/engine-update-status.test.sh \
             .github/scripts/merge-gate/changed-areas.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
             .github/scripts/quality/report-quality.test.sh scripts/engine/engine-published.test.sh \
-            .github/scripts/crowdin/translation-pr.test.sh; do
+            .github/scripts/crowdin/translation-pr.test.sh \
+            engine/steps/patch-no-fuzz.test.sh engine/steps/apply-overlay.test.sh \
+            engine/steps/install-native-contract.test.sh engine/steps/filter-domain-substitution.test.sh; do
             echo "==> $test"
             "$test" || failures=$((failures + 1))
           done
@@ -412,21 +420,24 @@ jobs:
           fi
 
   patch-check:
-    # Fetches the Chromium source and applies every patch and the overlay, so a
-    # patch that no longer applies fails here, named in the log. It compiles no
-    # Chromium. For a pull request only, and only when it changes what this
-    # job applies (the patch area) and its engine isn't published yet:
-    # engine.yml applied the same inputs to build a published one. Not in the
-    # merge queue: a merge group can't land without its engine, so the engine
-    # check alone decides.
+    # Fetches the Chromium source and applies every patch, the overlay and the
+    # logos, so a patch that no longer applies fails here, named in the log.
+    # It compiles no Chromium. It runs build.sh's patch-only mode (-c), on
+    # Linux: that leaves the macOS toolchains and the compiling of the icon to
+    # the engine build, which runs the whole prepare stage on the Mac. For a
+    # pull request only, and only when it changes what this job applies (the
+    # patch area) and its engine isn't published yet: engine.yml applied the
+    # same inputs to build a published one. Not in the merge queue: a merge
+    # group can't land without its engine, so the engine check alone decides.
     name: Patch check
     needs: [changes, engine-key]
     if: >-
       ${{ github.event_name == 'pull_request' && needs.changes.outputs.patch == 'true' &&
           needs.engine-key.outputs.changed == 'true' && needs.engine-key.outputs.published != 'true' }}
-    runs-on: xcode-27
-    # Keep .github/scripts/engine-update-status.sh's default the same.
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    # It takes about 10 minutes. Keep .github/scripts/engine-update-status.sh's
+    # default the same.
+    timeout-minutes: 30
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -440,11 +451,17 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Prepare runner
-        run: ./.github/scripts/runner/prepare-runner.sh
+      # gclient's gsutil, which fetches the PGO profiles, needs both.
+      - name: Install the fetch's Python packages
+        run: python3 -m pip install --disable-pip-version-check PySocks httplib2
 
+      # The source tree takes about 12 GB with its git objects. The disk
+      # figures are for the day a runner image leaves less than that free.
       - name: Fetch and patch (patch-only mode)
-        run: ./build.sh fetch prepare
+        run: |
+          df -h /
+          ./build.sh -c fetch prepare
+          df -h /
 
   engine-check:
     # A pull request or merge group that changes the engine key passes only

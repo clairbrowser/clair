@@ -58,7 +58,7 @@ jobs() {
      completed_at: ((("2026-11-20T10:00:00Z" | fromdateiso8601) + $secs) | todateiso8601),
      html_url: "https://example.com/job/502"},
     {id: 503, name: "Engine check", conclusion: $check, html_url: "https://example.com/job/503"},
-    {id: 504, name: "Script tests", conclusion: "failure", html_url: "https://example.com/job/504"}]}' \
+    {id: 504, name: "Script tests (macOS)", conclusion: "failure", html_url: "https://example.com/job/504"}]}' \
     >"$state/jobs.json"
 }
 
@@ -157,7 +157,7 @@ check "failed elsewhere: stays a draft" draft_untouched
 # --- Patch check timed out ----------------------------------------------------------
 
 reset false
-jobs success cancelled failure 7205
+jobs success cancelled failure 1805
 run cancelled
 check "timed out (reported as cancelled): returns to draft" made_draft
 check "timed out: the comment says so" posted_has "(timed_out)"

@@ -117,7 +117,7 @@ When the ungoogled-chromium pin is unchanged and only Clair's patches or overlay
 - **THEN** the build starts from a fresh source tree, and the published engine still matches its key
 
 ### Requirement: Fast merge gate
-Every pull request, and every merge group in `main`'s merge queue, SHALL run a merge gate on hosted runners that compiles no Chromium source and runs no runtime test. A pull request's gate SHALL run on Linux only, but for the patch check. A merge group's gate SHALL run the same jobs and, on at most two macOS runners, each job whose area changed. For a pull request that runs no patch check, the gate SHALL finish within 5 minutes.
+Every pull request, and every merge group in `main`'s merge queue, SHALL run a merge gate on hosted runners that compiles no Chromium source and runs no runtime test. A pull request's gate SHALL run on Linux only. A merge group's gate SHALL run the same jobs and, on at most two macOS runners, each job whose area changed. For a pull request that runs no patch check, the gate SHALL finish within 5 minutes.
 
 #### Scenario: Native-only pull request
 - **WHEN** a pull request changes only the native layer's Swift sources
@@ -143,6 +143,10 @@ Every pull request, and every merge group in `main`'s merge queue, SHALL run a m
 - **WHEN** a commit is pushed to a pull request that changes Swift sources, scripts and runtime tests
 - **THEN** no job builds or tests them on macOS for that push
 
+#### Scenario: Pull request that changes a patch
+- **WHEN** a commit is pushed to a pull request that changes a patch in `engine/patches/`, and its engine isn't published
+- **THEN** the patch check runs on Linux, and no job runs on macOS for that push
+
 ### Requirement: Pushes to main run no merge gate
 A push to `main` SHALL NOT run the merge gate. A commit that came through the merge queue passed it as its merge group; one pushed past `main`'s ruleset, such as the release commit pushed with the release deploy key or an admin's merge that bypasses the queue, has not passed it.
 
@@ -155,7 +159,7 @@ A push to `main` SHALL NOT run the merge gate. A commit that came through the me
 - **THEN** no merge gate job runs for that push, and the commit's files have not passed the merge gate
 
 ### Requirement: Patch check for engine changes
-A pull request that changes the engine key and a path the patch check applies SHALL also run a patch check on a hosted runner, unless its head commit's engine is published when the run starts. It applies both patch series, the overlay and domain substitution to the pinned source, without compiling. It SHALL try every patch in Clair's series and fail naming each one that does not apply. Such a pull request SHALL NOT merge until its engine is published and its patch check, if it ran, has passed.
+A pull request that changes the engine key and a path the patch check applies SHALL also run a patch check on a Linux runner, unless its head commit's engine is published when the run starts. It applies both patch series, the overlay and domain substitution to the pinned source, without compiling. It SHALL try every patch in Clair's series and fail naming each one that does not apply. Such a pull request SHALL NOT merge until its engine is published and its patch check, if it ran, has passed.
 
 #### Scenario: Patch no longer applies
 - **WHEN** a pull request bumps the ungoogled-chromium tag and one Clair patch no longer applies
@@ -487,3 +491,14 @@ A job of the merge gate that belongs to an area SHALL run only when the run's ev
 #### Scenario: Changed paths can't be listed
 - **WHEN** a run's event gives no base and head to compare
 - **THEN** every area counts as changed
+
+### Requirement: Patch check leaves the Mac's steps to the engine build
+The patch check SHALL need no Mac. It SHALL check that every logo it replaces has its place in the source, and SHALL NOT compile the app icon or fetch the macOS toolchains: the engine build does both, and a pull request can't merge without its engine.
+
+#### Scenario: Icon set that doesn't compile
+- **WHEN** a pull request changes the app icon set so that it no longer compiles, and every logo still has its place in the source
+- **THEN** the patch check passes, and the pull request's engine build fails at the icon, so its engine is never published and it can't merge
+
+#### Scenario: Toolchain download that doesn't match
+- **WHEN** a pull request changes a macOS toolchain download so that its hash no longer matches
+- **THEN** the patch check passes, and the pull request's engine build fails at that download, so its engine is never published and it can't merge
