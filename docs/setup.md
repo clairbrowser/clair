@@ -22,9 +22,9 @@ Secrets can't be read back from GitHub, Cloudflare or Crowdin. The author's 1Pas
 
 ## 1. The organization
 
-Two settings in `clairbrowser` aren't the defaults:
+In `clairbrowser`'s settings:
 
-- **Member privileges → Deploy keys** is enabled. A new organization starts with them disabled, and while they are, the release's deploy key authenticates but its pushes are refused ([Releasing](releasing.md#secrets)).
+- **Member privileges → Deploy keys** is enabled. While they're disabled, the release's deploy key authenticates but its pushes are refused ([Releasing](releasing.md#secrets)).
 - **Actions → Runner groups:** the default group, named "GetMac Runners", has repository access "Selected repositories" with only `clair`, and "Allow public repositories" on ([8](#8-getmac)).
 
 The second check needs a token with the `admin:org` scope (`gh auth refresh -h github.com -s admin:org`):
@@ -37,7 +37,7 @@ gh api orgs/clairbrowser/actions/runner-groups/<id>/repositories --jq '.reposito
 
 ## 2. The repository
 
-`clairbrowser/clair` is public. What differs from a new repository's defaults, and why:
+`clairbrowser/clair` is public.
 
 - **Settings → General → Pull Requests:** only "Allow squash merging", with the default commit message "Pull request title and commit details", so a pull request's title becomes the commit on `main`. "Allow auto-merge" on, so `gh pr merge` can queue a pull request before its checks finish.
 - **Settings → Actions → General:** "Approval for running fork pull request workflows from contributors" is "Require approval for all external contributors". [Third-party hosted runners](runner.md#third-party-hosted-runners) says why it matters.
