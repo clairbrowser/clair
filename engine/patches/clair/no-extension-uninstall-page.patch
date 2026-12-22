@@ -3,7 +3,7 @@
 --- a/extensions/browser/api/runtime/runtime_api.cc
 +++ b/extensions/browser/api/runtime/runtime_api.cc
 @@ -694,6 +694,11 @@
-     content::BrowserContext* context,
+     content::BrowserContext* browser_context,
      const ExtensionId& extension_id,
      UninstallReason reason) {
 +  // Clair: extensions' uninstall pages don't open.
