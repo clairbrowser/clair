@@ -13,8 +13,11 @@ export default defineConfig({
 		// Each night's invocation, and GitHub's answer when it refused.
 		observability: { enabled: true, logs: { enabled: true } },
 		env: {
-			// A fine-grained GitHub token, set with `cf workers secrets update`.
-			GITHUB_TOKEN: bindings.secret(),
+			// The GitHub App the Worker acts as, set with `cf workers secrets
+			// update`. The client ID isn't secret, but kept with the key, replacing
+			// the App needs no change here.
+			NIGHTLY_QUALITY_APP_CLIENT_ID: bindings.secret(),
+			NIGHTLY_QUALITY_APP_PRIVATE_KEY: bindings.secret(),
 		},
 		// In UTC: 2am in New York in winter, 3am in summer. docs/testing.md
 		// has the time too.
