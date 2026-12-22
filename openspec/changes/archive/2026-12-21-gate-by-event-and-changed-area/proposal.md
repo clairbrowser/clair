@@ -41,7 +41,7 @@ None.
 
 - **Workflows:** `ci.yml` only. `quality.yml`, `release.yml`, `engine.yml` and the runner labels are untouched by this change.
 - **Scripts:** `.github/scripts/merge-gate/changed-areas.sh` (new) and `merge-gate.sh`, each with its test; `docs-only.sh` and its test are deleted; `.github/scripts/engine-update-status.sh` and its test.
-- **Runners:** two macOS jobs are added, at the author's request, against `CLAUDE.md`'s rule. A merge group holds at most four hosted Macs, and only when it changes all four areas; a pull request holds at most one, for the patch check.
+- **Runners:** two macOS jobs are added, at the author's request, and `CLAUDE.md`'s rule against adding one now names the gate's macOS jobs, one per area. A merge group holds at most four hosted Macs, and only when it changes all four areas; a pull request holds at most one, for the patch check.
 - **Repository settings:** none. `Merge gate` stays the one required check, with the same name.
 - **Engine key:** unchanged. No file this change touches is an engine input.
 - **Specs and docs:** `build-pipeline`, ADR 003, `docs/building.md`, `docs/testing.md`, `.github/scripts/README.md`, `scripts/README.md` and `CLAUDE.md`.

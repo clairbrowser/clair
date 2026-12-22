@@ -110,12 +110,13 @@ What it costs: a draft that changes `patch` runs the patch check on each push, a
 - `Probe compile` builds `ClairProbe` for testing and runs `tests/probe/tools/build.sh`.
 - The check that `native/ClairUI.xcodeproj` holds `project.xcproj` and no `project.pbxproj` needs no Mac, and moves to `Lint`.
 
-These are two more macOS jobs, which `CLAUDE.md` forbids; the author asked for them. A merge group holds at most four Macs, when it changes all four areas, and they run in parallel, so the queue's time is the longest job's.
+These are two more macOS jobs, which `CLAUDE.md` forbade; the author asked for them, and its rule now names the gate's macOS jobs, one per area, and asks for a new area and the author's agreement before another is added. A merge group holds at most four Macs, when it changes all four areas, and they run in parallel, so the queue's time is the longest job's.
 
 ## Risks / Trade-offs
 
 - **A native failure is found in the merge queue.** A pull request whose Swift doesn't build shows a passed gate until it is queued, then leaves the queue. The local checks (`CLAUDE.md`, "Local checks") are the only earlier signal.
 - **A passed gate on a pull request says less than it did.** It means the Linux checks passed.
 - **The path map can miss a dependency.** A job that reads a file outside its area won't run when only that file changes. D2 lists what was checked and the gaps left open; a new dependency has to be added to the map with it.
+- **`Native layer build and tests` has 25 minutes,** up from 20: it takes 13 to 16 on a hosted Mac, and it is now the merge group's only run of the unit tests.
 - **A merge group can hold four Macs,** against five in the organization, while the nightly run holds three. The night is at 07:00 UTC; a merge then waits for a Mac.
 - **Drafts cost Linux minutes,** and a Mac for the patch check when they change `patch`.

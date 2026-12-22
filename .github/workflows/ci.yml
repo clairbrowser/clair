@@ -282,7 +282,8 @@ jobs:
     needs: changes
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.native == 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 20
+    # The build and tests take 13 to 16 minutes on a hosted Mac.
+    timeout-minutes: 25
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
