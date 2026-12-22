@@ -117,7 +117,7 @@ The DMG is built with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which 
 
 ### When they run
 
-- **Every night**, at 07:00 UTC (2am in New York in winter, 3am in summer), on `main`'s latest commit, whatever merged that day. GitHub's schedule is in UTC and a run can start late.
+- **Every night**, on `main`'s latest commit, whatever merged that day, at a time when GitHub's hosted Macs are more likely to be free ([Testing](testing.md#why-it-is-arranged-this-way) has the time).
 - **By hand**, on any branch, when the author starts them: `gh workflow run quality.yml`, with `--ref <branch>` for a branch other than `main`. A newer run started by hand on a branch cancels the older one. Add `-f report_issue=true` to have it report to the `quality-failure` issue as the nightly run does. An agent never starts them ("Testing policy" in `CLAUDE.md`).
 - **In a release**, when no run has passed on exactly the commit being released (`.github/scripts/quality/find-quality-pass.sh`). A release of the commit the night tested runs none.
 

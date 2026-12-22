@@ -11,7 +11,7 @@ A change is checked in four places, each with one job:
 | Local | Before queueing | The only build and test of Swift before the merge queue | The development Mac |
 | Pull request | Each push | Fast feedback: lint, script tests, the engine check | Linux, about a minute |
 | Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a Mac for each area the change touches |
-| Night | 07:00 UTC, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
+| Night | Once a night, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
 
 A release ships only a commit the night's run passed on, and runs the suite itself when that commit has no passed run.
 
@@ -22,7 +22,8 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 - **A pull request's pushes use no Mac.** A pull request is pushed to many times and merged once, so Mac time follows merges, not pushes. The one exception is the patch check, which is to move to Linux.
 - **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
 - **The gate's Mac jobs are to move to a second provider's runners,** with a monthly budget of minutes and two machines at once, which is why the gate has two Mac jobs and no more. Until then they stay on `xcode-27`. The night keeps GitHub's Macs either way.
-- **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
+- **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are most likely to be free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
+- **The night's run is scheduled for 23:00 UTC,** 6pm in New York in winter and 7pm in summer, because GitHub starts this repository's scheduled runs hours late: 5.5 to 8 hours in the week it was measured, and 11 once. So the run starts between about 11:30pm and 2am in New York. This is the only place the time is written; `quality.yml`'s `cron` sets it.
 - **One retry, then an issue.** A failed night re-runs its failed jobs once, then opens the `quality-failure` issue with the failing tests and the commits since the last pass.
 - **A release counts only a run on exactly its commit.** Releasing the commit the night tested needs no Mac by day. Any other commit runs the suite in the release.
 - **One condition a job.** Each job runs by its event and its area, and the table below is the whole of it. Don't add a skip on top of another to save minutes: what runs must be readable from a pull request.

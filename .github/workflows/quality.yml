@@ -15,10 +15,11 @@
 name: Quality
 
 on:
-  # GitHub's cron is in UTC, and a scheduled run may start late, or not at all
-  # when GitHub is busy: 07:00 UTC is 2am in New York in winter, 3am in summer.
+  # Timed so the run starts when GitHub's hosted Macs are most likely to be
+  # free. GitHub starts a scheduled run hours late, which the time allows for:
+  # "Why it is arranged this way" in docs/testing.md has the time and the reason.
   schedule:
-    - cron: "0 7 * * *"
+    - cron: "0 23 * * *"
   workflow_dispatch:
     inputs:
       report_issue:
