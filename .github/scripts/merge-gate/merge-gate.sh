@@ -24,8 +24,9 @@ set -euo pipefail
 #            then, and be skipped when the area didn't change. When the
 #            Changes job said nothing, it must pass, so a skip fails. With
 #            <area>|<area>, the job runs when either changed.
-# The macOS jobs run in the merge queue only. The patch check isn't here: the
-# engine check needs it, and fails unless it passed or was skipped.
+# The macOS jobs run in the merge queue only. The patch check, a Linux job,
+# isn't here: the engine check needs it, and fails unless it passed or was
+# skipped.
 #
 # job              pull_request    merge_group
 rules="

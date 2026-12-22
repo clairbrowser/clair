@@ -19,7 +19,7 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 
 - **Development speed comes first.** A pull request hears back in about a minute and merges in about five, so many changes can land in a day. Every choice below is made to keep that true without letting a broken build reach users.
 - **GitHub's hosted Macs are scarce.** The organization gets at most five at once, on a preview image (`xcode-27`). By day a job can wait a long time, and GitHub cancels one that no runner took after about half an hour ("The job was not acquired by Runner of type hosted"). So Mac work is kept small, and placed where a missing runner hurts least.
-- **A pull request's pushes use no Mac.** A pull request is pushed to many times and merged once, so Mac time follows merges, not pushes. The one exception is the patch check, which is to move to Linux.
+- **A pull request's pushes use no Mac.** A pull request is pushed to many times and merged once, so Mac time follows merges, not pushes. Its patch check runs on Linux too, and leaves the two steps that need a Mac to the engine build ([What the patch check leaves out](#what-the-patch-check-leaves-out)).
 - **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
 - **The gate's Mac jobs run on a second provider's runners,** so a merge doesn't wait on GitHub's scarce pool. The provider gives two machines at once and a budget of minutes, which is why the gate has two Mac jobs and no more, and why they run for merges, not pushes. Every other Mac job keeps GitHub's runner ([ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md)).
 - **The runtime suite runs at night, not in the queue.** It is over an hour of work across three Macs, and it drives a real app, so it sometimes fails for reasons no change caused: too slow and too unsteady to stand before every merge. At night the hosted Macs are most likely to be free, so the run is likely to start and finish. The cost: `main` can fail the suite for a day, and a failure names a day's merges, not one pull request.
@@ -32,16 +32,16 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 
 ## What runs
 
-Every check, and the time it should stay under. The whole merge gate should take 5 minutes or less, and it holds two Macs at most: `ClairUI tests` and `Script tests`.
+Every check, and the time it should stay under. The whole merge gate should take 5 minutes or less, and it holds two Macs at most: `ClairUI tests` and `Script tests (macOS)`.
 
 | Check | What it does | Runs for | Runner | Goal |
 | --- | --- | --- | --- | --- |
 | `Lint` | shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the ClairUI project's format | Every pull request push and merge group | Linux | 1 min |
-| `Linux script tests` | The tests of the scripts that run on Linux: the engine update, the translation sync, the gate's own | The same, when `linux_scripts` changed | Linux | 1 min |
+| `Script tests (Linux)` | The tests of the scripts that run on Linux: the engine update, the translation sync, the gate's own, the steps the patch check runs | The same, when `linux_scripts` changed | Linux | 1 min |
 | `Engine key`, `Engine check` | Works out the engine key; passes when it is unchanged or its engine is published | Every pull request push and merge group | Linux | 1 min |
-| `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos. Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | Mac, to move to Linux | 20 min |
+| `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos (`./build.sh -c fetch prepare`). Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | Linux | 20 min |
 | `ClairUI tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |
-| `Script tests` | Two parts. The script tests: every other `*.test.sh`, three at a time, when `mac_scripts` changed. Then "Compile the runtime tests": builds the runtime tests without running them and checks their groups name real classes, when `runtime_build` changed | A merge group, when either area changed | Mac | 4 min |
+| `Script tests (macOS)` | Two parts. The script tests: every other `*.test.sh`, three at a time, when `mac_scripts` changed. Then "Compile the runtime tests": builds the runtime tests without running them and checks their groups name real classes, when `runtime_build` changed | A merge group, when either area changed | Mac | 4 min |
 | `Merge gate` | The verdict: every job above did what this table says. The one required check | Every pull request push and merge group | Linux | seconds |
 | `Runtime Tests` (1), (2), (3) | Packages the app from the published engine, verifies it, and runs the runtime suite | The night, a release whose commit has no passed run, the author by hand | 3 Macs | 25 min each, within 5 min of each other |
 | `Smoke test` | Launches a newly built engine and loads a page | Each engine build, before it is published | Mac | 1 min |
@@ -61,6 +61,91 @@ A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `infra/`, `te
 
 `Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
 
+### A pull request, from push to `main`
+
+Each box is a job. The label on an arrow into a job says when the job is skipped; an arrow with no label is always followed. The engine build is drawn beside the pull request because the engine check waits for it.
+
+```mermaid
+flowchart TD
+  push(["Push to a pull request"])
+  merged(["Merged to main"])
+  removed(["Removed from the queue"])
+  queue(["Merge queue"])
+
+  subgraph pr["Each push: ci.yml, on Linux only"]
+    changes["Changes<br/>maps the changed paths to areas"]
+    lint["Lint"]
+    key["Engine key<br/>is the key new, and is its engine published?"]
+    linux["Script tests (Linux)"]
+    patch["Patch check"]
+    echeck["Engine check<br/>passes when the key is unchanged or its engine is published"]
+    gate["Merge gate<br/>the one required check"]
+    changes -->|"skipped unless linux_scripts changed"| linux
+    changes --> patch
+    key -->|"skipped unless patch changed, the key is new and its engine isn't published"| patch
+    key --> echeck
+    patch --> echeck
+    lint --> gate
+    linux --> gate
+    echeck --> gate
+  end
+
+  subgraph engine["Engine build: engine.yml, started by hand for the branch"]
+    build["Build the engine<br/>self-hosted Mac"]
+    upload["Upload the packaged engine<br/>self-hosted Mac"]
+    smoke["Smoke test<br/>hosted Mac"]
+    publish["Publish the engine"]
+    recheck["Re-run the engine check on open pull requests"]
+    build -->|"skipped when the engine is already published"| upload
+    upload --> smoke
+    smoke --> publish
+    publish --> recheck
+  end
+
+  subgraph group["Merge group: ci.yml again, on the commit that will land, with no patch check"]
+    mchanges["Changes"]
+    mlint["Lint"]
+    mkey["Engine key"]
+    mlinux["Script tests (Linux)"]
+    mecheck["Engine check<br/>needs the engine of the merge group's own key"]
+    clairui["ClairUI tests<br/>Mac"]
+    mac["Script tests (macOS)<br/>Mac: the script tests for mac_scripts,<br/>then the compiling of the runtime tests for runtime_build"]
+    mgate["Merge gate"]
+    mchanges -->|"skipped unless linux_scripts changed"| mlinux
+    mchanges -->|"skipped unless native changed"| clairui
+    mchanges -->|"skipped unless mac_scripts or runtime_build changed"| mac
+    mkey --> mecheck
+    mlint --> mgate
+    mlinux --> mgate
+    mecheck --> mgate
+    clairui --> mgate
+    mac --> mgate
+  end
+
+  push --> changes
+  push --> lint
+  push --> key
+  echeck -.->|"fails until the engine is published"| build
+  recheck -.-> echeck
+  gate -->|"passed, approved and queued"| queue
+  queue --> mchanges
+  queue --> mlint
+  queue --> mkey
+  mgate -->|"passed"| merged
+  mgate -->|"failed"| removed
+```
+
+### What the patch check leaves out
+
+`Patch check` runs `build.sh`'s patch-only mode on Linux, and the engine build runs the whole `prepare` stage on the self-hosted Mac. The check can't show what only a Mac can. A pull request that changes the engine can't merge until its engine is published, so each of these is still found before `main`, but later:
+
+| Not checked on Linux | Still checked by |
+| --- | --- |
+| The app icon compiles (`actool`, `iconutil`) | `Script tests (macOS)` in the merge group, which compiles the real icon set, and the engine build |
+| The macOS toolchains download, match their hashes and unpack (`engine/downloads-arm64.ini`) | The engine build, about 10 minutes in |
+| The Mac's own `patch` applies the series as GNU patch does | The engine build |
+| No overlay file or patch clashes with a Chromium file by letter case alone: Linux's disk tells `Foo.h` from `foo.h`, the Mac's doesn't | The engine build |
+
 ## The kinds of test
 
 A behavior is tested once, at the cheapest kind that can show it's broken.
@@ -69,8 +154,8 @@ A behavior is tested once, at the cheapest kind that can show it's broken.
 | --- | --- | --- | --- |
 | Logic unit test | `native/ClairUITests`, a suite that opens no window | 0.1 s | `ClairUI tests` |
 | Window unit test | `native/ClairUITests`, a suite that opens a window or runs the run loop | 2.5 s | The same |
-| Script test | `*.test.sh` beside its script | seconds | `Script tests`, `Linux script tests` |
-| Runtime test | `tests/runtime/ClairRuntimeTests`, XCUITest against the packaged app | 26 s on average, 6 s before its first step | `Runtime Tests`, at night; `Script tests` only compiles them |
+| Script test | `*.test.sh` beside its script | seconds | `Script tests (macOS)`, `Script tests (Linux)` |
+| Runtime test | `tests/runtime/ClairRuntimeTests`, XCUITest against the packaged app | 26 s on average, 6 s before its first step | `Runtime Tests`, at night; `Script tests (macOS)` only compiles them |
 | Probe | `tests/probe/` | a manual run | Nobody: it is a tool |
 
 Which kind a behavior belongs to:

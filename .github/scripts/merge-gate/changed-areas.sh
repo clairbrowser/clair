@@ -50,21 +50,21 @@ areas_of() {
   esac
 
   # mac_scripts: the scripts whose tests need a Mac, and the files those tests
-  # read (the script tests of Script tests).
+  # read (the script tests of Script tests (macOS)).
   case "$1" in
     scripts/* | .github/scripts/* | engine/steps/* | engine/overlay/* | \
     resources/* | package.sh | .changie.yaml | native/ClairHost.h)
       echo mac_scripts ;;
   esac
 
-  # linux_scripts: the scripts whose tests run on Linux (Linux script tests).
+  # linux_scripts: the scripts whose tests run on Linux (Script tests (Linux)).
   case "$1" in
     .github/scripts/* | scripts/* | engine/steps/*)
       echo linux_scripts ;;
   esac
 
   # runtime_build: the runtime tests' sources and project (the compile step
-  # of Script tests).
+  # of Script tests (macOS)).
   case "$1" in
     tests/runtime/ClairRuntimeTests*)
       echo runtime_build ;;

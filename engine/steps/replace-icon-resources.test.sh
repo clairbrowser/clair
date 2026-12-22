@@ -98,6 +98,26 @@ done < <(entries)
 replaced="$(grep -c '^replaced ' "$workdir/log")"
 [[ "$replaced" -eq $((count + 2)) ]] && check "logs every copy" pass || check "logs every copy" fail
 
+# --- without compiling ------------------------------------------------------
+# build.sh's patch-only mode, on a host without Xcode: the logos are copied
+# and Chromium's compiled icon stays.
+tree="$workdir/no-compile"
+make_tree "$tree"
+if "$replace" --no-compile "$tree" >"$workdir/log" 2>&1 &&
+    grep -q placeholder "$tree/$mac_dir/Assets.car" && grep -q placeholder "$tree/$mac_dir/app.icns" &&
+    cmp -s "$icon_dir/logo.svg" "$tree/chrome/app/theme/chromium/product_logo.svg" &&
+    [[ "$(grep -c '^replaced ' "$workdir/log")" -eq "$count" ]]; then
+  check "--no-compile copies the logos and leaves Assets.car and app.icns" pass
+else
+  cat "$workdir/log"
+  check "--no-compile copies the logos and leaves Assets.car and app.icns" fail
+fi
+
+tree="$workdir/no-compile-missing"
+make_tree "$tree"
+rm "$tree/$mac_dir/app.icns"
+reject "--no-compile still fails when a destination is missing, the compiled icon's among them" "$mac_dir/app.icns" \
+  "$replace" --no-compile "$tree"
 # --- a missing destination --------------------------------------------------
 gone="components/vector_icons/chromium/product.icon"
 tree="$workdir/missing"
