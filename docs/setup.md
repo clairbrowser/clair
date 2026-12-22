@@ -22,63 +22,37 @@ Secrets can't be read back from GitHub, Cloudflare or Crowdin. The author's 1Pas
 
 ## 1. The organization
 
-In `clairbrowser`'s settings:
+Two settings in `clairbrowser` aren't the defaults:
 
-- **Two-factor authentication** is required for every member.
-- **Base permissions** are "Read".
 - **Member privileges → Deploy keys** is enabled. A new organization starts with them disabled, and while they are, the release's deploy key authenticates but its pushes are refused ([Releasing](releasing.md#secrets)).
+- **Actions → Runner groups:** the default group, named "GetMac Runners", has repository access "Selected repositories" with only `clair`, and "Allow public repositories" on ([8](#8-getmac)).
 
-- **Actions → General:** enabled for all repositories, all actions allowed, and actions must be pinned to a full-length commit SHA. Workflow permissions are read-only, and Actions can't create or approve pull requests. "Approval for running fork pull request workflows" is "first-time contributors" here; each repository sets the stricter "all external contributors" itself ([2](#2-the-repository), [5](#5-the-engines-repository)), and a new repository must too.
-- **Actions → Runner groups:** one group, the default, named "GetMac Runners": repository access "Selected repositories" with only `clair`, and "Allow public repositories" on ([8](#8-getmac)). No runner is registered for the organization.
-
-The Actions settings need a token with the `admin:org` scope (`gh auth refresh -h github.com -s admin:org`):
+The second check needs a token with the `admin:org` scope (`gh auth refresh -h github.com -s admin:org`):
 
 ```sh
-gh api orgs/clairbrowser --jq '{two_factor_requirement_enabled, default_repository_permission, deploy_keys_enabled_for_repositories}'
-gh api orgs/clairbrowser/actions/permissions
-gh api orgs/clairbrowser/actions/permissions/workflow
+gh api orgs/clairbrowser --jq .deploy_keys_enabled_for_repositories
 gh api orgs/clairbrowser/actions/runner-groups --jq '.runner_groups[] | {id, name, visibility, allows_public_repositories}'
 gh api orgs/clairbrowser/actions/runner-groups/<id>/repositories --jq '.repositories[].full_name'
 ```
 
 ## 2. The repository
 
-`clairbrowser/clair` is public, with the description "Clair is an open-source browser for Mac.", the homepage `https://clairbrowser.com/` and the topics `appkit`, `apple-silicon`, `chromium`, `macos`, `swift` and `web-browser`.
+`clairbrowser/clair` is public. What differs from a new repository's defaults, and why:
 
-**Settings → General:**
+- **Settings → General → Pull Requests:** only "Allow squash merging", with the default commit message "Pull request title and commit details", so a pull request's title becomes the commit on `main`. "Allow auto-merge" on, so `gh pr merge` can queue a pull request before its checks finish.
+- **Settings → Actions → General:** "Approval for running fork pull request workflows from contributors" is "Require approval for all external contributors". [Third-party hosted runners](runner.md#third-party-hosted-runners) says why it matters.
+- **Settings → Advanced Security:** private vulnerability reporting on, since `SECURITY.md` sends reports there.
+- **Labels** that the tooling looks for:
 
-- Features: Issues on; Wikis, Projects and Discussions off.
-- Pull Requests: only "Allow squash merging", with the default commit message "Pull request title and commit details", so a pull request's title becomes the commit on `main`. "Allow auto-merge" and "Automatically delete head branches" on; "Always suggest updating pull request branches" off.
-
-**Settings → Actions → General:**
-
-- Allow all actions, and require actions to be pinned to a full-length commit SHA.
-- "Approval for running fork pull request workflows from contributors": "Require approval for all external contributors". [Third-party hosted runners](runner.md#third-party-hosted-runners) says why it matters.
-- Workflow permissions: "Read repository contents and packages permissions", with "Allow GitHub Actions to create and approve pull requests" off.
-
-**Settings → Advanced Security:** secret scanning and push protection on, private vulnerability reporting on (`SECURITY.md` sends reports there). Dependabot's version updates come from `.github/dependabot.yml`; its security updates are off.
-
-**Labels**, besides GitHub's defaults:
-
-| Label | Colour | Used by |
-|---|---|---|
-| `ai-review` | `2049d4` | CodeRabbit reviews only a pull request that has it (`.coderabbit.yaml`) |
-| `quality-failure` | `D93F0B` | The issue a failed night opens (`.github/scripts/quality/report-quality.sh`) |
-| `accessibility` | `f143ab` | Issues |
+  ```sh
+  gh label create ai-review --color 2049d4 --description "Ask CodeRabbit to review PR"        # .coderabbit.yaml
+  gh label create quality-failure --color D93F0B --description "A quality run on main failed"  # report-quality.sh
+  ```
 
 ```sh
-gh label create ai-review --color 2049d4 --description "Ask CodeRabbit to review PR"
-gh label create quality-failure --color D93F0B --description "A quality run on main failed"
-gh label create accessibility --color f143ab --description "Barrier affecting people with disabilities"
-```
-
-Check the settings:
-
-```sh
-gh api repos/clairbrowser/clair --jq '{visibility, allow_squash_merge, allow_merge_commit, allow_rebase_merge, allow_auto_merge, delete_branch_on_merge, squash_merge_commit_title, squash_merge_commit_message, has_wiki, has_projects, has_discussions}'
-gh api repos/clairbrowser/clair/actions/permissions
-gh api repos/clairbrowser/clair/actions/permissions/workflow
+gh api repos/clairbrowser/clair --jq '{allow_squash_merge, allow_merge_commit, allow_rebase_merge, allow_auto_merge, squash_merge_commit_title}'
 gh api repos/clairbrowser/clair/actions/permissions/fork-pr-contributor-approval
+gh api repos/clairbrowser/clair/private-vulnerability-reporting
 ```
 
 ## 3. `main`'s ruleset
@@ -121,7 +95,7 @@ gh variable list --env crowdin
 
 ## 5. The engines repository
 
-`clairbrowser/engine` is public, with Issues and Wikis off and the description "Prebuilt engines for Clair's app builds. Not for users." It holds a README, the licenses, `lint.yml` and `prune.yml`, and the engine prereleases. Its Actions settings match this repository's: read-only workflow permissions, and approval for every external contributor's runs. [The engines repository](building.md#the-engines-repository) describes how engines get there and how they're pruned. Never register the self-hosted Mac for it or for the organization.
+`clairbrowser/engine` is public and holds a README, the licenses, `lint.yml` and `prune.yml`, and the engine prereleases. Like this repository, it requires approval for every external contributor's workflow runs. [The engines repository](building.md#the-engines-repository) describes how engines get there and how they're pruned. Never register the self-hosted Mac for it or for the organization.
 
 ## 6. Our GitHub Apps
 
@@ -218,7 +192,7 @@ GitHub's own schedule started the night's run hours late, so a Cloudflare Worker
 ## Checking everything
 
 ```sh
-gh api orgs/clairbrowser --jq '{two_factor_requirement_enabled, deploy_keys_enabled_for_repositories}'
+gh api orgs/clairbrowser --jq .deploy_keys_enabled_for_repositories
 gh api orgs/clairbrowser/installations --jq '.installations[].app_slug'
 gh api repos/clairbrowser/clair/rulesets --jq '.[] | "\(.name) \(.enforcement)"'
 gh api repos/clairbrowser/clair/environments --jq '.environments[].name'
@@ -227,4 +201,4 @@ gh api repos/clairbrowser/clair/actions/runners --jq '.runners[] | "\(.name) \(.
 gh api repos/clairbrowser/clair/actions/permissions/fork-pr-contributor-approval --jq .approval_policy
 ```
 
-They print: both organization settings `true`; six Apps (`clair-engine-update`, `clair-engine-publish`, `clair-translations`, `clair-nightly-quality`, `coderabbitai`, `getmac-runners`); `main active`; four environments; one deploy key, writable and enabled; the self-hosted Mac, online; and `all_external_contributors`. Then start the workflows that use the credentials, none of which changes `main`: a release dry run, `gh workflow run runner-check.yml`, `gh workflow run crowdin.yml` and `gh workflow run engine-update.yml`.
+They print: `true`; six Apps (`clair-engine-update`, `clair-engine-publish`, `clair-translations`, `clair-nightly-quality`, `coderabbitai`, `getmac-runners`); `main active`; four environments; one deploy key, writable and enabled; the self-hosted Mac, online; and `all_external_contributors`. Then start the workflows that use the credentials, none of which changes `main`: a release dry run, `gh workflow run runner-check.yml`, `gh workflow run crowdin.yml` and `gh workflow run engine-update.yml`.
