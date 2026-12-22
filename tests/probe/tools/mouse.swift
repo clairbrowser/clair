@@ -25,11 +25,11 @@
 // held from before the press until after the release: the modifier's own key
 // goes down and up around the click, and the click carries its flag, so an
 // app that reads either sees it. For a sidebar's Cmd+click and Shift+click,
-// which the probe's `click … shift` doesn't bring to Arc. The keys are let go
+// in an app the probe's `click … shift` doesn't reach. The keys are let go
 // if the tool is interrupted.
 //
 // `where` prints the pointer's place, as `<x> <y>` in whole screen points. A
-// script that drives the owner's own Arc checks it before each step against
+// script that drives an app the owner also uses checks it before each step against
 // where its last step left the pointer, and stops when the owner has moved
 // the mouse: its next click would land on whatever they're doing.
 //

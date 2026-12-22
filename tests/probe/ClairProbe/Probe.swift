@@ -5,7 +5,7 @@
 import AppKit
 import XCTest
 
-/// Drives Arc or Clair from a command file, for side-by-side comparisons
+/// Drives Clair, or another app such as Dia, from a command file
 /// (tests/probe/README.md). One long-running test polls `$PROBE_DIR/cmd`,
 /// runs its lines in order, and writes their output to `$PROBE_DIR/out`,
 /// ending with `done <n>`. A bad line writes `error: …` and the probe carries
@@ -23,7 +23,7 @@ final class Probe: XCTestCase {
   }
 
   private let environment = ProcessInfo.processInfo.environment
-  private var app = XCUIApplication(bundleIdentifier: "company.thebrowser.Browser")
+  private var app = XCUIApplication(bundleIdentifier: "com.clairbrowser.clair")
 
   func testProbe() throws {
     let directory = try XCTUnwrap(environment["PROBE_DIR"], "set PROBE_DIR (TEST_RUNNER_PROBE_DIR)")

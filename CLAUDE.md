@@ -36,9 +36,9 @@ Never fetch Chromium or build it by hand on the development machine; only `engin
 
 To run the current `ClairUI` against the published engine for the checkout, use `scripts/run-local.sh` (see `docs/building.md`). It launches Clair with a throwaway profile and the mock keychain. The runtime suite (`tests/runtime/run.sh`) may also run locally, but it deletes the current user's Clair data, keychain item and preferences; hosted runners remain the default. The author prefers few external packages on the development machine: ask before adding one.
 
-## Comparing with Arc or Dia, and driving the UI
+## Comparing with Dia, and driving the UI
 
-To compare Clair with Arc or Dia, or check a UI change by hand, use the probe tooling in `tests/probe/` (see its `README.md`): an XCUITest probe that drives any of them (Arc ignores synthetic mouse events), a test copy of Clair with a throwaway profile and the mock keychain, a page server with deliberately slow responses, 60 fps screen recordings, and pixel measurements. Improve the tooling there rather than rebuilding it in a scratchpad.
+To compare Clair with Dia or with another build of Clair, or check a UI change by hand, use the probe tooling in `tests/probe/` (see its `README.md`): an XCUITest probe that drives either app, a test copy of Clair with a throwaway profile and the mock keychain, a page server with deliberately slow responses, 60 fps screen recordings, and pixel measurements. Improve the tooling there rather than rebuilding it in a scratchpad.
 
 - Start Clair with `tests/probe/launch-clair.sh`, never another copy: XCUITest attaches to whatever Launch Services knows, and can launch the runner's build with the author's real profile and keychain.
 - The first probe run and the first debugger attach each show a macOS permission prompt on the author's screen, and the probe needs automation mode once. Ask the author rather than waiting on a hung run, and never kill an attached `lldb`: that kills the app.

@@ -17,6 +17,7 @@ A release ships only a commit the night's run passed on, and runs the suite itse
 
 ## Why it is arranged this way
 
+- **Development speed comes first.** A pull request hears back in about a minute and merges in about five, so many changes can land in a day. Every choice below is made to keep that true without letting a broken build reach users.
 - **GitHub's hosted Macs are scarce.** The organization gets at most five at once, on a preview image (`xcode-27`). By day a job can wait a long time, and GitHub cancels one that no runner took after about half an hour ("The job was not acquired by Runner of type hosted"). So Mac work is kept small, and placed where a missing runner hurts least.
 - **A pull request's pushes use no Mac.** A pull request is pushed to many times and merged once, so Mac time follows merges, not pushes. The one exception is the patch check, which is to move to Linux.
 - **The merge gate's Mac jobs run in the merge queue.** That is the commit that lands, tested once. Each job owns an area of the repository and runs only when the change touches it, so a documentation or release-notes change holds no Mac. The queue builds one merge group at a time, and only someone with write access can queue, so a fork's code reaches these runners only after that.
