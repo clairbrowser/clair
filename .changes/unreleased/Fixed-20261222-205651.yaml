@@ -1,0 +1,3 @@
+kind: Fixed
+body: Muting a tab no longer closes its media player in the sidebar, which still pauses, resumes and changes track while the tab is muted.
+time: 2026-12-22T20:56:51.69584-05:00
