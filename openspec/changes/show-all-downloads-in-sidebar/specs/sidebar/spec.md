@@ -38,19 +38,19 @@ The mark for unseen downloads SHALL show in every window when any download in th
 - **THEN** no window's downloads button is marked
 
 ### Requirement: Downloads whose window closed
-A profile's finished downloads SHALL stay in the downloads list until Clair quits, whether or not a window of that profile is open. Downloads of an incognito or guest session SHALL leave every window's list, and its mark, when that session ends. A deleted profile's downloads SHALL leave the list.
-
-#### Scenario: The profile's last tab closed
-- **WHEN** a file was downloaded in a Space using "Work", its only tab closes and the window shows a Space using another profile
-- **THEN** the downloads list still shows the file, and clicking its row opens it
+Downloads of an incognito or guest session SHALL leave every window's list, and its mark, when that session ends. A regular profile's finished downloads MAY leave them once no window of that profile is open, and MAY come back when one opens again. A running download SHALL stay in the list.
 
 #### Scenario: The incognito session ends
 - **WHEN** the downloads list has a finished download from an incognito window and the user closes the last incognito window
 - **THEN** no window's downloads list shows it, and no button is marked for it
 
+#### Scenario: Still downloading with its window closed
+- **WHEN** a file is downloading in a Space using "Work", its only tab closes and the window shows a Space using another profile
+- **THEN** the downloads list shows the download while it runs, and its cancel button cancels it
+
 ### Requirement: Where a downloaded file opens
-A finished download that Clair itself shows, such as a PDF, SHALL open in a tab of the profile it was downloaded in. From a regular window with no open window of that profile, the same window SHALL switch to a Space of that profile.
+A finished download that Clair itself shows, such as a PDF, SHALL open in a tab of the profile it was downloaded in.
 
 #### Scenario: PDF from another profile
-- **WHEN** a PDF was downloaded in a Space using "Work", the window shows a Space using another profile, and the user clicks the PDF in the downloads list
-- **THEN** the window shows a Space using "Work" with the PDF in a tab, and no second window opens
+- **WHEN** a PDF was downloaded in a Space using "Work" that still has a tab open, the window shows a Space using another profile, and the user clicks the PDF in the downloads list
+- **THEN** the window shows a Space using "Work" with the PDF in a tab

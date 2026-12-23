@@ -9,7 +9,7 @@ The sidebar's downloads button disagrees with itself. Its progress ring counts t
 - **The list** shows this session's downloads from every Space, profile, incognito window and guest window, the same in every window: the newest eight, as today.
 - **The dot** marks an unseen finished download from any of them. Opening the list in one window clears the dot in all of them; today each window keeps its own.
 - **A row's actions** (open, Show in Finder, Cancel, Retry, Keep, Delete) work from any window. A file Clair itself shows, such as a PDF, opens in the profile that downloaded it.
-- **A finished download stays listed** after its profile's last window closes. An incognito or guest download leaves every window's list when its session ends.
+- **A download leaves the list when Chromium lets go of it:** an incognito or guest one when its session ends, and another profile's finished one possibly once no window of that profile is open. Clair adds nothing to keep it.
 - **"Show All Downloads" goes** from the bottom of the list, with the line above it. `chrome://downloads` stays in the menu bar, Window › Downloads (⇧⌘J), and on ⌥⌘L.
 
 This reverses a trade-off recorded in `2026-11-08-show-dock-download-progress`, which kept the list to the window's own profile.
@@ -28,7 +28,7 @@ None.
 
 ### Modified Capabilities
 
-- `sidebar`: the downloads list and the unseen mark cover the whole app instead of the window's profile, and the list no longer offers `chrome://downloads`; adds what happens when a download's window closes, and where a file opens.
+- `sidebar`: the downloads list and the unseen mark cover the whole app instead of the window's profile, and the list no longer offers `chrome://downloads`; adds what may happen when a download's window closes, and where a file opens.
 - `profiles`: "Profiles separate browsing data" says that the sidebar's downloads list shows every profile's downloads.
 
 ## Impact
