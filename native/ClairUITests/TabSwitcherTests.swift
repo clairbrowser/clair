@@ -32,6 +32,35 @@ struct RecentTabsTests {
     #expect(recents.prefix(2) == ["Recipes", "Mail"])
   }
 
+  /// tab-switcher, "Another profile" and "Back to a profile": the recents are
+  /// the shown Space's profile's, its favorites included, and each profile's
+  /// order is kept while the window shows another.
+  @Test func theyStayInTheShownProfile() throws {
+    let home = window.browser.shownSpaceID
+    let work = window.host.addSpaces("Work")[0]
+    let studio = window.host.addSpaces("Studio")[0]
+    window.host.setProfile(window.host.addProfile("Office"), forSpace: studio)
+    let office = try #require(window.model.spaces.space(studio)?.profileID)
+    window.browser.addTab(title: "Recipes")
+    window.browser.openPin(window.host.addPin(url: "https://calendar.example/", title: "Calendar", inSpace: nil))
+    window.browser.showSpace(work)
+    window.browser.addTab(title: "Mail")
+    let own = recents
+    // An empty Space opens an untitled new tab page, which counts too.
+    #expect(own.filter { !$0.isEmpty } == ["Mail", "Calendar", "Recipes"])
+
+    window.browser.showSpace(studio)
+    window.browser.addTab(title: "Invoices")
+    window.browser.openPin(
+      window.host.addPin(url: "https://chat.example/", title: "Chat", inSpace: nil, profile: office))
+    #expect(recents.prefix(2) == ["Chat", "Invoices"])
+    #expect(Set(recents).isDisjoint(with: ["Mail", "Calendar", "Recipes"]))
+
+    window.browser.showSpace(home)
+    #expect(Set(recents) == Set(own))
+    #expect(recents.dropFirst().first == "Mail")
+  }
+
   @Test func aPinnedTabLeavesWhenItsPageCloses() throws {
     window.browser.addTab(title: "News")
     let pinID = window.host.addPin(url: "https://mail.example/", title: "Mail")
@@ -91,6 +120,25 @@ struct RecentTabsTests {
     incoming.shownSpaceDidChange(
       window.browser.shownSpaceID, from: window.browser.shownSpaceID, swappedInFor: window.browser.browserID)
     #expect(incoming.recentTabIDs.prefix(2) == [docs.tabID, mail.tabID])
+  }
+
+  /// A window restored at launch, first shown by a profile swap, keeps its
+  /// active tab, so the engine reports none: that tab was missing from the
+  /// recents, and Ctrl+Tab did nothing from the next tab opened.
+  @Test func aSwappedInWindowsOwnTabEntersTheList() throws {
+    window.browser.addTab(title: "Mail")
+    let office = window.host.addProfile("Office")
+    let studio = try #require(window.host.createSpace(named: "Studio", icon: nil, profile: office))
+    let member = FakeBrowser(host: window.host)
+    member.showSpace(studio)
+    let invoices = member.addTab(title: "Invoices")
+    let incoming = BrowserWindowController(browser: member, spaces: member.spaces)
+    member.clairWindow = incoming
+    incoming.shownSpaceDidChange(
+      studio, from: window.browser.shownSpaceID, swappedInFor: window.browser.browserID)
+    #expect(incoming.recentTabIDs == [invoices.tabID])
+    let clients = member.addTab(title: "Clients")
+    #expect(incoming.recentTabIDs == [clients.tabID, invoices.tabID])
   }
 
   @Test func rowsResolveFromThePeekAndTheTrailingPane() {
