@@ -76,7 +76,7 @@ It refuses while the runner is running a job. Deleting the account deletes the e
 
 Some hosted macOS jobs run on a third-party provider's Macs ([ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md)). They are paid for by the minute and shared by whatever can reach them, so a fork's pull request must never run on them.
 
-- **In the workflow:** a job there either runs only for a merge group, which only someone with write access can create, or has a `runs-on` that picks GitHub's `xcode-27` runner for a pull request whose head repository isn't this one. Keep one of the two in any job you move to a third-party runner.
+- **In the workflow:** a job there either runs only for an event that needs write access, a merge group or a run started by hand, or has a `runs-on` that picks GitHub's `xcode-27` runner for a pull request whose head repository isn't this one. Keep one of the two in any job you move to a third-party runner.
 - **In the settings:** a fork's pull request runs its own copy of the workflows, so it can change which runner a job asks for. The provider's runner group can therefore be used only by `clair`, and every run from an outside contributor waits for approval.
 
 ### Setting up a provider

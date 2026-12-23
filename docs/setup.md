@@ -13,7 +13,7 @@ Secrets can't be read back from GitHub, Cloudflare or Crowdin. The author's 1Pas
 | Repository `clairbrowser/engine`, public | The prebuilt engines | [The engines repository](building.md#the-engines-repository) |
 | Four GitHub Apps of our own | Acting where a workflow's own token can't | [GitHub Apps](#github-apps) |
 | CodeRabbit, a GitHub App | The approval `main` requires | [Review](CONTRIBUTING.md#review), `.coderabbit.yaml` |
-| GetMac, a GitHub App and runner group | The merge group's macOS jobs | [Third-party hosted runners](runner.md#third-party-hosted-runners) |
+| GetMac, a GitHub App and runner group | The merge group's macOS jobs and the engine's smoke test | [Third-party hosted runners](runner.md#third-party-hosted-runners) |
 | The self-hosted Mac | Engine builds and releases | [The self-hosted runner](runner.md) |
 | Apple Developer account | Signing and notarizing a release | [Secrets](releasing.md#secrets) |
 | Sparkle's EdDSA key | Signing updates | [Keys](updates.md#keys) |

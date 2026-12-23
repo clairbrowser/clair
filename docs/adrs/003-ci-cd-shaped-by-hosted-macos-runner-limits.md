@@ -52,7 +52,7 @@ Each stage has one job:
 
 One path map says which paths each job owns (`.github/scripts/merge-gate/changed-areas.sh`). Documentation, OpenSpec files, Changie fragments, the appcast, `crowdin.yml` and `version.txt` are in no area, so such a change uses no Mac at any stage before the night. An earlier design also skipped a merge group's macOS jobs, and the night's suite, when a run had already passed on the same file tree or a documentation-only step from it. Those skips had been added one at a time, for speed, until nobody could tell from a pull request what would run, and they were dropped. The one result still reused is the plain one: a release counts a quality run on its own commit.
 
-The merge group's two macOS jobs run on GetMac's runners, a third-party provider's, which give two Macs at once outside GitHub's limit of five. Every other hosted macOS job runs on GitHub's `xcode-27` runner: the night's suite, which is three jobs at once, and the engine's smoke test. GetMac's Macs start each job with the display asleep and the screen locked, so the native build and tests run `caffeinate` to wake the display: on a Mac whose display is asleep, AppKit finishes no animation. [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how GetMac's runners are locked down.
+The merge group's two macOS jobs and the engine's smoke test run on GetMac's runners, a third-party provider's, which give two Macs at once outside GitHub's limit of five. The one other hosted macOS job, the night's suite, runs on GitHub's `xcode-27` runner, three jobs at once. GetMac's Macs start each job with the display asleep and the screen locked, so the native build and tests, and the smoke test, run `caffeinate` to wake the display: on a Mac whose display is asleep, AppKit finishes no animation. [Third-party hosted runners](../runner.md#third-party-hosted-runners) says how GetMac's runners are locked down.
 
 | Work | Runs on | Started by |
 |---|---|---|
@@ -62,7 +62,7 @@ The merge group's two macOS jobs run on GetMac's runners, a third-party provider
 | Patch check | Linux | A pull request that changes what the check applies, until its engine is published |
 | Merge gate: native build and tests | GetMac-hosted Mac | A merge group that changes the native layer |
 | Merge gate: script tests, and compiling the runtime tests | GetMac-hosted Mac | A merge group that changes a script or a file its tests read, or a runtime test |
-| Engine smoke test | GitHub-hosted Mac | Each engine build, before the engine is published. It needs an unlocked login session, which the self-hosted Mac's runner doesn't have |
+| Engine smoke test | GetMac-hosted Mac | Each engine build, before the engine is published. It needs a login session, which the self-hosted Mac's runner doesn't have |
 | Quality checks: the runtime suite | GitHub-hosted Mac, 3 jobs | Each night, started by a Cloudflare Worker (`infra/nightly-quality`); a release whose commit no run passed on; the author, by hand |
 | Retry of a failed night | Linux | The end of a run on `main` whose first attempt failed |
 | Release: package, sign, notarize, publish | Self-hosted Mac | The author, by hand from `main` |
