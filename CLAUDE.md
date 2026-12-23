@@ -12,7 +12,7 @@ Read the document for an area before changing anything in it. `native/` and `tes
 | `ClairUI` | `native/CLAUDE.md`, then `docs/native-window.md` |
 | The engine: a patch, the overlay, `ClairHost.h`, an engine build or update | `docs/building.md` |
 | A test at any layer, or a CI or quality run's results | `docs/testing.md`, `tests/CLAUDE.md` |
-| Comparing with Dia or Arc, or driving the UI by hand | `tests/probe/README.md` |
+| Comparing with Dia, or driving the UI by hand | `tests/probe/README.md` |
 | A release, or how Clair updates itself | `docs/releasing.md`, `docs/updates.md` |
 | A script | `scripts/README.md`, and "Scripts" in `docs/CONTRIBUTING.md` |
 | GitHub settings, Apps, secrets, the runner | `docs/setup.md`, `docs/runner.md` |
