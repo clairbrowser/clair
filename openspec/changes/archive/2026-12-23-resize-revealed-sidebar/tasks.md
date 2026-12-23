@@ -16,9 +16,9 @@
 
 ## 4. Checks
 
-- [ ] 4.1 In the packaged app, with the probe: hide the sidebar, reveal it, drag `clair.revealedSidebarEdge` outwards and inwards, let go on the edge and far past it, double-click it, and dock it; verify each scenario of both requirements, and that the docked edge still drags
-- [ ] 4.2 Run `tests/probe/resize-walk.sh --states hidden,revealed`; verify it reports no layout fault
-- [ ] 4.3 Add the Changie fragment
+- [x] 4.1 In the packaged app, with the probe: hide the sidebar, reveal it, drag `clair.revealedSidebarEdge` outwards and inwards, let go on the edge and far past it, double-click it, and dock it; verify each scenario of both requirements, and that the docked edge still drags
+- [x] 4.2 Run `tests/probe/resize-walk.sh --states hidden,revealed`; verify it reports no layout fault
+- [x] 4.3 Add the Changie fragment
 
 ## Workflow follow-up
 
