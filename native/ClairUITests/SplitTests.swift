@@ -268,6 +268,15 @@ struct FakePinnedSplitTests {
   }
 }
 
+/// Records each width a view takes, from its frame's notifications.
+@MainActor
+private final class WidthRecorder: NSObject {
+  var widths: Set<CGFloat> = []
+  @objc func changed(_ note: Notification) {
+    if let view = note.object as? NSView { widths.insert(view.frame.width) }
+  }
+}
+
 /// The window's split view (add-split-view D3, D9).
 @MainActor
 struct SplitWindowTests {
@@ -424,27 +433,47 @@ struct SplitWindowTests {
     #expect(controller.model.shownSplit == nil)
   }
 
-  /// A page was put in its card before the panes took the shape of what
-  /// the window shows, a turn later: Ctrl+Tab between a split and a single
-  /// tab showed the single page at the leading pane's width, and the
-  /// split's leading page at the whole width, before each took its own.
-  @Test func aPageGoesIntoPanesThatAlreadyHaveTheirShape() throws {
+  /// Every width a view takes while `body` runs.
+  private func widths(of view: NSView, during body: () -> Void) -> Set<CGFloat> {
+    let recorder = WidthRecorder()
+    view.postsFrameChangedNotifications = true
+    NotificationCenter.default.addObserver(
+      recorder, selector: #selector(WidthRecorder.changed(_:)), name: NSView.frameDidChangeNotification, object: view)
+    body()
+    NotificationCenter.default.removeObserver(recorder)
+    return recorder.widths
+  }
+
+  /// Switching between a split and a single tab resized pages to the other
+  /// layout's width, the one arriving before the panes changed or the one
+  /// leaving after, so each page a switch showed or brought back drew at
+  /// the wrong width and laid out again: Wikipedia visibly so. A page keeps
+  /// the width of its own layout through every switch.
+  @Test func aSwitchBetweenASplitAndATabResizesNoPage() throws {
     let news = browser.addTab(title: "News", url: "https://news.example/")
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     controller.resize(to: NSSize(width: 1400, height: 900))
     settle()
-    let root = controller.pageArea
-    let whole = root.paneArea.width
     let mailPage = try #require(browser.pageView(for: mail.tabID))
     let newsPage = try #require(browser.pageView(for: news.tabID))
     let half = mailPage.frame.width
-    #expect(half < whole / 2)
-    // No turn of the run loop after either switch.
     browser.show(tab: news.tabID)
-    #expect(newsPage.frame.width > whole - 1)
-    browser.show(tab: mail.tabID)
-    #expect(mailPage.frame.width == half)
-    #expect(newsPage.superview == nil || newsPage.frame.width > whole - 1)
+    settle()
+    let whole = newsPage.frame.width
+    #expect(half < whole / 2)
+    let switches = {
+      for _ in 0..<2 {
+        self.browser.show(tab: self.mail.tabID)
+        self.settle()
+        self.browser.show(tab: news.tabID)
+        self.settle()
+      }
+    }
+    var newsWidths: Set<CGFloat> = []
+    let mailWidths = widths(of: mailPage) { newsWidths = self.widths(of: newsPage, during: switches) }
+    #expect(mailWidths.subtracting([half]).isEmpty, "\(mailWidths) but \(half)")
+    #expect(newsWidths.subtracting([whole]).isEmpty, "\(newsWidths) but \(whole)")
+    #expect(mailPage.frame.width == half && newsPage.frame.width == whole)
   }
 
   /// The divider's position for its centre at `x` in the panes: the

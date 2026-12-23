@@ -787,19 +787,31 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if model.shownPeek != shown {
       model.shownPeek = shown
     }
-    // The panes first, so each page goes in at the size it keeps.
-    panes.placeForModel()
-    if let split = model.shownSplit {
-      // add-split-view D3: each pane its tab's page, a Peek over its
-      // parent's. The card losing a page goes first, so the one taking it
-      // keeps it.
-      let cards = [pageArea.card, pageArea.secondCard]
-      let pages = split.paneIDs.map { paneID -> (NSView?, NSView?) in
-        if let shown, shown.parentID == paneID {
-          return (browser?.pageView(for: shown.peekID), browser?.pageView(for: paneID))
+    // add-split-view D3: each pane its tab's page, a Peek over its parent's;
+    // without a split, the first card the active tab's.
+    let cards = [pageArea.card, pageArea.secondCard]
+    let pages: [(NSView?, NSView?)] =
+      if let split = model.shownSplit {
+        split.paneIDs.map { paneID in
+          if let shown, shown.parentID == paneID {
+            (browser?.pageView(for: shown.peekID), browser?.pageView(for: paneID))
+          } else {
+            (browser?.pageView(for: paneID), nil)
+          }
         }
-        return (browser?.pageView(for: paneID), nil)
+      } else if let shown {
+        [(browser?.pageView(for: shown.peekID), browser?.pageView(for: shown.parentID)), (nil, nil)]
+      } else {
+        [(browser?.pageView(for: model.activeTabID), nil), (nil, nil)]
       }
+    // A page keeps its size while it isn't shown, or Chromium lays it out
+    // again each time it comes back: the pages that leave go before the
+    // panes change shape, and those that arrive come after.
+    let staying = pages.flatMap { [$0.0, $0.1] }.compactMap { $0 }
+    cards.forEach { $0.removePages(notAmong: staying) }
+    panes.placeForModel()
+    if model.shownSplit != nil {
+      // The card losing a page goes first, so the one taking it keeps it.
       // A card taking a page the other card holds goes first, so the page
       // moves once, rather than leaving its card and coming back.
       let takes = cards.indices.map { index in
@@ -829,11 +841,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         pageArea.card.peekControls = controls
         pageArea.card.peekToolbar = peekToolbar
       }
-      if let shown {
-        pageArea.card.show(page: browser?.pageView(for: shown.peekID), behind: browser?.pageView(for: shown.parentID))
-      } else {
-        pageArea.card.show(page: browser?.pageView(for: model.activeTabID), behind: nil)
-      }
+      pageArea.card.show(page: pages[0].0, behind: pages[0].1)
     }
     pageArea.needsLayout = true
   }
