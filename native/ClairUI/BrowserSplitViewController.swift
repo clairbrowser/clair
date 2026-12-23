@@ -29,7 +29,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   private var chosenWidth: NSLayoutConstraint?
   /// Follows the model's chosen width and the window controls' minimum.
   private var widthEffect: ModelEffect?
-  /// Whether the divider has moved since the press that's dragging it.
+  /// Whether an edge has moved since the press that's dragging it.
   private var dragMoved = false
   /// How many animated collapses or expansions are under way.
   private var collapseMotions = 0
@@ -79,8 +79,12 @@ final class BrowserSplitViewController: NSSplitViewController {
 
   override func loadView() {
     browserSplitView.isVertical = true
-    browserSplitView.onDragEnded = { [weak self] in self?.dragEnded() }
-    browserSplitView.onDoubleClick = { [weak self] in self?.resetSidebarWidth() }
+    browserSplitView.onDragEnded = { [weak self] in self?.storeMovedWidth() }
+    // Not on a divider with no sidebar beside it, nor one still moving.
+    browserSplitView.onDoubleClick = { [weak self] in
+      guard let self, !self.sidebarItem.isCollapsed, !self.isSidebarMoving else { return }
+      self.resetSidebarWidth()
+    }
     splitView = browserSplitView
     super.loadView()
   }
@@ -207,9 +211,26 @@ final class BrowserSplitViewController: NSSplitViewController {
       return super.splitView(splitView, constrainSplitPosition: proposedPosition, ofSubviewAt: dividerIndex)
     }
     let placement = Self.placement(
-      forDividerAt: proposedPosition, chosen: model.sidebar.width,
-      limits: sidebarItem.minimumThickness...sidebarItem.maximumThickness, splitWidth: splitView.bounds.width,
-      pageMinimum: pageItem.minimumThickness)
+      forDividerAt: proposedPosition, chosen: model.sidebar.width, limits: sidebarWidthLimits,
+      splitWidth: splitView.bounds.width, pageMinimum: pageItem.minimumThickness)
+    choose(placement)
+    if !browserSplitView.isDragging {
+      storeMovedWidth()
+    }
+    return placement.shown
+  }
+
+  // MARK: The rules of a drag, for the docked edge and the revealed one
+  // (resize-revealed-sidebar design D2)
+
+  /// The narrowest and the widest a drag of either edge makes the sidebar:
+  /// the item's, which follow the window controls.
+  var sidebarWidthLimits: ClosedRange<CGFloat> {
+    min(sidebarItem.minimumThickness, sidebarItem.maximumThickness)...sidebarItem.maximumThickness
+  }
+
+  /// Takes the width a placement chooses into the model, as an edge moves.
+  func choose(_ placement: DividerPlacement) {
     if chosenWidth?.constant != placement.chosen {
       chosenWidth?.constant = placement.chosen
     }
@@ -217,10 +238,6 @@ final class BrowserSplitViewController: NSSplitViewController {
       model.sidebar.width = placement.chosen
       dragMoved = true
     }
-    if !browserSplitView.isDragging {
-      dragEnded()
-    }
-    return placement.shown
   }
 
   /// Where a divider moved to a position goes, and the width it chooses.
@@ -248,20 +265,20 @@ final class BrowserSplitViewController: NSSplitViewController {
     return DividerPlacement(shown: shown, chosen: heldByThePage && chosen >= shown ? chosen : shown)
   }
 
-  /// A drag that moved the divider stores the width, for the next window.
-  private func dragEnded() {
+  /// A drag that moved either edge stores the width as it ends, for the next
+  /// window.
+  func storeMovedWidth() {
     guard dragMoved else { return }
     dragMoved = false
-    preferences.remember(model.sidebar)
+    preferences.rememberWidth(model.sidebar.width)
   }
 
-  /// A double-click on the divider chooses the default width again, and
+  /// A double-click on either edge chooses the default width again, and
   /// stores it for the next window. The window's size and the
   /// page's minimum still win over it, as over any chosen width.
   func resetSidebarWidth() {
-    guard !sidebarItem.isCollapsed, !isSidebarMoving else { return }
     model.sidebar.width = SidebarState.defaultWidth
-    preferences.remember(model.sidebar)
+    preferences.rememberWidth(model.sidebar.width)
   }
 
   /// Drags the divider to `position` as a press would, and lets go: for
@@ -271,7 +288,7 @@ final class BrowserSplitViewController: NSSplitViewController {
     browserSplitView.isDragging = true
     splitView.setPosition(position, ofDividerAt: 0)
     browserSplitView.isDragging = false
-    dragEnded()
+    storeMovedWidth()
   }
 }
 

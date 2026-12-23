@@ -909,7 +909,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   func toggleSidebar() {
     model.sidebar.isHidden.toggle()
     model.sidebar.isRevealed = false
-    preferences.remember(model.sidebar)
+    preferences.rememberHidden(model.sidebar.isHidden)
   }
 
   func showQuitConfirmation() {

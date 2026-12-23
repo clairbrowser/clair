@@ -58,7 +58,8 @@ final class SidebarRevealController: NSResponder {
   /// Where the revealed sidebar rests, in the root view's coordinates.
   private let restingFrame: () -> CGRect
 
-  private var revealTask: Task<Void, Never>?
+  /// The reveal or the conceal on its way, which tests wait for.
+  private(set) var revealTask: Task<Void, Never>?
   /// Whether `revealTask` reveals (rather than conceals) the sidebar.
   private var revealTaskReveals = false
   /// When the reveal under way is due, or nil with none. Tests read it, so
@@ -80,8 +81,22 @@ final class SidebarRevealController: NSResponder {
   /// nowhere, as against the screen's edge, doesn't start the rest over.
   private var lastPointBesideWindow: NSPoint?
   private var sidebarPopoverWasOpen = false
+  /// Whether the revealed sidebar is held where it is, as while its edge is
+  /// dragged (resize-revealed-sidebar design D4): nothing conceals it
+  /// meanwhile, wherever the pointer goes. Letting go looks where the pointer
+  /// is, and conceals the sidebar if it's outside the tracking area: the
+  /// area only reports a pointer as it enters or leaves, so a sidebar left
+  /// revealed with the pointer already outside would stay.
+  var isHeld = false {
+    didSet {
+      if oldValue, !isHeld { checkPointer() }
+    }
+  }
   /// Whether the window is key, which tests replace: theirs never is.
   var windowIsKey: (NSWindow) -> Bool = { $0.isKeyWindow }
+  /// Where the pointer is in a window, in its coordinates, which tests
+  /// replace: theirs is wherever the machine's happens to be.
+  var pointerInWindow: (NSWindow) -> NSPoint = { $0.mouseLocationOutsideOfEventStream }
   /// Looks again where the pointer is when a popover that held a revealed
   /// sidebar closes (arc-site-control-center design D8).
   private var popoverEffect: ModelEffect?
@@ -162,7 +177,7 @@ final class SidebarRevealController: NSResponder {
   /// where the pointer is: inside the area reveals, outside it conceals.
   private func checkPointer() {
     guard let view, let window = view.window, let rect = revealTrackingArea?.rect else { return }
-    if rect.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil)) {
+    if rect.contains(view.convert(pointerInWindow(window), from: nil)) {
       startReveal()
     } else if isInOvershootZone(NSEvent.mouseLocation) {
       // Beside the window's leading edge: still in.
@@ -358,7 +373,7 @@ final class SidebarRevealController: NSResponder {
   }
 
   private func startConceal() {
-    guard !model.isSidebarPopoverOpen else { return }
+    guard !model.isSidebarPopoverOpen, !isHeld else { return }
     if revealTask != nil, !revealTaskReveals { return }
     revealTask?.cancel()
     revealTask = nil
@@ -369,7 +384,7 @@ final class SidebarRevealController: NSResponder {
       try? await Task.sleep(for: Self.concealDelay)
       guard !Task.isCancelled, let self else { return }
       self.revealTask = nil
-      guard !self.model.isSidebarPopoverOpen else { return }
+      guard !self.model.isSidebarPopoverOpen, !self.isHeld else { return }
       self.model.sidebar.isRevealed = false
     }
   }

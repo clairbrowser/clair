@@ -26,7 +26,20 @@ struct SidebarPreferences {
 
   /// Remembers a window's sidebar for the next new window.
   func remember(_ state: SidebarState) {
-    defaults.set(Double(state.width), forKey: Self.widthKey)
-    defaults.set(state.isHidden, forKey: Self.hiddenKey)
+    rememberWidth(state.width)
+    rememberHidden(state.isHidden)
+  }
+
+  /// Remembers a width chosen in a window, and nothing of whether its
+  /// sidebar is hidden: a hidden sidebar resized while revealed would
+  /// otherwise undo another window's later choice to show its own.
+  func rememberWidth(_ width: CGFloat) {
+    defaults.set(Double(width), forKey: Self.widthKey)
+  }
+
+  /// Remembers that a window's sidebar was hidden or shown, and nothing of
+  /// its width, which another window may have chosen anew since.
+  func rememberHidden(_ isHidden: Bool) {
+    defaults.set(isHidden, forKey: Self.hiddenKey)
   }
 }
