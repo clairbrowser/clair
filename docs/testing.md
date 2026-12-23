@@ -1,6 +1,6 @@
 # Testing
 
-How Clair's tests are arranged: what exists, where each runs, how long it may take, and why it is set up this way. It also says when a test is worth adding and how the suites are kept from growing; `CLAUDE.md` has those rules in short ("Testing policy", "Unit tests in ClairUI", "Runtime tests", "Maintaining tests"). [Building](building.md#quality-checks) has the detail of running and debugging the runtime suite, and [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) the options that were weighed.
+How Clair's tests are arranged: what exists, where each runs, how long it may take, and why it is set up this way. It also says when a test is worth adding and how the suites are kept from growing; `native/CLAUDE.md` and `tests/CLAUDE.md` have those rules in short. [Building](building.md#quality-checks) has the detail of running and debugging the runtime suite, and [ADR 003](adrs/003-ci-cd-shaped-by-hosted-macos-runner-limits.md) the options that were weighed.
 
 ## The shape
 
@@ -230,7 +230,7 @@ Each time a change adds or changes a test:
 
 4. **Fix or delete a test that passed on its retry**, whoever's change it was.
 
-When a runtime job grows, shorten it by these rules first. Moving classes between the three groups (`.github/scripts/quality/runtime-test-group.sh`) evens them out without shortening any, so do it last.
+Whenever you read a quality run's results, read the three jobs' durations, their slowest tests and any test that passed on its retry. If the longest job and the shortest differ by more than 5 minutes, tell the author which tests in the longest job's classes these rules say to merge, move to a unit test or remove. Moving classes between the three groups (`.github/scripts/quality/runtime-test-group.sh`) evens them out without shortening any, so suggest it only when there are none.
 
 ### A retried pass is a failure
 

@@ -118,7 +118,7 @@ The DMG is built with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which 
 ### When they run
 
 - **Every night**, on `main`'s latest commit, whatever merged that day, at a time when GitHub's hosted Macs are more likely to be free ([Testing](testing.md#why-it-is-arranged-this-way) has the time). GitHub's schedule doesn't start it: a Cloudflare Worker does, as a run started by hand with `report_issue` set ([`infra/nightly-quality`](../infra/nightly-quality/README.md)).
-- **By hand**, on any branch, when the author starts them: `gh workflow run quality.yml`, with `--ref <branch>` for a branch other than `main`. A newer run started by hand on a branch cancels the older one. Add `-f report_issue=true` to have it report to the `quality-failure` issue as the nightly run does. An agent never starts them ("Testing policy" in `CLAUDE.md`).
+- **By hand**, on any branch, when the author starts them: `gh workflow run quality.yml`, with `--ref <branch>` for a branch other than `main`. A newer run started by hand on a branch cancels the older one. Add `-f report_issue=true` to have it report to the `quality-failure` issue as the nightly run does. An agent never starts them (`CLAUDE.md`).
 - **In a release**, when no run has passed on exactly the commit being released (`.github/scripts/quality/find-quality-pass.sh`). A release of the commit the night tested runs none.
 
 The nightly run and a run started by hand always run the whole suite. If there's no engine for the commit's key, the run fails with "no engine for <key>" and the command to build it.
