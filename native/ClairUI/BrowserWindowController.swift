@@ -225,10 +225,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       }
     }
     WindowStyle.apply(to: browserWindow, profileKind: browser.profileKind)
-    // A window takes its content view controller's fitting size; the engine
+    // A window takes its content view controller's view's size; the engine
     // has already put it where it was (browser-window, "Window size and
-    // placement restored").
+    // placement restored"). The view takes the window's size first, so the
+    // window never shrinks on the way: the engine would record that size and,
+    // in a window that fills the screen, not the one it goes back to, and
+    // later windows would open at it.
     let frame = browserWindow.frame
+    rootViewController.view.setFrameSize(browserWindow.contentRect(forFrameRect: frame).size)
     browserWindow.contentViewController = rootViewController
     browserWindow.setFrame(frame, display: false)
     LayoutCheck.current?.watch(browserWindow)

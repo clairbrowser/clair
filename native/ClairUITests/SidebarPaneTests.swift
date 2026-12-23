@@ -74,7 +74,12 @@ struct SidebarPaneTests {
   // MARK: The window controller (D2)
 
   @Test func theWindowKeepsItsDelegateItsFrameAndItsMinimum() {
-    final class Delegate: NSObject, NSWindowDelegate {}
+    final class Delegate: NSObject, NSWindowDelegate {
+      var sizes: [NSSize] = []
+      func windowDidResize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow { sizes.append(window.frame.size) }
+      }
+    }
     let delegate = Delegate()
     let browser = FakeBrowser()
     browser.window.delegate = delegate
@@ -82,10 +87,15 @@ struct SidebarPaneTests {
     browser.window.styleMask.insert(.fullSizeContentView)
     let frame = NSRect(x: 120, y: 140, width: 1000, height: 700)
     browser.window.setFrame(frame, display: false)
+    delegate.sizes = []
     let controller = BrowserWindowController(
       browser: browser, spaces: browser.spaces, preferences: preferences,
       toolbarPreference: ToolbarPreference(defaults: defaults))
     browser.clairWindow = controller
+    // The engine records each size the window takes, but not one that fills
+    // the screen: a window that shrank to its content and back opened later
+    // windows, as New Incognito Window's, at 500 x 300.
+    #expect(delegate.sizes.allSatisfy { $0 == frame.size }, "The window resized as it was set up: \(delegate.sizes)")
     #expect(browser.window.delegate === delegate)
     #expect(browser.window.windowController === controller)
     #expect(controller.window === browser.window)
