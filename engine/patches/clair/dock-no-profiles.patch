@@ -1,0 +1,22 @@
+# Clair's profiles belong to Spaces (profiles), and a window opens on a Space,
+# never on a profile chosen in Chromium's own profile UI. So the Dock menu
+# loses Chromium's Profiles section, with the separator that followed it.
+
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -2145,12 +2145,9 @@
+ - (NSMenu*)applicationDockMenu:(NSApplication*)sender {
+   NSMenu* dockMenu = [[NSMenu alloc] initWithTitle:@""];
+
+-  BOOL profilesAdded = [_profileMenuController insertItemsIntoMenu:dockMenu
+-                                                          atOffset:0
+-                                                          fromDock:YES];
+-  if (profilesAdded) {
+-    [dockMenu addItem:[NSMenuItem separatorItem]];
+-  }
++  // Clair: no Profiles section. A window opens on a Space, which names its
++  // profile (profiles), never on a profile chosen in Chromium's own profile
++  // UI.
+
+   NSString* titleStr = l10n_util::GetNSStringWithFixup(IDS_NEW_WINDOW_MAC);
+   NSMenuItem* item =

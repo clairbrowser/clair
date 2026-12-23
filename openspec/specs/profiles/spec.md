@@ -136,11 +136,15 @@ When a Space's tabs reopen in a new profile, no page SHALL ask before leaving, s
 - **THEN** the tab keeps its page as it is
 
 ### Requirement: No Chromium profile menu or picker
-The menu bar SHALL have no Profiles menu. Clair SHALL NOT show Chromium's profile picker at launch, however many profiles exist. A window SHALL open on a Space, never on a profile chosen in Chromium's own profile UI.
+The menu bar SHALL have no Profiles menu, and Clair's Dock menu no Profiles section. Clair SHALL NOT show Chromium's profile picker at launch, however many profiles exist. A window SHALL open on a Space, never on a profile chosen in Chromium's own profile UI.
 
 #### Scenario: Menu bar
 - **WHEN** the user reads the menu bar with two profiles present
 - **THEN** it has a Spaces menu and no Profiles menu
+
+#### Scenario: Dock menu
+- **WHEN** the user right-clicks Clair in the Dock with two profiles present
+- **THEN** the menu lists no profiles and has no "Profiles" heading, and still offers New Window and New Incognito Window
 
 #### Scenario: Launch with two profiles
 - **WHEN** Clair launches with two profiles present
