@@ -320,7 +320,8 @@ final class SiteControlCenterView: NSView {
 /// tiles are 8 pt apart, 3 pt in from the edges; the rows are built again
 /// only when the tiles change. A tile stays in the grid, and in its window,
 /// as its place changes, which would otherwise end its hover, its press and
-/// its keyboard focus.
+/// its keyboard focus. A cell's `contentView` is never set to a view another
+/// cell still holds, which throws.
 final class SiteControlCenterGridView: NSView {
   /// A cell: a tile and its badge's overhang.
   static let cellSize = NSSize(

@@ -56,7 +56,9 @@ final class RecordingDotView: ElementView {
   /// Arc's red, measured on a lossless screenshot, and its ring.
   static let red = NSColor(srgbRed: 255 / 255, green: 27 / 255, blue: 26 / 255, alpha: 1)
   static let ring = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
-  /// The pulse: from whole to `faintest` and back, without a pause.
+  /// The pulse: from whole to `faintest` and back, without a pause. The tab
+  /// switcher's dot takes the same period, where Arc's takes 1.4 s, so that a
+  /// tab's two dots pulse in step.
   static let period: CFTimeInterval = 1.5
   static let faintest: Float = 0.36
   static let pulseKey = "clair.recordingPulse"

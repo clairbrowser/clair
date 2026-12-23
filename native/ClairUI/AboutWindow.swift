@@ -7,7 +7,9 @@ import ClairHost
 import SwiftUI
 
 /// The text of the About window (design D13), from the app's Info.plist and the
-/// engine versions Chromium reports.
+/// engine versions Chromium reports. GPLv3 asks each interactive interface to
+/// show a copyright notice, that there is no warranty, and how to view the
+/// license: this window is where Clair shows them.
 struct AboutInfo: Equatable {
   static let name = "Clair"
 

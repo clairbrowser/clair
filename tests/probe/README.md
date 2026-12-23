@@ -455,6 +455,16 @@ test settings right by hand. A discarded copy stays beside the lock as
   the real pointer and needs the shell to have permission
   to post events. The XCUITest runner has no such permission, so the probe
   can't do this itself.
+- **Arc starts no drag of a folder** from the probe's synthetic mouse
+  events: check a folder drag in Arc by hand.
+- **`hover` hangs while Dia's group list shows,** since XCUITest waits for
+  Dia to idle. Move the real pointer with `build/probe/bin/mouse move <x> <y>`
+  (screen points) and record with `record.sh … --run <script>`.
+- **A colour read from a recording isn't the screen's:** the recording is
+  compressed and not colour-matched (Arc's red, sRGB (255, 27, 26) in a
+  screenshot, reads (255, 1, 0) in one), and compression spreads edges by a
+  few tenths of a pixel. Measure a `screencapture` screenshot, or record
+  Clair the same way with a known colour and compare.
 - **A window that isn't key** takes a real press as a drag of the window: after
   moving or resizing a window from a script, click in it once before
   `build/probe/bin/drag`, or the drag moves the window (and macOS may tile it at

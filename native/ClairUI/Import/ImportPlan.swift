@@ -399,7 +399,10 @@ nonisolated enum ImportShape {
   /// A Space's pinned section, whose folders are `depth` deep: folders keep
   /// their nesting down to the deepest Clair allows. A deeper one comes right
   /// after that one, named with its path from there ("G / H"); if it holds
-  /// only folders, it doesn't come over itself (nest-tab-folders D9).
+  /// only folders, it doesn't come over itself (nest-tab-folders D9). A
+  /// folder that an import before nesting flattened ("Parent / Child") is
+  /// never matched by its path and nested later: it may be the user's own by
+  /// now, so a later import makes a second copy.
   static func pinned(_ items: [ImportItem], depth: Int = 1) -> [ImportItem] {
     items.flatMap { item -> [ImportItem] in
       guard case .folder(let name, let children) = item else { return tabsAndSplits(item) }

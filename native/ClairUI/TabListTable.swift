@@ -370,6 +370,9 @@ struct TabListTable {
         pendingSlide = .opening(TabListChange.slide(moving: change.insertions, heights: heights))
       case .slide(opening: false):
         // The rows that go leave no view to slide, so their pictures do.
+        // Known gap: the document shortens at once, so a folder that closes
+        // at the end of a list scrolled to its end may scroll the list while
+        // the pictures slide.
         let pictures = pictures(of: change.removals, in: table)
         changeAtOnce(change, in: table)
         pendingSlide = .closing(

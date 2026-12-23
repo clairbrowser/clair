@@ -1,13 +1,13 @@
 # Updates
 
-Clair updates itself with Sparkle 2, from `ClairUI`. It shows no Sparkle windows and has no update settings. What Clair must do (the feed, how often it checks, when an update installs, the menu item, the sidebar banner and card, which updates it accepts) is in the spec, [`openspec/specs/software-updates/spec.md`](../openspec/specs/software-updates/spec.md), and the reasoning is in design D4 of [`openspec/changes/archive/2026-11-05-ship-plain-ungoogled-build/design.md`](../openspec/changes/archive/2026-11-05-ship-plain-ungoogled-build/design.md). This page covers how that's built, the keys, and how to test it.
+Clair updates itself with Sparkle 2, from `ClairUI`. It shows no Sparkle windows and has no update settings. What Clair must do (the feed, how often it checks, when an update installs, the menu item, the sidebar banner and card, which updates it accepts) is in the spec, [`openspec/specs/software-updates/spec.md`](../openspec/specs/software-updates/spec.md). This page covers how that's built, the keys, and how to test it.
 
 ## How it's built
 
 - **Checking and downloading.** `package.sh` writes `SUFeedURL`, `SUEnableAutomaticChecks`, `SUAutomaticallyUpdate` and `SUScheduledCheckInterval` into `Info.plist`, so Sparkle checks and downloads on its own schedule without asking. Change the interval there, and in the spec.
 - **Verifying.** Sparkle's `Autoupdate` tool checks the update's EdDSA signature against `SUPublicEDKey`, unpacks it, and waits for Clair to quit. An update that fails the check is dropped before Clair hears of it.
-- **Installing while idle.** `IdleInstaller` ([`native/ClairUI/IdleInstaller.swift`](../native/ClairUI/IdleInstaller.swift)) owns the idle threshold, and asks Chromium's own restart check whether relaunching would interrupt something. When something blocks it, it tries again after each further threshold, and starts over once there's input. A site with a "Leave site?" prompt holds an idle install without asking; it can still stop Restart and Update through its own dialog, and then the update installs on the next quit.
-- **Relaunching.** Clair always reopens through Chromium's relaunch, never Sparkle's, so the app reopens once with its windows and tabs restored. Chromium's relauncher waits for `Autoupdate` to replace the app, for up to a minute ([`engine/patches/clair/update-relaunch-hook.patch`](../engine/patches/clair/update-relaunch-hook.patch)). If an install fails, the old version reopens.
+- **Installing while idle.** `IdleInstaller` ([`native/ClairUI/IdleInstaller.swift`](../native/ClairUI/IdleInstaller.swift)) owns the idle threshold, and asks Chromium's own restart check whether relaunching would interrupt something. When something blocks it, it tries again after each further threshold, and starts over once there's input. A site with a "Leave site?" prompt holds an idle install without asking; it can still stop Restart and Update through its own dialog, and then the update installs on the next quit. A tab that captures the camera, the microphone or the screen without sound doesn't hold one: Chromium's default check has no capture reason, and Clair follows it rather than keep a reason of its own, since a call usually plays audio, which does hold it. Chromium's extended check (`ComputeExtendedRestartabilityState`) isn't used, and `SmartRestartManager` never fires in Clair, since it starts on a notice from Google's updater: Clair calls `RestartabilityMonitor` directly.
+- **Relaunching.** Clair always reopens through Chromium's relaunch, never Sparkle's, so the app reopens once with its windows and tabs restored. Sparkle would reopen it in the foreground, and telling Sparkle to install can't be taken back: if the user then cancels Chromium's quit prompt, Sparkle still reopens the app after their next plain quit. Chromium's relauncher waits for `Autoupdate` to replace the app, for up to a minute ([`engine/patches/clair/update-relaunch-hook.patch`](../engine/patches/clair/update-relaunch-hook.patch)). If an install fails, the old version reopens.
 
 ## Keys
 
@@ -18,6 +18,10 @@ The EdDSA key pair signs every update. `package.sh` writes its public half, `.sp
 - **If the key leaks:** someone else could sign updates. Ship an update with a new public key at once, signed with the old key, and rotate the secret and the backup.
 
 To check that the backup matches the committed key, import it into `generate_keys` from Sparkle's release tarball and compare what `generate_keys -p` prints with `.sparkle/public-ed-key.txt`.
+
+### Moving the feed
+
+The feed's address can move: ship an update whose `SUFeedURL` is the new address, and keep the old address serving the appcast until every installed copy has taken it.
 
 ### The test-only key
 

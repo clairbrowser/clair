@@ -124,7 +124,7 @@ enum Metrics {
     static let startScale: CGFloat = 0.75
     /// White over its material in Light Mode, and the window's background
     /// in Dark Mode, so that the page shows through it as little as through
-    /// Arc's.
+    /// Arc's. Arc was probed in Light Mode only: Dark Mode's is Clair's own.
     static let tintOpacity: CGFloat = 0.7
 
     /// How far its animation has gone `t` of its way through its time, 0 to

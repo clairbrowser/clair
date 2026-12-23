@@ -43,6 +43,8 @@ The quality checks can't cover these. Run them on a dry-run DMG of the commit yo
 - [ ] The notarized DMG opens after only the standard downloaded-from-the-internet prompt
 - [ ] The DMG's window opens at its fixed size with no toolbar or sidebar, Clair on the left, Applications on the right and the arrow between them, and the mounted disk shows Clair's icon. Open it in Light and in Dark Mode: both labels are readable in each. If both a Retina and a standard display are at hand, the background is sharp on the Retina one and lines up with the icons on both.
 - [ ] A CRX installs through the extension MIME flag
+- [ ] On a Chrome Web Store page the button reads "Add to Clair", no "Switch to Chrome" banner or popup shows, and installing asks in Clair's dialog and pins the extension. Nothing tests the store's page fixes, and the store can change its page without notice
+- [ ] After a change to the app icon: the Dock, a Finder list view at 16 pt, the Finder sidebar, Get Info, the Cmd+Tab switcher and the About window each show the cabbit whole on its tile, with no grey
 - [ ] ungoogled-chromium's default settings are in place
 - [ ] System Settings lists Clair as a default browser, and a link from another app opens in it
 - [ ] Opening a page on the local network makes macOS ask for access, with the text "Clair uses your local network to access websites and devices on your network."
@@ -113,6 +115,8 @@ The `release` environment is limited to `main`, and only the `package` and `publ
 | `RELEASE_DEPLOY_KEY` | The private half of the deploy key that pushes release commits to `main` | 1Password |
 
 `main`'s ruleset requires the merge gate's checks from everyone, admins included. Deploy keys are the only exception, and the release's should be the repository's only deploy key with write access. To replace it, add a new one, update the secret and remove the old one.
+
+The other ways to publish were rejected: a release pull request (the appcast must still reach `main` after the Release exists, and a failed build leaves a released-looking commit), an admin token with enforcement off for admins (it expires, and admins could then skip the checks), and fastlane (its lanes archive an Xcode project, assume a throwaway runner and staple only the DMG).
 
 The deploy key works only with two settings in place, which moving the repository into the `clairbrowser` organization lost (0.2.0's publish):
 

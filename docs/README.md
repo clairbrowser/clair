@@ -22,6 +22,7 @@ Where do I find...
 
 ## Why it is the way it is
 
+- **[Product decisions](product.md).** What Clair is meant to be, what it leaves out, and where it differs from Arc on purpose.
 - **[Architecture decision records](adrs/README.md).** The decisions that are hard to change, each with its context and the options weighed.
 - **[Specs](../openspec/specs/).** What Clair must do, one folder for each capability. Planned and finished changes are in [`openspec/changes/`](../openspec/changes/).
 
