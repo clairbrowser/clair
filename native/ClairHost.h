@@ -1097,8 +1097,8 @@ NS_SWIFT_NAME(ClairExtensionAction)
 @property(nonatomic, readonly) BOOL hasPopup;
 @end
 
-// A download of the window's profile from this session. Chromium implements
-// it as a snapshot.
+// A download from this session, of any profile, incognito and guest ones
+// included. Chromium implements it as a snapshot.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairDownload)
 @protocol ClairDownload <NSObject>
@@ -1117,8 +1117,8 @@ NS_SWIFT_NAME(ClairDownload)
 @property(nonatomic, readonly, copy, nullable) NSString *warningText;
 // Whether an interrupted download can be resumed.
 @property(nonatomic, readonly) BOOL canResume;
-// Whether the user has opened it or seen it in the downloads list since it
-// finished.
+// Whether the user has opened it or seen it in the downloads list, in any
+// window, since it finished.
 @property(nonatomic, readonly) BOOL isSeen;
 @end
 
@@ -1311,7 +1311,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // The extensions with an action, pinned ones first in the user's order.
 @property(nonatomic, readonly, copy) NSArray<id<ClairExtensionAction>> *extensionActions;
 
-// The window's profile's downloads from this session, newest first.
+// The app's downloads from this session, the same in every window, newest
+// first.
 @property(nonatomic, readonly, copy) NSArray<id<ClairDownload>> *downloads;
 // The whole app's download progress, as the Dock shows it.
 @property(nonatomic, readonly) ClairDownloadProgress downloadProgress;
@@ -1533,7 +1534,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // For a download that needs a decision: keep or discard it.
 - (void)keepDownload:(NSString *)downloadID NS_SWIFT_NAME(keepDownload(_:));
 - (void)discardDownload:(NSString *)downloadID NS_SWIFT_NAME(discardDownload(_:));
-// The user looked at the downloads list: finished downloads count as seen.
+// The user looked at the downloads list: finished downloads count as seen, in
+// every window.
 - (void)markDownloadsSeen;
 
 // --- Infobars ---
@@ -1737,13 +1739,11 @@ NS_SWIFT_NAME(ClairWindow)
 - (void)dismissExtensionPrompt:(NSInteger)promptID NS_SWIFT_NAME(dismissExtensionPrompt(_:));
 
 // --- Downloads ---
-// One of the window's profile's downloads started, progressed, finished, or
-// was opened or removed; the progress is the app-wide one at that moment.
+// One of the app's downloads, of any profile, started, progressed, paused,
+// finished, or was opened, seen or removed, or the profile or incognito
+// session it's from went. Every window gets the same list and progress.
 - (void)downloadsDidChange:(NSArray<id<ClairDownload>> *)downloads
                   progress:(ClairDownloadProgress)progress NS_SWIFT_NAME(downloadsDidChange(_:progress:));
-// The app-wide progress changed: a download of any profile, whether or not
-// it has a window, started, progressed, paused or ended.
-- (void)downloadProgressDidChange:(ClairDownloadProgress)progress NS_SWIFT_NAME(downloadProgressDidChange(_:));
 // A download started from one of this window's tabs, split panes or Peeks:
 // where it's saved was just decided, after the save dialog when the profile
 // asks. Sent once per download, only to this window, and before the

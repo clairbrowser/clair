@@ -131,9 +131,9 @@ final class DownloadsListViewController: NSViewController {
   }
 }
 
-/// The list: a column of the rows, or a line saying there are none, a line,
-/// and "Show All Downloads", 12 pt in from each side of a content 240 pt
-/// wide, or wider when a translation of "Show All Downloads" needs more.
+/// The list: a column of the rows, or a line saying there are none, 12 pt in
+/// from each side of a content 240 pt wide, or wider when a translation of a
+/// row's "Keep" and "Delete" needs more.
 /// It reads the model's downloads as it updates its constraints, keeping
 /// each row by its download (adopt-idiomatic-appkit-window D9).
 final class DownloadsListView: NSView {
@@ -149,11 +149,6 @@ final class DownloadsListView: NSView {
       localized: "No recent downloads", bundle: #bundle,
       comment: "Shown in the popover of the sidebar's downloads button while there are no downloads."),
     color: .secondaryLabelColor)
-  private let divider = NSBox()
-  let showAll = LinkButtonView(
-    String(
-      localized: "Show All Downloads", bundle: #bundle,
-      comment: "Button at the bottom of the sidebar's downloads popover. Opens the downloads page."))
   private(set) var rows: [DownloadRowView] = []
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
@@ -165,12 +160,10 @@ final class DownloadsListView: NSView {
     stack.distribution = .fill
     stack.spacing = Self.spacing
     addSubview(constrained: stack)
-    divider.boxType = .separator
-    showAll.onClick = { [weak self] in self?.actions?.openDownloadsPage() }
-    for view in [empty, divider, showAll] as [NSView] { stack.addArrangedSubview(view) }
-    // 240 pt wide, above what the rows' text would take and below what "Show
-    // All Downloads" needs. The bottom isn't required: the popover resizes
-    // the view over several frames, and a required bottom would fight it.
+    stack.addArrangedSubview(empty)
+    // 240 pt wide, above what the rows' text would take and below what their
+    // buttons need. The bottom isn't required: the popover resizes the view
+    // over several frames, and a required bottom would fight it.
     let width = widthAnchor.constraint(equalToConstant: Self.minimumWidth)
     width.priority = .init(300)
     let bottom = stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.padding)
@@ -180,8 +173,6 @@ final class DownloadsListView: NSView {
       stack.topAnchor.constraint(equalTo: topAnchor, constant: Self.padding),
       stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
       stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
-      divider.widthAnchor.constraint(equalTo: stack.widthAnchor),
-      divider.heightAnchor.constraint(equalToConstant: 1),
       empty.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
     ])
   }
@@ -217,7 +208,7 @@ final class DownloadsListView: NSView {
           stack.insertArrangedSubview(row, at: index)
         }
       }
-      stack.orderSubviews(shown + [empty, divider, showAll])
+      stack.orderSubviews(shown + [empty])
     }
     rows = shown
     empty.isHidden = !shown.isEmpty
@@ -239,11 +230,12 @@ final class DownloadsListView: NSView {
     return fittingSize
   }
 
-  /// Gives the keyboard to the first control while Full Keyboard Access is
-  /// on, so the keyboard can work the popover from the start.
+  /// Gives the keyboard to the first control, if a row has one, while Full
+  /// Keyboard Access is on, so the keyboard can work the popover from the
+  /// start.
   func focusFirstControl(initially: Bool) {
     layoutSubtreeIfNeeded()
-    (rows.lazy.compactMap(\.firstControl).first ?? showAll).takeFocusAsPopoverOpens(initially: initially)
+    rows.lazy.compactMap(\.firstControl).first?.takeFocusAsPopoverOpens(initially: initially)
   }
 }
 
@@ -575,28 +567,4 @@ final class RowSymbolButton: IconButton {
   override func pressChanged() {
     if isPressed { pressedFor = current }
   }
-}
-
-/// "Show All Downloads": its text in the accent colour, as large as the text,
-/// dimmed while pressed. On `IconButton` (adopt-idiomatic-appkit-window D8),
-/// as big as its label.
-final class LinkButtonView: IconButton {
-  let label: NSTextField
-
-  init(_ title: String) {
-    label = NSTextField.label(
-      title, color: OverlayStyle.accentColor, isElement: false, takesClicks: false)
-    // The text is whole: the list is as wide as it needs.
-    label.setContentCompressionResistancePriority(.control, for: .horizontal)
-    super.init(glyph: .view(label), size: .zero)
-    hasHoverBackground = false
-    showsTooltip = false
-    accessibilityText = title
-  }
-
-  /// Its label's size, not a fixed one.
-  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
-
-  /// Whether it has the keyboard, which VoiceOver and XCUITest read.
-  override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
 }

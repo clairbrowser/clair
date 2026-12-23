@@ -1140,10 +1140,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.setDownloads(downloads, progress: progress)
   }
 
-  func downloadProgressDidChange(_ progress: DownloadProgress) {
-    model.setDownloadProgress(progress)
-  }
-
   func downloadDidStart(_ downloadID: String) {
     downloadFlights.fly()
   }
@@ -1393,12 +1389,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func downloadsListOpened() {
     browser?.markDownloadsSeen()
-  }
-
-  func openDownloadsPage() {
-    if let url = URL(string: "chrome://downloads/") {
-      browser?.open(url, disposition: .newForegroundTab)
-    }
   }
 
   func setToolbarShown(_ shown: Bool) {

@@ -970,7 +970,7 @@ ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
   // Before the Peeks, so the lists hear of a tab before it's linked.
   space_tabs_->AddBrowser(this);
   extensions_ = std::make_unique<ClairExtensions>(this);
-  downloads_ = std::make_unique<ClairDownloads>(this);
+  ClairDownloads::Get().Watch(browser->GetProfile());
   // After the bridge, so the bridge hears of tab strip changes first.
   peeks_ = std::make_unique<ClairPeeks>(this);
   // add-split-view D1: after the Peeks, whose placing it relies on.
@@ -1016,7 +1016,6 @@ ClairBrowserWindow::~ClairBrowserWindow() {
   DetachFromClairUI();
   zoom_subscription_ = {};
   extensions_.reset();
-  downloads_.reset();
   [ns_window_ detachBrowserWindow];
   [ns_window_ orderOut:nil];
   [ns_window_ close];

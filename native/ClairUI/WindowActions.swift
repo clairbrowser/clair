@@ -52,7 +52,6 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   /// The footer's plus button's press, which opens its menu and chooses in
   /// it (match-arc-plus-menu D5).
   func plusMenuPress(_ press: IconButton.Press, on button: NSView)
-  func openDownloadsPage()
   /// Shows or hides the toolbar in every window (add-page-toolbar D8).
   func setToolbarShown(_ shown: Bool)
   // The media player's cards (add-sidebar-media-player D5).

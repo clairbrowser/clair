@@ -7,30 +7,47 @@
 
 #import <Foundation/Foundation.h>
 
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
-#include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
+#include "base/scoped_multi_source_observation.h"
+#include "base/scoped_observation.h"
 #include "base/time/time.h"
 #import "chrome/browser/clair/ClairHost.h"
+#include "chrome/browser/profiles/profile_manager_observer.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "components/download/content/public/all_download_item_notifier.h"
+#include "components/sessions/core/session_id.h"
 
-class ClairBrowserWindow;
+class Profile;
+class ProfileManager;
 
 namespace download {
 class DownloadItem;
 }  // namespace download
 
-// The sidebar's downloads (design D7): this session's downloads of the
-// window's profile, as snapshots, and the list's actions on them.
-class ClairDownloads : public download::AllDownloadItemNotifier::Observer {
+// The sidebar's downloads (design D7), the same in every window
+// (show-all-downloads-in-sidebar D1): this session's downloads of every loaded
+// profile, incognito and guest ones included, as snapshots, and the list's
+// actions on them. One for the app. A profile's downloads go when Chromium
+// unloads it (D4).
+class ClairDownloads : public ProfileManagerObserver,
+                       public ProfileObserver,
+                       public download::AllDownloadItemNotifier::Observer {
  public:
-  explicit ClairDownloads(ClairBrowserWindow* window);
+  static ClairDownloads& Get();
+
   ClairDownloads(const ClairDownloads&) = delete;
   ClairDownloads& operator=(const ClairDownloads&) = delete;
-  ~ClairDownloads() override;
+
+  // Follows the downloads of `profile` and of its off-the-record profiles.
+  // Guest and incognito profiles don't reach OnProfileAdded, so each window
+  // also adds its own.
+  void Watch(Profile* profile);
 
   // Newest first.
   NSArray<id<ClairDownload>>* Snapshot();
@@ -39,10 +56,6 @@ class ClairDownloads : public download::AllDownloadItemNotifier::Observer {
   // drives the Dock icon.
   static ClairDownloadProgress Progress();
 
-  // The app-wide progress changed: a download of any profile, whether or
-  // not it has a window, started, progressed, paused or ended.
-  void ProgressChanged(const ClairDownloadProgress& progress);
-
   void Open(const std::string& guid);
   void ShowInFinder(const std::string& guid);
   void Cancel(const std::string& guid);
@@ -50,6 +63,14 @@ class ClairDownloads : public download::AllDownloadItemNotifier::Observer {
   void Keep(const std::string& guid);
   void Discard(const std::string& guid);
   void MarkSeen();
+
+  // ProfileManagerObserver:
+  void OnProfileAdded(Profile* profile) override;
+  void OnProfileManagerDestroying() override;
+
+  // ProfileObserver:
+  void OnOffTheRecordProfileCreated(Profile* off_the_record) override;
+  void OnProfileWillBeDestroyed(Profile* profile) override;
 
   // download::AllDownloadItemNotifier::Observer:
   void OnDownloadCreated(content::DownloadManager* manager,
@@ -62,19 +83,41 @@ class ClairDownloads : public download::AllDownloadItemNotifier::Observer {
                          download::DownloadItem* item) override;
 
  private:
+  friend class base::NoDestructor<ClairDownloads>;
+
+  ClairDownloads();
+  ~ClairDownloads() override;
+
+  // This session's downloads, of every profile, in no order.
+  std::vector<download::DownloadItem*> SessionItems();
+  // GUIDs are unique across profiles (show-all-downloads-in-sidebar D2).
   download::DownloadItem* Find(const std::string& guid);
   bool IsFromThisSession(download::DownloadItem* item) const;
-  // Tells the window a download from one of its pages started, once.
+  // Tells the window whose page started a download that it started, once.
   void ReportIfStarted(download::DownloadItem* item);
   void Changed();
   void Flush();
 
-  const raw_ptr<ClairBrowserWindow> window_;
-  std::unique_ptr<download::AllDownloadItemNotifier> notifier_;
   const base::Time session_start_;
+  std::map<Profile*, std::unique_ptr<download::AllDownloadItemNotifier>>
+      notifiers_;
+  base::ScopedObservation<ProfileManager, ProfileManagerObserver>
+      profile_manager_observation_{this};
+  base::ScopedMultiSourceObservation<Profile, ProfileObserver>
+      profile_observations_{this};
+  // The downloads the user has seen, in whichever window
+  // (show-all-downloads-in-sidebar D3).
   std::set<std::string> seen_;
+  // The downloads a window was told of starting, so one is reported once,
+  // whichever window holds its tab then or later (add-download-animation D1).
+  std::set<std::string> started_;
+  // The window whose page each download not yet reported was last seen in, by
+  // its browser's session ID. A link with target="_blank" to a file opens a
+  // tab that Chromium closes once the download starts, which can be before
+  // where it's saved is decided; the download is then reported to the window
+  // that held its page (add-download-animation D2).
+  std::map<std::string, SessionID> origins_;
   bool flush_posted_ = false;
-  base::WeakPtrFactory<ClairDownloads> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_CLAIR_WINDOW_CLAIR_DOWNLOADS_H_

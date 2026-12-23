@@ -101,25 +101,12 @@ struct DownloadsListTests {
     views.map { $0.alignmentRect(forFrame: $0.frame).height }.reduce(0, +) + CGFloat(views.count - 1) * 8 + 24
   }
 
-  @Test func withNoDownloadsItSaysSo() throws {
+  @Test func withNoDownloadsItSaysSo() {
     let labels = elements(in: list)
-    #expect(labels.count == 2)
+    #expect(labels.count == 1)
     #expect((labels.first as? NSTextField)?.stringValue == "No recent downloads")
-    #expect(labels.last?.accessibilityRole() == .button)
-    #expect(labels.last?.accessibilityLabel() == "Show All Downloads")
-    let divider = try #require(list.subviewsOfType(NSBox.self).first)
     #expect(controller.preferredContentSize.width == 240)
-    #expect(controller.preferredContentSize.height == height(of: [list.empty, divider, list.showAll]))
-  }
-
-  /// 240 pt wide, or as wide as a longer "Show All Downloads" needs, 12 pt
-  /// each side.
-  @Test func itGrowsForALongerShowAll() {
-    list.showAll.label.stringValue = String(repeating: "Show All Downloads ", count: 3)
-    list.needsUpdateConstraints = true
-    let size = list.contentSize()
-    let text = list.showAll.label.intrinsicContentSize.width
-    #expect(text > 240 && abs(size.width - (text + 24)) <= 0.5, "\(size) for \(text)")
+    #expect(controller.preferredContentSize.height == height(of: [list.empty]))
   }
 
   @Test func itShowsTheNewestEight() {
@@ -132,10 +119,9 @@ struct DownloadsListTests {
   /// The list is as tall as its rows, each 8 pt apart, and a bar adds its
   /// height and 2 pt to its row.
   @Test func itsHeightFollowsTheDownloads() throws {
-    let divider = try #require(list.subviewsOfType(NSBox.self).first)
     show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, total: 10)])
     let one = controller.preferredContentSize.height
-    #expect(one == height(of: list.rows + [divider, list.showAll]))
+    #expect(one == height(of: list.rows))
     let row = try #require(list.rows.first).frame.height
     show([
       FakeDownload(id: "b", fileName: "b.txt", state: .complete, total: 10),
@@ -148,7 +134,7 @@ struct DownloadsListTests {
     ])
     let first = try #require(list.rows.first)
     #expect(first.frame.height == first.name.frame.height + 2 + first.status.frame.height + 2 + first.bar.frame.height)
-    #expect(controller.preferredContentSize.height == height(of: list.rows + [divider, list.showAll]))
+    #expect(controller.preferredContentSize.height == height(of: list.rows))
     #expect(controller.preferredContentSize.height > one + row + 8)
   }
 
