@@ -54,6 +54,9 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
   @ObservationIgnored private var itemsBySpace: [SpaceID: [any ClairPinnedItem]] = [:]
   @ObservationIgnored private var favoritesByProfile: [ProfileID: [any ClairPinnedItem]] = [:]
   @ObservationIgnored private let listeners = NSHashTable<AnyObject>.weakObjects()
+  /// The tabs the regular windows have media player cards for
+  /// (show-media-player-in-every-window D1).
+  @ObservationIgnored let mediaTabs = MediaTabs()
 
   init(host: (any ClairHost)?) {
     self.host = host

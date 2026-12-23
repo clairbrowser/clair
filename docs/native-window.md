@@ -63,7 +63,7 @@ The window is laid out by Auto Layout through containers and kept up to date by 
   | The top: the top row, the URL field, the pinned extensions | `SidebarTopView`: `TopRowView`, `URLFieldView`, `PinnedExtensionsView` | `PinnedExtensionsGrid` |
   | The favorites | `FavoritesView` | `FavoritesLayout` |
   | The pager: a Space's header and tab list, or the New Space form | `SpacePagerView` | |
-  | The media player's cards | `MediaPlayerStackView` of `MediaPlayerCardView`s | `MediaPlayers`, `MediaPlayerState` |
+  | The media player's cards | `MediaPlayerStackView` of `MediaPlayerCardView`s | `MediaPlayers`, `MediaTabs`, `MediaPlayerState` |
   | The update banner's slot | `UpdateBannerView` | |
   | The footer, with the Space switcher | `SidebarFooterView`, `SpaceSwitcherView` | `SpacesLogic` |
 

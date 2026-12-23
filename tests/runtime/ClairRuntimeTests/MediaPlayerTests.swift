@@ -11,10 +11,13 @@ import XCTest
 @MainActor
 final class MediaPlayerTests: NativeWindowTestCase {
   /// A background tab that plays gets a card with Pause; pausing from the
-  /// card pauses the page, and the card stays with Play; a one-second sound
-  /// in a background tab gets no card.
+  /// card pauses the page, and the card stays with Play; muting keeps the
+  /// card and its controls; a one-second sound in a background tab gets none.
   func testABackgroundTabsMediaHasACardThatPausesIt() async throws {
-    let (browser, media) = try await startWithPage("media.html")
+    // To a fake output, which keeps time without the Mac's sound service: on a
+    // virtual Mac's sound device, Clair's playing can leave that service stuck,
+    // and then nothing plays.
+    let (browser, media) = try await startWithPage("media.html", arguments: ["--disable-audio-output"])
     let second = try await browser.open(url("index.html?second"))
     defer {
       media.close()
@@ -38,6 +41,29 @@ final class MediaPlayerTests: NativeWindowTestCase {
     button.click()
     let resumed = await Harness.wait(for: 15) { try await media.evaluate("media.paused") as? Bool == false }
     XCTAssertTrue(resumed, "The card's play didn't resume the page")
+
+    // Muted from the card, which stays and still pauses and resumes the page.
+    // (Chromium once dropped a muted tab's media session, and its card went.)
+    let mute = browser.element("clair.mediaPlayer.mute")
+    mute.click()
+    let muted = await Harness.wait(for: 15) { mute.exists && mute.label == "Unmute this tab" }
+    try require(muted, "The card went or doesn't show its tab as muted once muted")
+    XCTAssertEqual(button.label, "Pause", "Muting from the card paused the page")
+    button.click()
+    let pausedMuted = await Harness.wait(for: 15) {
+      guard button.exists, button.label == "Play" else { return false }
+      return try await media.evaluate("media.paused") as? Bool == true
+    }
+    try require(pausedMuted, "The muted tab's card went or didn't pause the page")
+    button.click()
+    let resumedMuted = await Harness.wait(for: 15) {
+      guard button.exists, button.label == "Pause" else { return false }
+      return try await media.evaluate("media.paused") as? Bool == false
+    }
+    try require(resumedMuted, "The muted tab's card went or didn't resume the page")
+    mute.click()
+    let unmuted = await Harness.wait(for: 15) { mute.exists && mute.label == "Mute this tab" }
+    XCTAssertTrue(unmuted, "The card doesn't show its tab as unmuted again")
     try await media.navigate(to: url("index.html?left"))
     let gone = await Harness.wait(for: 15) { !button.exists }
     try require(gone, "The card stays after its page navigated away")
