@@ -99,7 +99,8 @@ final class PageCardView: NSView {
   /// Whether a Peek shows over its parent.
   var isPeeking: Bool { parentPageView != nil }
 
-  /// The 2 pt ring of the focused pane, in the accent colour.
+  /// The 2 pt ring of the focused pane, in the accent colour. It fades out
+  /// while a Peek of the pane's shows, as in Arc.
   var showsFocusRing = false {
     didSet {
       if showsFocusRing != oldValue { updateFocusRing() }
@@ -314,10 +315,30 @@ final class PageCardView: NSView {
   }
 
   private func updateFocusRing() {
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      container.layer?.borderColor = NSColor.controlAccentColor.cgColor
-    }
+    container.layer?.borderColor = focusRingColor(peeking: isPeeking)
     container.layer?.borderWidth = showsFocusRing && !isBare ? 2 : 0
+  }
+
+  /// The ring's colour: the accent, or nothing of it behind a Peek. The ring
+  /// is the container's border, which is drawn over the wash, so the wash
+  /// can't fade it.
+  private func focusRingColor(peeking: Bool) -> CGColor? {
+    var color: CGColor?
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      color = NSColor.controlAccentColor.withAlphaComponent(peeking ? 0 : 1).cgColor
+    }
+    return color
+  }
+
+  /// Fades the ring out as a Peek opens, or back in as it closes.
+  private func animateFocusRing(duration: TimeInterval, timing: CAMediaTimingFunction) {
+    guard let layer = container.layer, layer.borderWidth > 0 else { return }
+    let fade = CABasicAnimation(keyPath: "borderColor")
+    fade.fromValue = focusRingColor(peeking: !isPeeking)
+    fade.toValue = layer.borderColor
+    fade.duration = duration
+    fade.timingFunction = timing
+    layer.add(fade, forKey: "peekRing")
   }
 
   /// The card is the page's background colour under the page, so before a
@@ -437,6 +458,7 @@ final class PageCardView: NSView {
     wash.isHidden = !peeking
     peekClickCatcher.isHidden = !peeking
     peek.isShowing = peeking
+    updateFocusRing()
     if !peeking {
       cardScaler.layer?.sublayerTransform = CATransform3DIdentity
     }
@@ -510,6 +532,8 @@ final class PageCardView: NSView {
     if reduceMotion {
       for view in views { fade(view.layer, from: 0, to: 1, duration: PeekLayout.reducedMotionDuration) }
       fade(wash.layer, from: 0, to: 1, duration: PeekLayout.reducedMotionDuration)
+      animateFocusRing(
+        duration: PeekLayout.reducedMotionDuration, timing: CAMediaTimingFunction(name: .linear))
       return
     }
     // In the Peek's coordinates, which the page area places over the card.
@@ -541,6 +565,7 @@ final class PageCardView: NSView {
     // The parent page shrinks and washes out alongside.
     let parentTiming = PeekLayout.timing(PeekLayout.parentTiming)
     fade(wash.layer, from: 0, to: 1, duration: PeekLayout.parentDuration, timing: parentTiming)
+    animateFocusRing(duration: PeekLayout.parentDuration, timing: parentTiming)
     if let scaler = cardScaler.layer {
       let shrink = CABasicAnimation(keyPath: "sublayerTransform")
       shrink.fromValue = CATransform3DIdentity
@@ -634,6 +659,7 @@ final class PageCardView: NSView {
       layer.opacity = 0
       fade(layer, from: 1, to: 0, duration: parentDuration, timing: parentTiming)
     }
+    animateFocusRing(duration: parentDuration, timing: parentTiming)
     if !reduceMotion, let scaler = cardScaler.layer {
       // The card grows back to its size.
       let grow = CABasicAnimation(keyPath: "sublayerTransform")

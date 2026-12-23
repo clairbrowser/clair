@@ -54,6 +54,9 @@ class ClairSplits : public TabStripModelObserver {
   // The pane of `tab`'s split the user looked at last, or `tab` outside a
   // split (spec "Selecting the split row").
   static tabs::TabInterface* LastFocusedPane(tabs::TabInterface* tab);
+  // Marks the focused pane, the active `tab` or its Peek's parent, as the one
+  // looked at last, as its split is about to leave the window.
+  static void MarkFocusedPane(tabs::TabInterface* tab);
 
   // --- This window's tabs ---
   // D2: makes a split of `tab` and `other`, `other` leading when
