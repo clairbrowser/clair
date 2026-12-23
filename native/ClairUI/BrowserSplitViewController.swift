@@ -321,7 +321,10 @@ final class BrowserSplitView: NSSplitView {
 final class SidebarHostViewController: NSViewController {
   let sidebar: SidebarViewController
   private var fill: NSLayoutConstraint?
-  private var fixedWidth: NSLayoutConstraint?
+  /// The width the sidebar is held at while the item collapses or expands,
+  /// and while it's collapsed. It's the sidebar view's own, which leaving the
+  /// item doesn't take off, so `detachSidebar()` does.
+  private lazy var fixedWidth = sidebar.view.widthAnchor.constraint(equalToConstant: 0)
 
   init(sidebar: SidebarViewController) {
     self.sidebar = sidebar
@@ -352,7 +355,6 @@ final class SidebarHostViewController: NSViewController {
     view.addSubview(constrained: sidebar.view)
     let sidebarView = sidebar.view
     let fill = sidebarView.widthAnchor.constraint(equalTo: view.widthAnchor)
-    let fixedWidth = sidebarView.widthAnchor.constraint(equalToConstant: 0)
     NSLayoutConstraint.activate([
       sidebarView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       sidebarView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -360,13 +362,24 @@ final class SidebarHostViewController: NSViewController {
       fill,
     ])
     self.fill = fill
-    self.fixedWidth = fixedWidth
+  }
+
+  /// Gives the sidebar up to the floating panel, without the width it's held
+  /// at while the item is collapsed: left on, it would hold the sidebar at
+  /// that width in the panel, and the item at it for good once the sidebar
+  /// came back to fill it.
+  func detachSidebar() {
+    guard holdsSidebar else { return }
+    fixedWidth.isActive = false
+    fill = nil
+    sidebar.removeFromParent()
+    sidebar.view.removeFromSuperview()
   }
 
   /// Gives the sidebar a fixed width while the item collapses or expands, so
   /// it slides with the item's edge; nil fills the item again.
   func holdSidebarWidth(_ width: CGFloat?) {
-    guard holdsSidebar, let fill, let fixedWidth else { return }
+    guard holdsSidebar, let fill else { return }
     if let width {
       fill.isActive = false
       fixedWidth.constant = width
