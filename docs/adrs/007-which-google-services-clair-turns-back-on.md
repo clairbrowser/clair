@@ -29,7 +29,7 @@ What may Clair turn back on, and how is that decided from now on?
 
 ## Decision Outcome
 
-Chosen option: "One rule in `chromium-engine`", the requirement "Google services Clair turns back on". Only the store itself, or a Google feed that protects users from harm, is eligible. The change that turns one on adds it to the requirement's list and says what each request sends and why each field is needed. No service sends usage, activity, device or identifying data. Convenience services (sync, translation, field trials, Widevine) are outside the rule on purpose: turning one on needs a change that amends the rule.
+Chosen option: "One rule in `chromium-engine`", the requirement "Google services Clair turns back on". Only the store itself, or a Google feed that protects users from harm, is eligible. The change that turns one on adds it to the requirement's list and says what each request sends and why each field is needed. No service sends usage, activity, device or identifying data. Convenience services (sync, translation, field trials) are outside the rule on purpose: turning one on needs a change that amends the rule.
 
 How it is built:
 
@@ -66,4 +66,4 @@ How it is built:
 
 * Good, because the services are simply there, and convenience services could follow.
 * Bad, because ungoogled-chromium's 112 patches, its domain substitution and its pruning would be Clair's to maintain at every Chromium release.
-* Neutral, because it is worth another look if sync, translation or Widevine become wanted.
+* Neutral, because it is worth another look if sync or translation become wanted.
