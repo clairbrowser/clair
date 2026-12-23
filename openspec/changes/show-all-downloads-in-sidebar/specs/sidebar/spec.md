@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Downloads indicator
-The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open, above the button, a list of recent downloads that can open, reveal in Finder, cancel or retry each one, and open `chrome://downloads`; with no downloads from this session, the list SHALL say so.
+The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open, above the button, a list of recent downloads that can open, reveal in Finder, cancel or retry each one; with no downloads from this session, the list SHALL say so. The list SHALL hold nothing else: no link to `chrome://downloads`.
 
 #### Scenario: Opening a finished download
 - **WHEN** the user opens the downloads list and clicks a finished download
@@ -11,7 +11,7 @@ The sidebar SHALL always show a downloads button in its footer, where Arc has it
 
 #### Scenario: No downloads yet
 - **WHEN** the user opens the downloads list before downloading anything in this session, in any window
-- **THEN** the list says there are no recent downloads and still offers to show all downloads
+- **THEN** the list says there are no recent downloads, and shows nothing below that
 
 ## ADDED Requirements
 

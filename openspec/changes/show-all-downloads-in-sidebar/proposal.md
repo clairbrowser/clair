@@ -10,6 +10,7 @@ The sidebar's downloads button disagrees with itself. Its progress ring counts t
 - **The dot** marks an unseen finished download from any of them. Opening the list in one window clears the dot in all of them; today each window keeps its own.
 - **A row's actions** (open, Show in Finder, Cancel, Retry, Keep, Delete) work from any window. A file Clair itself shows, such as a PDF, opens in the profile that downloaded it.
 - **A finished download stays listed** after its profile's last window closes. An incognito or guest download leaves every window's list when its session ends.
+- **"Show All Downloads" goes** from the bottom of the list, with the line above it. `chrome://downloads` stays in the menu bar, Window › Downloads (⇧⌘J), and on ⌥⌘L.
 
 This reverses a trade-off recorded in `2026-11-08-show-dock-download-progress`, which kept the list to the window's own profile.
 
@@ -17,7 +18,7 @@ This reverses a trade-off recorded in `2026-11-08-show-dock-download-progress`, 
 
 - **Incognito names show in regular windows.** While an incognito session is open, its downloads' file names are in every window's list. This is what was asked for. The list keeps them in memory only, and drops them when the session ends.
 - **Rows don't say where a download came from.** No profile name or incognito mark is added.
-- **"Show All Downloads" doesn't change.** It opens `chrome://downloads`, which covers the window's own profile only.
+- **`chrome://downloads` doesn't change.** It still covers the window's own profile only, and nothing in the sidebar leads to it any more.
 
 ## Capabilities
 
@@ -27,12 +28,12 @@ None.
 
 ### Modified Capabilities
 
-- `sidebar`: the downloads list and the unseen mark cover the whole app instead of the window's profile; adds what happens when a download's window closes, and where a file opens.
+- `sidebar`: the downloads list and the unseen mark cover the whole app instead of the window's profile, and the list no longer offers `chrome://downloads`; adds what happens when a download's window closes, and where a file opens.
 - `profiles`: "Profiles separate browsing data" says that the sidebar's downloads list shows every profile's downloads.
 
 ## Impact
 
 - **Engine:** `clair_downloads.{h,mm}` and its callers in the overlay's `window/` folder, and `native/ClairHost.h`. The engine key changes, so the branch needs an engine build. No Chromium patch.
-- **`ClairUI`:** one callback of `ClairWindow` goes. No view, text or layout changes.
-- **Tests:** runtime tests for incognito and a second profile.
+- **`ClairUI`:** the downloads list loses its link and the line above it, with the button class, the action and the string only they used. One callback of `ClairWindow` goes.
+- **Tests:** runtime tests for incognito and a second profile, and `DownloadsListTests` for the list without its link.
 - **Release notes:** a Changie fragment.

@@ -18,5 +18,5 @@ Each profile SHALL be a Chromium profile with its own cookies, logins, history, 
 - **THEN** the sidebar and the Extensions menu show the extensions of "Work", without that one
 
 #### Scenario: Chromium's downloads page
-- **WHEN** a file was downloaded in a Space using "Work" and the user chooses "Show All Downloads" in a Space using the default profile
+- **WHEN** a file was downloaded in a Space using "Work" and the user chooses Window › Downloads in a Space using the default profile
 - **THEN** `chrome://downloads` lists the default profile's downloads, without that file

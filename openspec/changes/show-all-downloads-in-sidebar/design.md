@@ -14,6 +14,7 @@ See proposal.md, "Why". The code today:
 
 **Goals:**
 - One source for the list, the dot and the ring.
+- A list of downloads and nothing else.
 - No new Chromium patch, and no polling.
 
 **Non-Goals:**
@@ -62,9 +63,16 @@ It is released when the profile's last listed download is removed, when the prof
 
 With the snapshot and the progress sent together to every window, `downloadProgressDidChange(_:)` has no use, and is removed from `ClairHost.h`, `BrowserWindowController` and `FakeBrowser`. The comments on `ClairDownload`, `downloads` and `downloadsDidChange(_:progress:)` say "the app's" instead of "the window's profile's". `ClairBrowser.downloads` stays on the browser, which is where a new window reads its first snapshot.
 
+### D8. The list without its link
+
+"Show All Downloads" and the line above it leave `DownloadsListView`, which then holds its rows, or "No recent downloads". What only they used goes too: `LinkButtonView`, `WindowActions.openDownloadsPage()` and the string in the catalog. Window › Downloads (⇧⌘J) and ⌥⌘L are Chromium's own command and stay.
+
+- **Width.** The list stays 240 pt wide. Its width constraints stay as they are: they also let the list grow for a longer translation of "Keep" and "Delete".
+- **Keyboard.** With Full Keyboard Access, the popover gives the keyboard to its first control, and fell back to the link when no row had one. Now nothing takes it in that case, as with an empty list, and Esc must still close the popover.
+
 ## Risks / Trade-offs
 
 - **Incognito file names in regular windows.** → Asked for. The snapshot is in memory only, and the rows go with the session. The runtime test checks that they go.
-- **Eight rows now cover the whole app,** so a long download can be pushed off the list by eight newer ones from elsewhere, and can then be cancelled only from its own profile's `chrome://downloads`. → Kept as it is, since the same can happen within one profile today. If it matters, running downloads could be listed first.
+- **Eight rows now cover the whole app,** so a long download can be pushed off the list by eight newer ones from elsewhere, and can then be cancelled only from its own profile's `chrome://downloads`, which the list no longer links to. → Kept as it is, since the same can happen within one profile today. If it matters, running downloads could be listed first.
 - **More updates per window:** every window now gets a snapshot when any download changes. → One snapshot is built per run-loop turn and shared, and Chromium already limits how often a running download reports.
 - **A keep-alive that outlives its profile** would trip a check in Chromium. → It is released as the profile's download manager goes down at the latest, which is when `DownloadStatusUpdater` releases its own.
