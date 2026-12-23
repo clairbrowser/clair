@@ -175,10 +175,11 @@ final class AppTests: RuntimeTestCase {
     for size in [16, 32, 128] {
       let edges = Self.tileEdgeColourfulness(of: icon, size: size)
       XCTAssertEqual(edges.count, 6, "The app icon has no tile to measure at \(size) px")
-      // The tile's left and right edges are pink, red, orange and violet. Measured on
-      // macOS 27: 0.23 or more for the icon whole, 0.01 or less on the grey tile.
+      // The tile's left and right edges are pink, orange, violet and blue, and palest
+      // where they blend, halfway down the right edge. Measured on macOS 27: 0.10 or
+      // more for the icon whole, 0.01 or less on the grey tile.
       XCTAssertTrue(
-        edges.allSatisfy { $0 > 0.12 },
+        edges.allSatisfy { $0 > 0.05 },
         "At \(size) px the app icon's tile is grey at its edges, not the icon's colours: \(edges)")
     }
   }
