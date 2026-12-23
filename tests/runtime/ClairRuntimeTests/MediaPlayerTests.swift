@@ -14,7 +14,10 @@ final class MediaPlayerTests: NativeWindowTestCase {
   /// card pauses the page, and the card stays with Play; muting keeps the
   /// card and its controls; a one-second sound in a background tab gets none.
   func testABackgroundTabsMediaHasACardThatPausesIt() async throws {
-    let (browser, media) = try await startWithPage("media.html")
+    // To a fake output, which keeps time without the Mac's sound service: on a
+    // virtual Mac's sound device, Clair's playing can leave that service stuck,
+    // and then nothing plays.
+    let (browser, media) = try await startWithPage("media.html", arguments: ["--disable-audio-output"])
     let second = try await browser.open(url("index.html?second"))
     defer {
       media.close()
