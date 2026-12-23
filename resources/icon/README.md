@@ -42,7 +42,7 @@ The Cmd+Tab app switcher shows icons at 128 pt, which is the 256 px image on a R
 
 Everything is in `make_icon.py`:
 
-- **The tile's colours:** `BASE` and `BLOBS` at the top, a diagonal base under seven soft blobs of colour. Changing them recolours every drawing and logo.
+- **The tile's colours:** `BASE` and `BLOBS` at the top, a pale base under five soft blobs of colour. Changing them recolours every drawing and logo.
 - **The character:** the head and ears are the `HEAD_…` and `EAR_…` constants, which the one-colour mark shares, and the rest is in `cabbit()`.
 - **What each size shows:** `DRAWINGS`.
 

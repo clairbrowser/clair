@@ -54,20 +54,20 @@ TOE = "#CFA9DE"
 MONO = "#222222"
 MONO_WHITE = "#FFFFFF"
 
-# The background: a diagonal base under seven soft blobs of colour. To recolour the
-# tile, change these and nothing else. (id, centre x, centre y, radius, stops)
-BASE = ("#FF4A8D", "#7B52F2")
+# The background: a pale base under five soft blobs of colour, which shows where they
+# thin out. Later blobs cover earlier ones. To recolour the tile, change these and
+# nothing else.
+# (id, centre x, centre y, radius, stops)
+BASE = "#F6B4E4"
 BLOBS = [
-    ("magenta", 512, 540, 330, [(0, "#E23AD2", 0.75), (1, "#E23AD2", 0)]),
-    ("red", 110, 520, 360, [(0, "#FF3048", 1), (1, "#FF3048", 0)]),
-    ("pink", 210, 190, 430, [(0, "#FF2C9C", 1), (1, "#FF2C9C", 0)]),
-    ("violet", 910, 610, 430, [(0, "#A44BFF", 1), (1, "#A44BFF", 0)]),
-    ("orange", 800, 210, 520, [(0, "#FFAE12", 1), (0.45, "#FF8A1C", 0.85), (1, "#FF7A2A", 0)]),
-    ("indigo", 170, 910, 440, [(0, "#4338C4", 1), (1, "#4338C4", 0)]),
-    ("sky", 860, 900, 400, [(0, "#1FB2F0", 1), (1, "#1FB2F0", 0)]),
+    ("pink", 210, 190, 560, [(0, "#FF2063", 1), (1, "#FF2063", 0)]),
+    ("violet", 910, 610, 480, [(0, "#EF7AFF", 1), (1, "#EF7AFF", 0)]),
+    ("orange", 800, 210, 620, [(0, "#FE9F1B", 1), (1, "#FE9F1B", 0)]),
+    ("indigo", 170, 910, 520, [(0, "#6C63FF", 1), (1, "#6C63FF", 0)]),
+    ("sky", 860, 900, 520, [(0, "#02A4FD", 1), (1, "#02A4FD", 0)]),
 ]
-# A vector icon has no gradients: its tile is one flat colour, the base's pink.
-FLAT_TILE_ARGB = (0xFF, 0xFF, 0x4A, 0x8D)
+# A vector icon has no gradients: its tile is one flat colour, the pink of the top left.
+FLAT_TILE_ARGB = (0xFF, 0xFF, 0x4D, 0x82)
 WHITE_ARGB = (0xFF, 0xFF, 0xFF, 0xFF)
 
 # The head, in head coordinates: its top is at y = 448 and it is symmetric about
@@ -256,8 +256,7 @@ def eye_outline(x, rx, ry):
 
 
 def background_defs():
-    out = ['<linearGradient id="base" x1="0" y1="0" x2="1" y2="1">'
-           '<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % BASE]
+    out = []
     for name, cx, cy, r, stops in BLOBS:
         marks = "".join('<stop offset="%s" stop-color="%s" stop-opacity="%s"/>' % stop for stop in stops)
         out.append('<radialGradient id="b-%s" gradientUnits="userSpaceOnUse" cx="%d" cy="%d" r="%d">%s</radialGradient>'
@@ -297,8 +296,8 @@ TILE_SHADOW = '<rect x="%d" y="%d" width="%d" height="%d" rx="%s" fill="#000" fi
     TILE_INSET, TILE_INSET + 10, TILE_SIDE, TILE_SIDE, TILE_RADIUS)
 
 BACKGROUND = '<g clip-path="url(#tile)">' + "".join(
-    '<rect x="%d" y="%d" width="%d" height="%d" fill="url(#%s)"/>' % (TILE_INSET, TILE_INSET, TILE_SIDE, TILE_SIDE, g)
-    for g in ["base"] + ["b-" + blob[0] for blob in BLOBS] + ["gloss"]) + "</g>"
+    '<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % (TILE_INSET, TILE_INSET, TILE_SIDE, TILE_SIDE, fill)
+    for fill in [BASE] + ["url(#b-%s)" % blob[0] for blob in BLOBS] + ["url(#gloss)"]) + "</g>"
 
 
 def both(svg):
