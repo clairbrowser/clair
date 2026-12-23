@@ -64,7 +64,7 @@ With the snapshot and the progress sent together to every window, `downloadProgr
 "Show All Downloads" and the line above it leave `DownloadsListView`, which then holds its rows, or "No recent downloads". What only they used goes too: `LinkButtonView`, `WindowActions.openDownloadsPage()` and the string in the catalog. Window › Downloads (⇧⌘J) and ⌥⌘L are Chromium's own command and stay.
 
 - **Width.** The list stays 240 pt wide. Its width constraints stay as they are: they also let the list grow for a longer translation of "Keep" and "Delete".
-- **Keyboard.** With Full Keyboard Access, the popover gives the keyboard to its first control, and fell back to the link when no row had one. Now nothing takes it in that case, as with an empty list, and Esc must still close the popover.
+- **Keyboard.** With Full Keyboard Access, the popover gives the keyboard to its first control, and fell back to the link when no row had one. Now the list itself takes it in that case, as when it's empty, without being a stop for Tab: Esc closes a popover only while something in it has the keyboard.
 
 ## Risks / Trade-offs
 

@@ -230,12 +230,21 @@ final class DownloadsListView: NSView {
     return fittingSize
   }
 
-  /// Gives the keyboard to the first control, if a row has one, while Full
-  /// Keyboard Access is on, so the keyboard can work the popover from the
-  /// start.
+  /// The first control that takes the keyboard, if a row has one.
+  private var firstControl: NSView? { rows.lazy.compactMap(\.firstControl).first }
+
+  /// With no control to have it, the list takes the keyboard as it opens:
+  /// Esc reaches the popover only while something in it has the keyboard. Tab
+  /// doesn't stop at it.
+  override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled && firstControl == nil }
+  override var canBecomeKeyView: Bool { false }
+
+  /// Gives the keyboard to the first control, or to the list without one,
+  /// while Full Keyboard Access is on, so the keyboard can work the popover
+  /// from the start.
   func focusFirstControl(initially: Bool) {
     layoutSubtreeIfNeeded()
-    rows.lazy.compactMap(\.firstControl).first?.takeFocusAsPopoverOpens(initially: initially)
+    (firstControl ?? self).takeFocusAsPopoverOpens(initially: initially)
   }
 }
 
