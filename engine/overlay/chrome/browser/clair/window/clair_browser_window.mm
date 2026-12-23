@@ -2183,6 +2183,7 @@ void ClairBrowserWindow::Conceal(bool order_out) {
     // add-tab-switcher-and-tabs-menu D4: the pages leave without an active
     // tab change; the switcher's previews are taken here too.
     KeepPreviews(active, {});
+    ClairSplits::MarkFocusedPane(browser_->tab_strip_model()->GetActiveTab());
     for (content::WebContents* page : PagesShownWith(active)) {
       page->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
     }
@@ -3747,11 +3748,16 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
   if (old_closed && unload && unload->is_attempting_to_close_browser()) {
     return;
   }
+  // add-split-view: a split leaving the window comes back with the pane, or
+  // the pane's Peek, that was focused.
+  tabs::TabInterface* new_tab =
+      tabs::TabInterface::MaybeGetFromContents(new_contents);
+  if (!old_closed && (!new_tab || RowOf(new_tab) != RowOf(old_tab))) {
+    ClairSplits::MarkFocusedPane(old_tab);
+  }
   // add-spaces D3: the window shows the active tab's Space. Chromium tells
   // the window before the lists hear of a new tab: a restored one already
   // carries its Space, and a new one joins the shown Space.
-  tabs::TabInterface* new_tab =
-      tabs::TabInterface::MaybeGetFromContents(new_contents);
   // share-tabs-across-windows D2: the placeholder under a still is in no
   // Space, and leaves the shown Space and the came-from row alone.
   const bool new_is_placeholder = ClairSpaceTabs::IsPlaceholder(new_contents);

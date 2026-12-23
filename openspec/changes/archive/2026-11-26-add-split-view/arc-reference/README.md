@@ -56,7 +56,7 @@ Probed on 2026-11-25 with `tests/probe/` in the owner's Arc, Light Mode, a 1920 
 The spec (“Closing a pane of a pinned split”) and design D10 now follow Arc.
 
 **A Peek in a split** (peek-in-split.jpg, peek-in-split-other-pane-clicked.jpg):
-- The Peek is centred over the whole page area, and only its parent's pane washes out, as noted below.
+- The Peek is centred over the whole page area, and only its parent's pane washes out, as noted below. That pane's focus ring is gone while the Peek shows, with no trace of the accent colour at its edge, and back once it closes.
 - Clicking the uncovered part of the other pane closes the Peek, as a click outside a Peek does, and the parent's pane stays focused: the click doesn't focus the other pane.
 - Arc shows Close, Expand **and** Open in Split View on a Peek whose parent is in a split, since it allows more panes. Clair hides the last, as its splits hold two tabs.
 

@@ -147,9 +147,13 @@ double ClairSplits::RatioOf(const tabs::TabInterface* tab) {
 
 // static
 tabs::TabInterface* ClairSplits::LastFocusedPane(tabs::TabInterface* tab) {
+  ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+  ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
   tabs::TabInterface* last = tab;
   for (tabs::TabInterface* pane : PanesOf(tab)) {
-    if (pane->IsActivated()) {
+    // While a pane's Peek shows, the Peek is the active tab.
+    tabs::TabInterface* peek = peeks ? peeks->PeekOf(pane) : nullptr;
+    if (pane->IsActivated() || (peek && peek->IsActivated())) {
       return pane;
     }
     if (pane->GetLastActiveTime() > last->GetLastActiveTime()) {
@@ -157,6 +161,22 @@ tabs::TabInterface* ClairSplits::LastFocusedPane(tabs::TabInterface* tab) {
     }
   }
   return last;
+}
+
+// static
+void ClairSplits::MarkFocusedPane(tabs::TabInterface* tab) {
+  ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+  ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
+  tabs::TabInterface* parent = peeks ? peeks->ParentOf(tab) : nullptr;
+  tabs::TabInterface* pane = parent ? parent : tab;
+  if (PanesOf(pane).empty() ||
+      pane->GetContents()->GetVisibility() == content::Visibility::HIDDEN) {
+    return;
+  }
+  // Chromium notes when a page was last active only as it's shown, and both
+  // panes are shown together, in no particular order. Shown again, this one
+  // is the later of the two, also for session restore.
+  pane->GetContents()->WasShown();
 }
 
 int ClairSplits::IndexOf(const tabs::TabInterface* tab) const {

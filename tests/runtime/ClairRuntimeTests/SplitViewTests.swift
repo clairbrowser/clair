@@ -469,6 +469,53 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(files.isEmpty, "Option+click downloaded \(files)")
   }
 
+  /// Bug: a split came back with either pane focused, so a Peek over the
+  /// other one stayed hidden. It comes back with the pane focused last, and
+  /// its Peek, from either pane.
+  func testASplitComesBackWithItsFocusedPaneAndPeek() async throws {
+    let (browser, links, counter) = try await startWithLinks()
+    defer {
+      links.close()
+      counter.close()
+    }
+    try await links.optionClick("other")
+    let split = "\(Self.links), Clair Peek target"
+    let made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Option+click made no split: \(browser.splitRows)")
+    let target = try await browser.session(endingWith: "?split-other")
+    defer { target.close() }
+    _ = try await target.evaluate(
+      "document.body.insertAdjacentHTML('beforeend', '<a id=\"go\" href=\"/pages/counter.html?from-target\">go</a>'); 1")
+
+    func leaveAndComeBack() async throws {
+      browser.tabRow("Counter a")?.click()
+      let left = await browser.waitForActiveRow("Counter a")
+      try require(left, "Counter a didn't show")
+      browser.splitRow(split).click()
+      try require(
+        browser.element("clair.pane.1").waitForExistence(timeout: 10), "The split didn't come back")
+    }
+    for (index, page, link, suffix) in [
+      (0, links, "second", "?split-second"), (1, target, "go", "?from-target"),
+    ] {
+      browser.element("clair.pane.\(index)").click()
+      let focused = await Harness.wait(for: 10) { (try? await page.isFocused()) == true }
+      try require(focused, "A click didn't focus pane \(index)")
+      try await leaveAndComeBack()
+      let again = await Harness.wait(for: 10) { (try? await page.isFocused()) == true }
+      XCTAssertTrue(again, "The split came back without pane \(index) focused")
+
+      try await page.shiftClick(link)
+      let opened = await browser.waitForTarget(suffix)
+      try require(opened && browser.peek.waitForExistence(timeout: 15), "Pane \(index) showed no Peek")
+      try await leaveAndComeBack()
+      XCTAssertTrue(browser.peek.waitForExistence(timeout: 10), "Pane \(index)'s Peek didn't come back")
+      browser.ui.typeKey(.escape, modifierFlags: [])
+      let closed = await browser.waitForTarget(suffix, open: false)
+      try require(closed, "Esc didn't close pane \(index)'s Peek")
+    }
+  }
+
   /// Peek's Open in Split View, and no such button on a Peek in a split.
   func testOpenInSplitViewFromAPeek() async throws {
     executionTimeAllowance = 300

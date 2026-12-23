@@ -583,6 +583,20 @@ struct PageAreaTests {
     #expect(area.card.container.accessibilityIdentifier() == "clair.card")
   }
 
+  /// Bug: the focused pane's ring stayed at full strength around the pane
+  /// washed out behind its Peek, as the wash can't cover a border.
+  @Test func theFocusedPanesRingFadesOutBehindItsPeek() throws {
+    makeSplit()
+    let ring = try #require(area.secondCard.container.layer)
+    #expect(ring.borderWidth == 2 && ring.borderColor?.alpha == 1)
+    browser.openPeek(of: docs.tabID, title: "Peek", url: "https://peek.example/")
+    settle()
+    #expect(area.secondCard.isPeeking && ring.borderColor?.alpha == 0)
+    controller.closePeek()
+    settle()
+    #expect(ring.borderWidth == 2 && ring.borderColor?.alpha == 1)
+  }
+
   /// browser-window, "Border around a shared tab": the card showing the
   /// shared tab has the border, a split's pane or a Peek's card included,
   /// with nothing telling it, and page full screen has none.

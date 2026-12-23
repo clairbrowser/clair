@@ -94,7 +94,7 @@ fi
 # are looked at one by one.
 no_area=".changes .coderabbit.yaml .gitignore .gitmodules .sparkle CHANGELOG.md CLAUDE.md LICENSE README.md
   SECURITY.md crowdin.yml docs infra openspec version.txt
-  .github/FUNDING.yml .github/ISSUE_TEMPLATE .github/actionlint.yaml .github/dependabot.yml tests/probe"
+  .github/FUNDING.yml .github/ISSUE_TEMPLATE .github/actionlint.yaml .github/dependabot.yml tests/CLAUDE.md tests/probe"
 if entries="$(git -C "$root" ls-files 2>/dev/null |
   awk -F/ '$1 == "tests" || $1 == ".github" { print $1 "/" $2; next } { print $1 }' | LC_ALL=C sort -u)" &&
   [[ -n "$entries" ]]; then

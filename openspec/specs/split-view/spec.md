@@ -407,11 +407,15 @@ Splits SHALL come back after a relaunch, when the last window is reopened after 
 - **THEN** the pinned split's row is listed, not open, and selecting it opens both its pages
 
 ### Requirement: Peeks in a split
-Shift+clicking a link in either pane SHALL open a Peek of that pane's tab, centred over the whole page area, with only that pane shrinking and washing out behind it, as `peek` describes. Closing it SHALL show the split as it was.
+Shift+clicking a link in either pane SHALL open a Peek of that pane's tab, centred over the whole page area, with only that pane shrinking and washing out behind it, as `peek` describes, and its focus ring fading out, as in Arc. Closing it SHALL show the split as it was. Showing another tab and then the split again SHALL show the Peek again.
 
 #### Scenario: A Peek from the trailing pane
 - **WHEN** a split shows "News" and "Docs" and the user Shift+clicks a link in "Docs"
-- **THEN** a Peek opens centred on the page area, "Docs"'s pane shrinks and washes out behind it, and "News"'s pane doesn't change
+- **THEN** a Peek opens centred on the page area, "Docs"'s pane shrinks and washes out behind it without its ring, and "News"'s pane doesn't change
+
+#### Scenario: Coming back to it
+- **WHEN** a Peek is open on either pane, and the user selects another tab and then clicks either chip of the split's row
+- **THEN** the split shows with the Peek over the same pane
 
 #### Scenario: Closing it
 - **WHEN** the user presses Esc
