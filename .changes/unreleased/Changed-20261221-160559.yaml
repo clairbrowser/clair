@@ -1,3 +1,0 @@
-kind: Changed
-body: The number shortcuts for Spaces and for tabs always work, even on a website that uses Ctrl or Cmd with a number for itself. A number with no Space or tab to go to still reaches the website.
-time: 2026-12-21T16:05:59.000582-05:00

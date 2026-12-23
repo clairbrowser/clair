@@ -8,6 +8,50 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>500</sparkle:version>
+      <sparkle:shortVersionString>0.11.0 (500)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.11.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Wed, 23 Dec 2026 13:41:32 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.11.0/Clair-0.11.0-arm64.dmg"
+        sparkle:edSignature="0PI0UaFJ8H8Rgak5cS3dAUhUq6R7MubhG+TaFmozIX2GAQ0iVwFIWhHsttc61S9aKq8J8MLbtEJlxqqq3s5GAw=="
+        length="179873096"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.11.0/Clair-476-500.delta"
+          sparkle:deltaFrom="476"
+          sparkle:edSignature="u8RlPMXyJIr/Ey7eItXxIU1r5X5uz6GHw1shbtNQtE9147uvJn53cY2H0u6GlBH0JQ7Sl2CxCUpMF9lNFQJVBg=="
+          length="10415254"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: Settings › General has &quot;Shortcut for Spaces&quot;: choose ⌘1, ⌘2, ⌘3… to switch Spaces with Command, and tabs then use ⌃1, ⌃2, ⌃3…. The Spaces menu and the Space switcher's tooltip show the keys you chose.</li>
+      <li>New: The hidden sidebar can be resized while it's revealed over the page: drag its right edge, or double-click the edge for the default width. The width is kept when the sidebar is shown again and in new windows.</li>
+      <li>Changed: The number shortcuts for Spaces and for tabs always work, even on a website that uses Ctrl or Cmd with a number for itself. A number with no Space or tab to go to still reaches the website.</li>
+      <li>Changed: Dragging a Space in the sidebar's Space switcher makes the Spaces it passes slide aside, so you see where it will land.</li>
+      <li>Changed: In Light Mode, favorites' tiles have the same background as the URL field and the pinned extensions, hovered or not, as they already did in Dark Mode.</li>
+      <li>Changed: The sidebar's downloads list, and its mark for new downloads, now show downloads from every Space, profile and incognito window, and the list no longer has a Show All Downloads link: use Window › Downloads</li>
+      <li>Changed: The sidebar's media player shows in every window, for what plays in any Space or window, and its icon brings the tab to the window you're in. Incognito and guest windows keep their players to themselves.</li>
+      <li>Changed: The app icon's background is lighter and softer, so it stands out less in the Dock.</li>
+      <li>Changed: The Dock menu no longer lists Chromium's profiles, since a profile is chosen through its Space.</li>
+      <li>Changed: Ctrl+Tab now goes only through the recent tabs of the profile you're in, as in Arc, and no longer switches to another profile.</li>
+      <li>Fixed: Clicking near the middle of a split view's row in the sidebar now selects it.</li>
+      <li>Fixed: Coming back to a split view shows its Peek again, and the page you last used in it is the focused one.</li>
+      <li>Fixed: In a split view, the border around the focused page fades out while a Peek is open over it.</li>
+      <li>Fixed: Muting a tab no longer closes its media player in the sidebar, which still pauses, resumes and changes track while the tab is muted.</li>
+      <li>Fixed: The sidebar no longer gets stuck at one width, unable to be resized and a little off after switching to a Space of another profile, once it has been hidden, shown under the pointer and shown again.</li>
+      <li>Fixed: A new tab no longer flashes white in Dark Mode or in an incognito window before its page loads</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>476</sparkle:version>
       <sparkle:shortVersionString>0.10.0 (476)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
