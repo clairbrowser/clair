@@ -787,6 +787,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if model.shownPeek != shown {
       model.shownPeek = shown
     }
+    // The panes first, so each page goes in at the size it keeps.
+    panes.placeForModel()
     if let split = model.shownSplit {
       // add-split-view D3: each pane its tab's page, a Peek over its
       // parent's. The card losing a page goes first, so the one taking it
