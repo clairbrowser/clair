@@ -625,9 +625,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 }
 
 - (NSArray<id<ClairDownload>>*)downloads {
-  return _browserWindow && _browserWindow->downloads()
-             ? _browserWindow->downloads()->Snapshot()
-             : @[];
+  return _browserWindow ? ClairDownloads::Get().Snapshot() : @[];
 }
 
 - (ClairDownloadProgress)downloadProgress {
@@ -1016,49 +1014,45 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 
 // --- ClairBrowser: downloads ---
 
-- (ClairDownloads*)downloadsTracker {
-  return _browserWindow ? _browserWindow->downloads() : nullptr;
-}
-
 - (void)openDownload:(NSString*)downloadID {
-  if (ClairDownloads* downloads = self.downloadsTracker) {
-    downloads->Open(base::SysNSStringToUTF8(downloadID));
+  if (_browserWindow) {
+    ClairDownloads::Get().Open(base::SysNSStringToUTF8(downloadID));
   }
 }
 
 - (void)showDownloadInFinder:(NSString*)downloadID {
-  if (ClairDownloads* downloads = self.downloadsTracker) {
-    downloads->ShowInFinder(base::SysNSStringToUTF8(downloadID));
+  if (_browserWindow) {
+    ClairDownloads::Get().ShowInFinder(base::SysNSStringToUTF8(downloadID));
   }
 }
 
 - (void)cancelDownload:(NSString*)downloadID {
-  if (ClairDownloads* downloads = self.downloadsTracker) {
-    downloads->Cancel(base::SysNSStringToUTF8(downloadID));
+  if (_browserWindow) {
+    ClairDownloads::Get().Cancel(base::SysNSStringToUTF8(downloadID));
   }
 }
 
 - (void)resumeDownload:(NSString*)downloadID {
-  if (ClairDownloads* downloads = self.downloadsTracker) {
-    downloads->Resume(base::SysNSStringToUTF8(downloadID));
+  if (_browserWindow) {
+    ClairDownloads::Get().Resume(base::SysNSStringToUTF8(downloadID));
   }
 }
 
 - (void)keepDownload:(NSString*)downloadID {
-  if (ClairDownloads* downloads = self.downloadsTracker) {
-    downloads->Keep(base::SysNSStringToUTF8(downloadID));
+  if (_browserWindow) {
+    ClairDownloads::Get().Keep(base::SysNSStringToUTF8(downloadID));
   }
 }
 
 - (void)discardDownload:(NSString*)downloadID {
-  if (ClairDownloads* downloads = self.downloadsTracker) {
-    downloads->Discard(base::SysNSStringToUTF8(downloadID));
+  if (_browserWindow) {
+    ClairDownloads::Get().Discard(base::SysNSStringToUTF8(downloadID));
   }
 }
 
 - (void)markDownloadsSeen {
-  if (ClairDownloads* downloads = self.downloadsTracker) {
-    downloads->MarkSeen();
+  if (_browserWindow) {
+    ClairDownloads::Get().MarkSeen();
   }
 }
 

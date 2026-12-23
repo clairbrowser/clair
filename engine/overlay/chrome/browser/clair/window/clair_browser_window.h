@@ -51,7 +51,6 @@
 
 class Browser;
 class ClairBrowserWindow;
-class ClairDownloads;
 class SkBitmap;
 class ClairExtensions;
 class ClairPeeks;
@@ -342,7 +341,6 @@ class ClairBrowserWindow : public BrowserWindow {
 
   ClairFindBar* find_bar() const { return find_bar_; }
   ClairExtensions* extensions() const { return extensions_.get(); }
-  ClairDownloads* downloads() const { return downloads_.get(); }
   // The window's Peeks (add-peek design D1); null once the window is going.
   ClairPeeks* peeks() const { return peeks_.get(); }
   // The window's splits (add-split-view design D1); null once it's going.
@@ -883,7 +881,6 @@ class ClairBrowserWindow : public BrowserWindow {
   ClairStatusBubble status_bubble_;
   std::unique_ptr<autofill::AutofillBubbleHandler> autofill_bubble_handler_;
   std::unique_ptr<ClairExtensions> extensions_;
-  std::unique_ptr<ClairDownloads> downloads_;
   std::unique_ptr<ClairPeeks> peeks_;
   std::unique_ptr<ClairSplits> splits_;
   // Owned by the profile.

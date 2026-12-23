@@ -189,6 +189,48 @@ extension Browser {
     return session
   }
 
+  /// Has the default profile and a second one, named `profile`, which it
+  /// makes, save their downloads to `folder` without asking. Called before
+  /// the first launch: it writes the data folder's files, and a profile added
+  /// later starts with preferences of its own. DevTools' override,
+  /// allowDownloads(to:), reaches one profile, and a file it saves never opens
+  /// in Clair.
+  func addProfile(_ profile: String, savingDownloadsTo folder: URL) throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let preferences: [String: Any] = [
+      "search": ["suggest_enabled": false],
+      "download": [
+        "default_directory": folder.path, "prompt_for_download": false, "directory_upgrade": true,
+      ],
+    ]
+    let data = try JSONSerialization.data(withJSONObject: preferences)
+    for profile in ["Default", "Profile 1"] {
+      let file = dataDirectory.appending(path: "\(profile)/Preferences")
+      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try data.write(to: file)
+    }
+    let localState = ["profile": ["info_cache": ["Profile 1": ["name": profile]]]]
+    try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
+  }
+
+  /// The rows of the downloads list that's open.
+  var downloadRows: [XCUIElement] {
+    ui.descendants(matching: .any).matching(identifier: "clair.downloadRow").allElementsBoundByIndex
+  }
+
+  /// Opens the window's downloads list and waits for it to have `count` rows.
+  func openDownloads(count: Int, _ step: String) async throws {
+    element("clair.downloads").click()
+    let listed = await Harness.wait(for: 15) { self.downloadRows.count == count }
+    try require(listed, "\(step): the list has \(downloadRows.map(\.label)), not \(count) rows")
+  }
+
+  /// Clicks the button at a download row's trailing end: Cancel, Retry or
+  /// Show in Finder. The row is one accessibility element, so by its place.
+  func clickButton(ofDownload row: XCUIElement) {
+    row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -7, dy: 0)).click()
+  }
+
   /// Closes the native window that shows `tab` with its close button, as the
   /// user does: a page or DevTools closing the window's last tab leaves the
   /// window open on another tab (refine-tab-close-and-launch D7). The window

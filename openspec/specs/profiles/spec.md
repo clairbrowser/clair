@@ -6,7 +6,7 @@ Profiles keep a user's browsing data separate between Spaces, as in Arc. This co
 ## Requirements
 
 ### Requirement: Profiles separate browsing data
-Each profile SHALL be a Chromium profile with its own cookies, logins, history, extensions, site permissions, downloads and settings. Spaces that use the same profile SHALL share all of these, and Spaces that use different profiles SHALL share none.
+Each profile SHALL be a Chromium profile with its own cookies, logins, history, extensions, site permissions, downloads and settings. Spaces that use the same profile SHALL share all of these, and Spaces that use different profiles SHALL share none. The sidebar's downloads list SHALL still show every profile's downloads (`sidebar`, "Downloads of the whole app").
 
 #### Scenario: Different profiles
 - **WHEN** the user signs in to a site in a Space using the default profile and opens the same site in a Space using the "Work" profile
@@ -19,6 +19,10 @@ Each profile SHALL be a Chromium profile with its own cookies, logins, history, 
 #### Scenario: Extensions follow the profile
 - **WHEN** an extension is installed and pinned in the default profile, and the user switches to a Space using "Work"
 - **THEN** the sidebar and the Extensions menu show the extensions of "Work", without that one
+
+#### Scenario: Chromium's downloads page
+- **WHEN** a file was downloaded in a Space using "Work" and the user chooses Window › Downloads in a Space using the default profile
+- **THEN** `chrome://downloads` lists the default profile's downloads, without that file
 
 ### Requirement: Each Space uses one profile
 Each Space SHALL use exactly one profile, and several Spaces MAY use the same one. A Space's tabs SHALL use its profile. A Space created without a choice of profile SHALL use the profile of the Space the window shows. The Space's profile SHALL persist across launches.
