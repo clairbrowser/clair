@@ -103,6 +103,18 @@ final class PanesViewController: NSSplitViewController {
     }
   }
 
+  /// Gives the panes the shape of what the model shows now, rather than a
+  /// turn later: before the cards take other pages, which would otherwise
+  /// go in at the last pages' sizes first, and Chromium draws a page at
+  /// each size it's given. Never in a layout pass (D9).
+  func placeForModel() {
+    guard isViewLoaded, !panesView.isInLayout else { return }
+    let split = model.shownSplit
+    place(
+      split: split, fullScreen: model.isPageFullscreen, ratio: split.map { model.liveRatio(of: $0) ?? $0.ratio })
+    panesView.isCovered = model.shownPeek != nil
+  }
+
   /// Both panes with the gap between them while a split shows; the single
   /// page alone; in page full screen, the focused pane's page alone, the
   /// trailing one's included.
