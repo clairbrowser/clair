@@ -127,17 +127,12 @@ final class ProfilesTests: NativeWindowTestCase {
   func startWithWorkProfile(arguments: [String] = []) async throws -> (Browser, DevToolsSession) {
     try Harness.setRestoreWindows(false)
     let (browser, tab) = try await startWithPage("counter.html?home", arguments: arguments)
-    try await addWork(to: browser)
-    return (browser, tab)
-  }
-
-  /// Adds the "Work" profile and a Space "Work" using it, shown.
-  func addWork(to browser: Browser) async throws {
     try browser.openProfilesPage()
     try await browser.addProfile("Work")
     browser.ui.windows["Profiles"].typeKey("w", modifierFlags: .command)
     browser.nativeWindow.click()
     try await browser.createSpace("Work", profile: "Work")
+    return (browser, tab)
   }
 
   /// Work's downloads, listed while the window shows Home, on the default
@@ -151,14 +146,25 @@ final class ProfilesTests: NativeWindowTestCase {
     try Harness.setRestoreWindows(false)
     let browser = try Browser()
     self.browser = browser
-    try browser.saveDownloads(to: browser.workDirectory.appending(path: "downloads"))
+    let folder = browser.workDirectory.appending(path: "downloads")
+    try browser.addProfile("Work", savingDownloadsTo: folder)
     try await browser.start()
     let home = try await browser.open(counter("home"))
     home.close()
     browser.ui.activate()
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
-    try await addWork(to: browser)
-    let work = try await browser.open(counter("work"))
+    try await browser.createSpace("Work", profile: "Work")
+    // Before anything is downloaded: never to the user's own Downloads.
+    let work = try await browser.open("chrome://settings/downloads")
+    var saves: String?
+    _ = await Harness.wait(for: 15) {
+      saves = try await work.evaluate(
+        "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.default_directory', r))).value)()")
+        as? String
+      return saves != nil
+    }
+    try require(saves == folder.path, "Work saves its downloads to \(saves ?? "nothing"), not to the test's folder")
+    try await work.navigate(to: counter("work"))
     defer { work.close() }
     func value() -> String { browser.element("clair.downloads").value as? String ?? "" }
 

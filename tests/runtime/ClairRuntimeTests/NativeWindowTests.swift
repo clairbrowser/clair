@@ -189,11 +189,13 @@ extension Browser {
     return session
   }
 
-  /// Has the default profile, and the first profile added to it, save their
-  /// downloads to `folder` without asking. Called before the first launch: it
-  /// writes their preferences. DevTools' override, allowDownloads(to:),
-  /// reaches one profile, and a file it saves never opens in Clair.
-  func saveDownloads(to folder: URL) throws {
+  /// Has the default profile and a second one, named `profile`, which it
+  /// makes, save their downloads to `folder` without asking. Called before
+  /// the first launch: it writes the data folder's files, and a profile added
+  /// later starts with preferences of its own. DevTools' override,
+  /// allowDownloads(to:), reaches one profile, and a file it saves never opens
+  /// in Clair.
+  func addProfile(_ profile: String, savingDownloadsTo folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let preferences: [String: Any] = [
       "search": ["suggest_enabled": false],
@@ -207,6 +209,8 @@ extension Browser {
       try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
       try data.write(to: file)
     }
+    let localState = ["profile": ["info_cache": ["Profile 1": ["name": profile]]]]
+    try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
   }
 
   /// The rows of the downloads list that's open.
