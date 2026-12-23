@@ -35,5 +35,5 @@ None.
 
 - **Engine:** `clair_downloads.{h,mm}` and its callers in the overlay's `window/` folder, and `native/ClairHost.h`. The engine key changes, so the branch needs an engine build. No Chromium patch.
 - **`ClairUI`:** the downloads list loses its link and the line above it, with the button class, the action and the string only they used. One callback of `ClairWindow` goes.
-- **Tests:** runtime tests for incognito and a second profile, and `DownloadsListTests` for the list without its link.
+- **Tests:** a runtime test for a second profile, none for incognito at the author's word, and `DownloadsListTests` for the list without its link.
 - **Release notes:** a Changie fragment.

@@ -27,7 +27,7 @@ See proposal.md, "Why". The code today:
 
 ### D1. One app-wide tracker replaces the per-window one
 
-`ProgressWatcher` grows into the app's one downloads tracker. It keeps its observation of every profile, and takes over the snapshot, the actions and the seen set from the per-window `ClairDownloads`, which goes. Windows register with it to be told of changes. On a change it builds one snapshot per run-loop turn, over every observed manager, sorted by start time, and sends the same array to every window.
+`ProgressWatcher` grows into the app's one downloads tracker. It keeps its observation of every profile, and takes over the snapshot, the actions and the seen set from the per-window `ClairDownloads`, which goes. On a change it builds one snapshot per run-loop turn, over every observed manager, sorted by start time, and sends the same array to every window.
 
 The rule for what counts stays `IsFromThisSession`: no transient download, no extension install, and nothing that started before this launch.
 
@@ -42,7 +42,7 @@ Opening a file Clair shows, such as a PDF, stays Chromium's own choice: a tabbed
 
 ### D3. One seen set
 
-The seen GUIDs move to the tracker, so opening the list in one window clears the dot in all of them. Opening the list still marks only what has finished by then. An incognito download's GUID is dropped with its session.
+The seen GUIDs move to the tracker, so opening the list in one window clears the dot in all of them. Opening the list still marks only what has finished by then. An incognito download's GUID names nothing once its session has ended.
 
 ### D4. Chromium decides how long a finished download stays
 
@@ -68,6 +68,6 @@ With the snapshot and the progress sent together to every window, `downloadProgr
 
 ## Risks / Trade-offs
 
-- **Incognito file names in regular windows.** → Asked for. The snapshot is in memory only, and the rows go with the session. The runtime test checks that they go.
+- **Incognito file names in regular windows.** → Asked for. The snapshot is in memory only, and the rows go with the session.
 - **Eight rows now cover the whole app,** so a long download can be pushed off the list by eight newer ones from elsewhere, and can then be cancelled only from its own profile's `chrome://downloads`, which the list no longer links to. → Kept as it is, since the same can happen within one profile today. If it matters, running downloads could be listed first.
 - **More updates per window:** every window now gets a snapshot when any download changes. → One snapshot is built per run-loop turn and shared, and Chromium already limits how often a running download reports.

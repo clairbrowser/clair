@@ -127,12 +127,76 @@ final class ProfilesTests: NativeWindowTestCase {
   func startWithWorkProfile(arguments: [String] = []) async throws -> (Browser, DevToolsSession) {
     try Harness.setRestoreWindows(false)
     let (browser, tab) = try await startWithPage("counter.html?home", arguments: arguments)
+    try await addWork(to: browser)
+    return (browser, tab)
+  }
+
+  /// Adds the "Work" profile and a Space "Work" using it, shown.
+  func addWork(to browser: Browser) async throws {
     try browser.openProfilesPage()
     try await browser.addProfile("Work")
     browser.ui.windows["Profiles"].typeKey("w", modifierFlags: .command)
     browser.nativeWindow.click()
     try await browser.createSpace("Work", profile: "Work")
-    return (browser, tab)
+  }
+
+  /// Work's downloads, listed while the window shows Home, on the default
+  /// profile (show-all-downloads-in-sidebar): a PDF, which opens in Work, and
+  /// a download still running once Work has no tab, which can be cancelled.
+  ///
+  /// A runtime test for the engine: it follows each profile's downloads,
+  /// opens a file in the profile it's from, and keeps a profile loaded while
+  /// it downloads.
+  func testDownloadsOfAnotherProfile() async throws {
+    try Harness.setRestoreWindows(false)
+    let browser = try Browser()
+    self.browser = browser
+    try browser.saveDownloads(to: browser.workDirectory.appending(path: "downloads"))
+    try await browser.start()
+    let home = try await browser.open(counter("home"))
+    home.close()
+    browser.ui.activate()
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try await addWork(to: browser)
+    let work = try await browser.open(counter("work"))
+    defer { work.close() }
+    func value() -> String { browser.element("clair.downloads").value as? String ?? "" }
+
+    _ = try await work.evaluate("location.href = '/download/clair.pdf'; 1")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    var shown = await browser.waitForSpace("Home")
+    try require(shown, "Ctrl+1 didn't show Home")
+    let marked = await Harness.wait(for: 30) { value() == "New" }
+    XCTAssertTrue(marked, "Home doesn't mark Work's finished download")
+    try await browser.openDownloads(count: 1, "Work's PDF is done")
+    browser.downloadRows[0].click()
+    shown = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(shown, "Work's PDF didn't open in Work: \(browser.spaceName)")
+    let opened = await browser.waitForTarget("/clair.pdf", seconds: 30)
+    XCTAssertTrue(opened, "The PDF didn't open in a tab")
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The PDF opened a second window")
+
+    // A running one, once Work's tabs have closed and its browser with them.
+    _ = try await work.evaluate("location.href = '/slow-download'; 1")
+    let running = await Harness.wait(for: 30) { value().hasSuffix("%") }
+    try require(running, "Work's download didn't start")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    shown = await browser.waitForSpace("Home")
+    try require(shown, "Ctrl+1 didn't show Home again")
+    let session = try await browser.browserSession()
+    defer { session.close() }
+    for target in try await browser.pageTargets() where !target.url.hasSuffix("?home") {
+      _ = try await session.send("Target.closeTarget", ["targetId": target.id])
+    }
+    let onlyHome = await Harness.wait(for: 30) { try await browser.pageTargets().count == 1 }
+    try require(onlyHome, "Work's tabs didn't close: \(try await browser.pageTargets().map(\.url))")
+    try await browser.openDownloads(count: 2, "Work has no tab")
+    let row = browser.downloadRows[0]
+    XCTAssertTrue(row.label.contains("slow.bin"), "The newest download isn't first: \(row.label)")
+    browser.clickButton(ofDownload: row)
+    // Nothing keeps Work loaded now, so its rows may go too.
+    let cancelled = await Harness.wait(for: 30) { !value().hasSuffix("%") }
+    XCTAssertTrue(cancelled, "The download of a profile with no tab wasn't cancelled")
   }
 
   func testProfilesInSettingsAndTheMenuBar() async throws {

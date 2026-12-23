@@ -12,6 +12,8 @@ suggestions come from this server and not from Google.
     GET /slow-download         sends a chunk at a time until /slow-download/finish
     GET /slow-download/finish  lets every slow download end
     GET /download/clair.txt    a small text file, as a download
+    GET /download/clair.pdf    a small PDF, as a download, which Clair itself
+                               opens
     GET /slow-page             a page that answers only after 20 seconds, so a
                                test can act while a tab is still loading it
     GET /hits?<text>           how many requests so far had <text> in their path,
@@ -64,7 +66,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         elif self.path == "/slow-download":
             self.send_slow_download()
         elif self.path == "/download/clair.txt":
-            self.send_text_download()
+            self.send_small_download("clair.txt", "text/plain", b"Downloaded by Clair's runtime suite.\n")
+        elif self.path == "/download/clair.pdf":
+            self.send_small_download("clair.pdf", "application/pdf", b"%PDF-1.4\n%%EOF\n")
         elif self.path == "/slow-page":
             self.send_slow_page()
         elif self.path.startswith("/complete/search?"):
@@ -109,11 +113,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def send_text_download(self):
-        body = b"Downloaded by Clair's runtime suite.\n"
+    def send_small_download(self, name, content_type, body):
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Disposition", 'attachment; filename="clair.txt"')
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
