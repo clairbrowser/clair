@@ -1,6 +1,6 @@
 # Architecture decision records (ADRs)
 
-Clair's architecture decisions. Each file is one ADR, in the [MADR](https://adr.github.io/madr/) form, with `status`, `date` and `decision-makers` in its front matter.
+Clair's architecture decisions. Each file is one ADR, in the [MADR](https://adr.github.io/madr/) form, with `status`, `date` and `decision-makers` in its front matter. [`docs/README.md`](../README.md) lists the other documents, and says what belongs in an ADR and what in a document or a spec.
 
 ## File naming
 
@@ -24,13 +24,3 @@ Clair's architecture decisions. Each file is one ADR, in the [MADR](https://adr.
 3. Link related ADRs with relative paths (for example `[ADR 001](001-where-to-build-the-chromium-engine.md)`).
 4. If the decision replaces part or all of an older ADR, set `status` on **both** ADRs and say in each what is replaced and what remains.
 5. Add a row to the index table in this README.
-
-## Related repo pointers
-
-| What                                           | Where                                                                                      |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Building the engine and the app                | [`docs/building.md`](../building.md)                                                       |
-| The self-hosted Mac that builds the engine     | [`docs/runner.md`](../runner.md)                                                           |
-| The native window and how it meets Chromium    | [`docs/native-window.md`](../native-window.md)                                             |
-| Releasing                                      | [`docs/releasing.md`](../releasing.md)                                                     |
-| Planned changes and specs (separate from ADRs) | [`openspec/changes/`](../../openspec/changes/), [`openspec/specs/`](../../openspec/specs/) |

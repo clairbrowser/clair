@@ -30,29 +30,6 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 
 A dry run stops after `package` and leaves the DMG as a workflow artifact. It adds no tag, Release or appcast change.
 
-Each box is a job, and a label on an arrow says when the job it points to is skipped:
-
-```mermaid
-flowchart TD
-  start(["Start a release"])
-  night(["Nightly quality run"])
-  released(["Released"])
-
-  validate["Validate"]
-  engine["Engine"]
-  quality["Quality"]
-  package["Package"]
-  publish["Publish"]
-
-  start --> validate
-  validate -->|"skipped if the engine is published"| engine
-  engine -->|"skipped if a quality run passed on this commit, or with skip-quality"| quality
-  night -.->|"counts if it passed on this commit"| quality
-  quality --> package
-  package -->|"skipped on a dry run"| publish
-  publish --> released
-```
-
 If `publish` fails, see [If `publish` fails](#if-publish-fails).
 
 ## Manual release checklist
@@ -139,8 +116,10 @@ The `release` environment is limited to `main`, and only the `package` and `publ
 
 The deploy key works only with two settings in place, which moving the repository into the `clairbrowser` organization lost (0.2.0's publish):
 
-- **The organization allows deploy keys:** `clairbrowser`'s Settings → Member privileges → Deploy keys → Enabled. New organizations start with them disabled, and while they're disabled every deploy key is too: it still authenticates, so the job's greeting check passes, but its pushes are refused with "Permission to clairbrowser/clair.git denied to deploy key". `gh api repos/clairbrowser/clair/keys --jq '.[].enabled'` shows `true` once the setting is back.
-- **`main`'s ruleset lets deploy keys bypass it:** Settings → Rules → Rulesets → `main` → Bypass list → Deploy keys, always allowed. Without it, the tag and the Release go out but the push to `main` is refused, and the appcast entry is stranded (see above). The push should report "Bypassed rule violations".
+- **The organization allows deploy keys.** While they're disabled the key still authenticates, so the job's greeting check passes, but its pushes are refused with "Permission to clairbrowser/clair.git denied to deploy key". `gh api repos/clairbrowser/clair/keys --jq '.[].enabled'` shows `true` once the setting is back.
+- **`main`'s ruleset lets deploy keys bypass it.** Without it, the tag and the Release go out but the push to `main` is refused, and the appcast entry is stranded (see above). The push should report "Bypassed rule violations".
+
+[Setting up the project's services](setup.md#github) says where both settings are.
 
 GitHub secrets can't be read back, so 1Password is the only way to restore them. Losing the certificate only means creating a new one under the same team, but losing the EdDSA key strands every installed copy.
 
