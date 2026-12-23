@@ -15,6 +15,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/sys_string_conversions.h"
@@ -62,19 +63,84 @@
 #include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "content/public/common/url_constants.h"
 #include "net/base/apple/url_conversions.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model_delegate.h"
 #include "ui/base/window_open_disposition.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/image/image.h"
+#include "ui/native_theme/native_theme.h"
+#include "ui/native_theme/native_theme_observer.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
 namespace {
+
+// Gives a tab's page view the colour it shows until its page paints: the
+// card's own, AppKit's text background colour, as the new tab page's
+// (empty-new-tab-page.patch). It is dark in Dark Mode and in an incognito
+// window, which is dark whatever the system is. Chromium's own window sets
+// its New Tab colour here (ContentsWebView::UpdateBackgroundColor); a view
+// given none draws white, which flashed in a dark window each time a tab
+// opened. Kept on the tab, so each view it makes for a new page gets the
+// colour too.
+class PageBackground : public content::WebContentsObserver,
+                       public content::WebContentsUserData<PageBackground>,
+                       public ui::NativeThemeObserver {
+ public:
+  PageBackground(const PageBackground&) = delete;
+  PageBackground& operator=(const PageBackground&) = delete;
+  ~PageBackground() override = default;
+
+ private:
+  friend class content::WebContentsUserData<PageBackground>;
+
+  explicit PageBackground(content::WebContents* contents)
+      : content::WebContentsObserver(contents),
+        content::WebContentsUserData<PageBackground>(*contents) {
+    theme_observation_.Observe(ui::NativeTheme::GetInstanceForNativeUi());
+    Apply(contents->GetRenderWidgetHostView());
+  }
+
+  void Apply(content::RenderWidgetHostView* view) {
+    if (!view) {
+      return;
+    }
+    const bool dark =
+        web_contents()->GetBrowserContext()->IsOffTheRecord() ||
+        ui::NativeTheme::GetInstanceForNativeUi()->preferred_color_scheme() ==
+            ui::NativeTheme::PreferredColorScheme::kDark;
+    view->SetBackgroundColor(dark ? SkColorSetRGB(0x1e, 0x1e, 0x1e)
+                                  : SK_ColorWHITE);
+  }
+
+  // content::WebContentsObserver:
+  void RenderFrameCreated(content::RenderFrameHost* host) override {
+    // The page's own view only: a frame inside it draws over the page.
+    if (!host->GetParentOrOuterDocument()) {
+      Apply(host->GetView());
+    }
+  }
+
+  // ui::NativeThemeObserver:
+  void OnNativeThemeUpdated(ui::NativeTheme* theme) override {
+    Apply(web_contents()->GetRenderWidgetHostView());
+  }
+
+  base::ScopedObservation<ui::NativeTheme, ui::NativeThemeObserver>
+      theme_observation_{this};
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(PageBackground);
 
 WindowOpenDisposition DispositionFor(ClairOpenDisposition disposition) {
   switch (disposition) {
@@ -573,9 +639,10 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   if (index == TabStripModel::kNoTab) {
     return nil;
   }
-  return self.tabStrip->GetWebContentsAt(index)
-      ->GetNativeView()
-      .GetNativeNSView();
+  content::WebContents* contents = self.tabStrip->GetWebContentsAt(index);
+  // Before the window shows the view, so it never shows it white.
+  PageBackground::CreateForWebContents(contents);
+  return contents->GetNativeView().GetNativeNSView();
 }
 
 - (NSView*)devToolsView {
