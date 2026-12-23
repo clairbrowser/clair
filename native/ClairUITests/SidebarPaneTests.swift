@@ -287,6 +287,23 @@ struct SidebarPaneTests {
     #expect(sidebarItemWidth(second) == 312)
   }
 
+  /// A chosen width and a sidebar hidden or shown are stored apart, each the
+  /// latest choice of any window's: a window that hides its sidebar doesn't
+  /// store its width over one another window chose since, and a resize, as
+  /// of a hidden sidebar while it's revealed, doesn't store that this
+  /// window's is hidden over another's shown since.
+  @Test func aWidthAndAHiddenSidebarAreStoredApart() {
+    let (_, controller) = makeWindow()
+    preferences.rememberWidth(300)
+    controller.toggleSidebar()
+    #expect(preferences.initialState == SidebarState(width: 300, isHidden: true))
+    controller.toggleSidebar()
+    settle(controller)
+    preferences.rememberHidden(true)
+    controller.rootViewController.split.dragDivider(to: 260)
+    #expect(preferences.initialState == SidebarState(width: 260, isHidden: true))
+  }
+
   /// A narrow sidebar keeps its width with more Spaces than its footer has
   /// room for: the footer's row gives way, not the sidebar.
   @Test func nineSpacesDontWidenANarrowSidebar() {
@@ -462,13 +479,10 @@ struct SidebarPaneTests {
     frame(of: controller.rootViewController.revealedPanel, in: controller)
   }
 
-  /// Whether the sidebar is still revealed after a wait: nothing says that
-  /// no conceal is on its way, and one takes a turn of the main queue.
-  private func staysRevealed(_ controller: BrowserWindowController) async throws -> Bool {
-    let start = ContinuousClock.now
-    while controller.model.sidebar.isRevealed, ContinuousClock.now - start < .milliseconds(200) {
-      try await Task.sleep(for: .milliseconds(5))
-    }
+  /// Whether the sidebar is still revealed once the conceal on its way, if
+  /// any, has run.
+  private func staysRevealed(_ controller: BrowserWindowController) async -> Bool {
+    await controller.rootViewController.reveal?.revealTask?.value
     return controller.model.sidebar.isRevealed
   }
 
@@ -485,18 +499,20 @@ struct SidebarPaneTests {
     reveal.pointerInWindow = { _ in away }
     controller.model.sidebar.width = 300
     settle(controller)
-    #expect(try await staysRevealed(controller), "A held sidebar was concealed")
+    #expect(await staysRevealed(controller), "A held sidebar was concealed")
     reveal.pointerInWindow = { _ in over }
     reveal.isHeld = false
-    #expect(try await staysRevealed(controller), "Letting go with the pointer over the sidebar concealed it")
+    #expect(await staysRevealed(controller), "Letting go with the pointer over the sidebar concealed it")
+    // A hold that starts while a conceal is on its way stops that one too,
+    // as a press on the edge just after the pointer left the area.
     reveal.isHeld = true
     reveal.pointerInWindow = { _ in away }
     reveal.isHeld = false
-    let start = ContinuousClock.now
-    while controller.model.sidebar.isRevealed, ContinuousClock.now - start < .seconds(10) {
-      try await Task.sleep(for: .milliseconds(5))
-    }
-    #expect(!controller.model.sidebar.isRevealed, "Letting go with the pointer away left the sidebar revealed")
+    #expect(reveal.revealTask != nil, "Letting go with the pointer away started no conceal")
+    reveal.isHeld = true
+    #expect(await staysRevealed(controller), "A conceal on its way before the hold concealed the sidebar")
+    reveal.isHeld = false
+    #expect(await !staysRevealed(controller), "Letting go with the pointer away left the sidebar revealed")
   }
 
   /// The edge lies across the panel's trailing edge while the panel rests,
@@ -873,6 +889,9 @@ struct SidebarPaneTests {
 
   /// Reveals the sidebar over the page, and waits for the panel to rest.
   private func reveal(_ controller: BrowserWindowController) {
+    // With the pointer over it, wherever the machine's is.
+    let over = point(100, in: controller)
+    controller.rootViewController.reveal?.pointerInWindow = { _ in over }
     controller.model.sidebar.isRevealed = true
     let panel = controller.rootViewController.revealedPanel
     let rests = run(within: 3) { frame(of: panel, in: controller).minX == Metrics.Window.revealedInset }

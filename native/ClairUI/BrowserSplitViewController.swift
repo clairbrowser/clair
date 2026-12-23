@@ -270,7 +270,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   func storeMovedWidth() {
     guard dragMoved else { return }
     dragMoved = false
-    preferences.remember(model.sidebar)
+    preferences.rememberWidth(model.sidebar.width)
   }
 
   /// A double-click on either edge chooses the default width again, and
@@ -278,7 +278,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// page's minimum still win over it, as over any chosen width.
   func resetSidebarWidth() {
     model.sidebar.width = SidebarState.defaultWidth
-    preferences.remember(model.sidebar)
+    preferences.rememberWidth(model.sidebar.width)
   }
 
   /// Drags the divider to `position` as a press would, and lets go: for

@@ -449,6 +449,8 @@ final class BrowserRootViewController: NSViewController {
   /// One of VoiceOver's steps of the revealed edge, chosen and stored as the
   /// docked splitter's are.
   func stepRevealedEdge(by step: CGFloat) {
+    // From the width the panel has now, not the one it last laid out at.
+    view.layoutSubtreeIfNeeded()
     placeRevealedEdge(at: revealedPanel.frame.width + step)
     split.storeMovedWidth()
   }

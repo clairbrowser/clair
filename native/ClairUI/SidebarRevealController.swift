@@ -58,7 +58,8 @@ final class SidebarRevealController: NSResponder {
   /// Where the revealed sidebar rests, in the root view's coordinates.
   private let restingFrame: () -> CGRect
 
-  private var revealTask: Task<Void, Never>?
+  /// The reveal or the conceal on its way, which tests wait for.
+  private(set) var revealTask: Task<Void, Never>?
   /// Whether `revealTask` reveals (rather than conceals) the sidebar.
   private var revealTaskReveals = false
   /// When the reveal under way is due, or nil with none. Tests read it, so
