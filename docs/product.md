@@ -19,10 +19,6 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **A window always shows a tab.** A new window opens on a new tab page with the command bar over it, where Arc's is empty.
 - **Clair's shortcuts come before the page.** A page never receives a Space's or a tab's number shortcut while there is something for it to act on.
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
-- **A folder's open state is the Mac's, not each window's,** because Clair's windows share their tab lists. A click on a closed folder always opens it, and it keeps a playing or recording tab listed.
-- **The update cards cover no tabs** and have none of Arc's decoration or settings.
-- **A Peek's toolbar holds the pinned extensions and the site controls.**
-- **A background video gets the media player's card,** not picture-in-picture.
 
 ## Left out
 
