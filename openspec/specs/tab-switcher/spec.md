@@ -7,14 +7,14 @@ Ctrl+Tab's switcher returns to recently used tabs, as in Arc: while Ctrl is held
 ## Requirements
 
 ### Requirement: Recent tabs
-Each browser window SHALL keep its tabs in the order it last showed them, most recent first, across its Spaces. Today tabs, pinned tabs and favorites SHALL count; a tab and its Peek SHALL be one entry, and so SHALL the two tabs of a split. A tab SHALL leave the list when its page closes. Choosing a tab another window holds SHALL take it, as clicking its row does (`spaces`).
+Each browser window SHALL keep its tabs in the order it last showed them, most recent first, across the Spaces of the profile it shows. Today tabs, pinned tabs and favorites SHALL count; a tab and its Peek SHALL be one entry, and so SHALL the two tabs of a split. A tab SHALL leave the list when its page closes. Choosing a tab another window holds SHALL take it, as clicking its row does (`spaces`).
 
 #### Scenario: Most recent first
 - **WHEN** the window shows "Mail", then "News", then "Docs"
 - **THEN** its recent tabs are "Docs", "News" and "Mail", in that order
 
 #### Scenario: Across Spaces
-- **WHEN** the window shows "Mail" in "Work", then switches to "Home" and shows "Recipes"
+- **WHEN** the window shows "Mail" in "Work", then switches to "Home", which uses the same profile, and shows "Recipes"
 - **THEN** its recent tabs are "Recipes" and then "Mail"
 
 #### Scenario: A pinned tab's page closes
@@ -26,7 +26,7 @@ Each browser window SHALL keep its tabs in the order it last showed them, most r
 - **THEN** its recent tabs are "Docs" and then "Calendar"
 
 ### Requirement: Opening the switcher
-Ctrl+Tab SHALL open the switcher over the window: a panel with a card for each of the window's five most recent tabs, or fewer when it has fewer, the shown tab first. The second card SHALL be selected. Ctrl+Shift+Tab SHALL open it with the last card selected. With one recent tab or none, neither SHALL do anything. The switcher SHALL open in incognito and guest windows too.
+Ctrl+Tab SHALL open the switcher over the window: a panel with a card for each of the window's five most recent tabs, or fewer when it has fewer, the shown tab first. The second card SHALL be selected. Ctrl+Shift+Tab SHALL open it with the last card selected. With one recent tab or none, neither SHALL do anything, even when the window has shown tabs of another profile. The switcher SHALL open in incognito and guest windows too.
 
 #### Scenario: Seven recent tabs
 - **WHEN** the recent tabs are "BBC", "Example", "MDN", "Cat", "Hacker News", "GitHub" and "Apple", and the user presses Ctrl+Tab and keeps Ctrl held
@@ -44,6 +44,10 @@ Ctrl+Tab SHALL open the switcher over the window: a panel with a card for each o
 - **WHEN** the window has shown only "Docs" and the user presses Ctrl+Tab
 - **THEN** nothing happens
 
+#### Scenario: One tab of the shown profile
+- **WHEN** the window shows "Mail", then switches to "Studio", which uses another profile and whose only tab is "Invoices", and the user presses Ctrl+Tab
+- **THEN** nothing happens, and the window keeps showing "Invoices"
+
 ### Requirement: Moving the selection
 While the switcher is open, Tab SHALL select the next card and Shift+Tab the previous one, Ctrl still held, wrapping from the last card to the first and from the first to the last. Ctrl+Tab and Ctrl+Shift+Tab SHALL reach the switcher before the page or any field in the window.
 
@@ -60,7 +64,7 @@ While the switcher is open, Tab SHALL select the next card and Shift+Tab the pre
 - **THEN** the switcher opens, and the text area gets no keystroke
 
 ### Requirement: Choosing a tab
-Releasing Ctrl SHALL close the switcher and show the selected tab, as clicking its row or tile does, and a tab of another Space SHALL first switch the window to that Space. A quick Ctrl+Tab, released at once, SHALL therefore show the previous tab. Selecting the first card and releasing Ctrl SHALL leave the window as it is.
+Releasing Ctrl SHALL close the switcher and show the selected tab, as clicking its row or tile does, and a tab of another Space of the same profile SHALL first switch the window to that Space. A quick Ctrl+Tab, released at once, SHALL therefore show the previous tab. Selecting the first card and releasing Ctrl SHALL leave the window as it is.
 
 #### Scenario: Releasing Ctrl
 - **WHEN** the switcher has "MDN" selected and the user releases Ctrl
@@ -210,3 +214,14 @@ Next Tab (Opt+Cmd+Down), Previous Tab (Opt+Cmd+Up) and Cmd+1 to Cmd+9 SHALL keep
 #### Scenario: Next Tab
 - **WHEN** the window shows "Mail", the next row is "News", and the user presses Opt+Cmd+Down and then Ctrl+Tab
 - **THEN** the window shows "News" and then "Mail"
+
+### Requirement: Recent tabs stay in the shown profile
+A window's recent tabs SHALL be only those of the profile of the Space it shows, as in Arc: the tabs and pinned tabs of every Space that uses it, and its favorites. Each profile's order SHALL be kept while the window shows another profile.
+
+#### Scenario: Another profile
+- **WHEN** the window shows "Mail" and the favorite "Calendar", then switches to "Studio", which uses another profile, and shows "Invoices" and then "Clients" there
+- **THEN** its recent tabs are "Clients" and then "Invoices"
+
+#### Scenario: Back to a profile
+- **WHEN** the window shows "Mail" and then "Docs" in "Work", switches to "Studio", which uses another profile, shows "Invoices", and switches back to "Work", which shows "Docs"
+- **THEN** its recent tabs are "Docs" and then "Mail"

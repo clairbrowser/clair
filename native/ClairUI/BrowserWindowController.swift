@@ -597,6 +597,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       // show-media-player-in-every-window D3.
       outgoing.model.mediaPlayers.swappedOut(for: model.mediaPlayers)
       recentTabsChanged()
+      // The engine reports no change of tab when the Space shows the tab this
+      // window had active already, which the list taken over may lack
+      // (keep-tab-switcher-in-profile D2).
+      if model.activeTab != nil {
+        noteShownTab()
+      }
     }
     tabsChanged()
     if let outgoing {

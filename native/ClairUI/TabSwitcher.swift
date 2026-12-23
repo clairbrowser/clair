@@ -14,7 +14,7 @@ protocol TabSwitcherHost: AnyObject {
   /// Whether the switcher may take keys now: the window is key, with no
   /// Clair dialog or sheet up.
   var switcherMayAct: Bool { get }
-  /// The window's recent tabs, most recent first.
+  /// The window's recent tabs of the profile it shows, most recent first.
   var recentTabIDs: [TabID] { get }
   /// The cards for `entries`.
   func switcherCards(for entries: [TabID]) -> [SwitcherCard]
