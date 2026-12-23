@@ -8,7 +8,7 @@ Open a new worktree for each piece of work, on its own branch from `origin/main`
 
 ## Planning: OpenSpec
 
-The work is planned as [OpenSpec](https://openspec.dev) changes in `openspec/changes/<name>/`, each with `proposal.md`, `design.md`, `specs/` and `tasks.md`. What Clair must do today is in the capability specs, `openspec/specs/`. Finished changes are in `openspec/changes/archive/`; the first, `2026-11-05-ship-plain-ungoogled-build`, holds the product decisions, the roadmap and the MVP feature list in its `proposal.md`, and the Arc behavior references in `arc-reference/`. OpenSpec's CLI and its `openspec-*` skills are installed on each machine ([Development tools](building.md#development-tools)).
+The work is planned as [OpenSpec](https://openspec.dev) changes in `openspec/changes/<name>/`, each with `proposal.md`, `design.md`, `specs/` and `tasks.md`. What Clair must do today is in the capability specs, `openspec/specs/`. Finished changes are in `openspec/changes/archive/`, each with its proposal, its design, its tasks and its reference material, but without its delta specs, which `openspec/specs/` holds once they're synced. Code comments cite a design's decisions as "`<change>` design D<n>". The first, `2026-11-05-ship-plain-ungoogled-build`, holds the product decisions, the roadmap and the MVP feature list in its `proposal.md`, and the Arc behavior references in `arc-reference/`. OpenSpec's CLI and its `openspec-*` skills are installed on each machine ([Development tools](building.md#development-tools)).
 
 **A change is required for:**
 
@@ -23,7 +23,7 @@ The work is planned as [OpenSpec](https://openspec.dev) changes in `openspec/cha
 
 How a change is carried out:
 
-- **One pull request.** A change is proposed, implemented and archived in one pull request, unless the author says otherwise for that change: its artifacts, the code, the ticked tasks, the delta specs synced into `openspec/specs/`, and the change moved to `openspec/changes/archive/`. Open the pull request once the work is complete, and title it for what the implementation does (`feat(native): …`).
+- **One pull request.** A change is proposed, implemented and archived in one pull request, unless the author says otherwise for that change: its artifacts, the code, the ticked tasks, the delta specs synced into `openspec/specs/`, and the change moved to `openspec/changes/archive/` with its `specs/` folder deleted. Open the pull request once the work is complete, and title it for what the implementation does (`feat(native): …`).
 - **Read it first.** Read the change's proposal, design and specs before implementing anything: they say what the code must do, archived or not. Where the code disagrees with them, fix the code. Changing what they specify needs the author's agreement first; an implementation detail in `design.md` that turned out different is corrected as the work goes and mentioned in the pull request.
 - **Tasks.** Mark a task `- [x]` once its work is done and its local checks pass. Don't wait for CI or the merge queue. A task that can only be verified after the merge stays unticked, with a note of what it waits for.
 - **References.** A change that copies Dia or Arc keeps its probed screenshots and measurements in its own `dia-reference/` or `arc-reference/`, indexed by a README, and they move with it when it's archived. [The probe](../tests/probe/README.md) makes them.
