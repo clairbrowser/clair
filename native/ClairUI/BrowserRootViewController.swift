@@ -320,8 +320,7 @@ final class BrowserRootViewController: NSViewController {
     // A slide away under way ends here, without giving the sidebar back.
     panelMotion += 1
     if split.sidebarHost.holdsSidebar {
-      sidebar.removeFromParent()
-      sidebar.view.removeFromSuperview()
+      split.sidebarHost.detachSidebar()
       addChild(sidebar)
       revealedPanel.hold(sidebar.view)
     }

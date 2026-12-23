@@ -397,6 +397,36 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.sidebar.view, in: controller) == CGRect(x: 0, y: 0, width: 228, height: 800))
   }
 
+  /// A sidebar hidden, revealed over the page and shown again still takes the
+  /// chosen width. Its width once locked for good there: hiding it held it at
+  /// its width, revealing it took it out of the item with that hold still on
+  /// it, and nothing took the hold off again, so no drag moved the divider.
+  /// Only that window locked, so a window of another profile swapped in for
+  /// it, or it for one, showed the sidebar at another width.
+  @Test(arguments: [true, false])
+  func aSidebarHiddenRevealedAndShownAgainStillResizes(docksWhileRevealed: Bool) {
+    let (_, controller) = makeWindow()
+    controller.toggleSidebar()
+    settle(controller)
+    controller.model.sidebar.isRevealed = true
+    settle(controller)
+    if !docksWhileRevealed {
+      controller.model.sidebar.isRevealed = false
+      settle(controller)
+    }
+    controller.toggleSidebar()
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == SidebarState.defaultWidth)
+    controller.rootViewController.split.dragDivider(to: 300)
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 300)
+    // As the window swapped in for another profile's takes that one's width.
+    controller.model.sidebar.width = 250
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 250)
+    #expect(frame(of: controller.sidebar.view, in: controller).width == 250)
+  }
+
   /// The revealed panel is never wider than leaves the page its minimum.
   @Test func theWidestRevealedSidebarFitsTheSmallestWindow() {
     let (_, controller) = makeWindow(width: 500, hidden: true)
