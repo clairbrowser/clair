@@ -7,7 +7,7 @@ Lets a user pause, resume, skip and mute what a background tab plays from the si
 ## Requirements
 
 ### Requirement: A player for a tab that plays in the background
-A tab whose page plays or has paused media that the page lets the browser control SHALL have a player card in its window's sidebar while it isn't the tab that window shows or a pane of the split it shows, whatever Space the window shows. Audio and video SHALL get the same card. A short sound, such as a notification's, and a page that only uses the microphone or camera SHALL get none.
+A tab whose page plays or has paused media that the page lets the browser control SHALL have a player card in the sidebar of a window (`Which windows show a card`) while it isn't the tab that window shows or a pane of the split it shows, whatever Space the window shows. Audio and video SHALL get the same card. A short sound, such as a notification's, and a page that only uses the microphone or camera SHALL get none.
 
 #### Scenario: Leaving a tab that plays
 - **WHEN** a tab plays music and the user selects another tab
@@ -36,6 +36,21 @@ A tab whose page plays or has paused media that the page lets the browser contro
 #### Scenario: Microphone only
 - **WHEN** a background tab uses the microphone and plays nothing
 - **THEN** no card shows
+
+### Requirement: Which windows show a card
+Every regular window SHALL show the cards of the tabs every regular window holds, of any Space and profile, in the same order. An incognito or guest window SHALL show its own tabs' cards alone, and no other window SHALL show those.
+
+#### Scenario: Another window
+- **WHEN** a tab plays in window A, which shows it, and window B is open on any Space
+- **THEN** B shows a card for the tab, whose controls act on it, and A shows none
+
+#### Scenario: Another profile
+- **WHEN** a tab in a Space of one profile plays and a window shows a Space of another
+- **THEN** that window shows the tab's card
+
+#### Scenario: Incognito
+- **WHEN** a tab plays in the background of an incognito window and another in that of a regular window
+- **THEN** each window shows the card of its own tab alone, and a second incognito window shows neither
 
 ### Requirement: When a card goes
 A tab's card SHALL stay while its media is paused. It SHALL go when the tab closes, when its page stops offering the media, as by navigating away, and while the tab shows.
@@ -132,7 +147,7 @@ The previous and next controls SHALL ask the page for its previous or next track
 - **THEN** next is enabled and previous dimmed
 
 ### Requirement: Back to the tab
-Clicking the card's favicon SHALL select the card's tab, switching the window to the tab's Space when it shows another. Its tooltip SHALL read "Back to Tab".
+Clicking the card's favicon SHALL select the card's tab, switching the window to the tab's Space when it shows another. It SHALL do so in the window whose card was clicked, without bringing another window forward; a window that was showing the tab SHALL keep a still of it (`spaces`, `A tab shows in one window at a time`). Its tooltip SHALL read "Back to Tab".
 
 #### Scenario: Back to the tab
 - **WHEN** the user clicks the favicon on a card
@@ -141,6 +156,10 @@ Clicking the card's favicon SHALL select the card's tab, switching the window to
 #### Scenario: A tab in another Space
 - **WHEN** the user clicks the favicon on the card of a tab in a Space the window doesn't show
 - **THEN** the window switches to that Space and selects the tab
+
+#### Scenario: A tab another window shows
+- **WHEN** window A shows a tab that plays and the user clicks the favicon on its card in window B
+- **THEN** B switches to the tab's Space and shows the tab, still playing, and A shows a faded still of it and its card
 
 ### Requirement: Mute from the card
 The card's last control SHALL mute or unmute the tab, as the speaker on its row does, showing a speaker with waves while the tab isn't muted and a crossed-out speaker while it is, with the tooltip "Mute this tab" or "Unmute this tab". Muting SHALL NOT pause the media.
@@ -173,11 +192,15 @@ While the pointer is over a card, it SHALL grow upward, its bottom edge in place
 - **THEN** the card shows that name
 
 ### Requirement: Dismissing a card
-The close button SHALL dismiss its card without pausing the media, with the tooltip "Close Mini Player". A dismissed card SHALL stay away until its tab's media next starts playing after a pause, or until the tab has shown and been left again while it plays.
+The close button SHALL dismiss its card without pausing the media, with the tooltip "Close Mini Player". It SHALL go from every window. A dismissed card SHALL stay away until its tab's media next starts playing after a pause, or until a window has shown the tab and left it again while it plays.
 
 #### Scenario: Dismissing
 - **WHEN** the user clicks a card's close button while its tab plays
 - **THEN** the card goes and the media keeps playing
+
+#### Scenario: Dismissed in one window
+- **WHEN** two windows show a tab's card and the user closes it in one
+- **THEN** it goes from both
 
 #### Scenario: Playing again
 - **WHEN** the user has dismissed a tab's card, then selects that tab, pauses and resumes its media there, and selects another tab

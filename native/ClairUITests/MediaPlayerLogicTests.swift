@@ -105,8 +105,8 @@ struct MediaPlayersTests {
     var players = MediaPlayers()
     players.note(1, playback: .playing)
     players.dismiss(1)
-    players.show([1])
     #expect(players.cards(shown: [1]).isEmpty)
+    players.leave([1])
     #expect(players.cards(shown: []) == [1])
   }
 
@@ -170,7 +170,7 @@ struct MediaPlayerStateTests {
     #expect(cards.isEmpty)
   }
 
-  /// The tab's window decides, not the Space it shows.
+  /// Whatever Space the window shows.
   @Test func theCardStaysInAnotherSpace() throws {
     browser.change(music.with(mediaPlayback: .playing))
     let work = try #require(host.createSpace(named: "Work", icon: nil))
@@ -179,26 +179,83 @@ struct MediaPlayerStateTests {
     #expect(cards == [music.tabID])
   }
 
-  /// A second window lists the same Space's tabs, and has no card for a tab
-  /// it doesn't hold.
-  @Test func anotherWindowThatListsTheTabHasNoCardForIt() {
+  /// "Another window": every regular window has the card but the one that
+  /// shows the tab, whatever Space it shows and in the same order.
+  @Test func everyRegularWindowThatDoesNotShowTheTabHasItsCard() throws {
+    let work = try #require(host.createSpace(named: "Work", icon: nil))
+    let second = FakeBrowser(host: host)
+    let secondController = Self.controller(of: second)
+    second.showSpace(work)
+    let shownThere = second.addTab(title: "Second")
+    browser.change(shownThere.with(mediaPlayback: .playing))
+    browser.change(music.with(mediaPlayback: .playing))
+    #expect(secondController.model.mediaPlayers.cards == [music.tabID])
+    #expect(cards == [music.tabID, shownThere.tabID])
+    browser.activate(tab: music.tabID)
+    #expect(secondController.model.mediaPlayers.cards == [music.tabID])
+    #expect(cards == [shownThere.tabID])
+  }
+
+  /// "A tab another window holds": back to it shows it here, in its Space,
+  /// and leaves the other window its still and a card.
+  @Test func backToATabAnotherWindowShowsBringsItHere() throws {
+    let work = try #require(host.createSpace(named: "Work", icon: nil))
+    let second = FakeBrowser(host: host)
+    let secondController = Self.controller(of: second)
+    second.showSpace(work)
+    let playing = second.addTab(title: "Work music")
+    second.change(playing.with(mediaPlayback: .playing))
+    #expect(cards == [playing.tabID])
+    controller.showMediaTab(playing.tabID)
+    #expect(controller.model.shownSpaceID == work)
+    #expect(controller.model.activeTabID == playing.tabID)
+    #expect(cards.isEmpty)
+    #expect(secondController.model.stillTabID == playing.tabID)
+    #expect(secondController.model.mediaPlayers.cards == [playing.tabID])
+  }
+
+  /// The browser that holds a tab mutes it: each reaches only its profile's.
+  @Test func muteGoesToTheWindowThatHoldsTheTab() {
+    let second = FakeBrowser(host: host)
+    let secondController = Self.controller(of: second)
+    browser.change(music.with(mediaPlayback: .playing))
+    secondController.setMediaMuted(true, tab: music.tabID)
+    #expect(browser.commands.last == "mute \(music.tabID)")
+    #expect(!second.commands.contains("mute \(music.tabID)"))
+  }
+
+  /// "Dismissed in one window": the card goes from each, and comes back in
+  /// each once a window has shown the tab and left it.
+  @Test func aCardDismissedInOneWindowGoesFromAll() {
     let second = FakeBrowser(host: host)
     let secondController = Self.controller(of: second)
     _ = second.addTab(title: "Second")
     browser.change(music.with(mediaPlayback: .playing))
-    #expect(cards == [music.tabID])
-    #expect(secondController.model.tabs.contains { $0.tabID == music.tabID })
+    secondController.dismissMediaPlayer(of: music.tabID)
+    #expect(cards.isEmpty)
     #expect(secondController.model.mediaPlayers.cards.isEmpty)
+    browser.activate(tab: music.tabID)
+    #expect(secondController.model.mediaPlayers.cards.isEmpty)
+    browser.activate(tab: other.tabID)
+    #expect(cards == [music.tabID])
+    #expect(secondController.model.mediaPlayers.cards == [music.tabID])
   }
 
-  @Test func anIncognitoWindowHasCardsForItsOwnTabs() {
+  /// "Incognito": its tabs have cards in their own window alone, and no other
+  /// window's tab has one there.
+  @Test func anIncognitoWindowHasCardsForItsOwnTabsAlone() {
     let incognito = FakeBrowser(host: host, profileKind: .incognito)
     let incognitoController = Self.controller(of: incognito)
     let playing = incognito.addTab(title: "Private music")
     _ = incognito.addTab(title: "Private other")
+    let second = FakeBrowser(host: host, profileKind: .incognito)
+    let secondController = Self.controller(of: second)
+    _ = second.addTab(title: "Private second")
     incognito.change(playing.with(mediaPlayback: .playing))
+    browser.change(music.with(mediaPlayback: .playing))
     #expect(incognitoController.model.mediaPlayers.cards == [playing.tabID])
-    #expect(cards.isEmpty)
+    #expect(secondController.model.mediaPlayers.cards.isEmpty)
+    #expect(cards == [music.tabID])
   }
 
   @Test func aClosedTabLosesItsCard() {
@@ -226,19 +283,19 @@ struct MediaPlayerStateTests {
     #expect(third.tabID == controller.model.activeTabID)
   }
 
-  /// A tab that plays when its window opens has its card from the start.
-  @Test func aWindowOpenedLaterHasItsOwnTabsCards() {
+  /// A window opened later has the cards the others have, in their order.
+  @Test func aWindowOpenedLaterHasTheSameCards() {
+    browser.addTab(title: "Third")
+    browser.change(other.with(mediaPlayback: .playing))
     browser.change(music.with(mediaPlayback: .playing))
-    let again = BrowserWindowController(
-      browser: browser, spaces: browser.spaces,
-      preferences: SidebarPreferences(defaults: UserDefaults(suiteName: #function)!))
-    #expect(again.model.mediaPlayers.cards == [music.tabID])
+    let second = Self.controller(of: FakeBrowser(host: host))
+    #expect(second.model.mediaPlayers.cards == [music.tabID, other.tabID])
   }
 
   /// The window the user sees is one browser per profile (add-profiles D3):
-  /// the one swapped in shows the cards of the one it replaces, its
-  /// dismissals too, and one for the tab that one showed.
-  @Test func aSwappedInWindowTakesTheCards() throws {
+  /// swapping one in for another leaves the tab that one showed, so its card
+  /// shows, dismissed before or not, and the other dismissals stay.
+  @Test func aSwapLeavesTheTabTheWindowShowed() throws {
     let third = browser.addTab(title: "Third")
     browser.change(music.with(mediaPlayback: .playing))
     browser.change(other.with(mediaPlayback: .playing))
@@ -249,22 +306,9 @@ struct MediaPlayerStateTests {
     let member = FakeBrowser(host: host)
     member.showSpace(work)
     let incoming = Self.controller(of: member)
-    #expect(incoming.model.mediaPlayers.cards.isEmpty)
+    incoming.dismissMediaPlayer(of: third.tabID)
+    #expect(incoming.model.mediaPlayers.cards == [music.tabID])
     incoming.shownSpaceDidChange(work, from: FakeHost.homeID, swappedInFor: browser.browserID)
     #expect(incoming.model.mediaPlayers.cards == [third.tabID, music.tabID])
-  }
-
-  /// A card dismissed in the window swapped out comes back once the window
-  /// swapped in has shown its tab and left it. (The dismissal once outlived
-  /// the visit, since the tab was already shown when the cards were taken.)
-  @Test func aDismissalTakenOverASwapEndsWithTheTabsVisit() {
-    browser.change(other.with(mediaPlayback: .playing))
-    controller.dismissMediaPlayer(of: other.tabID)
-    let incoming = MediaPlayerState(browserID: FakeBrowser(host: host).browserID)
-    incoming.setShown([other.tabID])
-    incoming.take(from: controller.model.mediaPlayers)
-    #expect(incoming.cards.isEmpty)
-    incoming.setShown([])
-    #expect(incoming.cards == [other.tabID])
   }
 }

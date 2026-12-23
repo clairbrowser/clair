@@ -20,8 +20,9 @@ final class BrowserWindowModel {
   let spaces: SpacesModel
   /// The sidebar's update banner, app-wide (add-update-banners D1).
   let updateBanner: UpdateBannerState
-  /// The sidebar's player cards, for the window's tabs that play in the
-  /// background (add-sidebar-media-player D3).
+  /// The sidebar's player cards, for tabs that play while the window doesn't
+  /// show them (add-sidebar-media-player D3,
+  /// show-media-player-in-every-window D1).
   let mediaPlayers: MediaPlayerState
 
   /// The Space the window shows (add-spaces design D3).
@@ -471,7 +472,7 @@ final class BrowserWindowModel {
     self.showsToolbar = showsToolbar
     self.sidebar = sidebar
     self.browserID = browserID
-    mediaPlayers = MediaPlayerState(browserID: browserID)
+    mediaPlayers = MediaPlayerState(profileKind: profileKind, browserID: browserID, spaces: spaces)
     self.shownSpaceID = shownSpaceID
     self.spaces = spaces
     self.updateBanner = updateBanner

@@ -592,8 +592,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // the user sees it.
     if let outgoing {
       recents = outgoing.recents
-      // add-sidebar-media-player D3: and so do the player cards.
-      model.mediaPlayers.take(from: outgoing.model.mediaPlayers)
+      // show-media-player-in-every-window D3.
+      outgoing.model.mediaPlayers.swappedOut(for: model.mediaPlayers)
       recentTabsChanged()
     }
     tabsChanged()
@@ -654,7 +654,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   func spaceTabDidChange(_ tab: any ClairTab) {
-    // add-sidebar-media-player D3: a tab of the window's in any Space.
+    // add-sidebar-media-player D3: a tab in any Space and window.
     model.mediaPlayers.tabChanged(tab)
     guard model.lists(tab) else { return }
     tabChanged(tab)
@@ -1228,14 +1228,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if next { model.spaces.nextMediaTrack(tab: tab) } else { model.spaces.previousMediaTrack(tab: tab) }
   }
 
-  /// A card's tab may be in a Space of another profile, which another
-  /// browser of the window holds (add-profiles D3): that one mutes it.
+  /// Another browser may hold a card's tab, another window's or the same
+  /// window's for another profile (add-profiles D3): that one mutes it.
   func setMediaMuted(_ muted: Bool, tab: TabID) {
     let holder = model.mediaPlayers.tab(tab).flatMap { Self.controller(of: $0.browserID, spaces: model.spaces) }
     (holder ?? self).browser?.setMuted(muted, tab: tab)
   }
 
-  /// Back to a card's tab, in whichever of the window's Spaces it is.
+  /// Back to a card's tab, in this window whatever its Space: a tab another
+  /// window holds comes here (show-media-player-in-every-window D2).
   func showMediaTab(_ tab: TabID) {
     browser?.show(tab: tab)
   }

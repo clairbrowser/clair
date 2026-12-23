@@ -1,0 +1,3 @@
+kind: Changed
+body: The sidebar's media player shows in every window, for what plays in any Space or window, and its icon brings the tab to the window you're in. Incognito windows keep their players to themselves.
+time: 2026-12-22T20:40:50.398348-05:00

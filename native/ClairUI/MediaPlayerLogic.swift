@@ -30,7 +30,7 @@ enum MusicSites {
   }
 }
 
-/// Which of a window's tabs have a player card, and in what order
+/// Which tabs have a player card in a window, and in what order
 /// (add-sidebar-media-player D3): each tab with media the browser can
 /// control that the window doesn't show and whose card wasn't dismissed, the
 /// one that started playing last first.
@@ -71,7 +71,7 @@ struct MediaPlayers: Equatable {
   }
 
   /// Forgets the tabs that aren't among `tabIDs`: closed, or another
-  /// window's now.
+  /// incognito window's now.
   mutating func keep(only tabIDs: Set<TabID>) {
     entries = entries.filter { tabIDs.contains($0.key) }
   }
@@ -81,9 +81,9 @@ struct MediaPlayers: Equatable {
     entries[tabID]?.isDismissed = true
   }
 
-  /// The window shows `tabIDs`: a dismissed card comes back once its tab
-  /// has shown and been left.
-  mutating func show(_ tabIDs: Set<TabID>) {
+  /// A window that showed `tabIDs` shows others: a dismissed card comes back
+  /// once its tab has shown and been left.
+  mutating func leave(_ tabIDs: Set<TabID>) {
     for tabID in tabIDs where entries[tabID]?.isDismissed == true {
       entries[tabID]?.isDismissed = false
     }
@@ -98,10 +98,43 @@ struct MediaPlayers: Equatable {
   }
 }
 
+/// The tabs with media that windows have cards for, and which cards were
+/// dismissed. The regular windows share one, `SpacesModel.mediaTabs`, so they
+/// show the same cards in the same order and a card dismissed in one goes from
+/// all (show-media-player-in-every-window D1). An incognito or guest window
+/// has its own.
+final class MediaTabs {
+  fileprivate(set) var players = MediaPlayers()
+  /// Each tab as its own change last reported it. A pin's list holds its tab
+  /// as it was when the list was made, which may be before its media stopped.
+  fileprivate(set) var latest: [TabID: any ClairTab] = [:]
+  private let windows = NSHashTable<MediaPlayerState>.weakObjects()
+
+  fileprivate func add(_ window: MediaPlayerState) {
+    windows.add(window)
+  }
+
+  fileprivate func dismiss(_ tabID: TabID) {
+    players.dismiss(tabID)
+    refreshWindows()
+  }
+
+  fileprivate func leave(_ tabIDs: Set<TabID>) {
+    let before = players
+    players.leave(tabIDs)
+    if players != before { refreshWindows() }
+  }
+
+  /// For what one window did. A tab's change reaches each window by itself.
+  private func refreshWindows() {
+    for window in windows.allObjects { window.refresh() }
+  }
+}
+
 /// A window's player cards (add-sidebar-media-player D3), kept from the tab
-/// changes the window hears. The window is the one the user sees, which is
-/// one browser per profile (add-profiles D3): the tabs of each count as its
-/// own, and the one swapped in takes this from the one it replaces.
+/// changes the window hears: every regular window's tabs in a regular window,
+/// its own in an incognito or guest one (show-media-player-in-every-window
+/// D1), but for the tabs it shows.
 ///
 /// The stack reads `cards`, which is set only when it changes, and each card
 /// its tab's `TabRowState`, so a card follows its own tab alone
@@ -111,18 +144,24 @@ final class MediaPlayerState {
   /// The tabs with a card, the one that started playing last first.
   private(set) var cards: [TabID] = []
 
-  @ObservationIgnored private var players = MediaPlayers()
-  /// The browsers whose tabs are the window's.
-  @ObservationIgnored private(set) var browserIDs: Set<BrowserID>
-  /// Each of the window's tabs as its own change last reported it. A pin's
-  /// list holds its tab as it was when the list was made, which may be
-  /// before its media stopped.
-  @ObservationIgnored private var latest: [TabID: any ClairTab] = [:]
+  @ObservationIgnored private let media: MediaTabs
+  /// Whether a tab that isn't a Peek can have a card here.
+  @ObservationIgnored private let covers: (any ClairTab) -> Bool
   @ObservationIgnored private var states: [TabID: TabRowState] = [:]
   @ObservationIgnored private var shown: Set<TabID> = []
 
-  init(browserID: BrowserID) {
-    browserIDs = [browserID]
+  /// The cards of the window of `browserID`.
+  init(profileKind: ProfileKind, browserID: BrowserID, spaces: SpacesModel) {
+    if profileKind == .regular {
+      media = spaces.mediaTabs
+      // A favorite's tab has no Space, and an incognito or guest tab's isn't
+      // one of the user's.
+      covers = { [unowned spaces] tab in tab.spaceID.isEmpty || spaces.space(tab.spaceID) != nil }
+    } else {
+      media = MediaTabs()
+      covers = { $0.browserID == browserID }
+    }
+    media.add(self)
   }
 
   /// A card's tab, as last reported, which the card follows.
@@ -132,36 +171,35 @@ final class MediaPlayerState {
 
   /// The tab a card stands for, as last reported.
   func tab(_ tabID: TabID) -> (any ClairTab)? {
-    latest[tabID]
+    media.latest[tabID]
   }
 
-  /// Whether `tab` can have a card here: one of the window's, and not a
-  /// Peek, which has none.
-  private func isOwn(_ tab: any ClairTab) -> Bool {
-    browserIDs.contains(tab.browserID) && tab.peekParentID == ClairTabIDNone
+  /// Whether `tab` can have a card here. A Peek has none.
+  private func canHaveCard(_ tab: any ClairTab) -> Bool {
+    tab.peekParentID == ClairTabIDNone && covers(tab)
   }
 
   /// One tab's state changed, in any window.
   func tabChanged(_ tab: any ClairTab) {
-    if isOwn(tab) {
-      latest[tab.tabID] = tab
-      players.note(tab.tabID, playback: tab.mediaPlayback)
+    if canHaveCard(tab) {
+      media.latest[tab.tabID] = tab
+      media.players.note(tab.tabID, playback: tab.mediaPlayback)
     } else {
-      // Another window took it, or it became a Peek.
-      latest[tab.tabID] = nil
-      players.note(tab.tabID, playback: .none)
+      // Another incognito window took it, or it became a Peek.
+      media.latest[tab.tabID] = nil
+      media.players.note(tab.tabID, playback: .none)
     }
     refresh()
   }
 
   /// Tabs were added, closed or moved between windows. `tabs` is every tab
-  /// the window could hold, as the lists have them.
+  /// the window could show, as the lists have them.
   func tabsChanged(_ tabs: [any ClairTab]) {
-    var own: [TabID: any ClairTab] = [:]
-    for tab in tabs where isOwn(tab) { own[tab.tabID] = latest[tab.tabID] ?? tab }
-    latest = own
-    players.keep(only: Set(own.keys))
-    for tab in own.values { players.note(tab.tabID, playback: tab.mediaPlayback) }
+    var latest: [TabID: any ClairTab] = [:]
+    for tab in tabs where canHaveCard(tab) { latest[tab.tabID] = media.latest[tab.tabID] ?? tab }
+    media.latest = latest
+    media.players.keep(only: Set(latest.keys))
+    for tab in latest.values { media.players.note(tab.tabID, playback: tab.mediaPlayback) }
     refresh()
   }
 
@@ -169,34 +207,28 @@ final class MediaPlayerState {
   /// the page under its Peek.
   func setShown(_ tabIDs: Set<TabID>) {
     guard tabIDs != shown else { return }
+    let left = shown.subtracting(tabIDs)
     shown = tabIDs
-    players.show(tabIDs)
+    media.leave(left)
     refresh()
+  }
+
+  /// The window the user sees is one browser per profile (add-profiles D3):
+  /// `other` was swapped in for this one, which leaves the tabs it showed.
+  func swappedOut(for other: MediaPlayerState) {
+    media.leave(shown.subtracting(other.shown))
   }
 
   /// A card's close button.
   func dismiss(_ tabID: TabID) {
-    players.dismiss(tabID)
-    refresh()
+    media.dismiss(tabID)
   }
 
-  /// Takes the cards of the window this one is swapped in for, whose
-  /// browser's tabs are this window's too from now on.
-  func take(from other: MediaPlayerState) {
-    browserIDs.formUnion(other.browserIDs)
-    other.browserIDs = browserIDs
-    players = other.players
-    latest = other.latest
-    // A tab this window shows has been visited, whatever was dismissed there.
-    players.show(shown)
-    refresh()
-  }
-
-  private func refresh() {
-    let new = players.cards(shown: shown)
+  fileprivate func refresh() {
+    let new = media.players.cards(shown: shown)
     var states: [TabID: TabRowState] = [:]
     for tabID in new {
-      guard let tab = latest[tabID] else { continue }
+      guard let tab = media.latest[tabID] else { continue }
       let state = self.states[tabID] ?? TabRowState(tab)
       state.update(tab)
       states[tabID] = state

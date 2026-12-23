@@ -41,8 +41,8 @@ extension BrowserWindowController: TabSwitcherHost {
   }
 
   /// D1: tabs or pins changed somewhere: closed pages leave the recents, and
-  /// the switcher closes when the shown tab did. The player cards span the
-  /// window's Spaces as the recents do, so they follow the same tabs
+  /// the switcher closes when the shown tab did. The player cards span every
+  /// Space as the recents do, so they follow the same tabs
   /// (add-sidebar-media-player D3).
   func recentTabsChanged() {
     let tabs = switcherTabs
