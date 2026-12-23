@@ -366,11 +366,15 @@ jobs:
     # Launches the packaged engine, the same files the publish job publishes.
     # On a hosted Mac because Chromium needs a window server: the self-hosted
     # runner's LaunchDaemon has no login session, so every window gets the ID 0
-    # there and Chromium crashes when it closes them.
+    # there and Chromium crashes when it closes them. On GetMac's Macs, not
+    # GitHub's scarce ones, where a finished engine can wait a long time to be
+    # published (ADR 003). No pull request starts this workflow, so a fork's
+    # can't reach them through it (docs/runner.md, "Third-party hosted
+    # runners").
     name: Smoke test
     needs: [engine, upload]
     if: ${{ needs.engine.outputs.published == 'false' }}
-    runs-on: xcode-27
+    runs-on: getmac-golden-gate-rc
     timeout-minutes: 5
     env:
       KEY: ${{ needs.engine.outputs.key }}
@@ -398,6 +402,12 @@ jobs:
           mkdir "$RUNNER_TEMP/engine-app"
           # ditto restores the bundle's symlinks.
           ditto -x -k "$RUNNER_TEMP/engine/$zip" "$RUNNER_TEMP/engine-app"
+
+      # Wakes the hosted Mac's display and keeps it awake, as ci.yml's ClairUI
+      # tests do: GetMac's Macs start each job with it asleep (ADR 003). The
+      # runner stops caffeinate when the job ends.
+      - name: Keep the display awake
+        run: caffeinate -d -u -t 600 >/dev/null 2>&1 &
 
       - name: Smoke test
         run: ./scripts/engine/smoke-test.sh "$RUNNER_TEMP/engine-app/Clair.app"
