@@ -31,7 +31,7 @@ What shape should the saved data have, so that sync later adds behavior without 
 
 Chosen option: "One record for each item, with its place and a sort key". A change to `clair.pins`, `clair.spaces` or `clair.profiles` keeps these rules:
 
-1. **Every Space, folder, pinned tab, split and favorite is its own record with a fractional sort key.** A move rewrites only the record that moved. The one exception is a folder moving to another Space, which also rewrites the `space` of what it holds.
+1. **Every Space, folder, pinned tab, split and favorite is its own record with a fractional sort key.** A move rewrites only the record that moved. The one exception is a folder moving to another Space, which also rewrites the `space` of what it holds. A pin in a pinned split names its split and its pane instead of a place and a key of its own: the split's record holds both.
 2. **No record lists its children,** so an item's place is stored once.
 3. **A pinned tab names its Space as well as its folder.** The folder's Space wins while the folder exists, and the tab's own is where it shows when another Mac deleted the folder.
 4. **A Space and a favorite name their profile by an ID of Clair's own** (`clair.profiles` maps it to a directory). "Profile 1" on one Mac isn't "Profile 1" on another, and the map is each Mac's.
@@ -45,7 +45,7 @@ The stores are in Local State, not in a profile's preferences or `UserDefaults`:
 * Good, because nothing saved has to be converted when sync arrives.
 * Bad, because the Space of a pinned tab in a folder is kept twice, and a rule says which wins.
 * Neutral, because sort keys grow when inserts keep landing in one gap. Each adds at most one digit, and a container's keys can be rebalanced if it ever matters.
-* Neutral, because the sync change still has to add everything that isn't a format: the CloudKit transport, in `ClairUI`, and its signing; a record of deletions and of changes not yet sent; applying another Mac's changes without closing tabs; loading without dropping a record it can't place yet (today a record whose Space or profile is missing is dropped on load) and without making the first Space "Home" before the first fetch; pairing profiles between Macs; and syncing the pins' icons.
+* Neutral, because the sync change still has to add everything that isn't a format: the CloudKit transport, in `ClairUI`, and its signing; a record of deletions and of changes not yet sent; applying another Mac's changes without closing tabs; loading without dropping a record it can't place yet (today a pin whose Space or profile is missing is dropped on load, and a Space whose profile is missing takes a fallback profile, whose ID the next save writes over the one it had) and without making the first Space "Home" before the first fetch; pairing profiles between Macs; and syncing the pins' icons.
 
 ## Pros and Cons of the Options
 

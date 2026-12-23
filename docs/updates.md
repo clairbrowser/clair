@@ -21,7 +21,7 @@ To check that the backup matches the committed key, import it into `generate_key
 
 ### Moving the feed
 
-The feed's address can move: ship an update whose `SUFeedURL` is the new address, and keep the old address serving the appcast until every installed copy has taken it.
+The feed's address is one of the identifiers that never change (`CLAUDE.md`). If it ever has to, it can: ship an update whose `SUFeedURL` is the new address, and keep the old address serving the appcast until every installed copy has taken it. The address is in `package.sh`, `scripts/package/verify-app.sh`, their tests and the `software-updates` spec, which change together.
 
 ### The test-only key
 

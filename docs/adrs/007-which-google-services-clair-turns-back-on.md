@@ -17,7 +17,7 @@ What may Clair turn back on, and how is that decided from now on?
 ## Decision Drivers
 
 * Users keep the protection Chrome's users get from Google's feeds.
-* Clair sends Google nothing about the user, and as little as each service needs.
+* Clair sends Google as little as each service needs, and no usage, activity, device or identifying data.
 * Turning a service on is a product decision, not something a patch does in passing.
 * The engine stays cheap to move to a new Chromium ([ADR 002](002-how-clairs-interface-integrates-with-chromium.md)).
 
@@ -29,7 +29,7 @@ What may Clair turn back on, and how is that decided from now on?
 
 ## Decision Outcome
 
-Chosen option: "One rule in `chromium-engine`", the requirement "Google services Clair turns back on". Only the store itself, or a Google feed that protects users from harm, is eligible. The change that turns one on adds it to the requirement's list and says what each request sends and why each field is needed. No service sends usage, activity, device or identifying data. Convenience services (sync, translation, field trials) are outside the rule on purpose: turning one on needs a change that amends the rule.
+Chosen option: "One rule in `chromium-engine`", the requirement "Google services Clair turns back on". Only the store itself, or a Google feed that protects users from harm, is eligible. Google Search with its suggestions joined the list later, as the default search engine: `search-engine` says what it sends, the typed query and the profile's Google cookies among it. The change that turns one on adds it to the requirement's list and says what each request sends and why each field is needed. No service sends usage, activity, device or identifying data beyond those cookies. Convenience services (sync, translation, field trials) are outside the rule on purpose: turning one on needs a change that amends the rule.
 
 How it is built:
 
