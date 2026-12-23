@@ -170,7 +170,7 @@ Every piece of text `ClairUI` shows comes from one Xcode String Catalog, `native
 - **Translations.** Translators work in the Crowdin project [Clair Browser](https://crowdin.com/project/clairbrowser), in all of its languages ([ADR 004](adrs/004-how-clairs-interface-gets-its-translations.md) has why). Translations are made there, never by editing the catalog.
   - `.github/workflows/crowdin.yml` uploads the catalog's English and brings back the languages in `crowdin.yml`'s `export_languages`, after a push to `main` that changes the catalog, daily, and by hand (`gh workflow run crowdin.yml`).
   - They come back as one pull request from the branch `l10n_crowdin`, rebuilt by each run. Don't push to it. It merges like any other pull request, with no Changie fragment.
-  - Setting up the project and the workflow's credentials: [Crowdin](setup.md#11-crowdin) in `docs/setup.md`.
+  - Setting up the project and the workflow's credentials: [Crowdin](setup.md#crowdin) in `docs/setup.md`.
   - `export_languages` takes Crowdin's language ids, while the catalog and `"supported"` take Xcode's. Clair ships English and:
 
   | Language | Crowdin id | Xcode id |
