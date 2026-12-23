@@ -38,6 +38,7 @@ clair/page-cannot-move-window.patch
 clair/copy-url-shortcut.patch
 clair/space-shortcuts.patch
 clair/dock-incognito.patch
+clair/dock-no-profiles.patch
 clair/restore-web-store.patch
 clair/restore-google-search.patch
 clair/empty-new-tab-page.patch

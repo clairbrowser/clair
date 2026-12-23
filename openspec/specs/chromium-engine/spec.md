@@ -71,7 +71,7 @@ Clair's patches to existing Chromium source files SHALL be limited to macOS buil
 - **THEN** the service is on "Google services Clair turns back on"'s list, and each hunk puts back code that ungoogled-chromium's patches removed for it, routes its requests through that code, or removes data from what it sends, and adds no other behavior
 
 ### Requirement: What Clair's Chromium hooks may do
-Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium feature off. The hooks load the native layer, hand browser windows and extension alerts to Clair, register its component extensions and preferences, tag its tabs in saved sessions, free its shortcuts, turn off or hide passwords, autofill, extensions' uninstall pages, the import, Name Window and New Isolated Window menu items, restore the last session by default, and offer links from other apps to its link rules first.
+Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium feature off. The hooks load the native layer, hand browser windows and extension alerts to Clair, register its component extensions and preferences, tag its tabs in saved sessions, free its shortcuts, turn off or hide passwords, autofill, extensions' uninstall pages, the import, Name Window and New Isolated Window menu items and the Dock menu's Profiles section, restore the last session by default, and offer links from other apps to its link rules first.
 
 #### Scenario: Reviewing a window hook
 - **WHEN** a hunk of the native-window hook patch is read
@@ -96,6 +96,10 @@ Each of Clair's hooks SHALL only redirect to Clair's code or switch a Chromium f
 #### Scenario: Reviewing the Name Window hook
 - **WHEN** a hunk of the patch that hides Chromium's Name Window menu item is read
 - **THEN** it removes that menu item and the separator it leaves doubled, and adds no other behavior
+
+#### Scenario: Reviewing the Dock profiles hook
+- **WHEN** a hunk of the patch that removes the Profiles section from the Dock menu is read
+- **THEN** it removes that section and the separator after it, and adds no other behavior
 
 #### Scenario: Reviewing the New Isolated Window hook
 - **WHEN** a hunk of the patch that hides Chromium's New Isolated Window menu item is read
