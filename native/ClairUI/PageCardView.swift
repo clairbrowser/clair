@@ -382,6 +382,14 @@ final class PageCardView: NSView {
     needsLayout = true
   }
 
+  /// Takes out the pages the card holds that aren't among `kept`, before
+  /// the card changes size for what the window shows next: a page that
+  /// leaves keeps the size it had, for when it comes back.
+  func removePages(notAmong kept: [NSView]) {
+    surface.removePage(unlessAmong: kept)
+    peek.surface.removePage(unlessAmong: kept)
+  }
+
   /// Shows `view` as the page, replacing the previous one. Chromium owns the
   /// view; the card only places it.
   func show(page view: NSView?) {
@@ -749,6 +757,13 @@ final class PageSurfaceView: NSView {
     needsLayout = true
   }
 
+  /// Takes the page out, unless it's among `kept`. `setPage` still says
+  /// what the surface shows.
+  func removePage(unlessAmong kept: [NSView]) {
+    guard let page, page.superview === self, !kept.contains(where: { $0 === page }) else { return }
+    page.removeFromSuperview()
+  }
+
   /// Shows docked DevTools, under the page, or none.
   func setDevTools(_ view: NSView?, layout: DevToolsLayout) {
     devToolsLayout = layout
@@ -844,8 +859,13 @@ final class PageSurfaceView: NSView {
     }
     super.layout()
     devTools?.frame = content
-    page?.frame = frame ?? .zero
-    page?.isHidden = frame == nil || crashedView != nil
+    // Only while it's here: a page another surface took, or one taken out
+    // before the card changed size (`removePage(unlessAmong:)`), isn't this
+    // surface's to place.
+    if let page, page.superview === self {
+      page.frame = frame ?? .zero
+      page.isHidden = frame == nil || crashedView != nil
+    }
     newTabPageView?.isHidden = frame == nil
   }
 }
