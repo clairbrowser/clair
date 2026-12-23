@@ -149,6 +149,8 @@ final class MediaPlayerState {
   @ObservationIgnored private let covers: (any ClairTab) -> Bool
   @ObservationIgnored private var states: [TabID: TabRowState] = [:]
   @ObservationIgnored private var shown: Set<TabID> = []
+  /// Whether the window is hidden behind the browser swapped in for it.
+  @ObservationIgnored private var isSwappedOut = false
 
   /// The cards of the window of `browserID`.
   init(profileKind: ProfileKind, browserID: BrowserID, spaces: SpacesModel) {
@@ -209,14 +211,22 @@ final class MediaPlayerState {
     guard tabIDs != shown else { return }
     let left = shown.subtracting(tabIDs)
     shown = tabIDs
-    media.leave(left)
+    // Hidden, it had left them already.
+    if !isSwappedOut { media.leave(left) }
     refresh()
   }
 
   /// The window the user sees is one browser per profile (add-profiles D3):
-  /// `other` was swapped in for this one, which leaves the tabs it showed.
+  /// `other` is swapped in for this one, which leaves the tabs it showed.
   func swappedOut(for other: MediaPlayerState) {
     media.leave(shown.subtracting(other.shown))
+    isSwappedOut = true
+  }
+
+  /// The window is key, so on screen. A swap tells a browser which tab it
+  /// shows before it's on screen, so the swap itself can't end this.
+  func windowShown() {
+    isSwappedOut = false
   }
 
   /// A card's close button.

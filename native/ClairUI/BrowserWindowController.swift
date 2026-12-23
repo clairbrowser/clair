@@ -327,7 +327,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private func windowKeyChanged() {
     let isKey = browserWindow.isKeyForHover
     model.isWindowKey = isKey
-    if !browserWindow.isKeyWindow {
+    if browserWindow.isKeyWindow {
+      model.mediaPlayers.windowShown()
+    } else {
       // Another window or app: the switcher closes without switching.
       tabSwitcher.cancel()
     }

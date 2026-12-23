@@ -311,4 +311,25 @@ struct MediaPlayerStateTests {
     incoming.shownSpaceDidChange(work, from: FakeHost.homeID, swappedInFor: browser.browserID)
     #expect(incoming.model.mediaPlayers.cards == [third.tabID, music.tabID])
   }
+
+  /// A browser swapped out isn't on screen, so its change of tab, as when it's
+  /// swapped back in on another one, ends no dismissal made meanwhile. (It
+  /// once did, having kept the tab it showed before.) On screen again, it does.
+  @Test func aHiddenBrowsersChangeOfTabEndsNoDismissal() {
+    browser.change(music.with(mediaPlayback: .playing))
+    let spaces = browser.spaces
+    let hidden = MediaPlayerState(profileKind: .regular, browserID: browser.browserID, spaces: spaces)
+    let shown = MediaPlayerState(profileKind: .regular, browserID: browser.browserID, spaces: spaces)
+    hidden.setShown([music.tabID])
+    hidden.swappedOut(for: shown)
+    shown.setShown([other.tabID])
+    #expect(shown.cards == [music.tabID])
+    shown.dismiss(music.tabID)
+    hidden.setShown([other.tabID])
+    #expect(shown.cards.isEmpty)
+    hidden.windowShown()
+    hidden.setShown([music.tabID])
+    hidden.setShown([other.tabID])
+    #expect(shown.cards == [music.tabID])
+  }
 }

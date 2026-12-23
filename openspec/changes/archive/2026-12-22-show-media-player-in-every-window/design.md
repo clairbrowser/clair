@@ -37,7 +37,7 @@ Muting still goes to the browser that holds the tab, since `-[ClairBrowser setMu
 
 ### D3. A dismissal ends when a window leaves the tab
 
-A dismissed card used to come back as its tab was shown, which no one saw while one window had it. With several, it would come back in the others while the first still showed the tab, so it now ends when a window that showed the tab shows another. Swapping in another profile's browser counts as leaving.
+A dismissed card used to come back as its tab was shown, which no one saw while one window had it. With several, it would come back in the others while the first still showed the tab, so it now ends when a window that showed the tab shows another. Swapping in another profile's browser counts as leaving, and a browser that is swapped out ends no dismissal until its window is key again: it isn't on screen, whatever tab it changes to.
 
 ## Risks / Trade-offs
 
