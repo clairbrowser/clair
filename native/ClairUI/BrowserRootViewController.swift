@@ -7,8 +7,8 @@ import ClairHost
 
 /// The browser window's content (adopt-idiomatic-appkit-window D2): one
 /// translucent material behind everything, the split view of the sidebar and
-/// the page, the floating panel the hidden sidebar is revealed in, and the
-/// overlays above them.
+/// the page, the floating panel the hidden sidebar is revealed in, the edge
+/// that resizes it there, and the overlays above them.
 ///
 /// It also keeps the sidebar where the model says (D3): docked in the split
 /// view's item, collapsed out of the window, or floating over the page. A
@@ -26,6 +26,13 @@ final class BrowserRootViewController: NSViewController {
   let overlays: WindowOverlaysView
   /// The revealed sidebar's panel: a shadow around a lighter material.
   let revealedPanel = RevealedSidebarPanel()
+  /// The grip across the panel's trailing edge, which resizes the revealed
+  /// sidebar (resize-revealed-sidebar design D1): shown while the panel
+  /// rests, and hidden while it's away, slides or docks.
+  let revealedEdge = RevealedSidebarEdge()
+  /// How far the press that drags the edge was from the panel's trailing
+  /// edge, or nil while none does.
+  private var edgePressOffset: CGFloat?
   private(set) var reveal: SidebarRevealController?
   private let background = NSVisualEffectView()
   /// Arc's near-black in Dark Mode over the window's material, which is grey
@@ -91,9 +98,9 @@ final class BrowserRootViewController: NSViewController {
     background.blendingMode = .behindWindow
     background.state = .followsWindowActiveState
     addChild(split)
-    // In the order they're drawn: the overlays above the revealed sidebar,
-    // which is above the page.
-    for content in [background, backgroundTint, split.view, revealedPanel, overlays] {
+    // In the order they're drawn: the overlays, which let presses through,
+    // above the revealed sidebar and its edge, which are above the page.
+    for content in [background, backgroundTint, split.view, revealedPanel, revealedEdge, overlays] {
       root.addSubview(constrained: content)
     }
     var constraints: [NSLayoutConstraint] = []
@@ -120,11 +127,22 @@ final class BrowserRootViewController: NSViewController {
       revealedPanel.widthAnchor.constraint(greaterThanOrEqualToConstant: SidebarState.widthRange.lowerBound),
       revealedPanel.topAnchor.constraint(equalTo: root.topAnchor, constant: inset),
       revealedPanel.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -inset),
+      // The edge, across the panel's trailing edge and as tall as it.
+      revealedEdge.centerXAnchor.constraint(equalTo: revealedPanel.trailingAnchor),
+      revealedEdge.topAnchor.constraint(equalTo: revealedPanel.topAnchor),
+      revealedEdge.bottomAnchor.constraint(equalTo: revealedPanel.bottomAnchor),
     ]
     NSLayoutConstraint.activate(constraints)
     panelLeading = leading
     panelWidth = width
     revealedPanel.isHidden = true
+    revealedEdge.isHidden = true
+    revealedEdge.onPress = { [weak self] point in self?.pressRevealedEdge(at: point) }
+    revealedEdge.onDrag = { [weak self] point in self?.dragRevealedEdge(to: point) }
+    revealedEdge.onRelease = { [weak self] in self?.releaseRevealedEdge() }
+    revealedEdge.onDoubleClick = { [weak self] in self?.resetRevealedSidebarWidth() }
+    revealedEdge.onStep = { [weak self] step in self?.stepRevealedEdge(by: step) }
+    revealedEdge.width = { [weak self] in self?.revealedPanel.frame.width ?? 0 }
     leading.constant = awayConstant
     pageArea.onLayout = { [weak self] in self?.pageAreaDidLayOut() }
     sidebar.itemEdgeInWindow = { [weak self] in
@@ -201,6 +219,12 @@ final class BrowserRootViewController: NSViewController {
     // The panel's place changes without its size: its window controls move
     // from here.
     if !split.sidebarHost.holdsSidebar { sidebar.placeWindowControls() }
+    if !revealedEdge.isHidden {
+      let width = revealedPanel.frame.width
+      revealedEdge.update(
+        canNarrow: width > revealedEdgePlacement(at: 0).shown,
+        canWiden: width < revealedEdgePlacement(at: .greatestFiniteMagnitude).shown)
+    }
   }
 
   /// In full screen there's no desktop behind the window to blend with, and
@@ -294,6 +318,7 @@ final class BrowserRootViewController: NSViewController {
   private func dock(animated: Bool) {
     guard !isDocking else { return }
     isDocking = true
+    revealedEdge.isHidden = true
     if !panelIsIn {
       // Sliding away: it docks where it's revealed, and stops sliding.
       panelIsIn = true
@@ -329,7 +354,12 @@ final class BrowserRootViewController: NSViewController {
       panelLeading?.constant = awayConstant
       view.layoutSubtreeIfNeeded()
     }
-    movePanel(to: Metrics.Window.revealedInset, animated: animated, completion: nil)
+    let current = panelMotion
+    movePanel(to: Metrics.Window.revealedInset, animated: animated) { [weak self] in
+      // The edge shows once the panel rests where its cursor rectangle is.
+      guard let self, self.panelMotion == current, self.panelIsIn, !self.isDocking else { return }
+      self.revealedEdge.isHidden = false
+    }
   }
 
   /// Slides the panel out, and gives the sidebar back to the collapsed item
@@ -343,6 +373,7 @@ final class BrowserRootViewController: NSViewController {
       isDocking = false
     }
     panelIsIn = false
+    revealedEdge.isHidden = true
     panelMotion += 1
     let current = panelMotion
     movePanel(to: awayConstant, animated: animated) { [weak self] in
@@ -356,7 +387,70 @@ final class BrowserRootViewController: NSViewController {
   private func hidePanel() {
     panelIsIn = false
     revealedPanel.isHidden = true
+    revealedEdge.isHidden = true
     panelLeading?.constant = awayConstant
+  }
+
+  // MARK: The revealed sidebar's edge (resize-revealed-sidebar design D2 to D5)
+
+  /// Where the revealed edge goes for a sidebar asked to be `width` wide,
+  /// and what that chooses: the docked divider's placement, with the same
+  /// limits, in the room the panel has, which is the root's width less the
+  /// panel's inset. So the widest it gives is what the panel's own
+  /// constraint allows beside the page's minimum, and an edge held there
+  /// chooses nothing.
+  private func revealedEdgePlacement(at width: CGFloat) -> BrowserSplitViewController.DividerPlacement {
+    BrowserSplitViewController.placement(
+      forDividerAt: width, chosen: model.sidebar.width, limits: split.sidebarWidthLimits,
+      splitWidth: view.bounds.width - Metrics.Window.revealedInset, pageMinimum: PageAreaView.minimumWidth)
+  }
+
+  /// Moves the revealed edge to a sidebar `width` wide: the model takes what
+  /// that chooses, and the panel's width follows here, as the split view's
+  /// delegate sets the docked one's, rather than a turn later.
+  private func placeRevealedEdge(at width: CGFloat) {
+    let placement = revealedEdgePlacement(at: width)
+    split.choose(placement)
+    panelWidth?.constant = placement.chosen
+  }
+
+  /// A press on the revealed edge, at `point` in the window: the sidebar
+  /// stays revealed until its release, wherever the pointer goes (D4).
+  func pressRevealedEdge(at point: NSPoint) {
+    edgePressOffset = view.convert(point, from: nil).x - revealedPanel.frame.maxX
+    reveal?.isHeld = true
+  }
+
+  /// The press dragged to `point` in the window: the width the pointer asks
+  /// for is its place less where the press was on the edge, less the panel's
+  /// inset.
+  func dragRevealedEdge(to point: NSPoint) {
+    guard let edgePressOffset else { return }
+    placeRevealedEdge(at: view.convert(point, from: nil).x - edgePressOffset - Metrics.Window.revealedInset)
+  }
+
+  /// The release: a drag that moved stores its width, and the sidebar stays
+  /// or slides out by where the pointer now is, against the area around the
+  /// panel as the drag left it.
+  func releaseRevealedEdge() {
+    guard edgePressOffset != nil else { return }
+    edgePressOffset = nil
+    split.storeMovedWidth()
+    view.layoutSubtreeIfNeeded()
+    reveal?.isHeld = false
+  }
+
+  /// A double-click on the revealed edge: the default width, stored at once.
+  func resetRevealedSidebarWidth() {
+    split.resetSidebarWidth()
+    panelWidth?.constant = model.sidebar.width
+  }
+
+  /// One of VoiceOver's steps of the revealed edge, chosen and stored as the
+  /// docked splitter's are.
+  func stepRevealedEdge(by step: CGFloat) {
+    placeRevealedEdge(at: revealedPanel.frame.width + step)
+    split.storeMovedWidth()
   }
 
   /// The panel's slide out. Tests lengthen it and the slide in, so a slide
