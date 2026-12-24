@@ -98,8 +98,8 @@ bool ActivePage(Browser* browser, GURL* url, std::u16string* title) {
   return contents && chrome::GetURLAndTitleToBookmark(contents, url, title);
 }
 
-// Whether `node` is Other Bookmarks or one of its folders: where D3 lets a
-// bookmark be saved.
+// Whether `node` is Other Bookmarks or one of its folders: where a bookmark may
+// be saved.
 bool IsSaveFolder(BookmarkModel* model, const BookmarkNode* node) {
   if (!node || !node->is_folder()) {
     return false;

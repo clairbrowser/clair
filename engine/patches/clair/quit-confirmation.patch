@@ -1,8 +1,8 @@
-# Warn before quitting asks in ClairUI's dialog, laid out as Dia's
-# (native-quit-confirmation), instead of Chromium's "Hold ⌘Q to Quit" panel.
-# The logic lives in engine/overlay/chrome/browser/clair/clair_native_layer.mm; this
-# patch only adds the calls. Both do nothing while ClairUI isn't running, so a
-# bare engine behaves as Chromium.
+# Warn before quitting asks in ClairUI's dialog, laid out as Dia's, instead of
+# Chromium's "Hold ⌘Q to Quit" panel. The logic lives in
+# engine/overlay/chrome/browser/clair/clair_native_layer.mm; this patch only
+# adds the calls. Both do nothing while ClairUI isn't running, so a bare engine
+# behaves as Chromium.
 #
 # - chrome_browser_application_mac.mm: -terminate: from a click on the Quit
 #   menu item shows the dialog and waits for the answer.

@@ -21,17 +21,17 @@ class PrefService;
 
 namespace clair {
 
-// Local State prefs (add-spaces design D1).
+// Local State prefs.
 inline constexpr char kSpacesPref[] = "clair.spaces";
 inline constexpr char kLastSpacePref[] = "clair.last_space";
-// add-profiles design D2: each window group's UUID and the Space it shows.
+// Each window group's UUID and the Space it shows.
 inline constexpr char kWindowsPref[] = "clair.windows";
-// keep-today-tabs-on-last-window-close design D3: the profiles whose member
-// closed with the last window holding tabs that come back, until each has.
+// The profiles whose member closed with the last window holding tabs that come
+// back, until each has.
 inline constexpr char kReopenProfilesPref[] = "clair.reopen_profiles";
 
 // One Space: a named set of tabs with an optional emoji icon, using one
-// profile (add-profiles design D2).
+// profile.
 struct Space {
   // A lowercase UUID, which never changes.
   std::string id;
@@ -41,12 +41,11 @@ struct Space {
   std::string icon;
   // The profile's directory name, such as "Default"; never empty.
   std::string profile;
-  // Its sort key (add-tab-folders design D12, clair_order_key.h).
+  // Its sort key (clair_order_key.h).
   std::string order;
 };
 
-// The app's Spaces, in the user's order, kept in Chromium's Local State
-// (add-spaces design D1, add-tab-folders design D12, D13):
+// The app's Spaces, in the user's order, kept in Chromium's Local State:
 //
 //   clair.spaces      { "version": 1,
 //                       "spaces": { "<uuid>": { "name": "Work",
@@ -63,7 +62,7 @@ struct Space {
 // directory on load and save. There is always at least one Space: with none
 // stored it creates "Home", and it refuses to delete the last. A Space
 // without a valid sort key is left out; one whose profile is gone uses the
-// default profile (add-profiles design D2).
+// default profile.
 class ClairSpaceStore {
  public:
   class Observer : public base::CheckedObserver {
@@ -72,8 +71,8 @@ class ClairSpaceStore {
     virtual void OnSpacesChanged() = 0;
   };
 
-  // The name of the first Space in English (design, Open Questions). The
-  // store names it in ClairUI's language (close-localization-gaps design D2).
+  // The name of the first Space in English. The store names it in ClairUI's
+  // language.
   static constexpr char kFirstSpaceName[] = "Home";
   // Names and icons longer than this are cut or dropped as invalid.
   static constexpr size_t kMaxNameLength = 200;
@@ -100,10 +99,10 @@ class ClairSpaceStore {
   std::string Create(std::string_view name,
                      std::string_view icon,
                      std::string_view profile);
-  // add-profiles D9: makes the Space use `profile`. Returns whether it
-  // changed. Reopening its tabs is the caller's.
+  // Makes the Space use `profile`. Returns whether it changed. Reopening its
+  // tabs is the caller's.
   bool SetProfile(std::string_view id, std::string_view profile);
-  // D2: `profile` is gone; its Spaces use the default profile.
+  // `profile` is gone; its Spaces use the default profile.
   void ProfileRemoved(std::string_view profile);
   // How many Spaces use `profile`.
   int SpaceCountOf(std::string_view profile) const;
@@ -124,16 +123,17 @@ class ClairSpaceStore {
   std::string last_space() const;
   void SetLastSpace(std::string_view id);
 
-  // add-profiles D2, D6: the Space a window group shows, or empty.
+  // The Space a window group shows, or empty.
   std::string WindowSpace(std::string_view group) const;
   void SetWindowSpace(std::string_view group, std::string_view space);
   // Drops the entries of groups not in `groups`, once session restore has
   // finished.
   void KeepWindows(const std::set<std::string>& groups);
 
-  // keep-today-tabs-on-last-window-close D3, D6: the profiles, by
-  // ClairProfiles::IDOf, whose member the last window's close left with tabs
-  // that come back, until each profile's have.
+  // The profiles, by ClairProfiles::IDOf, whose member the last window's close
+  // left with tabs that come back, until each profile's have. A crash before
+  // Local State is written loses the list: a profile's tabs then come back when
+  // one of its Spaces is first shown.
   std::vector<std::string> reopen_profiles() const;
   // Replaces the list; empty clears it.
   void SetReopenProfiles(const std::vector<std::string>& profiles);
@@ -155,9 +155,9 @@ class ClairSpaceStore {
   void Changed();
   // Sorts the Spaces by sort key, then by ID.
   void Sort();
-  // D12: a key for `index` in the order without `moving`, between that
-  // place's neighbours. When two neighbours share a key, every Space gets a
-  // new one first.
+  // A key for `index` in the order without `moving`, between that place's
+  // neighbours. When two neighbours share a key, every Space gets a new one
+  // first.
   std::string KeyAt(size_t index, std::string_view moving);
 
   const raw_ptr<PrefService> prefs_;

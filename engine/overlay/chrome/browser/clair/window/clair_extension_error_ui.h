@@ -10,10 +10,9 @@
 namespace clair {
 
 // Chromium's alert for blocklisted extensions, such as those the store flags
-// as malware, as a Clair dialog on the profile's frontmost native window
-// (disable-flagged-store-extensions design D6). With no window open, it waits
-// for the profile's next one. Returns nullptr while ClairUI isn't running, so
-// a bare engine shows Chromium's alert.
+// as malware, as a Clair dialog on the profile's frontmost native window.
+// With no window open, it waits for the profile's next one. Returns nullptr
+// while ClairUI isn't running, so a bare engine shows Chromium's alert.
 extensions::ExtensionErrorUI* CreateExtensionErrorUI(
     extensions::ExtensionErrorUI::Delegate* delegate);
 

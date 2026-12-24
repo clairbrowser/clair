@@ -142,8 +142,7 @@ ClairDownloadProgress ClairDownloads::Progress() {
 }
 
 bool ClairDownloads::IsFromThisSession(download::DownloadItem* item) const {
-  // A store install's download isn't one the user asked for (D8 of
-  // arc-extension-experience).
+  // A store install's download isn't one the user asked for.
   return !item->IsTransient() &&
          item->GetDownloadSource() !=
              download::DownloadSource::EXTENSION_INSTALLER &&
@@ -250,11 +249,11 @@ void ClairDownloads::MarkSeen() {
   Changed();
 }
 
-// add-download-animation D1 and D2: a download starts once where it's
-// saved is decided, after the save dialog when the profile asks; a cancelled
-// dialog leaves the path empty. Only the window whose tab, split pane or Peek
-// holds the download's page is told, directly rather than through Flush, so
-// the flight starts on this turn, before the snapshot that lists it.
+// A download starts once where it's saved is decided, after the save dialog
+// when the profile asks; a cancelled dialog leaves the path empty. Only the
+// window whose tab, split pane or Peek holds the download's page is told,
+// directly rather than through Flush, so the flight starts on this turn, before
+// the snapshot that lists it.
 void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
   const std::string& guid = item->GetGuid();
   if (started_.contains(guid)) {

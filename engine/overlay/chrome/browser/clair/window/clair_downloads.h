@@ -30,11 +30,10 @@ namespace download {
 class DownloadItem;
 }  // namespace download
 
-// The sidebar's downloads (design D7), the same in every window
-// (show-all-downloads-in-sidebar D1): this session's downloads of every loaded
-// profile, incognito and guest ones included, as snapshots, and the list's
-// actions on them. One for the app. A profile's downloads go when Chromium
-// unloads it (D4).
+// The sidebar's downloads, the same in every window: this session's downloads
+// of every loaded profile, incognito and guest ones included, as snapshots, and
+// the list's actions on them. One for the app. A profile's downloads go when
+// Chromium unloads it.
 class ClairDownloads : public ProfileManagerObserver,
                        public ProfileObserver,
                        public download::AllDownloadItemNotifier::Observer {
@@ -90,7 +89,7 @@ class ClairDownloads : public ProfileManagerObserver,
 
   // This session's downloads, of every profile, in no order.
   std::vector<download::DownloadItem*> SessionItems();
-  // GUIDs are unique across profiles (show-all-downloads-in-sidebar D2).
+  // GUIDs are unique across profiles.
   download::DownloadItem* Find(const std::string& guid);
   bool IsFromThisSession(download::DownloadItem* item) const;
   // Tells the window whose page started a download that it started, once.
@@ -105,17 +104,16 @@ class ClairDownloads : public ProfileManagerObserver,
       profile_manager_observation_{this};
   base::ScopedMultiSourceObservation<Profile, ProfileObserver>
       profile_observations_{this};
-  // The downloads the user has seen, in whichever window
-  // (show-all-downloads-in-sidebar D3).
+  // The downloads the user has seen, in whichever window.
   std::set<std::string> seen_;
   // The downloads a window was told of starting, so one is reported once,
-  // whichever window holds its tab then or later (add-download-animation D1).
+  // whichever window holds its tab then or later.
   std::set<std::string> started_;
   // The window whose page each download not yet reported was last seen in, by
   // its browser's session ID. A link with target="_blank" to a file opens a
   // tab that Chromium closes once the download starts, which can be before
   // where it's saved is decided; the download is then reported to the window
-  // that held its page (add-download-animation D2).
+  // that held its page.
   std::map<std::string, SessionID> origins_;
   bool flush_posted_ = false;
 };

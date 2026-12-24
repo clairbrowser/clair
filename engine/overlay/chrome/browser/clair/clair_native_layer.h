@@ -16,21 +16,19 @@ namespace clair {
 // on the main thread, after the main menu is built. When the framework is
 // missing, as in a bare engine, it logs that and returns, and Chromium runs
 // with its own windows. When the framework is present but fails to load, it
-// logs why, tells the user that Clair couldn't start its interface, and quits
-// (replace-browser-window design D2).
+// logs why, tells the user that Clair couldn't start its interface, and quits.
 void StartNativeLayer();
 
 // Whether ClairUI is running, so normal browser windows are native.
 bool IsNativeLayerRunning();
 
-// app_controller_mac.mm's -confirmQuitIfNeeded hook (native-quit-confirmation
-// D2): the same as MaybeConfirmQuit for Cmd+Q, which reaches Chromium as the
-// IDC_EXIT command rather than through -terminate:. True when the dialog
-// shows and the quit must stop.
+// app_controller_mac.mm's -confirmQuitIfNeeded hook: the same as
+// MaybeConfirmQuit for Cmd+Q, which reaches Chromium as the IDC_EXIT command
+// rather than through -terminate:. True when the dialog shows and the quit must
+// stop.
 bool MaybeConfirmKeyboardQuit();
 
-// add-onboarding D2: whether ClairUI runs and can show onboarding
-// (+showOnboarding).
+// Whether ClairUI runs and can show onboarding (+showOnboarding).
 bool CanShowOnboarding();
 
 // Asks ClairUI to show onboarding's window, or bring it forward. Only valid
@@ -47,20 +45,19 @@ bool ShouldStayInBackground();
 // IsNativeLayerRunning().
 id<ClairWindow> CreateClairWindow(id<ClairBrowser> browser);
 
-// chrome_browser_application_mac.mm's -terminate: hook
-// (native-quit-confirmation D2). When the user clicked Clair > Quit Clair
-// (`sender` is that menu item) while warn-before-quitting is on, a native
-// window is open and no download is in progress, shows ClairUI's quit dialog
-// and returns true: the quit waits for the user's answer. Returns false
-// otherwise, and the quit goes on. Other quits, such as the Dock's, logging
-// out or -[ClairHost quitWithoutWarning], never ask.
+// chrome_browser_application_mac.mm's -terminate: hook. When the user clicked
+// Clair > Quit Clair (`sender` is that menu item) while warn-before-quitting is
+// on, a native window is open and no download is in progress, shows ClairUI's
+// quit dialog and returns true: the quit waits for the user's answer. Returns
+// false otherwise, and the quit goes on. Other quits, such as the Dock's,
+// logging out or -[ClairHost quitWithoutWarning], never ask.
 bool MaybeConfirmQuit(id sender);
 
-// Clair's wording that Chromium shows or stores, in the language ClairUI shows
-// (close-localization-gaps design D1): ClairUI's answer from its string
-// catalog, or the same wording in English when ClairUI isn't loaded, is too
-// old to answer, or doesn't know `text`. `name` is the name the text holds,
-// for the values of ClairEngineText that take one. Never nil.
+// Clair's wording that Chromium shows or stores, in the language ClairUI shows:
+// ClairUI's answer from its string catalog, or the same wording in English when
+// ClairUI isn't loaded, is too old to answer, or doesn't know `text`. `name` is
+// the name the text holds, for the values of ClairEngineText that take one.
+// Never nil.
 NSString* EngineText(ClairEngineText text, NSString* name = nil);
 #endif
 

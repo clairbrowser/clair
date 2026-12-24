@@ -1,6 +1,6 @@
 #!/bin/bash
 # Replaces Chromium's app icon and product logos with Clair's, in a patched
-# Chromium source tree (change 1 design D2, redesign-app-icon-as-cabbit design D3 and D5).
+# Chromium source tree.
 #
 #   replace-icon-resources.sh [--no-compile] build/src [resources/icon]
 #

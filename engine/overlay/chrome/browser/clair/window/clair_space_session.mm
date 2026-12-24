@@ -42,14 +42,14 @@ void AddSpaceExtraData(tabs::TabInterface* tab,
 
 void ReadSpaceExtraData(content::WebContents* contents,
                         const std::map<std::string, std::string>& extra_data) {
-  // add-profiles D6: the window's group, a UUID.
+  // The window's group, a UUID.
   if (auto group = extra_data.find(kWindowSessionKey);
       contents && group != extra_data.end() &&
       base::Uuid::ParseLowercase(group->second).is_valid()) {
     ClairSpaceTabs::SetRestoredWindowTag(contents, group->second);
   }
-  // add-pinned-tabs-and-favorites D3: the tab binds to its pin once it joins
-  // a strip, if the pin has no tab; and it keeps its name.
+  // The tab binds to its pin once it joins a strip, if the pin has no tab; and
+  // it keeps its name.
   if (contents) {
     std::string pin;
     if (auto found = extra_data.find(kPinSessionKey);
@@ -65,7 +65,7 @@ void ReadSpaceExtraData(content::WebContents* contents,
     if (!pin.empty() || !name.empty()) {
       ClairSpaceTabs::SetRestoredPinTag(contents, pin, name);
     }
-    // add-split-view, "Naming a split".
+    // (split-view spec, "Naming a split")
     if (auto found = extra_data.find(kSplitNameSessionKey);
         found != extra_data.end() && base::IsStringUTF8(found->second)) {
       std::string split_name;
@@ -75,7 +75,7 @@ void ReadSpaceExtraData(content::WebContents* contents,
       }
     }
   }
-  // auto-close-unpinned-tabs D3: when it was last in use, if it's a time.
+  // When it was last in use, if it's a time.
   if (auto found = extra_data.find(kLastUsedSessionKey);
       contents && found != extra_data.end()) {
     int64_t microseconds = 0;
@@ -86,7 +86,7 @@ void ReadSpaceExtraData(content::WebContents* contents,
     }
   }
   auto space = extra_data.find(kSpaceSessionKey);
-  // Only a Space's UUID: anything else is left to the window's Space (D2).
+  // Only a Space's UUID: anything else is left to the window's Space.
   if (!contents || space == extra_data.end() ||
       !base::Uuid::ParseLowercase(space->second).is_valid()) {
     return;
@@ -114,8 +114,8 @@ bool IsOnNewTabPage(const sessions::SessionTab& tab) {
   return IsNewTabPageURL(tab.navigations[index].virtual_url());
 }
 
-// keep-today-tabs-on-last-window-close D4: whether the tab is a pin's or
-// favorite's that the last window's close unloaded.
+// Whether the tab is a pin's or favorite's that the last window's close
+// unloaded.
 bool IsUnloaded(const sessions::SessionTab& tab) {
   auto unload = tab.extra_data.find(kUnloadSessionKey);
   return unload != tab.extra_data.end() && unload->second == "1";
@@ -170,8 +170,7 @@ void DropTabsNotRestored(
     // recently active kept one, a favorite's only when it holds no other:
     // with the restore setting on, the window shows that tab when it's of
     // its Space, a favorite's coming after the Space's tabs; or else
-    // another tab of the Space (ClairBrowserWindow::ShowRestoredSpace,
-    // refine-tab-close-and-launch D5, D6).
+    // another tab of the Space (ClairBrowserWindow::ShowRestoredSpace).
     if (selected_dropped) {
       auto later = [&kept](size_t i, int than) {
         const bool favorite = IsFavoritesTab(*kept[i]);
@@ -189,8 +188,8 @@ void DropTabsNotRestored(
     }
     window->tabs = std::move(kept);
     window->selected_tab_index = window->tabs.empty() ? -1 : new_selected;
-    // Chromium restores a split only with both its tabs (D4): a tab left
-    // alone of one comes back as a Today tab, without the split's name.
+    // Chromium restores a split only with both its tabs: a tab left alone of
+    // one comes back as a Today tab, without the split's name.
     std::map<split_tabs::SplitTabId, int> panes;
     for (const std::unique_ptr<sessions::SessionTab>& tab : window->tabs) {
       if (tab->split_id) {

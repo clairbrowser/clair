@@ -16,12 +16,12 @@ class ClairBrowserWindow;
 class PrefRegistrySimple;
 class Profile;
 
-// Keeps a profile's Bookmarks Bar empty (add-bookmarks-menu design D6): Clair
-// has one bookmark list, Other Bookmarks, so whatever is in the bar when the
-// bookmarks load, and whatever lands there later from an import, Manage
-// Bookmarks or an extension, moves to the top of Other Bookmarks, in its
-// order. Folders move whole. The account-storage bar, which only sync fills,
-// is drained into the account's Other Bookmarks the same way.
+// Keeps a profile's Bookmarks Bar empty: Clair has one bookmark list, Other
+// Bookmarks, so whatever is in the bar when the bookmarks load, and whatever
+// lands there later from an import, Manage Bookmarks or an extension, moves to
+// the top of Other Bookmarks, in its order. Folders move whole. The
+// account-storage bar, which only sync fills, is drained into the account's
+// Other Bookmarks the same way.
 //
 // The first drain that moves anything, in any profile, asks the profile's most
 // recently active normal window to show the Bookmarks Bar notice, or the first

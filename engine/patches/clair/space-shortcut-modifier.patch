@@ -1,11 +1,13 @@
 # Settings' "Shortcut for Spaces" lets the Spaces take Cmd with a number and
-# the tabs Ctrl with a number, in place of the other way round
-# (add-space-shortcut-setting design D2). Chromium's own shortcut table maps
-# Cmd+1 to Cmd+9 to the tabs and is built once, so it lists the numbers with
-# Ctrl too, and CommandForKeyEvent() skips the ones with the modifier the
-# Spaces have, which then reach ClairUI's Spaces menu. The preference is read
-# from UserDefaults on each key, so a change applies without a relaunch;
-# anything but "command" means Ctrl, as ClairUI reads it.
+# the tabs Ctrl with a number, in place of the other way round. Chromium's own
+# shortcut table maps Cmd+1 to Cmd+9 to the tabs and is built once, so it lists
+# the numbers with Ctrl too, and CommandForKeyEvent() skips the ones with the
+# modifier the Spaces have, which then reach ClairUI's Spaces menu. The
+# preference is read from UserDefaults on each key, so a change applies without
+# a relaunch; anything but "command" means Ctrl, as ClairUI reads it. The
+# function that reads it is in this patch, not the overlay: the table is
+# compiled into //chrome/browser, which the overlay's target depends on. It
+# filters at lookup because the table is a NoDestructor static, never rebuilt.
 
 --- a/chrome/browser/global_keyboard_shortcuts_mac.mm
 +++ b/chrome/browser/global_keyboard_shortcuts_mac.mm

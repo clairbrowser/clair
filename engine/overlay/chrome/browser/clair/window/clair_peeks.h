@@ -33,13 +33,13 @@ namespace input {
 struct NativeWebKeyboardEvent;
 }  // namespace input
 
-// One native window's Peeks (add-peek design D1). A Peek is an ordinary tab
-// directly after its parent in the tab strip; this keeps the table that links
-// the two, opens and closes Peeks, keeps each Peek next to its parent, and
-// handles the tab commands and Esc that treat them as one.
+// One native window's Peeks. A Peek is an ordinary tab directly after its
+// parent in the tab strip; this keeps the table that links the two, opens and
+// closes Peeks, keeps each Peek next to its parent, and handles the tab
+// commands and Esc that treat them as one.
 class ClairPeeks : public TabStripModelObserver {
  public:
-  // How long an Esc the page kept arms the next one to close the Peek (D6).
+  // How long an Esc the page kept arms the next one to close the Peek.
   static constexpr base::TimeDelta kConfirmDuration = base::Seconds(1);
 
   explicit ClairPeeks(ClairBrowserWindow* window);
@@ -51,7 +51,7 @@ class ClairPeeks : public TabStripModelObserver {
   tabs::TabInterface* PeekOf(const tabs::TabInterface* parent) const;
   // The Peek shown with `parent`: its Peek unless that is closing, or null.
   // ClairUI gets this as the parent's peekID, so a closing Peek's parent
-  // shows alone at once (D4).
+  // shows alone at once.
   tabs::TabInterface* ShownPeekOf(const tabs::TabInterface* parent) const;
   // The tab `peek` is a Peek of, or null for a normal tab.
   tabs::TabInterface* ParentOf(const tabs::TabInterface* peek) const;
@@ -64,14 +64,14 @@ class ClairPeeks : public TabStripModelObserver {
   content::WebContents* ParentOf(content::WebContents* peek) const;
 
   // The pages shown in the card while `active` is the active tab: the tab,
-  // and its Peek or its parent (D4).
+  // and its Peek or its parent.
   std::set<content::WebContents*> PagesShownWith(
       content::WebContents* active) const;
 
-  // D2: opens a Shift+clicked link from `source`, which is in this window.
-  // A link from a Peek opens a new tab at the top; a link from a tab that
-  // already has a Peek navigates it; otherwise it opens in a new Peek. Returns
-  // the contents it opened or navigated.
+  // Opens a Shift+clicked link from `source`, which is in this window. A link
+  // from a Peek opens a new tab at the top; a link from a tab that already has
+  // a Peek navigates it; otherwise it opens in a new Peek. Returns the contents
+  // it opened or navigated.
   content::WebContents* OpenURL(
       content::WebContents* source,
       const content::OpenURLParams& params,
@@ -89,12 +89,12 @@ class ClairPeeks : public TabStripModelObserver {
   // Closes the Peek after the current task, as from a key event the Peek's
   // own WebContents is still handling.
   void CloseSoon(tabs::TabInterface* peek);
-  // Turns the Peek of `tab` into a normal, active tab (D8).
+  // Turns the Peek of `tab` into a normal, active tab.
   void Expand(tabs::TabInterface* tab);
 
-  // share-tabs-across-windows D1: `parent` and its Peek are about to move to
-  // another window. Forgets the pair here without closing or unlinking the
-  // Peek, and returns it, or null when `parent` has none.
+  // `parent` and its Peek are about to move to another window. Forgets the pair
+  // here without closing or unlinking the Peek, and returns it, or null when
+  // `parent` has none.
   tabs::TabInterface* Release(tabs::TabInterface* parent);
   // The pair moved here from another window: `peek` sits right after
   // `parent`. Links them again without activating either.
@@ -103,21 +103,19 @@ class ClairPeeks : public TabStripModelObserver {
   // Moves `tab` to `to_index` in the tab strip, taking its Peek along, so that
   // `tab` ends at `to_index` and its Peek right after it.
   void MoveTab(tabs::TabInterface* tab, int to_index);
-  // Closes `tab`; its Peek closes with it once it's gone (D8).
+  // Closes `tab`; its Peek closes with it once it's gone.
   void CloseTab(tabs::TabInterface* tab);
   // The tab Close Tabs Below counts from: `tab`'s Peek, if it has one.
   tabs::TabInterface* LastOfFamily(tabs::TabInterface* tab) const;
 
-  // add-split-view: a split was made, changed or ended; each Peek goes back
-  // to its place.
+  // A split was made, changed or ended; each Peek goes back to its place.
   void SplitsChanged();
 
-  // D7: runs a tab command for the active Peek. Returns whether it ran;
-  // otherwise the window runs it over its rows (add-spaces D5), or Chromium
-  // as usual.
+  // Runs a tab command for the active Peek. Returns whether it ran;
+  // otherwise the window runs it over its rows, or Chromium as usual.
   bool ExecuteCommand(int command);
 
-  // D6: Esc while the active tab is a Peek.
+  // Esc while the active tab is a Peek.
   content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
       const input::NativeWebKeyboardEvent& event);
   bool HandleKeyboardEvent(const input::NativeWebKeyboardEvent& event);
@@ -168,11 +166,11 @@ class ClairPeeks : public TabStripModelObserver {
   // Closes the Peek's tab, once.
   void RequestClose(tabs::TabInterface* peek, uint32_t close_types);
   // After the active tab changed: a parent made active some other way than
-  // its Peek closing shows its Peek again (D4).
+  // its Peek closing shows its Peek again.
   void ActiveTabChanged(tabs::TabInterface* active);
   void ShowPeekOf(tabs::TabHandle parent);
-  // D9: records in the session that the Peek of `pair` is no longer one,
-  // as it stays a tab.
+  // Records in the session that the Peek of `pair` is no longer one, as it
+  // stays a tab.
   void Untag(tabs::TabHandle peek);
   // The tab list ClairUI shows changed.
   void Changed();
@@ -182,8 +180,8 @@ class ClairPeeks : public TabStripModelObserver {
   // Moves the tab at `from` to `to` without unlinking anything.
   void MoveQuietly(int from, int to);
   // Where `parent`'s Peek belongs in the strip: right after it, or, for a
-  // split's pane, after the split, the leading pane's Peek first
-  // (add-split-view D3), since a tab inside a split would end it.
+  // split's pane, after the split, the leading pane's Peek first, since a tab
+  // inside a split would end it.
   int PeekIndexFor(const tabs::TabInterface* parent) const;
   // Where a new Peek of `parent` is inserted: after the tabs and Peeks of its
   // row.
@@ -205,12 +203,12 @@ class ClairPeeks : public TabStripModelObserver {
   std::vector<tabs::TabHandle> orphans_;
   // Parents to activate because their Peek closed while active.
   std::vector<tabs::TabHandle> parents_to_activate_;
-  // Parents whose Peek left on its own, to hide unless shown (D8).
+  // Parents whose Peek left on its own, to hide unless shown.
   std::vector<tabs::TabHandle> parents_to_hide_;
   bool repair_posted_ = false;
   // While this moves tabs itself, moves don't unlink anything.
   bool moving_ = false;
-  // Confirm (D6): the Peek it's armed for, and until when.
+  // Confirm: the Peek it's armed for, and until when.
   std::optional<tabs::TabHandle> confirm_peek_;
   base::TimeTicks confirm_until_;
   base::WeakPtrFactory<ClairPeeks> weak_factory_{this};

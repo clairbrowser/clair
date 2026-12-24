@@ -1,7 +1,7 @@
-# Show Clair's version on the About page and chrome://version (change 1 design
-# D3, task 3.2): the Clair version and build number, read from the main bundle's
-# Info.plist at run time by engine/overlay/chrome/browser/clair/clair_version.mm, and
-# the Chromium and ungoogled-chromium versions, labelled as the engine.
+# Show Clair's version on the About page and chrome://version: the Clair version
+# and build number, read from the main bundle's Info.plist at run time by
+# engine/overlay/chrome/browser/clair/clair_version.mm, and the Chromium and
+# ungoogled-chromium versions, labelled as the engine.
 #
 # Adapted from Helium's add-helium-versioning.patch (GPL-3.0). Helium compiles
 # its version in; Clair doesn't, so that packaging can set it without changing

@@ -1,5 +1,4 @@
-# Switches off the page an extension sets with chrome.runtime.setUninstallURL
-# (arc-extension-experience, design D10).
+# Switches off the page an extension sets with chrome.runtime.setUninstallURL.
 --- a/extensions/browser/api/runtime/runtime_api.cc
 +++ b/extensions/browser/api/runtime/runtime_api.cc
 @@ -694,6 +694,11 @@

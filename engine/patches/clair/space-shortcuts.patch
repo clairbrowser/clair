@@ -1,6 +1,5 @@
 # Opt+Cmd+Right and Left switch Spaces in Clair, as in Arc, and Next and
-# Previous Tab move to Opt+Cmd+Down and Up (add-spaces design D8, as decided in
-# ship-plain-ungoogled-build's clair-menus.md). Chromium's own shortcut table
+# Previous Tab move to Opt+Cmd+Down and Up. Chromium's own shortcut table
 # maps the first two to Next and Previous Tab and is checked before the main
 # menu's key equivalents, so ClairUI's Spaces menu items never got them. The
 # window runs Next and Previous Tab over the sidebar's rows of the shown Space.

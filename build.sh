@@ -52,7 +52,7 @@ _prepared_stamp="$_src_dir/.clair_prepared"
 # What prepare leaves in place of .clair_prepared in the patch-only mode (-c):
 # a patched tree with no toolchains and Chromium's own app icon.
 _patch_only_stamp="$_src_dir/.clair_patch_only"
-# In-place updates (D11): build/base is an APFS clone of build/src from before
+# In-place updates: build/base is an APFS clone of build/src from before
 # Clair's patches, base_key names the inputs it was made from, and layer_files
 # lists the files Clair's patches and substitutions touched in build/src.
 _base_dir="$_root_dir/build/base"

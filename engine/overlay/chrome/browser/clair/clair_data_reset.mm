@@ -65,10 +65,10 @@ using base::apple::CFToNSPtrCast;
 using base::apple::NSToCFPtrCast;
 
 // Whether the quit under way deletes Clair's data at its end. Only ever in
-// memory, so a crash or a forced quit drops it (D2).
+// memory, so a crash or a forced quit drops it.
 bool g_reset_requested = false;
 
-// --- The quit (D2) ---
+// --- The quit ---
 
 // Cancels the downloads of `profile`, which may be off the record.
 void CancelDownloadsOf(Profile* profile) {
@@ -81,7 +81,7 @@ void CancelDownloadsOf(Profile* profile) {
 }
 
 // DownloadCoreService::CancelAllDownloads leaves out the downloads of
-// off-the-record profiles (F6).
+// off-the-record profiles.
 void CancelEveryDownload() {
   for (Profile* profile :
        g_browser_process->profile_manager()->GetLoadedProfiles()) {
@@ -103,7 +103,9 @@ void QuitForReset() {
 
   g_reset_requested = true;
   // What -[AppController tryToTerminateApplication] ends with, after its
-  // questions, and as a silent exit, which skips the pages' own (D2).
+  // questions, and as a silent exit, which skips the pages' own. Not
+  // chrome::ExitIgnoreUnloadHandlers(), which goes through those questions: a
+  // download moving to its final name can't be cancelled and still counts.
   chrome::MarkAsCleanShutdown();
   browser_shutdown::OnShutdownStarting(
       browser_shutdown::ShutdownType::kSilentExit);
@@ -114,7 +116,7 @@ void QuitForReset() {
   }
 }
 
-// --- The folders (D3, D6) ---
+// --- The folders ---
 
 // The folder being reset, worked out before anything moves.
 struct DataFolder {
@@ -125,7 +127,7 @@ struct DataFolder {
   // Whether `path` has to stay a folder: it, or the default path that leads to
   // it, is a symbolic link.
   bool is_linked = false;
-  // Every name a web app made from the folder may know it by (D5).
+  // Every name a web app made from the folder may know it by.
   std::vector<base::FilePath> names;
 };
 
@@ -190,9 +192,11 @@ base::FilePath PendingMarker(const base::FilePath& path) {
 }
 
 // Moves `dir` out of the way, to a name a launch sweeps, in one quick step
-// whatever its size. With `keep_dir`, or when it can't be renamed, moves what's
-// in it into such a folder inside it. Returns the folder to delete, or an empty
-// path when something is still in place.
+// whatever its size. Not DowngradeManager::ProcessDowngrade, which leaves
+// `First Run` behind and CHECKs that a downgrade was found. With `keep_dir`, or
+// when it can't be renamed, moves what's in it into such a folder inside it.
+// Returns the folder to delete, or an empty path when something is still in
+// place.
 base::FilePath MoveAside(const base::FilePath& dir, bool keep_dir) {
   if (!keep_dir) {
     const base::FilePath target =
@@ -204,7 +208,7 @@ base::FilePath MoveAside(const base::FilePath& dir, bool keep_dir) {
   const base::FilePath target =
       downgrade::GetTempDirNameForDelete(dir, dir.BaseName());
   // Leaving out the target itself: MoveContents would move it into itself,
-  // over and over (F5).
+  // over and over.
   if (!target.empty() &&
       downgrade::MoveContents(
           dir, target, base::BindRepeating([](const base::FilePath& name) {
@@ -256,7 +260,7 @@ void DeleteLeftoverCaches(const base::FilePath& cache) {
   DeleteMovedFolders(cache, cache.BaseName());
 }
 
-// --- Preferences (D4) ---
+// --- Preferences ---
 
 void DeletePreferences() {
   NSString* domain = NSBundle.mainBundle.bundleIdentifier;
@@ -270,7 +274,7 @@ void DeletePreferences() {
   }
 }
 
-// --- Web apps (D5) ---
+// --- Web apps ---
 
 // Whether the app at `bundle` was made from the data folder `names` name. Its
 // Info.plist has a folder inside the data folder, or the data folder itself.
@@ -306,6 +310,8 @@ bool HasNoWebApps(const base::FilePath& folder) {
   return items.GetError() == base::File::FILE_OK;
 }
 
+// Not DeleteAllShortcutsForProfile: Clair's web apps name no profile, so it
+// finds nearly none, and it matches the data folder by the start of its path.
 void DeleteWebApps(const std::vector<base::FilePath>& data_folder_names) {
   const base::FilePath folder = web_app::GetChromeAppsFolder();
   if (folder.empty()) {
@@ -328,10 +334,14 @@ void DeleteWebApps(const std::vector<base::FilePath>& data_folder_names) {
   }
 }
 
-// --- The keychain item (D4) ---
+// --- The keychain item ---
+// "Clair Safe Storage" is the only one: Clair has no keychain-access-groups
+// entitlement, so nothing else of Chromium's keeps an item.
 
 // Deletes the items `query` matches by their references, which works where
-// SecItemDelete refuses: an item Clair made while it was at another path.
+// SecItemDelete refuses, with errSecInvalidOwnerEdit: an item Clair made while
+// it was at another path. SecKeychainItemDelete is deprecated, and KeychainV2
+// doesn't wrap it.
 OSStatus DeleteKeychainItemsByReference(NSDictionary* query) {
   NSMutableDictionary* search = [query mutableCopy];
   // Only references. Asking for the password is what macOS may ask the user
@@ -394,7 +404,9 @@ void DeleteKeychainItem() {
   }
 }
 
-// What a reset of `data` deletes besides its folders, in D1's order.
+// What a reset of `data` deletes besides its folders, in order. Sparkle's
+// cache in ~/Library/Caches stays, since the installer works from it as Clair
+// quits, and ~/Library/HTTPStorages with it: only update checks use it.
 void DeleteTheRest(const DataFolder& data) {
   if (data.is_default) {
     DeletePreferences();
@@ -436,7 +448,9 @@ void DeleteDataIfRequested() {
   chrome::GetUserCacheDirectory(data.path, &cache);
 
   // What matters most goes first: the shutdown watchdog may end Clair at any
-  // step (D1).
+  // step. Now, not at the next launch, which may never come; and not through
+  // DeleteProfileHelper, which makes a new profile when the last one goes and
+  // leaves Local State, the preferences and the keychain item.
   const base::FilePath moved_data = MoveAside(data.path, data.is_linked);
   if (moved_data.empty()) {
     // Data that stays has to stay readable.

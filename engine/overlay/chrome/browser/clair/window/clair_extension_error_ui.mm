@@ -97,9 +97,8 @@ AlertText MakeAlertText(extensions::ExtensionErrorUI::Delegate* delegate) {
     return text;
   }
 
-  // Malware: Clair's own wording, in ClairUI's language
-  // (close-localization-gaps D3). One extension is named in the title;
-  // several are listed under it.
+  // Malware: Clair's own wording, in ClairUI's language. One extension is named
+  // in the title; several are listed under it.
   if (forbidden.size() == 1) {
     text.title = base::SysNSStringToUTF16(EngineText(
         ClairEngineTextExtensionIsMalware,

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copies Clair's overlay, new Chromium source files kept at their paths in the
-# Chromium tree, into a patched Chromium source tree (change 1 design D1).
+# Chromium tree, into a patched Chromium source tree.
 #
 #   apply-overlay.sh build/src [overlay-dir]
 #

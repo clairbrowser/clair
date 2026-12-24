@@ -1,7 +1,7 @@
 # The Dock menu offers New Incognito Window with no windows open, as it does
-# New Window (arc-navigation-feedback design D5). Chromium adds the item only
-# while a profile is loaded, and unloads the profile when the last window
-# closes. commandFromDock: loads the last profile before running the command.
+# New Window. Chromium adds the item only while a profile is loaded, and unloads
+# the profile when the last window closes. commandFromDock: loads the last
+# profile before running the command.
 
 --- a/chrome/browser/app_controller_mac.mm
 +++ b/chrome/browser/app_controller_mac.mm

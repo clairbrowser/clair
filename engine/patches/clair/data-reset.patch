@@ -1,6 +1,5 @@
-# Clair's data reset hook (add-data-reset design D1, D2): Settings > Advanced
-# > Delete All Data & Reset quits Clair and deletes its data once nothing uses
-# it any more. The logic lives in
+# Clair's data reset hook: Settings > Advanced > Delete All Data & Reset quits
+# Clair and deletes its data once nothing uses it any more. The logic lives in
 # engine/overlay/chrome/browser/clair/clair_data_reset.mm; this patch only adds
 # the calls and compiles it. Without a confirmed reset, both calls do nothing.
 #
@@ -23,10 +22,10 @@
 @@ -4735,11 +4737,18 @@
      public_deps = [ ":core" ]
  
-     # The import (add-browser-import design D8, D13) writes through
+     # The import writes through
 -    # Chromium's importer and reads sessions and databases.
 +    # Chromium's importer and reads sessions and databases. The data reset
-+    # (add-data-reset design D3 to D5) uses the downgrade's helpers, the web
++    # uses the downgrade's helpers, the web
 +    # apps' shortcuts and the keychain.
      deps = [
 +      "//chrome/browser/downgrade",
@@ -55,7 +54,7 @@
    browser_shutdown::ShutdownPostThreadsStop(restart_mode);
  
 +  // Clair: a reset the user confirmed deletes the data, now that nothing
-+  // writes to it any more (add-data-reset design D1).
++  // writes to it any more.
 +  clair::DeleteDataIfRequested();
 +
  #if !BUILDFLAG(IS_CHROMEOS)
@@ -75,8 +74,8 @@
      return;
    }
  
-+  // Clair: the quit was called off, so a later one mustn't delete the data
-+  // (add-data-reset design D2).
++  // Clair: the quit was called off,
++  // so a later one mustn't delete the data.
 +  clair::DropDataReset();
 +
    // Reset the restart-related preferences. They get set unconditionally through

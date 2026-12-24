@@ -1,6 +1,6 @@
 #!/bin/bash
 # Writes ungoogled-chromium's domain substitution list without the files Clair
-# leaves out (arc-extension-experience design D1).
+# leaves out.
 #
 #   filter-domain-substitution.sh <substitution-list> <exclude-list> <output>
 #

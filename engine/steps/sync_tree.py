@@ -2,7 +2,7 @@
 # Copyright 2026 The Clair Authors
 # You can use, redistribute, and/or modify this source code under
 # the terms of the GPL-3.0 license that can be found in the LICENSE file.
-"""In-place updates of a prepared Chromium tree (change 1 design D11).
+"""In-place updates of a prepared Chromium tree.
 
 build.sh keeps a pristine APFS clone of the tree as it is before Clair's
 patches (the base), applies Clair's layer to a fresh clone of the base, and

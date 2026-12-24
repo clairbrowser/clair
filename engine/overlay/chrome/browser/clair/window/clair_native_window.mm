@@ -33,10 +33,9 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/window_open_disposition.h"
 
-// Commands for D9's unavailable features, the bookmarks UI Clair leaves out
-// (D10, add-bookmarks-menu D1) and D17's passwords and autofill. Their menu
-// items stay hidden and disabled in a native window. Bookmark This Tab… stays:
-// it is Bookmark This Page… (add-bookmarks-menu D4).
+// Commands for the unavailable features, the bookmarks UI Clair leaves out
+// and passwords and autofill. Their menu items stay hidden and disabled in a
+// native window. Bookmark This Tab… stays: it is Bookmark This Page….
 bool ClairIsRemovedCommand(int command) {
   switch (command) {
     case IDC_BOOKMARK_ALL_TABS:
@@ -59,7 +58,7 @@ bool ClairIsRemovedCommand(int command) {
     case IDC_SHOW_AI_MODE_OMNIBOX_BUTTON:
     case IDC_SHOW_SEARCH_TOOLS:
     case IDC_ROUTE_MEDIA:
-    // Passwords and autofill are off (D17).
+    // Passwords and autofill are off.
     case IDC_SHOW_PASSWORD_MANAGER:
     case IDC_PASSWORDS_AND_AUTOFILL_MENU:
     case IDC_SHOW_PAYMENT_METHODS:
@@ -111,12 +110,11 @@ NSMenuItem* FindMenuItem(NSMenu* menu, NSInteger tag) {
   return nil;
 }
 
-// add-space-shortcut-setting D7: the Space's item of `menu`, or of a menu
-// under it, whose key equivalent `event` fires, if the Spaces menu says it's
-// enabled for the main window; else nil. An item's own enabled state is only
-// as fresh as the last time AppKit validated its menu, which may have been
-// for a window without Spaces, so it's left out of the match and the item's
-// target is asked instead.
+// The Space's item of `menu`, or of a menu under it, whose key equivalent
+// `event` fires, if the Spaces menu says it's enabled for the main window; else
+// nil. An item's own enabled state is only as fresh as the last time AppKit
+// validated its menu, which may have been for a window without Spaces, so it's
+// left out of the match and the item's target is asked instead.
 NSMenuItem* SpaceItemFiredBy(NSMenu* menu, NSEvent* event) {
   for (NSMenuItem* item in menu.itemArray) {
     if (item.tag == kClairSpaceItemTag && MatchesKeyEquivalent(item, event)) {
@@ -137,11 +135,9 @@ NSMenuItem* SpaceItemFiredBy(NSMenu* menu, NSEvent* event) {
 
 // Runs `command` for the native window's browser, as BrowserNativeWidgetMac's
 // ExecuteCommand does. In a native window, New Tab opens the command bar
-// instead (D10), Bookmark This Page… opens Clair's bookmark dialog
-// (add-bookmarks-menu D4), Manage Bookmarks opens on Other Bookmarks
-// (add-bookmarks-menu D1), and the tab commands run over the sidebar's rows of
-// the shown Space, skipping Peeks (add-peek D7, add-spaces D5). Returns
-// whether the command ran.
+// instead, Bookmark This Page… opens Clair's bookmark dialog, Manage Bookmarks
+// opens on Other Bookmarks, and the tab commands run over the sidebar's rows of
+// the shown Space, skipping Peeks. Returns whether the command ran.
 bool ExecuteCommand(ClairBrowserWindow* window,
                     int command,
                     WindowOpenDisposition disposition,
@@ -152,7 +148,7 @@ bool ExecuteCommand(ClairBrowserWindow* window,
   Browser* browser = window->browser();
   if (is_before_first_responder) {
     // Only reserved commands bypass the page, as in Chromium, and a tab's
-    // number that has a row to select (add-space-shortcut-setting D7).
+    // number that has a row to select.
     input::NativeWebKeyboardEvent dummy_event(
         blink::WebInputEvent::Type::kKeyDown, 0, base::TimeTicks());
     if (!chrome::BrowserCommandController::From(browser)
@@ -177,12 +173,12 @@ bool ExecuteCommand(ClairBrowserWindow* window,
   if (ClairIsRemovedCommand(command)) {
     return true;
   }
-  // add-peek D7: the active Peek's tab commands.
+  // The active Peek's tab commands.
   if (window->peeks() && window->peeks()->ExecuteCommand(command)) {
     return true;
   }
-  // add-spaces D5: the tab commands run over the rows of the shown Space,
-  // where a tab and its Peek are one.
+  // The tab commands run over the rows of the shown Space, where a tab and its
+  // Peek are one.
   if (window->ExecuteTabCommand(command)) {
     return true;
   }
@@ -230,8 +226,8 @@ bool ExecuteCommand(ClairBrowserWindow* window,
       menu_item.title = l10n_util::GetNSString(
           browser_window->IsFullscreen() ? IDS_EXIT_FULLSCREEN_MAC
                                          : IDS_ENTER_FULLSCREEN_MAC);
-      // add-profiles D4: a cover leaves its group's full screen, which
-      // Chromium's own state for its browser doesn't know about.
+      // A cover leaves its group's full screen, which Chromium's own state for
+      // its browser doesn't know about.
       if (browser_window->FullscreenNSWindow() != window) {
         enable = YES;
       }
@@ -240,17 +236,15 @@ bool ExecuteCommand(ClairBrowserWindow* window,
       menu_item.hidden = YES;
       break;
     case IDC_BOOKMARK_THIS_TAB:
-      // add-bookmarks-menu D2: the item says what Shift+Cmd+B will do, in
-      // ClairUI's language (close-localization-gaps D1).
+      // The item says what Shift+Cmd+B will do, in ClairUI's language.
       menu_item.title = clair::EngineText(
           clair::IsActivePageBookmarked(browser)
               ? ClairEngineTextEditBookmark
               : ClairEngineTextBookmarkThisPage);
       break;
     case IDC_RESTORE_TAB:
-      // add-pinned-tabs-and-favorites D3: a removed pin can come back though
-      // Chromium has no tab to reopen; add-profiles D3: so can what another
-      // profile of the window's group closed.
+      // A removed pin can come back though Chromium has no tab to reopen; so
+      // can what another profile of the window's group closed.
       enable |= clair::CanRestoreLastClosed(browser_window);
       break;
     case IDC_BACK:
@@ -322,9 +316,12 @@ bool ExecuteCommand(ClairBrowserWindow* window,
     return ui::PerformKeyEquivalentResult::kHandled;
   }
 
-  // add-space-shortcut-setting D7: a Space's number shows the Space before
-  // the page can take the key. A number without a Space, and any number in a
-  // window without Spaces, fires no enabled item and goes on to the page.
+  // A Space's number shows the Space before the page can take the key. A number
+  // without a Space, and any number in a window without Spaces, fires no
+  // enabled item and goes on to the page. Caught here, after the keyboard-lock
+  // check: an event monitor in ClairUI would run under the lock, and
+  // Chromium's IsReservedCommandOrKey reserves its commands, which showing a
+  // Space isn't.
   if (NSMenuItem* space = SpaceItemFiredBy(NSApp.mainMenu, event)) {
     [NSApp sendAction:space.action to:space.target from:space];
     return ui::PerformKeyEquivalentResult::kHandled;
@@ -460,25 +457,24 @@ WEAK_IMPORT_ATTRIBUTE
 
 @interface ClairNativeWindow ()
 // Whether the buttons are hidden while their place keeps changing, on a macOS
-// where they can't follow it (design D1's fallback).
+// where they can't follow it (the fallback).
 @property(nonatomic, readonly) BOOL windowControlsHiddenForMotion;
-// Whether the theme frame can re-tile its title bar on request (design D2).
+// Whether the theme frame can re-tile its title bar on request.
 @property(nonatomic, readonly) BOOL canRetileTitlebar;
 @end
 
-// Puts the window's buttons where its ClairWindowControls ask (design D1).
-// AppKit lays the buttons out from the leading inset and a fixed distance above
-// the title bar's bottom edge, so the title bar's height sets their top. In
-// window full screen, AppKit's title bar sits in the reveal strip, so it keeps
-// its own values.
+// Puts the window's buttons where its ClairWindowControls ask. AppKit lays the
+// buttons out from the leading inset and a fixed distance above the title bar's
+// bottom edge, so the title bar's height sets their top. In window full screen,
+// AppKit's title bar sits in the reveal strip, so it keeps its own values.
 @interface ClairWindowFrame : NSThemeFrame
 @end
 
 @implementation ClairWindowFrame
 
 // From the requested top to the title bar's bottom edge, which AppKit anchors
-// the buttons to: measured on macOS 27 (task 1.3) as where the buttons'
-// accessibility frames land for ClairUI's requested place.
+// the buttons to: measured on macOS 27 as where the buttons' accessibility
+// frames land for ClairUI's requested place.
 static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
 
 - (ClairNativeWindow*)clairWindow {
@@ -531,7 +527,7 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
   BOOL _windowControlsHidden;
   BOOL _covering;
   BOOL _windowControlsHiddenForMotion;
-  // Bumped on every place change in D1's fallback; a pending show for an
+  // Bumped on every place change in the fallback; a pending show for an
   // older one does nothing.
   NSUInteger _windowControlsMoveCount;
 }
@@ -573,7 +569,7 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
   return _browserWindow;
 }
 
-// ClairWindowControls (design D2).
+// ClairWindowControls.
 
 - (CGPoint)windowControlsOrigin {
   return _windowControlsOrigin;
@@ -591,8 +587,8 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
   [self layOutTitlebarNow];
 }
 
-// add-profiles D4: a cover lies over the whole full-screen window, where
-// AppKit would keep a window below the menu bar.
+// A cover lies over the whole full-screen window, where AppKit would keep a
+// window below the menu bar.
 - (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen*)screen {
   return _covering ? frameRect : [super constrainFrameRect:frameRect toScreen:screen];
 }
@@ -614,7 +610,7 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
 }
 
 // Whether the theme frame can re-tile its title bar on request, which moving
-// the buttons with the sidebar needs (design D2).
+// the buttons with the sidebar needs.
 - (BOOL)canRetileTitlebar {
   // CLAIR_WINDOW_CONTROLS_FALLBACK=1 takes the fallback on any macOS, to check
   // it on one that doesn't need it.
@@ -629,7 +625,7 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
          [frame respondsToSelector:@selector(_updateButtonPositions)];
 }
 
-// D1's fallback: hides the buttons while their place keeps changing, and shows
+// The fallback: hides the buttons while their place keeps changing, and shows
 // them once it has been still for 150 ms, after asking AppKit to re-tile the
 // title bar by re-setting the style mask.
 - (void)hideWindowControlsWhileMoving {
@@ -667,7 +663,7 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
 
 // Moves the buttons at once, so they move in the same display frame as the
 // sidebar that asked. AppKit reads the height and inset again only when it
-// re-tiles the title bar, which a layout pass alone doesn't do (task 1.3).
+// re-tiles the title bar, which a layout pass alone doesn't do.
 - (void)layOutTitlebarNow {
   NSView* frame = self.contentView.superview;
   if (self.canRetileTitlebar) {
@@ -682,8 +678,8 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
   _browserWindow = nullptr;
 }
 
-// add-profiles D4: a window covering its group's full-screen window never
-// goes full screen itself; the request goes to that window.
+// A window covering its group's full-screen window never goes full screen
+// itself; the request goes to that window.
 - (void)toggleFullScreen:(id)sender {
   NSWindow* fullscreen =
       _browserWindow ? _browserWindow->FullscreenNSWindow() : self;
@@ -694,9 +690,9 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
   [super toggleFullScreen:sender];
 }
 
-// arc-popup-notices D3: an Esc nothing else in the window used. In the
-// window's own full screen it counts towards Arc's double tap rather than
-// leaving full screen at once, as NSWindow does.
+// An Esc nothing else in the window used. In the window's own full screen it
+// counts towards Arc's double tap rather than leaving full screen at once, as
+// NSWindow does.
 - (void)cancelOperation:(id)sender {
   if (_browserWindow && _browserWindow->CountEscapeTap(NSApp.currentEvent)) {
     return;
@@ -730,8 +726,8 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
 }
 
 - (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
-  // add-profiles D4: AppKit disables full screen for an auxiliary window; a
-  // cover leaves its group's full screen through it.
+  // AppKit disables full screen for an auxiliary window; a cover leaves its
+  // group's full screen through it.
   if (_covering && item.action == @selector(toggleFullScreen:)) {
     if (NSMenuItem* menu_item = base::apple::ObjCCast<NSMenuItem>(item)) {
       menu_item.title = l10n_util::GetNSString(IDS_EXIT_FULLSCREEN_MAC);

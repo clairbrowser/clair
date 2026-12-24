@@ -1,7 +1,7 @@
 # Links that macOS hands Clair from other apps, through Launch Services or
 # Handoff, reach -openStartupTabsReplacingNTP: once start-up has completed.
 # Clair's link rules open the ones they match in their Spaces first, and
-# Chromium opens the rest as it would (add-link-rules design D2).
+# Chromium opens the rest as it would.
 
 --- a/chrome/browser/app_controller_mac.mm
 +++ b/chrome/browser/app_controller_mac.mm
@@ -21,7 +21,7 @@
 +  }
 +
 +  // Clair: links from other apps go to Clair's link rules first, which open
-+  // those they match and leave the rest (add-link-rules design D2).
++  // those they match and leave the rest.
 +  clair::RouteLinksFromOtherApps(tabs);
 +  if (tabs.empty()) {
      return;

@@ -158,7 +158,7 @@ WindowOpenDisposition DispositionFor(ClairOpenDisposition disposition) {
 
 }  // namespace
 
-// --- History menu (design D3) -----------------------------------------------
+// --- History menu -----------------------------------------------
 
 @interface ClairChromiumHistoryItem : NSObject <ClairHistoryItem>
 - (instancetype)initWithID:(NSInteger)itemID
@@ -332,7 +332,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
                                  icon:image]];
     }
   }
-  // Chapter stops and the back-to-opener entry are left out (design D3).
+  // Chapter stops and the back-to-opener entry are left out.
   if (std::optional<size_t> index =
           _model->GetStartingIndexOfSection(Section::kShowFullHistory)) {
     [items addObject:[[ClairChromiumHistoryItem alloc]
@@ -383,7 +383,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   const size_t index = static_cast<size_t>(itemID);
   const std::optional<Section> section = _model->GetSectionForIndex(index);
   if (section == Section::kHistory || section == Section::kShowFullHistory) {
-    // Chromium's own navigation and new-tab code (design D3).
+    // Chromium's own navigation and new-tab code.
     _model->ActivatedAt(index, EventFlagsFor(disposition));
   }
   [self close];
@@ -410,12 +410,11 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   BOOL _flushPosted;
   BOOL _activeTabChanged;
   BOOL _stillChanged;
-  // add-spaces D3: the Space the window showed before the change ClairUI
-  // hasn't heard of yet.
+  // The Space the window showed before the change ClairUI hasn't heard of yet.
   std::optional<std::string> _previousSpace;
-  // add-profiles D3: the member the group swapped this window in for, or
-  // none. ClairUI hears of the swap even when the Space is the one the group
-  // showed, as when that Space's profile changed (D9).
+  // The member the group swapped this window in for, or none. ClairUI hears of
+  // the swap even when the Space is the one the group showed, as when that
+  // Space's profile changed.
   ClairBrowserID _swappedInFor;
   ClairChromiumHistoryMenu* __weak _historyMenu;
 }
@@ -463,10 +462,9 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
                                         : self.tabStrip->GetTabAtIndex(index);
 }
 
-// The tab named by `tabID` among the window's rows, whichever window holds it
-// (share-tabs-across-windows D1): one of this window's, or one another
-// window of the profile holds in a Space. An incognito or guest window's tabs
-// never leave it. Null otherwise.
+// The tab named by `tabID` among the window's rows, whichever window holds it:
+// one of this window's, or one another window of the profile holds in a Space.
+// An incognito or guest window's tabs never leave it. Null otherwise.
 - (tabs::TabInterface*)rowTabWithID:(ClairTabID)tabID {
   if (tabs::TabInterface* tab = [self tabWithID:tabID]) {
     return tab;
@@ -477,7 +475,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
   tabs::TabInterface* tab = tabs::TabHandle(static_cast<int32_t>(tabID)).Get();
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
-  // add-pinned-tabs-and-favorites D2: a bound tab, and its Peek, are rows too.
+  // A bound tab, and its Peek, are rows too.
   if (!holder || holder->space_tabs() != lists || !lists->IsListed(tab)) {
     return nullptr;
   }
@@ -508,7 +506,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
     return;
   }
   // A Peek is linked or unlinked on the active row, in the shown Space: a
-  // Today tab, a pinned tab or a favorite (add-pinned-tabs-and-favorites D2).
+  // Today tab, a pinned tab or a favorite.
   lists->ListChanged(_browserWindow->shown_space());
   if (lists->is_regular()) {
     clair::PinsChanged(clair::PinContainer::OfSpace(_browserWindow->shown_space()));
@@ -551,8 +549,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 
 - (void)flush {
   _flushPosted = NO;
-  // The tab lists first, so ClairUI knows a tab before it becomes active
-  // (add-spaces D9).
+  // The tab lists first, so ClairUI knows a tab before it becomes active.
   ClairSpaceTabs::FlushAll();
   id<ClairWindow> window = _window;
   if (!window || !_browserWindow) {
@@ -716,28 +713,27 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
         index, TabStripUserGestureDetails(
                    TabStripUserGestureDetails::GestureType::kMouse));
   } else if (tabs::TabInterface* tab = [self rowTabWithID:tabID]) {
-    // share-tabs-across-windows D1: taken from the window that holds it.
+    // Taken from the window that holds it.
     _browserWindow->Take(tab);
   }
 }
 
 - (void)closeTab:(ClairTabID)tabID {
-  // add-spaces D4: Clair picks the next tab before the close, in whichever
-  // window holds it.
+  // Clair picks the next tab before the close, in whichever window holds it.
   if (tabs::TabInterface* tab = [self rowTabWithID:tabID]) {
     _browserWindow->CloseTab(tab);
   }
 }
 
 - (void)closeTabsBelowTab:(ClairTabID)tabID {
-  // Below it in its Space, from its Peek (add-peek D8, add-spaces D5).
+  // Below it in its Space, from its Peek.
   if (tabs::TabInterface* tab = [self rowTabWithID:tabID]) {
     _browserWindow->CloseTabsBelow(tab);
   }
 }
 
 - (void)moveTab:(ClairTabID)tabID toIndex:(NSInteger)toIndex {
-  // In the Space's list, with its Peek; no strip changes (add-spaces D2).
+  // In the Space's list, with its Peek; no strip changes.
   tabs::TabInterface* tab = [self rowTabWithID:tabID];
   ClairSpaceTabs* lists = _browserWindow ? _browserWindow->space_tabs() : nullptr;
   if (tab && lists && toIndex >= 0) {
@@ -747,13 +743,13 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 }
 
 - (void)duplicateTab:(ClairTabID)tabID {
-  // share-tabs-across-windows D1: a tab of any window's rows, copied here.
+  // A tab of any window's rows, copied here.
   if (tabs::TabInterface* source = [self rowTabWithID:tabID]) {
     _browserWindow->DuplicateTab(source, /*active=*/true);
   }
 }
 
-// --- ClairBrowser: pins (add-pinned-tabs-and-favorites D4, D5) ---
+// --- ClairBrowser: pins ---
 
 - (void)openPin:(ClairPinID)pinID {
   if (_browserWindow && pinID) {
@@ -775,7 +771,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
 }
 
-// --- ClairBrowser: the tab switcher (add-tab-switcher-and-tabs-menu D1, D4) ---
+// --- ClairBrowser: the tab switcher ---
 
 // A tab of any window, which the window decides whether it may show.
 - (tabs::TabInterface*)anyTabWithID:(ClairTabID)tabID {
@@ -839,7 +835,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
 }
 
-// --- ClairBrowser: split view (add-split-view D2) ---
+// --- ClairBrowser: split view ---
 
 - (void)splitTab:(ClairTabID)tabID
          withTab:(ClairTabID)otherID
@@ -900,7 +896,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
 }
 
-// --- ClairBrowser: copies for splits (split-pins-by-copy D4, D9) ---
+// --- ClairBrowser: copies for splits ---
 
 - (ClairTabID)openCopyOfPin:(ClairPinID)pinID {
   ClairSplits* splits = _browserWindow ? _browserWindow->splits() : nullptr;
@@ -956,8 +952,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
   NavigateParams params(browser, gurl, ui::PAGE_TRANSITION_TYPED);
   params.disposition = DispositionFor(disposition);
-  // add-pinned-tabs-and-favorites D7: another site leaves a favorite's page
-  // as it is, in a new Today tab.
+  // Another site leaves a favorite's page as it is, in a new Today tab.
   if (params.disposition == WindowOpenDisposition::kCurrentTab &&
       clair::LeavesFavorite(_browserWindow, gurl)) {
     params.disposition = WindowOpenDisposition::kNewForegroundTab;
@@ -1171,7 +1166,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 
 // --- ClairBrowser: the window ---
 
-// --- Bookmarks (add-bookmarks-menu D3) ---
+// --- Bookmarks ---
 
 - (NSArray<id<ClairBookmarkFolder>>*)bookmarkFolders {
   return clair::BookmarkFolders(self.browser);

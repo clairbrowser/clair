@@ -97,7 +97,7 @@ std::string FolderIDOf(ClairFolderID folderID) {
 }
 
 // A Space's pinned section, or a folder in it. The store refuses a folder of
-// another Space (add-tab-folders D2).
+// another Space.
 clair::PinContainer PinContainerOf(ClairSpaceID spaceID,
                                    ClairFolderID folderID) {
   const std::string space = base::SysNSStringToUTF8(spaceID ?: @"");
@@ -116,7 +116,7 @@ tabs::TabInterface* TabOf(ClairTabID tabID) {
              : tabs::TabHandle(static_cast<int32_t>(tabID)).Get();
 }
 
-// add-link-rules D4: the contract's match, or nullopt for an unknown one.
+// The contract's match, or nullopt for an unknown one.
 std::optional<clair::LinkRuleMatch> LinkRuleMatchOf(ClairLinkRuleMatch match) {
   switch (match) {
     case ClairLinkRuleMatchContains:
@@ -143,7 +143,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
 
 }  // namespace
 
-// A link rule, as a snapshot (add-link-rules design D4).
+// A link rule, as a snapshot.
 @interface ClairChromiumLinkRule : NSObject <ClairLinkRule>
 - (instancetype)initWithRule:(const clair::LinkRule&)rule;
 @end
@@ -176,8 +176,8 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
 - (ClairRelaunchBlockers)silentRelaunchBlockers {
   CHECK([NSThread isMainThread]);
   // Chromium's default restart check, which it runs before restarting to
-  // apply an update (follow-chromium-restart-check D1). Its reasons are
-  // ClairRelaunchBlockers' bits; no window open isn't a reason to wait.
+  // apply an update. Its reasons are ClairRelaunchBlockers' bits; no window
+  // open isn't a reason to wait.
   using Factor = smart_restart::RestartabilityState;
   static_assert(static_cast<NSUInteger>(ClairRelaunchBlockersIncognitoWindow) ==
                 static_cast<NSUInteger>(Factor::kIncognito));
@@ -232,7 +232,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
       app_controller_mac::kShowProfilePickerOnFailure);
 }
 
-// --- Spaces (add-spaces design D1, D2, D7, D9) ---
+// --- Spaces ---
 
 - (NSArray<id<ClairSpace>>*)spaces {
   CHECK([NSThread isMainThread]);
@@ -294,7 +294,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   clair::MoveTabToSpace(tab, base::SysNSStringToUTF8(spaceID));
 }
 
-// --- Media playback (add-sidebar-media-player design D1, D2) ---
+// --- Media playback ---
 
 // The tab's media session while it is one the user can control, as
 // -[ClairTab mediaPlayback] reports it.
@@ -355,7 +355,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   }
 }
 
-// --- Pins (add-pinned-tabs-and-favorites design D1 to D6, D10) ---
+// --- Pins ---
 
 - (NSArray<id<ClairPinnedItem>>*)pinnedItemsInSpace:(ClairSpaceID)spaceID {
   CHECK([NSThread isMainThread]);
@@ -364,7 +364,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
 
 - (NSArray<id<ClairPinnedItem>>*)favoritesOfProfile:(ClairProfileID)profileID {
   CHECK([NSThread isMainThread]);
-  // add-split-view D10: favorites and favorited splits.
+  // Favorites and favorited splits.
   return clair::FavoriteItemSnapshots(base::SysNSStringToUTF8(profileID ?: @""));
 }
 
@@ -447,7 +447,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   clair::SetPinName(PinIDOf(pinID), base::SysNSStringToUTF8(name ?: @""));
 }
 
-// add-split-view, "Naming a split".
+// (split-view spec, "Naming a split")
 - (void)setSplitName:(NSString*)name forTab:(ClairTabID)tabID {
   CHECK([NSThread isMainThread]);
   tabs::TabInterface* tab = TabOf(tabID);
@@ -471,8 +471,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   clair::ClearToday(base::SysNSStringToUTF8(spaceID ?: @""));
 }
 
-// --- Folders (add-tab-folders design D1 to D3, D6 to D8, D11;
-// nest-tab-folders design D3) ---
+// --- Folders ---
 
 - (ClairFolderID)createFolderNamed:(NSString*)name
                            inSpace:(ClairSpaceID)spaceID
@@ -526,7 +525,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   return space.empty() ? nil : base::SysUTF8ToNSString(space);
 }
 
-// --- Profiles (add-profiles design D1, D7, D9, D11) ---
+// --- Profiles ---
 
 - (NSArray<id<ClairProfile>>*)profiles {
   CHECK([NSThread isMainThread]);
@@ -629,7 +628,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
     LOG(ERROR) << "ClairUI: not opening an invalid URL";
     return;
   }
-  // D7: the profile's Space shown most recently, or its first.
+  // The profile's Space shown most recently, or its first.
   const std::string space = ClairWindowGroup::SpaceOfProfile(
       base::SysNSStringToUTF8(profileID ?: @""));
   if (space.empty()) {
@@ -638,7 +637,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   ClairWindowGroup::OpenInSpace(space, gurl);
 }
 
-// --- Link rules (add-link-rules design D1, D3, D4; import-link-rules D6) ---
+// --- Link rules ---
 
 - (NSArray<id<ClairLinkRule>>*)linkRules {
   CHECK([NSThread isMainThread]);
@@ -661,7 +660,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
                       base::SysNSStringToUTF8(rule.text ?: @""),
                       base::SysNSStringToUTF8(rule.spaceID ?: @"")});
   }
-  // The store drops invalid rules and repeats (D1).
+  // The store drops invalid rules and repeats.
   clair::ClairLinkRuleStore::Get()->Replace(std::move(copies));
 }
 
@@ -704,14 +703,14 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   [NSApp terminate:nil];
 }
 
-// --- Resetting Clair (add-data-reset design D2) ---
+// --- Resetting Clair ---
 
 - (void)deleteAllDataAndQuit {
   CHECK([NSThread isMainThread]);
   clair::DeleteAllDataAndQuit();
 }
 
-// --- Importing from another browser (add-browser-import design D3, D8) ---
+// --- Importing from another browser ---
 
 - (void)applyImportPlan:(NSData*)plan
                progress:(void (^)(double, NSString*))progress
@@ -740,7 +739,7 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
           completionBlock));
 }
 
-// --- Onboarding (add-onboarding design D2) ---
+// --- Onboarding ---
 
 - (void)finishOnboarding {
   CHECK([NSThread isMainThread]);
@@ -759,9 +758,9 @@ ClairChromiumHost* __strong g_host = nil;
 // ClairUI's entry point, once started.
 Class<ClairUIEntryPoint> g_entry_point = nil;
 
-// D2: a ClairUI.framework that is present but doesn't load leaves Clair
-// without its interface. Say so and quit before any browser window opens,
-// rather than fall back to Chromium's window.
+// A ClairUI.framework that is present but doesn't load leaves Clair without its
+// interface. Say so and quit before any browser window opens, rather than fall
+// back to Chromium's window.
 [[noreturn]] void FailToStart(const std::string& reason) {
   LOG(ERROR) << "ClairUI: " << reason << "; quitting";
   NSAlert* alert = [[NSAlert alloc] init];
@@ -786,8 +785,8 @@ bool IsNativeLayerRunning() {
 }
 
 NSString* EngineText(ClairEngineText text, NSString* name) {
-  // A ClairUI from before close-localization-gaps doesn't answer the selector,
-  // and a later ClairEngineText is one this ClairUI answers with nothing.
+  // An older ClairUI doesn't answer the selector, and a later ClairEngineText
+  // is one this ClairUI answers with nothing.
   if (g_entry_point &&
       [g_entry_point respondsToSelector:@selector(textFor:name:)]) {
     NSString* answer = [g_entry_point textFor:text name:name];
@@ -820,9 +819,9 @@ NSString* EngineText(ClairEngineText text, NSString* name) {
 
 namespace {
 
-// native-quit-confirmation D2, once the quit is known to come from the user:
-// shows ClairUI's quit dialog when warn-before-quitting is on and no download
-// is in progress. Chromium's own download warning asks otherwise.
+// Once the quit is known to come from the user: shows ClairUI's quit dialog
+// when warn-before-quitting is on and no download is in progress. Chromium's
+// own download warning asks otherwise.
 bool AskBeforeQuitting() {
   if (!IsNativeLayerRunning() || browser_shutdown::IsTryingToQuit()) {
     return false;
@@ -888,9 +887,9 @@ void StartNativeLayer() {
     return;
   }
 
-  // restore-google-search D3: Google is the default in every country, so
-  // Chromium's search engine choice screen never shows. Profiles load after
-  // this, and the choice service reads the switch each time it decides.
+  // Google is the default in every country, so Chromium's search engine choice
+  // screen never shows. Profiles load after this, and the choice service reads
+  // the switch each time it decides.
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
       switches::kDisableSearchEngineChoiceScreen);
 
@@ -924,21 +923,20 @@ void StartNativeLayer() {
                 " doesn't conform to ClairUIEntryPoint");
   }
 
-  // add-browser-import D10: private folders a crashed import left.
+  // Private folders a crashed import left.
   RemoveLeftoverImportFolders();
-  // add-data-reset D3: before ClairUI reads its preferences.
+  // Before ClairUI reads its preferences.
   FinishInterruptedReset();
 
   g_host = [[ClairChromiumHost alloc] init];
   g_entry_point = (Class<ClairUIEntryPoint>)principal;
-  // add-profiles D6: the restore setting, read once, before session restore.
+  // The restore setting, read once, before session restore.
   ClairWindowGroup::Start();
-  // auto-close-unpinned-tabs D1, D4: before session restore, so it hears it.
+  // Before session restore, so it hears it.
   StartTabAutoClose();
   [g_entry_point startWithHost:g_host];
   clair::InstallNativeWindowMenus();
-  // add-onboarding D1, D2: before StartupBrowserCreator launches, which it
-  // may hold.
+  // Before StartupBrowserCreator launches, which it may hold.
   StartOnboarding();
   LOG(INFO) << "ClairUI: started from " << path;
 }

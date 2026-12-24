@@ -26,25 +26,24 @@ class Profile;
 
 namespace clair {
 
-// Local State pref (add-tab-folders design D13): the ID Clair gives each
-// profile, mapped to its directory on this Mac.
+// Local State pref: the ID Clair gives each profile, mapped to its directory on
+// this Mac.
 //
 //   clair.profiles  { "<profile ID>": "<profile dir>" }   // "3f2a…": "Profile 1"
 inline constexpr char kProfilesPref[] = "clair.profiles";
 
-// add-profiles design D1: a profile is a Chromium profile. Its ID, as ClairUI
-// and the rest of the engine know it, is its directory's base name
-// ("Default", "Profile 1"); its name and existence come from
-// ProfileAttributesStorage alone. ClairProfiles wraps Chromium's profile calls
-// for the host, observes the storage, and pushes snapshots to the host's
-// observers.
+// A profile is a Chromium profile. Its ID, as ClairUI and the rest of the
+// engine know it, is its directory's base name ("Default", "Profile 1"); its
+// name and existence come from ProfileAttributesStorage alone. ClairProfiles
+// wraps Chromium's profile calls for the host, observes the storage, and pushes
+// snapshots to the host's observers.
 //
-// add-tab-folders design D13: what Clair saves about a profile is an ID of
-// its own, a lowercase UUID, since a directory's name differs between Macs.
-// The stores save that ID (StoredIDOf) and read it back (DirectoryOf); the
-// map from ID to directory, clair.profiles, is this Mac's. Every profile gets
-// an ID at start and when it's added, and loses it when it's removed; at
-// start, entries whose directory is gone are dropped.
+// What Clair saves about a profile is an ID of its own, a lowercase UUID, since
+// a directory's name differs between Macs. The stores save that ID (StoredIDOf)
+// and read it back (DirectoryOf); the map from ID to directory, clair.profiles,
+// is this Mac's. Every profile gets an ID at start and when it's added, and
+// loses it when it's removed; at start, entries whose directory is gone are
+// dropped.
 class ClairProfiles : public ProfileAttributesStorageObserver {
  public:
   // One profile as ClairUI sees it.
@@ -69,8 +68,8 @@ class ClairProfiles : public ProfileAttributesStorageObserver {
 
   // Every profile, the default one first, then by name.
   std::vector<Info> List() const;
-  // The profile a Space whose own is gone falls back to (add-profiles D2):
-  // the default one while it exists, or else the first in List().
+  // The profile a Space whose own is gone falls back to: the default one while
+  // it exists, or else the first in List().
   std::string FallbackID() const;
   bool Exists(std::string_view id) const;
   // The profile's directory, or an empty path for an unknown or malformed ID.
@@ -80,11 +79,11 @@ class ClairProfiles : public ProfileAttributesStorageObserver {
   // Runs `done` with the profile once it's loaded, or with null.
   void Load(std::string_view id, base::OnceCallback<void(Profile*)> done);
 
-  // D13: the ID the stores save for the profile in `directory`, given now if
-  // it has none yet. Empty for a profile that doesn't exist.
+  // The ID the stores save for the profile in `directory`, given now if it has
+  // none yet. Empty for a profile that doesn't exist.
   std::string StoredIDOf(std::string_view directory);
-  // D13: the directory of the profile saved as `stored_id`, or empty when
-  // this Mac has no such profile.
+  // The directory of the profile saved as `stored_id`, or empty when this Mac
+  // has no such profile.
   std::string DirectoryOf(std::string_view stored_id) const;
 
   // Creates a profile named `name`; `done` gets its ID, or an empty string.
@@ -92,7 +91,7 @@ class ClairProfiles : public ProfileAttributesStorageObserver {
               base::OnceCallback<void(const std::string&)> done);
   // An empty name is ignored.
   void Rename(std::string_view id, std::string_view name);
-  // Deletes a profile and its data, unless a Space uses it (D7).
+  // Deletes a profile and its data, unless a Space uses it.
   void Delete(std::string_view id);
 
   // Called when the host starts telling its observers; starts observing the
@@ -115,8 +114,8 @@ class ClairProfiles : public ProfileAttributesStorageObserver {
 
   // Pushes the list to the host's observers.
   void Changed();
-  // D13: gives each profile without an ID one, and drops the IDs of
-  // profiles that are gone.
+  // Gives each profile without an ID one, and drops the IDs of profiles that
+  // are gone.
   void ReconcileStoredIDs();
 
   base::ScopedObservation<ProfileAttributesStorage,

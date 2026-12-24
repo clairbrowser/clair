@@ -13,11 +13,11 @@ class NavigationThrottleRegistry;
 
 namespace clair {
 
-// add-pinned-tabs-and-favorites design D7: a link to another site clicked in a
-// pinned tab's or favorite's page opens in a Peek of that tab instead of
-// navigating it, while the window's preference is on. It is added to every
-// navigation by engine/patches/clair/pinned-link-peek.patch, and does nothing outside
-// a native window's bound tabs.
+// A link to another site clicked in a pinned tab's or favorite's page opens in
+// a Peek of that tab instead of navigating it, while the window's preference is
+// on. It is added to every navigation by
+// engine/patches/clair/pinned-link-peek.patch, and does nothing outside a
+// native window's bound tabs.
 class ClairPinnedLinkThrottle : public content::NavigationThrottle {
  public:
   // chrome_content_browser_client_navigation_throttles.cc: adds the throttle

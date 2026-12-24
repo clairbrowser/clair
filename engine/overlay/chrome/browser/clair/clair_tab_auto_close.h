@@ -9,21 +9,21 @@
 
 namespace clair {
 
-// The UserDefaults key of Settings' "Automatically close unpinned tabs"
-// (auto-close-unpinned-tabs design D2): hours, 0 for Off.
+// The UserDefaults key of Settings' "Automatically close unpinned tabs":
+// hours, 0 for Off.
 inline constexpr char kCloseUnpinnedTabsAfterHoursKey[] =
     "ClairCloseUnpinnedTabsAfterHours";
-// D7: makes one hour of the setting this many seconds, for the runtime tests.
+// Makes one hour of the setting this many seconds, for the runtime tests.
 inline constexpr char kAutoCloseHourSecondsVariable[] =
     "CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS";
 
-// D2: the hours a stored value means, 72 for a missing or unknown one, or
+// The hours a stored value means, 72 for a missing or unknown one, or
 // nullopt for Off.
 std::optional<int> AutoCloseHoursFor(std::optional<int> stored);
 
-// D1, D4: from now on, closes the Today tabs left idle for the chosen time,
-// every five minutes and once each profile's session is restored. Called once,
-// in the native layer's start-up; later calls do nothing.
+// From now on, closes the Today tabs left idle for the chosen time, every five
+// minutes and once each profile's session is restored. Called once, in the
+// native layer's start-up; later calls do nothing.
 void StartTabAutoClose();
 
 }  // namespace clair

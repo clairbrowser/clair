@@ -10,14 +10,13 @@
 
 namespace clair {
 
-// add-tab-folders design D1, D12: the sort keys that order Spaces, pinned
-// tabs, folders and favorites. A key is a fractional index: a string of
-// base-62 digits that sorts, byte by byte, between its neighbours, so an item
-// can always get a key between any two others and a move rewrites only the
-// item that moved. It follows the common fractional-indexing scheme: an
-// integer part, whose first character gives its length ("a0", "a1", … "az",
-// "b00", …, and "Zz", "Zy", … below "a0"), then an optional fraction without
-// trailing zeros. The first key is "a0".
+// The sort keys that order Spaces, pinned tabs, folders and favorites. A key is
+// a fractional index: a string of base-62 digits that sorts, byte by byte,
+// between its neighbours, so an item can always get a key between any two
+// others and a move rewrites only the item that moved. It follows the common
+// fractional-indexing scheme: an integer part, whose first character gives its
+// length ("a0", "a1", … "az", "b00", …, and "Zz", "Zy", … below "a0"), then an
+// optional fraction without trailing zeros. The first key is "a0".
 
 // Whether `key` is a key this scheme makes.
 bool IsValidOrderKey(std::string_view key);

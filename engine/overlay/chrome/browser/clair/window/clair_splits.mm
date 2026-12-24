@@ -63,7 +63,7 @@ split_tabs::SplitTabVisualData SideBySide(double ratio) {
 
 }  // namespace
 
-// D4: tells the splits when a pane's page takes keyboard focus, as when the
+// Tells the splits when a pane's page takes keyboard focus, as when the
 // user clicks in it, as Chromium's MultiContentsView does.
 class ClairSplits::FocusWatcher : public content::WebContentsObserver {
  public:
@@ -84,7 +84,7 @@ ClairSplits::ClairSplits(ClairBrowserWindow* window)
   model_->AddObserver(this);
   // A window that session restore filled before this existed watches its
   // splits' panes, and ends those an earlier version saved with a pinned
-  // tab's or favorite's page (split-pins-by-copy D3).
+  // tab's or favorite's page.
   for (const split_tabs::SplitTabId& split : model_->ListSplits()) {
     for (tabs::TabInterface* tab : model_->GetSplitData(split)->ListTabs()) {
       Watch(tab);
@@ -244,7 +244,7 @@ void ClairSplits::MakeWithNewTab(tabs::TabInterface* tab) {
     return;
   }
   // Its row is the split's, after the tab's in Today. A pinned tab's or
-  // favorite's page reaches here as its copy (split-pins-by-copy D1).
+  // favorite's page reaches here as its copy.
   if (ClairSpaceTabs* lists = window_->space_tabs();
       lists && !lists->SpaceOf(tab).empty()) {
     lists->MoveTabBeside(new_tab, tab, /*after=*/true);
@@ -261,7 +261,7 @@ bool ClairSplits::IsLonePinnedPage(const tabs::TabInterface* tab,
   if (pin.empty()) {
     return false;
   }
-  // add-split-view D10: a pinned or favorited split's pages are its own.
+  // A pinned or favorited split's pages are its own.
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const clair::Pin* record = store->Find(pin);
   const clair::Pin* other =
@@ -390,7 +390,7 @@ void ClairSplits::MakeDuplicate(const std::vector<tabs::TabInterface*>& copies,
   if (copies.size() != 2) {
     return;
   }
-  // D2: one Today row, below the split it copies or at the top.
+  // One Today row, below the split it copies or at the top.
   if (ClairSpaceTabs* lists = window_->space_tabs()) {
     if (above && lists->SpaceOf(above) == lists->SpaceOf(copies[0])) {
       lists->MoveTabBeside(copies[0], above, /*after=*/true);
@@ -417,8 +417,8 @@ void ClairSplits::Replace(tabs::TabInterface* pane,
   const split_tabs::SplitTabId split = *pane->GetSplit();
   const double ratio = RatioOf(pane);
   ClairSpaceTabs* lists = window_->space_tabs();
-  // add-split-view, "Naming a split": the split keeps its name, a Today
-  // split's or a pinned split's, whose record the replacement isn't in.
+  // The split keeps its name, a Today split's or a pinned split's, whose record
+  // the replacement isn't in.
   const std::string name = lists ? lists->SplitNameOf(pane) : std::string();
   std::vector<tabs::TabInterface*> panes;
   {
@@ -442,7 +442,7 @@ void ClairSplits::Replace(tabs::TabInterface* pane,
     lists->KeepSplitName(partner, name);
     lists->KeepSplitName(replacement, name);
   }
-  // D8: the replaced tab is the row right below the split's.
+  // The replaced tab is the row right below the split's.
   if (lists && !lists->SpaceOf(pane).empty() && lists->PinOf(pane).empty()) {
     tabs::TabInterface* anchor = panes.back();
     if (!lists->SpaceOf(anchor).empty() && lists->PinOf(anchor).empty()) {
@@ -463,7 +463,7 @@ void ClairSplits::Swap(tabs::TabInterface* tab) {
     base::AutoReset<bool> changing(&changing_, true);
     strip()->ReverseTabsInSplit(*tab->GetSplit());
   }
-  // D10: a pinned or favorited split's pins follow their panes.
+  // A pinned or favorited split's pins follow their panes.
   if (ClairSpaceTabs* lists = window_->space_tabs()) {
     clair::ClairPinStore* store = clair::ClairPinStore::Get();
     const clair::Pin* leading = store->Find(lists->PinOf(panes[0]));
@@ -485,7 +485,7 @@ void ClairSplits::Separate(tabs::TabInterface* tab) {
     base::AutoReset<bool> changing(&changing_, true);
     strip()->RemoveSplit(*tab->GetSplit());
   }
-  // add-split-view, "Naming a split": its name goes with it.
+  // Its name goes with it.
   if (ClairSpaceTabs* lists = window_->space_tabs()) {
     for (tabs::TabInterface* pane : panes) {
       lists->KeepSplitName(pane, std::string());
@@ -502,7 +502,7 @@ void ClairSplits::SetRatio(tabs::TabInterface* tab, double ratio) {
   strip()->UpdateSplitRatio(*tab->GetSplit(), ClampRatio(ratio));
 }
 
-// --- Links (D6) ---
+// --- Links ---
 
 bool ClairSplits::OpenLink(content::WebContents* source,
                            const content::OpenURLParams& params,
@@ -526,7 +526,7 @@ bool ClairSplits::OpenLink(content::WebContents* source,
     // A new tab right after the page, in the background, then the trailing,
     // focused pane of a split with it. Its row keeps the page's place. A
     // pinned tab's or favorite's page stays with its pin, and a copy of it
-    // leads (split-pins-by-copy D1, D2).
+    // leads.
     source_tab = CopyOfPinned(source_tab);
     if (!source_tab) {
       return false;
@@ -619,11 +619,11 @@ void ClairSplits::SplitWithNewPage(tabs::TabInterface* source,
     return;
   }
   // A pinned tab's or favorite's page is `source` as its copy, the first
-  // Today row (split-pins-by-copy D2), so the split's row is the source's.
+  // Today row, so the split's row is the source's.
   Make(source, tab, /*other_leading=*/false, 0.5, tab);
 }
 
-// --- Focus and visibility (D4, D5) ---
+// --- Focus and visibility ---
 
 void ClairSplits::PaneFocused(content::WebContents* contents) {
   tabs::TabInterface* tab =
@@ -806,7 +806,7 @@ void ClairSplits::OnTabStripModelChanged(
     return;
   }
   // Arc: focusing the other pane closes the Peek open over a pane
-  // (arc-reference, "A Peek in a split").
+  // (docs/reference/arc-page.md, "Split view").
   ClairPeeks* peeks = window_->peeks();
   tabs::TabInterface* parent =
       peeks ? peeks->ParentOf(selection.old_tab.get()) : nullptr;
@@ -835,7 +835,7 @@ void ClairSplits::OnSplitTabChanged(const SplitTabChange& change) {
         changed.push_back(tab);
         Watch(tab);
       }
-      // D6: a split Chromium made, from Option+click or the link's context
+      // A split Chromium made, from Option+click or the link's context
       // menu, puts the page the link was clicked in, the active tab then,
       // in the leading pane. Session restore, Reopen Closed Tab and Reopen
       // Closed Window keep the order they saved.
@@ -856,9 +856,9 @@ void ClairSplits::OnSplitTabChanged(const SplitTabChange& change) {
             base::BindOnce(&ClairSplits::LeadWith, weak_factory_.GetWeakPtr(),
                            change.split_id, active->GetHandle()));
       }
-      // split-pins-by-copy D3: a split Chromium made, restored or from Open
-      // Link in Split View, never holds a pinned tab's or favorite's page,
-      // once its pane order is settled.
+      // A split Chromium made, restored or from Open Link in Split View, never
+      // holds a pinned tab's or favorite's page, once its pane order is
+      // settled.
       if (!changing_) {
         base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
             FROM_HERE, base::BindOnce(&ClairSplits::LeaveOutPinnedPages,

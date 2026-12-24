@@ -1,14 +1,20 @@
 # Empties the New Tab page that restore-google-search.patch makes every regular
-# profile's (add-new-tab-page-shortcuts, design D1): Chromium's third-party New
-# Tab page loses its most-visited tiles, <cr-most-visited>, with their styles,
-# the element's import and its theme hand-off, and the assert import only they
-# used. ClairUI draws Clair's logo and keyboard shortcuts natively over the page
-# (D2). The page keeps its title, "New Tab", but its background is the card's
-# own colour in Light and Dark Mode, whatever the theme's colour or image: it
-# shows through ClairUI's view, and for a frame when that view goes before the
-# next page paints. The C++ stays as it is: without the element nothing asks
-# for the most-visited handler (NewTabPageThirdPartyUI::CreatePageHandler), so
-# it is never made and no history is read for a page nobody sees.
+# profile's: Chromium's third-party New Tab page loses its most-visited tiles,
+# <cr-most-visited>, with their styles, the element's import and its theme
+# hand-off, and the assert import only they used. ClairUI draws Clair's logo and
+# keyboard shortcuts natively over the page. The page keeps its title, "New
+# Tab", but its background is the card's own colour in Light and Dark Mode,
+# whatever the theme's colour or image: it shows through ClairUI's view, and for
+# a frame when that view goes before the next page paints. The C++ stays as it
+# is: without the element nothing asks for the most-visited handler
+# (NewTabPageThirdPartyUI::CreatePageHandler), so it is never made and no
+# history is read for a page nobody sees.
+#
+# The address stays chrome://newtab/. about:blank can't be it: Chromium tells a
+# New Tab page by its address (search::IsNTPOrRelatedURL), so every blank page
+# and popup would count as one. Nor can no address, as in incognito:
+# chrome://newtab/ then serves the incognito page, and NTPResourceCache reaches
+# NOTREACHED() for a regular profile.
 
 --- a/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
 +++ b/chrome/browser/resources/new_tab_page_third_party/new_tab_page_third_party.html
