@@ -49,19 +49,6 @@ extension Browser {
     return element.exists ? element.value as? String ?? element.label : ""
   }
 
-  /// The enabled item titled `title` in the open menu: a popup grouped by
-  /// profile also has a disabled header of a profile's name.
-  func chooseEnabledMenuItem(_ title: String) async throws {
-    var found: XCUIElement?
-    let shown = await Harness.wait(for: 5) {
-      found = self.ui.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
-        .first { $0.isHittable && $0.isEnabled }
-      return found != nil
-    }
-    try require(shown, "No open menu has an enabled \(title)")
-    found!.click()
-  }
-
   func linkRulePart(_ identifier: String, of row: XCUIElement) -> XCUIElement {
     row.descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
@@ -78,13 +65,11 @@ extension Browser {
     field.click()
     field.typeText(text)
     if match != "URLs containing" {
-      linkRulePart("clair.linkRuleMatch", of: row).click()
-      try await chooseEnabledMenuItem(match)
+      try await choose(match, from: linkRulePart("clair.linkRuleMatch", of: row))
     }
     let popup = linkRulePart("clair.linkRuleSpace", of: row)
     if popup.value as? String != space {
-      popup.click()
-      try await chooseEnabledMenuItem(space)
+      try await choose(space, from: popup)
     }
   }
 

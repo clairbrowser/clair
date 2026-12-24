@@ -34,17 +34,38 @@ extension Browser {
     dialog.descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
 
-  /// The menu item titled `title` in the menu that's open, not one of the
-  /// same title in a closed menu, such as Spaces › Change Profile's.
-  func openMenuItem(_ title: String) async throws -> XCUIElement {
+  /// The enabled menu item titled `title` in the menu that's open, or nil
+  /// when none shows in time: not one of the same title in a closed menu, such
+  /// as Spaces › Change Profile's, nor a disabled header, such as a profile's
+  /// name in a popup grouped by profile.
+  private func shownMenuItem(_ title: String) async -> XCUIElement? {
     var found: XCUIElement?
-    let shown = await Harness.wait(for: 5) {
+    _ = await Harness.wait(for: 5) {
       found = self.ui.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
-        .first(where: \.isHittable)
+        .first { $0.isHittable && $0.isEnabled }
       return found != nil
     }
-    try require(shown, "No open menu has \(title)")
-    return found!
+    return found
+  }
+
+  /// `shownMenuItem`, which must show.
+  func openMenuItem(_ title: String) async throws -> XCUIElement {
+    guard let item = await shownMenuItem(title) else { throw HarnessError("No open menu has \(title)") }
+    return item
+  }
+
+  /// Opens `popup`'s menu and chooses `title` in it. A menu that has closed
+  /// again gets one more click: on a busy runner the click's release can come
+  /// half a second late, and AppKit takes that for a press and hold, whose
+  /// release over the button closes the menu.
+  func choose(_ title: String, from popup: XCUIElement) async throws {
+    popup.click()
+    if let item = await shownMenuItem(title) {
+      item.click()
+      return
+    }
+    popup.click()
+    try await openMenuItem(title).click()
   }
 
   /// Types `name` into the open dialog's field and presses its default
@@ -82,8 +103,7 @@ extension Browser {
       // The form was waited for before typing the name.
       let popup = element("clair.profilePopup")
       try require(popup.appears(within: 5), "The form has no profile popup")
-      popup.click()
-      try await openMenuItem(profile).click()
+      try await choose(profile, from: popup)
     }
     element("clair.createSpace").click()
     let shown = await waitForSpace(name, seconds: 30)
@@ -795,8 +815,7 @@ final class ProfilesTests: NativeWindowTestCase {
     try require(popup.waitForExistence(timeout: 10), "The page has no Download location")
     // Profiles save to their download folder without asking by default: Work
     // asks instead, and the default profile goes on saving without asking.
-    popup.click()
-    try await browser.openMenuItem("Ask every time").click()
+    try await browser.choose("Ask every time", from: popup)
     try await Task.sleep(for: .seconds(1))
 
     // Search Engine opens Chromium's page in a Space of Work.
