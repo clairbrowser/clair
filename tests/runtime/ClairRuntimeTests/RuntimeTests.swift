@@ -19,6 +19,22 @@ class RuntimeTestCase: XCTestCase {
     // out. Steps that later ones depend on use require(), which throws instead.
     fixture = try Fixture.load()
     try Harness.reset()
+    dismissLocalNetworkAlert()
+  }
+
+  /// Has XCTest answer macOS's "Allow “Python” to find devices on local
+  /// networks?", about the suite's web server, when it covers what a test
+  /// clicks. Left up, it takes the clicks meant for Clair, and a click that
+  /// fails hangs an async test. The server needs only this Mac, so it's
+  /// refused. Every other alert is the test's own.
+  private func dismissLocalNetworkAlert() {
+    addUIInterruptionMonitor(withDescription: "macOS's local network alert") { alert in
+      let question = NSPredicate(format: "value CONTAINS 'devices on local networks'")
+      let refuse = alert.buttons.matching(NSPredicate(format: "title BEGINSWITH 'Don'")).firstMatch
+      guard alert.staticTexts.matching(question).firstMatch.exists, refuse.exists else { return false }
+      refuse.click()
+      return true
+    }
   }
 
   override func tearDown() async throws {
