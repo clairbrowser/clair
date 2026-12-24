@@ -23,8 +23,8 @@ extension Harness {
   }
 }
 
-/// The Spaces' and the tabs' number shortcuts, on a page that takes Ctrl and
-/// Cmd with a number for itself and keeps what it gets.
+/// The Spaces' and the tabs' number shortcuts, and Copy URL's Shift+Cmd+C, on a
+/// page that takes those keys for itself and keeps what it gets.
 @MainActor
 final class SpaceShortcutTests: NativeWindowTestCase {
   static let controlChoice = "⌃1, ⌃2, ⌃3…"
@@ -105,6 +105,15 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     XCTAssertTrue(active, "Cmd+2 on a page that takes it didn't select the second row")
     got = try await keys(z)
     XCTAssertEqual(got, [], "The page got a tab's key")
+
+    // browser-window, "A page that uses the shortcut".
+    try await show("Keys z", in: browser)
+    NSPasteboard.general.clearContents()
+    browser.ui.typeKey("c", modifierFlags: [.command, .shift])
+    let copied = await Harness.wait(for: 5) { NSPasteboard.general.string(forType: .string) == self.keysPage("z") }
+    XCTAssertTrue(copied, "Shift+Cmd+C on a page that takes it didn't copy the page's URL")
+    got = try await keys(z)
+    XCTAssertEqual(got, [], "The page got Copy URL's key")
 
     // "A number past the last Space" and "A number past the last row".
     try await show("Keys y", in: browser)

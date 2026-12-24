@@ -1,0 +1,3 @@
+kind: Changed
+body: ⇧⌘C always copies the page's URL, even on a website that uses the shortcut for itself.
+time: 2026-12-24T11:18:18.986038-05:00

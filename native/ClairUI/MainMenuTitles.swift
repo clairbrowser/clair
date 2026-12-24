@@ -44,6 +44,8 @@ enum MainMenuTitles {
             comment: "Edit menu item, after Copy. Copies the address of the page the window shows."),
           action: copyURLAction, keyEquivalent: "c")
         copyURL.keyEquivalentModifierMask = [.command, .shift]
+        // The engine finds the item by it to fire Shift+Cmd+C before the page.
+        copyURL.tag = kClairCopyURLTag
         submenu.insertItem(copyURL, at: copy + 1)
         return copyURL
       }
