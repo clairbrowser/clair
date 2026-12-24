@@ -110,22 +110,30 @@ NSMenuItem* FindMenuItem(NSMenu* menu, NSInteger tag) {
   return nil;
 }
 
-// The Space's item of `menu`, or of a menu under it, whose key equivalent
-// `event` fires, if the Spaces menu says it's enabled for the main window; else
+// Whether ClairUI's item tagged `tag` fires before the page can take its key: a
+// Space's, or Edit > Copy URL.
+bool ComesBeforePage(NSInteger tag) {
+  return tag == kClairSpaceItemTag || tag == kClairCopyURLTag;
+}
+
+// The item of `menu`, or of a menu under it, that comes before the page and
+// whose key equivalent `event` fires, if its target says it's enabled; else
 // nil. An item's own enabled state is only as fresh as the last time AppKit
-// validated its menu, which may have been for a window without Spaces, so it's
-// left out of the match and the item's target is asked instead.
-NSMenuItem* SpaceItemFiredBy(NSMenu* menu, NSEvent* event) {
+// validated its menu, which may have been for another window or tab, so it's
+// left out of the match and the target is asked instead. Copy URL names no
+// target: the responder chain gives it.
+NSMenuItem* ItemFiredBeforePage(NSMenu* menu, NSEvent* event) {
   for (NSMenuItem* item in menu.itemArray) {
-    if (item.tag == kClairSpaceItemTag && MatchesKeyEquivalent(item, event)) {
-      id target = item.target;
+    if (ComesBeforePage(item.tag) && MatchesKeyEquivalent(item, event)) {
+      id target = [NSApp targetForAction:item.action to:item.target from:item];
       const bool enabled =
-          ![target respondsToSelector:@selector(validateMenuItem:)] ||
-          [target validateMenuItem:item];
+          target &&
+          (![target respondsToSelector:@selector(validateMenuItem:)] ||
+           [target validateMenuItem:item]);
       return enabled ? item : nil;
     }
     if (item.submenu) {
-      if (NSMenuItem* found = SpaceItemFiredBy(item.submenu, event)) {
+      if (NSMenuItem* found = ItemFiredBeforePage(item.submenu, event)) {
         return found;
       }
     }
@@ -290,8 +298,8 @@ bool ExecuteCommand(ClairBrowserWindow* window,
 
 // Chromium's key-equivalent order for a native window, as
 // ChromeCommandDispatcherDelegate has it: reserved commands before the page,
-// the rest after the page declined them. View > Hide Sidebar counts as
-// reserved, so a page can't keep Cmd+S from it.
+// the rest after the page declined them. View > Hide Sidebar, a Space's number
+// and Edit > Copy URL count as reserved, so a page can't keep their keys.
 @interface ClairCommandDispatcherDelegate : NSObject <CommandDispatcherDelegate>
 @end
 
@@ -316,14 +324,14 @@ bool ExecuteCommand(ClairBrowserWindow* window,
     return ui::PerformKeyEquivalentResult::kHandled;
   }
 
-  // A Space's number shows the Space before the page can take the key. A number
-  // without a Space, and any number in a window without Spaces, fires no
-  // enabled item and goes on to the page. Caught here, after the keyboard-lock
-  // check: an event monitor in ClairUI would run under the lock, and
-  // Chromium's IsReservedCommandOrKey reserves its commands, which showing a
-  // Space isn't.
-  if (NSMenuItem* space = SpaceItemFiredBy(NSApp.mainMenu, event)) {
-    [NSApp sendAction:space.action to:space.target from:space];
+  // A Space's number shows the Space, and Shift+Cmd+C copies the URL, before
+  // the page can take the key. A number without a Space, any number in a window
+  // without Spaces, and Shift+Cmd+C with no URL to copy fire no enabled item
+  // and go on to the page. Caught here, after the keyboard-lock check: an event
+  // monitor in ClairUI would run under the lock, and Chromium's
+  // IsReservedCommandOrKey reserves its commands, which these aren't.
+  if (NSMenuItem* item = ItemFiredBeforePage(NSApp.mainMenu, event)) {
+    [NSApp sendAction:item.action to:item.target from:item];
     return ui::PerformKeyEquivalentResult::kHandled;
   }
 

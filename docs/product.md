@@ -17,7 +17,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 
 - **History, not an archive.** Arc's Archive menu is Clair's History menu, and nothing is archived.
 - **A window always shows a tab.** A new window opens on a new tab page with the command bar over it, where Arc's is empty; with no window open, it reopens the tabs the last one kept.
-- **Clair's shortcuts come before the page.** A page never receives a Space's or a tab's number shortcut while there is something for it to act on.
+- **Clair's shortcuts come before the page.** A page never receives a Space's or a tab's number shortcut while there is something for it to act on, nor Shift+Cmd+C while there is a URL to copy.
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
 
 ## Left out

@@ -1569,6 +1569,11 @@ static const NSInteger kClairHideSidebarTag = 0x436C6169;  // 'Clai'
 // fire it before the page can take it.
 static const NSInteger kClairSpaceItemTag = 0x436C7370;  // 'Clsp'
 
+// The tag of Edit > Copy URL (Shift+Cmd+C), which ClairUI adds to the main
+// menu. Chromium finds the item by it to fire Shift+Cmd+C before the page can
+// take it.
+static const NSInteger kClairCopyURLTag = 0x436C6375;  // 'Clcu'
+
 // One native browser window, drawn by ClairUI. ClairUI implements it.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairWindow)
