@@ -1,13 +1,15 @@
 # A tab a page closes (window.close()) or an extension removes
 # (chrome.tabs.remove) reaches UnloadController::CloseContents, never Clair's
 # own close, so Chromium activated the next tab by strip order, which could be
-# a tab of another Space, and the native window followed it there
-# (refine-tab-close-and-launch design D7).
+# a tab of another Space, and the native window followed it there.
 # - unload_controller.cc: before Chromium closes such a tab, a native window
 #   that shows it first shows the tab a close by the user would, in the same
 #   Space, or opens a new tab page there. chrome::CloseWebContents looks the
 #   tab up by its contents afterwards, and closes a tab that is no longer
-#   active. The call does nothing for Chromium's own windows.
+#   active. The call does nothing for Chromium's own windows. It can't move
+#   into TabStripModel::CloseTabs, which holds the strip's reentrancy guard,
+#   nor swallow the close, which UnloadController must see to finish a
+#   window's close.
 
 --- a/chrome/browser/ui/unload_controller.cc
 +++ b/chrome/browser/ui/unload_controller.cc

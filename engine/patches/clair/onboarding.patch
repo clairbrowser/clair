@@ -1,10 +1,10 @@
-# Clair's onboarding hook (add-onboarding design D2, D3): while onboarding is
-# unfinished, StartupBrowserCreator::LaunchBrowser holds the launch's window
-# for Clair's overlay to run again on Get Started, browser window creation is
-# refused, and a Dock click brings onboarding's window forward. Two callers
-# that create a browser without asking first now ask, so a refusal can't
-# crash them. The logic lives in engine/overlay/chrome/browser/clair/; this
-# patch only asks it and compiles it.
+# Clair's onboarding hook: while onboarding is unfinished,
+# StartupBrowserCreator::LaunchBrowser holds the launch's window for Clair's
+# overlay to run again on Get Started, browser window creation is refused, and a
+# Dock click brings onboarding's window forward. Two callers that create a
+# browser without asking first now ask, so a refusal can't crash them. The logic
+# lives in engine/overlay/chrome/browser/clair/; this patch only asks it and
+# compiles it.
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
@@ -31,8 +31,8 @@
    if (browser_shutdown::IsTryingToQuit())
      return NO;
  
-+  // Clair: while onboarding shows, its window comes forward instead
-+  // (add-onboarding design D3).
++  // Clair: while onboarding shows,
++  // its window comes forward instead.
 +  if (clair::HandleReopenForOnboarding()) {
 +    return NO;
 +  }
@@ -45,7 +45,7 @@
  void TabRestorer::RestoreByID(Profile* profile, SessionID session_id) {
    CHECK(profile, base::NotFatalUntil::M163);
 +  // Clair: restoring may create a browser without asking, as while
-+  // onboarding refuses one (add-onboarding design D3).
++  // onboarding refuses one.
 +  if (GetBrowserWindowCreationStatusForProfile(*profile) !=
 +      BrowserWindowInterface::CreationStatus::kOk) {
 +    return;
@@ -67,8 +67,8 @@
      return BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable;
    }
  
-+  // Clair: no browser window while onboarding shows (add-onboarding design
-+  // D3).
++  // Clair: no browser window
++  // while onboarding shows.
 +  if (clair::OnboardingHoldsWindows()) {
 +    return BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable;
 +  }
@@ -82,8 +82,8 @@
        ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser(
            /*match_original_profiles=*/true);
    if (!browser) {
-+    // Clair: no browser may be created, as while onboarding shows
-+    // (add-onboarding design D3).
++    // Clair: no browser may be created,
++    // as while onboarding shows.
 +    if (GetBrowserWindowCreationStatusForProfile(*profile) !=
 +        BrowserWindowInterface::CreationStatus::kOk) {
 +      return;
@@ -107,7 +107,7 @@
  
 -  if (!IsSilentLaunchEnabled(command_line, profile)) {
 +  // Clair: while onboarding is unfinished, its window shows instead, and
-+  // the launch runs again on Get Started (add-onboarding design D2).
++  // the launch runs again on Get Started.
 +  if (!IsSilentLaunchEnabled(command_line, profile) &&
 +      !clair::HoldsStartupLaunch(command_line, profile, cur_dir,
 +                                 process_startup, is_first_run)) {

@@ -56,7 +56,7 @@ bool IsEscapeDown(const blink::WebKeyboardEvent& event) {
 }  // namespace
 
 // Watches the Peek's main-frame widget for an Esc the page used, by
-// preventing its default action or because a text field took it (D6).
+// preventing its default action or because a text field took it.
 class ClairPeeks::EscapeWatcher
     : public content::WebContentsObserver,
       public content::RenderWidgetHost::InputEventObserver,
@@ -238,8 +238,8 @@ void ClairPeeks::Link(tabs::TabInterface* parent, tabs::TabInterface* peek) {
       model_ ? strip()->GetIndexOfTab(parent) : TabStripModel::kNoTab;
   const int peek_index =
       model_ ? strip()->GetIndexOfTab(peek) : TabStripModel::kNoTab;
-  // add-split-view: a split's pane's Peek lands after the split and any
-  // Peek of its other pane; Repair then orders them.
+  // A split's pane's Peek lands after the split and any Peek of its other pane;
+  // Repair then orders them.
   const bool in_place =
       peek_index == parent_index + 1 ||
       (!ClairSplits::PanesOf(parent).empty() &&
@@ -250,7 +250,7 @@ void ClairPeeks::Link(tabs::TabInterface* parent, tabs::TabInterface* peek) {
     ActivateTab(peek);
     return;
   }
-  // It joins its parent's Space, right after it (add-spaces D2).
+  // It joins its parent's Space, right after it.
   if (ClairSpaceTabs* lists = window_->space_tabs()) {
     lists->PeekLinked(parent, peek);
   }
@@ -262,7 +262,7 @@ void ClairPeeks::AddPair(tabs::TabInterface* parent, tabs::TabInterface* peek) {
   pairs_.emplace_back(parent->GetHandle(), peek->GetHandle());
   pairs_.back().escape_watcher =
       std::make_unique<EscapeWatcher>(this, peek->GetContents());
-  // D9: session restore and Reopen Closed Window leave it out.
+  // Session restore and Reopen Closed Window leave it out.
   clair::TagPeekInSession(window_->browser(), peek->GetContents(), true);
   Changed();
   ScheduleRepair();
@@ -277,9 +277,9 @@ void ClairPeeks::Unlink(std::vector<Pair>::iterator pair) {
   }
   const tabs::TabHandle peek = pair->peek;
   pairs_.erase(pair);
-  // add-pinned-tabs-and-favorites D7: a pinned tab's or favorite's Peek is in
-  // no list while it's one; a normal tab from now on, it joins the top of the
-  // Today tabs of the Space the window shows.
+  // A pinned tab's or favorite's Peek is in no list while it's one; a normal
+  // tab from now on, it joins the top of the Today tabs of the Space the window
+  // shows.
   if (tabs::TabInterface* tab = peek.Get();
       tab && model_ && strip()->GetIndexOfTab(tab) != TabStripModel::kNoTab) {
     if (ClairSpaceTabs* lists = window_->space_tabs()) {
@@ -295,7 +295,7 @@ void ClairPeeks::BeginClosing(std::vector<Pair>::iterator pair) {
   }
   pair->closing = true;
   // ClairUI hears it before the parent becomes active, so the card closes the
-  // Peek at once (D4).
+  // Peek at once.
   Changed();
 }
 
@@ -326,7 +326,7 @@ void ClairPeeks::Changed() {
   [window_->bridge() tabListChanged];
 }
 
-// --- Opening (D2) ---
+// --- Opening ---
 
 content::WebContents* ClairPeeks::OpenURL(
     content::WebContents* source,
@@ -445,7 +445,7 @@ void ClairPeeks::Close(tabs::TabInterface* tab) {
     return;
   }
   BeginClosing(pair);
-  // D4: the parent comes back, rather than whichever tab Chromium would pick.
+  // The parent comes back, rather than whichever tab Chromium would pick.
   if (parent && strip()->GetActiveTab() == peek) {
     ActivateTab(parent);
   }
@@ -476,7 +476,7 @@ void ClairPeeks::Expand(tabs::TabInterface* tab) {
   }
   tabs::TabInterface* parent = pair->parent.Get();
   tabs::TabInterface* peek = pair->peek.Get();
-  // The Peek already sits right after its parent (D8).
+  // The Peek already sits right after its parent.
   Unlink(pair);
   if (!peek) {
     return;
@@ -491,7 +491,7 @@ void ClairPeeks::Expand(tabs::TabInterface* tab) {
   }
 }
 
-// --- Moving between windows (share-tabs-across-windows D1) ---
+// --- Moving between windows ---
 
 tabs::TabInterface* ClairPeeks::Release(tabs::TabInterface* parent) {
   auto pair = FindByParent(parent);
@@ -518,11 +518,11 @@ void ClairPeeks::Adopt(tabs::TabInterface* parent, tabs::TabInterface* peek) {
     return;
   }
   // The lists kept its place; the session leaves it out under its new
-  // window too (D9).
+  // window too.
   AddPair(parent, peek);
 }
 
-// --- Tab commands (D7, D8) ---
+// --- Tab commands ---
 
 int ClairPeeks::PeekIndexFor(const tabs::TabInterface* parent) const {
   const int parent_index =
@@ -626,7 +626,7 @@ bool ClairPeeks::ExecuteCommand(int command) {
     return false;
   }
   // The tab commands over the rows are the window's, which knows the
-  // Space's order (add-spaces D5).
+  // Space's order.
   tabs::TabInterface* peek = ActivePeek();
   if (!peek) {
     return false;
@@ -645,7 +645,7 @@ bool ClairPeeks::ExecuteCommand(int command) {
   }
 }
 
-// --- Esc (D6) ---
+// --- Esc ---
 
 bool ClairPeeks::IsConfirmArmed(const tabs::TabInterface* peek) const {
   return peek && confirm_peek_ == peek->GetHandle() &&
@@ -691,7 +691,7 @@ void ClairPeeks::EscapeKept(content::WebContents* contents) {
   [window_->clair_window() peekDidKeepEscape:kConfirmDuration.InSecondsF()];
 }
 
-// --- Keeping the pair together (D8) ---
+// --- Keeping the pair together ---
 
 void ClairPeeks::OnTabStripModelChanged(
     TabStripModel* model,
@@ -773,9 +773,9 @@ void ClairPeeks::ActiveTabChanged(tabs::TabInterface* active) {
     }
     return;
   }
-  // D4: a parent made active some other way than its Peek closing, as when
-  // the tab next to it closes, shows its Peek. ClairUI already shows both;
-  // the Peek becomes active once the tab strip is done.
+  // A parent made active some other way than its Peek closing, as when the tab
+  // next to it closes, shows its Peek. ClairUI already shows both; the Peek
+  // becomes active once the tab strip is done.
   auto pair = FindByParent(active);
   if (pair == pairs_.end() || pair->closing || !pair->peek.Get()) {
     return;
@@ -848,7 +848,7 @@ void ClairPeeks::Repair() {
     }
     const int parent_index = strip()->GetIndexOfTab(parent);
     const int peek_index = strip()->GetIndexOfTab(peek);
-    // add-split-view: after a split's panes, not between them.
+    // After a split's panes, not between them.
     const int target = PeekIndexFor(parent);
     if (parent_index == TabStripModel::kNoTab ||
         peek_index == TabStripModel::kNoTab || peek_index == target) {

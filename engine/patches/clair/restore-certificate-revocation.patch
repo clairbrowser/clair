@@ -1,11 +1,11 @@
 # Fetches Chromium's certificate revocation list, CRLSet, through the component
-# updater (restore-certificate-revocation). None of these hunks is a revert:
-# ungoogled-chromium leaves the configurator and CRLSet's installer alone. The
-# update checker's hunks, which let only CRLSet's check through and keep its
-# downloads on HTTPS, are in clair/restore-web-store.patch beside the store's.
+# updater. None of these hunks is a revert: ungoogled-chromium leaves the
+# configurator and CRLSet's installer alone. The update checker's hunks, which
+# let only CRLSet's check through and keep its downloads on HTTPS, are in
+# clair/restore-web-store.patch beside the store's.
 
 # Not a revert: the component updater checks over HTTPS only, so the HTTP fallback address
-# drops out (D3). It sends no event pings and no language (D4).
+# drops out. It sends no event pings and no language.
 --- a/chrome/browser/component_updater/chrome_component_updater_configurator.cc
 +++ b/chrome/browser/component_updater/chrome_component_updater_configurator.cc
 @@ -117,13 +117,12 @@
@@ -48,7 +48,7 @@
 
  std::string ChromeConfigurator::GetOSLongName() const {
 # Not a revert: CRLSet requires network encryption, so the update checker drops its HTTP
-# download addresses (D3).
+# download addresses.
 --- a/chrome/browser/component_updater/crl_set_component_installer.cc
 +++ b/chrome/browser/component_updater/crl_set_component_installer.cc
 @@ -117,7 +117,8 @@

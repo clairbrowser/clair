@@ -34,12 +34,12 @@ class ExtensionContextMenuModel;
 class ExtensionViewHost;
 }  // namespace extensions
 
-// The sidebar's extension actions (design D7): snapshots from Chromium's
-// toolbar model and actions, running an action as the toolbar would, and its
-// popup page, which ClairUI shows in a window beside the clicked button. It is
-// the browser's ExtensionsContainer, so chrome.action.openPopup() reaches it.
-// It also holds this window's install and remove confirmations
-// (arc-extension-experience D4) and pins newly installed extensions (D5).
+// The sidebar's extension actions: snapshots from Chromium's toolbar model and
+// actions, running an action as the toolbar would, and its popup page, which
+// ClairUI shows in a window beside the clicked button. It is the browser's
+// ExtensionsContainer, so chrome.action.openPopup() reaches it. It also holds
+// this window's install and remove confirmations and pins newly installed
+// extensions.
 class ClairExtensions : public ExtensionsContainer,
                         public ToolbarActionsModel::Observer,
                         public extensions::ExtensionActionDispatcher::Observer,

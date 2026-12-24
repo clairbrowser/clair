@@ -39,8 +39,7 @@ class SequencedTaskRunner;
 
 namespace clair {
 
-// Local State prefs (add-pinned-tabs-and-favorites design D1, add-tab-folders
-// design D1, D3).
+// Local State prefs.
 inline constexpr char kPinsPref[] = "clair.pins";
 inline constexpr char kClosedGroupsPref[] = "clair.closed_groups";
 
@@ -66,7 +65,7 @@ struct PinContainer {
 };
 
 // A pinned tab or favorite: a saved item that stays whether or not a page is
-// open (D1).
+// open.
 struct Pin {
   Pin();
   Pin(const Pin&);
@@ -77,7 +76,7 @@ struct Pin {
   std::string id;
   // Where it shows: a pin in a folder is in the folder's Space.
   PinContainer container;
-  // Its sort key in its container (add-tab-folders D1, clair_order_key.h).
+  // Its sort key in its container (clair_order_key.h).
   std::string order;
   // The pinned URL.
   GURL url;
@@ -85,15 +84,15 @@ struct Pin {
   std::string title;
   // The custom name, or empty.
   std::string name;
-  // add-split-view D10: the pinned or favorited split holding the pin, or
-  // empty, and its pane there, 0 for the leading one. A pin in a split takes
-  // no place of its own: its container is the split's, and `order` is empty.
+  // The pinned or favorited split holding the pin, or empty, and its pane
+  // there, 0 for the leading one. A pin in a split takes no place of its own:
+  // its container is the split's, and `order` is empty.
   std::string split;
   int split_index = 0;
 };
 
-// A pinned or favorited split (add-split-view D10): two pins in one place,
-// shown side by side when selected.
+// A pinned or favorited split: two pins in one place, shown side by side when
+// selected.
 struct PinnedSplit {
   // A lowercase UUID, which never changes.
   std::string id;
@@ -103,12 +102,11 @@ struct PinnedSplit {
   std::string order;
   // The leading pane's share of the width.
   double ratio = 0.5;
-  // Its custom name, or empty (add-split-view, "Naming a split").
+  // Its custom name, or empty (split-view spec, "Naming a split").
   std::string name;
 };
 
-// A folder in a Space's pinned section, or in another folder (add-tab-folders
-// D1, nest-tab-folders D1).
+// A folder in a Space's pinned section, or in another folder.
 struct Folder {
   // What holds its items.
   PinContainer Contents() const;
@@ -123,8 +121,7 @@ struct Folder {
   std::string name;
 };
 
-// Every pin and folder, kept in Chromium's Local State, one record each
-// (add-tab-folders design D1):
+// Every pin and folder, kept in Chromium's Local State, one record each:
 //
 //   clair.pins  { "version": 1,
 //                 "items": {
@@ -144,7 +141,7 @@ struct Folder {
 //                               "ratio": 0.5, "name": "…" },
 //                   "<uuid>": { "kind": "pin", "split": "<split uuid>",
 //                               "index": 0, "url": "https://…", … } } }
-//   clair.closed_groups  ["<group uuid>", …]   // this Mac's (D3)
+//   clair.closed_groups  ["<group uuid>", …]   // this Mac's
 //
 // A folder is stored as a group ("kind": "group", and a pin's "group"), the
 // name tab groups will share. A folder or a pinned tab names its Space and, in
@@ -154,20 +151,20 @@ struct Folder {
 // folder moving to another Space, which rewrites the Space of everything in it
 // too. A pin shows in its folder's Space while the folder exists, and at the
 // top level of its own Space when it's missing. Folders hold pins, splits and
-// folders, up to ClairMaxFolderDepth deep (nest-tab-folders D1, D2): the store
-// refuses a write that would go deeper or put a folder inside itself, and on
-// load a folder whose outer folder is missing, that is inside itself or that
-// is too deep goes to its Space's top level. add-split-view D10: a split has
-// the place a pin has, and its two pins name it and their pane instead of a
-// place of their own, so moving a split rewrites its record only. A split
-// that hasn't exactly a pin for each pane on load keeps the pins it has as
-// pins in its place. On load, a record whose Space or profile
-// is missing, or without a valid sort key, is dropped with its icon.
+// folders, up to ClairMaxFolderDepth deep: the store refuses a write that would
+// go deeper or put a folder inside itself, and on load a folder whose outer
+// folder is missing, that is inside itself or that is too deep goes to its
+// Space's top level. A split has the place a pin has, and its two pins name it
+// and their pane instead of a place of their own, so moving a split rewrites
+// its record only. A split that hasn't exactly a pin for each pane on load
+// keeps the pins it has as pins in its place. On load, a record whose Space or
+// profile is missing, or without a valid sort key, is dropped with its icon.
 //
 // Each pin's icon is a PNG of at most 64 × 64 pixels in
 // `<user data dir>/Clair Pin Icons/<pin uuid>.png`, written and read on a
-// background sequence. It also remembers the last 25 pins and folders removed
-// this session, for Restore Last Closed Tab (D3, add-tab-folders D7).
+// background sequence, and not a row of Chromium's favicon database, which
+// clearing history empties. It also remembers the last 25 pins and folders
+// removed this session, for Restore Last Closed Tab.
 class ClairPinStore {
  public:
   class Observer : public base::CheckedObserver {
@@ -179,7 +176,7 @@ class ClairPinStore {
     virtual void OnPinsChanged(const PinContainer& section) = 0;
   };
 
-  // A pin or folder removed this session (D3, add-tab-folders D7).
+  // A pin or folder removed this session.
   struct Removal {
     Removal();
     Removal(const Removal&);
@@ -191,14 +188,14 @@ class ClairPinStore {
       bool was_closed = false;
     };
     // For a folder's removal, the folder and then every folder in it, each
-    // after the one that holds it (nest-tab-folders D4).
+    // after the one that holds it.
     std::vector<RemovedFolder> folders;
     // The pin, or the folder's pins at every depth in the sidebar's order,
     // each with its place and key.
     std::vector<Pin> pins;
-    // add-split-view D10: the split removed with its pins, or the folder's
-    // splits; or, with `partner`, the split one pane closed out of, whose
-    // other pin, `partner`, kept its place.
+    // The split removed with its pins, or the folder's splits; or, with
+    // `partner`, the split one pane closed out of, whose other pin, `partner`,
+    // kept its place.
     std::vector<PinnedSplit> splits;
     std::string partner;
     base::Time time;
@@ -222,8 +219,7 @@ class ClairPinStore {
   const Pin* Find(std::string_view id) const;
   const Folder* FindFolder(std::string_view id) const;
   const PinnedSplit* FindSplit(std::string_view id) const;
-  // add-split-view D10: a split's pins, leading pane first; empty for an
-  // unknown split.
+  // A split's pins, leading pane first; empty for an unknown split.
   std::vector<const Pin*> PinsOfSplit(std::string_view id) const;
   // The other pin of `pin`'s split, or null.
   const Pin* PartnerOf(std::string_view pin) const;
@@ -235,17 +231,16 @@ class ClairPinStore {
   // section's top-level ones only.
   std::vector<const Pin*> PinsIn(const PinContainer& container) const;
   // Every pinned tab of a Space, its folders' included, in the sidebar's
-  // order (add-tab-folders D9).
+  // order.
   std::vector<const Pin*> AllPinsIn(std::string_view space) const;
-  // Every pin in a folder, at any depth, in the sidebar's order
-  // (nest-tab-folders D4).
+  // Every pin in a folder, at any depth, in the sidebar's order.
   std::vector<const Pin*> PinsUnder(std::string_view folder) const;
   // Every folder in a folder, at any depth, each after the one that holds it.
   std::vector<const Folder*> FoldersUnder(std::string_view folder) const;
   // A container's own folders, in order.
   std::vector<const Folder*> FoldersIn(const PinContainer& container) const;
   // The outermost closed folder holding what `container` holds, or empty:
-  // the one that lists it (nest-tab-folders D10).
+  // the one that lists it.
   std::string ClosedFolderAround(const PinContainer& container) const;
   // A pin's, split's or folder's index among its container's children; a
   // pin in a split has its split's.
@@ -254,10 +249,10 @@ class ClairPinStore {
   std::string ProfileOf(const Pin& pin) const;
   // The cached icon, or nil.
   NSImage* IconOf(std::string_view id) const;
-  // add-tab-folders D3: whether a folder is open on this Mac.
+  // Whether a folder is open on this Mac.
   bool IsOpen(std::string_view folder) const;
-  // nest-tab-folders D10: whether a window has shown the pin's tab since the
-  // outermost closed folder around it closed. In memory only.
+  // Whether a window has shown the pin's tab since the outermost closed folder
+  // around it closed. In memory only.
   bool WasShown(std::string_view pin) const;
   // Records that a window shows the pin's tab now, or forgets that any did.
   // It means something only while the pin's page is open. Returns whether
@@ -275,15 +270,15 @@ class ClairPinStore {
   // or a folder to `index` in a Space's section or in a folder, with
   // everything in it. A pin of a split moves its split. Refuses a folder
   // container of another Space, and a folder in the favorites, inside itself
-  // or too deep (nest-tab-folders D2). Returns whether anything moved.
+  // or too deep. Returns whether anything moved.
   bool Move(std::string_view id, const PinContainer& container, size_t index);
   // Removes the pin, or the split holding it with both its pins. With
-  // `remember`, Restore Last Closed Tab can bring it back (D3): the caller
+  // `remember`, Restore Last Closed Tab can bring it back: the caller
   // removes it before closing its tab, so the tab's own entry in Chromium's
   // recently closed list is the newer.
   void Remove(std::string_view id, bool remember);
 
-  // --- Splits (add-split-view D10) ---
+  // --- Splits ---
   struct NewPin {
     GURL url;
     std::string title;
@@ -315,7 +310,7 @@ class ClairPinStore {
   // Keeps `icon` as the pin's, nil leaving it as it is.
   void SetIcon(std::string_view id, NSImage* icon);
 
-  // --- Folders (add-tab-folders D1, D3, D7, D11) ---
+  // --- Folders ---
   // A folder's name as the store keeps it: trimmed and cut to
   // kMaxNameLength.
   static std::string CleanFolderName(std::string_view name);
@@ -328,7 +323,7 @@ class ClairPinStore {
   // An empty name is ignored.
   void RenameFolder(std::string_view id, std::string_view name);
   // `shown` are the pins in it, at any depth, that a window shows as it
-  // closes: those it lists (nest-tab-folders D10).
+  // closes: those it lists.
   void SetOpen(std::string_view id,
                bool open,
                const std::set<std::string>& shown = {});
@@ -337,17 +332,15 @@ class ClairPinStore {
   // copy's ID, or empty.
   std::string DuplicateFolder(std::string_view id);
   // Removes the folder and everything in it; with `remember`, as one removal
-  // that Restore Last Closed Tab brings back whole (D7). Returns the pins'
-  // IDs.
+  // that Restore Last Closed Tab brings back whole. Returns the pins' IDs.
   std::vector<std::string> RemoveFolder(std::string_view id, bool remember);
 
-  // add-pinned-tabs-and-favorites D9: a Space was deleted, or a profile
-  // removed: its pins, folders and their icons go, unremembered. Returns the
-  // IDs of the pins removed.
+  // A Space was deleted, or a profile removed: its pins, folders and their
+  // icons go, unremembered. Returns the IDs of the pins removed.
   std::vector<std::string> RemoveContainer(const PinContainer& container);
 
-  // D3: the newest pin or folder removed this session whose tabs used
-  // `profile` and whose Space or profile still exists, or null.
+  // The newest pin or folder removed this session whose tabs used `profile` and
+  // whose Space or profile still exists, or null.
   const Removal* NewestRemoval(std::string_view profile) const;
   // Whether `id` was removed this session, alone or in its folder, and can
   // come back.
@@ -380,18 +373,18 @@ class ClairPinStore {
   void Notify(const PinContainer& container);
   // Rebuilds every container's children, sorted by key, then by ID.
   void Index();
-  // nest-tab-folders D1: puts each loaded folder in the one `outer` names for
-  // it, where that exists, makes no loop and has room.
+  // Puts each loaded folder in the one `outer` names for it, where that exists,
+  // makes no loop and has room.
   void PlaceFolders(std::map<std::string, std::string> outer);
-  // add-split-view D10: a split's pins follow its container.
+  // A split's pins follow its container.
   void PlaceSplitPins(const PinnedSplit& split);
   // Turns each split that hasn't a pin for each pane into the pins it has.
   void RepairSplits();
   // Whether `container` exists: its Space or profile, and its folder, which
   // must be of that Space.
   bool IsValid(const PinContainer& container) const;
-  // nest-tab-folders D2: how deep a container's items are in folders: 0 for a
-  // Space's section, 1 for a folder in it.
+  // How deep a container's items are in folders: 0 for a Space's section, 1 for
+  // a folder in it.
   int DepthOf(const PinContainer& container) const;
   // How many folders deep a folder is, counting itself: 1 without folders.
   int HeightOf(std::string_view folder) const;
@@ -420,9 +413,9 @@ class ClairPinStore {
   // The children of each container, in order.
   std::map<PinContainer, std::vector<std::string>> children_;
   std::set<std::string> closed_;
-  // nest-tab-folders D10: when a window last came to show each pin, and when
-  // each folder closed, by a count. Each closed folder has its own, so one
-  // that closes around another leaves what that one lists alone.
+  // When a window last came to show each pin, and when each folder closed, by a
+  // count. Each closed folder has its own, so one that closes around another
+  // leaves what that one lists alone.
   uint64_t clock_ = 0;
   std::map<std::string, uint64_t> shown_at_;
   std::map<std::string, uint64_t> closed_at_;
@@ -434,7 +427,7 @@ class ClairPinStore {
   base::WeakPtrFactory<ClairPinStore> weak_factory_{this};
 };
 
-// D2: whether `url` is `pinned` once both lose their query and fragment.
+// Whether `url` is `pinned` once both lose their query and fragment.
 bool SamePinnedURL(const GURL& url, const GURL& pinned);
 
 }  // namespace clair

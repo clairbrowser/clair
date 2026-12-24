@@ -24,10 +24,10 @@ namespace tabs {
 class TabInterface;
 }  // namespace tabs
 
-// add-peek design D9: Peeks end with the session. Chromium saves them like any
-// tab, tagged with this key, and session restore and Reopen Closed Window
-// leave tagged tabs out (engine/patches/clair/peek-session.patch). The key is
-// spelled out again in components/sessions, which can't include this.
+// Peeks end with the session. Chromium saves them like any tab, tagged with
+// this key, and session restore and Reopen Closed Window leave tagged tabs out
+// (engine/patches/clair/peek-session.patch). The key is spelled out again in
+// components/sessions, which can't include this.
 namespace clair {
 
 inline constexpr char kPeekSessionKey[] = "clair_peek";

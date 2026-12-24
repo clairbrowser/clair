@@ -69,7 +69,7 @@
 
 namespace {
 
-// Arc shows five rows (D11).
+// Arc shows five rows.
 constexpr size_t kMaxSuggestions = 5;
 
 // What a row opens and how, kept for -openSuggestion:.
@@ -145,8 +145,8 @@ class ControllerObserver : public AutocompleteController::Observer {
   ClairChromiumAutocomplete* __weak session_;
 };
 
-// Whether the user bookmarked `url` (add-bookmarks-menu D8). `model` is the
-// profile's bookmarks, or its original profile's in incognito.
+// Whether the user bookmarked `url`. `model` is the profile's bookmarks, or its
+// original profile's in incognito.
 bool IsBookmarked(bookmarks::BookmarkModel* model, const GURL& url) {
   return model && model->loaded() && bookmarks::IsBookmarkedByUser(model, url);
 }
@@ -160,8 +160,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
   if (AutocompleteMatch::IsSearchType(match.type)) {
     return ClairSuggestionKindSearch;
   }
-  // add-bookmarks-menu D8: a bookmarked page looks the same whether bookmarks
-  // or history suggested it.
+  // A bookmarked page looks the same whether bookmarks or history suggested it.
   if (IsBookmarked(bookmark_model, match.destination_url)) {
     return ClairSuggestionKindBookmark;
   }
@@ -219,7 +218,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
     if (browserWindow) {
       _browserWindow = browserWindow->GetWeakPtr();
       Profile* profile = browserWindow->browser()->GetProfile();
-      // add-bookmarks-menu D8: the omnibox's own sources, bookmarks included.
+      // The omnibox's own sources, bookmarks included.
       AutocompleteControllerConfig config{
           .provider_types = AutocompleteClassifier::DefaultOmniboxProviders()};
       _controller = std::make_unique<AutocompleteController>(
@@ -475,8 +474,8 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
     [self showEmptyQueryList];
     return;
   }
-  // restore-google-search D6: nothing goes to the search engine, or any other
-  // remote source, until the user changes the text the bar opened with.
+  // Nothing goes to the search engine, or any other remote source, until the
+  // user changes the text the bar opened with.
   [self startWithText:query
         inKeywordMode:false
      omitAsynchronous:query == *_startingText];
@@ -515,7 +514,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
   [self queryText:text];
 }
 
-// D11: with an empty query, the window's other tabs by last use, then the profile's
+// With an empty query, the window's other tabs by last use, then the profile's
 // most visited sites. ungoogled-chromium's zero-suggest has no remote source,
 // so this list is built here.
 - (void)showEmptyQueryList {
@@ -588,7 +587,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
       break;
     }
     ClairChromiumSuggestion* suggestion = [[ClairChromiumSuggestion alloc] init];
-    // add-bookmarks-menu D8: a bookmarked page shows the bookmark icon.
+    // A bookmarked page shows the bookmark icon.
     const bool bookmarked = IsBookmarked(self.bookmarkModel, site.url);
     suggestion.kind =
         bookmarked ? ClairSuggestionKindBookmark : ClairSuggestionKindHistory;
@@ -638,8 +637,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
     suggestion.destination = net::NSURLWithGURL(match.destination_url);
     suggestion.hasTabMatch = match.has_tab_match.value_or(false);
     // Searches keep the magnifier, as in Arc, and bookmarked pages show the
-    // bookmark icon without waiting on the favicon database
-    // (add-bookmarks-menu D8).
+    // bookmark icon without waiting on the favicon database.
     if (suggestion.kind != ClairSuggestionKindSearch &&
         suggestion.kind != ClairSuggestionKindBookmark) {
       suggestion.icon = [self faviconForPageURL:match.destination_url];
@@ -772,8 +770,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
       params.disposition = WindowOpenDisposition::kNewWindow;
       break;
   }
-  // add-pinned-tabs-and-favorites D7: another site leaves a favorite's page
-  // as it is, in a new Today tab.
+  // Another site leaves a favorite's page as it is, in a new Today tab.
   if (params.disposition == WindowOpenDisposition::kCurrentTab &&
       clair::LeavesFavorite(_browserWindow.get(), destination.url)) {
     params.disposition = WindowOpenDisposition::kNewForegroundTab;

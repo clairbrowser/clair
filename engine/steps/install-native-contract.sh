@@ -1,6 +1,6 @@
 #!/bin/bash
 # Puts the native layer's contract into a Chromium tree, for the hook's overlay
-# files in chrome/browser/clair/ (change 1 design D1, task 9.2):
+# files in chrome/browser/clair/:
 #
 #   ClairHost.h          a copy of native/ClairHost.h, the header ClairUI is
 #                        built against

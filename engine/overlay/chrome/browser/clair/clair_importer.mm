@@ -98,14 +98,14 @@ namespace clair {
 
 namespace {
 
-// D10: the private folders ClairUI makes, in the temporary directory.
+// The private folders ClairUI makes, in the temporary directory.
 constexpr char kFolderPrefix[] = "clair-import-";
-// D8 step 6: pages written per batch.
+// Pages written per batch.
 constexpr size_t kHistoryBatchSize = 1000;
 // The largest icon a pin keeps (ClairPinStore::kMaxIconSize).
 constexpr int kMaxPinIconSize = 64;
 
-// --- The plan (design D3) ---
+// --- The plan ---
 
 struct PlanTab {
   GURL url;
@@ -166,7 +166,7 @@ struct PlanProfile {
   std::vector<PlanExtension> extensions;
 };
 
-// import-link-rules D3: a rule opening links in a Space of the plan.
+// A rule opening links in a Space of the plan.
 struct PlanLinkRule {
   LinkRuleMatch match = LinkRuleMatch::kContains;
   std::string text;
@@ -362,7 +362,7 @@ std::optional<Plan> ParsePlan(const std::string& json) {
   return plan;
 }
 
-// --- The summary (D3) ---
+// --- The summary ---
 
 struct Counts {
   int spaces = 0;
@@ -417,9 +417,9 @@ bool IsOpenableURL(const GURL& url) {
           url.SchemeIs("chrome") || url.SchemeIs("about"));
 }
 
-// --- Reading the copies, on a blocking sequence (D7) ---
+// --- Reading the copies, on a blocking sequence ---
 
-// SQLite's quick_check: a copy torn as it was made fails it (D7).
+// SQLite's quick_check: a copy torn as it was made fails it.
 bool PassesQuickCheck(sql::Database& db) {
   sql::Statement check(db.GetUniqueStatement("PRAGMA quick_check"));
   return check.Step() && check.ColumnString(0) == "ok";
@@ -438,6 +438,8 @@ base::Time FromChromiumTime(int64_t microseconds) {
 // A Chromium `History` copy's visible pages.
 HistoryRead ReadChromiumHistory(const base::FilePath& path) {
   HistoryRead result;
+  // Read-write, though only read: SQLite can roll back a hot journal or fold
+  // in a log only with write access, and the copy is thrown away.
   sql::Database db(sql::DatabaseOptions(), /*tag=*/"History");
   if (!db.Open(path) || !PassesQuickCheck(db)) {
     return result;
@@ -462,7 +464,7 @@ HistoryRead ReadChromiumHistory(const base::FilePath& path) {
   return result;
 }
 
-// Safari's exported `History.json` (D6): `history[]` with `url`, `title`,
+// Safari's exported `History.json`: `history[]` with `url`, `title`,
 // `time_usec` (microseconds since 1970) and `visit_count`. A page listed
 // more than once keeps its latest visit.
 HistoryRead ReadSafariHistory(const base::FilePath& path) {
@@ -519,7 +521,7 @@ struct FaviconsRead {
   std::map<GURL, std::vector<unsigned char>> page_icons;
 };
 
-// D8 step 7: the icons of `pages` in a Chromium `Favicons` copy.
+// The icons of `pages` in a Chromium `Favicons` copy.
 FaviconsRead ReadFavicons(const base::FilePath& path, std::set<GURL> pages) {
   FaviconsRead result;
   sql::Database db(sql::DatabaseOptions(), /*tag=*/"Thumbnail");
@@ -583,10 +585,10 @@ struct SessionRead {
   std::vector<PlanItem> today;
 };
 
-// D13: Chrome's last session, read from the copy of its `Sessions` folder
-// with Chromium's own reader, on `backend`'s sequence. Each window, in order,
-// gives its pinned tabs and its other tabs; the two tabs of a split become
-// one split with its ratio; groups are ignored.
+// Chrome's last session, read from the copy of its `Sessions` folder with
+// Chromium's own reader, on `backend`'s sequence. Each window, in order, gives
+// its pinned tabs and its other tabs; the two tabs of a split become one split
+// with its ratio; groups are ignored.
 SessionRead ReadChromeSession(
     scoped_refptr<sessions::CommandStorageBackend> backend) {
   SessionRead result;
@@ -655,7 +657,7 @@ SessionRead ReadChromeSession(
   return result;
 }
 
-// --- History, on the history thread (D8 step 6) ---
+// --- History, on the history thread ---
 
 // Keeps the pages the destination hasn't visited at or after the source's
 // last visit, looked up in its visits, and drops pages history would expire.
@@ -751,7 +753,7 @@ SplitKey KeyOf(const GURL& a, const GURL& b) {
   return a < b ? SplitKey(a, b) : SplitKey(b, a);
 }
 
-// --- Today tabs (D8 step 4; add-onboarding design D5) ---
+// --- Today tabs ---
 
 GURL URLOf(tabs::TabInterface* tab) {
   content::WebContents* contents = tab ? tab->GetContents() : nullptr;
@@ -776,7 +778,7 @@ tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
   std::unique_ptr<content::WebContents> contents =
       content::WebContents::Create(params);
   // Its Space, place and name before it joins the strip, as a restored
-  // tab's (add-spaces D6).
+  // tab's.
   ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
   if (!tab.name.empty()) {
     ClairSpaceTabs::SetRestoredPinTag(contents.get(), std::string(),
@@ -899,7 +901,7 @@ class TodayWriter {
   int rank_ = 0;
 };
 
-// --- Today tabs kept for the first window (add-onboarding design D5) ---
+// --- Today tabs kept for the first window ---
 
 // Local State: the Today items an import made with no window open, each
 // {"space": id, "profile": id, "kind": "tab" or "split", "panes": [{"url",
@@ -1049,7 +1051,7 @@ void WriteKeptTodayIn(const std::string& profile_id,
     return;
   }
   if (!member) {
-    // D5: kept, and tried again when a window group gets a member for it.
+    // Kept, and tried again when a window group gets a member for it.
     KeptWaitingForMember().insert(profile_id);
     return;
   }
@@ -1086,8 +1088,8 @@ void WriteKeptTodayIn(const std::string& profile_id,
 class ClairImport;
 ClairImport* g_import = nullptr;
 
-// One import (D8): its profiles one after another, each through its steps,
-// then the summary. It deletes itself when done.
+// One import: its profiles one after another, each through its steps, then the
+// summary. It deletes itself when done.
 class ClairImport {
  public:
   ClairImport(Plan plan,
@@ -1120,7 +1122,7 @@ class ClairImport {
 
   void StepDone() { ++steps_done_; }
 
-  // --- Profiles (D8 step 1) ---
+  // --- Profiles ---
 
   void NextProfile() {
     if (index_ >= plan_.profiles.size()) {
@@ -1136,7 +1138,7 @@ class ClairImport {
       LoadProfile(planned.existing);
       return;
     }
-    // D8 step 1: the profile of that name, so a repeat import merges into it.
+    // The profile of that name, so a repeat import merges into it.
     const std::string name =
         planned.new_name.empty() ? "Imported" : planned.new_name;
     for (const ClairProfiles::Info& info : ClairProfiles::Get()->List()) {
@@ -1147,9 +1149,8 @@ class ClairImport {
       }
     }
     created_ = true;
-    // import-into-first-run-profile D1: in onboarding, the profile the first
-    // run made becomes this one, renamed, in place of a new profile, so only
-    // what the import brings is left.
+    // In onboarding, the profile the first run made becomes this one, renamed,
+    // in place of a new profile, so only what the import brings is left.
     const std::string default_id = ClairProfiles::DefaultID();
     if (ClaimIfDefault(default_id)) {
       ClairProfiles::Get()->Rename(default_id, name);
@@ -1161,10 +1162,10 @@ class ClairImport {
         base::BindOnce(&ClairImport::LoadProfile, weak_factory_.GetWeakPtr()));
   }
 
-  // import-into-first-run-profile D1: the import is about to use `id`. When
-  // it's the default profile, the first run's profile and Space are claimed,
-  // and returns whether they were unclaimed in onboarding: the first Space
-  // the import brings into the profile then takes over the first run's.
+  // The import is about to use `id`. When it's the default profile, the first
+  // run's profile and Space are claimed, and returns whether they were
+  // unclaimed in onboarding: the first Space the import brings into the profile
+  // then takes over the first run's.
   bool ClaimIfDefault(const std::string& id) {
     if (id != ClairProfiles::DefaultID() ||
         !ClairProfiles::Get()->Exists(id) || !ClaimFirstRunProfile()) {
@@ -1221,7 +1222,7 @@ class ClairImport {
     WriteSidebar();
   }
 
-  // D13: Chrome's tabs join its profile's Space.
+  // Chrome's tabs join its profile's Space.
   void OnSessionRead(SessionRead read) {
     PlanProfile& planned = plan_.profiles[index_];
     if (!read.ok) {
@@ -1238,7 +1239,7 @@ class ClairImport {
     WriteSidebar();
   }
 
-  // --- Spaces, pins, folders, splits and favorites (D8 steps 2, 3) ---
+  // --- Spaces, pins, folders, splits and favorites ---
 
   void WriteSidebar() {
     Report("sidebar");
@@ -1254,8 +1255,8 @@ class ClairImport {
     for (const PlanSpace& space : planned.spaces) {
       const std::string id = FindOrCreateSpace(space);
       space_ids_.push_back(id);
-      // For the plan's link rules (import-link-rules D4): the first of the
-      // profile's Spaces of that name, which a later one merged into.
+      // For the plan's link rules: the first of the profile's Spaces of that
+      // name, which a later one merged into.
       if (!id.empty()) {
         imported_spaces_.try_emplace(
             std::make_pair(planned.source_key, space.name), id);
@@ -1278,13 +1279,13 @@ class ClairImport {
     return plan_.profiles[index_].new_name;
   }
 
-  // D8 step 2: a Space named like one of the profile's receives the import.
+  // A Space named like one of the profile's receives the import.
   std::string FindOrCreateSpace(const PlanSpace& space) {
     ClairSpaceStore* store = ClairSpaceStore::Get();
     const std::string name = space.name.empty() ? "Imported" : space.name;
-    // import-into-first-run-profile D2: the first Space the import brings
-    // into the first run's profile is the first run's Space, renamed and
-    // given its icon, so no other is left beside the imported ones.
+    // The first Space the import brings into the first run's profile is the
+    // first run's Space, renamed and given its icon, so no other is left beside
+    // the imported ones.
     if (const std::string id = std::exchange(first_run_space_, std::string());
         !id.empty() && store->ProfileOf(id) == profile_id_) {
       store->Rename(id, name);
@@ -1386,9 +1387,9 @@ class ClairImport {
     }
   }
 
-  // D8 step 3: pins, folders and pinned splits at the end of `container`, a
-  // Space's pinned section or a folder in it, folders closed; a folder named
-  // like one of the container's receives its items (nest-tab-folders D9).
+  // Pins, folders and pinned splits at the end of `container`, a Space's pinned
+  // section or a folder in it, folders closed; a folder named like one of the
+  // container's receives its items.
   void WritePinned(const PinContainer& container,
                    const std::vector<PlanItem>& items) {
     ClairPinStore* store = ClairPinStore::Get();
@@ -1443,7 +1444,7 @@ class ClairImport {
     WritePins(PinContainer::OfProfile(profile_id_), flat, &Counts::favorites);
   }
 
-  // --- Today tabs (D8 step 4) ---
+  // --- Today tabs ---
 
   void WriteToday() {
     bool any = false;
@@ -1454,7 +1455,7 @@ class ClairImport {
         any ? ClairWindowGroup::MostRecentlyActive(nullptr) : nullptr;
     if (!group) {
       if (any && IsOnboardingUnfinished()) {
-        // add-onboarding D5: kept for the first window.
+        // Kept for the first window.
         KeepTodayForFirstWindow();
       } else if (any) {
         summary_.Skip("importFailed", "Today tabs");
@@ -1499,9 +1500,9 @@ class ClairImport {
     SidebarDone();
   }
 
-  // add-onboarding D5: the Today items that pass the checks WriteTodayIn
-  // makes, kept in Local State for the first window and counted as
-  // imported; one the list already holds counts as already in Clair.
+  // The Today items that pass the checks WriteTodayIn makes, kept in Local
+  // State for the first window and counted as imported; one the list already
+  // holds counts as already in Clair.
   void KeepTodayForFirstWindow() {
     const PlanProfile& planned = plan_.profiles[index_];
     KeptTodayBatch batch;
@@ -1534,7 +1535,7 @@ class ClairImport {
     WriteBookmarks();
   }
 
-  // --- Bookmarks (D8 step 5) ---
+  // --- Bookmarks ---
 
   void WriteBookmarks() {
     const PlanProfile& planned = plan_.profiles[index_];
@@ -1612,7 +1613,7 @@ class ClairImport {
     ReadHistory();
   }
 
-  // --- History (D8 step 6) ---
+  // --- History ---
 
   void ReadHistory() {
     const PlanProfile& planned = plan_.profiles[index_];
@@ -1638,9 +1639,9 @@ class ClairImport {
     }
     history_rows_ = std::move(read.rows);
     history_next_ = 0;
-    // add-browser-import design, Open Questions: History and the command bar
-    // treat every source alike but the actor's, so Safari's visits say so and
-    // the others take Chromium's generic import source.
+    // History and the command bar treat every source alike but the actor's, so
+    // Safari's visits say so and the others take Chromium's generic import
+    // source.
     visit_source_ = safari ? history::SOURCE_SAFARI_IMPORTED
                            : history::SOURCE_OS_MIGRATION_IMPORTED;
     NextHistoryBatch();
@@ -1687,7 +1688,7 @@ class ClairImport {
     ReadFaviconsStep();
   }
 
-  // --- Favicons (D8 step 7) ---
+  // --- Favicons ---
 
   void ReadFaviconsStep() {
     const PlanProfile& planned = plan_.profiles[index_];
@@ -1746,7 +1747,7 @@ class ClairImport {
     NextExtension();
   }
 
-  // --- Extensions (D8 step 8) ---
+  // --- Extensions ---
 
   void NextExtension() {
     const PlanProfile& planned = plan_.profiles[index_];
@@ -1785,6 +1786,7 @@ class ClairImport {
             profile_.get(), extension.id, extension.manifest->Clone(),
             /*strict_manifest_check=*/false);
     approval->skip_post_install_ui = true;
+    // Not WebstoreStandaloneInstaller, whose first step needs Google's API key.
     auto installer = base::MakeRefCounted<extensions::WebstoreInstaller>(
         profile_.get(),
         base::BindOnce(&ClairImport::ExtensionInstalled,
@@ -1836,7 +1838,7 @@ class ClairImport {
                                   weak_factory_.GetWeakPtr()));
   }
 
-  // --- Link rules (import-link-rules D4) ---
+  // --- Link rules ---
 
   // Once every profile's Spaces exist: each rule opens links in the Clair
   // Space its source Space came over to, after Clair's own rules. A rule
@@ -1888,8 +1890,8 @@ class ClairImport {
   }
 
  public:
-  // D10: removes `folder` once it's checked to be an import's private folder
-  // in the temporary directory, never anything else the plan names.
+  // Removes `folder` once it's checked to be an import's private folder in the
+  // temporary directory, never anything else the plan names.
   static void RemoveFolder(const base::FilePath& folder) {
     if (folder.empty()) {
       return;
@@ -1932,8 +1934,8 @@ class ClairImport {
   // Whether the import created the current profile, or took over the first
   // run's in its place.
   bool created_ = false;
-  // import-into-first-run-profile D2: the first run's Space, until the first
-  // Space the import brings into the current profile takes it over.
+  // The first run's Space, until the first Space the import brings into the
+  // current profile takes it over.
   std::string first_run_space_;
   // Each planned Space's ID, or empty when it couldn't be made.
   std::vector<std::string> space_ids_;
@@ -1992,14 +1994,14 @@ void WriteKeptTodayTabs() {
   if (!group || !group->shown()) {
     return;
   }
-  // D5: a tab whose Space, or its profile, has gone is dropped.
+  // A tab whose Space, or its profile, has gone is dropped.
   ClairSpaceStore* store = ClairSpaceStore::Get();
   base::ListValue kept;
   std::set<std::string> profiles;
   bool dropped = false;
   for (const base::Value& entry : state->GetList(kKeptTodayPref)) {
     std::optional<KeptToday> item = KeptItemOf(entry);
-    // D5: a tab whose Space has gone, or whose profile has, is dropped, even
+    // A tab whose Space has gone, or whose profile has, is dropped, even
     // when its Space has passed to another profile.
     const std::string profile =
         item && store->Contains(item->space) ? store->ProfileOf(item->space)

@@ -35,8 +35,8 @@ constexpr char kNameKey[] = "name";
 constexpr char kIconKey[] = "icon";
 constexpr char kProfileKey[] = "profile";
 
-// The directory of the profile saved as `stored` (add-tab-folders D13), or
-// the one a Space falls back to (add-profiles design D2).
+// The directory of the profile saved as `stored`, or the one a Space falls back
+// to.
 std::string ExistingProfile(const std::string* stored) {
   ClairProfiles* profiles = ClairProfiles::Get();
   std::string directory =
@@ -62,9 +62,9 @@ std::string CleanIcon(std::string_view icon) {
              : std::string();
 }
 
-// The first Space's name in the language ClairUI shows, cut like any other
-// (close-localization-gaps design D2). ClairUI's entry point is set before
-// anything first uses the store; a bare engine names it in English.
+// The first Space's name in the language ClairUI shows, cut like any other.
+// ClairUI's entry point is set before anything first uses the store; a bare
+// engine names it in English.
 std::string FirstSpaceName() {
   std::string name =
       Clean(base::SysNSStringToUTF8(EngineText(ClairEngineTextFirstSpaceName)),
@@ -105,8 +105,7 @@ void ClairSpaceStore::Load() {
       const base::DictValue* entry = value.GetIfDict();
       const std::string* name = entry ? entry->FindString(kNameKey) : nullptr;
       const std::string* order = entry ? entry->FindString(kOrderKey) : nullptr;
-      // add-tab-folders D12: a Space without a sort key, as saved before it,
-      // is left out.
+      // A Space without a sort key, as saved before it, is left out.
       if (!base::Uuid::ParseLowercase(id).is_valid() || !name || !order ||
           !IsValidOrderKey(*order)) {
         continue;
@@ -123,8 +122,8 @@ void ClairSpaceStore::Load() {
     }
     Sort();
   }
-  // There are no existing users to migrate (design, Context): anything else
-  // starts over with one Space.
+  // There are no existing users to migrate: anything else starts over with one
+  // Space.
   if (spaces_.empty()) {
     spaces_.push_back({base::Uuid::GenerateRandomV4().AsLowercaseString(),
                        FirstSpaceName(), std::string(),
@@ -143,7 +142,7 @@ void ClairSpaceStore::Save() {
     if (!space.icon.empty()) {
       entry.Set(kIconKey, space.icon);
     }
-    // add-tab-folders D13: the profile's ID, not its directory.
+    // The profile's ID, not its directory.
     entry.Set(kProfileKey, profiles->StoredIDOf(space.profile));
     entry.Set(kOrderKey, space.order);
     entries.Set(space.id, std::move(entry));
@@ -216,7 +215,7 @@ std::string ClairSpaceStore::Create(std::string_view name,
   if (space.name.empty() || !ClairProfiles::Get()->Exists(profile)) {
     return std::string();
   }
-  // D12: after the last.
+  // After the last.
   space.order = KeyAt(spaces_.size(), space.id);
   std::string id = space.id;
   spaces_.push_back(std::move(space));
@@ -254,7 +253,7 @@ void ClairSpaceStore::Move(std::string_view id, int index) {
   if (to == *from) {
     return;
   }
-  // add-tab-folders D12: only the Space that moved gets a new key.
+  // Only the Space that moved gets a new key.
   const std::string key = KeyAt(to, id);
   auto it = std::ranges::find(spaces_, id, &Space::id);
   it->order = key;
@@ -340,8 +339,8 @@ void ClairSpaceStore::KeepWindows(const std::set<std::string>& groups) {
 }
 
 std::vector<std::string> ClairSpaceStore::reopen_profiles() const {
-  // Saved by the profiles' own IDs (add-tab-folders D13); a profile this Mac
-  // no longer has is left out.
+  // Saved by the profiles' own IDs; a profile this Mac no longer has is left
+  // out.
   std::vector<std::string> profiles;
   ClairProfiles* known = ClairProfiles::Get();
   for (const base::Value& stored : prefs_->GetList(kReopenProfilesPref)) {
@@ -387,7 +386,7 @@ std::string ClairSpaceStore::last_space() const {
 
 void ClairSpaceStore::SetLastSpace(std::string_view id) {
   // Not while quitting: each window that closes makes another key, and the
-  // next launch opens the Space shown before the quit (add-profiles D6).
+  // next launch opens the Space shown before the quit.
   if (browser_shutdown::IsTryingToQuit() ||
       browser_shutdown::HasShutdownStarted()) {
     return;

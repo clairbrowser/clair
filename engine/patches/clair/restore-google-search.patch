@@ -1,6 +1,6 @@
-# Restores Google as the default search engine, with search suggestions on
-# (restore-google-search, design D1, D2, D4 and D7). Each revert names the
-# upstream patch and hunk it undoes; the rest of those patches stays applied.
+# Restores Google as the default search engine, with search suggestions on.
+# Each revert names the upstream patch and hunk it undoes; the rest of those
+# patches stays applied.
 #
 # The Google entry's addresses are literal https://www.google.com/ ones, not
 # Chromium's {google:baseURL} and {google:baseSuggestURL}: those come from
@@ -49,9 +49,10 @@
        user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
  #if BUILDFLAG(IS_ANDROID)
    registry->RegisterStringPref(
-# Not a revert: keeps the New Tab page ungoogled-chromium showed with "No Search" (D7). With Google as
-# the default, Chromium would switch to its Google New Tab page, whose logo, search box, voice search
-# and Lens buttons Clair doesn't turn on.
+# Not a revert: keeps the New Tab page ungoogled-chromium showed with "No
+# Search". With Google as the default, Chromium would switch to its Google New
+# Tab page, whose logo, search box, voice search and Lens buttons Clair doesn't
+# turn on.
 --- a/chrome/browser/search/search.cc
 +++ b/chrome/browser/search/search.cc
 @@ -198,9 +198,10 @@

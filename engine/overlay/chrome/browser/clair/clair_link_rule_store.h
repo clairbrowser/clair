@@ -20,11 +20,10 @@ class PrefService;
 
 namespace clair {
 
-// Local State pref (add-link-rules design D1).
+// Local State pref.
 inline constexpr char kLinkRulesPref[] = "clair.link_rules";
 
-// How a rule matches a link (D3, import-link-rules D5), as ClairHost.h's
-// ClairLinkRuleMatch.
+// How a rule matches a link, as ClairHost.h's ClairLinkRuleMatch.
 enum class LinkRuleMatch {
   // "URLs containing".
   kContains = 0,
@@ -35,7 +34,7 @@ enum class LinkRuleMatch {
 };
 
 // One link rule: links from other apps that match `text` as `match` says
-// open in `space` (D1).
+// open in `space`.
 struct LinkRule {
   // A lowercase UUID, which a later change may use to reorder or sync rules.
   std::string id;
@@ -46,7 +45,7 @@ struct LinkRule {
   std::string space;
 };
 
-// D3: a rule's text read as a URL.
+// A rule's text read as a URL.
 struct LinkRuleURL {
   // A valid http or https URL with a host. For kDomain, "https://" and the
   // domain.
@@ -56,8 +55,8 @@ struct LinkRuleURL {
   bool scheme_free = false;
 };
 
-// import-link-rules D5's reading of a text for `match`: trimmed, not empty and
-// without whitespace, then:
+// The reading of a text for `match`: trimmed, not empty and without whitespace,
+// then:
 // - kContains, kPrefix: with "https://" in front when it has no "scheme://",
 //   a valid http or https URL with a host. Only kContains is scheme-free.
 // - kDomain: a host alone, without a scheme, port, path, query or user, and
@@ -66,16 +65,15 @@ struct LinkRuleURL {
 std::optional<LinkRuleURL> ReadLinkRuleText(std::string_view text,
                                             LinkRuleMatch match);
 
-// import-link-rules D6: `text` as a rule of `match` keeps it. kPrefix gains
-// "https://" when it has no scheme and is canonicalised; kDomain becomes the
-// host of a text that reads as a URL. Otherwise, or when it doesn't read, the
-// text trimmed.
+// `text` as a rule of `match` keeps it. kPrefix gains "https://" when it has no
+// scheme and is canonicalised; kDomain becomes the host of a text that reads as
+// a URL. Otherwise, or when it doesn't read, the text trimmed.
 std::string LinkRuleText(std::string_view text, LinkRuleMatch match);
 
-// D3: whether `rule` matches `link`, ignoring the link's fragment.
+// Whether `rule` matches `link`, ignoring the link's fragment.
 bool LinkRuleMatches(const LinkRule& rule, const GURL& link);
 
-// The link rules, in order, kept in Chromium's Local State (D1):
+// The link rules, in order, kept in Chromium's Local State:
 //
 //   clair.link_rules  { "version": 1,
 //                       "rules": [ { "id": "<uuid>",
@@ -106,7 +104,7 @@ class ClairLinkRuleStore : public ClairSpaceStore::Observer {
   void Replace(std::vector<LinkRule> rules);
 
   // Adds `rules` after the existing ones, in their order, with new IDs, and
-  // saves once (import-link-rules D4). Invalid ones and repeats are dropped.
+  // saves once. Invalid ones and repeats are dropped.
   void Append(std::vector<LinkRule> rules);
 
   // The first rule matching `link`, or null. Only http and https links match.

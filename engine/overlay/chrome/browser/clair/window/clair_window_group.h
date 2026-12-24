@@ -17,21 +17,20 @@ class ClairBrowserWindow;
 class GURL;
 class Profile;
 
-// add-profiles design D3: what the user sees as one window. One Chromium
-// Browser has one profile, so a window that shows Spaces of several profiles
-// is a group of browsers, at most one per profile, of which one is shown and
-// the rest are ordered out. Each member keeps its own ClairBrowserWindow,
-// ClairNativeWindow and ClairWindow. Switching to a Space of another profile
-// swaps the members in place: the incoming one takes the group's frame, is
-// shown and made key, and the outgoing one is ordered out, in one run-loop
-// turn without window animation. In macOS full screen, the incoming member
-// covers the full-screen one instead (D4).
+// What the user sees as one window. One Chromium Browser has one profile, so a
+// window that shows Spaces of several profiles is a group of browsers, at most
+// one per profile, of which one is shown and the rest are ordered out. Each
+// member keeps its own ClairBrowserWindow, ClairNativeWindow and ClairWindow.
+// Switching to a Space of another profile swaps the members in place: the
+// incoming one takes the group's frame, is shown and made key, and the outgoing
+// one is ordered out, in one run-loop turn without window animation. In macOS
+// full screen, the incoming member covers the full-screen one instead.
 //
 // A browser Chromium creates on its own starts a group of its own. Incognito
 // and guest windows are groups of one, which never switch.
 //
 // The groups also hold the windows session restore brings back until it has
-// finished, then arrange them by the user's restore setting (D6).
+// finished, then arrange them by the user's restore setting.
 class ClairWindowGroup {
  public:
   ClairWindowGroup(const ClairWindowGroup&) = delete;
@@ -50,7 +49,7 @@ class ClairWindowGroup {
   // The most recently active regular group other than `except`, or null.
   static ClairWindowGroup* MostRecentlyActive(const ClairWindowGroup* except);
 
-  // A lowercase UUID, which a group's tabs carry in the session (D6).
+  // A lowercase UUID, which a group's tabs carry in the session.
   const std::string& id() const { return id_; }
   // The member the user sees.
   ClairBrowserWindow* shown() const { return shown_; }
@@ -65,13 +64,12 @@ class ClairWindowGroup {
   // The Space the group shows: its shown member's.
   std::string shown_space() const;
 
-  // --- Switching (D3, D4) ---
+  // --- Switching ---
   // Shows `space`, of any profile: the shown member shows it, or the group
   // swaps to its member for the Space's profile, created hidden if need be.
   // `then` runs with the member showing it, once it does, which may wait for
-  // the profile to load; with null if it can't. With `tab`, a row of `space`
-  // or a favorite of its profile, the member shows that tab
-  // (add-tab-switcher-and-tabs-menu D1).
+  // the profile to load; with null if it can't. With `tab`, a row of `space` or
+  // a favorite of its profile, the member shows that tab.
   void ShowSpace(const std::string& space,
                  base::OnceCallback<void(ClairBrowserWindow*)> then = {},
                  tabs::TabHandle tab = tabs::TabHandle::Null());
@@ -90,7 +88,7 @@ class ClairWindowGroup {
   // The shown member shows another Space: clair.windows follows it.
   void ShownSpaceChanged(ClairBrowserWindow* member);
 
-  // D4: the member holding the full-screen NSWindow, or null.
+  // The member holding the full-screen NSWindow, or null.
   ClairBrowserWindow* fullscreen_owner() const;
   // Whether the group is in macOS full screen.
   bool IsFullscreen() const;
@@ -100,17 +98,16 @@ class ClairWindowGroup {
   // the cover becomes the window, as it isn't covering anything any more.
   void OwnerClosing(ClairBrowserWindow* member);
 
-  // --- Closing (D5, D13) ---
+  // --- Closing ---
   // The user closes the window: each member's tabs go to the most recently
   // active other group's member for that profile, created hidden if need be,
   // and the emptied members close. With no other group, every member closes
   // through Chromium's close flow, hidden ones first. `closing`, if any, is a
-  // tab that closes with the window instead of being handed on (D13).
+  // tab that closes with the window instead of being handed on.
   //
-  // keep-today-tabs-on-last-window-close D2: the last regular window, outside
-  // a quit, first asks every member's pages, hidden members first, and only
-  // once all have agreed commits the close: it marks it (D3) and closes the
-  // members.
+  // The last regular window, outside a quit, first asks every member's pages,
+  // hidden members first, and only once all have agreed commits the close: it
+  // marks it and closes the members.
   void CloseByUser(tabs::TabInterface* closing = nullptr);
   // `member`'s close was cancelled, as by staying on a page that asked or
   // declining a warning: the group's close stops, and the members still
@@ -119,17 +116,17 @@ class ClairWindowGroup {
   // Whether the group is closing through Chromium's close flow: a close it
   // started hasn't been cancelled (CloseCancelled()).
   bool IsClosing() const { return closing_; }
-  // keep-today-tabs-on-last-window-close D3, D7: whether the group is the
-  // last regular window, closing with every page agreed: its Today tabs are
-  // kept for the window that opens next, and its pins' tabs unloaded.
+  // Whether the group is the last regular window, closing with every page
+  // agreed: its Today tabs are kept for the window that opens next, and its
+  // pins' tabs unloaded.
   bool IsLastWindowCloseCommitted() const { return closing_ && committed_; }
   // A hidden member whose tabs have all gone closes.
   void MaybeCloseEmptyHiddenMember(ClairBrowserWindow* member);
 
-  // --- Opening (D7, D8) ---
-  // Opens `url`, or a new tab page when it's empty, in a new foreground tab
-  // of `space`: in the most recently active regular group, or a new window.
-  // `then` runs with the member that opened it, or null.
+  // --- Opening ---
+  // Opens `url`, or a new tab page when it's empty, in a new foreground tab of
+  // `space`: in the most recently active regular group, or a new window. `then`
+  // runs with the member that opened it, or null.
   static void OpenInSpace(
       const std::string& space,
       const GURL& url,
@@ -139,13 +136,13 @@ class ClairWindowGroup {
   static std::string SpaceForNewWindow(Profile* profile);
   // The Space of a profile shown most recently in this run, if any.
   static std::string LastShownSpaceOf(const std::string& profile_id);
-  // D7: that Space, or else the profile's first; empty when it has none.
+  // That Space, or else the profile's first; empty when it has none.
   static std::string SpaceOfProfile(const std::string& profile_id);
-  // D8: `window` opened in a profile no Space uses. Its pages open in
+  // `window` opened in a profile no Space uses. Its pages open in
   // clair.last_space instead, and it closes.
   static void HandOverToLastSpace(ClairBrowserWindow* window);
 
-  // --- Session restore (D6) ---
+  // --- Session restore ---
   // Whether `window`'s Show() waits for session restore to finish.
   static bool HoldsShow(ClairBrowserWindow* window);
   // Whether a Show() or Activate() of `window` is start-up's, which mustn't
@@ -160,11 +157,11 @@ class ClairWindowGroup {
   // Called once, when ClairUI starts.
   static void Start();
 
-  // --- Reopening (keep-today-tabs-on-last-window-close D5, D7) ---
-  // The Dock icon, File > New Window or Restore Last Closed Tab with no
-  // regular window open: session restore brings back what the last window
-  // kept, which the arrangement shows as a launch does. True when it did,
-  // or when a window is already on its way; the caller then opens nothing.
+  // --- Reopening ---
+  // The Dock icon, File > New Window or Restore Last Closed Tab with no regular
+  // window open: session restore brings back what the last window kept, which
+  // the arrangement shows as a launch does. True when it did, or when a window
+  // is already on its way; the caller then opens nothing.
   static bool ReopenLastWindow(Profile* profile);
   // Whether the last window's close kept tabs to bring back.
   static bool CanReopenLastWindow();
@@ -177,7 +174,7 @@ class ClairWindowGroup {
   void Remove(ClairBrowserWindow* window);
   // Moves `window` from its group into this one, hidden.
   void Adopt(ClairBrowserWindow* window);
-  // D6: `other` joins the group, hidden (at the shown member's frame with
+  // `other` joins the group, hidden (at the shown member's frame with
   // `at_frame`), or, when the group has a member of its profile, hands its
   // tabs to it and closes.
   void TakeIn(ClairBrowserWindow* other, bool at_frame);
@@ -185,7 +182,7 @@ class ClairWindowGroup {
   void SetID(std::string id);
   // The group `member`'s tabs belong to changed: the session's tags follow.
   static void GroupTagsChanged(ClairBrowserWindow* member);
-  // D4: shows `member` over the full-screen owner, or takes the cover away.
+  // Shows `member` over the full-screen owner, or takes the cover away.
   void Cover(ClairBrowserWindow* member);
   void Uncover();
   // A cover stops covering: window controls, corners and behaviour back.
@@ -193,52 +190,51 @@ class ClairWindowGroup {
   // Closes the next member through Chromium's close flow, hidden ones
   // first.
   void CloseNext();
-  // keep-today-tabs-on-last-window-close D2: asks the next member's pages
-  // whether they may close, without closing any; commits once all agreed.
+  // Asks the next member's pages whether they may close, without closing any;
+  // commits once all agreed.
   void AskNext();
   // A member's pages answered; `generation` names the close that asked.
   void MemberAnswered(int generation, bool proceed);
-  // D3: every page agreed: the members close, each marked as it does.
+  // Every page agreed: the members close, each marked as it does.
   void CommitClose();
-  // D3: `member` is about to close as part of the committed close: its pins'
+  // `member` is about to close as part of the committed close: its pins'
   // tabs are tagged to unload, and its profile listed when it keeps tabs.
   void MarkClosingMember(ClairBrowserWindow* member);
   // The close stopped: the marks are taken back, the members that agreed
-  // ask again next time, and the Space shown is the one last shown (D1).
+  // ask again next time, and the Space shown is the one last shown.
   void CancelClose();
   // A member left while the group closes: the close goes on.
   void ContinueClose();
-  // D6: each profile in clair.reopen_profiles the group has no member for
-  // gets one, whose creation restores the profile's kept tabs.
+  // Each profile in clair.reopen_profiles the group has no member for gets one,
+  // whose creation restores the profile's kept tabs.
   void ReopenProfiles();
 
-  // D6.
   static void SessionRestored(Profile* profile, int tab_count);
   static void ArrangeRestoredWindows();
 
   std::string id_;
   std::vector<raw_ptr<ClairBrowserWindow>> members_;
   raw_ptr<ClairBrowserWindow> shown_ = nullptr;
-  // D4: the member over the full-screen owner, or null.
+  // The member over the full-screen owner, or null.
   raw_ptr<ClairBrowserWindow> cover_ = nullptr;
   raw_ptr<ClairBrowserWindow> fullscreen_owner_ = nullptr;
   // Closing through Chromium's close flow, one member after another.
   bool closing_ = false;
-  // keep-today-tabs-on-last-window-close D2: asking the members' pages, in
-  // `to_ask_`'s order, `asked_` last; then committed (D3).
+  // Asking the members' pages, in `to_ask_`'s order, `asked_` last; then
+  // committed.
   bool asking_ = false;
   bool committed_ = false;
   std::vector<base::WeakPtr<ClairBrowserWindow>> to_ask_;
   base::WeakPtr<ClairBrowserWindow> asked_;
-  // D3: clair.reopen_profiles as the commit found it, put back if the close
+  // Clair.reopen_profiles as the commit found it, put back if the close
   // stops after it.
   std::vector<std::string> reopen_before_commit_;
   // Each close the group starts, or stops, has its own number, so a late
   // answer to an earlier one is ignored.
   int close_generation_ = 0;
-  // D8: handing its pages over; it takes no part any more.
+  // Handing its pages over; it takes no part any more.
   bool handing_over_ = false;
-  // D6: the members session restore arranged, until the group switches; a
+  // The members session restore arranged, until the group switches; a
   // hidden one absorbs start-up's first show (TakeStartupShow).
   std::vector<base::WeakPtr<ClairBrowserWindow>> holds_startup_show_;
   base::WeakPtrFactory<ClairWindowGroup> weak_factory_{this};

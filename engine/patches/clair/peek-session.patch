@@ -1,8 +1,8 @@
-# Peeks end with the session (add-peek design D9). Clair tags a Peek in what
-# Chromium saves for the session and for Reopen Closed Window, and both leave
-# tagged tabs out when they restore, so a Peek never comes back, whether the
-# window closed, Clair quit, a page's leave-page confirmation held things up,
-# or Clair crashed. Expanding a Peek clears its tag.
+# Peeks end with the session. Clair tags a Peek in what Chromium saves for the
+# session and for Reopen Closed Window, and both leave tagged tabs out when they
+# restore, so a Peek never comes back, whether the window closed, Clair quit, a
+# page's leave-page confirmation held things up, or Clair crashed. Expanding a
+# Peek clears its tag.
 #
 # - session_service_base.cc: the session file's rebuild writes the tag again;
 #   it otherwise keeps no tab extra data.
@@ -12,8 +12,7 @@
 #   out. The key is spelled out here, since components can't include chrome.
 #   The same hunk keeps no entry at all for a window whose extra data has
 #   clair_reopen, the last window's close, which session restore reopens
-#   (keep-today-tabs-on-last-window-close design D7; browser_live_tab_context.cc
-#   adds the key in last-window-reopen.patch).
+#   (browser_live_tab_context.cc adds the key in last-window-reopen.patch).
 
 --- a/chrome/browser/sessions/session_service_base.cc
 +++ b/chrome/browser/sessions/session_service_base.cc
@@ -30,7 +29,7 @@
                                              tab->GetLastActiveTime()));
  
 +  // Clair: a Peek keeps its tag through a rebuild, so session restore leaves
-+  // it out (add-peek design D9).
++  // it out.
 +  if (clair::IsPeekTab(tab)) {
 +    command_storage_manager()->AppendRebuildCommand(
 +        sessions::CreateAddTabExtraDataCommand(
@@ -54,7 +53,7 @@
      DVLOG(1) << "ProcessSessionWindows " << windows->size();
  
      PruneWindows(windows);
-+    // Clair: Peeks end with the session (add-peek design D9).
++    // Clair: Peeks end with the session.
 +    clair::DropPeeks(windows);
  
      if (windows->empty()) {
@@ -73,7 +72,7 @@
                &browser_.get())) {
      extra_data.merge(contextual_tasks_controller->GetTabRestoreData(tab));
    }
-+  // Clair: Reopen Closed Window leaves a Peek out (add-peek design D9).
++  // Clair: Reopen Closed Window leaves a Peek out.
 +  clair::AddPeekExtraData(tab, &extra_data);
  
    return extra_data;
@@ -87,7 +86,7 @@
 +  // Clair: the last window's close, tagged by
 +  // chrome/browser/clair/window/clair_space_session, is reopened by session
 +  // restore, so it leaves no entry; the context stays in closing_contexts_,
-+  // so its tabs leave none either (keep-today-tabs-on-last-window-close D7).
++  // so its tabs leave none either.
 +  if (auto reopen = window->extra_data.find("clair_reopen");
 +      reopen != window->extra_data.end() && reopen->second == "1") {
 +    return std::nullopt;
@@ -99,7 +98,7 @@
                  context->GetLiveTabAt(tab_index));
 +    // Clair: a Peek, tagged by chrome/browser/clair/window/clair_peek_session,
 +    // isn't restored with its window; its parent, just before it, is selected
-+    // in its place (add-peek design D9).
++    // in its place.
 +    if (auto peek = tab->extra_data.find("clair_peek");
 +        peek != tab->extra_data.end() && peek->second == "1") {
 +      if (tab_index <= context->GetSelectedIndex()) {

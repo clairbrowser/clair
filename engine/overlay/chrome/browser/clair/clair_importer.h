@@ -13,36 +13,34 @@ class PrefRegistrySimple;
 
 namespace clair {
 
-// add-browser-import design D8: writes an import plan that ClairUI read from
-// another browser. `plan` is the plan's JSON, version 1 (design D3). It
-// creates the plan's new profiles and Spaces, writes its pins, folders,
-// splits, favorites and Today tabs through Clair's stores, its bookmarks,
-// history and favicons through Chromium's services, and installs its
-// extensions from the Chrome Web Store, skipping what the destination already
-// has. `progress` gets the fraction done and the phase; `done` runs once, at
-// the end, with the summary's JSON. One import runs at a time: a plan sent
-// while one runs, or one that doesn't parse, is done at once with a summary
-// saying so. When it ends, the plan's private folder is removed (D10).
+// Writes an import plan that ClairUI read from another browser. `plan` is the
+// plan's JSON, version 1. It creates the plan's new profiles and Spaces, writes
+// its pins, folders, splits, favorites and Today tabs through Clair's stores,
+// its bookmarks, history and favicons through Chromium's services, and installs
+// its extensions from the Chrome Web Store, skipping what the destination
+// already has. `progress` gets the fraction done and the phase; `done` runs
+// once, at the end, with the summary's JSON. One import runs at a time: a plan
+// sent while one runs, or one that doesn't parse, is done at once with a
+// summary saying so. When it ends, the plan's private folder is removed.
 void ApplyImportPlan(
     const std::string& plan,
     base::RepeatingCallback<void(double, const std::string&)> progress,
     base::OnceCallback<void(const std::string&)> done);
 
-// D10: removes the private folders imports left in the temporary directory,
-// as after a crash. Called once at launch.
+// Removes the private folders imports left in the temporary directory, as after
+// a crash. Called once at launch.
 void RemoveLeftoverImportFolders();
 
-// add-onboarding design D5: registers the Local State list of Today tabs an
-// import kept because no window was open while onboarding was unfinished.
+// Registers the Local State list of Today tabs an import kept because no window
+// was open while onboarding was unfinished.
 void RegisterKeptTodayPrefs(PrefRegistrySimple* registry);
 
-// add-onboarding design D5: writes the kept Today tabs into the most recently
-// active window, profile by profile, through its member for each (made
-// hidden if need be), skipping one its Space already shows; each leaves the
-// list once handled. A profile whose member can't be made keeps its tabs
-// until a window group has a member for it; a tab whose Space or profile has
-// gone is dropped. ClairWindowGroup calls it once a group's members, a
-// restored session's included, are in place.
+// Writes the kept Today tabs into the most recently active window, profile by
+// profile, through its member for each (made hidden if need be), skipping one
+// its Space already shows; each leaves the list once handled. A profile whose
+// member can't be made keeps its tabs until a window group has a member for it;
+// a tab whose Space or profile has gone is dropped. ClairWindowGroup calls it
+// once a group's members, a restored session's included, are in place.
 void WriteKeptTodayTabs();
 
 }  // namespace clair

@@ -1,7 +1,6 @@
 # Clair closes Today tabs left idle for the time chosen in Settings without
-# asking (auto-close-unpinned-tabs design D5): a leave-page confirmation that
-# appears on its own, hours after the user left a tab, would be worse than
-# Arc's silent archive.
+# asking: a leave-page confirmation that appears on its own, hours after the
+# user left a tab, would be worse than Arc's silent archive.
 # - tab_enums.h: CLOSE_SKIP_UNLOAD_LISTENERS closes a tab as one whose page
 #   has no unload handlers.
 # - tab_strip_model.cc: CloseWebContentses honours it at its unload checks.
@@ -16,8 +15,8 @@
    CLOSE_EXPAND_SIDE_PANEL = 1 << 2,
 +
 +  // Clair: the tab closes without running its unload handlers, so no
-+  // leave-page confirmation shows, as when Clair closes an idle tab
-+  // (auto-close-unpinned-tabs design D5).
++  // leave-page confirmation shows,
++  // as when Clair closes an idle tab.
 +  CLOSE_SKIP_UNLOAD_LISTENERS = 1 << 3,
  };
  
@@ -32,9 +31,9 @@
 +  // returned from `get_tabs_to_close`. This is a helper method
 +  // bound by ExecuteCloseTabsCommand in order to properly
 +  // protect the stack from reentrancy.
-+  // Clair: public, so Clair closes idle tabs with its own `close_types`, a
-+  // split's two making one entry in the recently closed list
-+  // (auto-close-unpinned-tabs design D5).
++  // Clair: public, so Clair closes idle tabs with its own `close_types`,
++  // a split's two making one entry
++  // in the recently closed list.
 +  void ExecuteCloseTabs(
 +      base::RepeatingCallback<std::vector<tabs::TabHandle>()> get_tabs_to_close,
 +      uint32_t close_types);
@@ -64,7 +63,7 @@
    }
  
 +  // Clair: a tab closed with CLOSE_SKIP_UNLOAD_LISTENERS closes as one whose
-+  // page has none (auto-close-unpinned-tabs design D5).
++  // page has none.
 +  const bool skip_unload =
 +      close_types & TabCloseTypes::CLOSE_SKIP_UNLOAD_LISTENERS;
 +

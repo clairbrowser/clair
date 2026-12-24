@@ -12,22 +12,22 @@
 class Browser;
 class ClairBrowserWindow;
 
-// The bookmarks the native window offers (add-bookmarks-menu design D2 to D4):
-// one list, Chromium's Other Bookmarks, in the profile's BookmarkModel, which
-// an incognito or guest window shares with its original profile.
+// The bookmarks the native window offers: one list, Chromium's Other Bookmarks,
+// in the profile's BookmarkModel, which an incognito or guest window shares
+// with its original profile.
 namespace clair {
 
-// D2: whether the active tab's page is bookmarked by the user, which titles
+// Whether the active tab's page is bookmarked by the user, which titles
 // Bookmarks > Bookmark This Page… "Edit Bookmark…".
 bool IsActivePageBookmarked(Browser* browser);
 
-// D4: IDC_BOOKMARK_THIS_TAB in a native window. Adds the active tab's page to
+// IDC_BOOKMARK_THIS_TAB in a native window. Adds the active tab's page to
 // the end of Other Bookmarks under its title, unless the user has bookmarked
 // it already, then shows the bookmark dialog for the new bookmark or for the
 // page's most recently added one.
 void BookmarkActivePage(ClairBrowserWindow* window);
 
-// D3: -[ClairBrowser bookmarkFolders], -updateBookmark:title:folder:,
+// -[ClairBrowser bookmarkFolders], -updateBookmark:title:folder:,
 // -removeBookmark: and -addBookmarkFolder:.
 NSArray<id<ClairBookmarkFolder>>* BookmarkFolders(Browser* browser);
 void UpdateBookmark(Browser* browser,
@@ -37,9 +37,11 @@ void UpdateBookmark(Browser* browser,
 void RemoveBookmark(Browser* browser, ClairBookmarkID bookmark_id);
 ClairBookmarkFolderID AddBookmarkFolder(Browser* browser, NSString* title);
 
-// D1: IDC_SHOW_BOOKMARK_MANAGER in a native window. Opens chrome://bookmarks on
+// IDC_SHOW_BOOKMARK_MANAGER in a native window. Opens chrome://bookmarks on
 // Other Bookmarks, the folder the Bookmarks menu lists, rather than on the
 // empty Bookmarks Bar, switching to an open manager tab as Chromium does.
+// The page still lists the bar: hiding it means patching Chromium's WebUI,
+// which upstream reworks often.
 void ShowBookmarkManager(Browser* browser);
 
 }  // namespace clair

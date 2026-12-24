@@ -25,35 +25,33 @@ namespace tabs {
 class TabInterface;
 }  // namespace tabs
 
-// add-spaces design D6: each tab's Space and its index in the Space's list
-// ride in the tab's session extra data, add-profiles design D6 adds its
-// window's group, and add-pinned-tabs-and-favorites design D2 its pin and its
-// custom name. ClairSpaceTabs writes them through
-// SessionService::AddTabExtraData when they change;
-// engine/patches/clair/space-session.patch writes them again in the session file's
-// rebuild, adds them for Reopen Closed Tab and Window, and reads them back in
-// CreateRestoredTab, before the restored tab joins a strip.
+// Each tab's Space and its index in the Space's list ride in the tab's session
+// extra data, with its window's group, its pin and its custom name.
+// ClairSpaceTabs writes them through SessionService::AddTabExtraData when they
+// change; engine/patches/clair/space-session.patch writes them again in the
+// session file's rebuild, adds them for Reopen Closed Tab and Window, and reads
+// them back in CreateRestoredTab, before the restored tab joins a strip.
 namespace clair {
 
 inline constexpr char kSpaceSessionKey[] = "clair_space";
 inline constexpr char kOrderSessionKey[] = "clair_order";
-// add-profiles D6: the UUID of the window group the tab's window belongs to.
+// The UUID of the window group the tab's window belongs to.
 inline constexpr char kWindowSessionKey[] = "clair_window";
-// add-pinned-tabs-and-favorites D2: the UUID of the pin the tab is bound to,
-// or empty, and the tab's custom name, or empty.
+// The UUID of the pin the tab is bound to, or empty, and the tab's custom name,
+// or empty.
 inline constexpr char kPinSessionKey[] = "clair_pin";
 inline constexpr char kNameSessionKey[] = "clair_name";
-// add-split-view, "Naming a split": the name of the split the tab is a pane
-// of, or empty. Both panes carry it.
+// The name of the split the tab is a pane of, or empty. Both panes carry it.
 inline constexpr char kSplitNameSessionKey[] = "clair_split_name";
-// auto-close-unpinned-tabs D3: when the tab was last in use, in microseconds
-// since the Windows epoch.
+// When the tab was last in use, in microseconds since the Windows epoch.
 inline constexpr char kLastUsedSessionKey[] = "clair_last_used";
-// keep-today-tabs-on-last-window-close D3: "1" on a tab bound to a pin or
-// favorite once the last window's close is committed, which session restore
-// then leaves out (DropTabsNotRestored); "0" when the close is taken back.
+// "1" on a tab bound to a pin or favorite once the last window's close is
+// committed, which session restore then leaves out (DropTabsNotRestored); "0"
+// when the close is taken back. A tag and not a Local State flag: the two
+// files are written at different times, and a flag left set by a crash would
+// unload the pins of an ordinary session.
 inline constexpr char kUnloadSessionKey[] = "clair_unload";
-// D7: "1" in the extra data of a closing window whose close is the last
+// "1" in the extra data of a closing window whose close is the last
 // window's, committed: Restore Last Closed Tab reopens it through session
 // restore, so the tab restore service keeps no entry for it. Spelled out
 // again in components/sessions, which can't include this.
@@ -75,23 +73,20 @@ void ReadSpaceExtraData(content::WebContents* contents,
 
 // session_restore.cc, beside DropPeeks: drops the tabs on the new tab page and
 // the windows left without tabs, so the new tab page a launch opens is the
-// only one (add-profiles design D6), and the tabs of pins and favorites the
-// last window's close unloaded (keep-today-tabs-on-last-window-close D4). A
-// window whose selected tab is dropped selects its most recently active kept
-// one (refine-tab-close-and-launch design D6). A tab left alone of its split
-// forgets the split's name.
+// only one, and the tabs of pins and favorites the last window's close
+// unloaded. A window whose selected tab is dropped selects its most recently
+// active kept one. A tab left alone of its split forgets the split's name.
 void DropTabsNotRestored(
     std::vector<std::unique_ptr<sessions::SessionWindow>>* windows);
 
 // session_restore.cc, in ShouldRestoreToExistingBrowser: whether a restore
 // started by `browser`'s creation makes browsers of its own instead of adding
-// tabs to it, as for a native window, whose group takes them in
-// (keep-today-tabs-on-last-window-close D6).
+// tabs to it, as for a native window, whose group takes them in.
 bool RestoresBesideBrowser(const BrowserWindowInterface* browser);
 
 // browser_live_tab_context.cc, in GetExtraDataForWindow: adds
 // kReopenWindowKey when `browser` closes as part of the last window's
-// committed close (keep-today-tabs-on-last-window-close D7).
+// committed close.
 void AddReopenExtraData(const BrowserWindowInterface* browser,
                         std::map<std::string, std::string>* extra_data);
 

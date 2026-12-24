@@ -1,11 +1,10 @@
-# Clair's page view never moves the window (drag-window-from-page-top design
-# D3). Chromium's RenderWidgetHostViewCocoa answers YES to
-# mouseDownCanMoveWindow so that -webkit-app-region works in frameless app
-# windows (PWAs, Chrome Apps), which Clair doesn't support. In Clair's native
-# window the page reaches the window's top edge, under AppKit's title bar, so
-# YES let AppKit move the window from a press on the page, such as a link drag.
-# ClairUI moves the window from the top of the page itself. Arc's Chromium
-# makes the same change.
+# Clair's page view never moves the window. Chromium's RenderWidgetHostViewCocoa
+# answers YES to mouseDownCanMoveWindow so that -webkit-app-region works in
+# frameless app windows (PWAs, Chrome Apps), which Clair doesn't support. In
+# Clair's native window the page reaches the window's top edge, under AppKit's
+# title bar, so YES let AppKit move the window from a press on the page, such as
+# a link drag. ClairUI moves the window from the top of the page itself. Arc's
+# Chromium makes the same change.
 
 --- a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
 +++ b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm

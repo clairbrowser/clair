@@ -1,22 +1,25 @@
-# Closing the last window keeps its Today tabs for the window that opens next
-# (keep-today-tabs-on-last-window-close). They stay in the session as
-# Chromium's pending close; these hunks reopen them through session restore
-# and only call into engine/overlay/chrome/browser/clair/window.
+# Closing the last window keeps its Today tabs for the window that opens next.
+# They stay in the session as Chromium's pending close; these hunks reopen them
+# through session restore and only call into
+# engine/overlay/chrome/browser/clair/window.
 #
 # - session_service.cc: a browser created under AppController's new-window
 #   flag, as for New Tab, Open File, a History item or a link from another app
 #   with no window open, restores the session like any other browser instead
 #   of committing the pending close; AppController's own browser-less call
-#   still doesn't, so CreateBrowser() finds its browser (design D5).
+#   still doesn't, so CreateBrowser() finds its browser. The check is narrowed
+#   and not removed: without it chrome::NewEmptyWindow()'s browser-less call
+#   starts an asynchronous restore, no window opens and CreateBrowser() hits
+#   CHECK(browser).
 # - app_controller_mac.mm: File > New Window and the Dock icon call
-#   clair::ReopenLastWindow() before CreateBrowser() (D5);
+#   clair::ReopenLastWindow() before CreateBrowser();
 #   TabRestorer::RestoreByID does for the most recent entry, and
 #   canRestoreTab enables Restore Last Closed Tab while there are kept tabs
-#   to reopen (D7).
+#   to reopen.
 # - browser_live_tab_context.cc: a window closing as the last window's
 #   committed close says so in its extra data, which
 #   tab_restore_service_helper.cc (peek-session.patch) reads to keep no entry
-#   for it (D7).
+#   for it.
 
 --- a/chrome/browser/sessions/session_service.cc
 +++ b/chrome/browser/sessions/session_service.cc
@@ -27,8 +30,8 @@
 -      && !app_controller_mac::IsOpeningNewWindow()
 +      // Clair: a browser opened from them restores what the last window's
 +      // close kept, behind its own page; only AppController's browser-less
-+      // call doesn't, so CreateBrowser() finds the browser it makes
-+      // (keep-today-tabs-on-last-window-close D5).
++      // call doesn't,
++      // so CreateBrowser() finds the browser it makes.
 +      && !(app_controller_mac::IsOpeningNewWindow() && !browser)
  #endif  // BUILDFLAG(IS_MAC)
    ) {
@@ -47,8 +50,8 @@
  // In the zero-profile state, use the value from when the last profile was
  // still loaded (if ever).
  - (BOOL)canRestoreTab {
-+  // Clair: the last window's close kept tabs to reopen
-+  // (keep-today-tabs-on-last-window-close D7).
++  // Clair: the last window's close
++  // kept tabs to reopen.
 +  if (clair::CanReopenLastWindow()) {
 +    return YES;
 +  }
@@ -61,8 +64,8 @@
      case IDC_NEW_WINDOW:
 +      // Clair: File > New Window with no window open reopens the tabs the
 +      // last window kept, as a launch shows them; New Tab opens its page,
-+      // and they come back behind it (keep-today-tabs-on-last-window-close
-+      // D5).
++      // and they come back
++      // behind it.
 +      if (tag == IDC_NEW_WINDOW &&
 +          clair::ReopenLastWindow(profile->GetOriginalProfile())) {
 +        break;
@@ -74,8 +77,8 @@
            if (!profile) {
              return;
            }
-+          // Clair: the Dock icon reopens the tabs the last window kept
-+          // (keep-today-tabs-on-last-window-close D5).
++          // Clair: the Dock icon reopens the tabs
++          // the last window kept.
 +          if (clair::ReopenLastWindow(profile)) {
 +            return;
 +          }
@@ -88,7 +91,7 @@
    }
 +  // Clair: with no window open, the most recent step back is the last
 +  // window's close, which session restore reopens; the tabs closed before it
-+  // are the next steps (keep-today-tabs-on-last-window-close D7).
++  // are the next steps.
 +  if (!session_id.is_valid() && clair::ReopenLastWindow(profile)) {
 +    return;
 +  }
@@ -102,7 +105,7 @@
    }
  
 +  // Clair: the last window's close leaves no entry; session restore reopens
-+  // it (keep-today-tabs-on-last-window-close D7).
++  // it.
 +  clair::AddReopenExtraData(&browser_.get(), &data);
 +
    return data;
