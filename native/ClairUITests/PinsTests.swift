@@ -610,6 +610,22 @@ struct FakePinsTests {
     #expect(w.pinTitles == ["Mail"])
   }
 
+  /// pinned-tabs, "A split": the focused split's two tabs stay as one, and
+  /// both close once the split is all there is to clear.
+  @Test func clearTreatsTheFocusedSplitAsOneTab() {
+    let w = PinWindow()
+    let a = w.browser.addTab(title: "A")
+    let b = w.browser.addTab(title: "B")
+    w.browser.addTab(title: "C")
+    w.browser.makeSplit(a.tabID, with: b.tabID)
+    w.browser.activate(tab: a.tabID)
+    w.controller.perform(.clearToday)
+    #expect(Set(w.model.tabs.map(\.title)) == ["A", "B"])
+    #expect(w.model.tabs.allSatisfy { $0.splitPartnerID != ClairTabIDNone })
+    w.controller.perform(.clearToday)
+    #expect(w.model.tabs.filter { !$0.isNewTabPage }.isEmpty)
+  }
+
   /// pinned-tabs, "From a pinned tab".
   @Test func clearFromAPinnedTabClosesEveryTodayTab() throws {
     let w = PinWindow()
@@ -633,6 +649,9 @@ struct FakePinsTests {
     #expect(PinsLogic.isEnabled(.clearToday, in: incognito.controller.pinMenuState))
     incognito.controller.perform(.clearToday)
     #expect(incognito.todayTitles == ["A"])
+    // "The incognito window's only tab": the window closes with it.
+    incognito.controller.perform(.clearToday)
+    #expect(incognito.browser.isClosed)
     let guest = PinWindow(suite: #function + ".guest", profileKind: .guest)
     guest.browser.addTab(title: "A")
     guest.browser.addTab(title: "B")
