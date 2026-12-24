@@ -43,7 +43,7 @@ See proposal.md for why, `specs/content-blocking/spec.md` for the behavior, and 
 | 4 | Settings › Privacy and the lists dialog. The defaults turn on. | no | yes |
 | 5 | The Site Control Center's switch. | no | yes |
 | 6 | Onboarding's privacy screen. | no | yes |
-| 7 | Translations, then the docs-only pull request that archives. | no | no |
+| 7 | Translations, then the docs-only pull request that syncs the specs and deletes the change. | no | no |
 
 Phase 1 is alone because it carries the only unknown that could change the plan, the crates. If it fails, nothing else has been built on it.
 
@@ -77,7 +77,7 @@ Phase 1's first task settles three things and records them here before anything 
 
 ### D4. Lists: a catalog in the engine, files in the data folder
 
-The catalog is a table in the overlay: for each list an ID that never changes, the publisher's name, a section (ads, trackers, cookie banners, regional), a home page, one or more download URLs, and whether it's a default. A list with several files, as uBlock's ad list is, is one catalog entry. Phase 2's first task scrolls Arc's dialog with the probe, records every regional row in `arc-reference/README.md`, and writes the catalog from that record and the publishers' own addresses, never Arc's mirror.
+The catalog is a table in the overlay: for each list an ID that never changes, the publisher's name, a section (ads, trackers, cookie banners, regional), a home page, one or more download URLs, and whether it's a default. A list with several files, as uBlock's ad list is, is one catalog entry. Arc has shut down, so its dialog can no longer be probed: phase 2's first task takes the regional rows from what `arc-reference/README.md` already holds, the regional lists of Arc's bundled catalog, and the catalog is written from that record and the publishers' own addresses, never Arc's mirror. Which regional rows the dialog itself showed, and in what order, can no longer be checked, so where that record leaves a doubt, Dia's ad-block lists are the reference during implementation.
 
 Downloaded files live in `<data folder>/Content Blocking/lists/<id>/`, each with a small metadata file: the URL, the validator (`ETag`, else `Last-Modified`), when it was fetched, and when it expires. The folder is beside the profile folders, as Local State is, so no profile owns it.
 

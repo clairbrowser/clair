@@ -2,7 +2,7 @@
 
 ## Why
 
-Clair blocks nothing a page loads. A user who wants ads, trackers or cookie banners gone has to find and install an extension, and Arc and Dia, which Clair follows, both block them out of the box. Change 1 left ad blocking out of scope and `arc-site-control-center` left out Arc's "Block Ads & Trackers" row; this change adds both, with the blocking built into the engine on Brave's [adblock-rust](https://github.com/brave/adblock-rust).
+Clair blocks nothing a page loads. A user who wants ads, trackers or cookie banners gone has to find and install an extension, and Arc and Dia, which Clair follows, both block them out of the box. Ad blocking has been out of Clair's scope until now, and its Site Control Center lacks Arc's "Block Ads & Trackers" row; this change adds both, with the blocking built into the engine on Brave's [adblock-rust](https://github.com/brave/adblock-rust).
 
 ## What Changes
 
