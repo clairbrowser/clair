@@ -1336,6 +1336,8 @@ final class ClearButtonView: FadingIconButton {
       arrow.isHidden = true
       content.edgeInsets = NSEdgeInsets(top: 0, left: Self.badgePadding, bottom: 0, right: Self.badgePadding)
       cornerRadius = Self.badgeCornerRadius
+      // As Arc's there: the fill and the label change at once.
+      fadesHoverBackground = false
       // The label turns white under a press, in place of the dimming.
       dimsWhenPressed = false
       heightAnchor.constraint(equalToConstant: Self.badgeHeight).isActive = true
@@ -1382,21 +1384,28 @@ final class ClearButtonView: FadingIconButton {
       alphaValue = 1
       return
     }
-    if shows && isHidden {
-      alphaValue = 0
-      isHidden = false
-    }
-    WindowMotion.run({ [self] context in
+    // From where it is, mid-fade too. The fade is the layer's own: a view
+    // shown in the same turn as its animator's fade starts would show at
+    // once, its layer not yet at the opacity the fade begins from.
+    let from = isHidden ? 0 : layer?.presentation()?.opacity ?? Float(alphaValue)
+    isHidden = false
+    WindowMotion.run({ context in
       context.duration = IconButton.hoverFade
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
       context.allowsImplicitAnimation = true
-      animator().alphaValue = shows ? 1 : 0
       alongside(true)
     }) { [weak self] in
       guard let self, self.change == change, !self.isActive else { return }
       self.isHidden = true
       self.alphaValue = 1
     }
+    alphaValue = shows ? 1 : 0
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = from
+    fade.toValue = Float(shows ? 1 : 0)
+    fade.duration = IconButton.hoverFade
+    fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    layer?.add(fade, forKey: "opacity")
   }
 
   override func accessibilityLabel() -> String? { label.stringValue }

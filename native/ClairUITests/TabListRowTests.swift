@@ -652,6 +652,14 @@ struct TabListRowLayoutTests {
     // Back at once: it acts and shows whole.
     divider.setShowsClear(true, animated: false)
     #expect(!clear.isHidden && clear.alphaValue == 1 && clear.isAccessibilityElement())
+    // Shown with its fade, it starts from nothing: faded by its animator in
+    // the turn it was shown in, it appeared at once.
+    divider.setShowsClear(false, animated: false)
+    divider.setShowsClear(true, animated: true)
+    if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      let fade = try #require(clear.layer?.animation(forKey: "opacity") as? CABasicAnimation)
+      #expect(fade.fromValue as? Float == 0 && fade.toValue as? Float == 1)
+    }
   }
 
   /// A closed pinned split's chips have no tab to read: a renamed page's new

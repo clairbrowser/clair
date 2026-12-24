@@ -54,6 +54,8 @@ class IconButton: NSButton {
   var hasHoverBackground = true {
     didSet { if hasHoverBackground != oldValue { updateFill(animated: false) } }
   }
+  /// Whether the hover fill fades in and out, or changes at once.
+  var fadesHoverBackground = true
   /// Whether the whole button dims while pressed.
   var dimsWhenPressed = true {
     didSet { if dimsWhenPressed != oldValue { updateLook() } }
@@ -312,7 +314,7 @@ class IconButton: NSButton {
   /// The pointer came over the button or left it. A subclass that
   /// overrides it calls `super`.
   func hoverChanged(_ isHovered: Bool) {
-    updateFill(animated: true)
+    updateFill(animated: fadesHoverBackground)
     updateTooltip()
   }
 
