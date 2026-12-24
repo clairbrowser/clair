@@ -878,10 +878,10 @@ switcher() {
   probe "sleep 0.8" >/dev/null
   away
 }
-# The menu a right-click opens. Two Today tabs selected with the active one, by
-# Cmd+click. A click on the active tab's row, the fourth, ends the selection. A
-# build from before it takes each Cmd+click as a click, which the last click
-# puts right too.
+# The menu a right-click opens.
+# Two Today tabs selected with the active one, by Cmd+click. A click on the
+# active tab's row, the fourth, ends the selection. A build from before it
+# takes each Cmd+click as a click, which the last click puts right too.
 selection() {
   find_spot clair.tabRow 1
   probe "click $x $y cmd" "sleep 0.4" >/dev/null

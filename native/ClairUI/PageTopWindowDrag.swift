@@ -6,7 +6,7 @@ import AppKit
 
 /// Whether a drag from the top of the page moves the window. Read at each
 /// press, so a change applies to open windows at once. The Settings window
-/// will show it as "Allow window dragging from the top of webpages".
+/// shows it as "Allow window dragging from the top of webpages".
 struct WindowDragPreference {
   static let key = "ClairDragWindowFromPageTop"
 

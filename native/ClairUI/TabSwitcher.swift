@@ -410,7 +410,7 @@ final class TabSwitcherContentView: ElementView {
 /// The preview at the top, 12 pt in, and under it the favicons and the title
 /// in a row, centred in the room below the preview and cut short to it, the
 /// title first; the card is as big as that. The favicons are page icons,
-/// which still set their own subviews' frames, placed by constraints.
+/// placed by constraints.
 final class TabSwitcherCardView: ElementView {
   /// The title's font: one weight for every card, so the selection doesn't
   /// shift the text; only its colour marks it.
@@ -721,8 +721,7 @@ final class SwitcherPreviewView: NSView {
         layer?.addSublayer(shape)
       }
       icon.faviconSize = TabSwitcherCardView.placeholderIconSize
-      // A page icon still sets its own subviews' frames: placed by
-      // constraints over the page.
+      // Placed by constraints over the page.
       addSubview(constrained: icon)
       NSLayoutConstraint.activate([
         icon.leadingAnchor.constraint(equalTo: leadingAnchor), icon.trailingAnchor.constraint(equalTo: trailingAnchor),

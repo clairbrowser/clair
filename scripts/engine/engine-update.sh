@@ -79,7 +79,7 @@ remote_git() {
     "$@"
 }
 
-# --- ungoogled-chromium's tags ------------------------------------------
+# --- ungoogled-chromium's tags -----------------------------------------------
 
 # list_tags <url> <file>: writes "<tag> <commit>" lines, oldest first, for the
 # tags whose names match the pattern. An annotated tag's commit is its peeled
@@ -142,7 +142,7 @@ gitlink_of() {
   git ls-tree "$1" ungoogled-chromium | awk '$2 == "commit" { print $3 }'
 }
 
-# --- The commit ---------------------------------------------------------
+# --- The commit --------------------------------------------------------------
 
 is_engine_fragment() {
   grep -qx 'kind: Updated' "$1" &&
@@ -191,7 +191,7 @@ push_branch() {
     die "pushing $branch was rejected; it may have moved since this run fetched it. The next run tries again."
 }
 
-# --- The description ----------------------------------------------------
+# --- The description ---------------------------------------------------------
 
 # conflicts <head>: true when <head> doesn't merge cleanly into main.
 conflicts() {
@@ -264,7 +264,7 @@ write_block() {
   } >"$work/block"
 }
 
-# --- ungoogled-chromium-macos's tags ------------------------------------
+# --- ungoogled-chromium-macos's tags -----------------------------------------
 
 # list_macos_tags: writes "<n1> <n2> <n3> <n4> <tag>" lines to
 # $work/macos-tags, oldest version first. Its tags name the version alone
