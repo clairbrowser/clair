@@ -25,7 +25,7 @@ Where do I find...
 - **[Product decisions](product.md).** What Clair is meant to be, what it leaves out, and where it differs from Arc on purpose.
 - **[Reference notes](reference/README.md).** What was measured in Arc and Dia for the parts of Clair that copy them: sizes, colours, timings, wording. Arc's can't be measured again.
 - **[Architecture decision records](adrs/README.md).** The decisions that are hard to change, each with its context and the options weighed.
-- **[Specs](../openspec/specs/).** What Clair must do, one folder for each capability. Planned and finished changes are in [`openspec/changes/`](../openspec/changes/).
+- **[Specs](../openspec/specs/).** What Clair must do, one folder for each capability. Changes being worked on are in [`openspec/changes/`](../openspec/changes/); a finished one is deleted.
 
 ## Where should I put...
 
