@@ -487,6 +487,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       guard let self else { return false }
       return self.dragPreference.isEnabled && !self.model.isPageFullscreen && !self.isWindowFullscreen
     }
+    // The strip is over the single page or a split's leading pane, and
+    // hidden while a Peek covers it.
+    strip.isOverScrollbar = { [weak self] in
+      guard let self, let browser = self.browser else { return false }
+      return browser.isPointerOverScrollbar(of: self.model.shownSplit?.paneIDs.first ?? self.model.activeTabID)
+    }
     strip.onDragWindow = { [weak self] event in self?.dragWindow(with: event) }
     pageArea.topInset.onDoubleClick = { [weak self] in self?.titleBarDoubleClicked() }
   }

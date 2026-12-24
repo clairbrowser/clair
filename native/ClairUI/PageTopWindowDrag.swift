@@ -26,7 +26,8 @@ struct WindowDragPreference {
 /// in the strip under the arrow cursor arms it, and the press's first drag
 /// moves the window if the cursor is still the arrow. Any other cursor (the
 /// I-beam over text, the hand over links, a page's own cursor) leaves the
-/// drag to the page. A page that cancels the press under the arrow cursor, as
+/// drag to the page, and so does a scrollbar that can scroll, whose cursor is
+/// the arrow. A page that cancels the press under the arrow cursor, as
 /// some canvas apps and maps do, loses the drag to the window, as in Arc:
 /// keeping it would need the renderer's input acknowledgements through the
 /// contract.
@@ -49,6 +50,8 @@ struct PageTopWindowDrag {
     var clickCount = 1
     var hasModifiers = false
     var cursorIsArrow: Bool
+    /// Whether the pointer is over a scrollbar of the page that can scroll.
+    var isOverScrollbar = false
   }
 
   /// The press whose first drag moves the window.
@@ -62,7 +65,8 @@ struct PageTopWindowDrag {
   }
 
   /// Whether a press the strip took moves the window on its first drag. The
-  /// cursor doesn't count: Chromium doesn't update it in such a window.
+  /// cursor doesn't count, nor does a scrollbar: Chromium updates neither in
+  /// such a window, and the page wouldn't get the press anyway.
   static func dragsTakenPress(_ event: Event, isEnabled: Bool) -> Bool {
     isEnabled && event.clickCount == 1 && !event.hasModifiers
   }
@@ -72,13 +76,15 @@ struct PageTopWindowDrag {
   mutating func handle(_ event: Event, isEnabled: Bool) -> Bool {
     switch event.kind {
     case .press:
-      let arms = isEnabled && event.isInStrip && event.clickCount == 1 && !event.hasModifiers && event.cursorIsArrow
+      let arms =
+        isEnabled && event.isInStrip && event.clickCount == 1 && !event.hasModifiers && event.cursorIsArrow
+        && !event.isOverScrollbar
       armedPress = arms ? event.number : nil
       return false
     case .drag:
       guard let press = armedPress, press == event.number else { return false }
       armedPress = nil
-      return isEnabled && event.cursorIsArrow
+      return isEnabled && event.cursorIsArrow && !event.isOverScrollbar
     }
   }
 }
@@ -109,6 +115,8 @@ struct WindowDragSafetyNet {
 final class PageTopDragStrip: NSView {
   /// Whether dragging from the top of the page is on for this window now.
   var isEnabled: () -> Bool = { false }
+  /// Whether the pointer is over a scrollbar of the strip's page.
+  var isOverScrollbar: () -> Bool = { false }
   /// Moves the window, from the drag event that started it.
   var onDragWindow: (NSEvent) -> Void = { _ in }
 
@@ -150,13 +158,17 @@ final class PageTopDragStrip: NSView {
     case .leftMouseDragged: kind = .drag
     default: return nil
     }
+    let isInStrip = bounds.contains(convert(event.locationInWindow, from: nil))
+    // Asked only when the answer counts: every drag in the window comes here.
+    let asksScrollbar = kind == .press ? isInStrip : rule.armedPress == event.eventNumber
     let observed = PageTopWindowDrag.Event(
       kind: kind,
       number: event.eventNumber,
-      isInStrip: bounds.contains(convert(event.locationInWindow, from: nil)),
+      isInStrip: isInStrip,
       clickCount: event.clickCount,
       hasModifiers: !event.modifierFlags.intersection(Self.modifiers).isEmpty,
-      cursorIsArrow: NSCursor.current === NSCursor.arrow)
+      cursorIsArrow: NSCursor.current === NSCursor.arrow,
+      isOverScrollbar: asksScrollbar && isOverScrollbar())
     if PageTopWindowDrag.takesPress(observed, isWindowKey: window?.isKeyWindow ?? false) {
       return self
     }

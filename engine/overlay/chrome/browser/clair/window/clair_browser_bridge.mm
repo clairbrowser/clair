@@ -783,6 +783,21 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
              : nullptr;
 }
 
+- (BOOL)isPointerOverScrollbarOfTab:(ClairTabID)tabID {
+  tabs::TabInterface* tab = [self anyTabWithID:tabID];
+  if (!tab) {
+    return NO;
+  }
+  // The primary page's frames only: a page in the back/forward cache keeps
+  // what it last reported.
+  bool over_scrollbar = false;
+  tab->GetContents()->GetPrimaryMainFrame()->ForEachRenderFrameHost(
+      [&over_scrollbar](content::RenderFrameHost* frame) {
+        over_scrollbar = over_scrollbar || frame->ClairIsPointerOverScrollbar();
+      });
+  return over_scrollbar;
+}
+
 - (void)showTab:(ClairTabID)tabID {
   if (tabs::TabInterface* tab = [self anyTabWithID:tabID]) {
     _browserWindow->ShowTab(tab);
