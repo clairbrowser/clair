@@ -16755,73 +16755,73 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Übersetzung verbessern"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Mejorar traducción"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Améliorer la traduction"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Migliora traduzione"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "翻訳を改善"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "번역 개선"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Vertaling verbeteren"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Popraw tłumaczenie"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Melhorar tradução"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "Улучшить перевод"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "改进翻译"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improve Translation"
+            "value" : "改善翻譯"
           }
         }
       }
@@ -26780,73 +26780,73 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Feedback senden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Enviar comentarios"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Envoyer des commentaires"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Invia feedback"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "フィードバックを送信"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "의견 보내기"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Feedback sturen"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Prześlij opinię"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Enviar feedback"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "Отправить отзыв"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "发送反馈"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send Feedback"
+            "value" : "傳送意見回饋"
           }
         }
       }
@@ -31335,73 +31335,73 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Website besuchen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Visitar sitio web"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Visiter le site web"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Visita sito web"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "ウェブサイトにアクセス"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "웹사이트 방문"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Website bezoeken"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Odwiedź witrynę"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Acessar site"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "Перейти на сайт"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "访问网站"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visit Website"
+            "value" : "造訪網站"
           }
         }
       }
