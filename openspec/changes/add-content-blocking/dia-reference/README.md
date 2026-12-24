@@ -5,7 +5,9 @@ Captured on 2026-12-12 in Dia 1.60.1 with `screencapture -l` (window IDs from
 copies this page's **rows, icons and button placement**. The window around
 it is Clair's own Settings window, with its toolbar of pages (`settings-window`).
 
-Keep the screenshot: it stays with the change when it's archived.
+Keep the screenshot while the change is open. Before the change's folder is
+deleted, what a later change would need of these notes moves to
+`docs/reference/`, with the picture if it's needed to read them.
 
 | File | Shows |
 |---|---|
