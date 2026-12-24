@@ -8,6 +8,44 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>513</sparkle:version>
+      <sparkle:shortVersionString>0.11.1 (513)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.11.1</sparkle:fullReleaseNotesLink>
+      <pubDate>Thu, 24 Dec 2026 15:45:53 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.11.1/Clair-0.11.1-arm64.dmg"
+        sparkle:edSignature="0TCjq+wTHugWUxYtyteCId35vC7SUDBnYOCa5gJ1EjogzmoSEkQpCJmYMTKP4f2VVXw3Ha+ds1L0Sik2rEbmCw=="
+        length="179840327"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.11.1/Clair-500-513.delta"
+          sparkle:deltaFrom="500"
+          sparkle:edSignature="ogToe3FQB0dcLUnF5KD9xPg69lwQxPOiXrl0MqDI68OICnhDuaYNyP0/L8Ftj80yZXYbQVrriWsiTXVhcCnEAA=="
+          length="16415726"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.11.1/Clair-476-513.delta"
+          sparkle:deltaFrom="476"
+          sparkle:edSignature="/OmaFaTUhHoQYvEY3eXZk/Ac1sikxLKRr+k8rXQZEE8Ccje9yFnPDyesC0MqnAeK5PrU5LJCV9F9vvLiE2I3Bw=="
+          length="19722962"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>Fixed: Switching between a split and a single tab no longer shows the page at the wrong width for a moment</li>
+      <li>Fixed: New windows, incognito ones included, no longer open tiny after a window that fills the screen</li>
+      <li>Fixed: Ctrl+Tab's switcher no longer stays on screen now and then after you let go of Ctrl</li>
+      <li>Updated: Update the engine to Chromium 159.0.8154.112 (ungoogled-chromium 159.0.8154.112-1)</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>500</sparkle:version>
       <sparkle:shortVersionString>0.11.0 (500)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
