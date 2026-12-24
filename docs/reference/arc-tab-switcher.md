@@ -31,7 +31,7 @@ The window held:
 |---|---|
 | Panel, five cards | 938 × 189, x 41–979, y 424–612 on screen. The window spans x 0–963, y 30–1006, so the panel is vertically centred on the window, but sits about 29 pt right of the window's centre, 40 pt from the screen's left edge (see Position), and overhangs the window's right edge. |
 | Panel padding | 27 to a card's preview; the selection highlight comes 15–16 from the panel's edges |
-| Panel corners | about 22, hairline grey border, soft shadow, background #F2F2F2 |
+| Panel corners | about 22, hairline grey border, soft shadow, background #FBFBFB, and #171717 in Dark Mode (from a compressed recording, so within a few levels) |
 | Card preview | 157.5 × 105 (3:2), the page's top edge, fitted to width, corners about 5 |
 | Card pitch | 181.5 (24 between previews) |
 | Label | 16 favicon, then the title in about the sidebar's title size, one line, with an ellipsis: 14 medium, and semibold and darker when selected. |

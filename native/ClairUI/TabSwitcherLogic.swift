@@ -163,11 +163,9 @@ enum SwitcherLayout {
   /// The recording dot's centre, from the preview's leading and top edges, as
   /// in Arc: the dot reaches 6 pt past them, inside the highlight.
   static let recordingDotInset: CGFloat = 4
-  /// Arc's #F2F2F2 in Light Mode; the system's dark window background in
-  /// Dark Mode, where Arc wasn't probed. The system's light one is white.
+  /// Arc's: #FBFBFB in Light Mode and #171717 in Dark Mode.
   static let background = NSColor(name: "clair.tabSwitcher") { appearance in
-    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-      ? .windowBackgroundColor : NSColor(srgbRed: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF2 / 255, alpha: 1)
+    .sRGBGrey(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0x17 / 255 : 0xFB / 255)
   }
 
   /// How close the panel comes to the screen's left and right edges, as in
