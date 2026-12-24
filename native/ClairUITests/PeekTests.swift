@@ -510,6 +510,16 @@ struct PeekControlsViewTests {
     expectSoundLayout(of: column, sizes: [NSSize(width: 34.5, height: 120.5), NSSize(width: 400, height: 120.5)])
   }
 
+  @Test func nothingClipsTheButtonsShadows() {
+    // AppKit clips a view whose own layer is rounded, as an icon button's is,
+    // which cut each disc's shadow off at the button's square edges.
+    for button in [controls.close, controls.expand, controls.split] as [PeekButtonView] {
+      for view in sequence(first: button.face as NSView, next: \.superview).prefix(while: { $0 !== window.contentView }) {
+        #expect(!view.clipsToBounds && view.layer?.masksToBounds != true, "\(type(of: view)) clips")
+      }
+    }
+  }
+
   @Test func eachButtonDoesItsAction() throws {
     // Off the screen's edge, in front, so the buttons track their presses.
     window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))

@@ -535,6 +535,9 @@ class PeekButtonView: IconButton {
     super.init(glyph: .view(face), size: PeekLayout.buttonSize)
     hasHoverBackground = false
     dimsWhenInactive = false
+    // AppKit clips a view whose own layer is rounded, and so the disc's
+    // shadow.
+    clipsToBounds = false
     setAccessibilityIdentifier(identifier)
   }
 
