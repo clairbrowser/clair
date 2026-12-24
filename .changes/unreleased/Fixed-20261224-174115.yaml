@@ -1,0 +1,3 @@
+kind: Fixed
+body: Closing a Peek animates again outside a split view, shrinking back to where it opened from.
+time: 2026-12-24T17:41:15.000000-05:00

@@ -338,6 +338,18 @@ struct PeekWindowTests {
     #expect(!controller.pageArea.card.isPeeking)
   }
 
+  @Test func aClosingPeekStillActiveGivesWayToItsParentAtOnce() {
+    // The engine drops the closing Peek from its parent's peekID while the
+    // Peek is still active. The card showed the Peek's page alone between the
+    // two, as if it had been expanded, so closing a Peek outside a split
+    // didn't animate.
+    let (parent, _) = openPeek()
+    let card = controller.pageArea.card
+    browser.beginClosingPeek(of: parent.tabID)
+    #expect(!card.isPeeking)
+    #expect(card.pageView === browser.pageView(for: parent.tabID))
+  }
+
   @Test func theParentComingBackAnyOtherWayShowsItsPeek() {
     // As when the tab next to it closes: the card shows the pair at once,
     // before the engine activates the Peek, so it doesn't close and reopen.
