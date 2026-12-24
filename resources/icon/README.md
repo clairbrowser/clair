@@ -1,6 +1,6 @@
 # Clair icon and logos
 
-The mark is Clair the cabbit, a cat with a rabbit's ears, on a colourful tile: a wide cat's head with cheek tufts and forehead stripes, two long rabbit's ears, and a cat's body whose front paws rest on the tile's bottom edge. The app icon is five drawings of it, simpler as they get smaller, and macOS shows each size its own. In one colour the mark is the head and ears as a silhouette, with the eyes cut out. The decisions behind it are in `openspec/changes/archive/2026-12-04-redesign-app-icon-as-cabbit/`, and the behaviour it must have in `openspec/specs/app-icon/spec.md`.
+The mark is Clair the cabbit, a cat with a rabbit's ears, on a colourful tile: a wide cat's head with cheek tufts and forehead stripes, two long rabbit's ears, and a cat's body whose front paws rest on the tile's bottom edge. The app icon is five drawings of it, simpler as they get smaller, and macOS shows each size its own. In one colour the mark is the head and ears as a silhouette, with the eyes cut out. The behaviour it must have is in `openspec/specs/app-icon/spec.md`.
 
 The artwork here (the icon, logos, wordmarks and their rendered and vector forms) is not under the GPLv3: it is all rights reserved, under the terms in `LICENSE` in this directory. The scripts that generate it are GPLv3, like the rest of Clair's code.
 
@@ -46,6 +46,8 @@ Everything is in `make_icon.py`:
 - **The character:** the head and ears are the `HEAD_…` and `EAR_…` constants, which the one-colour mark shares, and the rest is in `cabbit()`.
 - **What each size shows:** `DRAWINGS`.
 
+Why the character is drawn as it is, for whoever redraws it: the head and paws alone read as a rabbit at Dock size, because the ears take half the height, and the cat's body under the head does more for "cat" than any feature of the face. The ears are one piece of fur with the head, with no shadow of the head on them, or they read as standing behind it. The whole figure holds down to 64 px; below that the body and paws only crowd the face.
+
 Then regenerate everything, from the repository root:
 
 ```sh
@@ -66,12 +68,13 @@ Commit the regenerated files together with the change to `make_icon.py`.
 
 ## What macOS does with the icon
 
-Measured on macOS 27 (design D3 of the change):
+Measured on macOS 27. macOS 15, Clair's minimum, was never measured: the icon's look there, and the shadow drawn for it, are expectations.
 
 - **Nothing is drawn outside the tile**, except the tile's own shadow. The tile is the middle 824 px of the 1024 px canvas. macOS 26 and later shrink an icon whose artwork leaves the tile onto a grey tile, at every size. The drawings clip the cabbit to the tile.
 - **The icon ships in an asset catalog.** macOS 26 and later show a bundle that has only an `.icns` shrunk onto a grey tile at 16 and 32 px. `Assets.car` holds the same ten images, and with it each size shows its own image, whole.
 - **The corners, edge light and shadow are the system's** on macOS 26 and later, which mask the tile to their own rounder corners. The shadow drawn under the tile is for macOS 15, which shows the icon as drawn.
-- **There are no dark, tinted or clear versions.** In those settings macOS applies its own treatment.
+- **There are no dark, tinted or clear versions.** In those settings macOS applies its own treatment, which was never looked at.
+- **The icon is bitmaps, not an Icon Composer document,** which draws one design at every size: a face can't survive from 1024 px to 16 px. So the icon gave up Liquid Glass. If that turns out badly, an Icon Composer document for macOS 26 and later can sit beside the icon set, as Chromium's own does, with one design for every size there.
 
 ## Checking the compiled icon
 
@@ -81,4 +84,4 @@ iconutil -c iconset -o /tmp/clair-icon/app.iconset /tmp/clair-icon/app.icns
 open /tmp/clair-icon/app.iconset
 ```
 
-The ten images should be the five drawings at their sizes: `icon_16x16.png` the outline and the eyes, `icon_128x128.png` the whole cabbit without whiskers, `icon_128x128@2x.png` with them. To see the icon as macOS shows it, look at a packaged Clair in the Dock and in a Finder list view. The runtime suite's `AppTests.testAppIconFillsItsTile` fails when macOS puts the icon on a grey tile.
+The ten images should be the five drawings at their sizes: `icon_16x16.png` the outline and the eyes, `icon_128x128.png` the whole cabbit without whiskers, `icon_128x128@2x.png` with them. To see the icon as macOS shows it, look at a packaged Clair in the Dock and in a Finder list view. The runtime suite's `AppTests.testAppIconFillsItsTile` fails when macOS puts the icon on a grey tile. Icon Services caches icons by bundle ID, which once hid a new icon in the About window: look at a freshly built test copy, and at one with a fresh bundle ID where the cache still wins. macOS decides the masking, the edge light and the grey-tile rule for a bitmap icon, so check the icon again on each new major macOS.

@@ -369,6 +369,11 @@ final class PanesSplitView: NSSplitView {
 
   override var isFlipped: Bool { true }
 
+  /// Each pane holds half the gap beside its card, and the gap is the
+  /// divider's grip. A divider as thick as the gap stayed beside a single
+  /// page: `NSSplitView` reads its thickness again only when its divider
+  /// style changes, and changing the style left the split view's own
+  /// constraints in conflict on the hosted runner.
   override var dividerThickness: CGFloat { 0 }
 
   /// The grabber is a layer of its own, which fades.
@@ -396,6 +401,8 @@ final class PanesSplitView: NSSplitView {
 
   /// The split view tracks the drag inside `mouseDown`, until the release.
   /// A double-click centres the divider; its second press doesn't drag it.
+  /// It is taken here because `NSSplitView` asks its delegate about a
+  /// double-click only for a pane a drag may collapse, and none may.
   override func mouseDown(with event: NSEvent) {
     if event.clickCount == 2 {
       onDoubleClick?()

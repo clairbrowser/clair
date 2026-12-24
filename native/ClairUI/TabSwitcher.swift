@@ -319,6 +319,8 @@ final class TabSwitcherContentView: ElementView {
     background.borderWidth = 0.5
     layer?.addSublayer(background)
     stack.orientation = .horizontal
+    // A horizontal stack aligned at the top doesn't hold its bottom inset,
+    // so the panel's height is a constraint of its own.
     stack.alignment = .top
     stack.distribution = .fill
     stack.spacing = 0

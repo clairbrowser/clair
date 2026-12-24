@@ -125,6 +125,17 @@ Dragging a Today tab, pinned tab or favorite over the page SHALL turn the drag i
 - **WHEN** the user drags a tab over the page and then back over the sidebar
 - **THEN** the drop zone closes, the page fills the page area again, and the drag shows the tab's row
 
+### Requirement: Dragging the tab the page shows
+While the dragged tab is the one the page shows, the page SHALL show in its place the tab the window showed most recently before it that is neither in a split nor a Peek, as in Arc, and a drop SHALL split the two. A drag that leaves the page or ends elsewhere SHALL show the dragged tab again. With no such tab to show there SHALL be no drop zone, and a drop SHALL do nothing.
+
+#### Scenario: Dropping the shown tab
+- **WHEN** the window shows "Docs", having shown "News" before it, and the user drags the Today tab "Docs" over the trailing half of the page and drops it
+- **THEN** the page shows "News" during the drag, and the drop makes a split of "News" and "Docs", "Docs" trailing
+
+#### Scenario: No other tab
+- **WHEN** the window's only tab is "Docs" and the user drags its row over the page and drops it
+- **THEN** no drop zone shows, and nothing changes
+
 ### Requirement: Dropping on a split page
 While the page is split, the pane under a dragged tab SHALL become the drop zone. Dropping SHALL put the dropped tab in that pane, focused, and the tab it replaces SHALL leave the split with its page and become its own row directly below the split's row. Dropping a tab on the page where it already shows SHALL do nothing.
 

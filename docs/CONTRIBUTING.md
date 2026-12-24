@@ -8,7 +8,7 @@ Open a new worktree for each piece of work, on its own branch from `origin/main`
 
 ## Planning: OpenSpec
 
-The work is planned as [OpenSpec](https://openspec.dev) changes in `openspec/changes/<name>/`, each with `proposal.md`, `design.md`, `specs/` and `tasks.md`. What Clair must do today is in the capability specs, `openspec/specs/`. Finished changes are in `openspec/changes/archive/`, each with its proposal, its design, its tasks and its reference material, but without its delta specs, which `openspec/specs/` holds once they're synced. Code comments cite a design's decisions as "`<change>` design D<n>". The first, `2026-11-05-ship-plain-ungoogled-build`, holds the product decisions, the roadmap and the MVP feature list in its `proposal.md`, and the Arc behavior references in `arc-reference/`. OpenSpec's CLI and its `openspec-*` skills are installed on each machine ([Development tools](building.md#development-tools)).
+The work is planned as [OpenSpec](https://openspec.dev) changes in `openspec/changes/<name>/`, each with `proposal.md`, `design.md`, `specs/` and `tasks.md`. What Clair must do today is in the capability specs, `openspec/specs/`. Finished changes are in `openspec/changes/archive/`, each with its proposal, its design, its tasks and its reference material, but without its delta specs, which `openspec/specs/` holds once they're synced. Code comments cite a design's decisions as "`<change>` design D<n>". The product decisions are in [Product decisions](product.md). The first change, `2026-11-05-ship-plain-ungoogled-build`, holds the Arc behavior references in its `arc-reference/`. OpenSpec's CLI and its `openspec-*` skills are installed on each machine ([Development tools](building.md#development-tools)).
 
 **A change is required for:**
 

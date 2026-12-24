@@ -403,7 +403,9 @@ final class SpaceSwitcherView: ElementView {
 
   /// The item follows the pointer along the strip, above the others, and
   /// the items it has passed slide toward the place it left, so the gap
-  /// shows where it would land (add-space-shortcut-setting D8).
+  /// shows where it would land (add-space-shortcut-setting D8). With more
+  /// Spaces than fit, it works only among the items in sight: it doesn't
+  /// scroll the strip.
   private func drag(_ spaceID: SpaceID, by translation: CGFloat) {
     landing = nil
     landingIsDue = false

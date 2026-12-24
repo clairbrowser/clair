@@ -26,6 +26,7 @@ A release ships only a commit the suite passed on ([Quality checks](#quality-che
 - **No run on a commit already checked.** `ci.yml` has no trigger that runs again on a commit it has checked, which is why it doesn't listen for `ready_for_review`. GitHub takes the newest check run of each name on a commit and counts a skipped required check as passed: a second run with its jobs skipped would show a passed `Merge gate` over a failed engine check, hide the real `Engine check` from `engine.yml`'s re-check, and send the engine update pull request back to draft.
 - **One condition a job.** Each job runs by its event and its area, and the table below is the whole of it. Don't add a skip on top of another to save minutes, or a new macOS job or matrix entry: what runs must be readable from a pull request.
 - **No test compiles Chromium, and none runs on the self-hosted Mac.** That Mac builds engines and signs releases, has no login session, and never runs a pull request's code ([ADR 001](adrs/001-where-to-build-the-chromium-engine.md)).
+- **Every check runs macOS 27.** The hosted runners and the probe have nothing older, so nothing about the window was ever measured on macOS 15 or 26, which Clair supports. A layout fault there shows only when someone uses Clair on one.
 
 ## What runs
 
@@ -54,11 +55,12 @@ The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A 
 | `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**` |
 | `runtime_build` | `tests/runtime/ClairRuntimeTests*` |
 
-A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `infra/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is.
+A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `infra/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is. A few script tests read `version.txt`, `.sparkle/` and `tests/runtime/update-key/`, which stay in no area on purpose: only a release changes the first two, past the gate, and the third never changes. `tests/runtime/run.sh`, `server.py` and `pages/` are in none either: `Lint` shellchecks `run.sh`, and the night is their test.
 
 - **The verdict.** `Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
 - **Drafts.** A draft pull request runs the same jobs as any other, and marking one ready for review starts no run.
 - **A push to `main` runs no gate,** so a commit pushed past `main`'s ruleset never passed it: the release commit, or an admin's merge that bypasses the queue.
+- **A re-run repeats its run's commit and workflow file.** After a workflow change merges, an open pull request picks it up only through a new run, by updating its branch from `main` (with a merge on `engine-update`), never through a re-run.
 
 ### A pull request, from push to `main`
 
@@ -146,7 +148,11 @@ In the merge queue, the engine check uses the key of the merge group's own commi
 
 ### What the patch check leaves out
 
-`Patch check` runs `build.sh`'s patch-only mode on Linux, so it can't show what only a Mac can. The engine build runs the whole `prepare` stage, and a pull request can't merge without its engine, so each of these is still found before `main`, but later:
+`Patch check` runs `build.sh`'s patch-only mode on Linux. It stands in fairly for the Mac's `prepare`: ungoogled-chromium's patch to gclient skips every cipd and GCS dependency and runs no hooks, no git dependency in Chromium's `DEPS` has a condition on the host, and Clair's series touches no path under the toolchains and has no rename, mode change, binary hunk, or file added or deleted, the forms where patch tools differ most. Pull request 503 compared the two trees: of the Linux tree's 526,377 files all but six were the Mac's byte for byte, the six being the esbuild module that `configure` replaces with a link. A patch that adds, deletes or renames a file, or a host-conditional dependency in `DEPS`, would weaken that.
+
+Don't make the toolchain step run on Linux, and don't add a download check in its place. `engine/retrieve_and_unpack_resource.py` is an input of the base key, so changing it makes the next engine build compile from fresh source; and downloading and hashing the toolchains is 1.3 GB a run, to find a typo in a file that changes once per Chromium major.
+
+What only a Mac can show, the check can't. The engine build runs the whole `prepare` stage, and a pull request can't merge without its engine, so each of these is still found before `main`, but later:
 
 | Not checked on Linux | Still checked by |
 | --- | --- |
@@ -195,6 +201,7 @@ A few things in the suite look odd, for reasons that aren't obvious:
 - **Failed steps:** tests never set `continueAfterFailure = false`. In an async test, that hangs until the test's time allowance runs out: 2 minutes, unless the test sets a longer one. Steps that later ones depend on call `require()`, which throws.
 - **The test runner's sandbox:** Xcode sandboxes UI test runners by default, and `ClairRuntimeTests.entitlements` turns that off, so the tests can reset Clair's state.
 - **Downloads:** ungoogled-chromium asks where to save every download, so the download test sets a folder over DevTools.
+- **The reset:** `DataResetTests`' full reset uses the real keychain and launches one copy of the app throughout. Hosted builds are signed ad hoc, so macOS takes a differently built copy, such as the update tests', for another app, and asks before letting it read the item: a prompt nothing on a runner can answer.
 
 ## The kinds of test
 

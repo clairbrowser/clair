@@ -2,7 +2,9 @@
 # design D1, D2). scripts/package/fetch-dmgbuild.sh installs exactly these wheels with
 # pip --require-hashes --no-deps --only-binary :all:, so every dependency is
 # listed here and nothing else is resolved. Change versions only together with
-# their wheels' sha256 from PyPI.
+# their wheels' sha256 from PyPI. dmgbuild 2.0.0 is a floor: earlier versions
+# run hdiutil create, attach and convert, which macOS 27 deprecates. Nothing
+# is resolved because package.sh runs beside the release's signing keychain.
 dmgbuild==2.0.0 \
     --hash=sha256:3d4f33f3a0def7ae2a43701a40aa6ae341f90445433694abd4bc67aab779d2f8
 ds_store==1.3.4 \

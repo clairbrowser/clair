@@ -27,7 +27,10 @@ struct WindowDragPreference {
 /// Arc: a press in the strip under the arrow cursor arms it, and the press's
 /// first drag moves the window if the cursor is still the arrow. Any other
 /// cursor (the I-beam over text, the hand over links, a page's own cursor)
-/// leaves the drag to the page.
+/// leaves the drag to the page. A page that cancels the press under the arrow
+/// cursor, as some canvas apps and maps do, loses the drag to the window, as
+/// in Arc: keeping it would need the renderer's input acknowledgements
+/// through the contract.
 struct PageTopWindowDrag {
   /// Arc's strip: a press 58 pt below the page's top moves its window, one at
   /// 59 pt doesn't.

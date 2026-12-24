@@ -1,8 +1,8 @@
 # Clair's DMG window
 
-What the release DMG looks like when it's opened in Finder: a plain light window with "To install, drag **Clair** to **Applications**" along the top, Clair and Applications side by side, three chevrons between them, and Clair's icon on the mounted volume. The decisions behind it are in [`openspec/changes/archive/2026-12-06-style-release-dmg/`](../../openspec/changes/archive/2026-12-06-style-release-dmg/).
+What the release DMG looks like when it's opened in Finder: a plain light window with "To install, drag **Clair** to **Applications**" along the top, Clair and Applications side by side, three chevrons between them, and Clair's icon on the mounted volume.
 
-`package.sh` builds the DMG with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which writes the window's `.DS_Store` itself, so packaging needs no Finder scripting and runs headless.
+`package.sh` builds the DMG with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which writes the window's `.DS_Store` itself, so packaging needs no Finder scripting and runs headless. The alternatives fell short: sindresorhus's `create-dmg` has a fixed layout, names the file itself and brings Node; the shell `create-dmg` scripts Finder, which needs a logged-in session and is flaky in CI; and Chromium's `pkg-dmg` copies a `.DS_Store` made by hand in Finder, which is opaque in review.
 
 ## Files
 
