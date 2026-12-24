@@ -28,6 +28,20 @@ struct PageTopWindowDragTests {
     #expect(!overText && !cursorChanged)
   }
 
+  /// The cursor over a scrollbar is the arrow, so dragging its thumb from the
+  /// top of its track used to move the window.
+  @Test func dragOnAScrollbarStaysWithThePage() {
+    var rule = PageTopWindowDrag()
+    _ = rule.handle(.init(kind: .press, number: 7, cursorIsArrow: true, isOverScrollbar: true), isEnabled: true)
+    let onScrollbar = rule.handle(
+      .init(kind: .drag, number: 7, cursorIsArrow: true, isOverScrollbar: true), isEnabled: true)
+    // The scrollbar was reported between the press and its first drag.
+    _ = rule.handle(.init(kind: .press, number: 8, cursorIsArrow: true), isEnabled: true)
+    let reportedLate = rule.handle(
+      .init(kind: .drag, number: 8, cursorIsArrow: true, isOverScrollbar: true), isEnabled: true)
+    #expect(!onScrollbar && !reportedLate)
+  }
+
   @Test func clickDoesNotArmALaterPress() {
     var rule = PageTopWindowDrag()
     _ = rule.handle(.init(kind: .press, number: 7, cursorIsArrow: true), isEnabled: true)

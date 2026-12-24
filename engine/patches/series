@@ -68,3 +68,4 @@ clair/data-reset.patch
 clair/embedded-permission-prompt.patch
 clair/space-shortcut-modifier.patch
 clair/muted-tab-media-session.patch
+clair/scrollbar-under-pointer.patch

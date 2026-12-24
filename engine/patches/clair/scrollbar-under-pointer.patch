@@ -1,0 +1,149 @@
+# A press on a page's scrollbar stays with the page. ClairUI moves the window
+# from a drag that starts at the top of the page under the arrow cursor, and the
+# cursor over a scrollbar is the arrow, so dragging a scrollbar's thumb from the
+# top of its track moved the window instead of scrolling. Only the renderer
+# knows where a page's scrollbars are, its own and those of the elements that
+# scroll inside it: each frame now tells the browser when the pointer comes over
+# one that can scroll or leaves it, where Blink already tracks that for the
+# scrollbar's hover state, and RenderFrameHost keeps the answer for
+# -[ClairBrowser isPointerOverScrollbarOfTab:].
+
+--- a/content/browser/renderer_host/render_frame_host_impl.cc
++++ b/content/browser/renderer_host/render_frame_host_impl.cc
+@@ -6652,6 +6652,15 @@
+   return false;
+ }
+ 
++void RenderFrameHostImpl::ClairPointerOverScrollbarChanged(
++    bool over_scrollbar) {
++  clair_pointer_over_scrollbar_ = over_scrollbar;
++}
++
++bool RenderFrameHostImpl::ClairIsPointerOverScrollbar() {
++  return clair_pointer_over_scrollbar_;
++}
++
+ void RenderFrameHostImpl::DidFocusFrame() {
+   TRACE_EVENT("navigation", "RenderFrameHostImpl::DidFocusFrame",
+               ChromeTrackEvent::kRenderFrameHost, *this,
+--- a/content/browser/renderer_host/render_frame_host_impl.h
++++ b/content/browser/renderer_host/render_frame_host_impl.h
+@@ -556,6 +556,7 @@
+   content::PageVisibilityState GetVisibilityState() override;
+   bool IsLastCommitIPAddressPubliclyRoutable() const override;
+   bool IsRenderFrameLive() override;
++  bool ClairIsPointerOverScrollbar() override;
+   LifecycleState GetLifecycleState() override;
+   bool IsInLifecycleState(LifecycleState lifecycle_state) override;
+   bool IsActive() const override;
+@@ -2382,6 +2383,7 @@
+   void VisibilityChanged(blink::mojom::FrameVisibility) override;
+   void DidFailLoadWithError(const GURL& url, int32_t error_code) override;
+   void DidFocusFrame() override;
++  void ClairPointerOverScrollbarChanged(bool over_scrollbar) override;
+   void DidCallFocus() override;
+   void EnforceInsecureRequestPolicy(
+       blink::mojom::InsecureRequestPolicy policy) override;
+@@ -4644,6 +4646,10 @@
+ 
+   // Whether the last committed navigation is to an error document.
+   bool is_error_document_ = false;
++
++  // Clair: whether the renderer last said the pointer is over one of this
++  // frame's scrollbars.
++  bool clair_pointer_over_scrollbar_ = false;
+ 
+   // Local root subframes directly own their RenderWidgetHost.
+   // Please see comments about the GetLocalRenderWidgetHost() function.
+--- a/content/public/browser/render_frame_host.h
++++ b/content/public/browser/render_frame_host.h
+@@ -719,6 +719,10 @@
+   // and still has a connection.  This is valid for all frames.
+   // RenderFrameDeleted notification will later be dispatched for this frame.
+   virtual bool IsRenderFrameLive() = 0;
++
++  // Clair: whether the pointer is over one of this frame's scrollbars that
++  // can scroll, as its renderer last reported.
++  virtual bool ClairIsPointerOverScrollbar() = 0;
+ 
+   // Defines different states the RenderFrameHost can be in during its lifetime,
+   // i.e., from the point of creation to deletion. Please see comments in
+--- a/third_party/blink/public/mojom/frame/frame.mojom
++++ b/third_party/blink/public/mojom/frame/frame.mojom
+@@ -354,6 +354,10 @@
+ 
+   // Sent by the renderer when the associated frame becomes focused.
+   DidFocusFrame();
++
++  // Clair: sent when the pointer comes over one of the frame's scrollbars
++  // that can scroll, or leaves it.
++  ClairPointerOverScrollbarChanged(bool over_scrollbar);
+ 
+   // Called to notify the browser process counterpart of this local frame that
+   // |window.focus()| on a page has been invoked in the renderer process.
+--- a/third_party/blink/renderer/core/input/event_handler.cc
++++ b/third_party/blink/renderer/core/input/event_handler.cc
+@@ -326,6 +326,7 @@
+   active_interval_timer_.Stop();
+   last_mouse_move_event_subframe_ = nullptr;
+   last_scrollbar_under_mouse_ = nullptr;
++  ClairReportScrollbarUnderMouse();
+   frame_set_being_resized_ = nullptr;
+   drag_target_ = nullptr;
+   should_only_fire_drag_over_event_ = false;
+@@ -1539,6 +1540,7 @@
+ void EventHandler::OnScrollbarDestroyed(const Scrollbar& scrollbar) {
+   if (last_scrollbar_under_mouse_ == &scrollbar) {
+     last_scrollbar_under_mouse_ = nullptr;
++    ClairReportScrollbarUnderMouse();
+   }
+ }
+ 
+@@ -2603,8 +2605,25 @@
+ 
+     last_scrollbar_under_mouse_ = set_last ? scrollbar : nullptr;
+   }
++  ClairReportScrollbarUnderMouse();
+ }
+ 
++// Clair: tells the browser when the pointer comes over a scrollbar that can
++// scroll, or leaves it, so that ClairUI leaves a press there to the page
++// instead of moving the window. A mouse move ends here, so a scrollbar that
++// became enabled or disabled under the pointer is reported at the next one.
++void EventHandler::ClairReportScrollbarUnderMouse() {
++  const bool over_scrollbar =
++      last_scrollbar_under_mouse_ && last_scrollbar_under_mouse_->Enabled();
++  if (over_scrollbar == clair_reported_scrollbar_under_mouse_ ||
++      !frame_->IsAttached()) {
++    return;
++  }
++  clair_reported_scrollbar_under_mouse_ = over_scrollbar;
++  frame_->GetLocalFrameHostRemote().ClairPointerOverScrollbarChanged(
++      over_scrollbar);
++}
++
+ WebInputEventResult EventHandler::PassMousePressEventToSubframe(
+     MouseEventWithHitTestResults& mev,
+     LocalFrame* subframe) {
+--- a/third_party/blink/renderer/core/input/event_handler.h
++++ b/third_party/blink/renderer/core/input/event_handler.h
+@@ -400,6 +400,10 @@
+   // scrollbar, and used to notify it of MouseUp events to release mouse
+   // capture.
+   void UpdateLastScrollbarUnderMouse(Scrollbar*, bool);
++
++  // Clair: reports a change of whether |last_scrollbar_under_mouse_| is a
++  // scrollbar that can scroll.
++  void ClairReportScrollbarUnderMouse();
+ 
+   WebInputEventResult HandleGestureShowPress();
+ 
+@@ -445,6 +449,8 @@
+ 
+   Member<LocalFrame> last_mouse_move_event_subframe_;
+   Member<Scrollbar> last_scrollbar_under_mouse_;
++  // Clair: what ClairReportScrollbarUnderMouse() last told the browser.
++  bool clair_reported_scrollbar_under_mouse_ = false;
+ 
+   Member<Node> drag_target_;
+   bool should_only_fire_drag_over_event_;

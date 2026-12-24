@@ -1284,6 +1284,11 @@ NS_SWIFT_NAME(ClairBrowser)
 // The view holding a tab's page, or nil for an unknown tab. The card shows the
 // active tab's view.
 - (nullable NSView *)pageViewForTab:(ClairTabID)tabID NS_SWIFT_NAME(pageView(for:));
+// Whether the pointer is over a scrollbar of a tab's page that can scroll: the
+// page's own, or that of a frame or an element that scrolls inside it. As the
+// page's renderer last reported it, like the cursor; NO for an unknown tab.
+// ClairUI asks at a press at the top of the page, to leave it to the page.
+- (BOOL)isPointerOverScrollbarOfTab:(ClairTabID)tabID NS_SWIFT_NAME(isPointerOverScrollbar(of:));
 
 // The active tab's docked DevTools view, or nil when DevTools isn't docked,
 // and how it shares the card with the page.

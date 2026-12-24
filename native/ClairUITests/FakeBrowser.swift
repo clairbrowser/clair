@@ -1139,6 +1139,10 @@ final class FakeBrowser: NSObject, ClairBrowser {
     tabID == placeholderID || tab(tabID) != nil ? host.pageViews[tabID] : nil
   }
 
+  func isPointerOverScrollbar(of tabID: TabID) -> Bool {
+    false
+  }
+
   func showSpace(_ spaceID: SpaceID) {
     host.operation {
       record("showSpace \(spaceID)")
