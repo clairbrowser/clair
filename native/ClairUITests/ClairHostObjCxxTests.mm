@@ -118,8 +118,6 @@
 }
 - (void)setName:(NSString*)name forPinnedSplit:(ClairPinnedSplitID)splitID {
 }
-- (void)clearTodayInSpace:(ClairSpaceID)spaceID {
-}
 - (ClairFolderID)createFolderNamed:(NSString*)name
                            inSpace:(ClairSpaceID)spaceID
                             folder:(ClairFolderID)folderID

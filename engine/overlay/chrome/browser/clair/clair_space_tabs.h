@@ -467,7 +467,6 @@ void ReturnToPinnedURL(const std::string& pin);
 void ReplacePinnedURLWithCurrent(const std::string& pin);
 void SetPinnedURL(const std::string& pin, const GURL& url);
 void SetPinName(const std::string& pin, const std::string& name);
-void ClearToday(const std::string& space);
 // The browser's pin calls, for `window`.
 void OpenPin(ClairBrowserWindow* window, const std::string& pin);
 void Unpin(ClairBrowserWindow* window, const std::string& pin, int index);

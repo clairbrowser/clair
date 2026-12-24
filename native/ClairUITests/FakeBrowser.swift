@@ -1208,6 +1208,24 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
+  func clearToday() {
+    host.operation {
+      record("clearToday")
+      // As the engine (ClairBrowserWindow::ClearToday): the shown Space's
+      // Today rows, in whichever window holds each, but the row this window
+      // shows or highlights; that row too when it is the only one.
+      let rows = TabListLogic.rows(listed(inSpace: shownSpaceID))
+      let shown =
+        stillTabID != ClairTabIDNone
+        ? stillTabID : TabListLogic.highlightedRow(activeTabID: activeTabID, in: tabs + pinnedTabs)
+      let others = rows.filter { $0.tabID != shown }
+      for row in others.isEmpty ? rows : others {
+        guard let current = host.tab(row.tabID) else { continue }
+        holder(of: current)?.closeAsClair(row.tabID, forAnotherWindow: current.browserID != browserID)
+      }
+    }
+  }
+
   func move(tab tabID: TabID, to index: Int) {
     record("move \(tabID) \(index)")
     // As the engine: a tab and its Peek move as one in the Space's list, the

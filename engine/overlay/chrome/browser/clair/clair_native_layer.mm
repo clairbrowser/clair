@@ -466,11 +466,6 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   }
 }
 
-- (void)clearTodayInSpace:(ClairSpaceID)spaceID {
-  CHECK([NSThread isMainThread]);
-  clair::ClearToday(base::SysNSStringToUTF8(spaceID ?: @""));
-}
-
 // --- Folders ---
 
 - (ClairFolderID)createFolderNamed:(NSString*)name

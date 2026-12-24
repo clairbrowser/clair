@@ -92,7 +92,11 @@ extension BrowserWindowController {
 
   /// What the Tabs menu's pin items and View › Collapse Pinned Tabs act on.
   var pinMenuState: PinsLogic.MenuState {
-    guard model.showsPins else { return PinsLogic.MenuState(showsPins: false) }
+    guard model.showsPins else {
+      return PinsLogic.MenuState(
+        showsPins: false, hasClear: PinsLogic.hasClear(model.profileKind),
+        todayRowCount: TabListLogic.rowCount(model.tabs))
+    }
     // The row's highlight stays on a split's leading pane; the commands are
     // the focused pane's.
     let highlighted = model.highlightedTab
@@ -274,8 +278,8 @@ extension BrowserWindowController {
   }
 
   func clearToday() {
-    guard model.showsPins, TabListLogic.rowCount(model.tabs) > 0 else { return }
-    model.spaces.clearToday(inSpace: model.shownSpaceID)
+    guard PinsLogic.hasClear(model.profileKind), TabListLogic.rowCount(model.tabs) > 0 else { return }
+    browser?.clearToday()
   }
 
   func togglePinnedSection() {

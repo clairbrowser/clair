@@ -3705,28 +3705,6 @@ void SetPinName(const std::string& pin, const std::string& name) {
   UpdateWindowTitles();
 }
 
-void ClearToday(const std::string& space) {
-  // The Space's Today tabs in every window, through the close flow; a Peek
-  // closes with its parent.
-  std::vector<tabs::TabHandle> rows;
-  for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
-    if (!lists->is_regular()) {
-      continue;
-    }
-    for (tabs::TabInterface* tab : lists->TabsIn(space)) {
-      if (!PeekParentOf(tab)) {
-        rows.push_back(tab->GetHandle());
-      }
-    }
-  }
-  for (const tabs::TabHandle& handle : rows) {
-    tabs::TabInterface* tab = handle.Get();
-    if (ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab)) {
-      holder->CloseTab(tab);
-    }
-  }
-}
-
 void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   ClairPinStore* store = ClairPinStore::Get();

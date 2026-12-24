@@ -315,6 +315,19 @@ enum PinsLogic {
     isSidebarHovered && showsDivider(todayRowCount: todayRowCount, showsPins: showsPins)
   }
 
+  /// Whether the window has Clear, which closes its unpinned tabs: a regular
+  /// window, on its divider, and an incognito one, beside its badge. Not a
+  /// guest window.
+  static func hasClear(_ profileKind: ProfileKind) -> Bool {
+    profileKind != .guest
+  }
+
+  /// Whether Clear shows beside an incognito window's badge: while the
+  /// pointer is over the sidebar and the window lists a tab.
+  static func showsIncognitoClear(todayRowCount: Int, profileKind: ProfileKind, isSidebarHovered: Bool) -> Bool {
+    profileKind == .incognito && isSidebarHovered && todayRowCount > 0
+  }
+
   // MARK: Tab names (tab-names spec)
 
   /// A tab row's tooltip: its name alone, or its title with the hint.
@@ -941,6 +954,8 @@ enum PinsLogic {
   /// What the Tabs and View menus' Clair items act on in a window.
   struct MenuState: Equatable {
     var showsPins = true
+    /// Whether the window has Clear (`hasClear(_:)`).
+    var hasClear = true
     /// The selected row is a Today tab.
     var activeIsToday = false
     /// The selected row is a pinned tab, or a favorite.
@@ -979,14 +994,15 @@ enum PinsLogic {
     }
   }
 
-  /// tabs-menu spec, "Pin items" and "Clear Unpinned Tabs": none in an
-  /// incognito or guest window; the pin items on a Today or pinned tab, not
-  /// a favorite.
+  /// tabs-menu spec, "Pin items" and "Clear Unpinned Tabs": no pin item in
+  /// an incognito or guest window, and no Clear in a guest one; the pin items
+  /// on a Today or pinned tab, not a favorite.
   static func isEnabled(_ command: MainMenuCommand, in state: MenuState) -> Bool {
+    if command == .clearToday { return state.hasClear && state.todayRowCount > 0 }
     guard state.showsPins else { return false }
     switch command {
     case .togglePin, .pinToFavorites: return state.activeIsToday || state.activePinIsFavorite == false
-    case .clearToday: return state.todayRowCount > 0
+    case .clearToday: return false
     case .toggleCollapse: return true
     case .newFolder: return true
     }

@@ -436,6 +436,11 @@ class ClairBrowserWindow : public BrowserWindow {
   // Closes the rows below `tab` in its Space, from its Peek, in whichever
   // window holds each.
   void CloseTabsBelow(tabs::TabInterface* tab);
+  // Clear: closes the Today tabs of the shown Space in whichever window holds
+  // each, or an incognito or guest window's own tabs, but the row this window
+  // shows or highlights, a split's two panes as one. That row closes too when
+  // it is the only one to clear.
+  void ClearToday();
   // Activates `row`, or its Peek if it has one, taking it from another window
   // if need be.
   void ActivateRow(tabs::TabInterface* row,
