@@ -1,0 +1,17 @@
+# Allows third-party cookies in regular windows, as Chromium does, since sites
+# such as Microsoft Teams can't sign in without them. Incognito windows still
+# block them, and a profile set to block them everywhere keeps its choice
+# (chromium-engine spec, "ungoogled-chromium privacy defaults preserved").
+
+# Reverts ungoogled-chromium 0006-modify-default-prefs.patch, its hunk in cookie_settings.cc.
+--- a/components/content_settings/core/browser/cookie_settings.cc
++++ b/components/content_settings/core/browser/cookie_settings.cc
+@@ -78,7 +78,7 @@ void CookieSettings::RegisterProfilePref
+     user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterIntegerPref(
+       prefs::kCookieControlsMode,
+-      static_cast<int>(CookieControlsMode::kBlockThirdParty),
++      static_cast<int>(CookieControlsMode::kIncognitoOnly),
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+ }
+ 
