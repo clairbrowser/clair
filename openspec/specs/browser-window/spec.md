@@ -346,7 +346,7 @@ While the preference is on, a drag that starts in the top 59 points of the page 
 - **THEN** Clair becomes active, and the window comes forward and moves with the pointer
 
 ### Requirement: The page keeps drags under its own cursors
-A press in the strip SHALL reach the page first. If the pointer shows any cursor other than the arrow when the press starts or when the drag begins, such as the I-beam over selectable text, the pointing hand over a link, or a cursor the page sets itself, the drag SHALL stay with the page and the window SHALL NOT move. So SHALL a drag that starts on a scrollbar that can scroll, whose cursor is the arrow. Elsewhere under the arrow cursor, the window SHALL move, whether or not the page handles the press.
+A press in the strip SHALL reach the page first. If the pointer shows any cursor other than the arrow when the press starts or when the drag begins, such as the I-beam over selectable text, the pointing hand over a link, or a cursor the page sets itself, the drag SHALL stay with the page and the window SHALL NOT move. So SHALL a drag from a scrollbar that can scroll. Elsewhere under the arrow cursor, the window SHALL move, whether or not the page handles the press.
 
 #### Scenario: Selecting text at the top of the page
 - **WHEN** the user drags across selectable text in the strip
