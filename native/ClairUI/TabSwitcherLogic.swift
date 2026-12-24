@@ -154,6 +154,10 @@ enum SwitcherLayout {
   }
   static let cornerRadius: CGFloat = 22
   static let previewRadius: CGFloat = 5
+  /// The shadow a preview casts on the card, fitted to Arc's.
+  static let previewShadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.26, 7.5, 2.5)
+  /// The label's leading edge, from the preview's.
+  static let labelInset: CGFloat = 2
   static let faviconSize: CGFloat = 16
   /// The recording dot's centre, from the preview's leading and top edges, as
   /// in Arc: the dot reaches 6 pt past them, inside the highlight.

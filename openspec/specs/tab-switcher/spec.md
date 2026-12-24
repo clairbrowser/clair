@@ -127,7 +127,7 @@ The panel SHALL lie over the window, centred on it and kept on its screen at lea
 - **THEN** the panel shows at its full size and opacity in a single frame, 100 ms after the press
 
 ### Requirement: Cards
-Each card SHALL show a preview of its tab's page, about 157 by 105 points with rounded corners, filled from the page's top edge, and below it the tab's favicon and its title or custom name, on one line, cut short with an ellipsis. A split's card SHALL show both pages side by side, in pane order, and both favicons with no title. The selected card SHALL show a rounded highlight in the window's accent colour around its preview and label, and its title SHALL be darker.
+Each card SHALL show a preview of its tab's page, about 157 by 105 points with rounded corners, filled from the page's top edge, over a soft shadow, and below it, from the preview's leading edge, the tab's favicon and its title or custom name, on one line, cut short with an ellipsis. A split's card SHALL show both pages side by side, in pane order, and both favicons with no title. The selected card SHALL show a rounded highlight in the window's accent colour around its preview and label, and its title SHALL be darker.
 
 #### Scenario: A renamed tab
 - **WHEN** the tab "Mail" has the custom name "Inbox" and its card shows

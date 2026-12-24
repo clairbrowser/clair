@@ -35,6 +35,9 @@ The window held:
 | Card preview | 157.5 × 105 (3:2), the page's top edge, fitted to width, corners about 5 |
 | Card pitch | 181.5 (24 between previews) |
 | Label | 16 favicon, then the title in about the sidebar's title size, one line, with an ellipsis. Selected: darker and bolder. |
+| Label's place | The favicon starts 2 from the preview's left edge, on every card, and the title 8 after it. |
+| Title colour | Selected: black, on the highlight. Not selected: about #454545 on #FBFBFB, so black at 72 %. |
+| Preview shadow | Black, about 26 %, 7.5 blur radius (Core Animation's), 2.5 down, on every card, selected or not |
 | Selection highlight | 181.5 × 157.5, 12 around the preview, about 12 corners, the Space's light accent (lavender here) |
 
 ## The recording dot on a card

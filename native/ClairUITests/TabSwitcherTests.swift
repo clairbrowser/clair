@@ -629,22 +629,23 @@ struct TabSwitcherContentTests {
       #expect(card.accessibilityChildren()?.isEmpty == true)
       #expect(card.title.isAccessibilityElement() == false)
     }
-    #expect(content.cardViews[1].title.textColor == .labelColor)
-    #expect(content.cardViews[0].title.textColor == .secondaryLabelColor)
+    #expect(content.cardViews[1].title.textColor == TabSwitcherCardView.selectedTitleColor)
+    #expect(content.cardViews[0].title.textColor == TabSwitcherCardView.titleColor)
   }
 
-  /// The favicon and the title are centred under the preview, 6 pt apart; a
-  /// long title is cut short with an ellipsis inside the preview's width.
-  @Test func theLabelIsCentredAndALongTitleIsCutShort() throws {
+  /// The favicon and the title start 2 pt in from the preview's leading edge,
+  /// 8 pt apart, however long the title; a long one is cut short with an
+  /// ellipsis inside the preview's width.
+  @Test func theLabelStartsAtThePreviewsEdgeAndALongTitleIsCutShort() throws {
     let long = String(repeating: "A long title ", count: 8)
     let content = show([card(1, "One"), card(2, long)], selection: 0)
     for view in content.cardViews {
       let icon = try #require(view.icons.first)
       let iconFrame = view.convert(icon.bounds, from: icon)
       let text = view.convert(view.title.alignmentRect(forFrame: view.title.bounds), from: view.title)
-      #expect(nearly(text.minX - iconFrame.maxX, 6, in: view), "\(iconFrame) \(text)")
-      #expect(nearly((iconFrame.minX + text.maxX) / 2, view.bounds.midX, in: view))
-      #expect(iconFrame.minX >= view.preview.frame.minX - 0.5 && text.maxX <= view.preview.frame.maxX + 0.5)
+      #expect(nearly(text.minX - iconFrame.maxX, 8, in: view), "\(iconFrame) \(text)")
+      #expect(nearly(iconFrame.minX - view.preview.frame.minX, 2, in: view), "\(iconFrame)")
+      #expect(text.maxX <= view.preview.frame.maxX + 0.5)
       // In the middle of the 28.5 pt below the preview: the row is placed on
       // the window's pixels, and the icon in it again, so at 1x the two
       // roundings can put it more than a pixel from the quarter point.
@@ -747,7 +748,7 @@ struct TabSwitcherContentTests {
     model.selection = 0
     content.layoutSubtreeIfNeeded()
     #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [true, false])
-    #expect(content.cardViews[0].title.textColor == .labelColor)
+    #expect(content.cardViews[0].title.textColor == TabSwitcherCardView.selectedTitleColor)
     // The cards are kept as the selection moves.
     #expect(zip(content.cardViews, views).allSatisfy { $0 === $1 })
     model.cards = [card(1, "One"), card(2, "Second"), card(3, "Three")]
