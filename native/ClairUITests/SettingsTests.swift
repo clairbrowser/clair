@@ -111,8 +111,8 @@ struct SettingsWindowTests {
 
   /// The subtitle names the keys the tabs use, which are the other choice's.
   @Test func theSpacesShortcutsSubtitleNamesTheTabsKeys() {
-    #expect(SpaceShortcutPreference.subtitle(for: .control) == "Tabs use ⌘1, ⌘2, ⌘3…")
-    #expect(SpaceShortcutPreference.subtitle(for: .command) == "Tabs use ⌃1, ⌃2, ⌃3…")
+    #expect(SpaceShortcutPreference.subtitle(for: .control) == "Tabs use Command (⌘1–9)")
+    #expect(SpaceShortcutPreference.subtitle(for: .command) == "Tabs use Control (⌃1–9)")
   }
 
   @Test func anUnknownAutoCloseValueShowsAsThreeDays() {
