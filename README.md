@@ -1,23 +1,35 @@
 <div align="center">
   <img src="resources/icon/logo-large.svg"
-      title="Clair"
-      alt="Clair logo"
-      height="128" />
+       title="Clair"
+       alt="Clair logo"
+       height="128" />
 
   <h1>Clair</h1>
 
   <p>Clair is an open-source browser for Mac.</p>
 
-  <a href="https://getmac.io"
-     target="_blank">
-    <img src="https://getmac.io/badge.svg"
-         alt="Builds Powered by GetMac" />
-  </a>
+  <div>
+    <a href="https://github.com/clairbrowser/clair/releases/latest"
+       target="_blank">
+      <img src="https://badgen.net/github/release/clairbrowser/clair/latest"
+           alt="Latest version of Clair" />
+    </a>
+    <a href="https://github.com/clairbrowser/clair/blob/main/LICENSE"
+       target="_blank">
+      <img src="https://badgen.net/github/license/clairbrowser/clair?color=grey"
+           alt="License" />
+    </a>
+    <a href="https://getmac.io"
+       target="_blank">
+      <img src="https://getmac.io/badge.svg"
+           alt="Builds Powered by GetMac" />
+    </a>
+  </div>
 </div>
 
 ## Using Clair
 
-Download the latest `Clair-<version>-arm64.dmg` from [Releases](https://github.com/clairbrowser/clair/releases/latest) and drag Clair to Applications. It needs a Mac with Apple Silicon and macOS 15.6 or later, and keeps itself up to date.
+Download the latest version from [Releases](https://github.com/clairbrowser/clair/releases/latest) and drag Clair to Applications. It runs a Mac with Apple Silicon and macOS 15.6 or later, and keeps itself up to date.
 
 ## Getting started
 
