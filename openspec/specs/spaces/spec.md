@@ -587,7 +587,7 @@ The number keys with one of Ctrl and Cmd SHALL show the first nine Spaces, and w
 - **THEN** Z is active
 
 #### Scenario: Changing it while a window is open
-- **WHEN** a window shows the first of three Spaces, the user chooses "⌘1, ⌘2, ⌘3…" in Settings, and then presses Cmd+2 in the window
+- **WHEN** a window shows the first of three Spaces, the user chooses "Command (⌘1–9)" in Settings, and then presses Cmd+2 in the window
 - **THEN** the window shows the second Space, without a relaunch
 
 #### Scenario: More than nine Spaces
@@ -633,7 +633,7 @@ A number shortcut that has a Space to show or a row to select SHALL act whatever
 Where a requirement of any capability names Ctrl+1 to Ctrl+9 for Spaces, or Cmd+1 to Cmd+9 for tabs, it SHALL mean the keys the "Shortcut for Spaces" preference gives Spaces or tabs, which are those keys by default. The Spaces menu SHALL show the keys in use beside each of the first nine Spaces, and they SHALL work before the menu is first opened.
 
 #### Scenario: The menu's keys follow the preference
-- **WHEN** the user chooses "⌘1, ⌘2, ⌘3…" in Settings and opens the Spaces menu
+- **WHEN** the user chooses "Command (⌘1–9)" in Settings and opens the Spaces menu
 - **THEN** the second Space's item shows ⌘2
 
 #### Scenario: Reordering with Cmd chosen

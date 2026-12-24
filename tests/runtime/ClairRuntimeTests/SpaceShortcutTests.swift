@@ -27,8 +27,8 @@ extension Harness {
 /// page that takes those keys for itself and keeps what it gets.
 @MainActor
 final class SpaceShortcutTests: NativeWindowTestCase {
-  static let controlChoice = "⌃1, ⌃2, ⌃3…"
-  static let commandChoice = "⌘1, ⌘2, ⌘3…"
+  static let controlChoice = "Control (⌃1–9)"
+  static let commandChoice = "Command (⌘1–9)"
 
   func keysPage(_ name: String) -> String { url("keys.html?\(name)") }
 

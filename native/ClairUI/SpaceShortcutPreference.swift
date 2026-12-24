@@ -25,17 +25,17 @@ enum SpaceShortcutModifier: String, CaseIterable {
     switch self {
     case .control:
       String(
-        localized: "⌃1, ⌃2, ⌃3…", bundle: #bundle,
+        localized: "Control (⌃1–9)", bundle: #bundle,
         comment: """
-          Settings › General: the choice of Shortcut for Spaces that shows a Space with Control and its number. ⌃ \
-          is the Control key's symbol and must stay; only the separators and the ellipsis follow the language.
+          Settings › General: the choice of Shortcut for Spaces that shows a Space with Control and its number, 1 \
+          to 9. Control is the key's name. ⌃ is its symbol and must stay.
           """)
     case .command:
       String(
-        localized: "⌘1, ⌘2, ⌘3…", bundle: #bundle,
+        localized: "Command (⌘1–9)", bundle: #bundle,
         comment: """
-          Settings › General: the choice of Shortcut for Spaces that shows a Space with Command and its number. ⌘ \
-          is the Command key's symbol and must stay; only the separators and the ellipsis follow the language.
+          Settings › General: the choice of Shortcut for Spaces that shows a Space with Command and its number, 1 \
+          to 9. Command is the key's name. ⌘ is its symbol and must stay.
           """)
     }
   }
@@ -78,7 +78,7 @@ struct SpaceShortcutPreference {
       localized: "Tabs use \(keys)", bundle: #bundle,
       comment: """
         Settings › General: under Shortcut for Spaces, the keys that select a tab by its number. The value is the \
-        keys, such as "⌘1, ⌘2, ⌘3…", which ends in an ellipsis, so the sentence takes no full stop.
+        keys, such as "Command (⌘1–9)". No full stop.
         """)
   }
 }

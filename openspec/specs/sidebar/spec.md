@@ -1223,7 +1223,7 @@ The keys in a switcher item's tooltip SHALL be those the "Shortcut for Spaces" p
 - **THEN** the tooltip shows the keys ⌃ and 2
 
 #### Scenario: Cmd chosen for Spaces
-- **WHEN** the user chooses "⌘1, ⌘2, ⌘3…" in Settings while a window is open, and then rests the pointer on the second Space's item
+- **WHEN** the user chooses "Command (⌘1–9)" in Settings while a window is open, and then rests the pointer on the second Space's item
 - **THEN** the tooltip shows the keys ⌘ and 2
 
 #### Scenario: Tenth Space

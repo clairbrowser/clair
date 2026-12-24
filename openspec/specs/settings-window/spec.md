@@ -262,7 +262,7 @@ The Advanced page SHALL end with a card of its own holding one row, labelled "De
 - **THEN** the button can't be reached, since Settings… is disabled
 
 ### Requirement: Shortcut for Spaces row
-The General page SHALL have a card of its own between the first card and the "Automatically close unpinned tabs" card, holding one row labelled "Shortcut for Spaces" with a pop-up menu at its trailing edge offering, in this order, "⌃1, ⌃2, ⌃3…" and "⌘1, ⌘2, ⌘3…".
+The General page SHALL have a card of its own between the first card and the "Automatically close unpinned tabs" card, holding one row labelled "Shortcut for Spaces" with a pop-up menu at its trailing edge offering, in this order, "Control (⌃1–9)" and "Command (⌘1–9)".
 
 #### Scenario: The row
 - **WHEN** the user opens the General page
@@ -270,14 +270,14 @@ The General page SHALL have a card of its own between the first card and the "Au
 
 #### Scenario: The choices
 - **WHEN** the user opens the pop-up menu
-- **THEN** it offers "⌃1, ⌃2, ⌃3…" and "⌘1, ⌘2, ⌘3…", in that order, with the chosen one checked
+- **THEN** it offers "Control (⌃1–9)" and "Command (⌘1–9)", in that order, with the chosen one checked
 
 ### Requirement: Shortcut for Spaces subtitle
-Under the "Shortcut for Spaces" label, a subtitle SHALL name the keys that select tabs: "Tabs use ⌘1, ⌘2, ⌘3…" while the menu shows the Ctrl keys, and "Tabs use ⌃1, ⌃2, ⌃3…" while it shows the Cmd keys. The label and the subtitle SHALL each read whole without the menu's value.
+Under the "Shortcut for Spaces" label, a subtitle SHALL name the keys that select tabs: "Tabs use Command (⌘1–9)" while the menu shows the Ctrl keys, and "Tabs use Control (⌃1–9)" while it shows the Cmd keys. The label and the subtitle SHALL each read whole without the menu's value.
 
 #### Scenario: The subtitle follows the choice
-- **WHEN** the menu shows "⌃1, ⌃2, ⌃3…" and the user chooses "⌘1, ⌘2, ⌘3…"
-- **THEN** the subtitle changes from "Tabs use ⌘1, ⌘2, ⌘3…" to "Tabs use ⌃1, ⌃2, ⌃3…"
+- **WHEN** the menu shows "Control (⌃1–9)" and the user chooses "Command (⌘1–9)"
+- **THEN** the subtitle changes from "Tabs use Command (⌘1–9)" to "Tabs use Control (⌃1–9)"
 
 #### Scenario: VoiceOver
 - **WHEN** VoiceOver reads the row
@@ -288,16 +288,16 @@ Under the "Shortcut for Spaces" label, a subtitle SHALL name the keys that selec
 - **THEN** the label and the subtitle are each a whole phrase in that language, and neither depends on the menu coming after it
 
 ### Requirement: Shortcut for Spaces preference
-The pop-up menu SHALL show and change which of Ctrl and Cmd the number keys take to show a Space (`spaces`, "Number shortcuts for Spaces and tabs"), one choice for the whole app kept across launches. It SHALL show "⌃1, ⌃2, ⌃3…" when no value is stored, or when the stored value is neither choice. A change SHALL apply without relaunching Clair.
+The pop-up menu SHALL show and change which of Ctrl and Cmd the number keys take to show a Space (`spaces`, "Number shortcuts for Spaces and tabs"), one choice for the whole app kept across launches. It SHALL show "Control (⌃1–9)" when no value is stored, or when the stored value is neither choice. A change SHALL apply without relaunching Clair.
 
 #### Scenario: Default
 - **WHEN** Clair has no stored value for the preference and the user opens the General page
-- **THEN** the menu shows "⌃1, ⌃2, ⌃3…"
+- **THEN** the menu shows "Control (⌃1–9)"
 
 #### Scenario: Kept across launches
-- **WHEN** the user chooses "⌘1, ⌘2, ⌘3…", quits and relaunches Clair, and opens the General page
-- **THEN** the menu shows "⌘1, ⌘2, ⌘3…"
+- **WHEN** the user chooses "Command (⌘1–9)", quits and relaunches Clair, and opens the General page
+- **THEN** the menu shows "Command (⌘1–9)"
 
 #### Scenario: A value that isn't a choice
 - **WHEN** the stored value is neither choice and the user opens the General page
-- **THEN** the menu shows "⌃1, ⌃2, ⌃3…", and Ctrl with a number shows a Space
+- **THEN** the menu shows "Control (⌃1–9)", and Ctrl with a number shows a Space
