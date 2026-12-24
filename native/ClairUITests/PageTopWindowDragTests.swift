@@ -39,7 +39,10 @@ struct PageTopWindowDragTests {
     _ = rule.handle(.init(kind: .press, number: 8, cursorIsArrow: true), isEnabled: true)
     let reportedLate = rule.handle(
       .init(kind: .drag, number: 8, cursorIsArrow: true, isOverScrollbar: true), isEnabled: true)
-    #expect(!onScrollbar && !reportedLate)
+    // The thumb's drag left the track.
+    _ = rule.handle(.init(kind: .press, number: 9, cursorIsArrow: true, isOverScrollbar: true), isEnabled: true)
+    let leftTheTrack = rule.handle(.init(kind: .drag, number: 9, cursorIsArrow: true), isEnabled: true)
+    #expect(!onScrollbar && !reportedLate && !leftTheTrack)
   }
 
   @Test func clickDoesNotArmALaterPress() {

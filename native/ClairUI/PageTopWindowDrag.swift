@@ -65,9 +65,10 @@ struct PageTopWindowDrag {
   }
 
   /// Whether a press the strip took moves the window on its first drag. The
-  /// cursor doesn't count: Chromium doesn't update it in such a window.
+  /// cursor doesn't count, nor does a scrollbar: Chromium updates neither in
+  /// such a window, and the page wouldn't get the press anyway.
   static func dragsTakenPress(_ event: Event, isEnabled: Bool) -> Bool {
-    isEnabled && event.clickCount == 1 && !event.hasModifiers && !event.isOverScrollbar
+    isEnabled && event.clickCount == 1 && !event.hasModifiers
   }
 
   /// Takes in an event and says whether the window should move now. Both
@@ -135,8 +136,7 @@ final class PageTopDragStrip: NSView {
   override func mouseDown(with event: NSEvent) {
     let observed = PageTopWindowDrag.Event(
       kind: .press, number: event.eventNumber, clickCount: event.clickCount,
-      hasModifiers: !event.modifierFlags.intersection(Self.modifiers).isEmpty, cursorIsArrow: true,
-      isOverScrollbar: isOverScrollbar())
+      hasModifiers: !event.modifierFlags.intersection(Self.modifiers).isEmpty, cursorIsArrow: true)
     dragsTakenPress = PageTopWindowDrag.dragsTakenPress(observed, isEnabled: isEnabled())
   }
 
