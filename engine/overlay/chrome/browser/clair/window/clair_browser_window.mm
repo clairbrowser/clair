@@ -3467,8 +3467,8 @@ void ClairBrowserWindow::ShowNow() {
   if (extensions_) {
     extensions_->FlushIfStale();
   }
-  // Change 1's background-relaunch hook keeps this from bringing Clair
-  // forward when it relaunched behind another app.
+  // The background-relaunch hook (update-relaunch-hook.patch) keeps this
+  // from bringing Clair forward when it relaunched behind another app.
   [NSApp activateIgnoringOtherApps:YES];
   [ns_window_ makeKeyAndOrderFront:nil];
   if (!was_visible) {
