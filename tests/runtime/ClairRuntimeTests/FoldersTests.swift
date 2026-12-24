@@ -974,8 +974,8 @@ final class NestedFoldersTests: NativeWindowTestCase {
   /// tab-folders spec, "The popover beside a closed folder": resting on a
   /// closed folder shows its tabs, at any depth; typing and Return show one,
   /// which the folder, still closed, then lists; × and − act and leave the
-  /// popover open; Esc gives the keyboard back to the page's field; an open
-  /// folder shows none.
+  /// popover open; Esc gives the keyboard back to the page's field; a click on
+  /// the row opens the folder; an open folder shows none.
   func testAClosedFoldersPopover() async throws {
     executionTimeAllowance = 300
     var records = Records()
@@ -1067,9 +1067,14 @@ final class NestedFoldersTests: NativeWindowTestCase {
     let value = try await home.evaluate("document.getElementById('note').value") as? String
     XCTAssertTrue(typed, "After Esc, typing didn't reach the page's field, which holds \(value ?? "nothing")")
 
-    // An open folder shows none.
+    // One click on the row opens the folder while the popover has the
+    // keyboard, which the click has to bring back to the window first.
+    try await showPopover("Docs showed no popover before the click that opens it")
     browser.folderRow("Docs").click()
-    _ = await Harness.wait(for: 10) { browser.isFolderOpen("Docs") }
+    let opened = await Harness.wait(for: 10) { browser.isFolderOpen("Docs") }
+    try require(opened, "A click on Docs' row with its popover showing didn't open it")
+
+    // An open folder shows none.
     browser.folderRow("Docs").hover()
     try await Task.sleep(for: .seconds(1.5))
     XCTAssertFalse(field.exists, "An open folder showed its popover")

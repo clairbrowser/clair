@@ -782,6 +782,21 @@ struct FolderPopoverViewTests {
 
 // MARK: Showing the panel
 
+/// A browser window that notes being given the keyboard and the presses it
+/// gets, in order: a test's window can't be made key everywhere.
+private final class PressOrderWindow: NSWindow {
+  private(set) var events: [String] = []
+
+  override func makeKey() {
+    events.append("key")
+    super.makeKey()
+  }
+
+  override func sendEvent(_ event: NSEvent) {
+    if event.type == .leftMouseDown { events.append("press") }
+  }
+}
+
 @MainActor
 @Suite(.serialized)
 struct FolderPopoverPresenterTests {
@@ -862,6 +877,42 @@ struct FolderPopoverPresenterTests {
     try #require(presenter.leaving.first).finishNow()
     #expect(panel.parent == nil && !panel.isVisible)
     #expect(presenter.leaving.isEmpty)
+  }
+
+  /// A press in the browser window gives it the keyboard back before it goes
+  /// on, also while the popover shrinks away. AppKit took it for the click
+  /// that brings the window forward, so a click on the folder's row only
+  /// closed the popover, and it took a second one to open the folder.
+  @Test(arguments: [false, true])
+  func aPressOutsideGivesTheKeyboardBackFirst(whileLeaving: Bool) throws {
+    let clock = FolderPopoverTestClock()
+    w.model.isWindowKey = true
+    let controller = FolderPopoverController(model: w.model, clock: clock)
+    let presenter = FolderPopoverPresenter(model: w.model, controller: controller, actions: nil)
+    controller.presenter = presenter
+    presenter.reducesMotion = { false }
+    let window = PressOrderWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: .titled, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let row = NSView(frame: NSRect(x: 20, y: 300, width: 200, height: 40))
+    try #require(window.contentView).addSubview(row)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    controller.rowHoverChanged(docs, isHovered: true, row: row)
+    clock.advance(by: .milliseconds(500))
+    let panel = try #require(presenter.panel)
+    try #require(presenter.appearing).finishNow()
+    try #require(panel.isKeyWindow)
+    if whileLeaving { controller.dismiss() }
+    #expect(window.events.isEmpty)
+    let press = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: row.convert(NSPoint(x: 100, y: 20), to: nil), modifierFlags: [], timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    NSApp.sendEvent(press)
+    #expect(window.events == ["key", "press"])
+    #expect(controller.shown == nil)
+    presenter.leaving.forEach { $0.finishNow() }
   }
 
   /// The panel readied while the pointer rests is on the screen, transparent
