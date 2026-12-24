@@ -1461,13 +1461,6 @@ final class FakeHost: NSObject, ClairHost {
     pinsChanged(of: first.id)
   }
 
-  func clearToday(inSpace spaceID: SpaceID) {
-    commands.append("clearToday \(spaceID)")
-    for row in TabListLogic.rows(list(spaceID)) {
-      browser(row.browserID)?.close(tab: row.tabID)
-    }
-  }
-
   /// Replaces a Space's list and tells the observers.
   func setList(_ tabs: [FakeTab], inSpace spaceID: SpaceID) {
     lists[spaceID] = tabs

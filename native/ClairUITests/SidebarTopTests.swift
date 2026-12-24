@@ -382,11 +382,69 @@ struct SidebarTopTests {
 
   // MARK: The incognito badge
 
-  /// The badge lays out soundly at the sidebar's limits, and in a row too
-  /// narrow for its text, the text is cut short inside its capsule rather
-  /// than reaching past it.
+  /// An incognito window's Clear (`pinned-tabs`, "Incognito") shows beside
+  /// the badge while the pointer is over the sidebar and the window lists a
+  /// tab, clears on a press, and goes when the last tab does, with nothing
+  /// telling it.
+  @Test func theIncognitoBadgesClearFollowsTheHoverAndTheTabs() throws {
+    let defaults = UserDefaults(suiteName: "SidebarTopTests.incognito")!
+    defaults.removePersistentDomain(forName: "SidebarTopTests.incognito")
+    let browser = FakeBrowser(host: FakeHost(), profileKind: .incognito)
+    let controller = BrowserWindowController(
+      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
+      peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults))
+    browser.clairWindow = controller
+    let first = browser.addTab(title: "A")
+    browser.addTab(title: "B")
+    let top = SidebarTopView(model: controller.model, actions: controller)
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 228, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    Self.windows.append(window)
+    let content = NSView()
+    window.contentView = content
+    content.addSubview(constrained: top)
+    NSLayoutConstraint.activate([
+      top.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+      top.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+      top.topAnchor.constraint(equalTo: content.topAnchor),
+    ])
+    func settle() {
+      for _ in 0..<2 {
+        runLoopTurn()
+        window.layoutIfNeeded()
+      }
+    }
+    func clear() throws -> ClearButtonView {
+      func find(in view: NSView) -> ClearButtonView? {
+        (view as? ClearButtonView) ?? view.subviews.lazy.compactMap(find).first
+      }
+      return try #require(find(in: top))
+    }
+    settle()
+    #expect(try clear().isHidden && !clear().isAccessibilityElement())
+    top.isSidebarHovered = true
+    settle()
+    #expect(try !clear().isHidden && clear().isAccessibilityElement())
+    // At the row's trailing end, as far in as the badge is at its start.
+    let frame = try clear().convert(clear().bounds, to: top)
+    #expect(frame.maxX == 228 - IncognitoBadgeView.leading && frame.height == ClearButtonView.badgeHeight)
+    browser.activate(tab: first.tabID)
+    #expect(try clear().accessibilityPerformPress())
+    #expect(browser.commands.contains("clearToday"))
+    #expect(browser.tabs.map(\.tabID) == [first.tabID])
+    // The last tab goes: no Clear, though the pointer is still there.
+    browser.closeTabNow(first.tabID)
+    settle()
+    #expect(try !clear().isAccessibilityElement())
+  }
+
+  /// The badge lays out soundly at the sidebar's limits, with Clear beside
+  /// it, and in a row too narrow for its text, the text is cut short inside
+  /// its capsule rather than reaching past it.
   @Test func theIncognitoBadgeTruncatesInsideItsCapsule() throws {
     let badge = IncognitoBadgeView()
+    badge.setShowsClear(true, animated: false)
     expectSoundLayout(of: badge, sizes: [NSSize(width: 164, height: 37), NSSize(width: 500, height: 37)])
     expectSoundLayout(of: badge, sizes: [NSSize(width: 90, height: 37)])
     // Laid out again where the test can read it.

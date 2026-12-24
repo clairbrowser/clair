@@ -299,10 +299,6 @@ NS_SWIFT_NAME(ClairHost)
 - (void)setSplitName:(nullable NSString *)name forTab:(ClairTabID)tabID NS_SWIFT_NAME(setSplitName(_:forTab:));
 - (void)setName:(nullable NSString *)name
     forPinnedSplit:(ClairPinnedSplitID)splitID NS_SWIFT_NAME(setName(_:forPinnedSplit:));
-// Closes every Today tab of the Space in every window, each with its
-// leave-page confirmation, as Close Tabs Below does. Pinned tabs and favorites
-// stay as they are.
-- (void)clearTodayInSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(clearToday(inSpace:));
 
 // --- Folders ---
 
@@ -344,7 +340,8 @@ NS_SWIFT_NAME(ClairHost)
 - (void)deleteFolder:(ClairFolderID)folderID NS_SWIFT_NAME(deleteFolder(_:));
 // Close This Folder: closes the bound tab of each pin the closed folder lists
 // (-[ClairPin isListed]), at any depth, in whichever window holds it, each with
-// its leave-page confirmation, as -clearTodayInSpace: does. The pins stay.
+// its leave-page confirmation, as -[ClairBrowser clearToday] does. The pins
+// stay.
 - (void)closeTabsInFolder:(ClairFolderID)folderID NS_SWIFT_NAME(closeTabs(inFolder:));
 // Adds a Space after the last, named after the folder, without an icon, using
 // the folder's Space's profile; makes the folder's items its pinned items, in
@@ -1329,6 +1326,13 @@ NS_SWIFT_NAME(ClairBrowser)
 // Closes every row below it in its Space, in whichever window holds each, each
 // with its leave-page confirmation.
 - (void)closeTabsBelowTab:(ClairTabID)tabID NS_SWIFT_NAME(closeTabs(below:));
+// Clear: closes the Today tabs of the Space the window shows, in whichever
+// window holds each, each with its leave-page confirmation, but the row this
+// window shows or highlights, a split's two panes as one. That row closes too,
+// as -closeTab: closes it, when it is the only one to clear. Pinned tabs and
+// favorites stay as they are. An incognito or guest window clears its own
+// tabs.
+- (void)clearToday;
 // Moves the tab, with its Peek, to `index` in its Space's list, as
 // -[ClairHost tabsInSpace:] counts it, Peeks included. The tab ends at
 // `index` and its Peek right after it.

@@ -7699,7 +7699,7 @@
       }
     },
     "Clear" : {
-      "comment" : "Button at the end of the line above the sidebar's unpinned tabs. Closes those tabs.",
+      "comment" : "Button at the end of the line above the sidebar's unpinned tabs, and beside an incognito window's \"Incognito\" badge. Closes the unpinned tabs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7930,7 +7930,7 @@
       }
     },
     "Clear unpinned tabs" : {
-      "comment" : "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones.",
+      "comment" : "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones, or an incognito window's tabs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

@@ -281,10 +281,6 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     host?.setName(name, forPinnedSplit: splitID)
   }
 
-  func clearToday(inSpace spaceID: SpaceID) {
-    host?.clearToday(inSpace: spaceID)
-  }
-
   // MARK: Folders
 
   /// Adds a folder named `name` at `index` among a Space's pinned items, or

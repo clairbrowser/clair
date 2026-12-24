@@ -732,6 +732,10 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
 }
 
+- (void)clearToday {
+  _browserWindow->ClearToday();
+}
+
 - (void)moveTab:(ClairTabID)tabID toIndex:(NSInteger)toIndex {
   // In the Space's list, with its Peek; no strip changes.
   tabs::TabInterface* tab = [self rowTabWithID:tabID];

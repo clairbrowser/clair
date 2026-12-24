@@ -1229,9 +1229,6 @@ final class TodayDividerView: ElementView {
   private var lineToEdge: NSLayoutConstraint!
   private var lineToClear: NSLayoutConstraint!
   private(set) var showsClear = false
-  /// Counts Clear's changes, so a fade that ends after another change
-  /// leaves it alone.
-  private var change = 0
 
   var onClear: () -> Void {
     get { clear.onClick }
@@ -1241,8 +1238,7 @@ final class TodayDividerView: ElementView {
   init() {
     super.init(.group, identifier: "clair.todayDivider")
     line.fill = PinFill.dividerColor
-    clear.isHidden = true
-    clear.isActive = false
+    clear.setShown(false, animated: false)
     addSubview(constrained: line)
     addSubview(constrained: clear)
     lineToEdge = line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.inset)
@@ -1265,36 +1261,10 @@ final class TodayDividerView: ElementView {
   func setShowsClear(_ shows: Bool, animated: Bool) {
     guard shows != showsClear || !animated else { return }
     showsClear = shows
-    change += 1
-    let change = self.change
-    // It acts no more from the start of its fade out, without the dimming of
-    // a disabled button, which would halve it before it fades.
-    clear.isActive = shows
-    let place = {
-      self.lineToEdge.isActive = !shows
-      self.lineToClear.isActive = shows
-    }
-    guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-      place()
-      clear.isHidden = !shows
-      clear.alphaValue = 1
-      return
-    }
-    if shows && clear.isHidden {
-      clear.alphaValue = 0
-      clear.isHidden = false
-    }
-    WindowMotion.run({ [self] context in
-      context.duration = IconButton.hoverFade
-      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-      context.allowsImplicitAnimation = true
-      place()
-      clear.animator().alphaValue = shows ? 1 : 0
-      layoutSubtreeIfNeeded()
-    }) { [weak self] in
-      guard let self, self.change == change, !self.showsClear else { return }
-      self.clear.isHidden = true
-      self.clear.alphaValue = 1
+    clear.setShown(shows, animated: animated) { [self] isAnimated in
+      lineToEdge.isActive = !shows
+      lineToClear.isActive = shows
+      if isAnimated { layoutSubtreeIfNeeded() }
     }
   }
 
@@ -1308,34 +1278,76 @@ final class TodayDividerView: ElementView {
   }
 }
 
-/// "↓ Clear", a little fainter than the sidebar's other secondary text, and
-/// stronger under the pointer: an `IconButton` whose content, the arrow and
-/// the label in a row, gives its size.
+/// Clear, which closes the unpinned tabs: an `IconButton` whose content, the
+/// arrow and the label in a row, gives its size. It fades in and out, and
+/// acts only while it shows.
 final class ClearButtonView: FadingIconButton {
+  /// Where it is, as in Arc.
+  enum Place {
+    /// On the line above the unpinned tabs: "↓ Clear", a little fainter than
+    /// the sidebar's other secondary text, and stronger under the pointer.
+    case divider
+    /// Beside an incognito window's badge: "Clear" alone, as dim as the
+    /// badge's label, in a 28 pt box that fills under the pointer, where the
+    /// label is light grey, and white under a press.
+    case incognitoBadge
+  }
+
+  static let badgeHeight: CGFloat = 28
+  static let badgePadding: CGFloat = 10.5
+  static let badgeCornerRadius: CGFloat = 8
   private static let gap: CGFloat = 3
-  private static let rest = NSColor.secondary(opacity: 0.75)
+
+  private let place: Place
+  private let arrow: NSImageView
+  private let label: NSTextField
+  /// Counts its changes, so a fade that ends after another change leaves it
+  /// alone.
+  private var change = 0
+
+  private let rest: NSColor
   private static let hovered = NSColor.primary(opacity: 0.8)
 
-  private let arrow = NSImageView.symbol("arrow.down", size: 9, weight: .bold, color: ClearButtonView.rest)
-  private let label = NSTextField.label(
-    String(
-      localized: "Clear", bundle: #bundle,
-      comment: "Button at the end of the line above the sidebar's unpinned tabs. Closes those tabs."),
-    font: .systemFont(ofSize: 11, weight: .medium), color: ClearButtonView.rest, isElement: false)
-
-  init() {
+  init(place: Place = .divider) {
+    self.place = place
+    let rest: NSColor = place == .divider ? .secondary(opacity: 0.75) : .primary(opacity: 0.4)
+    self.rest = rest
+    arrow = NSImageView.symbol("arrow.down", size: 9, weight: .bold, color: rest)
+    label = NSTextField.label(
+      String(
+        localized: "Clear", bundle: #bundle,
+        comment: """
+          Button at the end of the line above the sidebar's unpinned tabs, and beside an incognito window's \
+          "Incognito" badge. Closes the unpinned tabs.
+          """),
+      font: .systemFont(ofSize: 11, weight: place == .divider ? .medium : .semibold), color: rest, isElement: false)
     let content = NSStackView(views: [arrow, label])
     content.orientation = .horizontal
     content.alignment = .centerY
     content.distribution = .fill
     content.spacing = Self.gap
     super.init(glyph: .view(content), size: .zero)
-    hasHoverBackground = false
     // The label's padding is the arrow's gap and the button's edge.
     label.setContentCompressionResistancePriority(.control, for: .horizontal)
+    switch place {
+    case .divider:
+      hasHoverBackground = false
+    case .incognitoBadge:
+      arrow.isHidden = true
+      content.edgeInsets = NSEdgeInsets(top: 0, left: Self.badgePadding, bottom: 0, right: Self.badgePadding)
+      cornerRadius = Self.badgeCornerRadius
+      // As Arc's there: the fill and the label change at once.
+      fadesHoverBackground = false
+      // The label turns white under a press, in place of the dimming.
+      dimsWhenPressed = false
+      heightAnchor.constraint(equalToConstant: Self.badgeHeight).isActive = true
+    }
     help = String(
       localized: "Clear unpinned tabs", bundle: #bundle,
-      comment: "Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones.")
+      comment: """
+        Tooltip of the sidebar's Clear button, which closes the tabs below the pinned ones, or an incognito \
+        window's tabs.
+        """)
     shortcut = ["⇧", "⌘", "K"]
     setAccessibilityIdentifier("clair.clearToday")
   }
@@ -1345,9 +1357,55 @@ final class ClearButtonView: FadingIconButton {
 
   override func hoverChanged(_ isHovered: Bool) {
     super.hoverChanged(isHovered)
-    let color = isHovered ? Self.hovered : Self.rest
+    updateColor()
+  }
+
+  override func pressChanged() { updateColor() }
+
+  private func updateColor() {
+    let color: NSColor =
+      place == .incognitoBadge && isPressed ? .primary(opacity: 1) : hover.isHovered ? Self.hovered : rest
     arrow.contentTintColor = color
     label.textColor = color
+  }
+
+  /// Shows it or puts it away, fading, with `alongside` in the same
+  /// animation group; at once when not `animated`, or with Reduce Motion.
+  /// `alongside` hears which.
+  func setShown(_ shows: Bool, animated: Bool, alongside: (_ isAnimated: Bool) -> Void = { _ in }) {
+    change += 1
+    let change = self.change
+    // It acts no more from the start of its fade out, without the dimming of
+    // a disabled button, which would halve it before it fades.
+    isActive = shows
+    guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+      alongside(false)
+      isHidden = !shows
+      alphaValue = 1
+      return
+    }
+    // From where it is, mid-fade too. The fade is the layer's own: a view
+    // shown in the same turn as its animator's fade starts would show at
+    // once, its layer not yet at the opacity the fade begins from.
+    let from = isHidden ? 0 : layer?.presentation()?.opacity ?? Float(alphaValue)
+    isHidden = false
+    WindowMotion.run({ context in
+      context.duration = IconButton.hoverFade
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.allowsImplicitAnimation = true
+      alongside(true)
+    }) { [weak self] in
+      guard let self, self.change == change, !self.isActive else { return }
+      self.isHidden = true
+      self.alphaValue = 1
+    }
+    alphaValue = shows ? 1 : 0
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = from
+    fade.toValue = Float(shows ? 1 : 0)
+    fade.duration = IconButton.hoverFade
+    fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    layer?.add(fade, forKey: "opacity")
   }
 
   override func accessibilityLabel() -> String? { label.stringValue }

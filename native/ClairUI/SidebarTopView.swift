@@ -7,7 +7,8 @@ import ClairHost
 
 /// The top of the sidebar, as in Arc: the top row, then the URL field 6 pt
 /// below it, the pinned extensions 8 pt below that, and in an incognito
-/// window its badge, where a normal window shows its Space. While the toolbar
+/// window its badge, where a normal window shows its Space, with Clear at
+/// the row's other end while the pointer is over the sidebar. While the toolbar
 /// shows, the field and the extensions are in it; a split's pane headers
 /// leave them here, as in Arc. The New Space form takes the field's place
 /// too.
@@ -36,8 +37,14 @@ final class SidebarTopView: NSView {
   /// Whether the pointer is over the sidebar, which shows the URL field's
   /// buttons.
   var isSidebarHovered = false {
-    didSet { field.isSidebarHovered = isSidebarHovered }
+    didSet {
+      field.isSidebarHovered = isSidebarHovered
+      if isSidebarHovered != oldValue { clearEffect?.start() }
+    }
   }
+  /// Fades the badge's Clear in and out as the sidebar's hover and the
+  /// window's tabs change.
+  private var clearEffect: ModelEffect?
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
@@ -50,6 +57,7 @@ final class SidebarTopView: NSView {
       actions?.runExtension(id, pinned: true)
     }
     extensions.contextMenu = { [weak actions] id in actions?.contextMenu(forExtension: id) }
+    badge.onClear = { [weak actions] in actions?.clearToday() }
     for (row, view) in [(fieldRow, field), (extensionsRow, extensions)] as [(NSView, NSView)] {
       row.addSubview(constrained: view)
       NSLayoutConstraint.activate([
@@ -81,6 +89,22 @@ final class SidebarTopView: NSView {
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   override var isFlipped: Bool { true }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if window == nil {
+      clearEffect = nil
+    } else if clearEffect == nil, model.profileKind == .incognito {
+      clearEffect = ModelEffect { [weak self] in self?.followClear() }
+    }
+  }
+
+  private func followClear() {
+    let shows = PinsLogic.showsIncognitoClear(
+      todayRowCount: TabListLogic.rowCount(model.tabs), profileKind: model.profileKind,
+      isSidebarHovered: isSidebarHovered)
+    badge.setShowsClear(shows, animated: window?.isVisible == true)
+  }
 
   /// The empty room between the sections is the sidebar's, which moves the
   /// window.
@@ -127,8 +151,9 @@ final class SidebarTopView: NSView {
 /// Arc's incognito badge, where a normal window shows its Space, as measured:
 /// a barely lighter 22 pt capsule 14 pt in, a near-white crossed-out eye
 /// 17 pt wide and 6.5 pt in, and "Incognito" in dim grey 3.5 pt after it, in
-/// a 37 pt row. Laid out by constraints; the label truncates in a row too
-/// narrow for it.
+/// a 37 pt row. At the row's other end, as far in, Clear, which closes the
+/// window's tabs, while the pointer is over the sidebar. Laid out by
+/// constraints; the badge's label truncates in a row too narrow for both.
 final class IncognitoBadgeView: NSView {
   static let rowHeight: CGFloat = 37
   static let leading: CGFloat = 14
@@ -137,6 +162,15 @@ final class IncognitoBadgeView: NSView {
   static let eyeWidth: CGFloat = 17
   static let gap: CGFloat = 3.5
   static let trailing: CGFloat = 6
+  /// Between the badge and Clear, at least.
+  static let clearGap: CGFloat = 4
+
+  private let clear = ClearButtonView(place: .incognitoBadge)
+  private(set) var showsClear = false
+  var onClear: () -> Void {
+    get { clear.onClick }
+    set { clear.onClick = newValue }
+  }
 
   private let capsule = FadingFillView(cornerRadius: IncognitoBadgeView.height / 2)
   /// The badge, which VoiceOver reads as one element with its text.
@@ -154,9 +188,19 @@ final class IncognitoBadgeView: NSView {
     element.setAccessibilityValue(label.stringValue)
     for view in [capsule, eye, label] { element.addSubview(constrained: view) }
     addSubview(constrained: element)
+    addSubview(constrained: clear)
+    clear.setShown(false, animated: false)
+    // The badge's label is cut short before it reaches Clear; a row too
+    // narrow for the eye and Clear leaves them one over the other.
+    let clearOfBadge = element.trailingAnchor.constraint(
+      lessThanOrEqualTo: clear.leadingAnchor, constant: -Self.clearGap)
+    clearOfBadge.priority = .init(999)
     NSLayoutConstraint.activate([
       element.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.leading),
       element.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Self.leading),
+      clearOfBadge,
+      clear.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.leading),
+      clear.centerYAnchor.constraint(equalTo: centerYAnchor),
       element.centerYAnchor.constraint(equalTo: centerYAnchor),
       element.heightAnchor.constraint(equalToConstant: Self.height),
       capsule.leadingAnchor.constraint(equalTo: element.leadingAnchor),
@@ -177,6 +221,13 @@ final class IncognitoBadgeView: NSView {
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   override var isFlipped: Bool { true }
+
+  /// Shows Clear, fading; at once when not `animated`.
+  func setShowsClear(_ shows: Bool, animated: Bool) {
+    guard shows != showsClear else { return }
+    showsClear = shows
+    clear.setShown(shows, animated: animated)
+  }
 
   override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.rowHeight) }
 }

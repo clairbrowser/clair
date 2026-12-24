@@ -19,10 +19,10 @@ struct PinWindow {
   let controller: BrowserWindowController
   let defaults: UserDefaults
 
-  init(suite: String = #function) {
+  init(suite: String = #function, profileKind: ProfileKind = .regular) {
     defaults = UserDefaults(suiteName: "PinsTests." + suite)!
     defaults.removePersistentDomain(forName: "PinsTests." + suite)
-    browser = FakeBrowser(host: host)
+    browser = FakeBrowser(host: host, profileKind: profileKind)
     controller = BrowserWindowController(
       browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
       peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults))
@@ -403,6 +403,11 @@ struct PinsLogicTests {
     #expect(PinsLogic.title(of: .togglePin, in: state) == "Unpin Tab")
     #expect(PinsLogic.isEnabled(.pinToFavorites, in: state))
     #expect(!PinsLogic.isEnabled(.clearToday, in: state))
+    // An incognito window has Clear and no pin item; a guest window neither.
+    state = PinsLogic.MenuState(showsPins: false, todayRowCount: 1)
+    #expect(PinsLogic.isEnabled(.clearToday, in: state) && !PinsLogic.isEnabled(.togglePin, in: state))
+    state.hasClear = false
+    #expect(!PinsLogic.isEnabled(.clearToday, in: state))
     // tabs-menu, "On a favorite".
     state = PinsLogic.MenuState(activePinIsFavorite: true, todayRowCount: 1)
     #expect(!PinsLogic.isEnabled(.togglePin, in: state))
@@ -413,7 +418,7 @@ struct PinsLogicTests {
 
   @Test func incognitoDisablesEveryPinItem() {
     let state = PinsLogic.MenuState(showsPins: false, activeIsToday: true, todayRowCount: 3)
-    for command in PinsLogic.MainMenuCommand.allCases {
+    for command in PinsLogic.MainMenuCommand.allCases where command != .clearToday {
       #expect(!PinsLogic.isEnabled(command, in: state))
     }
   }
@@ -585,17 +590,74 @@ struct FakePinsTests {
     #expect(w.model.pins[0].url.absoluteString == "https://docs.example/api")
   }
 
-  @Test func clearTodayClosesTodayTabsOnly() {
+  /// pinned-tabs, "Clearing" and "The only Today tab": the focused Today tab
+  /// stays while Clear has others to close, and closes once it is alone.
+  @Test func clearKeepsTheFocusedTodayTabUntilItIsAlone() {
+    let w = PinWindow()
+    let mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
+    w.controller.pin(tab: mail.tabID)
+    w.browser.addTab(title: "A")
+    let b = w.browser.addTab(title: "B")
+    w.browser.addTab(title: "C")
+    w.browser.activate(tab: b.tabID)
+    #expect(w.controller.pinMenuState.todayRowCount == 3)
+    w.controller.perform(.clearToday)
+    #expect(w.todayTitles == ["B"])
+    #expect(w.model.activeTabID == b.tabID)
+    w.controller.perform(.clearToday)
+    #expect(w.todayTitles.isEmpty)
+    #expect(w.model.activePin?.title == "Mail")
+    #expect(w.pinTitles == ["Mail"])
+  }
+
+  /// pinned-tabs, "A split": the focused split's two tabs stay as one, and
+  /// both close once the split is all there is to clear.
+  @Test func clearTreatsTheFocusedSplitAsOneTab() {
+    let w = PinWindow()
+    let a = w.browser.addTab(title: "A")
+    let b = w.browser.addTab(title: "B")
+    w.browser.addTab(title: "C")
+    w.browser.makeSplit(a.tabID, with: b.tabID)
+    w.browser.activate(tab: a.tabID)
+    w.controller.perform(.clearToday)
+    #expect(Set(w.model.tabs.map(\.title)) == ["A", "B"])
+    #expect(w.model.tabs.allSatisfy { $0.splitPartnerID != ClairTabIDNone })
+    w.controller.perform(.clearToday)
+    #expect(w.model.tabs.filter { !$0.isNewTabPage }.isEmpty)
+  }
+
+  /// pinned-tabs, "From a pinned tab".
+  @Test func clearFromAPinnedTabClosesEveryTodayTab() throws {
     let w = PinWindow()
     let mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
     w.controller.pin(tab: mail.tabID)
     w.browser.addTab(title: "A")
     w.browser.addTab(title: "B")
-    #expect(w.controller.pinMenuState.todayRowCount == 2)
+    w.browser.activate(tab: try #require(w.host.boundTab(of: w.model.pins[0].pinID)).tabID)
     w.controller.perform(.clearToday)
     #expect(w.todayTitles.isEmpty)
     #expect(w.model.activePin?.title == "Mail")
-    #expect(w.pinTitles == ["Mail"])
+  }
+
+  /// pinned-tabs, "Incognito" and "Guest": an incognito window clears its
+  /// tabs as a regular one does, and a guest window has no Clear.
+  @Test func clearWorksInAnIncognitoWindowAndNotInAGuestOne() {
+    let incognito = PinWindow(profileKind: .incognito)
+    let a = incognito.browser.addTab(title: "A")
+    incognito.browser.addTab(title: "B")
+    incognito.browser.activate(tab: a.tabID)
+    #expect(PinsLogic.isEnabled(.clearToday, in: incognito.controller.pinMenuState))
+    incognito.controller.perform(.clearToday)
+    #expect(incognito.todayTitles == ["A"])
+    // "The incognito window's only tab": the window closes with it.
+    incognito.controller.perform(.clearToday)
+    #expect(incognito.browser.isClosed)
+    let guest = PinWindow(suite: #function + ".guest", profileKind: .guest)
+    guest.browser.addTab(title: "A")
+    guest.browser.addTab(title: "B")
+    #expect(!PinsLogic.isEnabled(.clearToday, in: guest.controller.pinMenuState))
+    guest.controller.perform(.clearToday)
+    #expect(guest.todayTitles.count == 2)
   }
 
   @Test func movingAPinnedTabPutsItAtTheEndOfTheOtherSpace() {

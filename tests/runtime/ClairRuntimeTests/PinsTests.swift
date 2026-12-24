@@ -81,14 +81,16 @@ final class PinsTests: NativeWindowTestCase {
 
   /// A pin's life: pinning keeps the page; Cmd+1 counts the pin first and
   /// opens it when closed; Cmd+W closes its page and keeps it; Clear
-  /// Unpinned Tabs leaves it; × removes it, open or closed, and Restore Last Closed Tab
+  /// Unpinned Tabs leaves it, and keeps the focused Today tab until it is
+  /// alone; × removes it, open or closed, and Restore Last Closed Tab
   /// brings it back as it was; a tab renamed with Return gives the page the
   /// keyboard, so the next key reaches it (sidebar spec, "The keyboard after
   /// a rename"); its name survives navigation and pinning; and unpinning and
-  /// Pin to Favorites keep the page.
+  /// Pin to Favorites keep the page. Last, an incognito window clears its
+  /// only tab, which closes it.
   ///
-  /// A runtime test for the engine, which keeps and closes the pins' pages,
-  /// and for the keyboard crossing from ClairUI's rename field to a page.
+  /// A runtime test for the engine, which keeps and closes the pins' pages
+  /// and chooses what Clear closes, and for the keyboard crossing from ClairUI's rename field to a page.
   func testPinLifecycle() async throws {
     let (browser, tab) = try await startPinned()
     tab.close()
@@ -124,12 +126,21 @@ final class PinsTests: NativeWindowTestCase {
     let opened = await browser.waitForTarget("pins.html")
     XCTAssertTrue(opened, "Cmd+1 didn't open the pinned tab")
 
-    // Clear Unpinned Tabs closes the Today tabs only.
+    // Clear Unpinned Tabs (pinned-tabs, "Clear Today") keeps the focused
+    // Today tab while it has others to close, closes it once it is alone,
+    // and leaves the pinned tab.
+    try XCTUnwrap(browser.tabRow("Counter b")).click()
+    let onToday = await browser.waitForActiveRow("Counter b")
+    try require(onToday, "Clicking Counter b didn't show it: \(browser.activeRow ?? "none")")
     let clear = try browser.tabMenuItem("Clear Unpinned Tabs")
     XCTAssertTrue(clear.isEnabled, "Clear Unpinned Tabs is off with Today tabs")
     clear.click()
-    let cleared = await browser.waitForTabs { !$0.contains("Counter a") && !$0.contains("Counter b") }
-    XCTAssertTrue(cleared, "Clear Unpinned Tabs left Today tabs: \(browser.tabTitles)")
+    let others = await browser.waitForTabs { !$0.contains("Counter a") }
+    XCTAssertTrue(others, "Clear Unpinned Tabs left the other Today tab: \(browser.tabTitles)")
+    XCTAssertTrue(browser.tabTitles.contains("Counter b"), "Clear Unpinned Tabs closed the focused Today tab")
+    browser.ui.typeKey("k", modifierFlags: [.command, .shift])
+    let cleared = await browser.waitForTabs { !$0.contains("Counter b") }
+    XCTAssertTrue(cleared, "Shift+Cmd+K left the only Today tab: \(browser.tabTitles)")
     XCTAssertEqual(browser.pinTitles, [pinsTitle], "Clear Unpinned Tabs touched the pinned tab")
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     let one = await browser.waitForTabs { $0.contains("Counter a") || $0.contains("Counter b") }
@@ -217,6 +228,16 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertFalse(browser.tabTitles.contains(pinsTitle), "The favorite stayed among the Today tabs")
     let stillOpen = try await browser.target(endingWith: "pins.html")
     XCTAssertNotNil(stillOpen, "Pin to Favorites closed the page")
+
+    // An incognito window clears too (pinned-tabs, "Incognito"): Shift+Cmd+K
+    // on its only tab closes it, and the window with it.
+    browser.ui.typeKey("n", modifierFlags: [.command, .shift])
+    let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
+    try require(incognito.waitForExistence(timeout: 30), "No incognito window opened")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("k", modifierFlags: [.command, .shift])
+    let incognitoClosed = await Harness.wait(for: 15) { !incognito.exists }
+    XCTAssertTrue(incognitoClosed, "Shift+Cmd+K didn't close the incognito window's only tab and the window")
   }
 
   /// The pinned URL: another query is still it, a same-site link navigates,

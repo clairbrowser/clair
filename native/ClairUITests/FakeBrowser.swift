@@ -902,6 +902,11 @@ final class FakeBrowser: NSObject, ClairBrowser {
         isChoosingNext = false
         cameFromID = ClairTabIDNone
         clairWindow?.showCommandBar(mode: .currentTab)
+      } else if tab.peekParentID == ClairTabIDNone, profileKind != .regular {
+        // An incognito or guest window closes with its last tab, as
+        // Chromium's does.
+        closeWindowAsUser(closing: tabID)
+        return
       }
     }
     closeTabNow(tabID)
@@ -1204,6 +1209,25 @@ final class FakeBrowser: NSObject, ClairBrowser {
         if let current = host.tab(below.tabID) {
           holder(of: current)?.closeAsClair(below.tabID, forAnotherWindow: current.browserID != browserID)
         }
+      }
+    }
+  }
+
+  func clearToday() {
+    host.operation {
+      record("clearToday")
+      // As the engine (ClairBrowserWindow::ClearToday): the shown Space's
+      // Today tabs, a split's two panes each, in whichever window holds
+      // each, but those of the row this window shows or highlights; those
+      // too when they are all there is. A Peek closes with its parent.
+      let all = tabs + pinnedTabs
+      @MainActor func row(of tabID: TabID) -> TabID { TabListLogic.highlightedRow(activeTabID: tabID, in: all) }
+      let today = listed(inSpace: shownSpaceID).filter { $0.peekParentID == ClairTabIDNone }
+      let shown = stillTabID != ClairTabIDNone ? stillTabID : row(of: activeTabID)
+      let others = today.filter { row(of: $0.tabID) != shown }
+      for tab in others.isEmpty ? today : others {
+        guard let current = host.tab(tab.tabID) else { continue }
+        holder(of: current)?.closeAsClair(tab.tabID, forAnotherWindow: current.browserID != browserID)
       }
     }
   }

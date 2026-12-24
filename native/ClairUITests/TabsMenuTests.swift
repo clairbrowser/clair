@@ -118,8 +118,8 @@ struct TabsMenuTests {
     #expect(isEnabled(.newFolder))
   }
 
-  /// tabs-menu, "Pin items" and "Move to Space submenu": nothing to pin or
-  /// move in an incognito window.
+  /// tabs-menu, "Pin items", "Move to Space submenu" and "Incognito":
+  /// nothing to pin or move in an incognito window, which still clears.
   @Test func incognitoHasNoPinItems() {
     let host = FakeHost()
     host.addSpaces("Work")
@@ -128,10 +128,10 @@ struct TabsMenuTests {
     browser.clairWindow = controller
     browser.addTab(title: "Secret")
     menu.currentController = { controller }
-    for command in [TabsMenu.Command.pinTab, .pinToFavorites, .newFolder, .moveToSpace, .clearUnpinnedTabs] {
+    for command in [TabsMenu.Command.pinTab, .pinToFavorites, .newFolder, .moveToSpace] {
       #expect(!isEnabled(command), "\(command)")
     }
-    #expect(isEnabled(.splitWithTab))
+    #expect(isEnabled(.splitWithTab) && isEnabled(.clearUnpinnedTabs))
   }
 
   /// tabs-menu, "Moving the shown tab" and "One Space".

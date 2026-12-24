@@ -1692,6 +1692,27 @@ void ClairBrowserWindow::CloseTabsBelow(tabs::TabInterface* tab) {
   }
 }
 
+void ClairBrowserWindow::ClearToday() {
+  // Through the close flow, each with its leave-page confirmation; a Peek
+  // closes with its parent.
+  tabs::TabInterface* shown = HighlightedRow();
+  shown = shown ? RowOf(shown) : nullptr;
+  std::vector<tabs::TabHandle> kept;
+  std::vector<tabs::TabHandle> others;
+  for (tabs::TabInterface* tab : SpaceTabs()) {
+    ClairBrowserWindow* holder = HolderOf(tab);
+    if (holder && holder->peeks() && holder->peeks()->ParentOf(tab)) {
+      continue;
+    }
+    (shown && RowOf(tab) == shown ? kept : others).push_back(tab->GetHandle());
+  }
+  // The row the user is on stays, as the tab they are reading, unless nothing
+  // else is there to clear: then Clear closes it, as Close Tab would.
+  for (const tabs::TabHandle& handle : others.empty() ? kept : others) {
+    CloseTab(handle.Get());
+  }
+}
+
 void ClairBrowserWindow::OpenNewTabPage(bool show_command_bar) {
   {
     base::AutoReset<bool> choosing(&choosing_next_, true);
