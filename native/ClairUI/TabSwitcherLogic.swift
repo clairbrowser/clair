@@ -142,8 +142,9 @@ enum SwitcherLayout {
   /// 12 pt around the preview, which makes the gap between two previews.
   static let highlightInset: CGFloat = 12
   static let highlightHeight: CGFloat = 157.5
-  /// The room below the preview for the favicons and the title.
-  static var labelHeight: CGFloat { highlightHeight - previewSize.height - 2 * highlightInset }
+  /// The room for the favicons and the title, from the preview to the
+  /// highlight's bottom edge: they're in its middle.
+  static var labelHeight: CGFloat { highlightHeight - highlightInset - previewSize.height }
   static let highlightRadius: CGFloat = 12
   static let height: CGFloat = 189
   /// Around the row of cards, in the panel: the padding less the highlight's
@@ -154,15 +155,17 @@ enum SwitcherLayout {
   }
   static let cornerRadius: CGFloat = 22
   static let previewRadius: CGFloat = 5
+  /// The shadow a preview casts on the card, fitted to Arc's.
+  static let previewShadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.26, 7.5, 2.5)
+  /// The label's leading edge, from the preview's.
+  static let labelInset: CGFloat = 2
   static let faviconSize: CGFloat = 16
   /// The recording dot's centre, from the preview's leading and top edges, as
   /// in Arc: the dot reaches 6 pt past them, inside the highlight.
   static let recordingDotInset: CGFloat = 4
-  /// Arc's #F2F2F2 in Light Mode; the system's dark window background in
-  /// Dark Mode, where Arc wasn't probed. The system's light one is white.
+  /// Arc's: #FBFBFB in Light Mode and #171717 in Dark Mode.
   static let background = NSColor(name: "clair.tabSwitcher") { appearance in
-    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-      ? .windowBackgroundColor : NSColor(srgbRed: 0xF2 / 255, green: 0xF2 / 255, blue: 0xF2 / 255, alpha: 1)
+    .sRGBGrey(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0x17 / 255 : 0xFB / 255)
   }
 
   /// How close the panel comes to the screen's left and right edges, as in

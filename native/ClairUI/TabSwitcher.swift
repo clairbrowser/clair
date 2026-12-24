@@ -407,27 +407,36 @@ final class TabSwitcherContentView: ElementView {
 /// for it; it's a sibling of the preview, which would clip it, and VoiceOver
 /// reads it as the card's value.
 ///
-/// The preview at the top, 12 pt in, and under it the favicons and the title
-/// in a row, centred in the room below the preview and cut short to it, the
-/// title first; the card is as big as that. The favicons are page icons,
-/// placed by constraints.
+/// The preview at the top, 12 pt in, over its shadow, and under it the
+/// favicons and the title in a row from the preview's leading edge, halfway
+/// between the preview and the card's bottom edge and cut short to the
+/// preview's width, the title first; the card is as big as that. The favicons
+/// are page icons, placed by constraints.
 final class TabSwitcherCardView: ElementView {
-  /// The title's font: one weight for every card, so the selection doesn't
-  /// shift the text; only its colour marks it.
+  /// The title's font, bolder on the selected card, as in Arc: the label
+  /// starts at the preview's edge, so the title stays where it starts.
   static let titleFont = NSFont.systemFont(ofSize: 14, weight: .medium)
+  static let selectedTitleFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
+  /// The selected card's title, and the others', as Arc's: black, and black
+  /// at 72 %, in Light Mode.
+  static let selectedTitleColor = NSColor.textColor
+  static let titleColor = NSColor.textColor.faded(by: 0.72)
   /// Between the favicons and the title.
-  static let labelSpacing: CGFloat = 6
+  static let labelSpacing: CGFloat = 8
   /// The favicon in the middle of a page with no preview yet.
   static let placeholderIconSize: CGFloat = 24
 
   private let highlight = CALayer()
+  /// The preview's shadow, a layer of its own under it: the preview clips
+  /// its pages to its corners, and would clip its own shadow.
+  private let previewShadow = CALayer()
   let preview = SwitcherPreviewView()
   private let border = BorderView()
   /// The favicons and the title.
   private let label = NSStackView()
   private(set) var icons: [PageIconView] = []
   let title = NSTextField.label(
-    font: TabSwitcherCardView.titleFont, color: .secondaryLabelColor, isElement: false, takesClicks: false)
+    font: TabSwitcherCardView.titleFont, color: TabSwitcherCardView.titleColor, isElement: false, takesClicks: false)
   let recordingDot = RecordingDotView(style: .card)
   private(set) var isSelected = false
 
@@ -438,6 +447,11 @@ final class TabSwitcherCardView: ElementView {
     highlight.cornerCurve = .continuous
     highlight.isHidden = true
     layer?.addSublayer(highlight)
+    previewShadow.shadowColor = NSColor.black.cgColor
+    previewShadow.shadowOpacity = SwitcherLayout.previewShadow.opacity
+    previewShadow.shadowRadius = SwitcherLayout.previewShadow.radius
+    previewShadow.shadowOffset = CGSize(width: 0, height: SwitcherLayout.previewShadow.y)
+    layer?.addSublayer(previewShadow)
     label.orientation = .horizontal
     label.alignment = .centerY
     label.distribution = .fill
@@ -459,10 +473,10 @@ final class TabSwitcherCardView: ElementView {
       border.trailingAnchor.constraint(equalTo: preview.trailingAnchor),
       border.topAnchor.constraint(equalTo: preview.topAnchor),
       border.bottomAnchor.constraint(equalTo: preview.bottomAnchor),
-      label.centerXAnchor.constraint(equalTo: centerXAnchor),
-      label.leadingAnchor.constraint(greaterThanOrEqualTo: preview.leadingAnchor),
+      label.leadingAnchor.constraint(equalTo: preview.leadingAnchor, constant: SwitcherLayout.labelInset),
+      label.trailingAnchor.constraint(lessThanOrEqualTo: preview.trailingAnchor),
       label.centerYAnchor.constraint(equalTo: preview.bottomAnchor, constant: room / 2),
-      bottomAnchor.constraint(equalTo: preview.bottomAnchor, constant: room + inset),
+      bottomAnchor.constraint(equalTo: preview.bottomAnchor, constant: room),
       recordingDot.centerXAnchor.constraint(
         equalTo: preview.leadingAnchor, constant: SwitcherLayout.recordingDotInset),
       recordingDot.centerYAnchor.constraint(equalTo: preview.topAnchor, constant: SwitcherLayout.recordingDotInset),
@@ -479,6 +493,7 @@ final class TabSwitcherCardView: ElementView {
     if recordingDot.isHidden == card.isRecording { recordingDot.isHidden = !card.isRecording }
     if isSelected != self.isSelected {
       self.isSelected = isSelected
+      title.font = isSelected ? Self.selectedTitleFont : Self.titleFont
       updateColors()
     }
     let favicons = card.paneIDs.indices.map { card.favicons.indices.contains($0) ? card.favicons[$0] : nil }
@@ -517,7 +532,7 @@ final class TabSwitcherCardView: ElementView {
   }
 
   private func updateColors() {
-    title.textColor = isSelected ? .labelColor : .secondaryLabelColor
+    title.textColor = isSelected ? Self.selectedTitleColor : Self.titleColor
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
@@ -527,12 +542,16 @@ final class TabSwitcherCardView: ElementView {
     }
   }
 
-  /// The highlight is a layer in the card's bounds.
+  /// The highlight is a layer in the card's bounds, and the shadow one behind
+  /// the preview.
   override func layout() {
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     highlight.frame = bounds
+    previewShadow.frame = preview.frame
+    previewShadow.shadowPath = CGPath.continuousRoundedRect(
+      previewShadow.bounds, cornerRadius: SwitcherLayout.previewRadius)
     CATransaction.commit()
   }
 
