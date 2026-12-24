@@ -168,7 +168,7 @@ Measured from two screen recordings the author made of Arc on 2026-12-20, one in
 
 | Picture | Shows |
 |---|---|
-| [plus-menu-light.jpg](pictures/plus-menu-light.jpg) | The popover open in Light Mode: six rows in three groups, New Tab highlighted, the arrow over the button, and the button showing a ×. |
+| — | The popover open in Light Mode: six rows in three groups, New Tab highlighted, the arrow over the button, and the button showing a ×. |
 | [plus-menu-dark.jpg](pictures/plus-menu-dark.jpg) | The same in Dark Mode. |
 | [plus-menu-narrow-light.jpg](pictures/plus-menu-narrow-light.jpg) | The author's screenshot of the popover in a sidebar narrower than it: it starts just inside the window and reaches over the page. |
 

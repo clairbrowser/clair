@@ -88,7 +88,7 @@ Seen on 2026-12-15 in Arc 1.177.0, in Light Mode, in a 1030 × 975 pt window wit
 | Picture | Shows |
 |---|---|
 | [folder-popover.jpg](pictures/folder-popover.jpg) | The pointer on the closed folder "N1": a field, "Search N1…", with the caret in it, over the folder's tabs, the first one highlighted. Each has its icon, title and the time since it was last used. The two pages of a split have a row each. |
-| [folder-popover-nested-folders.jpg](pictures/folder-popover-nested-folders.jpg) | "1", whose tabs are seven folders deep: they are listed flat. Hacker News comes first, used a minute after Wikipedia, though the sidebar lists it second. |
+| — | "1", whose tabs are seven folders deep: they are listed flat. Hacker News comes first, used a minute after Wikipedia, though the sidebar lists it second. |
 | — | Down once: the second row is highlighted. |
 | — | "i" typed: the titles that hold it, the first highlighted. The popover keeps its size. |
 | — | The same with the pointer far from it: it stays. |
@@ -133,7 +133,7 @@ Recorded on 2026-12-20 in Arc 1.177.0, in Light Mode, in a 1030 × 975 pt window
 
 | Picture | Shows |
 |---|---|
-| [folder-popover-motion.jpg](pictures/folder-popover-motion.jpg) | Top: the last frame before the popover, its first frame (smaller and about 70% opaque) and the popover grown. Bottom: the popover at rest, shrinking away after the pointer left, and gone. |
+| — | Top: the last frame before the popover, its first frame (smaller and about 70% opaque) and the popover grown. Bottom: the popover at rest, shrinking away after the pointer left, and gone. |
 | — | The popover at rest over the blue page. |
 
 ### Measurements

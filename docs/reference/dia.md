@@ -34,8 +34,6 @@ Dia's toolbar takes the page's colour, where [Arc's](arc-toolbar.md#layout) keep
 
 Seen on 2026-11-15 in Dia 1.57.1, in Light Mode, in a 960 × 976 pt window.
 
-![Dia's popover on a bookmarked page](pictures/dia-bookmark-edit.jpg)
-
 - **One editor for adding and editing.** ⌘D on a page that isn't bookmarked adds the bookmark at once and shows the popover titled "Bookmark added", with the name selected in its field. On a bookmarked page it is the same popover, titled "Edit bookmark".
 - **The bookmark is added before the editor shows**, into the folder last used. Remove deletes it.
 - **Esc keeps the edits.** After renaming and pressing Esc, the Bookmarks menu listed the new name. Done and Return do the same.

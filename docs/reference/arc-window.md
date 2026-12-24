@@ -85,8 +85,6 @@ Menus use the standard macOS menu style (translucent, rounded, separators).
 
 - **Into favorites:** over the favorites area the dragged row shrinks towards a tile, and the existing tiles shrink to make room. After the drop, two favorites share the row as two half-width tiles.
 
-![To favorites](pictures/drag-to-favorites.jpg)
-
 - **Onto the page to make a split:** see Split view, and [the page area](arc-page.md#split-view) for its measurements.
 
 ## Favorites
@@ -208,8 +206,6 @@ A 684×650 window with an icon toolbar of eight panes: account, General, Profile
 | Advanced | App build (Stable); sound effects; haptic feedback when reordering tabs; restore windows from the previous session; allow window dragging from the top of webpages; show full URL when the toolbar is on; Shared Quotes; PiP when leaving a video tab; allow websites to get theme data; Boosts; More Settings… (Chromium settings); Reset Translated-site Prompts; Export Data |
 
 **Air Traffic Control** (seen on 2026-11-15) is a sheet over the Links pane. Its card on the pane is one row at the bottom: "Choose where links open inside Arc. ⓘ" with an "Air Traffic Control…" button. The sheet has a New Route button; a route reads "URL", a popup (Contains), a text field and a − to remove it, then "Open in" with a popup of Spaces and "Most Recent Space". Below the routes, "Default" chooses where every other link opens, Little Arc here.
-
-![Air Traffic Control](pictures/air-traffic-control.jpg)
 
 ## Storage model (key structure only)
 
