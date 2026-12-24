@@ -32,6 +32,7 @@ runs with --extension-mime-request-handling=always-prompt-for-install.
 
 import http.server
 import json
+import socketserver
 import ssl
 import sys
 import threading
@@ -153,6 +154,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             time.sleep(1)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer's own also looks up the address's host name, which nothing
+        # here needs. It's the likely reason macOS once asked whether Python
+        # may find devices on local networks, in an alert over Clair for most
+        # of a run.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main():
     if len(sys.argv) not in (3, 6):
         sys.exit("usage: server.py <directory> <port> [<tls port> <certificate> <key>]")
@@ -164,12 +175,12 @@ def main():
     if len(sys.argv) == 6:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(sys.argv[4], sys.argv[5])
-        secure = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[3])), handler)
+        secure = Server(("127.0.0.1", int(sys.argv[3])), handler)
         # The handshake runs in the request's thread, so a connection that
         # never starts one doesn't hold up the others.
         secure.socket = context.wrap_socket(secure.socket, server_side=True, do_handshake_on_connect=False)
         threading.Thread(target=secure.serve_forever, daemon=True).start()
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()
+    Server(("127.0.0.1", port), handler).serve_forever()
 
 
 if __name__ == "__main__":

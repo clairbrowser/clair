@@ -168,6 +168,44 @@ struct ViewTooltipTests {
     #expect(center.current == nil)
   }
 
+  /// A tooltip shows over its own control's window, not over another that is
+  /// under the pointer, and never brings a hidden window back. Ctrl+Tab's
+  /// switcher stayed on screen when a covered row's tooltip came due just as
+  /// Ctrl was let go: the tooltip took the hidden panel for its parent, and
+  /// AppKit shows a parent with its child.
+  @Test func aTooltipStaysWithItsControlsWindow() async throws {
+    let pointer = NSEvent.mouseLocation
+    let frame = NSRect(x: pointer.x - 100, y: pointer.y - 100, width: 200, height: 200)
+    let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    let panel = NSPanel(
+      contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    for shown in [window, panel] {
+      shown.isReleasedWhenClosed = false
+      shown.level = .floating
+    }
+    let first = NSView(), second = NSView()
+    window.contentView?.addSubview(first)
+    window.contentView?.addSubview(second)
+    defer {
+      center.dismiss()
+      window.removeChildWindow(panel)
+      panel.close()
+      window.close()
+    }
+    window.orderFrontRegardless()
+    window.addChildWindow(panel, ordered: .above)
+    center.pointer(isOver: true, first, tooltip: grouped("first"), delay: .milliseconds(1))
+    #expect(try await shows("first"))
+    let tooltipWindow = try #require((window.childWindows ?? []).first { $0 is TooltipWindow })
+    #expect(tooltipWindow.isVisible)
+    #expect(panel.childWindows?.isEmpty != false)
+    // The next of its group shows at once, but its window has gone meanwhile.
+    window.orderOut(nil)
+    center.pointer(isOver: true, second, tooltip: grouped("second"), delay: delay)
+    #expect(!window.isVisible)
+    #expect(!tooltipWindow.isVisible)
+  }
+
   /// A tooltip without a group hides as the pointer leaves, with no grace.
   @Test func aTooltipWithoutAGroupHidesAtOnce() async throws {
     let view = NSView()

@@ -86,7 +86,7 @@ final class TooltipCenter {
       // Follow a changing label on the owner, as reload's turning into stop.
       if index == hovered.count - 1, current != nil, currentOwner == id, current != tooltip {
         current = tooltip
-        window?.show(tooltip, at: nil)
+        window?.show(tooltip, over: view.window, at: nil)
       }
       return
     }
@@ -185,7 +185,7 @@ final class TooltipCenter {
     }
   }
 
-  /// Shows `entry`'s tooltip, in the window that is up if one is.
+  /// Shows `entry`'s tooltip, in the tooltip window that is up if one is.
   private func show(_ entry: Entry) {
     grace?.cancel()
     grace = nil
@@ -193,7 +193,7 @@ final class TooltipCenter {
     currentOwner = entry.id
     let window = self.window ?? TooltipWindow()
     self.window = window
-    window.show(entry.tooltip, at: NSEvent.mouseLocation)
+    window.show(entry.tooltip, over: entry.view?.window, at: NSEvent.mouseLocation)
   }
 
   /// Hides the tooltip that shows, leaving the owner's delay running.
@@ -213,8 +213,8 @@ final class TooltipCenter {
 }
 
 /// The tooltip's window: borderless, never key, never under the pointer's
-/// clicks, and a child of the window under the pointer, so it shows over that
-/// window in full screen too.
+/// clicks, and a child of its control's window, so it shows over that window in
+/// full screen too.
 final class TooltipWindow: NSPanel {
   /// Where the capsule's top-leading corner goes from the pointer, as in Arc.
   static let offset = CGSize(width: 10, height: 10)
@@ -269,9 +269,18 @@ final class TooltipWindow: NSPanel {
     return frame
   }
 
-  /// Shows `tooltip` where its placement says, from `pointer` (screen
-  /// coordinates), or from the pointer it last had when `pointer` is nil.
-  func show(_ tooltip: Tooltip, at pointer: NSPoint?) {
+  /// Shows `tooltip` over `owner`, its control's window, where its placement
+  /// says, from `pointer` (screen coordinates), or from the pointer it last
+  /// had when `pointer` is nil. Shows nothing over a window that is hidden or
+  /// gone: AppKit would bring a hidden parent back with its child. The window
+  /// under the pointer won't do for a parent: it can be another one over the
+  /// control, such as Ctrl+Tab's switcher, and for some milliseconds after
+  /// that one hides, the window server still finds it there.
+  func show(_ tooltip: Tooltip, over owner: NSWindow?, at pointer: NSPoint?) {
+    guard let owner, owner.isVisible else {
+      hide()
+      return
+    }
     // The window is as big as its content, the capsule and its margin.
     let size = content.show(tooltip)
     if let pointer {
@@ -286,13 +295,13 @@ final class TooltipWindow: NSPanel {
       Self.frame(size: size, placement: tooltip.placement, pointer: origin), in: screen?.visibleFrame)
     setFrame(frame, display: true)
     // A tooltip handed on within its group can be another window's now.
-    if let under = Self.window(under: origin), under !== self, under !== parent {
+    if owner !== parent {
       parent?.removeChildWindow(self)
-      under.addChildWindow(self, ordered: .above)
+      owner.addChildWindow(self, ordered: .above)
     }
     // Light or dark as the window it shows over, as an incognito window is
     // dark whatever the system's appearance.
-    appearance = parent?.effectiveAppearance
+    appearance = owner.effectiveAppearance
     if !isVisible {
       alphaValue = 0
       orderFront(nil)
@@ -308,11 +317,6 @@ final class TooltipWindow: NSPanel {
     guard isVisible || parent != nil else { return }
     parent?.removeChildWindow(self)
     orderOut(nil)
-  }
-
-  private static func window(under point: NSPoint) -> NSWindow? {
-    let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
-    return NSApp.window(withWindowNumber: number)
   }
 }
 
