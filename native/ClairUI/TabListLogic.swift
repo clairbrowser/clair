@@ -148,6 +148,18 @@ enum TabListLogic {
     return ShownPeek(parentID: active.tabID, peekID: peek.tabID)
   }
 
+  /// The tab whose page the card shows alone while `activeTabID` is active
+  /// and no Peek shows: the active tab, or the parent of a Peek that's
+  /// closing. The engine drops the Peek from its parent's `peekID` before it
+  /// activates the parent, and the Peek's page alone in between would read as
+  /// the Peek expanding, so its closing wouldn't animate.
+  static func loneTab(activeTabID: TabID, in tabs: [any ClairTab]) -> TabID {
+    guard let active = tabs.first(where: { $0.tabID == activeTabID }), isPeek(active),
+      let parent = tabs.first(where: { $0.tabID == active.peekParentID }), parent.peekID == ClairTabIDNone
+    else { return activeTabID }
+    return parent.tabID
+  }
+
   /// The tab strip index a row dragged from row `source` to row `target` (as
   /// `moveTarget` gives it) asks for: where the tab ends up once each tab is
   /// counted with its Peek, which moves with it.

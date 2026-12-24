@@ -780,7 +780,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       model.shownPeek = shown
     }
     // Each pane its tab's page, a Peek over its parent's; without a split,
-    // the first card the active tab's.
+    // the first card the active tab's, or a closing Peek's parent's.
     let cards = [pageArea.card, pageArea.secondCard]
     let pages: [(NSView?, NSView?)] =
       if let split = model.shownSplit {
@@ -794,7 +794,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       } else if let shown {
         [(browser?.pageView(for: shown.peekID), browser?.pageView(for: shown.parentID)), (nil, nil)]
       } else {
-        [(browser?.pageView(for: model.activeTabID), nil), (nil, nil)]
+        [
+          (browser?.pageView(for: TabListLogic.loneTab(activeTabID: model.activeTabID, in: model.allTabs)), nil),
+          (nil, nil),
+        ]
       }
     // A page keeps its size while it isn't shown, or Chromium lays it out
     // again each time it comes back: the pages that leave go before the
