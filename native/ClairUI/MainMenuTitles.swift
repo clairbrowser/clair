@@ -16,8 +16,7 @@ enum MainMenuTitles {
     comment: "File menu item, in place of Chromium's Open Location…. Opens the command bar on the page's address.")
 
   /// Chromium's IDC_SHOW_BOOKMARK_MANAGER, Bookmarks > Open Bookmarks
-  /// Manager (Option+Cmd+B), which opens `chrome://bookmarks`
-  /// (add-bookmarks-menu D1).
+  /// Manager (Option+Cmd+B), which opens `chrome://bookmarks`.
   static let bookmarkManagerTag = 40011
   static let bookmarkManagerTitle = String(
     localized: "Manage Bookmarks", bundle: #bundle,
@@ -27,9 +26,9 @@ enum MainMenuTitles {
   /// through the responder chain, showing Arc's "Copied Current URL".
   static let copyURLAction = #selector(WindowRootView.copyCurrentURL(_:))
 
-  /// Adds Edit > Copy URL (Shift+Cmd+C) after Copy, as in Arc (design D18),
-  /// and returns it. `copy-url-shortcut.patch` frees Shift+Cmd+C from
-  /// Chromium's own table, where it inspected an element.
+  /// Adds Edit > Copy URL (Shift+Cmd+C) after Copy, as in Arc, and returns
+  /// it. `copy-url-shortcut.patch` frees Shift+Cmd+C from Chromium's own
+  /// table, where it inspected an element.
   @discardableResult
   static func addCopyURL(to menu: NSMenu?) -> NSMenuItem? {
     guard let menu else { return nil }
@@ -56,14 +55,13 @@ enum MainMenuTitles {
   }
 
   /// View › Hide Sidebar's tag, which the engine finds the item by to fire
-  /// Cmd+S before the page (add-localization-support D14).
+  /// Cmd+S before the page.
   static let hideSidebarTag = kClairHideSidebarTag
 
   /// Adds View › Hide Sidebar (Cmd+S) and a separator at the top of the View
-  /// menu, Chromium's `IDC_VIEW_MENU`, once, and returns it
-  /// (add-localization-support D14). An engine from before D14 adds its own
-  /// after ClairUI has started, unless the menu has one; one already there is
-  /// left as it is.
+  /// menu, Chromium's `IDC_VIEW_MENU`, once, and returns it. An older engine
+  /// adds its own after ClairUI has started, unless the menu has one; one
+  /// already there is left as it is.
   @discardableResult
   static func addSidebarItem(to menu: NSMenu?, target: SidebarMenuTarget) -> NSMenuItem? {
     if let existing = item(withTag: hideSidebarTag, in: menu) {
@@ -80,9 +78,9 @@ enum MainMenuTitles {
     return sidebar
   }
 
-  /// Adds View › Hide Toolbar (Shift+Cmd+D) after Hide Sidebar, as in Arc
-  /// (add-page-toolbar D8), once, and returns it. Chromium binds Shift+Cmd+D
-  /// only through Bookmark All Tabs, which Clair hides and clears.
+  /// Adds View › Hide Toolbar (Shift+Cmd+D) after Hide Sidebar, as in Arc,
+  /// once, and returns it. Chromium binds Shift+Cmd+D only through Bookmark
+  /// All Tabs, which Clair hides and clears.
   @discardableResult
   static func addToolbarItem(to menu: NSMenu?, target: ToolbarMenuTarget) -> NSMenuItem? {
     guard let menu else { return nil }
@@ -140,9 +138,9 @@ protocol SidebarToggling: AnyObject {
   func toggleSidebar()
 }
 
-/// View › Hide Sidebar's target (add-localization-support D14): it hides or
-/// shows the key browser window's sidebar, and titles the item "Hide Sidebar"
-/// or "Show Sidebar" from it. With no key browser window, the item is off.
+/// View › Hide Sidebar's target: it hides or shows the key browser window's
+/// sidebar, and titles the item "Hide Sidebar" or "Show Sidebar" from it.
+/// With no key browser window, the item is off.
 final class SidebarMenuTarget: NSObject, NSMenuItemValidation {
   static let action = #selector(SidebarMenuTarget.toggleSidebar(_:))
 
@@ -170,8 +168,8 @@ final class SidebarMenuTarget: NSObject, NSMenuItemValidation {
   }
 }
 
-/// View › Hide Toolbar's target (add-page-toolbar D8): it turns the
-/// preference over, and titles the item from it.
+/// View › Hide Toolbar's target: it turns the preference over, and titles the
+/// item from it.
 final class ToolbarMenuTarget: NSObject, NSMenuItemValidation {
   static let action = #selector(ToolbarMenuTarget.toggleToolbar(_:))
 

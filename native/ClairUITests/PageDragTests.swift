@@ -128,7 +128,7 @@ struct PageDragTests {
   }
 
   /// A pinned tab whose press showed its page: a copy of it splits with
-  /// the page shown before, and the pin keeps its own (split-pins-by-copy).
+  /// the page shown before, and the pin keeps its own.
   @Test func aPressedPinMakesASplitWithThePageShownBefore() throws {
     let pinID = w.host.addPin(url: "https://plan.example/", title: "Plan")
     settle()

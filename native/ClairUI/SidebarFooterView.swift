@@ -7,19 +7,18 @@ import ClairHost
 
 /// The sidebar's footer, as in Arc: a band at the bottom of the sidebar, with
 /// the downloads button leading, where Arc has its library button, the plus
-/// menu trailing and the Space switcher between them, in one row
-/// (adopt-idiomatic-appkit-window D6). The switcher has Arc's room, from
-/// 1 pt after the downloads button up to the plus, and its items narrow so
-/// that nine Spaces fit in the narrowest sidebar; more than fit at their
-/// narrowest scroll in that room, and the buttons keep their places
-/// (match-arc-space-indicators D6). The line above the footer shows while
-/// the list scrolls, unless the update banner, which has its own, shows.
+/// menu trailing and the Space switcher between them, in one row. The
+/// switcher has Arc's room, from 1 pt after the downloads button up to the
+/// plus, and its items narrow so that nine Spaces fit in the narrowest
+/// sidebar; more than fit at their narrowest scroll in that room, and the
+/// buttons keep their places. The line above the footer shows while the list
+/// scrolls, unless the update banner, which has its own, shows.
 ///
 /// It reads the Spaces and the profiles, whose names the switcher's tooltips
 /// show.
 ///
 /// It reads the model in `updateConstraints()`, which AppKit runs again when
-/// what it read changes (D9): the switcher's items change its row's
+/// what it read changes: the switcher's items change its row's
 /// arrangement, which a layout pass mustn't. The sidebar's root places it by
 /// constraints.
 final class SidebarFooterView: NSView {
@@ -69,9 +68,9 @@ final class SidebarFooterView: NSView {
       if self.model.isDownloadsListOpen { self.actions?.downloadsListOpened() }
     }
     // The plus menu (sidebar spec, "Plus menu"): Clair's own popover, which
-    // opens on the press (match-arc-plus-menu D5). Arc's also offers Easels,
-    // Boosts and Split View, which Clair hasn't.
-    // No tooltip, as Arc's: "New" is what VoiceOver reads.
+    // opens on the press. Arc's also offers Easels, Boosts and Split View,
+    // which Clair hasn't. No tooltip, as Arc's: "New" is what VoiceOver
+    // reads.
     plus.help = String(
       localized: "New", bundle: #bundle,
       comment: "What VoiceOver reads for the + button at the bottom of the sidebar, which opens a menu of things to create.")
@@ -108,7 +107,7 @@ final class SidebarFooterView: NSView {
     row.setCustomSpacing(Metrics.Footer.switcherTrailingGap, after: switcher)
     addSubview(constrained: row)
     // The row ends at the footer's edge, whatever the strip holds: a strip
-    // too long for its room scrolls there (match-arc-space-indicators D6).
+    // too long for its room scrolls there.
     NSLayoutConstraint.activate([
       row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
       row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -168,7 +167,7 @@ final class SidebarFooterView: NSView {
 
   /// The plus turns into a × as its menu opens, after the popover starts
   /// to show, and back as it closes, after its fade starts; with Reduce
-  /// Motion, at once. Its hover fill and tooltip go meanwhile (D5).
+  /// Motion, at once. Its hover fill and tooltip go meanwhile.
   private func followPlusMenu() {
     let isOpen = model.isPlusMenuOpen
     guard isOpen != plusShowsOpen else { return }
@@ -200,8 +199,7 @@ final class SidebarFooterView: NSView {
     [.downloads: downloads.convert(downloads.bounds, to: self)]
   }
 
-  /// A download's glyph lands on the downloads button, which catches it
-  /// (add-download-animation D8).
+  /// A download's glyph lands on the downloads button, which catches it.
   func catchDownloadLanding() {
     downloads.catchLanding()
   }
@@ -265,11 +263,10 @@ final class DownloadsButtonView: IconButton {
   /// The glyph's layer, which the catch moves.
   var glyphLayer: CALayer? { glyphView.layer }
 
-  /// Catches a download's glyph (add-download-animation D8): the glyph dips
-  /// `catchDip` over `catchDown`, eased out, then springs back with a little
-  /// overshoot. A transform on its layer, so the button's frame, its fill
-  /// and the footer's layout stay as they are. A second catch dips again
-  /// from where the glyph is.
+  /// Catches a download's glyph: the glyph dips `catchDip` over `catchDown`,
+  /// eased out, then springs back with a little overshoot. A transform on its
+  /// layer, so the button's frame, its fill and the footer's layout stay as
+  /// they are. A second catch dips again from where the glyph is.
   func catchLanding() {
     guard let layer = glyphView.layer else { return }
     typealias M = Metrics.DownloadFlight

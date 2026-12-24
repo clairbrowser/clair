@@ -7,8 +7,7 @@ import AppKit
 /// An SF Symbol in its button's grey that turns about its middle: its shape
 /// is turned, then drawn, so it stays as sharp at every angle. The turn
 /// itself is animated in a layer of its own: the pinned section's chevron,
-/// and the footer's plus, which turns into a × while its menu is open
-/// (match-arc-plus-menu D5).
+/// and the footer's plus, which turns into a × while its menu is open.
 final class RotatingGlyphView: NSView, TintedGlyph {
   private let image: NSImage?
   let glyph = CALayer()

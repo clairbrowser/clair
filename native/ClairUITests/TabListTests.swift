@@ -9,8 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The tab list's row changes and how the table shows them
-/// (migrate-sidebar-to-appkit D3).
+/// The tab list's row changes and how the table shows them.
 struct TabListChangeTests {
   private func pin(_ id: String, in folders: String...) -> TabListRow {
     TabListRow(id: "pin-\(id)", kind: .pinned, under: folders)
@@ -30,7 +29,7 @@ struct TabListChangeTests {
     TabListChange.State(space: space, rows: rows, pinsCollapsed: collapsed)
   }
 
-  /// nest-tab-folders D7: what the folders in a folder list slides with it.
+  /// What the folders in a folder list slides with it.
   @Test func anOuterFolderSlidesEverythingUnderIt() {
     // "Docs" holds the open "Drafts" with "Plan", the closed "Notes", which
     // lists "Memo", and "Spec".
@@ -133,7 +132,7 @@ struct TabListChangeTests {
     #expect(TabListChange.between(three, three, animates: true).isEmpty)
   }
 
-  // MARK: The slide (animate-folder-open-and-close D1)
+  // MARK: The slide
 
   typealias Run = TabListChange.Slide.Run
 
@@ -183,8 +182,7 @@ struct TabListChangeTests {
   }
 }
 
-/// Where a drag over the list lands, with Arc's zones
-/// (migrate-sidebar-to-appkit D6, D9).
+/// Where a drag over the list lands, with Arc's zones.
 struct TabListDropPlaceTests {
   typealias Row = TabListDropPlace.Row
   private let today = TabListDropPlace.Dragged.todayTab(inSplit: false)
@@ -225,8 +223,8 @@ struct TabListDropPlaceTests {
     }
   }
 
-  /// nest-tab-folders D6: into a folder it fits in, and nowhere in the
-  /// middle of one it doesn't, whose edges are still the gaps beside it.
+  /// Into a folder it fits in, and nowhere in the middle of one it doesn't,
+  /// whose edges are still the gaps beside it.
   @Test func aFolderDraggedOverAFolder() {
     for (depth, height, fits) in [(6, 1, true), (6, 2, false), (7, 1, false), (1, 6, true), (1, 7, false)] {
       let rows = [Row(kind: .folder(listsItems: false, depth: depth))]
@@ -282,7 +280,6 @@ struct TabListDropPlaceTests {
   }
 
   @Test(arguments: [
-    // D9's pairs.
     (TabListDropPlace.Dragged.todayTab(inSplit: false), Row(kind: .todayTab), true),
     (.todayTab(inSplit: false), Row(kind: .pinnedTab), true),
     (.pinnedTab(inSplit: false), Row(kind: .todayTab), true),
@@ -300,7 +297,7 @@ struct TabListDropPlaceTests {
   }
 }
 
-/// What a press on a row does (migrate-sidebar-to-appkit D8, D12).
+/// What a press on a row does.
 @MainActor
 struct TabListPressTests {
   /// A row as wide as Arc's sidebar.
@@ -333,9 +330,9 @@ struct TabListPressTests {
     #expect(effect(.todayTab(showsSpeaker: true), x: 20) == selectsAndShrinks)
   }
 
-  /// add-tab-recording-indicator: while the row records, its icon, and the
-  /// speaker after it, are 14 pt further in, and so is the press the speaker
-  /// takes; a press on the icon selects the row.
+  /// While the row records, its icon, and the speaker after it, are 14 pt
+  /// further in, and so is the press the speaker takes; a press on the icon
+  /// selects the row.
   @Test func aRecordingRowsSpeakerIsFurtherIn() {
     let favicon: CGFloat = 8 + 23 + 9
     let speaker: CGFloat = 8 + 23 + 18 + 4.5 + 13
@@ -391,9 +388,9 @@ struct TabListPressTests {
     #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true, picks: .endsOnPress))
   }
 
-  /// nest-tab-folders D5: in a pill just wide enough for its icon, seven
-  /// folders deep at the sidebar's narrowest, the icon selects the tab and
-  /// the rest of the button's place is the button's.
+  /// In a pill just wide enough for its icon, seven folders deep at the
+  /// sidebar's narrowest, the icon selects the tab and the rest of the
+  /// button's place is the button's.
   @Test func aPillWithNoRoomForBothSharesItWithTheButton() {
     let narrow = CGSize(width: 164, height: Metrics.Row.pitch)
     let press = { (x: CGFloat) in
@@ -445,7 +442,7 @@ struct TabListPressTests {
     #expect(effect(.todayTab(showsSpeaker: false), x: 40, y: 60) == TabListPress.Effect())
   }
 
-  // MARK: Rows selected together (add-sidebar-multi-select D2)
+  // MARK: Rows selected together
 
   /// Every kind of row that can be selected, with where a press takes the
   /// row and what it does unheld.
@@ -455,7 +452,7 @@ struct TabListPressTests {
     (.folder(showsClose: false), .none, false),
   ]
 
-  /// D2's table, and "What can be selected": Command toggles and Shift
+  /// `tab-selection`, "What can be selected": Command toggles and Shift
   /// extends, with no shrink, no tab made active and no drag; a row selected
   /// with others waits for the release; any other row ends the selection.
   @Test func aPressPicksEndsOrWaits() {
@@ -500,8 +497,7 @@ struct TabListPressTests {
   }
 }
 
-/// A tab dropped on a tab's row makes a split (migrate-sidebar-to-appkit
-/// D9).
+/// A tab dropped on a tab's row makes a split.
 @MainActor
 struct TabListSplitDropTests {
   @Test(arguments: [SplitSide.leading, .trailing])
@@ -567,8 +563,7 @@ struct TabListSplitDropTests {
   }
 }
 
-/// The favorites drop zone forgives an overshoot (migrate-sidebar-to-appkit
-/// D13).
+/// The favorites drop zone forgives an overshoot.
 struct FavoritesOvershootTests {
   @Test func theZonesAreaReachesTenPointsAboveIt() {
     let size = CGSize(width: 212, height: FavoritesBoxView.minimumHeight)
@@ -583,7 +578,7 @@ struct FavoritesOvershootTests {
 }
 
 /// A gap in Today is placed by counting each row's family once, as
-/// `TabListLogic.rowFamily` lists it (migrate-sidebar-to-appkit D6).
+/// `TabListLogic.rowFamily` lists it.
 struct TodayGapTests {
   @Test func familiesCountTheirPeeksAndSplits() {
     // A plain tab, a tab with its Peek, a split whose trailing pane has a
@@ -605,8 +600,7 @@ struct TodayGapTests {
   }
 }
 
-/// Which rows show a rename field, which the table leaves its clicks to
-/// (migrate-sidebar-to-appkit D8).
+/// Which rows show a rename field, which the table leaves its clicks to.
 @MainActor
 struct TabListRenameRowsTests {
   @Test func aTodaySplitsRowIsRenamedByEitherPane() {

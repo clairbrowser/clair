@@ -5,9 +5,8 @@
 import AppKit
 import SwiftUI
 
-/// Onboarding's window content (add-onboarding design D7): the screen, and
-/// its button row at the bottom, as a stepped dialog's. Screens crossfade;
-/// with Reduce Motion they switch.
+/// Onboarding's window content: the screen, and its button row at the bottom,
+/// as a stepped dialog's. Screens crossfade; with Reduce Motion they switch.
 struct OnboardingView: View {
   let model: OnboardingModel
   let icon: NSImage

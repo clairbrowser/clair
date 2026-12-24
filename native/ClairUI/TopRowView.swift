@@ -4,22 +4,21 @@
 
 import AppKit
 
-/// The sidebar's top row, as in Arc (migrate-sidebar-to-appkit D20): room for
-/// the window controls, hide-sidebar, then back, forward and reload or stop
-/// at the trailing edge, centred on the window controls. A row too narrow
-/// for those after the window controls gets the compact row: back, forward
-/// and a menu with reload and Hide Sidebar. While the toolbar holds the
-/// buttons, the row keeps only the window controls' room (add-page-toolbar
-/// D5), and a split's pane headers take back, forward and reload, as in Arc.
-/// Its empty space is the window's title bar.
+/// The sidebar's top row, as in Arc: room for the window controls,
+/// hide-sidebar, then back, forward and reload or stop at the trailing edge,
+/// centred on the window controls. A row too narrow for those after the
+/// window controls gets the compact row: back, forward and a menu with reload
+/// and Hide Sidebar. While the toolbar holds the buttons, the row keeps only
+/// the window controls' room, and a split's pane headers take back, forward
+/// and reload, as in Arc. Its empty space is the window's title bar.
 ///
-/// It's laid out by constraints (adopt-idiomatic-appkit-window D6) around
-/// `windowControlsGuide`, which the window controls' frames set: the room
-/// from the row's leading edge to the zoom button's trailing edge, centred
-/// on the controls (`browser-window`, "Top row follows the window
-/// controls"). It reads the model in `updateConstraints()` and `layout()`,
-/// which AppKit runs again when what they read changes (D9), and chooses the
-/// compact row by what fits in its own width.
+/// It's laid out by constraints around `windowControlsGuide`, which the
+/// window controls' frames set: the room from the row's leading edge to the
+/// zoom button's trailing edge, centred on the controls (`browser-window`,
+/// "Top row follows the window controls"). It reads the model in
+/// `updateConstraints()` and `layout()`, which AppKit runs again when what
+/// they read changes, and chooses the compact row by what fits in its own
+/// width.
 final class TopRowView: TitleBarAreaView {
   /// The trailing margin, and the gap between back, forward and reload.
   static let trailing: CGFloat = 6
@@ -153,7 +152,7 @@ final class TopRowView: TitleBarAreaView {
     // closer, as the buttons at the trailing edge leave room; the row turns
     // compact before it would come closer, so none of this need hold then.
     // All below the sidebar's chosen width, which they mustn't widen while
-    // the row hasn't turned compact yet (adopt-idiomatic-appkit-window D3).
+    // the row hasn't turned compact yet.
     let afterControls = hideSidebar.leadingAnchor.constraint(
       equalTo: guide.trailingAnchor, constant: WindowControlsMetrics.topRowGap)
     afterControls.priority = .sidebarWidth - 30
@@ -230,8 +229,8 @@ final class TopRowView: TitleBarAreaView {
     // pass: what the row holds doesn't change its width.
     if kind(width: bounds.width) != kind { needsUpdateConstraints = true }
     let isWindowKey = model.isWindowKey
-    // The button's own state, which holds stop under the pointer (design D2);
-    // the tab rows' spinners read the tab's `isLoading`.
+    // The button's own state, which holds stop under the pointer; the tab
+    // rows' spinners read the tab's `isLoading`.
     let reloadStop = model.reloadStop.mode
     let isLoading = reloadStop.visible == .stop
     // Arc's wording: a revealed sidebar's button docks it.

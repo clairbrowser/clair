@@ -5,9 +5,9 @@
 import AppKit
 import ClairHost
 
-/// "Delete All Data & Reset…" (data-reset spec; add-data-reset design D7):
-/// asks before everything Clair keeps for the user is deleted. Only a click
-/// chooses "Delete and Quit", and the dialog opens on Cancel.
+/// "Delete All Data & Reset…" (data-reset spec): asks before everything Clair
+/// keeps for the user is deleted. Only a click chooses "Delete and Quit", and
+/// the dialog opens on Cancel.
 @MainActor
 enum DataResetDialog {
   static let title = String(

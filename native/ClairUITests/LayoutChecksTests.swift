@@ -7,8 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The launch check that AppKit keeps views up to date
-/// (adopt-idiomatic-appkit-window D9).
+/// The launch check that AppKit keeps views up to date.
 @MainActor
 struct ObservationCheckTests {
   @Test func passesWhenAViewFollowsWhatItRead() {
@@ -34,7 +33,7 @@ struct ObservationCheckTests {
   }
 }
 
-/// The layout check that runs in Clair under `CLAIR_LAYOUT_CHECK` (D12).
+/// The layout check that runs in Clair under `CLAIR_LAYOUT_CHECK`.
 @MainActor
 @Suite(.serialized)
 struct LayoutCheckTests {
@@ -80,8 +79,8 @@ struct LayoutCheckTests {
 
   /// A view of the system's private frameworks isn't Clair's to lay out: the
   /// input source's indicator, a remote view in a child window, said it was
-  /// ambiguous while an input method was chosen (task 9.10). Made outside
-  /// its view service, such a view throws, so the bundle's rule is tested.
+  /// ambiguous while an input method was chosen. Made outside its view
+  /// service, such a view throws, so the bundle's rule is tested.
   @Test func leavesOutTheSystemsPrivateViews() throws {
     let remote: AnyClass = try #require(NSClassFromString("NSRemoteView"))
     #expect(LayoutCheck.isPrivateSystemBundle(Bundle(for: remote).bundlePath))
@@ -92,8 +91,7 @@ struct LayoutCheckTests {
   }
 
   /// A popover's window and a child panel, such as the tab switcher's, are
-  /// the watched window's child windows, which the check walks too
-  /// (adopt-idiomatic-appkit-window D12, as built (phase 8)).
+  /// the watched window's child windows, which the check walks too.
   @Test func namesAViewInAPopoverAndInAChildPanel() throws {
     let window = Self.window(holding: Widthless(), sound: true)
     window.orderFront(nil)
@@ -189,7 +187,7 @@ struct LayoutCheckTests {
   }
 }
 
-/// The unit tests' own check, `expectSoundLayout` (D12).
+/// The unit tests' own check, `expectSoundLayout`.
 @MainActor
 @Suite(.serialized)
 struct SoundLayoutTests {

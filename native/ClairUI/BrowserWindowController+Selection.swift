@@ -6,9 +6,9 @@ import AppKit
 import ClairHost
 
 /// The rows selected together in the sidebar: where they drop, what their
-/// menu's commands do, and Cmd+W (add-sidebar-multi-select D3, D5 to D7).
+/// menu's commands do, and Cmd+W.
 extension BrowserWindowController {
-  // MARK: Ending the selection (D3)
+  // MARK: Ending the selection
 
   /// Ends the selection when the window's active tab or its Space changes,
   /// and forgets the rows that left the list. Run by a `ModelEffect`, a turn
@@ -29,7 +29,7 @@ extension BrowserWindowController {
     let space: SpaceID
   }
 
-  // MARK: Dropping the selection (D5)
+  // MARK: Dropping the selection
 
   /// Several rows dropped together: the plan of the calls each row's drop
   /// makes, run in one turn, so the list changes once.
@@ -39,8 +39,8 @@ extension BrowserWindowController {
     var today = model.tabs
     if model.listsOwnTabsOnly {
       // An incognito or guest window lists its own tabs, and reorders them
-      // among its Space's, which its other windows' tabs share
-      // (add-spaces D2): the plan counts in the Space's list.
+      // among its Space's, which its other windows' tabs share: the plan
+      // counts in the Space's list.
       guard case .today(let index) = target else { return }
       let spaceTabs = model.spaces.tabs(inSpace: model.shownSpaceID)
       target = .today(Self.spaceIndex(ofWindowIndex: index, windowTabs: today, spaceTabs: spaceTabs))
@@ -94,7 +94,7 @@ extension BrowserWindowController {
     }
   }
 
-  // MARK: The menu's commands (D6)
+  // MARK: The menu's commands
 
   func performOnSelection(_ command: SelectionCommand) {
     let rows = model.selectedRowItems
@@ -199,7 +199,7 @@ extension BrowserWindowController {
     }
   }
 
-  // MARK: Cmd+W (D7)
+  // MARK: Cmd+W
 
   /// The engine's Close Tab asks first: with rows selected together, they
   /// close as Close Tabs closes them, and it's done.

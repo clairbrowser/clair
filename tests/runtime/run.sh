@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the runtime suite (change 1 design D12) against a packaged Clair.
+# Runs the runtime suite against a packaged Clair.
 #
 #   run.sh prepare <engine.zip> <engine.json> <dir> [test selection]
 #   run.sh test <dir> [xcodebuild options, such as -only-testing:AppTests]
@@ -255,12 +255,12 @@ run_tests() {
 
 # check_layout <since> <file>: writes the layout faults Clair logged since the
 # time <since> (as `log show --start` takes it) to <file>, and fails when there
-# is any (adopt-idiomatic-appkit-window D12): AppKit's layout errors, such as
-# "Unable to simultaneously satisfy constraints", and the reports of Clair's
-# layout check (LayoutCheck.swift), which start with "Layout check:". An empty
-# read proves nothing, so it also fails, saying why in <file>, when `log show`
-# fails, or when the log has no "The layout check is on" from Clair: the check
-# didn't run, or the log wasn't read.
+# is any: AppKit's layout errors, such as "Unable to simultaneously satisfy
+# constraints", and the reports of Clair's layout check (LayoutCheck.swift),
+# which start with "Layout check:". An empty read proves nothing, so it also
+# fails, saying why in <file>, when `log show` fails, or when the log has no
+# "The layout check is on" from Clair: the check didn't run, or the log wasn't
+# read.
 check_layout() {
   local since="$1" file="$2" read
   read="$(mktemp)"

@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Split view's rules (add-split-view design D3, D8, D9, D13).
+/// Split view's rules.
 struct SplitLogicTests {
   let area = CGRect(x: 10, y: 0, width: 1010, height: 700)
 
@@ -121,7 +121,7 @@ struct SplitLogicTests {
   }
 }
 
-/// One row for a split, its tabs in pane order (add-split-view D2).
+/// One row for a split, its tabs in pane order.
 struct SplitRowListTests {
   @Test func aSplitsTrailingPaneFoldsIntoItsRow() {
     let mail = FakeTab(id: 1, title: "Mail")
@@ -135,9 +135,9 @@ struct SplitRowListTests {
     #expect(SplitLogic.shownSplit(activeTabID: 1, in: tabs) == nil)
   }
 
-  /// split-pins-by-copy D7: hovered, a selected Today split's chips each
-  /// have a ×, and one that isn't selected has one × at its end instead,
-  /// which closes both its pages, as Arc's.
+  /// Hovered, a selected Today split's chips each have a ×, and one that
+  /// isn't selected has one × at its end instead, which closes both its
+  /// pages, as Arc's.
   @MainActor
   @Test(arguments: [true, false])
   func aTodaySplitsButtonFollowsTheSelection(selected: Bool) throws {
@@ -162,8 +162,7 @@ struct SplitRowListTests {
   }
 }
 
-/// The fake engine's splits, which the window tests rely on (add-split-view
-/// tasks 1.3).
+/// The fake engine's splits, which the window tests rely on.
 @MainActor
 struct FakeSplitTests {
   let browser = FakeBrowser()
@@ -204,9 +203,9 @@ struct FakeSplitTests {
     #expect(browser.activeTabID == docs.tabID)
   }
 
-  /// split-pins-by-copy D1, D4: a split with a pinned tab's page holds a
-  /// copy, the page staying alone with its pin; a closed pin's copy opens at
-  /// its pinned URL, and the pin stays closed.
+  /// A split with a pinned tab's page holds a copy, the page staying alone
+  /// with its pin; a closed pin's copy opens at its pinned URL, and the pin
+  /// stays closed.
   @Test func aSplitWithAPinsPageHoldsACopy() throws {
     let host = browser.host
     let plan = host.addPin(url: "https://plan.example/", title: "Plan")
@@ -223,9 +222,8 @@ struct FakeSplitTests {
     #expect(host.boundTab(of: calendar) == nil)
   }
 
-  /// split-pins-by-copy D9: Duplicate copies a Today split's pages as the
-  /// row below it, and a closed pinned split's pinned URLs as the first row,
-  /// leaving it closed.
+  /// Duplicate copies a Today split's pages as the row below it, and a closed
+  /// pinned split's pinned URLs as the first row, leaving it closed.
   @Test func duplicatingASplitCopiesItsPages() throws {
     let host = browser.host
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
@@ -248,7 +246,7 @@ struct FakeSplitTests {
   }
 }
 
-/// Pinned and favorited splits in the fake store (add-split-view D10).
+/// Pinned and favorited splits in the fake store.
 @MainActor
 struct FakePinnedSplitTests {
   let host = FakeHost()
@@ -277,7 +275,7 @@ private final class WidthRecorder: NSObject {
   }
 }
 
-/// The window's split view (add-split-view D3, D9).
+/// The window's split view.
 @MainActor
 struct SplitWindowTests {
   let browser = FakeBrowser()
@@ -340,9 +338,9 @@ struct SplitWindowTests {
     #expect(model.activePin?.pinID == pinID)
   }
 
-  /// split-pins-by-copy D2, D4: a pin dropped on the page, on a pane or on a
-  /// row, and its Split with Tab ›, each split a copy of its page in the
-  /// Today tab's place, the pin keeping its page, unsplit.
+  /// A pin dropped on the page, on a pane or on a row, and its Split with Tab
+  /// ›, each split a copy of its page in the Today tab's place, the pin
+  /// keeping its page, unsplit.
   @Test func eachWayOfSplittingAPinSplitsACopy() throws {
     let host = browser.host
     let news = browser.addTab(title: "News", url: "https://news.example/")

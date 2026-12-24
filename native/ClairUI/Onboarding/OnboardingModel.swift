@@ -5,9 +5,9 @@
 import ClairHost
 import Observation
 
-/// Onboarding's screens and how it goes from one to the next (add-onboarding
-/// design D7). It only goes forward: no call returns to an earlier screen,
-/// and the import's own Back stays within the import.
+/// Onboarding's screens and how it goes from one to the next. It only goes
+/// forward: no call returns to an earlier screen, and the import's own Back
+/// stays within the import.
 @MainActor
 @Observable
 final class OnboardingModel {

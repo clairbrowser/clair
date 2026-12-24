@@ -30,7 +30,7 @@ enum TabMenus {
       case .pin: return .action(item.title) { actions?.pin(tab: tabID) }
       case .pinToFavorites: return .action(item.title) { actions?.pinToFavorites(tab: tabID) }
       case .moveToSpace:
-        // add-spaces D7: every other Space, and no item with one Space.
+        // Every other Space, and no item with one Space.
         return .submenu(
           item.title,
           moveTargets.map { space in

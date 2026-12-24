@@ -5,7 +5,7 @@
 import Foundation
 
 /// The sidebar's most recent width and hidden state, which new and restored
-/// windows start with (design D12). Chromium's session doesn't record them.
+/// windows start with. Chromium's session doesn't record them.
 struct SidebarPreferences {
   static let widthKey = "ClairSidebarWidth"
   static let hiddenKey = "ClairSidebarHidden"

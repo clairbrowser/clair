@@ -5,7 +5,7 @@
 import Foundation
 import Observation
 
-/// What the sidebar's update banner shows (add-update-banners D1).
+/// What the sidebar's update banner shows.
 enum UpdateBanner: Equatable {
   case none
   /// "New Clair Version Available": a downloaded update is waiting.
@@ -14,8 +14,7 @@ enum UpdateBanner: Equatable {
   case complete(version: String)
 
   /// The GitHub release page of `version`, or nil when it isn't a plain
-  /// dotted number, as for a development package with an unusual version
-  /// (add-update-banners D6).
+  /// dotted number, as for a development package with an unusual version.
   static func releaseURL(forVersion version: String) -> URL? {
     guard version.wholeMatch(of: #/[0-9]+(\.[0-9]+)*/#) != nil else {
       return nil
@@ -26,7 +25,7 @@ enum UpdateBanner: Equatable {
 
 /// The app-wide banner, which every window's sidebar reads. `UpdateController`
 /// owns the only instance in the app and is its only writer, so every window
-/// agrees and a close in one applies to all (add-update-banners D1).
+/// agrees and a close in one applies to all.
 @Observable
 final class UpdateBannerState {
   var banner: UpdateBanner = .none

@@ -7,8 +7,7 @@ import ClairHost
 import Foundation
 import Observation
 
-/// Whether a source browser runs, and asking it to quit (design D14); a fake
-/// in tests.
+/// Whether a source browser runs, and asking it to quit; a fake in tests.
 @MainActor
 protocol ImportAppWatcher: AnyObject {
   func isRunning(_ bundleID: String) -> Bool
@@ -52,8 +51,8 @@ final class WorkspaceAppWatcher: ImportAppWatcher {
 }
 
 /// Runs an import: makes the plan off the main thread, hands it to the engine
-/// and reports its progress and summary (design D1). The import dialog and a
-/// later onboarding dialog share it.
+/// and reports its progress and summary. The import dialog and a later
+/// onboarding dialog share it.
 @MainActor
 final class ImportCoordinator {
   let host: any ClairHost
@@ -108,11 +107,11 @@ final class ImportCoordinator {
   }
 }
 
-/// The import's steps and state (design D9, D14, D15): choose a source, allow
-/// access to it when macOS protects its data, tick its profiles, tick its
-/// store extensions, then the import's progress and its summary. It knows
-/// nothing of the window, so the import dialog and a later onboarding dialog
-/// can both present it.
+/// The import's steps and state: choose a source, allow access to it when
+/// macOS protects its data, tick its profiles, tick its store extensions,
+/// then the import's progress and its summary. It knows nothing of the
+/// window, so the import dialog and a later onboarding dialog can both
+/// present it.
 @MainActor
 @Observable
 final class ImportFlow {
@@ -196,7 +195,7 @@ final class ImportFlow {
   /// The import running, for tests to wait on.
   @ObservationIgnored private(set) var importTask: Task<Void, Never>?
   /// Asks the user to allow access to a protected source's folder, with an
-  /// open panel (D15), and answers whether they did. Without it, access is
+  /// open panel, and answers whether they did. Without it, access is
   /// taken as allowed, as in tests.
   @ObservationIgnored var requestAccess: (@MainActor (_ folder: URL, _ source: any ImportSource, _ done: @escaping @MainActor (Bool) -> Void) -> Void)?
 
@@ -514,7 +513,7 @@ final class ImportFlow {
         ? nil : Self.count(summary.alreadyInClair, of: kind)
     }
     if !already.isEmpty {
-      // Each language's own list separators (add-localization-support D6).
+      // Each language's own list separators.
       let list = already.formatted(.list(type: .and, width: .narrow))
       rows.append(
         (
@@ -549,7 +548,7 @@ final class ImportFlow {
   }
 
   /// One kind's count as a phrase, "1 bookmark" or "1,234 bookmarks": each
-  /// is one lookup, whose plural forms are in the catalog (D6).
+  /// is one lookup, whose plural forms are in the catalog.
   private static func count(_ counts: ImportSummary.Counts, of kind: ImportItemKind) -> String {
     let count = counts[keyPath: countPath(of: kind)]
     return switch kind {

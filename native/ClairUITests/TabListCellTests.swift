@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The rows of the tab list as cells (migrate-sidebar-to-appkit D17).
+/// The rows of the tab list as cells.
 @MainActor
 struct TabListCellTests {
   private func cell<Cell: TabListCell>(_ type: Cell.Type, _ content: TabListContent, id: String = "row") -> Cell {
@@ -214,7 +214,7 @@ struct TabListCellTests {
     #expect(element("clair.folderIcon", in: cell)?.accessibilityLabel() == "Open")
   }
 
-  // MARK: The folder's icon (animate-folder-open-and-close D4)
+  // MARK: The folder's icon
 
   /// The kinds of a path's elements, in order.
   private func elements(of path: CGPath) -> [CGPathElementType] {
@@ -315,7 +315,7 @@ struct TabListCellTests {
     #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 37)
   }
 
-  /// nest-tab-folders D5: at the narrowest sidebar, seven folders deep.
+  /// At the narrowest sidebar, seven folders deep.
   @Test func theDeepestRowKeepsItsIconWhole() throws {
     let pin = FakePin(id: "spec", url: "https://spec.example/", title: "Spec", tab: FakeTab(id: 1, title: "Spec"))
     // A list as wide as the sidebar holds the cell to its width.
@@ -373,9 +373,9 @@ struct TabListCellTests {
     #expect(chipFrames.allSatisfy { nearly($0.width, 100.5, in: cell) })
     #expect(nearly(chipFrames[1].minX - chipFrames[0].maxX, Metrics.Split.chipGap, in: cell))
     #expect(chips.map { $0.accessibilityLabel() } == ["A", "B"])
-    // split-pins-by-copy D7, D8: the row has the split's one menu, on either
-    // chip or between them, and a middle-click closes the split.
-    // The gap between the chips, from the box's coordinates to the cell's.
+    // The row has the split's one menu, on either chip or between them, and a
+    // middle-click closes the split. The gap between the chips, from the
+    // box's coordinates to the cell's.
     let gap = cell.convert(NSPoint(x: chipFrames[0].maxX + Metrics.Split.chipGap / 2, y: 20), from: cell.box)
     for point in [NSPoint(x: 60, y: 20), NSPoint(x: gap.x, y: 20), NSPoint(x: 160, y: 20)] {
       #expect(cell.menuEntries(at: point)?.first?.title == "Split")
@@ -432,8 +432,7 @@ struct TabListCellTests {
   }
 }
 
-/// The table's mouse: the press, the click and what's dragged
-/// (migrate-sidebar-to-appkit D8, D12, D17).
+/// The table's mouse: the press, the click and what's dragged.
 @MainActor
 struct TabListTableMouseTests {
   private final class Log {
@@ -626,8 +625,8 @@ struct TabListTableMouseTests {
   }
 }
 
-/// A folder's slide in the table (animate-folder-open-and-close D2, D3, D5):
-/// in a window, since the rows that slide are the table's views.
+/// A folder's slide in the table: in a window, since the rows that slide are
+/// the table's views.
 @MainActor
 struct TabListSlideTests {
   private let w = PinWindow(suite: "TabListSlideTests")
@@ -745,8 +744,8 @@ struct TabListSlideTests {
     #expect(!slides(1))
   }
 
-  /// Regression guard for D5: a second click before the first slide ends
-  /// leaves nothing of it, and Reduce Motion slides nothing.
+  /// Regression guard: a second click before the first slide ends leaves
+  /// nothing of it, and Reduce Motion slides nothing.
   @Test func anotherChangeEndsTheSlideAndReduceMotionHasNone() {
     show(open: true)
     // Regression: an update with the same rows, as a title or a hover makes,

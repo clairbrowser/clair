@@ -6,8 +6,8 @@ import Testing
 
 @testable import ClairUI
 
-/// When the link status capsule shows and hides (design D18), against a fake
-/// clock in seconds.
+/// When the link status capsule shows and hides, against a fake clock in
+/// seconds.
 struct StatusCapsuleTests {
   /// `tick`, outside `#expect`, which can't call a mutating method.
   private func tick(_ state: inout StatusCapsuleState, at time: Double) -> Bool {
@@ -71,8 +71,7 @@ struct StatusCapsuleTests {
   }
 }
 
-/// Keys in the popup's text (design D18), labelled "esc" as Arc labels them
-/// (arc-popup-notices D2).
+/// Keys in the popup's text, labelled "esc" as Arc labels them.
 struct NoticeTextTests {
   @Test func markedKeyIsKept() {
     #expect(NoticePopupView.markingKeys(in: "To exit full screen, press |esc|") == "To exit full screen, press |esc|")

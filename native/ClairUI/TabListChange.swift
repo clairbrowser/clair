@@ -4,8 +4,7 @@
 
 import Foundation
 
-/// One row of the tab list, as `TabListChange` compares them
-/// (migrate-sidebar-to-appkit D3).
+/// One row of the tab list, as `TabListChange` compares them.
 struct TabListRow: Equatable {
   enum Kind: Equatable {
     /// A pinned tab or pinned split.
@@ -20,7 +19,7 @@ struct TabListRow: Equatable {
 
   let id: String
   let kind: Kind
-  /// The folders it's listed under, outermost first (nest-tab-folders D7).
+  /// The folders it's listed under, outermost first.
   var under: [String] = []
 
   /// Whether it's a tab's or a split's row, not a folder's or the boundary.
@@ -41,9 +40,9 @@ struct TabListRow: Equatable {
 }
 
 /// The difference between the tab list's rows before and after an update,
-/// and how the table shows it (migrate-sidebar-to-appkit D3): a slide for a
-/// folder opening or closing and for the pinned section collapsing or
-/// expanding, a fade for tabs that come or go, at once for everything else.
+/// and how the table shows it: a slide for a folder opening or closing and
+/// for the pinned section collapsing or expanding, a fade for tabs that come
+/// or go, at once for everything else.
 struct TabListChange: Equatable {
   enum Style: Equatable {
     /// The rows that go slide up under the row above them, and the rows that
@@ -126,7 +125,7 @@ struct TabListChange: Equatable {
     return change
   }
 
-  // MARK: The slide (animate-folder-open-and-close D1)
+  // MARK: The slide
 
   /// How the rows of a list move in a slide: of the new list for rows that
   /// come, of the old one for rows that go. The rows that come or go form

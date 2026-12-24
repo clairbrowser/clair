@@ -7,8 +7,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The border around a shared tab's card (show-shared-tab-as-arc D3). Which
-/// card has it is `PageAreaTests`'.
+/// The border around a shared tab's card. Which card has it is
+/// `PageAreaTests`'.
 @MainActor
 struct SharedTabBorderTests {
   /// Shown in a window, it pulses between Arc's widths; hidden, out of the

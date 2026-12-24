@@ -6,9 +6,8 @@ import AppKit
 import ClairHost
 import SwiftUI
 
-/// The favorite's "Rename Tab…" dialog and Edit Pinned URL
-/// (add-pinned-tabs-and-favorites design D6, D11), as `ClairDialog`s worded
-/// as Arc's sheets.
+/// The favorite's "Rename Tab…" dialog and Edit Pinned URL, as `ClairDialog`s
+/// worded as Arc's sheets.
 @MainActor
 enum PinDialogs {
   // MARK: Wording
@@ -61,7 +60,7 @@ enum PinDialogs {
       ])
   }
 
-  /// Tabs › New Folder…'s dialog (add-tab-folders D6), worded as Arc's.
+  /// Tabs › New Folder…'s dialog, worded as Arc's.
   static func newFolderPage(state: ProfileNameState) -> ClairDialogPage {
     ClairDialogPage(
       title: PinsLogic.newFolderDialogTitle,
@@ -75,7 +74,7 @@ enum PinDialogs {
       ])
   }
 
-  /// Delete on a folder with tabs (add-tab-folders D7).
+  /// Delete on a folder with tabs.
   static func deleteFolderPage(name: String) -> ClairDialogPage {
     ClairDialogPage(
       title: PinsLogic.folderDeletionTitle(name), message: PinsLogic.folderDeletionMessage,
@@ -113,8 +112,7 @@ enum PinDialogs {
     return dialog
   }
 
-  /// Asks for a favorited split's name (split-pins-by-copy D8); an empty one
-  /// clears it.
+  /// Asks for a favorited split's name; an empty one clears it.
   @discardableResult
   static func showRename(
     ofSplit split: any ClairPinnedSplit, on presenter: ClairDialogPresenter, spaces: SpacesModel

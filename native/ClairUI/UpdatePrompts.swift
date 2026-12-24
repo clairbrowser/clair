@@ -12,7 +12,7 @@ protocol UpdatePrompting {
   func askToRestart(forVersion version: String) -> Bool
 }
 
-/// Small alerts, the only update UI Clair shows (design D4).
+/// Small alerts, the only update UI Clair shows.
 struct UpdateAlerts: UpdatePrompting {
   func showUpToDate(version: String) {
     run(

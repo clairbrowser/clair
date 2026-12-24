@@ -6,10 +6,9 @@ import AppKit
 import ClairHost
 import os
 
-/// One native browser window (`ClairWindow`, design D3 and D4). Chromium
-/// creates the `NSWindow` and the browser, and keeps the window's delegate;
-/// this window controller styles the window, fills it with its content view
-/// controller (adopt-idiomatic-appkit-window D2), and keeps
+/// One native browser window (`ClairWindow`). Chromium creates the `NSWindow`
+/// and the browser, and keeps the window's delegate; this window controller
+/// styles the window, fills it with its content view controller, and keeps
 /// `BrowserWindowModel` up to date with what Chromium reports.
 final class BrowserWindowController: NSWindowController, ClairWindow, WindowActions, OverlayActions, PeekActions,
   SpacesModelListener, SidebarToggling
@@ -23,7 +22,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private static var nextOpenWaiters: [(BrowserWindowController) -> Void] = []
 
   /// Calls `block` with the next window to open, as the import dialog waits
-  /// for a window when none is open (add-browser-import).
+  /// for a window when none is open.
   static func whenNextOpens(_ block: @escaping (BrowserWindowController) -> Void) {
     nextOpenWaiters.append(block)
   }
@@ -44,70 +43,65 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// The engine's window, which the controller's `window` is too.
   let browserWindow: NSWindow
   let model: BrowserWindowModel
-  /// The window's content (adopt-idiomatic-appkit-window D2).
+  /// The window's content.
   let rootViewController: BrowserRootViewController
-  /// The sidebar (migrate-sidebar-to-appkit D22).
+  /// The sidebar.
   let sidebar: SidebarViewController
   /// The page's cards, and what shows over the page and the window.
   var pageArea: PageAreaView { rootViewController.pageArea }
   var overlays: WindowOverlaysView { rootViewController.overlays }
-  /// The toolbar above the page, and the Peek's (add-page-toolbar D2, D3);
-  /// the first is the leading pane's header while split, the second the
-  /// trailing pane's (add-split-view D9).
+  /// The toolbar above the page, and the Peek's; the first is the leading
+  /// pane's header while split, the second the trailing pane's.
   let toolbar: PageHeaderView
   let secondToolbar: PageHeaderView
   let peekToolbar: PageHeaderView
   private let preferences: SidebarPreferences
   /// The sidebar's controls, in its root view's coordinates, as it lays
-  /// them out now (migrate-window-to-appkit D11).
+  /// them out now.
   var controlFrames: [AnchorControl: CGRect] { sidebar.sidebarView.controlFrames() }
   private var extensionPopup: ExtensionPopupWindow?
-  /// The window's dialogs (add-clair-dialogs D1), for every dialog on it.
+  /// The window's dialogs, for every dialog on it.
   private(set) lazy var dialogs = ClairDialogPresenter(window: browserWindow)
   private lazy var extensionPrompts = ExtensionPromptSheets(dialogs: dialogs) { [weak self] promptID, accepted in
     self?.browser?.answerExtensionPrompt(promptID, accepted: accepted)
   }
   nonisolated(unsafe) private var observers: [any NSObjectProtocol] = []
-  /// Dragging the window from the top of the page (drag-window-from-page-top).
+  /// Dragging the window from the top of the page.
   private let dragPreference: WindowDragPreference
-  /// Whether Shift+click opens a Peek (add-peek design D10).
+  /// Whether Shift+click opens a Peek.
   private let peekPreference: PeekPreference
-  /// Whether the browser controls show in the toolbar (add-page-toolbar D8).
+  /// Whether the browser controls show in the toolbar.
   let toolbarPreference: ToolbarPreference
   let spaceShortcutPreference: SpaceShortcutPreference
-  /// The collapse of pinned sections and the favorites box
-  /// (add-pinned-tabs-and-favorites D11).
+  /// The collapse of pinned sections and the favorites box.
   let pinsPreferences: PinsPreferences
   /// The folder New Folder just added, whose name field shows once it's
-  /// listed (add-tab-folders D6).
+  /// listed.
   var pendingNewFolder: FolderID?
   /// Watches the rest of a press once the window server has its window drag.
   private var safetyNetMonitor: Any?
   private var safetyNet = WindowDragSafetyNet()
   /// When the link status capsule shows and hides.
   private var statusState = StatusCapsuleState()
-  // Split view (add-split-view design D8, D13a, D13b).
+  // Split view.
   /// Watches Option and Shift for the link status.
   nonisolated(unsafe) var flagsMonitor: Any?
   /// While a tab the page showed is dragged over it, the tab shown before,
   /// which the page shows in its place and a drop splits with.
   var pageDragStandIn: (dragged: TabID, shown: TabID)?
-  /// The window's recent tabs, and a shown tab no list has yet
-  /// (add-tab-switcher-and-tabs-menu D1).
+  /// The window's recent tabs, and a shown tab no list has yet.
   var recents = RecentTabs()
   var pendingRecent: TabID = ClairTabIDNone
-  /// Ctrl+Tab's switcher (D2).
+  /// Ctrl+Tab's switcher.
   private(set) lazy var tabSwitcher = TabSwitcher(host: self)
-  /// The glyphs that fly to the downloads button as downloads start
-  /// (add-download-animation D3).
+  /// The glyphs that fly to the downloads button as downloads start.
   private(set) lazy var downloadFlights = DownloadFlightController(
     overlays: overlays, landing: { [weak self] in self?.downloadFlightLanding },
     catchLanding: { [weak self] in self?.sidebar.sidebarView.catchDownloadLanding() })
   /// Add Split View and New Tab open the command bar on the new pane once
   /// it's active.
   var opensCommandBarOnNewPane = false
-  /// When a closed folder's popover shows and goes (add-folder-hover-list
-  /// D2), and its panel (D1).
+  /// When a closed folder's popover shows and goes, and its panel.
   let folderPopover: FolderPopoverController
   /// A page of a split that wasn't open, chosen in a folder's popover, which
   /// takes the keyboard once the split is open.
@@ -117,26 +111,24 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     presenter.onKeyChange = { [weak self] in self?.windowKeyChanged() }
     return presenter
   }()
-  /// The footer's plus menu (match-arc-plus-menu D6).
+  /// The footer's plus menu.
   private(set) lazy var plusMenuPresenter: PlusMenuPresenter = {
     let presenter = PlusMenuPresenter(model: model, actions: self)
     presenter.onKeyChange = { [weak self] in self?.windowKeyChanged() }
     return presenter
   }()
   private var statusTimer: Task<Void, Never>?
-  /// Shows and hides the overlays as the model changes (D9).
+  /// Shows and hides the overlays as the model changes.
   private var overlaysEffect: ModelEffect?
-  /// Ends the selection of rows as the active tab or the Space changes
-  /// (add-sidebar-multi-select D3).
+  /// Ends the selection of rows as the active tab or the Space changes.
   private var selectionEffect: ModelEffect?
   var selectionPlace: SelectionPlace?
-  /// How the find view opens, once updateOverlays makes it (D14).
+  /// How the find view opens, once updateOverlays makes it.
   private struct FindOpening {
     /// Whether the field takes the keyboard.
     var takesKeyboard = true
     /// Whether it searches the text it opens with as it appears, which steps
-    /// to the next match (migrate-window-to-appkit D13): not a text Chromium
-    /// gave it after it opened.
+    /// to the next match: not a text Chromium gave it after it opened.
     var searches = true
   }
   private var findOpening = FindOpening()
@@ -192,7 +184,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     folderPopover.isBlocked = { [weak self] in
       guard let self else { return true }
       // A press, as a drag over the row; a menu; another window, a dialog's
-      // sheet or the tab switcher (D6).
+      // sheet or the tab switcher.
       return NSEvent.pressedMouseButtons != 0 || self.folderPopoverPresenter.isMenuOpen || self.model.isPlusMenuOpen
         || !self.browserWindow.isKeyForHover || self.browserWindow.attachedSheet != nil
         || self.dialogs.showing != nil || self.tabSwitcher.state.isOpen
@@ -215,8 +207,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       guard let view = self?.overlays.noticeView else { return }
       NSSharingServicePicker(items: [url]).show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
     }
-    // The Peek's buttons, and a click beside it, close or expand it
-    // (add-peek design D4).
+    // The Peek's buttons, and a click beside it, close or expand it.
     pageArea.card.peekControls = PeekControlsView(confirm: model.peekConfirm, model: model, actions: self)
     for card in [pageArea.card, pageArea.secondCard] {
       card.peekClickCatcher.onClick = { [weak self] in self?.closePeek() }
@@ -243,7 +234,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     setUpWindowDrag()
     spaces.addListener(self)
     model.reloadTabs()
-    // add-sidebar-media-player D3: the tabs that play already.
+    // The tabs that play already.
     model.mediaPlayers.tabsChanged(Array(switcherTabs.values))
     refreshPinPreferences()
     observers.append(
@@ -254,9 +245,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         // pinned rows that go, and the chevron turns.
         MainActor.assumeIsolated { self?.refreshPinPreferences() }
       })
-    // Every way of changing the toolbar preference reaches every window
-    // (add-page-toolbar D8). Posted on the thread that changed the defaults:
-    // the main thread for Clair's own changes.
+    // Every way of changing the toolbar preference reaches every window.
+    // Posted on the thread that changed the defaults: the main thread for
+    // Clair's own changes.
     observers.append(
       NotificationCenter.default.addObserver(
         forName: UserDefaults.didChangeNotification, object: nil, queue: nil
@@ -292,7 +283,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   /// Reads the Spaces' shortcut preference again; only a change touches the
-  /// model (add-space-shortcut-setting D4).
+  /// model.
   func refreshSpaceShortcutPreference() {
     let modifier = spaceShortcutPreference.modifier
     if model.spaceShortcutModifier != modifier {
@@ -326,8 +317,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   /// The window, or a folder's popover that stands for it, took the keyboard
-  /// or lost it (add-folder-hover-list D1, D6): the window is drawn as key
-  /// while either has it, and the popover goes once neither has.
+  /// or lost it: the window is drawn as key while either has it, and the
+  /// popover goes once neither has.
   private func windowKeyChanged() {
     let isKey = browserWindow.isKeyForHover
     model.isWindowKey = isKey
@@ -349,12 +340,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   /// Shows and hides the overlays, a turn after the model changes, and gives
   /// the keyboard to the one that takes it: adding a view and moving the
-  /// keyboard aren't layout (adopt-idiomatic-appkit-window D9).
+  /// keyboard aren't layout.
   private func updateOverlays() {
     let model = self.model
     // The command bar, which takes the keyboard here, a turn after the model
     // changed: the engine gives the page the keyboard after it reports a new
-    // active tab, which can open the bar (migrate-window-to-appkit D13).
+    // active tab, which can open the bar.
     if let commandBar = model.commandBar {
       if overlays.commandBarView?.model !== commandBar {
         let panel = CommandBarPanelView(model: commandBar)
@@ -387,13 +378,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       overlays.findView = nil
     }
     settleSplitRatio()
-    // The link status, worded with the modifier keys held (add-split-view
-    // D13a).
+    // The link status, worded with the modifier keys held.
     reportStatus(model.commandBar == nil ? model.wordedStatus : nil, commandBarOpen: model.commandBar != nil)
     // Toasts.
     overlays.toast = model.toast?.message
     // The active tab's infobars and crashed page, or each pane's while
-    // split (add-split-view D3).
+    // split.
     let split = model.shownSplit
     let paneTabs: [(PageCardView, (any ClairTab)?)] =
       split.map { split in
@@ -408,8 +398,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     pageArea.needsLayout = true
     for (card, tab) in paneTabs {
       card.showOverlays(of: tab, actions: self)
-      // Clair's new tab page over the tab's empty one
-      // (add-new-tab-page-shortcuts D3).
+      // Clair's new tab page over the tab's empty one.
       let showsStill = card === pageArea.card && model.isShowingStill
       if NewTabPageVisibility.shows(tab: tab, profileKind: model.profileKind, showsStill: showsStill) {
         if card.newTabPageView == nil { card.newTabPageView = NewTabPageView() }
@@ -419,7 +408,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
   }
 
-  // MARK: The link status (design D18)
+  // MARK: The link status
 
   /// Hands Chromium's link status to the capsule's timing rules, once per
   /// change; the command bar hides the capsule at once.
@@ -514,8 +503,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     browserWindow.performDrag(with: event)
   }
 
-  /// Keeps the page from a press whose window drag didn't start (design D1,
-  /// step 3).
+  /// Keeps the page from a press whose window drag didn't start.
   private func keepsFromPage(_ event: NSEvent) -> Bool {
     guard event.window === browserWindow else { return false }
     switch event.type {
@@ -541,8 +529,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   // MARK: ClairWindow
 
   var pageContainerView: NSView {
-    // The Peek's container while a Peek shows, so its dialogs centre on it
-    // (add-peek design D4).
+    // The Peek's container while a Peek shows, so its dialogs centre on it.
     pageArea.card.activeContainer
   }
 
@@ -558,19 +545,18 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.peekConfirm.show(for: duration)
   }
 
-  // MARK: Spaces and their tabs (add-spaces design D10)
+  // MARK: Spaces and their tabs
 
   func shownSpaceDidChange(
     _ spaceID: SpaceID, from previousSpaceID: SpaceID?, swappedInFor outgoingBrowserID: BrowserID
   ) {
     // The earlier Space's header and rows slide out as the new one's slide
-    // in, unless Reduce Motion is on (D10).
-    // Nor from a Space that's gone: there's no header to slide out, and no
-    // place in the order to tell the side from.
-    // A window of another profile that the group swaps in (add-profiles
-    // D12) didn't show the earlier Space: it draws it from the model, and
-    // takes the outgoing window's sidebar (D3). The engine tells it which
-    // window it replaces, before it orders the window in.
+    // in, unless Reduce Motion is on. Nor from a Space that's gone: there's
+    // no header to slide out, and no place in the order to tell the side
+    // from. A window of another profile that the group swaps in didn't show
+    // the earlier Space: it draws it from the model, and takes the outgoing
+    // window's sidebar. The engine tells it which window it replaces, before
+    // it orders the window in.
     let swappedIn = outgoingBrowserID != ClairBrowserIDNone
     let outgoing = swappedIn ? Self.controller(of: outgoingBrowserID, spaces: model.spaces) : nil
     if let outgoing {
@@ -594,16 +580,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.renaming = nil
     model.setShownSpace(spaceID)
     refreshPinPreferences()
-    // add-tab-switcher-and-tabs-menu D1: the recents belong to the window as
-    // the user sees it.
+    // The recents belong to the window as the user sees it.
     if let outgoing {
       recents = outgoing.recents
-      // show-media-player-in-every-window D3.
       outgoing.model.mediaPlayers.swappedOut(for: model.mediaPlayers)
       recentTabsChanged()
       // The engine reports no change of tab when the Space shows the tab this
-      // window had active already, which the list taken over may lack
-      // (keep-tab-switcher-in-profile D2).
+      // window had active already, which the list taken over may lack.
       if model.activeTab != nil {
         noteShownTab()
       }
@@ -620,7 +603,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     all.allObjects.first { $0.browser?.browserID == browserID && $0.model.spaces === spaces }
   }
 
-  /// D12: a dialog follows a swap. When the group swaps from a window with
+  /// A dialog follows a swap. When the group swaps from a window with
   /// Manage Spaces open, as when the shown Space's profile changes there,
   /// this window presents it again with the same selection.
   private func takeManageSpaces(from other: BrowserWindowController) {
@@ -666,7 +649,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   func spaceTabDidChange(_ tab: any ClairTab) {
-    // add-sidebar-media-player D3: a tab in any Space and window.
+    // A tab in any Space and window.
     model.mediaPlayers.tabChanged(tab)
     guard model.lists(tab) else { return }
     tabChanged(tab)
@@ -708,7 +691,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private func tabChanged(_ tab: any ClairTab) {
     let split = model.shownSplit
     model.updateTab(tab)
-    // A split made, changed or ended shows its panes (add-split-view D3).
+    // A split made, changed or ended shows its panes.
     if model.shownSplit != split {
       showPages()
       devToolsDidChange()
@@ -725,7 +708,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
   }
 
-  // MARK: The command bar in a new window (design D18)
+  // MARK: The command bar in a new window
 
   /// Whether the window may still open the command bar for its first tab.
   private var offersCommandBar = true
@@ -743,7 +726,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     offeredCommandBar = model.commandBar
   }
 
-  // MARK: The still (share-tabs-across-windows D2)
+  // MARK: The still
 
   func stillDidChange() {
     guard let browser else { return }
@@ -780,8 +763,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
   }
 
-  /// What the card shows: the active tab's page, or a Peek over its parent's
-  /// (add-peek design D4).
+  /// What the card shows: the active tab's page, or a Peek over its parent's.
   private func showPages() {
     let shown = TabListLogic.shownPeek(activeTabID: model.activeTabID, in: model.allTabs)
     if shown?.peekID != shownPeek?.peekID {
@@ -791,8 +773,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if model.shownPeek != shown {
       model.shownPeek = shown
     }
-    // add-split-view D3: each pane its tab's page, a Peek over its parent's;
-    // without a split, the first card the active tab's.
+    // Each pane its tab's page, a Peek over its parent's; without a split,
+    // the first card the active tab's.
     let cards = [pageArea.card, pageArea.secondCard]
     let pages: [(NSView?, NSView?)] =
       if let split = model.shownSplit {
@@ -867,7 +849,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func devToolsDidChange() {
     guard let browser else { return }
-    // The active tab's DevTools docks in its pane (add-split-view D3).
+    // The active tab's DevTools docks in its pane.
     let holder = pageArea.card(showing: model.activeTabID)
     let other = holder === pageArea.card ? pageArea.secondCard : pageArea.card
     other.show(devTools: nil, layout: DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false))
@@ -931,7 +913,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     QuitConfirmation.show(on: dialogs, host: host)
   }
 
-  // MARK: Bookmarks (add-bookmarks-menu D4 to D6)
+  // MARK: Bookmarks
 
   func showBookmarkDialog(_ bookmark: any ClairBookmark) {
     guard let browser else { return }
@@ -948,12 +930,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     TitleBarDoubleClickAction.current().perform(on: browserWindow)
   }
 
-  /// Shows find holding `text`, and gives it the keyboard with `focus`
-  /// (migrate-window-to-appkit D14). Chromium calls it to open find, for
-  /// Cmd+F again, when it shows a tab whose find is open, and, without
-  /// `focus`, when it gives a field that shows another text: the page's
-  /// selection, or a find pasteboard another app changed. It searches that
-  /// text itself.
+  /// Shows find holding `text`, and gives it the keyboard with `focus`.
+  /// Chromium calls it to open find, for Cmd+F again, when it shows a tab
+  /// whose find is open, and, without `focus`, when it gives a field that
+  /// shows another text: the page's selection, or a find pasteboard another
+  /// app changed. It searches that text itself.
   func showFind(text: String, focus: Bool) {
     if model.find == nil {
       // The view is made a turn later, in updateOverlays.
@@ -962,7 +943,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     } else if let view = overlays.findView {
       // Cmd+F again, wherever the keyboard is: the field takes it with its
       // text selected, and keeps what the user typed, which is Chromium's
-      // text too (D14).
+      // text too.
       if view.show(text, takesKeyboard: focus) {
         model.find?.text = text
       }
@@ -971,20 +952,19 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     } else {
       // A text Chromium gives before the view is made, such as the page's
       // selection on Cmd+F: the view opens with it and doesn't search it,
-      // since Chromium has (D14).
+      // since Chromium has.
       model.find?.text = text
       findOpening.searches = false
     }
   }
 
-  /// Whether the command bar is open with something the user did in it
-  /// (refine-tab-close-and-launch D10).
+  /// Whether the command bar is open with something the user did in it.
   var commandBarIsTouched: Bool {
     model.commandBar?.isTouched ?? false
   }
 
   /// Whether the find field has the keyboard, which Chromium keeps for the
-  /// tab it leaves (D14).
+  /// tab it leaves.
   var findHasKeyboard: Bool {
     overlays.findView?.hasKeyboard ?? false
   }
@@ -1037,9 +1017,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   /// Chromium's exclusive-access notices, such as "To exit full screen,
-  /// press [esc]", in the same popup as Copy URL's (design D18) and for as
-  /// long (arc-popup-notices D6). Nil hides the notice only while it still
-  /// shows, when its mode ends.
+  /// press [esc]", in the same popup as Copy URL's and for as long. Nil hides
+  /// the notice only while it still shows, when its mode ends.
   func showExclusiveAccessNotice(_ text: String?) {
     model.exclusiveAccessNotice = text
     if let text {
@@ -1051,8 +1030,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   static let fullscreenNoticeID = "clair.fullscreenNotice"
 
-  /// The page's zoom level alone, as Arc shows it, in place of a toast
-  /// (arc-popup-notices D4). A further zoom updates the popup showing.
+  /// The page's zoom level alone, as Arc shows it, in place of a toast. A
+  /// further zoom updates the popup showing.
   func showZoomLevel(_ percent: Int) {
     model.notice.show(
       Notice(
@@ -1071,8 +1050,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   /// The controls' frames, each source's in window coordinates, and where
   /// the window shows them now: the sidebar's and the focused pane's
-  /// header's, or the Peek's toolbar's, asked now (migrate-window-to-appkit
-  /// D11).
+  /// header's, or the Peek's toolbar's, asked now.
   var anchorResolver: AnchorResolver {
     var controls: [AnchorControl: CGRect] = [:]
     for (control, frame) in controlFrames {
@@ -1123,8 +1101,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     let anchorRect = self.anchor(for: anchor, indicator: [], extensionID: extensionID).rect
     let name = model.extensionActions.first { $0.extensionID == extensionID }?.name ?? ""
     // While the toolbar shows, every popup opens at the same place over it,
-    // the focused pane's in a split, as in Arc; its tile still closes it
-    // (add-page-toolbar D6).
+    // the focused pane's in a split, as in Arc; its tile still closes it.
     let resolver = anchorResolver
     var placement = ExtensionPopupWindow.Placement.besideAnchor
     if isToolbarShown && !resolver.anchorsInSidebar {
@@ -1166,9 +1143,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     downloadFlights.fly()
   }
 
-  /// Where a download's glyph lands (add-download-animation D6): on the
-  /// downloads button while the sidebar shows it, in place or revealed, else
-  /// on the window's leading edge at the button's height.
+  /// Where a download's glyph lands: on the downloads button while the
+  /// sidebar shows it, in place or revealed, else on the window's leading
+  /// edge at the button's height.
   var downloadFlightLanding: DownloadFlightLanding {
     let button = controlFrames[.downloads].map { sidebar.view.convert($0, to: nil) }
     let onScreen = !model.isPageFullscreen && (model.sidebar.isShownInPlace || model.sidebar.isRevealed)
@@ -1181,8 +1158,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // The pages belong to Chromium; let go of them and of the browser.
     model.spaces.removeListener(self)
     model.commandBar?.cancel()
-    // The Site Control Center closes with its button (migrate-window-to-appkit
-    // D12): its anchor stays in the window that's closing.
+    // The Site Control Center closes with its button: its anchor stays in the
+    // window that's closing.
     model.isSiteControlCenterOpen = false
     closeExtensionPopup()
     dialogs.cancelAll()
@@ -1201,7 +1178,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     plusMenuPresenter.press(press, on: button)
   }
 
-  // The update banner (add-update-banners D2, D6).
+  // The update banner.
 
   func restartToUpdate() {
     NativeLayer.current?.updates?.restartToUpdate(confirming: false)
@@ -1220,7 +1197,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   func activate(tab: TabID) {
-    // A tab with a Peek shows with its Peek (add-peek D4).
+    // A tab with a Peek shows with its Peek.
     browser?.activate(tab: TabListLogic.tabToActivate(forRow: tab, in: model.allTabs))
   }
 
@@ -1240,7 +1217,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     browser?.setMuted(muted, tab: tab)
   }
 
-  // MARK: The media player (add-sidebar-media-player D5)
+  // MARK: The media player
 
   func setMediaPlaying(_ playing: Bool, tab: TabID) {
     if playing { model.spaces.playMedia(tab: tab) } else { model.spaces.pauseMedia(tab: tab) }
@@ -1251,14 +1228,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   /// Another browser may hold a card's tab, another window's or the same
-  /// window's for another profile (add-profiles D3): that one mutes it.
+  /// window's for another profile: that one mutes it.
   func setMediaMuted(_ muted: Bool, tab: TabID) {
     let holder = model.mediaPlayers.tab(tab).flatMap { Self.controller(of: $0.browserID, spaces: model.spaces) }
     (holder ?? self).browser?.setMuted(muted, tab: tab)
   }
 
   /// Back to a card's tab, in this window whatever its Space: a tab another
-  /// window holds comes here (show-media-player-in-every-window D2).
+  /// window holds comes here.
   func showMediaTab(_ tab: TabID) {
     browser?.show(tab: tab)
   }
@@ -1285,13 +1262,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func move(tab: TabID, to index: Int) {
     // A regular window lists the Space's whole list, so the index is the
-    // engine's (share-tabs-across-windows D1).
+    // engine's.
     guard model.listsOwnTabsOnly else {
       browser?.move(tab: tab, to: index)
       return
     }
     // An incognito or guest window's index counts its own tabs; the engine
-    // counts the Space's, which its other windows' tabs share (add-spaces D2).
+    // counts the Space's, which its other windows' tabs share.
     let spaceTabs = model.spaces.tabs(inSpace: model.shownSpaceID)
     guard
       let spaceIndex = TabListLogic.spaceIndex(
@@ -1420,7 +1397,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     refreshToolbarPreference()
   }
 
-  // MARK: SpaceActions (add-spaces D10)
+  // MARK: SpaceActions
 
   func showSpace(_ spaceID: SpaceID) {
     guard model.showsSpaces else { return }
@@ -1494,12 +1471,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   /// Gives the page the keyboard once a field in the sidebar has ended its
   /// edit, or Tab has left the Space's name field, unless something else has
-  /// taken it (migrate-window-to-appkit D19): otherwise AppKit leaves it with
-  /// the window, and keys go nowhere. It waits a turn, for the field to leave
-  /// the window and for a click that ended the edit to put the keyboard where
-  /// it goes, and then acts only while the window, or the sidebar's field
-  /// that was being edited, still has it: a field elsewhere, such as find,
-  /// keeps it.
+  /// taken it: otherwise AppKit leaves it with the window, and keys go
+  /// nowhere. It waits a turn, for the field to leave the window and for a
+  /// click that ended the edit to put the keyboard where it goes, and then
+  /// acts only while the window, or the sidebar's field that was being
+  /// edited, still has it: a field elsewhere, such as find, keeps it.
   func returnKeyboardToPage() {
     let editing = (browserWindow.firstResponder as? NSTextView)?.delegate as? NSView
     let edited = editing.flatMap { $0.isDescendant(of: sidebar.view) ? $0 : nil }
@@ -1562,8 +1538,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   func moveTab(_ tab: TabID, toSpace spaceID: SpaceID) {
-    // add-profiles D9: the window follows its active tab; moving any other
-    // tab leaves it, and says where the tab went.
+    // The window follows its active tab; moving any other tab leaves it, and
+    // says where the tab went.
     let isActive =
       !model.isShowingStill && TabListLogic.highlightedRow(activeTabID: model.activeTabID, in: model.allTabs) == tab
     guard let space = model.spaces.space(spaceID) else { return }
@@ -1576,7 +1552,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   static let movedNoticeID = "clair.tabMoved"
 
-  // MARK: Profiles (add-profiles D9, D10, D12)
+  // MARK: Profiles
 
   func newProfileForNewSpace() {
     ProfileDialogs.showNewProfile(on: dialogs, spaces: model.spaces) { [weak self] profileID in
@@ -1651,8 +1627,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 }
 
-/// How a native window looks before its content is added (design D4): no
-/// title bar, a full-size content view, and the incognito appearance.
+/// How a native window looks before its content is added: no title bar, a
+/// full-size content view, and the incognito appearance.
 enum WindowStyle {
   static func apply(to window: NSWindow, profileKind: ProfileKind) {
     window.styleMask.formUnion([.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])

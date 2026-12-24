@@ -5,8 +5,8 @@
 import CoreGraphics
 import Foundation
 
-/// When to try installing a waiting update while the user is away (design D4):
-/// once the Mac has had no input for the threshold, then after every further
+/// When to try installing a waiting update while the user is away: once the
+/// Mac has had no input for the threshold, then after every further
 /// threshold, until there's input again.
 struct IdleInstallSchedule: Equatable {
   /// 30 minutes. Arc's thresholds weren't recorded, so this is Clair's choice.

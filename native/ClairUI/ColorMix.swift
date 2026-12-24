@@ -6,8 +6,7 @@ import AppKit
 
 extension NSColor {
   /// This colour moved `fraction` of the way to `other`, in Oklab with
-  /// premultiplied alpha, worked out for the appearance it's drawn in
-  /// (migrate-window-to-appkit D9).
+  /// premultiplied alpha, worked out for the appearance it's drawn in.
   /// `blended(withFraction:of:)` mixes in the colour space's own components,
   /// which comes out visibly different.
   func mix(with other: NSColor, by fraction: CGFloat) -> NSColor {

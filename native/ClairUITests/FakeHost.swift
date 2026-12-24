@@ -39,8 +39,7 @@ final class FakeProfile: NSObject, ClairProfile {
   }
 }
 
-/// A link rule as the engine keeps it: a copy of what ClairUI handed over
-/// (add-link-rules design D4).
+/// A link rule as the engine keeps it: a copy of what ClairUI handed over.
 final class FakeLinkRule: NSObject, ClairLinkRule {
   let match: LinkRuleMatch
   let text: String
@@ -55,15 +54,14 @@ final class FakeLinkRule: NSObject, ClairLinkRule {
 
 /// A stand-in for Chromium's implementation of `ClairHost`. It keeps the
 /// Spaces and each Space's tab list, as `ClairSpaceStore` and `ClairSpaceTabs`
-/// do (add-spaces design D1, D2), and the profiles, as `ClairProfiles` does
-/// (add-profiles design D1), and tells its observers at once, in the order
-/// the engine guarantees: a Space's list before a window hears of the active
-/// tab.
+/// do, and the profiles, as `ClairProfiles` does, and tells its observers at
+/// once, in the order the engine guarantees: a Space's list before a window
+/// hears of the active tab.
 ///
 /// A `FakeBrowser` stands for what the user sees as one window, which in the
-/// engine is a group of browsers, one per profile (add-profiles design D3):
-/// it shows a Space of any profile. A tab reopened in another profile gets a
-/// new ID, as a new tab in Chromium does (D9).
+/// engine is a group of browsers, one per profile: it shows a Space of any
+/// profile. A tab reopened in another profile gets a new ID, as a new tab in
+/// Chromium does.
 final class FakeHost: NSObject, ClairHost {
   let chromiumVersion: String
   let ungoogledChromiumVersion: String
@@ -94,15 +92,13 @@ final class FakeHost: NSObject, ClairHost {
   private let observers = NSHashTable<AnyObject>.weakObjects()
   private let browsers = NSHashTable<FakeBrowser>.weakObjects()
   private var nextSpace = 1
-  /// The Space last shown, which a new window shows (D3).
+  /// The Space last shown, which a new window shows.
   var lastShownSpaceID: SpaceID = FakeHost.homeID
   /// Every Space command ClairUI sent, in order, such as "rename work Work".
   private(set) var commands: [String] = []
-  /// The link rules, in order, as `ClairLinkRuleStore` keeps them
-  /// (add-link-rules design D1).
+  /// The link rules, in order, as `ClairLinkRuleStore` keeps them.
   private var rules: [FakeLinkRule] = []
-  /// The profile's bookmarks, as Chromium's `BookmarkModel` keeps them
-  /// (add-bookmarks-menu design D3, D6).
+  /// The profile's bookmarks, as Chromium's `BookmarkModel` keeps them.
   let bookmarks = FakeBookmarkStore()
   /// How many times ClairUI replaced the rules.
   private(set) var linkRuleSaves = 0
@@ -127,7 +123,7 @@ final class FakeHost: NSObject, ClairHost {
     quitCount += 1
   }
 
-  /// How many times ClairUI asked for a data reset (add-data-reset design D2).
+  /// How many times ClairUI asked for a data reset.
   private(set) var dataResetCount = 0
   /// Runs as ClairUI asks for one, to see what it did before.
   var onDataReset: (() -> Void)?
@@ -137,14 +133,14 @@ final class FakeHost: NSObject, ClairHost {
     onDataReset?()
   }
 
-  /// How many times ClairUI finished onboarding (add-onboarding design D2).
+  /// How many times ClairUI finished onboarding.
   private(set) var finishOnboardingCount = 0
 
   func finishOnboarding() {
     finishOnboardingCount += 1
   }
 
-  // MARK: ClairHost: Import (add-browser-import design D3)
+  // MARK: ClairHost: Import
 
   /// Every plan ClairUI sent, decoded, in order.
   private(set) var importPlans: [ImportPlan] = []
@@ -223,12 +219,12 @@ final class FakeHost: NSObject, ClairHost {
     activated(browser)
   }
 
-  // MARK: Tabs shared across windows (share-tabs-across-windows D1 to D4)
+  // MARK: Tabs shared across windows
 
   /// Every tab's page view, which moves with it between windows.
   var pageViews: [TabID: NSView] = [:]
-  /// Each tab's page preview for the tab switcher (add-tab-switcher-and-tabs-menu
-  /// D4), set by tests; none by default, as for a tab never shown.
+  /// Each tab's page preview for the tab switcher, set by tests; none by
+  /// default, as for a tab never shown.
   var previews: [TabID: NSImage] = [:]
   /// Unique across browsers, as Chromium's tab handles are.
   private var nextTabID: TabID = 1
@@ -294,7 +290,7 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
-  /// D2: `row` stopped showing in its window. Once the current operation is
+  /// `row` stopped showing in its window. Once the current operation is
   /// done, if no window shows it, the most recently active window with a
   /// still of it takes it back, in the Space it shows.
   func giveBack(_ row: TabID) {
@@ -379,8 +375,7 @@ final class FakeHost: NSObject, ClairHost {
       + bound.values.filter { $0.browserID == browserID }.sorted { $0.tabID < $1.tabID }
   }
 
-  // MARK: Pins (add-pinned-tabs-and-favorites design D1 to D6) and folders
-  // (add-tab-folders design D1 to D3, D7, D8, D11)
+  // MARK: Pins and folders
 
   /// A pin as the engine's store keeps it.
   struct PinRecord {
@@ -393,8 +388,8 @@ final class FakeHost: NSObject, ClairHost {
     var name: String?
     /// The folder holding a pinned tab, or nil.
     var folderID: FolderID?
-    /// add-split-view D10: the split holding it, and its pane there. A
-    /// split's pin has the split's place.
+    /// The split holding it, and its pane there. A split's pin has the
+    /// split's place.
     var splitID: PinnedSplitID? = nil
     var splitIndex = 0
   }
@@ -414,7 +409,7 @@ final class FakeHost: NSObject, ClairHost {
     let id: FolderID
     var spaceID: SpaceID
     var name: String
-    /// The folder holding it, or nil at the top level (nest-tab-folders D1).
+    /// The folder holding it, or nil at the top level.
     var folderID: FolderID? = nil
   }
 
@@ -439,17 +434,17 @@ final class FakeHost: NSObject, ClairHost {
   /// Each folder's items, in order.
   private var folderOrder: [FolderID: [String]] = [:]
   private var favoriteOrder: [ProfileID: [PinID]] = [:]
-  /// The folders closed on this Mac (D3).
+  /// The folders closed on this Mac.
   private(set) var closedFolders: Set<FolderID> = []
   /// Each open pin's tab.
   private var bound: [PinID: FakeTab] = [:]
-  /// Pins removed, newest first, for Restore Last Closed Tab (D3), each with
+  /// Pins removed, newest first, for Restore Last Closed Tab, each with
   /// its index in its folder or section.
   private(set) var removedPins: [(record: PinRecord, index: Int)] = []
-  /// Folders removed, newest first, with everything in them (D7).
+  /// Folders removed, newest first, with everything in them.
   private(set) var removedFolders: [RemovedFolder] = []
-  /// nest-tab-folders D10: when a window last came to show each pin, and when
-  /// each folder closed, by a count.
+  /// When a window last came to show each pin, and when each folder closed,
+  /// by a count.
   private var shownAt: [PinID: Int] = [:]
   private var closedAt: [FolderID: Int] = [:]
   private var listingClock = 0
@@ -509,7 +504,7 @@ final class FakeHost: NSObject, ClairHost {
     1 + ((folderOrder[folderID] ?? []).filter { folderRecords[$0] != nil }.map(height).max() ?? 0)
   }
 
-  // MARK: What a closed folder lists (nest-tab-folders D10)
+  // MARK: What a closed folder lists
 
   /// A window shows `tab`: a closed folder lists its pin.
   func tabShown(_ tab: FakeTab) {
@@ -696,11 +691,11 @@ final class FakeHost: NSObject, ClairHost {
     pinsChanged(of: pinID)
   }
 
-  /// D5: the pin goes, and its tab, or a new one in `browser`, joins its
+  /// The pin goes, and its tab, or a new one in `browser`, joins its
   /// Space's Today tabs at `index`, with its name.
   func unpin(_ pinID: PinID, toIndex index: Int, in browser: FakeBrowser) {
     guard let record = records[pinID] else { return }
-    // D10: a pinned split becomes a Today split, its pages opening when they
+    // A pinned split becomes a Today split, its pages opening when they
     // aren't.
     if let splitID = record.splitID, let split = splitRecords.removeValue(forKey: splitID) {
       let spaceID = split.spaceID ?? browser.shownSpaceID
@@ -782,9 +777,9 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
-  /// D3: Restore Last Closed Tab puts the newest removed pin back in place,
+  /// Restore Last Closed Tab puts the newest removed pin back in place,
   /// in its folder while it exists, or else at the end of its Space's
-  /// section (add-tab-folders D7).
+  /// section.
   @discardableResult
   func restoreRemovedPin() -> PinID? {
     guard !removedPins.isEmpty else { return nil }
@@ -798,7 +793,7 @@ final class FakeHost: NSObject, ClairHost {
     return record.id
   }
 
-  /// D7: Restore Last Closed Tab puts the newest deleted folder back in
+  /// Restore Last Closed Tab puts the newest deleted folder back in
   /// place, with everything in it, open or closed as it was; at the end of
   /// its Space's section when its outer folder is gone or has no room.
   @discardableResult
@@ -848,7 +843,7 @@ final class FakeHost: NSObject, ClairHost {
     favoriteRecords(ofProfile: profileID).map(snapshot)
   }
 
-  // MARK: Pinned and favorited splits (add-split-view design D10)
+  // MARK: Pinned and favorited splits
 
   /// The order list holding a split's or pin's place.
   private func withOrder(
@@ -892,7 +887,7 @@ final class FakeHost: NSObject, ClairHost {
     return ids
   }
 
-  /// D10: Separate Tabs on a pinned or favorited split: its pins take its
+  /// Separate Tabs on a pinned or favorited split: its pins take its
   /// place, in pane order.
   func separatePinnedSplit(_ splitID: PinnedSplitID) {
     commands.append("separatePinnedSplit \(splitID)")
@@ -913,7 +908,7 @@ final class FakeHost: NSObject, ClairHost {
     containerChanged(spaceID: split.spaceID, profileID: split.profileID)
   }
 
-  /// D10, Arc: one pane of a pinned split closed: the other pin takes the
+  /// One pane of a pinned split closed, as in Arc: the other pin takes the
   /// split's place, and `pinID` goes.
   func takeOutOfSplit(_ pinID: PinID) {
     guard let splitID = records[pinID]?.splitID, let split = splitRecords.removeValue(forKey: splitID),
@@ -928,7 +923,7 @@ final class FakeHost: NSObject, ClairHost {
     containerChanged(spaceID: split.spaceID, profileID: split.profileID)
   }
 
-  /// D10: pins a split of two Today tabs as one item.
+  /// Pins a split of two Today tabs as one item.
   private func pinSplit(lead: FakeTab, trail: FakeTab, folder folderID: FolderID?, at index: Int, favorite: Bool) {
     guard let profileID = profile(ofSpace: lead.spaceID) else { return }
     let ids = addSplit(
@@ -942,7 +937,7 @@ final class FakeHost: NSObject, ClairHost {
     bind(ids[1], to: trail)
   }
 
-  // MARK: Open splits (add-split-view design D1, D2)
+  // MARK: Open splits
 
   /// Makes `lead` and `trail` a split with `ratio`: their snapshots name
   /// each other, and in a Today list the trailing pane and its Peek follow
@@ -971,7 +966,7 @@ final class FakeHost: NSObject, ClairHost {
     guard let tab = tab(tabID), let partner = self.tab(tab.splitPartnerID) else { return }
     replaceSilently(tab.with(splitRatio: ratio))
     replaceSilently(partner.with(splitRatio: ratio))
-    // D10: a pinned split keeps its ratio in its record.
+    // A pinned split keeps its ratio in its record.
     if let pinID = tab.pinID, let splitID = records[pinID]?.splitID {
       splitRecords[splitID]?.ratio = ratio
     }
@@ -1010,8 +1005,8 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
-  /// D7: a Today split is one row: the trailing pane's family right after
-  /// the leading pane's.
+  /// A Today split is one row: the trailing pane's family right after the
+  /// leading pane's.
   private func keepTogether(_ leadID: TabID, _ trailID: TabID) {
     guard let lead = tab(leadID), let trail = tab(trailID) else { return }
     let leadToday = list(lead.spaceID).contains { $0.tabID == leadID }
@@ -1031,7 +1026,7 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
-  /// D5: a Today tab becomes a pin of its Space, in `folderID`, or of its
+  /// A Today tab becomes a pin of its Space, in `folderID`, or of its
   /// profile's favorites, keeping its page and name.
   private func pin(tab tabID: TabID, inFolder folderID: FolderID?, at index: Int, favorite: Bool) {
     guard let tab = tab(tabID), tab.pinID == nil, isSpace(tab.spaceID), tab.peekParentID == ClairTabIDNone,
@@ -1039,8 +1034,8 @@ final class FakeHost: NSObject, ClairHost {
     else { return }
     // A folder of another Space is ignored.
     if let folderID, folderRecords[folderID]?.spaceID != tab.spaceID || favorite { return }
-    // add-split-view D10: a split of two Today tabs is pinned as one; a split
-    // with a pinned tab or favorite isn't.
+    // A split of two Today tabs is pinned as one; a split with a pinned tab
+    // or favorite isn't.
     if let partner = self.tab(tab.splitPartnerID) {
       guard partner.pinID == nil, partner.spaceID == tab.spaceID else { return }
       let lead = tab.isLeadingPane ? tab : partner
@@ -1087,7 +1082,7 @@ final class FakeHost: NSObject, ClairHost {
     insertRecord(record, at: index)
     if var tab = bound[pinID] {
       if changedProfile {
-        // add-profiles D9: reopened in the other profile, with a new ID.
+        // Reopened in the other profile, with a new ID.
         tab = FakeTab(
           id: newTabID(), title: tab.title, url: tab.url?.absoluteString, spaceID: spaceID, browserID: tab.browserID,
           pinID: pinID)
@@ -1101,7 +1096,7 @@ final class FakeHost: NSObject, ClairHost {
     pinsChanged(of: pinID)
   }
 
-  /// D10: a split moves whole, in the same profile.
+  /// A split moves whole, in the same profile.
   private func moveSplit(
     _ splitID: PinnedSplitID, toSpace spaceID: SpaceID?, folder folderID: FolderID?, profile profileID: ProfileID,
     at index: Int
@@ -1158,7 +1153,7 @@ final class FakeHost: NSObject, ClairHost {
 
   func removePin(_ pinID: PinID) {
     commands.append("removePin \(pinID)")
-    // D10: a split's pin goes with its split and the other pin.
+    // A split's pin goes with its split and the other pin.
     if let splitID = records[pinID]?.splitID, let split = splitRecords.removeValue(forKey: splitID) {
       let pins = pinRecords(ofSplit: splitID)
       withOrder(spaceID: split.spaceID, profileID: split.profileID, folderID: split.folderID) {
@@ -1187,7 +1182,7 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
-  // MARK: ClairHost: folders (add-tab-folders design D2)
+  // MARK: ClairHost: folders
 
   func createFolder(named name: String, inSpace spaceID: SpaceID, folder outerID: FolderID?, at index: Int) -> FolderID? {
     commands.append(
@@ -1203,8 +1198,8 @@ final class FakeHost: NSObject, ClairHost {
     return folderID
   }
 
-  /// nest-tab-folders D2: whether the folder `outerID` of the Space, or its
-  /// section, has room for one `height` folders deep.
+  /// Whether the folder `outerID` of the Space, or its section, has room for
+  /// one `height` folders deep.
   private func canHold(_ outerID: FolderID?, inSpace spaceID: SpaceID, height: Int) -> Bool {
     guard let outerID else { return height <= ClairMaxFolderDepth }
     return folderRecords[outerID]?.spaceID == spaceID
@@ -1226,7 +1221,7 @@ final class FakeHost: NSObject, ClairHost {
     if open {
       closedFolders.remove(folderID)
     } else if closedFolders.insert(folderID).inserted {
-      // nest-tab-folders D10: it lists those a window shows.
+      // It lists those a window shows.
       listingClock += 1
       closedAt[folderID] = listingClock
       for pin in pinRecords(inFolder: folderID) where isShown(pin.id) { setShown(pin.id) }
@@ -1249,8 +1244,8 @@ final class FakeHost: NSObject, ClairHost {
     folderRecords[folderID] = folder
     withOrder(spaceID: spaceID, profileID: "", folderID: outerID) { Self.insert(folderID, into: &$0, at: index) }
     keepShown(pinRecords(inFolder: folderID).map(\.id), cameFrom: oldClosed, to: outerID)
-    // D1, D11: everything in it follows it, a split's two with their split,
-    // and their tabs as Move to Space moves them.
+    // Everything in it follows it, a split's two with their split, and their
+    // tabs as Move to Space moves them.
     for inner in folderTree(folderID) {
       folderRecords[inner.id]?.spaceID = spaceID
       for id in folderOrder[inner.id] ?? [] {
@@ -1293,8 +1288,8 @@ final class FakeHost: NSObject, ClairHost {
     spaceChanged(folder.spaceID)
   }
 
-  /// nest-tab-folders D4: a closed copy of a folder and everything in it,
-  /// none open, in no order list yet.
+  /// A closed copy of a folder and everything in it, none open, in no order
+  /// list yet.
   private func copy(of folder: FolderRecord, in outerID: FolderID?) -> FolderID {
     let copyID = "folder-\(nextFolder)"
     nextFolder += 1
@@ -1353,7 +1348,7 @@ final class FakeHost: NSObject, ClairHost {
     }
     let tabs = pins.compactMap { bound.removeValue(forKey: $0.id) }
     spaceChanged(folder.spaceID)
-    // D7: then their pages close through the close flow, as Today tabs.
+    // Then their pages close through the close flow, as Today tabs.
     for tab in tabs {
       guard let browser = browser(tab.browserID) else { continue }
       let today = tab.with(spaceID: folder.spaceID, pinID: .some(nil))
@@ -1364,8 +1359,8 @@ final class FakeHost: NSObject, ClairHost {
 
   func closeTabs(inFolder folderID: FolderID) {
     commands.append("closeTabsInFolder \(folderID)")
-    // nest-tab-folders D10: those it lists, a pinned split's two as one, so
-    // neither leaves its split.
+    // Those it lists, a pinned split's two as one, so neither leaves its
+    // split.
     var closed = Set<TabID>()
     for record in pinRecords(inFolder: folderID).filter({ isListed($0.id) }) {
       guard let tab = bound[record.id], closed.insert(tab.tabID).inserted else { continue }
@@ -1383,7 +1378,7 @@ final class FakeHost: NSObject, ClairHost {
     guard let folder = folderRecords[folderID], let profileID = profile(ofSpace: folder.spaceID),
       let spaceID = createSpace(named: folder.name, icon: nil, profile: profileID)
     else { return nil }
-    // D8: its items become the new Space's, in order, with their tabs.
+    // Its items become the new Space's, in order, with their tabs.
     for id in folderOrder[folderID] ?? [] {
       if folderRecords[id] != nil {
         moveFolder(id, toSpace: spaceID, folder: nil, at: Int.max)
@@ -1489,7 +1484,7 @@ final class FakeHost: NSObject, ClairHost {
       for observer in allObservers {
         observer.tabDidChange(tab)
       }
-      // nest-tab-folders D10: a tab that starts or stops playing or recording.
+      // A tab that starts or stops playing or recording.
       if isListed(pinID) != wasListed { pinsChanged(of: pinID) }
       return
     }
@@ -1584,7 +1579,7 @@ final class FakeHost: NSObject, ClairHost {
   func deleteSpace(_ spaceID: SpaceID) {
     commands.append("delete \(spaceID)")
     guard spaces.count > 1, let index = spaces.firstIndex(where: { $0.spaceID == spaceID }) else { return }
-    // D7: each window showing it shows the Space before it, or after it.
+    // Each window showing it shows the Space before it, or after it.
     let neighbour = spaces[index > 0 ? index - 1 : 1].spaceID
     for browser in allBrowsers where browser.shownSpaceID == spaceID {
       browser.showSpace(neighbour)
@@ -1592,8 +1587,7 @@ final class FakeHost: NSObject, ClairHost {
     for tab in list(spaceID) {
       browser(tab.browserID)?.closeTabNow(tab.tabID)
     }
-    // add-pinned-tabs-and-favorites D9: its pinned tabs go, for good, and
-    // its folders with them (add-tab-folders).
+    // Its pinned tabs go, for good, and its folders with them.
     for record in pinRecords(inSpace: spaceID) {
       if let tab = bound[record.id] {
         browser(tab.browserID)?.closeTabNow(tab.tabID)
@@ -1608,7 +1602,7 @@ final class FakeHost: NSObject, ClairHost {
     }
     removedFolders.removeAll { $0.folder.spaceID == spaceID }
     pinOrder[spaceID] = nil
-    // add-link-rules D1: its link rules go with it.
+    // Its link rules go with it.
     rules.removeAll { $0.spaceID == spaceID }
     spaces.remove(at: index)
     lists[spaceID] = nil
@@ -1618,7 +1612,7 @@ final class FakeHost: NSObject, ClairHost {
     spacesChanged()
   }
 
-  // MARK: Media playback (add-sidebar-media-player design D1)
+  // MARK: Media playback
 
   /// Plays and pauses as the engine does: only a tab with controllable media
   /// changes, and its new state is posted.
@@ -1638,7 +1632,7 @@ final class FakeHost: NSObject, ClairHost {
   func move(tab tabID: TabID, toSpace spaceID: SpaceID) {
     commands.append("moveToSpace \(tabID) \(spaceID)")
     if let tab = tab(tabID), let pinID = tab.pinID, bound[pinID]?.tabID == tabID {
-      // add-pinned-tabs-and-favorites D5: at the end of its pinned tabs.
+      // At the end of its pinned tabs.
       movePin(pinID, toSpace: spaceID, folder: nil, at: Int.max)
       if let browser = browser(tab.browserID), browser.isActiveRow(tabID) {
         browser.followActiveTab()
@@ -1654,8 +1648,8 @@ final class FakeHost: NSObject, ClairHost {
     guard tab.spaceID != spaceID else { return }
     operation {
       let wasActive = browser.isActiveRow(tab.tabID)
-      // add-split-view D7: a Today split moves whole; a pinned tab's or
-      // favorite's pane stays with its pin, and the split ends.
+      // A Today split moves whole; a pinned tab's or favorite's pane stays
+      // with its pin, and the split ends.
       var partner = self.tab(tab.splitPartnerID)
       if let other = partner, other.pinID != nil || other.spaceID != tab.spaceID {
         clearSplit(tab.tabID)
@@ -1663,8 +1657,8 @@ final class FakeHost: NSObject, ClairHost {
         partner = nil
       }
       if profile(ofSpace: tab.spaceID) != profile(ofSpace: spaceID) {
-        // add-profiles D9: a page can't change profile; it reopens at its URL
-        // at the top of the other Space, without its Peek, a split as one.
+        // A page can't change profile; it reopens at its URL at the top of
+        // the other Space, without its Peek, a split as one.
         let panes = partner.map { tab.isLeadingPane ? [tab, $0] : [$0, tab] } ?? [tab]
         let reopened = panes.enumerated().map { index, pane in reopen(pane, inSpace: spaceID, at: index, by: browser) }
         if reopened.count == 2 {
@@ -1677,8 +1671,8 @@ final class FakeHost: NSObject, ClairHost {
           browser.closeReopened(pane.tabID)
         }
       } else {
-        // The tab and its Peek go to the top of the other list (add-spaces
-        // D7), with its split's other pane and that pane's Peek.
+        // The tab and its Peek go to the top of the other list, with its
+        // split's other pane and that pane's Peek.
         let source = tab.spaceID
         var members: Set<TabID> = [tab.tabID]
         for member in [tab] + (partner.map { [$0] } ?? []) {
@@ -1689,8 +1683,8 @@ final class FakeHost: NSObject, ClairHost {
         let moved = family.map { $0.with(spaceID: spaceID) }
         setList(list(source).filter { candidate in !family.contains { $0.tabID == candidate.tabID } }, inSpace: source)
         setList(moved + list(spaceID), inSpace: spaceID)
-        // add-profiles D9: the window follows its active tab; a window with a
-        // still of it picks its next tab, as if it had closed there.
+        // The window follows its active tab; a window with a still of it
+        // picks its next tab, as if it had closed there.
         if wasActive {
           browser.followActiveTab()
         }
@@ -1700,7 +1694,7 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
-  /// D9: opens `tab`'s URL as a new tab of `spaceID` at `index` in its list,
+  /// Opens `tab`'s URL as a new tab of `spaceID` at `index` in its list,
   /// in the window holding it, and returns it.
   private func reopen(_ tab: FakeTab, inSpace spaceID: SpaceID, at index: Int, by browser: FakeBrowser) -> FakeTab {
     let reopened = FakeTab(
@@ -1712,7 +1706,7 @@ final class FakeHost: NSObject, ClairHost {
     return reopened
   }
 
-  // MARK: ClairHost: Profiles (add-profiles design D1, D9, D11)
+  // MARK: ClairHost: Profiles
 
   func isProfile(_ profileID: ProfileID) -> Bool {
     profiles.contains { $0.profileID == profileID }
@@ -1750,7 +1744,7 @@ final class FakeHost: NSObject, ClairHost {
 
   func deleteProfile(_ profileID: ProfileID) {
     commands.append("deleteProfile \(profileID)")
-    // D7: only a profile no Space uses.
+    // Only a profile no Space uses.
     guard !spaces.contains(where: { $0.profileID == profileID }) else { return }
     profiles.removeAll { $0.profileID == profileID }
     downloadSettings[profileID] = nil
@@ -1767,7 +1761,7 @@ final class FakeHost: NSObject, ClairHost {
     guard isProfile(profileID), let current = profile(ofSpace: spaceID), current != profileID else { return }
     operation {
       update(spaceID) { $0.with(profile: profileID) }
-      // D9: each tab reopens at its URL, in order, without its Peek; the tab
+      // Each tab reopens at its URL, in order, without its Peek; the tab
       // reopened from a window's active row becomes its active tab.
       let rows = TabListLogic.rows(list(spaceID)).compactMap { tab($0.tabID) }
       for (index, row) in rows.enumerated() {
@@ -1810,7 +1804,7 @@ final class FakeHost: NSObject, ClairHost {
     openedURLsInProfiles.append((url, profileID))
   }
 
-  // MARK: ClairHost: Link rules (add-link-rules design D1, D3, D4; import-link-rules D5, D6)
+  // MARK: ClairHost: Link rules
 
   var linkRules: [any ClairLinkRule] { rules }
 
@@ -1834,7 +1828,7 @@ final class FakeHost: NSObject, ClairHost {
     Self.readLinkRuleText(text, for: match) != nil
   }
 
-  /// D6's rewriting, on `readLinkRuleText`: "URLs starting with" gains
+  /// The rewriting, on `readLinkRuleText`: "URLs starting with" gains
   /// `https://` and is canonicalised, "domains matching" turns a URL into its
   /// host, and anything else stays as typed, trimmed.
   func linkRuleText(_ text: String, for match: LinkRuleMatch) -> String {
@@ -1860,7 +1854,7 @@ final class FakeHost: NSObject, ClairHost {
     }
   }
 
-  /// D5's reading of a text, with `URLComponents` in place of `GURL`:
+  /// The reading of a text, with `URLComponents` in place of `GURL`:
   /// trimmed, not empty and without whitespace, then, for "domains matching",
   /// a host alone that isn't an IP address, and otherwise, with `https://` in
   /// front when it has no scheme, an http or https URL with a host.
@@ -1918,10 +1912,10 @@ final class FakeBookmarkFolder: NSObject, ClairBookmarkFolder {
   }
 }
 
-/// A stand-in for a profile's `BookmarkModel`, with the rules of
-/// add-bookmarks-menu design D3: Other Bookmarks and its folders are the
-/// folders a bookmark can be saved in, new folders go at the end of Other
-/// Bookmarks, and an unknown ID does nothing. Tests seed it with `add`.
+/// A stand-in for a profile's `BookmarkModel`, with the rules of Other
+/// Bookmarks and its folders are the folders a bookmark can be saved in, new
+/// folders go at the end of Other Bookmarks, and an unknown ID does nothing.
+/// Tests seed it with `add`.
 final class FakeBookmarkStore {
   /// Chromium's IDs for its permanent folders.
   static let barID: BookmarkFolderID = 1
@@ -1973,7 +1967,7 @@ final class FakeBookmarkStore {
     (children[folder] ?? []).compactMap { nodes[$0]?.title }
   }
 
-  /// D3's `bookmarkFolders`: Other Bookmarks, then its folders depth-first.
+  /// `bookmarkFolders`: Other Bookmarks, then its folders depth-first.
   var folders: [any ClairBookmarkFolder] {
     var result: [any ClairBookmarkFolder] = []
     func walk(_ id: Int64, depth: Int, title: String) {
@@ -1986,7 +1980,7 @@ final class FakeBookmarkStore {
     return result
   }
 
-  /// D3's -updateBookmark:title:folder:. `pageTitle` is what an empty title
+  /// -updateBookmark:title:folder:. `pageTitle` is what an empty title
   /// becomes.
   func update(_ id: BookmarkID, title: String, folder: BookmarkFolderID, pageTitle: String) {
     commands.append("update \(id) \(title) \(folder)")
@@ -2000,7 +1994,7 @@ final class FakeBookmarkStore {
     nodes[id] = node
   }
 
-  /// D3's -removeBookmark:.
+  /// -removeBookmark:.
   func remove(_ id: BookmarkID) {
     commands.append("remove \(id)")
     guard let node = nodes[id], node.url != nil else { return }
@@ -2008,7 +2002,7 @@ final class FakeBookmarkStore {
     nodes[id] = nil
   }
 
-  /// D3's -addBookmarkFolder:.
+  /// -addBookmarkFolder:.
   func addFolderAsClair(_ title: String) -> BookmarkFolderID {
     commands.append("addFolder \(title)")
     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -6,10 +6,10 @@ import AppKit
 import ClairHost
 import SwiftUI
 
-/// The text of the About window (design D13), from the app's Info.plist and the
-/// engine versions Chromium reports. GPLv3 asks each interactive interface to
-/// show a copyright notice, that there is no warranty, and how to view the
-/// license: this window is where Clair shows them.
+/// The text of the About window, from the app's Info.plist and the engine
+/// versions Chromium reports. GPLv3 asks each interactive interface to show a
+/// copyright notice, that there is no warranty, and how to view the license:
+/// this window is where Clair shows them.
 struct AboutInfo: Equatable {
   static let name = "Clair"
 
@@ -109,7 +109,7 @@ struct AboutView: View {
 }
 
 /// The About window, which "About Clair" in the application menu opens instead
-/// of Chromium's chrome://settings/help tab (design D13).
+/// of Chromium's chrome://settings/help tab.
 final class AboutWindowController: NSObject {
   /// Chromium's IDC_ABOUT, the application menu's About Clair item, found by
   /// its tag, since its title is in Chromium's language.

@@ -7,7 +7,7 @@ import ClairHost
 import UniformTypeIdentifiers
 
 /// What the pinned rows, the favorites and the rename field ask the window
-/// to do (add-pinned-tabs-and-favorites design D11).
+/// to do.
 @MainActor
 protocol PinActions: AnyObject {
   /// Selects a pinned tab or favorite, opening its pinned URL if it isn't.
@@ -40,14 +40,12 @@ protocol PinActions: AnyObject {
   func togglePinnedSection()
   func dismissFavoritesHint()
   /// A row or tile dropped somewhere it moves to, or several rows selected
-  /// together, which land there in the list's order
-  /// (add-sidebar-multi-select D5).
+  /// together, which land there in the list's order.
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget)
   /// A command of the menu of the rows selected together, on each of them.
   func performOnSelection(_ command: SelectionCommand)
 
-  // Folders (add-tab-folders design D4, D6 to D8, D11); New Folder is a
-  // SpaceActions call.
+  // Folders; New Folder is a SpaceActions call.
   /// Tabs › New Folder…: asks for the name first.
   func newFolderWithDialog()
   /// A click on the folder's row.
@@ -62,23 +60,23 @@ protocol PinActions: AnyObject {
   /// Asks first when it has tabs.
   func deleteFolder(_ folderID: FolderID)
   /// The pointer came over a folder's row `row`, or left it; a row that's
-  /// renamed isn't hovered (add-folder-hover-list D2).
+  /// renamed isn't hovered.
   func folderRowHoverChanged(_ folderID: FolderID, isHovered: Bool, row: NSView)
   /// A click on a folder's row, after it opened or closed the folder.
   func folderRowClicked(_ folderID: FolderID)
 }
 
-// MARK: Dragging between sections (design D5, D11)
+// MARK: Dragging between sections
 
 /// What a row or tile carries while dragged.
 indirect enum SidebarDragItem: Equatable {
   case tab(TabID)
   case pin(PinID)
   /// A folder, with everything in it, which moves only within its Space's
-  /// pinned section (add-tab-folders D4).
+  /// pinned section.
   case folder(FolderID)
-  /// Several rows of the tab list, selected together, in the list's order
-  /// (add-sidebar-multi-select D4): each a tab, a pin or a folder.
+  /// Several rows of the tab list, selected together, in the list's order:
+  /// each a tab, a pin or a folder.
   case rows([SidebarDragItem])
 
   var isFolder: Bool {
@@ -140,13 +138,12 @@ indirect enum SidebarDragItem: Equatable {
 enum SidebarDropTarget: Equatable {
   /// At this index among the Space's pinned items, pinned tabs and folders.
   case pinned(Int)
-  /// At this index among a folder's items (add-tab-folders D4, D5).
+  /// At this index among a folder's items.
   case folder(FolderID, Int)
   case today(Int)
   case favorites(Int)
   /// On the middle of a tab's row, the Today tab's (`.tab`) or the pinned
-  /// tab's (`.pin`): a split of the two, the dropped tab on `side`
-  /// (migrate-sidebar-to-appkit D9).
+  /// tab's (`.pin`): a split of the two, the dropped tab on `side`.
   case split(onto: SidebarDragItem, side: SplitSide)
 }
 
@@ -178,8 +175,7 @@ extension PinMenus {
 @MainActor
 enum PinMenus {
   /// A pinned tab's or favorite's menu. Its Split with Tab › splits a copy
-  /// of its page, whatever splits hold copies already (split-pins-by-copy
-  /// D4).
+  /// of its page, whatever splits hold copies already.
   static func items(
     _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
@@ -234,7 +230,7 @@ enum PinMenus {
   }
 }
 
-// MARK: The selected favorite's ring (design D11)
+// MARK: The selected favorite's ring
 
 /// The main colour of an icon: its most saturated common colour, worked out
 /// once per image.

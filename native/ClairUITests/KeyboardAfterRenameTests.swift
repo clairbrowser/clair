@@ -9,8 +9,8 @@ import Testing
 @testable import ClairUI
 
 /// Where the keyboard goes when a name field in the sidebar ends its edit
-/// (migrate-window-to-appkit D19, sidebar spec, "The keyboard after a
-/// rename"): to the page, unless something else has taken it.
+/// (sidebar spec, "The keyboard after a rename"): to the page, unless
+/// something else has taken it.
 @MainActor
 @Suite(.serialized)
 struct KeyboardAfterRenameTests {

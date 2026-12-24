@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the DMG window's background, background.svg (style-release-dmg design D3).
+"""Write the DMG window's background, background.svg.
 
 A plain light field. "To install, drag Clair to Applications" runs along the
 top, and three chevrons, light to dark, point from Clair to Applications.

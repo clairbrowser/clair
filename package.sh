@@ -1,9 +1,9 @@
 #!/bin/bash
-# Turns an engine into Clair.app (change 1 design D3, D4, D5): embeds
-# ClairUI.framework and Sparkle.framework, writes the Clair version, the build
-# number and Sparkle's keys into Info.plist, signs every nested bundle inside
-# out without --deep, builds the DMG with its window layout (resources/dmg/), and
-# notarizes and staples both when it's given an App Store Connect API key.
+# Turns an engine into Clair.app: embeds ClairUI.framework and
+# Sparkle.framework, writes the Clair version, the build number and Sparkle's
+# keys into Info.plist, signs every nested bundle inside out without --deep,
+# builds the DMG with its window layout (resources/dmg/), and notarizes and
+# staples both when it's given an App Store Connect API key.
 #
 #   package.sh [options] <engine> <out-dir>
 #
@@ -221,15 +221,14 @@ fi
 if [[ -z "$identity" ]]; then
   plist_set ClairNonOfficialPackage bool true
 fi
-# add-browser-import: what macOS's "would like to access data from other
-# apps" prompt says when it asks. It doesn't make macOS ask: a plain read of
-# Chrome's folder is still refused, and only the import's open panel counts
-# as consent ("Importing from another browser" in docs/native-window.md).
+# What macOS's "would like to access data from other apps" prompt says when it
+# asks. It doesn't make macOS ask: a plain read of Chrome's folder is still
+# refused, and only the import's open panel counts as consent ("Importing from
+# another browser" in docs/native-window.md).
 plist_set NSAppDataUsageDescription string "Clair reads data from your other browsers on this Mac only to import it."
-# migrate-window-to-appkit D4: AppKit follows the observable values a view
-# reads while it lays out or draws. macOS 26 and later do that by default; on
-# macOS 15 the key turns it on, so the window behaves there as on the systems
-# Clair is tested on.
+# AppKit follows the observable values a view reads while it lays out or draws.
+# macOS 26 and later do that by default; on macOS 15 the key turns it on, so the
+# window behaves there as on the systems Clair is tested on.
 plist_set NSObservationTrackingEnabled bool true
 # The type ClairUI's sidebar rows and tiles carry while dragged
 # (SidebarDragItem.type), declared as an exported type must be, as text: a
@@ -341,7 +340,7 @@ echo "package: $out/$product.app ($version, build $build, $([[ -n "$identity" ]]
 
 # --- notarization -----------------------------------------------------------------
 # The key goes to notarytool as a file and IDs, never as a keychain profile, so
-# nothing stays on the Mac (design D11).
+# nothing stays on the Mac.
 notary_auth=(--key "$notary_key" --key-id "$notary_key_id" --issuer "$notary_issuer")
 
 # Waits for Apple's verdict on SUBMISSION, and shows Apple's log if it refuses.
@@ -381,12 +380,12 @@ if $dmg; then
   dmg_path="$out/$product-$version-arm64.dmg"
   rm -f "$dmg_path"
   # dmgbuild copies the app, makes the Applications link and writes the window
-  # layout (style-release-dmg design D4). On a hosted runner, for about a
-  # minute after the job's first xcodebuild, simdiskimaged keeps retrying an
-  # unmount of a simulator runtime by its disk number. A DMG attached then can
-  # reuse that number and be unmounted under dmgbuild ("No such file or
-  # directory: '/Volumes/Clair/...'"). Waiting 30 seconds between attempts
-  # gets past that window.
+  # layout. On a hosted runner, for about a minute after the job's first
+  # xcodebuild, simdiskimaged keeps retrying an unmount of a simulator runtime
+  # by its disk number. A DMG attached then can reuse that number and be
+  # unmounted under dmgbuild ("No such file or directory:
+  # '/Volumes/Clair/...'"). Waiting 30 seconds between attempts gets past that
+  # window.
   layout="$root/resources/dmg"
   created=false
   for attempt in 1 2 3; do

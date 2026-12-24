@@ -4,11 +4,10 @@
 
 import SwiftUI
 
-/// The welcome word (add-onboarding design D9): each word of the round for 2
-/// seconds, crossfading over 0.4 seconds into the next, each drawn in its
-/// own language's letterforms. With Reduce Motion, the first word stays.
-/// VoiceOver reads the first word, once: the view is one static text whose
-/// label never changes.
+/// The welcome word: each word of the round for 2 seconds, crossfading over
+/// 0.4 seconds into the next, each drawn in its own language's letterforms.
+/// With Reduce Motion, the first word stays. VoiceOver reads the first word,
+/// once: the view is one static text whose label never changes.
 struct WelcomeWordView: View {
   let words: [WelcomeWords.Word]
   @Environment(\.accessibilityReduceMotion) private var reduceMotion

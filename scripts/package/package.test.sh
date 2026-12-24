@@ -314,9 +314,9 @@ else
   check "without a public key, warns and writes no SUPublicEDKey" fail
 fi
 
-# --- the DMG window (style-release-dmg design D5) -----------------------------------
-# What the layout should be, from layout.json, and what a mounted DMG's .DS_Store
-# says it is, one fact a line: "<fact> <value>".
+# --- the DMG window ----------------------------------- What the layout should
+# be, from layout.json, and what a mounted DMG's .DS_Store says it is, one fact
+# a line: "<fact> <value>".
 layout_facts() {
   "$dmg_python" -I -c '
 import json, sys

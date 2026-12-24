@@ -5,8 +5,8 @@
 import AppKit
 import ClairHost
 
-/// One row of a closed folder's popover (add-folder-hover-list D3): a pinned
-/// tab, or one page of a pinned split.
+/// One row of a closed folder's popover: a pinned tab, or one page of a
+/// pinned split.
 struct FolderPopoverRow {
   let pin: any ClairPin
   /// Its name, or else its title, as its row in the sidebar reads.
@@ -16,7 +16,7 @@ struct FolderPopoverRow {
   /// What the search looks in: the name, the titles, the pinned URL and the
   /// open page's URL.
   let searchTexts: [String]
-  /// The button under the pointer, as its row in the sidebar shows it (D4).
+  /// The button under the pointer, as its row in the sidebar shows it.
   let button: PinsLogic.RowButton
   let buttonAction: FolderPopoverList.ButtonAction
   /// What a click or Return does.
@@ -38,8 +38,7 @@ struct FolderPopoverRow {
   }
 }
 
-/// The rules of a closed folder's popover, kept apart from its views
-/// (add-folder-hover-list D3, D4).
+/// The rules of a closed folder's popover, kept apart from its views.
 enum FolderPopoverList {
   /// What a row's button does: what it does on the tab's row in the sidebar.
   enum ButtonAction: Equatable {

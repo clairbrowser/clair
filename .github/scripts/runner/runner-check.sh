@@ -1,8 +1,8 @@
 #!/bin/bash
-# Checks the author's self-hosted Mac (task 7.0): its account, toolchain
-# versions, the engine workspace, free disk space, and that the runner's folder
-# is kept out of Time Machine and Spotlight. runner-check.yml runs it there:
-# start it by hand with `gh workflow run runner-check.yml`.
+# Checks the author's self-hosted Mac: its account, toolchain versions, the
+# engine workspace, free disk space, and that the runner's folder is kept out of
+# Time Machine and Spotlight. runner-check.yml runs it there: start it by hand
+# with `gh workflow run runner-check.yml`.
 #
 #   runner-check.sh
 #
@@ -96,8 +96,8 @@ fi
 echo "::endgroup::"
 
 echo "::group::Python and Homebrew"
-# engine.yml builds with Homebrew's Python 3.13: gsutil, which gclient
-# runs, supports only Python 3.9 to 3.14 (design Risks).
+# engine.yml builds with Homebrew's Python 3.13: gsutil, which gclient runs,
+# supports only Python 3.9 to 3.14.
 python="${RUNNER_CHECK_PYTHON:-/opt/homebrew/opt/python@3.13/libexec/bin/python3}"
 if [[ -x "$python" ]]; then
   echo "Python $("$python" -c 'import platform; print(platform.python_version())'): $python"
@@ -188,7 +188,7 @@ free_gb="$(df -g "$work_folder" | awk 'NR == 2 { print $4 }')"
 # Warns when engine.yml's free-space check would warn for the next build, with
 # the same calculation and values: keep these two in step with its
 # FRESH_TREE_GB and RESERVE_GB. A fresh tree grows the workspace to about
-# fresh_tree_gb, and reserve_gb should stay free (D11). build/base is an APFS
+# fresh_tree_gb, and reserve_gb should stay free. build/base is an APFS
 # clone of build/src and shares its disk space, so it isn't counted.
 fresh_tree_gb=50
 reserve_gb=30

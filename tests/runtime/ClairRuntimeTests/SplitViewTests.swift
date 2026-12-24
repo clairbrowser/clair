@@ -128,9 +128,8 @@ extension DevToolsSession {
   }
 }
 
-/// Split view (add-split-view task 3.12): two tabs side by side as one row,
-/// made from the menus and Option+click, focused, rearranged, closed,
-/// pinned and restored.
+/// Split view: two tabs side by side as one row, made from the menus and
+/// Option+click, focused, rearranged, closed, pinned and restored.
 @MainActor
 final class SplitViewTests: NativeWindowTestCase {
   static let links = "Clair split links"
@@ -149,8 +148,8 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// A Today tab dropped on the middle of another's row, in the sidebar's
   /// trailing half, makes a split of the two, the dropped tab trailing; on
-  /// the row's top edge, it reorders (migrate-sidebar-to-appkit D9). With
-  /// XCUITest's own drag, so it runs where the runner may not post events.
+  /// the row's top edge, it reorders. With XCUITest's own drag, so it runs
+  /// where the runner may not post events.
   func testDroppingATabOnATabsRow() async throws {
     executionTimeAllowance = 240
     let browser = try await startBrowser()
@@ -553,7 +552,7 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// A chip's × closes its page only; a split survives a relaunch with its
   /// ratio, and the last window's close, reopened with Cmd+Shift+T or from
-  /// the Dock, as one row (keep-today-tabs-on-last-window-close).
+  /// the Dock, as one row.
   func testASplitComesBack() async throws {
     try Harness.setRestoreWindows(true)
     let (browser, links, counter) = try await startWithLinks()
@@ -612,7 +611,7 @@ final class SplitViewTests: NativeWindowTestCase {
 
     // The last window's close keeps the Today split, which comes back with
     // the window, by Cmd+Shift+T or from the Dock. With another window open,
-    // its tabs would move there (share-tabs-across-windows D4).
+    // its tabs would move there.
     for (way, reopen) in [
       ("with Cmd+Shift+T", { browser.ui.typeKey("t", modifierFlags: [.command, .shift]) }),
       ("from the Dock", { try browser.clickDockIcon() }),
@@ -643,8 +642,7 @@ final class SplitViewTests: NativeWindowTestCase {
   /// out and Restore brings it back, the last window's close leaves it
   /// listed and not open, favoriting and a relaunch keep it, and Separate
   /// Tabs leaves two pins in its place; a Today split with a favorite's page
-  /// comes back from the last window's close as its Today tab alone
-  /// (keep-today-tabs-on-last-window-close).
+  /// comes back from the last window's close as its Today tab alone.
   func testPinnedSplits() async throws {
     executionTimeAllowance = 420
     let (browser, links, counter) = try await startWithLinks()
@@ -676,7 +674,7 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(both, "Selecting the pinned split didn't open both pages")
 
     // Cmd+W closes both pages and keeps the pinned split, as its − does, as
-    // in Arc (split-pins-by-copy).
+    // in Arc.
     browser.element("clair.pane.1").click()
     try await Task.sleep(for: .seconds(1))
     browser.ui.typeKey("w", modifierFlags: .command)
@@ -738,7 +736,7 @@ final class SplitViewTests: NativeWindowTestCase {
 
     // Option+click in the links favorite's page makes a Today split of a
     // copy of it, which comes back from the last window's close as a split,
-    // the favorite not open (split-pins-by-copy).
+    // the favorite not open.
     browser.favoriteTile(Self.links).click()
     let favoriteOpen = await browser.waitForTarget("split.html")
     try require(favoriteOpen, "The links favorite didn't open")
@@ -757,12 +755,12 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertEqual(copies, 1, "The favorite's page came back open beside its copy")
   }
 
-  // MARK: split-pins-by-copy
+  // MARK: Splits hold a copy of a pinned page
 
   /// A pinned tab's page is never a Today split's pane: Option+click in it
   /// splits a copy, the pinned row isn't selected, and selecting it shows its
   /// page alone; its Split with Tab › splits another copy, in the Today
-  /// tab's place (tasks 4.2).
+  /// tab's place.
   func testSplittingAPinnedTabSplitsACopy() async throws {
     executionTimeAllowance = 300
     let (browser, links, counter) = try await startWithLinks()
@@ -807,7 +805,7 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// A favorite dragged onto the page, open and closed, its Peek's Open in
   /// Split View, and Open Link in Split View in its page each split a copy
-  /// of its page, which stays with its tile, closed if it was (tasks 4.2).
+  /// of its page, which stays with its tile, closed if it was.
   func testSplittingAFavoriteSplitsACopy() async throws {
     executionTimeAllowance = 420
     let (browser, links, counter) = try await startWithLinks()
@@ -883,11 +881,11 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertEqual(copies, 4, "Dropping the closed favorite opened its page")
   }
 
-  /// The split row's buttons and its one menu (tasks 5.6): one × on a
-  /// Today split that isn't selected, Duplicate, a page's Copy Link and
-  /// Mute, Rename… from either chip and Close Split View; and a pinned
-  /// split's and a favorited split's menus. `TabListCellTests` covers the
-  /// row's middle-click, which a hosted runner can't post.
+  /// The split row's buttons and its one menu: one × on a Today split that
+  /// isn't selected, Duplicate, a page's Copy Link and Mute, Rename… from
+  /// either chip and Close Split View; and a pinned split's and a favorited
+  /// split's menus. `TabListCellTests` covers the row's middle-click, which a
+  /// hosted runner can't post.
   func testTheSplitRowsButtonsAndMenu() async throws {
     executionTimeAllowance = 420
     let (browser, links, counter) = try await startWithLinks()
@@ -954,7 +952,7 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// A pinned split's menu: Duplicate opens a Today split of copies first,
   /// Close Split View closes its pages and keeps its row; Pin to Favorites
-  /// makes a tile whose menu is the split's (tasks 5.6).
+  /// makes a tile whose menu is the split's.
   func testAPinnedSplitsMenu() async throws {
     executionTimeAllowance = 300
     let (browser, links, counter) = try await startWithLinks()

@@ -5,8 +5,8 @@
 import AppKit
 import ClairHost
 
-/// The media player's wording (add-sidebar-media-player D8). The mute
-/// tooltips are the row's speaker's (`SpeakerButtonView.help(muted:)`).
+/// The media player's wording. The mute tooltips are the row's speaker's
+/// (`SpeakerButtonView.help(muted:)`).
 @MainActor
 enum MediaPlayerText {
   static var backToTab: String {
@@ -53,16 +53,15 @@ enum MediaPlayerText {
   }
 }
 
-/// One tab's player card (add-sidebar-media-player D5): a row of five
-/// controls spread evenly, the tab's favicon, previous track, play or pause,
-/// next track and mute, and above it, while the card is expanded, the tab's
-/// title and a close button.
+/// One tab's player card: a row of five controls spread evenly, the tab's
+/// favicon, previous track, play or pause, next track and mute, and above it,
+/// while the card is expanded, the tab's title and a close button.
 ///
 /// It reads its tab in `layout()`, which AppKit runs again when the tab
-/// changes (adopt-idiomatic-appkit-window D9). Its height is its
-/// `intrinsicContentSize`: the controls' row, with the title row while
-/// expanded; the stack gives it its width and its place. The title row is
-/// always there for VoiceOver, clear while the card isn't expanded.
+/// changes. Its height is its `intrinsicContentSize`: the controls' row, with
+/// the title row while expanded; the stack gives it its width and its place.
+/// The title row is always there for VoiceOver, clear while the card isn't
+/// expanded.
 ///
 /// The controls' centres are a ratio of the card's width, which a stack view
 /// can't say: one that spreads its views evenly refuses a width less than
@@ -364,7 +363,7 @@ final class MediaPlayerCardView: ElementView {
 }
 
 /// The player cards at the bottom of the sidebar, in their own slot between
-/// the tab list and the update banner's (add-sidebar-media-player D5).
+/// the tab list and the update banner's.
 ///
 /// At rest it shows the card of the tab that started playing last, with the
 /// edge of the next one behind its top. Under the pointer it fans out
@@ -377,7 +376,7 @@ final class MediaPlayerCardView: ElementView {
 /// It reads the window's cards in `updateConstraints()`, and its cards'
 /// tabs, for the notes, in `layout()`. A card comes and goes at once, as in
 /// Arc; the fan's opening is an animation, which starts from the pointer's
-/// events, never in a layout pass (D9).
+/// events, never in a layout pass.
 final class MediaPlayerStackView: NSView {
   /// How hard it holds its height: below the window's own size, which AppKit
   /// holds at 500, the list's least height (998) and the favorites' (900), so
@@ -713,11 +712,10 @@ final class MediaPlayerStackView: NSView {
 }
 
 /// The notes that rise from a music site's card and from its favorite's tile
-/// while it plays (add-sidebar-media-player D7), as in Arc: a single note and
-/// a beamed pair in turn, each rising about 10 pt, drifting and fading, one a
-/// second. Its two glyphs are layers with one repeating animation each, in
-/// phase with every other notes view; nothing shows while it doesn't play,
-/// or with Reduce Motion on.
+/// while it plays, as in Arc: a single note and a beamed pair in turn, each
+/// rising about 10 pt, drifting and fading, one a second. Its two glyphs are
+/// layers with one repeating animation each, in phase with every other notes
+/// view; nothing shows while it doesn't play, or with Reduce Motion on.
 ///
 /// VoiceOver doesn't read it and it takes no clicks. Its bottom
 /// `hiddenBelow` points are where the notes start, behind what it rises
@@ -816,7 +814,7 @@ final class MusicNotesView: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   /// The glyphs start at the view's bottom, in its middle: layers in the
-  /// view's own bounds (adopt-idiomatic-appkit-window D6, rule 7).
+  /// view's own bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()

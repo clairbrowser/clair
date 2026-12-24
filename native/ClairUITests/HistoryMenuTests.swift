@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The back and forward history menu against `FakeBrowser`
-/// (arc-navigation-feedback design D3).
+/// The back and forward history menu against `FakeBrowser`.
 @MainActor
 struct HistoryMenuTests {
   private static func favicon(_ color: NSColor) -> NSImage {

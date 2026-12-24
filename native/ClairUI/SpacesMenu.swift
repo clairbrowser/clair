@@ -5,9 +5,8 @@
 import AppKit
 import ClairHost
 
-/// The menu bar's Spaces menu, after View (add-spaces design D8): New Space…,
-/// Rename Space, Change Profile › (add-profiles D10), Manage Spaces…, Next
-/// Space (Opt+Cmd+Right), Previous Space
+/// The menu bar's Spaces menu, after View: New Space…, Rename Space, Change
+/// Profile ›, Manage Spaces…, Next Space (Opt+Cmd+Right), Previous Space
 /// (Opt+Cmd+Left), then one item per Space, Ctrl+1 to Ctrl+9 for the first
 /// nine, with a checkmark on the main window's. It's rebuilt whenever the
 /// Spaces change, so the shortcuts follow their order. Its items act on the
@@ -21,7 +20,7 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation, SpacesMo
   /// The window the items act on.
   var currentController: () -> BrowserWindowController? = { BrowserWindowController.main }
   /// The modifier of the Spaces' number shortcut, as the items last showed
-  /// it (add-space-shortcut-setting D4).
+  /// it.
   private let shortcutPreference: SpaceShortcutPreference
   private var shortcutModifier: SpaceShortcutModifier
 
@@ -35,7 +34,7 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation, SpacesMo
     case profile
     case newProfile
     /// A Space's item. The engine finds these by the tag to fire a Space's
-    /// number before the page can take it (add-space-shortcut-setting D7).
+    /// number before the page can take it.
     case space = 0x436C_7370
   }
 
@@ -68,7 +67,7 @@ final class SpacesMenu: NSObject, NSMenuDelegate, NSMenuItemValidation, SpacesMo
   }
 
   /// Adds the menu after View, once. View is found by Chromium's command tag,
-  /// since its title is in Chromium's language (add-localization-support D9).
+  /// since its title is in Chromium's language.
   @discardableResult
   func install(in mainMenu: NSMenu?) -> Bool {
     guard let mainMenu, !mainMenu.items.contains(where: { $0.submenu === menu }) else { return false }

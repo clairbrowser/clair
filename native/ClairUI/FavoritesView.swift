@@ -6,24 +6,22 @@ import AppKit
 import ClairHost
 
 /// The profile's favorites between the URL field and the Space header
-/// (favorites spec, add-pinned-tabs-and-favorites D11, migrate-sidebar-to-appkit
-/// D19): the grid of tiles, the "Drag to add Favorites" box while it has none,
-/// or the drop zone a drag opens once the box is gone (show-favorites-drop-zone).
+/// (favorites spec): the grid of tiles, the "Drag to add Favorites" box while
+/// it has none, or the drop zone a drag opens once the box is gone.
 ///
 /// It takes the drags of rows and tiles: over it a drag turns into the tile
 /// it would become, the size of the slot it would take, as in Arc, and the
 /// tiles make room for it. Its tiles' drags start here too.
 ///
-/// The tiles are a grid view (adopt-idiomatic-appkit-window D6, rule 1),
-/// whose columns follow the width and how many tiles there are
-/// (wrap-favorites-to-sidebar-width D2): `layout()` takes the column count
-/// from `FavoritesLayout` for its width, before its views are laid out, and
-/// builds the rows again only when the count, the tiles or the slot a drag
-/// makes room for change, which settles in one more pass. The view is as
-/// tall as what it shows, which the sidebar's column lets it give up,
-/// clipped, in a window too short for it. It reads the model in
-/// `updateConstraints()` (D9); the room's opening, an animation, and what it
-/// writes back to the model are effects of the model.
+/// The tiles are a grid view, whose columns follow the width and how many
+/// tiles there are: `layout()` takes the column count from `FavoritesLayout`
+/// for its width, before its views are laid out, and builds the rows again
+/// only when the count, the tiles or the slot a drag makes room for change,
+/// which settles in one more pass. The view is as tall as what it shows,
+/// which the sidebar's column lets it give up, clipped, in a window too short
+/// for it. It reads the model in `updateConstraints()`; the room's opening,
+/// an animation, and what it writes back to the model are effects of the
+/// model.
 final class FavoritesView: NSView, NSDraggingSource {
   /// What the favorites show.
   enum Section: Equatable {
@@ -40,7 +38,7 @@ final class FavoritesView: NSView, NSDraggingSource {
     @MainActor
     static func of(_ model: BrowserWindowModel) -> Section {
       guard model.showsPins && model.newSpaceForm == nil else { return .none }
-      // A favorited split is one tile (add-split-view D10).
+      // A favorited split is one tile.
       if !model.favoriteItems.isEmpty { return .grid(count: model.favoriteItems.count, slot: model.favoritesDropSlot) }
       if model.showsFavoritesHint { return .hint }
       return .dropZone(isOpen: model.favoritesDropZoneOpen)
@@ -248,10 +246,10 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   /// The tiles make room for `slot`, or close it, sliding to their places
-  /// in a window that shows them, unless Reduce Motion is on (D10). The
-  /// views' frames are their new ones at once, so nothing waits for the
-  /// slide to end: a change during it, or the view leaving its window, lays
-  /// them out where the model says.
+  /// in a window that shows them, unless Reduce Motion is on. The views'
+  /// frames are their new ones at once, so nothing waits for the slide to
+  /// end: a change during it, or the view leaving its window, lays them out
+  /// where the model says.
   private func moveRoom(to slot: Int?, animated: Bool) {
     roomSlot = slot
     needsUpdateConstraints = true
@@ -338,7 +336,7 @@ final class FavoritesView: NSView, NSDraggingSource {
         SplitChipPage(
           title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab), tab: tab, pin: pin)
       }
-      // The split's one menu, on either segment (split-pins-by-copy D8).
+      // The split's one menu, on either segment.
       let menu = { [weak actions] in
         SplitMenus.items(
           kind: .favorite, pages: chipPages, pinnedSplitID: splitID, canPin: true, moveTargets: [], actions: actions,
@@ -374,7 +372,7 @@ final class FavoritesView: NSView, NSDraggingSource {
       open: { [weak actions] in actions?.openPin(pinID) },
       goBack: { [weak model, weak actions] in
         // The pin as it is now: the first click may have opened it, and the
-        // host reloads a page already at its pinned URL (D2).
+        // host reloads a page already at its pinned URL.
         guard let pin = model?.spaces.pin(pinID), PinsLogic.isNavigatedAway(pin) else { return }
         actions?.returnToPinnedURL(pinID)
       })
@@ -560,8 +558,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   /// A sidebar drag ended, in any window, dropped or not: the drop zone
-  /// closes (show-favorites-drop-zone D2), unless a favorite dropped on it
-  /// is on its way.
+  /// closes, unless a favorite dropped on it is on its way.
   @objc private func sidebarDragEnded() {
     dragItem = nil
     originals = [:]
@@ -617,10 +614,9 @@ final class FavoritesView: NSView, NSDraggingSource {
 }
 
 /// Where a drag above the Space header opens the favorites' drop zone, as in
-/// Arc (show-favorites-drop-zone D1): over the sidebar's top, down to the
-/// favorites' bottom, and past the closed zone's room to the Space header.
-/// It takes only drags, which the favorites handle as their own, and lets
-/// every click through.
+/// Arc: over the sidebar's top, down to the favorites' bottom, and past the
+/// closed zone's room to the Space header. It takes only drags, which the
+/// favorites handle as their own, and lets every click through.
 final class FavoritesOpenerView: NSView {
   private weak var favorites: FavoritesView?
 

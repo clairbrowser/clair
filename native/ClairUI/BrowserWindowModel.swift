@@ -9,40 +9,37 @@ import Observation
 /// What one native window shows, as Chromium last reported it through
 /// `ClairWindow`, plus the window's own state (sidebar, overlays). The
 /// window's views read it where AppKit tracks what they read, and its
-/// effects through `ModelEffect` (adopt-idiomatic-appkit-window D9); only
-/// `BrowserWindowController` changes what came from Chromium.
+/// effects through `ModelEffect`; only `BrowserWindowController` changes what
+/// came from Chromium.
 @Observable
 final class BrowserWindowModel {
   let profileKind: ProfileKind
   /// The window's ID, which its tabs carry.
   let browserID: BrowserID
-  /// Every Space and its tabs, app-wide (add-spaces design D10).
+  /// Every Space and its tabs, app-wide.
   let spaces: SpacesModel
-  /// The sidebar's update banner, app-wide (add-update-banners D1).
+  /// The sidebar's update banner, app-wide.
   let updateBanner: UpdateBannerState
   /// The sidebar's player cards, for tabs that play while the window doesn't
-  /// show them (add-sidebar-media-player D3,
-  /// show-media-player-in-every-window D1).
+  /// show them.
   let mediaPlayers: MediaPlayerState
 
-  /// The Space the window shows (add-spaces design D3).
+  /// The Space the window shows.
   private(set) var shownSpaceID: SpaceID
 
   /// The tabs of the Space the window shows, in the Space's order, which is
-  /// the sidebar's, Peeks included: every window's in a regular window
-  /// (share-tabs-across-windows D1), its own in an incognito or guest one.
+  /// the sidebar's, Peeks included: every window's in a regular window,
+  /// its own in an incognito or guest one.
   private(set) var tabs: [any ClairTab] = [] { didSet { refreshShownTabs() } }
   private(set) var activeTabID: TabID = ClairTabIDNone { didSet { refreshShownTabs() } }
 
   /// The pinned items of the Space the window shows, pinned tabs and
-  /// folders, and the favorites of its profile, in their order
-  /// (add-pinned-tabs-and-favorites D11, add-tab-folders D2); none in an
+  /// folders, and the favorites of its profile, in their order; none in an
   /// incognito or guest window.
   private(set) var pinnedItems: [any ClairPinnedItem] = []
   /// Every pinned tab of the shown Space, its folders' included, in order.
   private(set) var pins: [any ClairPin] = [] { didSet { refreshShownTabs() } }
-  /// The profile's favorites and favorited splits, as the grid's tiles
-  /// (add-split-view D10).
+  /// The profile's favorites and favorited splits, as the grid's tiles.
   private(set) var favoriteItems: [any ClairPinnedItem] = []
   /// Every favorite, a favorited split's two included.
   private(set) var favorites: [any ClairPin] = [] { didSet { refreshShownTabs() } }
@@ -60,10 +57,10 @@ final class BrowserWindowModel {
   }
 
   /// Each listed tab as last reported, one observable per tab, so a row that
-  /// shows a tab follows that tab alone (adopt-idiomatic-appkit-window D9):
-  /// a change of one tab lays out its own row, where reading `tabs` would
-  /// lay out every row. Kept for the tabs the window lists, its pins' and
-  /// their Peeks; its creation is no change anyone follows.
+  /// shows a tab follows that tab alone: a change of one tab lays out its own
+  /// row, where reading `tabs` would lay out every row. Kept for the tabs the
+  /// window lists, its pins' and their Peeks; its creation is no change
+  /// anyone follows.
   @ObservationIgnored private var rowStates: [TabID: TabRowState] = [:]
 
   /// The observable of `tab`, which follows its later snapshots.
@@ -151,8 +148,8 @@ final class BrowserWindowModel {
   /// and guest windows.
   var showsPins: Bool { showsSpaces }
 
-  /// The tab another window took, whose dimmed still the card shows, or none
-  /// (share-tabs-across-windows D2). Its row stays highlighted.
+  /// The tab another window took, whose dimmed still the card shows, or none.
+  /// Its row stays highlighted.
   private(set) var stillTabID: TabID = ClairTabIDNone { didSet { refreshShownTabs() } }
   /// The page as it was when it left, or nil when the copy failed: the card
   /// then dims its background alone.
@@ -210,23 +207,23 @@ final class BrowserWindowModel {
     return peeks
   }
 
-  // --- where the browser controls show (add-page-toolbar D1) ---
+  // --- where the browser controls show ---
   /// The toolbar preference, as the window last read it.
   var showsToolbar = true
   /// The modifier of the Spaces' number shortcut, as the window last read
-  /// it, for the Space switcher's tooltip (add-space-shortcut-setting D4).
+  /// it, for the Space switcher's tooltip.
   var spaceShortcutModifier = SpaceShortcutModifier.control
   /// The panes the card shows: two while the active tab, or the active
-  /// Peek's parent, is in a split (add-split-view D3).
+  /// Peek's parent, is in a split.
   var paneCount: Int { shownSplit == nil ? 1 : 2 }
 
-  /// The split the window shows, if any (add-split-view D2). Stored, and
-  /// set only when it changes, so the views that read it follow it alone,
-  /// not every change of a tab (adopt-idiomatic-appkit-window D9).
+  /// The split the window shows, if any. Stored, and set only when it
+  /// changes, so the views that read it follow it alone, not every change of
+  /// a tab.
   private(set) var shownSplit: ShownSplit?
 
-  /// The tabs another page shares, whose cards have the yellow border
-  /// (show-shared-tab-as-arc D4). Stored for the same reason.
+  /// The tabs another page shares, whose cards have the yellow border.
+  /// Stored for the same reason.
   private(set) var sharedTabIDs: Set<TabID> = []
 
   private func refreshShownTabs() {
@@ -235,8 +232,8 @@ final class BrowserWindowModel {
     if split != shownSplit { shownSplit = split }
     let shared = Set(tabs.lazy.filter { $0.indicators.contains(.shared) }.map(\.tabID))
     if shared != sharedTabIDs { sharedTabIDs = shared }
-    // add-sidebar-media-player D3: the tabs the window shows have no card:
-    // the active tab, the panes of its split, and the page under its Peek.
+    // The tabs the window shows have no card: the active tab, the panes of
+    // its split, and the page under its Peek.
     var shown = Set(split?.paneIDs ?? [])
     if !isShowingStill, activeTabID != ClairTabIDNone {
       shown.insert(activeTabID)
@@ -256,7 +253,7 @@ final class BrowserWindowModel {
     return shownPeek?.parentID ?? activeTabID
   }
   /// The pane whose header the pointer is near (`PaneHoverBand`), which
-  /// shows all its controls (add-split-view spec, "Controls of the other
+  /// shows all its controls (split-view spec, "Controls of the other
   /// pane").
   var hoveredPane: Int?
   /// The ratio while the divider is dragged, before the engine has it, and
@@ -267,9 +264,9 @@ final class BrowserWindowModel {
   func liveRatio(of split: ShownSplit) -> Double? {
     liveSplitPanes == split.paneIDs ? liveSplitRatio : nil
   }
-  /// The modifier keys held while the link status shows (D13a).
+  /// The modifier keys held while the link status shows.
   var statusModifiers: NSEvent.ModifierFlags = []
-  /// A tab dragged over the page, and the zone under it (D8).
+  /// A tab dragged over the page, and the zone under it.
   var pageDrop: SplitLogic.DropZone?
 
   /// The tab a pane shows: a split's pane's, or the toolbar's tab outside a
@@ -299,7 +296,7 @@ final class BrowserWindowModel {
   /// Whether the sidebar's top row shows back, forward and reload.
   var sidebarShowsNavigation: Bool { headerPolicy.sidebarShowsNavigation }
 
-  /// The Peek the card shows over its parent, if any (add-peek D4).
+  /// The Peek the card shows over its parent, if any.
   var shownPeek: TabListLogic.ShownPeek?
 
   /// The tab whose state the tab's toolbar shows: the parent while a Peek
@@ -347,15 +344,14 @@ final class BrowserWindowModel {
   }
 
   // --- the window's own state ---
-  /// What the Space header is editing (add-spaces D10).
+  /// What the Space header is editing.
   var spaceHeaderEdit: SpaceHeaderEdit?
-  /// The row whose title is a field, and where its caret goes
-  /// (add-pinned-tabs-and-favorites D11).
+  /// The row whose title is a field, and where its caret goes.
   var renaming: RowRename?
   /// Whether the shown Space's pinned section is collapsed.
   var isPinnedSectionCollapsed = false
-  /// The rows of the tab list picked with Cmd+click and Shift+click
-  /// (add-sidebar-multi-select D1). Read `selectedRows` for what's selected.
+  /// The rows of the tab list picked with Cmd+click and Shift+click. Read
+  /// `selectedRows` for what's selected.
   private(set) var selection = TabSelection()
 
   /// The rows of the shown Space's list that can be selected, in its order.
@@ -404,15 +400,15 @@ final class BrowserWindowModel {
     if new != selection { selection = new }
   }
   /// Whether the tab list's rows overflow it, so it scrolls, which shows the
-  /// line above the footer (migrate-sidebar-to-appkit D4).
+  /// line above the footer.
   var tabListOverflows = false
   /// Whether the empty favorites box shows, for a profile with none.
   var showsFavoritesHint = false
-  /// Whether a drag above the Space header opened the favorites' drop zone
-  /// (show-favorites-drop-zone D1). It closes when the drag ends (D2).
+  /// Whether a drag above the Space header opened the favorites' drop zone.
+  /// It closes when the drag ends.
   var favoritesDropZoneOpen = false
   /// The slot a drag over the favorites would drop into, which the tiles make
-  /// room for (migrate-sidebar-to-appkit D19).
+  /// room for.
   var favoritesDropSlot: Int?
   /// The New Space form, while it shows in place of the header and list.
   var newSpaceForm: NewSpaceFormState?
@@ -423,19 +419,19 @@ final class BrowserWindowModel {
   var find: FindState?
   var statusText: String?
   /// Whether `statusText` is a link's URL, which the capsule words with the
-  /// modifier keys held, and the page it's in (add-split-view D13a).
+  /// modifier keys held, and the page it's in.
   var statusIsLink = false
   var statusTabID: TabID = ClairTabIDNone
   var toast: Toast?
   var exclusiveAccessNotice: String?
-  /// The popup in the card's top-trailing corner (design D18).
+  /// The popup in the card's top-trailing corner.
   let notice = NoticeState()
-  /// Confirm on the Peek's Close button (add-peek design D6).
+  /// Confirm on the Peek's Close button.
   let peekConfirm = PeekConfirmState()
   var isPageFullscreen = false
   var isSiteControlCenterOpen = false
   /// The site-controls button that opened the Site Control Center, which
-  /// alone shows it (migrate-window-to-appkit D12).
+  /// alone shows it.
   var siteControlCenterPlace = SiteControlCenterPlace.sidebar
   var isDownloadsListOpen = false
   /// Whether the user last used the sidebar's controls rather than a pane
@@ -444,15 +440,14 @@ final class BrowserWindowModel {
   /// Whether Chromium's bubbles, extension popups and the Site Control
   /// Center attach to the sidebar's controls rather than the page header's.
   var bubblesInSidebar: Bool { sidebarShowsControls && (!showsPageHeader || usedSidebarControls) }
-  /// The closed folder whose popover shows beside the sidebar, if any
-  /// (add-folder-hover-list D7). Its row stays lit meanwhile
-  /// (match-arc-folder-popover-motion D8).
+  /// The closed folder whose popover shows beside the sidebar, if any.
+  /// Its row stays lit meanwhile.
   var folderPopoverFolder: FolderID?
   var isFolderPopoverShown: Bool { folderPopoverFolder != nil }
-  /// Whether the footer's plus menu is open (match-arc-plus-menu D6).
+  /// Whether the footer's plus menu is open.
   var isPlusMenuOpen = false
-  /// A revealed sidebar stays revealed while one of its popovers is open
-  /// (arc-site-control-center design D8), a folder's and the plus menu too.
+  /// A revealed sidebar stays revealed while one of its popovers is open,
+  /// a folder's and the plus menu too.
   var isSidebarPopoverOpen: Bool {
     isSiteControlCenterOpen || isDownloadsListOpen || isFolderPopoverShown || isPlusMenuOpen
   }
@@ -461,7 +456,7 @@ final class BrowserWindowModel {
   /// window controls to make room for.
   var isWindowFullscreen = false
   var windowControls = WindowControlsMetrics.macOS27
-  /// What the reload button shows (arc-navigation-feedback design D2).
+  /// What the reload button shows.
   let reloadStop = ReloadStopState(doubleClickInterval: NSEvent.doubleClickInterval)
 
   init(
@@ -574,8 +569,7 @@ final class BrowserWindowModel {
 }
 
 /// One tab of the window's, as last reported, which a row of the tab list
-/// reads in its layout so that it follows that tab and no other
-/// (adopt-idiomatic-appkit-window D9).
+/// reads in its layout so that it follows that tab and no other.
 @Observable
 final class TabRowState {
   private(set) var tab: any ClairTab
@@ -595,7 +589,7 @@ struct RowRename: Equatable {
   enum Row: Equatable {
     case tab(TabID)
     case pin(PinID)
-    /// A folder's name (add-tab-folders D6).
+    /// A folder's name.
     case folder(FolderID)
     /// A Today split's name, by one of its tabs, and a pinned split's
     /// (split-view spec, "Naming a split").
@@ -611,8 +605,8 @@ struct RowRename: Equatable {
   let id = UUID()
 }
 
-/// A slide from one Space to another (add-spaces D10): the earlier Space's
-/// header and rows, as they were, slide out while the new Space's slide in.
+/// A slide from one Space to another: the earlier Space's header and rows, as
+/// they were, slide out while the new Space's slide in.
 struct SpaceSlide: Identifiable {
   let id = UUID()
   let fromSpace: (any ClairSpace)?
@@ -620,7 +614,7 @@ struct SpaceSlide: Identifiable {
   /// Whether the new Space comes in from the trailing side, being later in
   /// the order.
   let fromTrailing: Bool
-  /// Its pinned items (add-pinned-tabs-and-favorites D11, add-tab-folders).
+  /// Its pinned items.
   var fromItems: [any ClairPinnedItem] = []
 }
 
@@ -631,7 +625,7 @@ struct Toast: Equatable, Identifiable {
   let message: String
 }
 
-/// The sidebar's state in one window (design D12).
+/// The sidebar's state in one window.
 struct SidebarState: Equatable {
   static let defaultWidth: CGFloat = 228
   /// Arc's limits. The window controls can raise the lower one
@@ -658,8 +652,8 @@ struct SidebarState: Equatable {
 }
 
 /// Where the window controls landed, relative to the sidebar's top-leading
-/// corner, as accessibility reads them (place-traffic-lights-with-appkit D3b).
-/// The top row is laid out from them, so the two line up on any macOS.
+/// corner, as accessibility reads them. The top row is laid out from them, so
+/// the two line up on any macOS.
 struct WindowControlsMetrics: Equatable {
   /// macOS 27's, which match Arc's, until the buttons are first read.
   static let macOS27 = WindowControlsMetrics(centreY: 24, trailingX: 74)

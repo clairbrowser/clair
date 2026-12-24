@@ -1,9 +1,9 @@
 # Syncs ClairUI's string catalog with the Crowdin project "Clair Browser"
-# (sync-translations-with-crowdin D3, D4; ADR 004). Each run uploads the
-# catalog's English, downloads the languages listed in crowdin.yml's
-# export_languages, and keeps one pull request from l10n_crowdin in step with
-# that download, as the translation GitHub App: a pull request opened with this
-# workflow's own token would start no checks. It never pushes to main or merges.
+# (ADR 004). Each run uploads the catalog's English, downloads the languages
+# listed in crowdin.yml's export_languages, and keeps one pull request from
+# l10n_crowdin in step with that download, as the translation GitHub App: a pull
+# request opened with this workflow's own token would start no checks. It never
+# pushes to main or merges.
 #
 # Started after a push to main that changes the catalog, crowdin.yml, this
 # workflow or its scripts, daily, and by hand: gh workflow run crowdin.yml
@@ -76,7 +76,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # The CLI may read an empty export_languages as no limit, so an empty
-      # list skips the download here instead (D3).
+      # list skips the download here instead.
       - name: Read the shipped languages
         id: languages
         run: |

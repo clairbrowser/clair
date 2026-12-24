@@ -7,7 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Menus built for views (migrate-sidebar-to-appkit D16).
+/// Menus built for views.
 @MainActor
 struct MenuBuilderTests {
   private final class Log {
@@ -57,7 +57,7 @@ struct MenuBuilderTests {
   }
 }
 
-/// The tooltip's entry for AppKit views (migrate-sidebar-to-appkit D16).
+/// The tooltip's entry for AppKit views.
 @MainActor
 struct ViewTooltipTests {
   /// Long enough never to show a window in a test.
@@ -96,7 +96,7 @@ struct ViewTooltipTests {
     #expect(center.owner?.text == "Stop")
   }
 
-  // MARK: Groups (match-arc-space-indicators D1a)
+  // MARK: Groups
 
   private func grouped(_ text: String, _ group: String? = "switcher") -> Tooltip {
     Tooltip(text: text, group: group)
@@ -178,7 +178,7 @@ struct ViewTooltipTests {
   }
 }
 
-/// Hover for AppKit views (migrate-sidebar-to-appkit D16).
+/// Hover for AppKit views.
 @MainActor
 struct HoverTrackerTests {
   @Test func answersTheTrackingAreasMessages() throws {

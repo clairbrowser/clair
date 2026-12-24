@@ -8,9 +8,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The sidebar's media player in a window (add-sidebar-media-player D5, D6):
-/// a card, the stack of them in its slot above the update banner's, and what
-/// their buttons ask of the host.
+/// The sidebar's media player in a window: a card, the stack of them in its
+/// slot above the update banner's, and what their buttons ask of the host.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct MediaPlayerViewTests {
@@ -92,7 +91,7 @@ struct MediaPlayerViewTests {
     MediaPlayerCardView(tabID: tab.tabID, model: controller.model, actions: controller)
   }
 
-  // MARK: The card (design D5)
+  // MARK: The card
 
   /// At the narrowest sidebar's card, 164 − 2 × 8, and the widest's, at rest
   /// and with its title row.
@@ -234,7 +233,7 @@ struct MediaPlayerViewTests {
     #expect(first(PageIconView.self, in: card.tabButton)?.icon == .favicon(favicon))
   }
 
-  // MARK: The buttons (task 4.4)
+  // MARK: The buttons
 
   /// Each click makes its one call, for its own card's tab.
   @Test func eachButtonActsOnItsOwnCardsTab() throws {
@@ -293,7 +292,7 @@ struct MediaPlayerViewTests {
     #expect(players.cards.isEmpty)
   }
 
-  // MARK: The stack (design D5)
+  // MARK: The stack
 
   /// None, one, two and nine cards, at rest and fanned, at the window's
   /// least size and the narrowest and widest sidebars, with and without the
@@ -421,7 +420,7 @@ struct MediaPlayerViewTests {
     #expect(players.frame.height == 0)
   }
 
-  // MARK: Above the update banner (design D6)
+  // MARK: Above the update banner
 
   /// The card sits 8 pt above the pill. When the pill opens, the card has
   /// its higher place in the same layout pass, while the update card still
@@ -464,7 +463,7 @@ struct MediaPlayerViewTests {
     #expect(frame(card).maxY == frame(footer).minY - 8 - pill - 8)
   }
 
-  // MARK: The room above and the line (task 4.6)
+  // MARK: The room above and the line
 
   /// With no player, the list ends 8 pt above the pill, the open waiting
   /// card and the complete card.
@@ -513,7 +512,7 @@ struct MediaPlayerViewTests {
     #expect(lines() == expected)
   }
 
-  // MARK: The notes on a card (task 5.2)
+  // MARK: The notes on a card
 
   /// "Music notes on a music site's card": while its tab plays, at rest;
   /// none while it's paused, under the pointer, or for another site. The
@@ -566,7 +565,7 @@ struct MediaPlayerViewTests {
     #expect(players.notes.isHidden && !players.notes.isAnimating)
   }
 
-  // MARK: Motion (task 4.5)
+  // MARK: Motion
 
   /// In a window on screen, the fan and the title row open over the fan's
   /// duration; with Reduce Motion they're in place at once. A card comes and

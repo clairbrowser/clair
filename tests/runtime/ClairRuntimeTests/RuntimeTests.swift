@@ -6,8 +6,8 @@ import AppKit
 import Foundation
 import XCTest
 
-/// The runtime suite (change 1 design D12). tests/runtime/run.sh prepares the
-/// packages, test appcasts and web server, and retries a failed test once.
+/// The runtime suite. tests/runtime/run.sh prepares the packages, test
+/// appcasts and web server, and retries a failed test once.
 @MainActor
 class RuntimeTestCase: XCTestCase {
   var fixture: Fixture!
@@ -60,7 +60,7 @@ final class AppTests: RuntimeTestCase {
   /// (no-first-run-page.patch).
   func testLaunchWithoutTheFirstRunPage() async throws {
     // Overrides the harness's --no-first-run. A first run shows onboarding,
-    // and the first window opens on Get Started (add-onboarding).
+    // and the first window opens on Get Started.
     let browser = try await startBrowser(arguments: ["--force-first-run"], waitsForPage: false)
     try await browser.finishOnboarding()
     XCTAssertTrue(
@@ -84,8 +84,7 @@ final class AppTests: RuntimeTestCase {
   }
 
   /// A first launch opens its own tab and no other, in English: the language
-  /// and region are preferences, not arguments Chromium would open as tabs
-  /// (add-localization-support D13).
+  /// and region are preferences, not arguments Chromium would open as tabs.
   func testFirstLaunchOpensOnlyItsOwnTabInEnglish() async throws {
     let browser = try await startBrowser()
     XCTAssertTrue(
@@ -166,7 +165,7 @@ final class AppTests: RuntimeTestCase {
 
   /// macOS 26 and later shrink an app icon they can't show whole onto a grey tile:
   /// one with only an .icns at 16 and 32 px, or one drawn outside its tile at every
-  /// size. Clair's must reach its tile's edges (redesign-app-icon-as-cabbit D3).
+  /// size. Clair's must reach its tile's edges.
   func testAppIconFillsItsTile() throws {
     // A fresh copy, so Icon Services reads this package's icon and not a cached one.
     let browser = try Browser()
@@ -235,7 +234,7 @@ final class UpdateMenuTests: RuntimeTestCase {
   /// Available…", and Restart and Update goes through ClairHost's relaunch: the
   /// same windows and tabs come back, in the new version. That holds with
   /// "restore windows from previous session" off, as it is by default, which
-  /// otherwise gathers the tabs into one window (add-profiles D6).
+  /// otherwise gathers the tabs into one window.
   func testFoundUpdateInstallsAndRestoresWindows() async throws {
     try skipAutomaticCheck()
     let browser = try await startBrowser(feed: updateFeed)
@@ -277,11 +276,11 @@ final class UpdateMenuTests: RuntimeTestCase {
     XCTAssertEqual(windowsAfter, windowsBefore, "The windows didn't come back")
   }
 
-  /// The sidebar's banners (add-update-banners): a background update shows
-  /// the pill in every window, and its Restart and Update relaunches with no
-  /// alert. The new version's first launch shows "Update Complete!", whose See
-  /// What's New opens the release page and closes it, and the next launch
-  /// doesn't show it again.
+  /// The sidebar's banners: a background update shows the pill in every
+  /// window, and its Restart and Update relaunches with no alert. The new
+  /// version's first launch shows "Update Complete!", whose See What's New
+  /// opens the release page and closes it, and the next launch doesn't show
+  /// it again.
   func testBannerRestartsAndShowsUpdateComplete() async throws {
     let browser = try await startBrowser(feed: updateFeed)
     let first = try await browser.open("\(page)?first")
@@ -392,7 +391,7 @@ extension RuntimeTestCase {
 }
 
 /// The waiting update installs after an idle period, unless something would be
-/// interrupted (D4). Nothing here touches the mouse or keyboard except to open
+/// interrupted. Nothing here touches the mouse or keyboard except to open
 /// and close the incognito window, since input restarts the idle clock. Clicks
 /// in pages go through the DevTools protocol, which the Mac doesn't count as
 /// input.
@@ -538,8 +537,8 @@ final class IdleInstallTests: RuntimeTestCase {
     _ = try await URLSession.shared.data(from: finish)
     try await assertHolds(browser, .audioPlaying, since: handed, reason: "an audible tab")
 
-    // A page that would ask "Leave site?" (follow-chromium-restart-check D3):
-    // it holds the install rather than asking.
+    // A page that would ask "Leave site?": it holds the install rather than
+    // asking.
     let asking = try await browser.open("\(fixture.baseURL)/pages/beforeunload.html")
     defer { asking.close() }
     // The page asks only after a click.

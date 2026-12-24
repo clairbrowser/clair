@@ -6,8 +6,7 @@ import AppKit
 
 /// Draws an SF Symbol in one colour, for what Clair draws itself rather than
 /// shows in an `NSImageView`: a view's own drawing, a layer's contents and a
-/// drag's image (adopt-idiomatic-appkit-window D6, rule 7: a drawing in a
-/// view's own bounds).
+/// drag's image.
 @MainActor
 enum SymbolDrawing {
   /// Where `image` goes to be in the middle of `rect`, on whole pixels: across

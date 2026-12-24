@@ -9,8 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The rules of selecting several rows of the tab list
-/// (add-sidebar-multi-select D1; tab-selection spec).
+/// The rules of selecting several rows of the tab list (tab-selection spec).
 struct TabSelectionLogicTests {
   /// Today tabs "A" to "G", as tabs 1 to 7.
   private let today: [SidebarDragItem] = (1...7).map { .tab(TabID($0)) }
@@ -115,7 +114,7 @@ struct TabSelectionLogicTests {
     #expect(selected(selection, active: tab("A"), in: [tab("A")]).isEmpty)
   }
 
-  /// D4: a row listed under a selected folder goes with its folder.
+  /// A row listed under a selected folder goes with its folder.
   @Test func aDragLeavesOutTheRowsOfASelectedFolder() {
     let selected: [SidebarDragItem] = [.folder("docs"), .pin("spec"), .folder("drafts"), .pin("mail"), .tab(1)]
     let under: [String: [FolderID]] = ["pin:spec": ["docs"], "folder:drafts": ["docs"], "pin:mail": ["other"]]
@@ -124,7 +123,7 @@ struct TabSelectionLogicTests {
   }
 }
 
-/// What several rows dragged together carry (add-sidebar-multi-select D4).
+/// What several rows dragged together carry.
 struct SelectionDragItemTests {
   @Test func severalRowsKeepTheirOrderThroughThePayload() {
     let rows = SidebarDragItem.rows([.pin("p-1"), .folder("f-1"), .tab(7)])
@@ -141,9 +140,8 @@ struct SelectionDragItemTests {
   }
 }
 
-/// The plan of calls for rows dropped together (add-sidebar-multi-select D5;
-/// tab-selection spec, "Dropping a selection between rows" and "A selection
-/// with a folder").
+/// The plan of calls for rows dropped together (tab-selection spec, "Dropping
+/// a selection between rows" and "A selection with a folder").
 struct SelectionDropPlanTests {
   typealias Call = SelectionDrop.Call
   typealias Node = SelectionDrop.Node
@@ -286,8 +284,7 @@ struct SelectionDropPlanTests {
   }
 }
 
-/// Where several rows dragged over the list would land
-/// (add-sidebar-multi-select D5).
+/// Where several rows dragged over the list would land.
 struct SelectionDropPlaceTests {
   typealias Row = TabListDropPlace.Row
 

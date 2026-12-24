@@ -5,10 +5,10 @@
 import AppKit
 
 /// Flies a download's glyph from the pointer to the downloads button as a
-/// download starts in the window (add-download-animation D3, D6 to D8): one
-/// `DownloadFlightView` a download, in the window's overlays, and the
-/// button's catch timed to the landing when the glyph lands on it. Nothing
-/// flies with Reduce Motion on, or while the window isn't on screen.
+/// download starts in the window: one `DownloadFlightView` a download, in the
+/// window's overlays, and the button's catch timed to the landing when the
+/// glyph lands on it. Nothing flies with Reduce Motion on, or while the
+/// window isn't on screen.
 ///
 /// It's called for an event, `downloadDidStart`, so it reads the window's
 /// state as it's called and keeps none: no model state, no `ModelEffect`.
@@ -16,15 +16,15 @@ final class DownloadFlightController {
   private typealias M = Metrics.DownloadFlight
 
   private weak var overlays: WindowOverlaysView?
-  /// Where the glyph lands, read once as it starts (D6).
+  /// Where the glyph lands, read once as it starts.
   private let landing: () -> DownloadFlightLanding?
-  /// The downloads button catches the glyph (D8).
+  /// The downloads button catches the glyph.
   private let catchLanding: () -> Void
 
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// Where the pointer is, in screen coordinates.
   var pointer: () -> NSPoint = { NSEvent.mouseLocation }
-  /// Whether the window shows: visible, and not in the Dock (D7). A window
+  /// Whether the window shows: visible, and not in the Dock. A window
   /// that isn't key still flies.
   var windowShows: (NSWindow) -> Bool = { $0.isVisible && !$0.isMiniaturized }
   /// Waits until the glyph lands, for the catch, and until the flight has

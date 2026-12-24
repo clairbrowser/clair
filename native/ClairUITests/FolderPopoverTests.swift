@@ -9,7 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-// MARK: The list (add-folder-hover-list D3, D4)
+// MARK: The list
 
 @MainActor
 struct FolderPopoverListTests {
@@ -126,7 +126,7 @@ struct FolderPopoverListTests {
   }
 }
 
-// MARK: Its place and size (D5)
+// MARK: Its place and size
 
 struct FolderPopoverPlacementTests {
   private let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -187,7 +187,7 @@ struct FolderPopoverPlacementTests {
   }
 }
 
-// MARK: When it shows and goes (D2, D6)
+// MARK: When it shows and goes
 
 /// A clock that moves only when the test moves it.
 @MainActor
@@ -291,7 +291,7 @@ struct FolderPopoverControllerTests {
   }
 
   /// A rest readies the panel, which passing over gives up, and an open
-  /// folder's doesn't (match-arc-folder-popover-motion).
+  /// folder's doesn't.
   @Test func aRestReadiesThePanelWhichPassingOverGivesUp() {
     controller.rowHoverChanged(docs, isHovered: true, row: row)
     #expect(presenter.isPrepared)
@@ -371,9 +371,9 @@ struct FolderPopoverControllerTests {
     #expect(presenter.events == ["show \(docs)", "hide"])
   }
 
-  /// "Slowly into the popover" (match-arc-folder-popover-motion D9): the
-  /// pointer between the row and the popover keeps it, however long it
-  /// takes, and it goes a grace after the pointer leaves that room.
+  /// "Slowly into the popover": the pointer between the row and the popover
+  /// keeps it, however long it takes, and it goes a grace after the pointer
+  /// leaves that room.
   @Test func thePointerBetweenTheRowAndThePopoverKeepsIt() {
     rest(on: docs)
     controller.rowHoverChanged(docs, isHovered: false, row: row)
@@ -472,7 +472,7 @@ struct FolderPopoverControllerTests {
   }
 }
 
-// MARK: The folder's row (D2)
+// MARK: The folder's row
 
 @MainActor
 struct FolderRowHoverTests {
@@ -498,8 +498,8 @@ struct FolderRowHoverTests {
     #expect(w.controller.folderPopover.restingOn == nil)
   }
 
-  /// match-arc-folder-popover-motion D8: the row stays lit while its
-  /// folder's popover shows, with the pointer gone from it, and only its own.
+  /// The row stays lit while its folder's popover shows, with the pointer
+  /// gone from it, and only its own.
   @Test func theRowStaysLitWhileItsPopoverShows() throws {
     let w = PinWindow()
     let docs = w.host.addFolder("Docs", open: false)
@@ -525,7 +525,7 @@ struct FolderRowHoverTests {
   }
 }
 
-// MARK: The panel (D1, D3, D4, D8)
+// MARK: The panel
 
 /// What the popover asked the window to do.
 @MainActor
@@ -780,7 +780,7 @@ struct FolderPopoverViewTests {
   }
 }
 
-// MARK: Showing the panel (D1, D7)
+// MARK: Showing the panel
 
 @MainActor
 @Suite(.serialized)
@@ -836,7 +836,7 @@ struct FolderPopoverPresenterTests {
   }
 
   /// It grows in, transparent and small, and takes the keyboard once it has
-  /// grown; it shrinks away before it closes (match-arc-folder-popover-motion).
+  /// grown; it shrinks away before it closes.
   @Test func itGrowsInThenTakesTheKeyboardAndShrinksAwayBeforeClosing() throws {
     let presenter = w.controller.folderPopoverPresenter
     presenter.reducesMotion = { false }
@@ -866,7 +866,7 @@ struct FolderPopoverPresenterTests {
 
   /// The panel readied while the pointer rests is on the screen, transparent
   /// and letting clicks through, and is the one that shows; a rest that ends
-  /// without it closes it (match-arc-folder-popover-motion).
+  /// without it closes it.
   @Test func thePanelReadiedDuringTheRestIsTheOneThatShows() throws {
     let presenter = w.controller.folderPopoverPresenter
     presenter.reducesMotion = { true }

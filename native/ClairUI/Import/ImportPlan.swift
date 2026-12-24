@@ -5,11 +5,10 @@
 import ClairHost
 import Foundation
 
-/// What an import brings over, in the neutral form the engine writes
-/// (add-browser-import design D3). It crosses `ClairHost.h` as UTF-8 JSON with
-/// `"version": 1`. Every reader builds one, and `ImportShape` makes its trees
-/// fit Clair before it leaves `ClairUI`, so the engine sees only what Clair
-/// can show.
+/// What an import brings over, in the neutral form the engine writes. It
+/// crosses `ClairHost.h` as UTF-8 JSON with `"version": 1`. Every reader
+/// builds one, and `ImportShape` makes its trees fit Clair before it leaves
+/// `ClairUI`, so the engine sees only what Clair can show.
 nonisolated struct ImportPlan: Codable, Equatable, Sendable {
   static let currentVersion = 1
 
@@ -19,13 +18,11 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
   /// The source's name, such as "Arc".
   var sourceName: String
   /// The import's private folder, which holds the copies the plan names; the
-  /// engine removes it when the import ends (D10). Nil when nothing was
-  /// copied.
+  /// engine removes it when the import ends. Nil when nothing was copied.
   var folder: String?
   var profiles: [Profile]
   /// Arc's and Dia's link rules, app-wide and in the source's order, each
-  /// opening links in a Space of `profiles` (import-link-rules design D3).
-  /// Nil when the source has none.
+  /// opening links in a Space of `profiles`. Nil when the source has none.
   var linkRules: [LinkRule]?
 
   /// A link rule, by the profile and name of the Space it opens links in.
@@ -53,11 +50,11 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     var spaces: [Space] = []
     var favorites: [ImportItem] = []
     /// The bookmarks bar's contents, then the other bookmarks, with no
-    /// folder added around them (D7). Nil when the profile has none.
+    /// folder added around them. Nil when the profile has none.
     var bookmarks: [ImportBookmark]?
     var history: History?
     var favicons: Favicons?
-    /// Chrome's last session, which the engine reads (D13).
+    /// Chrome's last session, which the engine reads.
     var session: Session?
     var extensions: [Extension] = []
     /// What the reader left out, and why; the summary lists these with the
@@ -71,7 +68,7 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     /// An existing profile, by ID, as Clair's only profile for Safari.
     case profile(String)
     /// The profile of this name, which the engine creates when Clair has
-    /// none (design D8 step 1).
+    /// none.
     case named(String)
   }
 
@@ -108,7 +105,7 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     var pinned: Bool
     /// The installed version's manifest, as JSON text: the engine installs
     /// without a prompt only while the store's version asks for no more
-    /// than it (design D8 step 8).
+    /// than it.
     var manifest: String?
 
     init(id: String, name: String, enabled: Bool, pinned: Bool, manifest: String? = nil) {
@@ -120,7 +117,7 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     }
   }
 
-  // MARK: Names Clair gives (add-localization-support D8)
+  // MARK: Names Clair gives
 
   /// The name a profile or Space gets when the source gave it none.
   static let unnamedName = String(
@@ -173,8 +170,8 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
   }
 }
 
-// The enums encode as one-key objects, `{"profile": "…"}`, as the design's
-// JSON reads, rather than Swift's default `{"profile": {"_0": "…"}}`.
+// The enums encode as one-key objects, `{"profile": "…"}`, as the engine
+// reads them, rather than Swift's default `{"profile": {"_0": "…"}}`.
 nonisolated extension ImportPlan.Destination {
   private enum CodingKeys: String, CodingKey { case profile, named }
 
@@ -327,7 +324,7 @@ nonisolated indirect enum ImportBookmark: Codable, Equatable, Sendable {
   }
 }
 
-/// Why something didn't come over (D3). The raw values cross the contract.
+/// Why something didn't come over. The raw values cross the contract.
 nonisolated enum ImportSkipReason: String, Codable, Sendable, CaseIterable {
   /// An extension loaded unpacked or installed from outside the store.
   case notFromWebStore
@@ -357,7 +354,7 @@ nonisolated struct ImportSkip: Codable, Equatable, Sendable {
   var name: String
 }
 
-/// What an import did, as the engine reports it at the end (D3).
+/// What an import did, as the engine reports it at the end.
 nonisolated struct ImportSummary: Codable, Equatable, Sendable {
   /// A count for each kind of item.
   struct Counts: Codable, Equatable, Sendable {
@@ -391,15 +388,15 @@ nonisolated struct ImportSummary: Codable, Equatable, Sendable {
   }
 }
 
-/// The pass every reader's trees go through before they're in a plan (D3),
-/// so they fit what Clair shows: splits hold two panes side by side, pinned
-/// folders nest `ClairMaxFolderDepth` deep, and Today tabs and favorites hold
-/// no folders at all.
+/// The pass every reader's trees go through before they're in a plan, so they
+/// fit what Clair shows: splits hold two panes side by side, pinned folders
+/// nest `ClairMaxFolderDepth` deep, and Today tabs and favorites hold no
+/// folders at all.
 nonisolated enum ImportShape {
   /// A Space's pinned section, whose folders are `depth` deep: folders keep
   /// their nesting down to the deepest Clair allows. A deeper one comes right
   /// after that one, named with its path from there ("G / H"); if it holds
-  /// only folders, it doesn't come over itself (nest-tab-folders D9).
+  /// only folders, it doesn't come over itself.
   static func pinned(_ items: [ImportItem], depth: Int = 1) -> [ImportItem] {
     items.flatMap { item -> [ImportItem] in
       guard case .folder(let name, let children) = item else { return tabsAndSplits(item) }

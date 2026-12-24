@@ -4,11 +4,11 @@
 
 import CoreGraphics
 
-/// Where the favorites grid puts its tiles (add-pinned-tabs-and-favorites
-/// design D11, "Arc reference"; wrap-favorites-to-sidebar-width D1): rows of
-/// at most four, and fewer once a tile would be under 47 pt wide, as few rows
-/// as that allows and as few columns as those rows allow, tiles 47 pt tall
-/// sharing the width less 8 pt at the edges and between tiles.
+/// Where the favorites grid puts its tiles
+/// (docs/reference/arc-sidebar-rows.md): rows of at most four, and fewer once
+/// a tile would be under 47 pt wide, as few rows as that allows and as few
+/// columns as those rows allow, tiles 47 pt tall sharing the width less 8 pt
+/// at the edges and between tiles.
 struct FavoritesLayout: Equatable {
   static let maxColumns = 4
   /// The narrowest a tile gets before the row holds one fewer: square, as in

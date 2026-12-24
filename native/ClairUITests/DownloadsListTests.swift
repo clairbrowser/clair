@@ -146,7 +146,7 @@ struct DownloadsListTests {
   }
 
   /// A long name is cut short in its middle, and a long status wraps, both
-  /// inside the list's width (adopt-idiomatic-appkit-window D6).
+  /// inside the list's width.
   @Test func aLongNameIsCutAndALongStatusWraps() throws {
     let name = String(repeating: "a-very-long-file-name-", count: 6) + ".zip"
     show([FakeDownload(id: "a", fileName: name, state: .complete, total: 10)])
@@ -161,8 +161,7 @@ struct DownloadsListTests {
     #expect(row.frame.maxX <= list.bounds.maxX - 12)
   }
 
-  /// Its layout holds with no download, and with the most of every kind
-  /// (adopt-idiomatic-appkit-window D12).
+  /// Its layout holds with no download, and with the most of every kind.
   @Test func itsLayoutIsSound() {
     let empty = DownloadsListView(model: w.model, actions: nil)
     expectSoundLayout(of: empty, sizes: [empty.contentSize()])
@@ -182,7 +181,7 @@ struct DownloadsListTests {
   }
 
   /// A download's progress and its end show with nothing telling the list,
-  /// in the next layout pass (adopt-idiomatic-appkit-window D9).
+  /// in the next layout pass.
   @Test func aRowFollowsItsDownload() throws {
     let view = DownloadsListView(model: w.model, actions: nil)
     let window = NSWindow(

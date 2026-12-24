@@ -7,8 +7,8 @@ import ClairHost
 import Sparkle
 import os
 
-/// Runs Sparkle for the app (design D4): it checks and downloads on its own
-/// with no window, a downloaded update installs when Clair quits, and the Clair
+/// Runs Sparkle for the app: it checks and downloads on its own with no
+/// window, a downloaded update installs when Clair quits, and the Clair
 /// menu's update item reports and installs it.
 ///
 /// Info.plist turns on the automatic checks and downloads and sets their
@@ -44,8 +44,8 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
   /// Nil on the first launch.
   private(set) var previousVersion: String?
 
-  /// What every window's sidebar banner shows (add-update-banners D1). This
-  /// controller is its only writer.
+  /// What every window's sidebar banner shows. This controller is its only
+  /// writer.
   let bannerState = UpdateBannerState()
 
   init(
@@ -100,8 +100,7 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
   }
 
   /// Keeps the version Clair last ran and records the running one. The first
-  /// launch of a newer version shows "Update Complete!" for that run only
-  /// (add-update-banners D3).
+  /// launch of a newer version shows "Update Complete!" for that run only.
   func recordRunningVersion(in defaults: UserDefaults, running: String = UpdateController.runningVersion) {
     previousVersion = defaults.string(forKey: Self.lastRunVersionKey)
     defaults.set(running, forKey: Self.lastRunVersionKey)
@@ -114,7 +113,7 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
   }
 
   /// Closes the "Update Complete!" card in every window, for the rest of this
-  /// run (add-update-banners D3).
+  /// run.
   func closeUpdateComplete() {
     if case .complete = bannerState.banner {
       bannerState.banner = .none
@@ -136,7 +135,7 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
       host.updateWillInstallOnQuit()
       menu.setUpdateWaiting(true)
       idleInstaller.start()
-      // The waiting update replaces "Update Complete!" (add-update-banners D1).
+      // The waiting update replaces "Update Complete!".
       bannerState.banner = .waiting(version: version)
     }
     if userInitiated {
@@ -159,11 +158,10 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
   }
 
   /// Relaunches into the waiting update, the one path behind both Restart and
-  /// Update buttons (add-update-banners D2). The menu item confirms with the
-  /// version alert first; the banner's click is the confirmation. Neither asks
-  /// about incognito windows, as in Arc: they close and don't come back.
-  /// Chromium's relaunch still warns before cancelling a download, and
-  /// restores the session.
+  /// Update buttons. The menu item confirms with the version alert first; the
+  /// banner's click is the confirmation. Neither asks about incognito
+  /// windows, as in Arc: they close and don't come back. Chromium's relaunch
+  /// still warns before cancelling a download, and restores the session.
   func restartToUpdate(confirming: Bool) {
     guard waitingUpdate != nil, let waitingVersion else {
       return
@@ -175,8 +173,8 @@ final class UpdateController: NSObject, SPUUpdaterDelegate {
   }
 
   /// Whether ClairUI itself holds silent relaunches back: while onboarding
-  /// shows (add-onboarding D8). Beside the host's blockers, so
-  /// `ClairRelaunchBlockers` stays Chromium's.
+  /// shows. Beside the host's blockers, so `ClairRelaunchBlockers` stays
+  /// Chromium's.
   var holdsSilentRelaunch: () -> Bool = { false }
 
   /// Whether relaunching now, without asking, would interrupt nothing.

@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The Space pager, its pages and the Space header (migrate-sidebar-to-appkit
-/// D18).
+/// The Space pager, its pages and the Space header.
 @MainActor
 @Suite(.serialized)
 struct SpacePagerTests {
@@ -115,7 +114,7 @@ struct SpacePagerTests {
     #expect(header.menu(for: strip) != nil)
   }
 
-  // MARK: Layout (adopt-idiomatic-appkit-window D6, D12)
+  // MARK: Layout
 
   private func find<View: NSView>(_ type: View.Type, _ identifier: String, in view: NSView? = nil) -> View? {
     for child in (view ?? pager).subviews {
@@ -216,7 +215,7 @@ struct SpacePagerTests {
     settle()
   }
 
-  // MARK: Following the model (D9)
+  // MARK: Following the model
 
   /// The Space's name and icon show as the model has them, after a layout
   /// pass, with nothing telling the header.

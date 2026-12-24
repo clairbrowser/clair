@@ -6,8 +6,8 @@ import AppKit
 import Foundation
 import XCTest
 
-/// The native window's fundamentals (replace-browser-window design D14): the
-/// build-pipeline spec's native window coverage. XCUITest finds ClairUI's views by accessibility identifier, and
+/// The native window's fundamentals: the build-pipeline spec's native window
+/// coverage. XCUITest finds ClairUI's views by accessibility identifier, and
 /// DevTools reads the pages' state.
 @MainActor
 class NativeWindowTestCase: RuntimeTestCase {
@@ -65,7 +65,7 @@ class NativeWindowTestCase: RuntimeTestCase {
 extension XCUIApplication {
   /// Clair's native windows: those with a page's card, or a split's panes.
   /// The sidebar can't tell them, since it leaves the tree while it's
-  /// hidden (adopt-idiomatic-appkit-window D3).
+  /// hidden.
   var nativeWindowQuery: XCUIElementQuery {
     windows.containing(NSPredicate(format: "identifier IN %@", ["clair.card", "clair.pane.0"]))
   }
@@ -82,7 +82,7 @@ extension Browser {
   }
 
   /// The plus menu's row `name` (`newSpace`, `newFolder` or `newTab`), in
-  /// the popover's own panel (match-arc-plus-menu D5).
+  /// the popover's own panel.
   func plusMenuRow(_ name: String) -> XCUIElement {
     ui.descendants(matching: .any).matching(identifier: "clair.plusMenu.\(name)").firstMatch
   }
@@ -233,9 +233,8 @@ extension Browser {
 
   /// Closes the native window that shows `tab` with its close button, as the
   /// user does: a page or DevTools closing the window's last tab leaves the
-  /// window open on another tab (refine-tab-close-and-launch D7). The window
-  /// first moves, over DevTools, to where no other window starts, so its
-  /// frame tells it apart.
+  /// window open on another tab. The window first moves, over DevTools, to
+  /// where no other window starts, so its frame tells it apart.
   func closeWindow(showing tab: DevToolsSession) async throws {
     let lefts = ui.nativeWindowQuery.allElementsBoundByIndex.map(\.frame.minX)
     let left = [300, 20, 500, 150].first { candidate in
@@ -285,7 +284,7 @@ extension DevToolsSession {
   }
 }
 
-/// Which windows are native, and how the window is laid out (task 4.1).
+/// Which windows are native, and how the window is laid out.
 @MainActor
 final class NativeWindowStructureTests: NativeWindowTestCase {
   /// Which windows the engine gives Clair's native frame: a regular and an
@@ -358,11 +357,10 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     XCTAssertEqual(native, 1, "The pop-up opened in a native window")
   }
   /// The window's anatomy: the window controls at Arc's place, and the
-  /// toolbar across the card's top with its controls at Arc's places
-  /// (add-page-toolbar), before and after a title change
-  /// (place-traffic-lights-with-appkit); selecting a row shows its page in the
+  /// toolbar across the card's top with its controls at Arc's places,
+  /// before and after a title change; selecting a row shows its page in the
   /// card; the row's favicon, speaker and title sit where they were checked
-  /// against Arc (design D12, D18); and the page follows the card's size.
+  /// against Arc; and the page follows the card's size.
   ///
   /// Accessibility reports what's drawn, not the layout's frames: on the audio
   /// page, which has no favicon, the favicon is the 13 pt globe glyph centred
@@ -446,8 +444,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
   }
 
   /// With the toolbar off, the sidebar's top row holds the browser controls,
-  /// lined up with the window controls (place-traffic-lights-with-appkit),
-  /// and the page fills the card.
+  /// lined up with the window controls, and the page fills the card.
   func testBrowserWindowLayoutWithoutTheToolbar() async throws {
     try Harness.setShowsToolbar(false)
     let (browser, tab) = try await startWithPage()
@@ -537,7 +534,7 @@ extension Browser {
       XCTAssertEqual(gap, gaps[0], accuracy: 1, "The toolbar's leading controls aren't evenly spaced \(when)")
     }
     // The split button takes the trailing end, and site controls go before
-    // it (add-split-view D9), spaced as the leading controls.
+    // it, spaced as the leading controls.
     let site = frames["clair.siteControls"]!
     let split = frames["clair.splitButton"]!
     XCTAssertEqual(split.minX - site.maxX, gaps[0], accuracy: 1, "The trailing controls' spacing \(when)")
@@ -555,7 +552,7 @@ extension Browser {
   }
 }
 
-/// DevTools docked in the card (task 4.3).
+/// DevTools docked in the card.
 @MainActor
 final class DockedDevToolsTests: NativeWindowTestCase {
   func testDevToolsDocksInTheCardAndUndocks() async throws {
@@ -582,9 +579,8 @@ final class DockedDevToolsTests: NativeWindowTestCase {
   }
 }
 
-/// Page full screen (task 4.4), the window's, and their notices
-/// (browser-window spec, "Full screen", "Hidden cursor notice", "Window
-/// full-screen notice").
+/// Page full screen, the window's, and their notices (browser-window spec,
+/// "Full screen", "Hidden cursor notice", "Window full-screen notice").
 @MainActor
 final class FullscreenTests: NativeWindowTestCase {
   static let pageNotice = "To exit full screen, press esc"
@@ -753,8 +749,8 @@ final class ZoomTests: NativeWindowTestCase {
   }
 }
 
-/// The top row's back and forward buttons (task 5.1), and the back button's
-/// history menu (arc-navigation-feedback task 4.2).
+/// The top row's back and forward buttons, and the back button's history
+/// menu.
 @MainActor
 final class NavigationTests: NativeWindowTestCase {
   func testBackForwardAndTheBackMenu() async throws {
@@ -802,7 +798,7 @@ final class NavigationTests: NativeWindowTestCase {
   }
 }
 
-/// Permission prompts attached to the sidebar or the card's corner (task 5.2).
+/// Permission prompts attached to the sidebar or the card's corner.
 @MainActor
 final class PermissionPromptTests: NativeWindowTestCase {
   private func ask(_ browser: Browser, _ tab: DevToolsSession, choose button: String, expect result: String) async throws {
@@ -872,8 +868,8 @@ final class PermissionPromptTests: NativeWindowTestCase {
     try await ask(browser, other, choose: "Block", expect: "denied")
   }
 }
-/// Sharing a tab with a page, as in a video call (show-shared-tab-as-arc).
-/// The picker is skipped: it's Chromium's.
+/// Sharing a tab with a page, as in a video call. The picker is skipped: it's
+/// Chromium's.
 @MainActor
 final class TabSharingTests: NativeWindowTestCase {
   /// Chromium stops sharing a tab whose sharing infobar goes, and Clair
@@ -924,7 +920,7 @@ final class TabSharingTests: NativeWindowTestCase {
   }
 }
 
-/// An extension action's popup (task 5.3).
+/// An extension action's popup.
 @MainActor
 final class ExtensionActionTests: NativeWindowTestCase {
   /// The popup opens from the action's pinned button, from the Extensions menu,
@@ -941,8 +937,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
     let pinned = try browser.pinExtensionFromSiteControls()
     let badge = await Harness.wait(for: 15) { (pinned.value as? String) == "3" }
     XCTAssertTrue(badge, "The pinned action doesn't show its badge")
-    // The button keeps its action's title, not the extension's name
-    // (label-extensions-by-name task 3.1).
+    // The button keeps its action's title, not the extension's name.
     XCTAssertEqual(pinned.label, "3 badges for this page", "The pinned action's VoiceOver label isn't its title")
     pinned.click()
     let popup = browser.ui.dialogs["clair.extensionPopup"]
@@ -966,7 +961,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
     try require(menu.waitForExistence(timeout: 30), "The menu bar has no Extensions menu")
     // The menu lists what the window has when it opens, and the extension may
     // still be loading: open it again until it's there. It lists the extension
-    // by its name, not its action's title (label-extensions-by-name task 3.1).
+    // by its name, not its action's title.
     let item = browser.ui.menuItems["Clair Test Action"]
     var listed = false
     for _ in 0..<5 where !listed {
@@ -1036,7 +1031,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
   }
 }
 
-/// The downloads button and list (task 5.4).
+/// The downloads button and list.
 @MainActor
 final class DownloadsTests: NativeWindowTestCase {
   func testDownloadsButtonShowsProgressAndUnseenDownloads() async throws {
@@ -1087,9 +1082,8 @@ final class DownloadsTests: NativeWindowTestCase {
   }
 }
 
-/// The sidebar's footer: its plus menu, Clair's own popover
-/// (match-arc-plus-menu; sidebar spec, "Keys in the plus menu" and "Closing
-/// the plus menu").
+/// The sidebar's footer: its plus menu, Clair's own popover (sidebar spec,
+/// "Keys in the plus menu" and "Closing the plus menu").
 @MainActor
 final class SidebarFooterTests: NativeWindowTestCase {
   func testThePlusMenusKeysAndClicks() async throws {
@@ -1156,7 +1150,7 @@ final class SidebarFooterTests: NativeWindowTestCase {
   }
 }
 
-/// The tab list and where new tabs go (task 5.5).
+/// The tab list and where new tabs go.
 @MainActor
 final class TabListTests: NativeWindowTestCase {
   func testSelectingClosingNewTabsAndReordering() async throws {
@@ -1301,7 +1295,7 @@ final class TabListTests: NativeWindowTestCase {
   }
 }
 
-/// Hiding, revealing and Save Page As (task 5.6).
+/// Hiding, revealing and Save Page As.
 @MainActor
 final class SidebarHidingTests: NativeWindowTestCase {
   /// Cmd+S hides the sidebar without saving the page, resting at the leading
@@ -1351,7 +1345,7 @@ final class SidebarHidingTests: NativeWindowTestCase {
   }
 }
 
-/// The command bar (task 6.2).
+/// The command bar.
 @MainActor
 final class CommandBarTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser, _ key: String) throws -> XCUIElement {
@@ -1450,7 +1444,7 @@ final class CommandBarTests: NativeWindowTestCase {
   }
 }
 
-/// Turning the toolbar on and off (add-page-toolbar task 5.3).
+/// Turning the toolbar on and off.
 @MainActor
 final class ToolbarTests: NativeWindowTestCase {
   /// Every native window, by its frame (SharedTabsTests' `NativeWindow`).

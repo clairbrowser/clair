@@ -10,7 +10,7 @@ import Testing
 
 @testable import ClairUI
 
-/// A window on a fake host with Spaces, as ClairUI sees one (add-spaces D10).
+/// A window on a fake host with Spaces, as ClairUI sees one.
 @MainActor
 func spacesWindow(
   _ names: [String] = [], tabs: Int = 1, suite: String = #function,
@@ -90,8 +90,7 @@ struct SpacesLogicTests {
   }
 
   /// An item has its profile's name while there are two profiles, and none
-  /// with one; the first nine have the keys of their shortcut
-  /// (match-arc-space-indicators D2).
+  /// with one; the first nine have the keys of their shortcut.
   @Test func switcherItemsHaveTheirProfileAndTheirKeys() {
     let profiles = [FakeProfile(id: "p", name: "Personal"), FakeProfile(id: "o", name: "Office")]
     let ten: [any ClairSpace] = (1...10).map { FakeSpace(id: "\($0)", name: "\($0)", profile: $0 == 2 ? "o" : "p") }
@@ -107,7 +106,7 @@ struct SpacesLogicTests {
   }
 
   /// With Cmd chosen for the Spaces, the first nine have ⌘ and their number,
-  /// and the tenth still none (add-space-shortcut-setting D3).
+  /// and the tenth still none.
   @Test func aSpacesKeysFollowTheModifier() {
     let ten: [any ClairSpace] = (1...10).map { FakeSpace(id: "\($0)", name: "\($0)", profile: "p") }
     let items = SpacesLogic.switcherItems(ten, shown: "1", modifier: .command)
@@ -117,9 +116,9 @@ struct SpacesLogicTests {
   }
 
   /// The items a dragged one has passed move by its width toward the place
-  /// it left, and no other does (add-space-shortcut-setting D8): none
-  /// passed, one and two in each direction, a wide dragged item among narrow
-  /// ones, and a strip laid out right to left.
+  /// it left, and no other does: none passed, one and two in each direction,
+  /// a wide dragged item among narrow ones, and a strip laid out right to
+  /// left.
   @Test func theItemsADragPassesMakeRoom() {
     let widths: [CGFloat] = [34, 34, 34, 34]
     let centers: [CGFloat] = [17, 51, 85, 119]
@@ -167,7 +166,7 @@ struct SpacesLogicTests {
 
   @Test func headerMenuOffersArcsItems() {
     let titles = SpacesLogic.headerMenu(spaceCount: 2, hasIcon: false).map { $0?.title }
-    // add-tab-folders: New Folder between dividers after Set Profile.
+    // New Folder between dividers after Set Profile.
     #expect(
       titles == [
         "Change Space Icon…", "Rename Space…", "Set Profile", nil, "New Folder", nil, "Manage Spaces…", nil,
@@ -189,7 +188,7 @@ struct SpacesLogicTests {
     #expect(others.allSatisfy { $0.isEnabled })
   }
 
-  // MARK: Move to Space (add-spaces D7)
+  // MARK: Move to Space
 
   @Test func moveToSpaceListsEveryOtherSpace() {
     #expect(SpacesLogic.moveTargets(from: "b", in: spaces).map(\.spaceID) == ["a", "c"])
@@ -262,7 +261,7 @@ struct SpacesLogicTests {
   }
 }
 
-/// The icon field's helper (add-spaces D10).
+/// The icon field's helper.
 struct SpaceIconTests {
   @Test func keepsTheFirstEmojiOfMixedText() {
     #expect(SpaceIcon.edit(for: "ab📚cd✈️") == .set("📚"))
@@ -372,7 +371,7 @@ struct SpaceIconTests {
   }
 }
 
-/// The Spaces' one model and its changes (add-spaces D10).
+/// The Spaces' one model and its changes.
 @MainActor
 struct SpacesModelTests {
   @Test func renamingCleansTheNameAndSkipsItsOwn() {
@@ -429,7 +428,7 @@ struct SpacesModelTests {
   }
 }
 
-/// The window's Space actions against the fake host (add-spaces D3, D7, D10).
+/// The window's Space actions against the fake host.
 @MainActor
 struct SpaceActionsTests {
   @Test func theWindowListsOnlyItsSpacesTabs() {
@@ -445,8 +444,8 @@ struct SpaceActionsTests {
     #expect(controller.model.tabs.map(\.title) == ["Tab 0", "Tab 1"])
   }
 
-  /// An incognito window's tabs stay its own (share-tabs-across-windows D1);
-  /// a regular window lists every window's, in SharedTabsTests.
+  /// An incognito window's tabs stay its own; a regular window lists every
+  /// window's, in SharedTabsTests.
   @Test func anotherWindowsTabsAreLeftOut() {
     let (host, _, controller) = incognitoWindow(tabs: 1)
     let other = FakeBrowser(host: host, profileKind: .incognito)
@@ -551,7 +550,7 @@ struct SpaceActionsTests {
     #expect(host.spaces.count == 1)
   }
 
-  /// add-profiles D9: the window follows its active tab, with no notice.
+  /// The window follows its active tab, with no notice.
   @Test func movingTheActiveTabShowsItsNewSpace() {
     let (host, browser, controller) = spacesWindow(["Work"], tabs: 3)
     let work = host.spaces[1].spaceID
@@ -624,7 +623,7 @@ struct SpaceActionsTests {
   }
 }
 
-/// Manage Spaces' state (add-spaces D10).
+/// Manage Spaces' state.
 @MainActor
 struct ManageSpacesTests {
   @Test func opensOnTheWindowsSpace() {

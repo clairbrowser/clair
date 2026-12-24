@@ -5,8 +5,8 @@
 import AppKit
 import SwiftUI
 
-/// A Space's icon, where choosing one opens macOS's emoji picker (add-spaces
-/// design D10). It wraps `IconPickerView`, which holds the behavior.
+/// A Space's icon, where choosing one opens macOS's emoji picker. It wraps
+/// `IconPickerView`, which holds the behavior.
 struct SpaceIconField: NSViewRepresentable {
   /// The icon it shows, or nil for none.
   let icon: String?

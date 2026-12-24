@@ -203,8 +203,8 @@ if $packaged; then
     fail "SUPublicEDKey is '$actual_key', expected a base64 Ed25519 public key"
   fi
 
-  # migrate-window-to-appkit D4: macOS 15 follows observable values in
-  # AppKit's layout and drawing only with this key.
+  # macOS 15 follows observable values in AppKit's layout and drawing only with
+  # this key.
   actual_tracking="$(plist_value "$info" NSObservationTrackingEnabled)"
   if [[ "$actual_tracking" == true ]]; then
     pass "NSObservationTrackingEnabled is true"
@@ -260,7 +260,7 @@ if $signing; then
   check_gatekeeper "$app" --type execute
   check_stapled "$app"
 
-  # The test-only key must never reach a shipped package (design D6).
+  # The test-only key must never reach a shipped package.
   committed_key="$(tr -d '[:space:]' <"$root/.sparkle/public-ed-key.txt" 2>/dev/null)"
   if [[ -n "$committed_key" && "$actual_key" == "$committed_key" ]]; then
     pass "SUPublicEDKey is Clair's own key"

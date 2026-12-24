@@ -5,8 +5,8 @@
 import AppKit
 import ClairHost
 
-/// The Spaces' logic that the sidebar, the menu bar and Manage Spaces share
-/// (add-spaces design D10), kept apart from the views so it can be tested.
+/// The Spaces' logic that the sidebar, the menu bar and Manage Spaces share,
+/// kept apart from the views so it can be tested.
 enum SpacesLogic {
   // MARK: Switching
 
@@ -45,7 +45,7 @@ enum SpacesLogic {
     /// For the runtime suite: "clair.space.1" for the first Space.
     let identifier: String
     /// The name of the Space's profile, for its tooltip's chip: nil with one
-    /// profile, where it says nothing (match-arc-space-indicators D2).
+    /// profile, where it says nothing.
     var profileName: String?
     /// The keys that show the Space, such as ⌃ and 1, for its tooltip: none
     /// from the tenth Space on.
@@ -76,7 +76,7 @@ enum SpacesLogic {
 
   /// The shortcut of the Space at `index` while Spaces take `modifier`, or
   /// nil from the tenth Space on. The one place that says what a Space's
-  /// keys are (add-space-shortcut-setting design D3).
+  /// keys are.
   static func shortcut(forSpaceAt index: Int, modifier: SpaceShortcutModifier) -> Shortcut? {
     (0..<shortcutCount).contains(index) ? Shortcut(key: "\(index + 1)", modifier: modifier) : nil
   }
@@ -133,10 +133,10 @@ enum SpacesLogic {
   /// `index` is dragged and would land at `target`: every item it has passed
   /// moves by the dragged item's width toward the place it left, which opens
   /// a gap as wide as the dragged item where it would land; the others, and
-  /// the dragged item itself, don't move (add-space-shortcut-setting design
-  /// D8). The width is the dragged item's, since a compact strip's wide item
-  /// is wider than the rest, and the side comes from the centres, so a
-  /// strip laid out right to left moves them the right way.
+  /// the dragged item itself, don't move. The width is the dragged item's,
+  /// since a compact strip's wide item is wider than the rest, and the side
+  /// comes from the centres, so a strip laid out right to left moves them the
+  /// right way.
   static func dragOffsets(from index: Int, to target: Int, widths: [CGFloat], centers: [CGFloat]) -> [CGFloat] {
     let none = [CGFloat](repeating: 0, count: widths.count)
     guard widths.count == centers.count, widths.indices.contains(index), widths.indices.contains(target),
@@ -164,8 +164,7 @@ enum SpacesLogic {
   }
 
   /// An item of the footer's plus menu (sidebar spec, "Plus menu"), with its
-  /// icon, its title and its shortcut, as Arc's rows (match-arc-plus-menu
-  /// D3).
+  /// icon, its title and its shortcut, as Arc's rows.
   enum PlusMenuItem: Equatable {
     case newSpace, newFolder, divider, newTab
 
@@ -228,7 +227,6 @@ enum SpacesLogic {
             """),
         command: .setProfile, isEnabled: true),
       nil,
-      // add-tab-folders D6.
       MenuItem(
         title: String(
           localized: "New Folder", bundle: #bundle,
@@ -412,7 +410,7 @@ enum SpacesLogic {
   }
 }
 
-/// A Space's icon is one emoji (add-spaces design D10).
+/// A Space's icon is one emoji.
 enum SpaceIcon {
   /// What typing or picking `text` into the icon field does.
   enum Edit: Equatable {

@@ -59,7 +59,7 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
     addSubview(constrained: label)
     // The field across the view and the icon in its middle, by their
     // alignment rectangles; neither widens the view, which its container
-    // sizes (adopt-idiomatic-appkit-window D6).
+    // sizes.
     for view in [input, label] {
       view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
       view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)

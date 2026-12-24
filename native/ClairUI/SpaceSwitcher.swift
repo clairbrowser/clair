@@ -5,20 +5,18 @@
 import AppKit
 import ClairHost
 
-/// The footer's Space switcher (migrate-sidebar-to-appkit D21,
-/// match-arc-space-indicators): one item per Space, in order, the Space's
+/// The footer's Space switcher: one item per Space, in order, the Space's
 /// icon or a dot, the current one darker. Absent with one Space. Clicking an
 /// item shows its Space; dragging one along the strip moves it there, the
-/// items it passes making room for it (add-space-shortcut-setting D8), and Esc
-/// during the drag puts every item back (spaces spec, "Reordering Spaces"). Resting
-/// the pointer on one shows its tooltip above it: the Space's name, its
-/// profile and its shortcut.
+/// items it passes making room for it, and Esc during the drag puts every
+/// item back (spaces spec, "Reordering Spaces"). Resting the pointer on one
+/// shows its tooltip above it: the Space's name, its profile and its
+/// shortcut.
 ///
-/// A row of its items (adopt-idiomatic-appkit-window D6), which touch: each
-/// as wide as the others, 34 pt where the footer has room, narrowing down to
-/// 7 pt each before anything else in the footer gives way, so nine Spaces
-/// fit beside the buttons in the narrowest sidebar. The New Space form's dot
-/// after them is always 34 pt.
+/// A row of its items, which touch: each as wide as the others, 34 pt where
+/// the footer has room, narrowing down to 7 pt each before anything else in
+/// the footer gives way, so nine Spaces fit beside the buttons in the
+/// narrowest sidebar. The New Space form's dot after them is always 34 pt.
 ///
 /// The items change with the room: once they would be narrower
 /// than 22 pt, the strip turns compact. Every item but one is then a 4 pt
@@ -28,12 +26,12 @@ import ClairHost
 ///
 /// The row is the document of a scroll view without scrollers, as wide as
 /// the switcher while the Spaces fit: more than fit at their narrowest make
-/// it wider, and it scrolls sideways in the switcher's room (D6). A change
-/// of the current Space scrolls its item into view.
+/// it wider, and it scrolls sideways in the switcher's room. A change of the
+/// current Space scrolls its item into view.
 ///
 /// A change of the current Space or of the wide item is animated over
-/// `motion`, the items' looks and the strip's layout alike (D5), unless
-/// Reduce Motion is on. Nothing animates as the strip is resized.
+/// `motion`, the items' looks and the strip's layout alike, unless Reduce
+/// Motion is on. Nothing animates as the strip is resized.
 final class SpaceSwitcherView: ElementView {
   static let itemWidth: CGFloat = 34
   static let itemHeight: CGFloat = 32
@@ -54,10 +52,10 @@ final class SpaceSwitcherView: ElementView {
   static let wideItemWidth: CGFloat = 22.5
   static let compactDotSize: CGFloat = 4
   /// How long a change of an item's look or of the wide item takes, eased
-  /// out (match-arc-space-indicators D5). The hover fill fades out faster.
+  /// out. The hover fill fades out faster.
   static var motion: TimeInterval = 0.18
   static let fillFadeOut: TimeInterval = 0.12
-  /// The items' tooltips change at once from one to the next (D1a).
+  /// The items' tooltips change at once from one to the next.
   static let tooltipGroup = "clair.spaceSwitcher"
 
   /// Reduce Motion, which tests set.
@@ -79,14 +77,14 @@ final class SpaceSwitcherView: ElementView {
   private var dragged: SpaceID?
   /// The item a drop has just moved, and where its drawing was let go, in
   /// the strip: until the Spaces' new order is laid out, the items stay
-  /// drawn where the drag left them (add-space-shortcut-setting D8).
+  /// drawn where the drag left them.
   private var landing: (spaceID: SpaceID, drawnMinX: CGFloat)?
   /// The new order has arrived, and the strip's next layout places it.
   private var landingIsDue = false
   /// The item under the pointer.
   private var hoveredID: SpaceID?
   /// The item that is the wide one in a compact strip: the hovered one, or
-  /// else the current Space's, as of the last time it settled (D4).
+  /// else the current Space's, as of the last time it settled.
   private var wideID: SpaceID?
   /// Between a press on an item and its release, the wide item stays.
   private var isPressing = false
@@ -212,7 +210,7 @@ final class SpaceSwitcherView: ElementView {
     let hasWide = wideID.map { id in items.contains { $0.spaceID == id } } ?? true
     if currentID != oldCurrent, hasWide, hadItems, isCompact, animates {
       // The items slide to the new current Space's, which is an animation:
-      // a turn later, outside this pass (adopt-idiomatic-appkit-window D9).
+      // a turn later, outside this pass.
       settleReveals = true
       scheduleSettle()
     } else if !hasWide || (currentID != oldCurrent && !isPressing) {
@@ -232,9 +230,8 @@ final class SpaceSwitcherView: ElementView {
     let view = SpaceSwitcherItemView(item: item)
     view.tooltips = tooltips
     // Narrower before anything else in the footer gives way, and before the
-    // strip grows past the switcher and the sidebar's chosen width (adopt-
-    // idiomatic-appkit-window D3); above what centres the footer's middle,
-    // which would otherwise tie with it.
+    // strip grows past the switcher and the sidebar's chosen width; above
+    // what centres the footer's middle, which would otherwise tie with it.
     view.setContentCompressionResistancePriority(.sidebarWidth - 100, for: .horizontal)
     view.translatesAutoresizingMaskIntoConstraints = false
     view.animates = { [weak self] in self?.animates ?? false }
@@ -330,7 +327,7 @@ final class SpaceSwitcherView: ElementView {
     settleScheduled = false
     let reveals = settleReveals
     settleReveals = false
-    // The wide item stays while a press or a drag lasts (D4).
+    // The wide item stays while a press or a drag lasts.
     guard !isPressing else { return }
     let wanted = wantedWideID
     guard wanted != wideID || reveals else { return }
@@ -403,9 +400,8 @@ final class SpaceSwitcherView: ElementView {
 
   /// The item follows the pointer along the strip, above the others, and
   /// the items it has passed slide toward the place it left, so the gap
-  /// shows where it would land (add-space-shortcut-setting D8). With more
-  /// Spaces than fit, it works only among the items in sight: it doesn't
-  /// scroll the strip.
+  /// shows where it would land. With more Spaces than fit, it works only
+  /// among the items in sight: it doesn't scroll the strip.
   private func drag(_ spaceID: SpaceID, by translation: CGFloat) {
     landing = nil
     landingIsDue = false
@@ -533,11 +529,10 @@ private final class SwitcherStripView: NSStackView {
 /// 4 pt is a drag along the strip, which Esc cancels; one that doesn't is a
 /// click.
 ///
-/// It draws three layers, so that each change is one Core Animation animates
-/// (match-arc-space-indicators D5): the icon in grey, the icon in full colour
-/// over it, and the dot. What they show comes from whether its Space is
-/// current, whether the pointer is on it, and whether the strip is compact
-/// and it is the wide item there (D4).
+/// It draws three layers, so that each change is one Core Animation animates:
+/// the icon in grey, the icon in full colour over it, and the dot. What they
+/// show comes from whether its Space is current, whether the pointer is on
+/// it, and whether the strip is compact and it is the wide item there.
 final class SpaceSwitcherItemView: NSView {
   /// How far a press moves before it's a drag.
   static let dragDistance: CGFloat = 4
@@ -575,8 +570,7 @@ final class SpaceSwitcherItemView: NSView {
   private(set) var dragOffset: CGFloat = 0
 
   /// Moves the drawing along the strip: at once under the pointer, or over
-  /// the switcher's motion for an item that makes room or goes back
-  /// (add-space-shortcut-setting D8).
+  /// the switcher's motion for an item that makes room or goes back.
   func setDragOffset(_ offset: CGFloat, animated: Bool) {
     // A move at once ends a slide still under way, which would otherwise
     // go on from where the drawing no longer is.
@@ -790,7 +784,7 @@ final class SpaceSwitcherItemView: NSView {
     }
   }
 
-  /// What the layers show (D4's table).
+  /// What the layers show.
   struct Look: Equatable {
     var greyIconOpacity: CGFloat
     var colourIconOpacity: CGFloat
@@ -921,9 +915,8 @@ final class SpaceSwitcherItemView: NSView {
 
   // MARK: The tooltip
 
-  /// The item's tooltip (D1, D2): the Space's name, its profile
-  /// and its shortcut, above the item where it is on the screen, in the
-  /// switcher's group.
+  /// The item's tooltip: the Space's name, its profile and its shortcut,
+  /// above the item where it is on the screen, in the switcher's group.
   var tooltip: Tooltip? {
     guard let item, let window else { return nil }
     return Tooltip(

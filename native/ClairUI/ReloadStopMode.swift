@@ -5,9 +5,9 @@
 import Foundation
 import Observation
 
-/// What the reload button shows, following Chromium's Views `ReloadButton`
-/// (arc-navigation-feedback design D2). It's free of AppKit: the caller
-/// passes the time, and calls `tick(now:)` at `nextDeadline`.
+/// What the reload button shows, following Chromium's Views `ReloadButton`.
+/// It's free of AppKit: the caller passes the time, and calls `tick(now:)` at
+/// `nextDeadline`.
 ///
 /// - When a load ends while the pointer is on stop, the button stays stop but
 ///   disabled until the pointer leaves or `modeSwitchDelay` passes, so a
@@ -18,7 +18,7 @@ import Observation
 /// - A forced change, such as a tab switch, applies at once, except that
 ///   reload turns into stop only once the load has run for `stopDelay`, as
 ///   in Arc, so a page that loads quickly, or a Peek that opens on one, never
-///   flashes stop (add-peek design D12).
+///   flashes stop.
 struct ReloadStopMode: Equatable {
   enum Mode: Equatable {
     case reload

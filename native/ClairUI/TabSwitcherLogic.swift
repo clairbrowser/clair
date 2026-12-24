@@ -6,9 +6,9 @@ import AppKit
 import ClairHost
 
 /// A window's tabs in the order it last showed them, most recent first, for
-/// Ctrl+Tab's switcher (add-tab-switcher-and-tabs-menu design D1). An entry
-/// is a row's tab: a tab and its Peek are one, as the two tabs of a split
-/// are, through its leading pane. It holds only open tabs, so it needs no cap.
+/// Ctrl+Tab's switcher. An entry is a row's tab: a tab and its Peek are one,
+/// as the two tabs of a split are, through its leading pane. It holds only
+/// open tabs, so it needs no cap.
 struct RecentTabs: Equatable {
   private(set) var ids: [TabID] = []
 
@@ -53,8 +53,8 @@ struct RecentTabs: Equatable {
   }
 }
 
-/// Ctrl+Tab's switcher while Ctrl is held (add-tab-switcher-and-tabs-menu
-/// D2, D3): its cards, the selected one, and whether the panel shows yet.
+/// Ctrl+Tab's switcher while Ctrl is held: its cards, the selected one, and
+/// whether the panel shows yet.
 struct SwitcherState: Equatable {
   /// The cards the panel holds at most.
   static let maxCards = 5
@@ -129,10 +129,8 @@ struct SwitcherState: Equatable {
 }
 
 /// The switcher panel's sizes, from Arc's measurements
-/// (add-tab-switcher-and-tabs-menu D3, docs/reference/arc-tab-switcher.md),
-/// in points. The
-/// panel lays its cards out by them (adopt-idiomatic-appkit-window D6), and
-/// is as big as its cards.
+/// (docs/reference/arc-tab-switcher.md), in points. The panel lays its cards
+/// out by them, and is as big as its cards.
 enum SwitcherLayout {
   /// A card's preview of its page, 3:2.
   static let previewSize = CGSize(width: 157.5, height: 105)
@@ -158,8 +156,7 @@ enum SwitcherLayout {
   static let previewRadius: CGFloat = 5
   static let faviconSize: CGFloat = 16
   /// The recording dot's centre, from the preview's leading and top edges, as
-  /// in Arc (add-switcher-recording-dot D4): the dot reaches 6 pt past them,
-  /// inside the highlight.
+  /// in Arc: the dot reaches 6 pt past them, inside the highlight.
   static let recordingDotInset: CGFloat = 4
   /// Arc's #F2F2F2 in Light Mode; the system's dark window background in
   /// Dark Mode, where Arc wasn't probed. The system's light one is white.
@@ -198,9 +195,9 @@ struct SwitcherCard: Identifiable {
   /// What VoiceOver and the runtime suite read: the title, or a split's
   /// two.
   let label: String
-  /// What its page, or either of a split's, does as the switcher opens
-  /// (add-switcher-recording-dot D3, D5): the card shows the recording dot
-  /// for some. A Peek's use isn't counted, as on the tab's row.
+  /// What its page, or either of a split's, does as the switcher opens:
+  /// the card shows the recording dot for some. A Peek's use isn't counted,
+  /// as on the tab's row.
   let indicators: TabIndicators
   var isRecording: Bool { indicators.isRecording }
 

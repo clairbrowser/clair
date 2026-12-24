@@ -7,15 +7,13 @@ import ClairHost
 
 extension TabIndicators {
   /// Whether the page uses the camera, the microphone or both, or another
-  /// page shares it, which shows the recording dot on its tab
-  /// (add-tab-recording-indicator D2, show-shared-tab-as-arc D2). A page's
-  /// own screen capture and location don't.
+  /// page shares it, which shows the recording dot on its tab. A page's own
+  /// screen capture and location don't.
   var isRecording: Bool { !intersection([.camera, .microphone, .shared]).isEmpty }
 }
 
-/// The recording dot on a tab's row, a split's chip or a favorite's tile
-/// (add-tab-recording-indicator D1, D3), and, larger, on a card of the tab
-/// switcher (add-switcher-recording-dot D1), as in Arc: a white disc, the
+/// The recording dot on a tab's row, a split's chip or a favorite's tile,
+/// and, larger, on a card of the tab switcher, as in Arc: a white disc, the
 /// view's own layer, holding a red core, a sublayer, whose opacity pulses
 /// from 1 to 0.36 and back every 1.5 s, in phase with every other dot, and
 /// stays whole under Reduce Motion. The colours are the same in Light and
@@ -137,9 +135,8 @@ final class RecordingDotView: ElementView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The core is a layer in the view's own bounds (adopt-idiomatic-appkit-window
-  /// D6, rule 7). The shadows are set here too: AppKit clears one set on a
-  /// view's own layer as the view is made.
+  /// The core is a layer in the view's own bounds. The shadows are set here
+  /// too: AppKit clears one set on a view's own layer as the view is made.
   override func layout() {
     super.layout()
     CATransaction.begin()

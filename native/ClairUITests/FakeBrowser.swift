@@ -113,7 +113,7 @@ final class FakeTab: NSObject, ClairTab {
   }
 }
 
-/// A stand-in for a pin snapshot (add-pinned-tabs-and-favorites design D10).
+/// A stand-in for a pin snapshot.
 final class FakePin: NSObject, ClairPin {
   let pinID: PinID
   let isFavorite: Bool
@@ -153,7 +153,7 @@ final class FakePin: NSObject, ClairPin {
   }
 }
 
-/// A stand-in for a folder snapshot (add-tab-folders design D2).
+/// A stand-in for a folder snapshot.
 final class FakeFolder: NSObject, ClairFolder {
   let folderID: FolderID
   let spaceID: SpaceID
@@ -180,8 +180,7 @@ final class FakeFolder: NSObject, ClairFolder {
   }
 }
 
-/// A stand-in for a pinned or favorited split snapshot (add-split-view
-/// design D10).
+/// A stand-in for a pinned or favorited split snapshot.
 final class FakePinnedSplit: NSObject, ClairPinnedSplit {
   let pinnedSplitID: PinnedSplitID
   let isFavorite: Bool
@@ -514,11 +513,10 @@ final class FakeWindow: NSWindow, ClairWindowControls {
 /// A stand-in for Chromium's `ClairBrowser`. Its helpers change the tabs and
 /// tell the host's observers and the window through the same calls Chromium
 /// makes, and it records the commands ClairUI sends. It keeps the engine's
-/// Space rules (add-spaces design D3, D4): the shown Space follows the active
-/// tab, a new tab joins the shown Space, and closing the active row shows the
-/// row the user came from, or the row above, or the row below. A regular
-/// window lists every tab of its Space and takes one another window holds,
-/// leaving that window a still (share-tabs-across-windows D1 to D4).
+/// Space rules: the shown Space follows the active tab, a new tab joins the
+/// shown Space, and closing the active row shows the row the user came from,
+/// or the row above, or the row below. A regular window lists every tab of
+/// its Space and takes one another window holds, leaving that window a still.
 final class FakeBrowser: NSObject, ClairBrowser {
   let host: FakeHost
   let window: NSWindow & ClairWindowControls
@@ -532,7 +530,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   private(set) var downloads: [any ClairDownload] = []
   private(set) var downloadProgress = DownloadProgress()
 
-  // The still (share-tabs-across-windows D2).
+  // The still.
   private(set) var stillTabID: TabID = ClairTabIDNone
   private(set) var stillImage: NSImage?
   /// The hidden placeholder tab under the still, in no Space, or none.
@@ -544,7 +542,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   var clairWindow: (any ClairWindow)?
   private static var nextBrowserID: BrowserID = 1
 
-  /// The row the user selected the active tab from (D4), or none.
+  /// The row the user selected the active tab from, or none.
   private(set) var cameFromID: TabID = ClairTabIDNone
   /// The tab last active in each Space, in this window.
   private var lastActive: [SpaceID: TabID] = [:]
@@ -565,7 +563,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     self.profileKind = profileKind
     browserID = Self.nextBrowserID
     Self.nextBrowserID += 1
-    // D3: a new window shows the Space last shown; incognito and guest
+    // A new window shows the Space last shown; incognito and guest
     // windows have a Space of their own.
     if profileKind == .regular {
       shownSpaceID = host.isSpace(host.lastShownSpaceID) ? host.lastShownSpaceID : host.spaces[0].spaceID
@@ -608,7 +606,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// A tab the window lists in some Space, whichever window holds it: the
-  /// tabs ClairUI's commands may name (D1).
+  /// tabs ClairUI's commands may name.
   private func rowTab(_ tabID: TabID) -> FakeTab? {
     guard let tab = host.tab(tabID) else { return nil }
     if tab.browserID == browserID { return tab }
@@ -618,15 +616,13 @@ final class FakeBrowser: NSObject, ClairBrowser {
     return tab
   }
 
-  /// The open pinned tabs of the Space the window shows, in the pins' order
-  /// (add-pinned-tabs-and-favorites D4).
+  /// The open pinned tabs of the Space the window shows, in the pins' order.
   var pinnedTabs: [FakeTab] {
     profileKind == .regular ? host.pinRecords(inSpace: shownSpaceID).compactMap { host.boundTab(of: $0.id) } : []
   }
 
   /// The rows of open tabs Clair picks the next tab from: open pinned tabs,
-  /// of a closed folder's those it lists (nest-tab-folders D10), then Today
-  /// rows.
+  /// of a closed folder's those it lists, then Today rows.
   var openRows: [TabID] {
     let listed = profileKind == .regular ? host.rowPins(inSpace: shownSpaceID) : []
     return listed.compactMap { host.boundTab(of: $0)?.tabID } + TabListLogic.rows(tabs).map(\.tabID)
@@ -694,16 +690,16 @@ final class FakeBrowser: NSObject, ClairBrowser {
   /// Closes a tab as Chromium does on its own, as when its page closes
   /// itself. If it was active, Chromium picks the tab after it in the strip,
   /// or before it, which may be in another Space; the window then shows that
-  /// tab's Space (D3, D4). A window showing a still of it shows its
-  /// placeholder as a new tab page (share-tabs-across-windows D2).
+  /// tab's Space. A window showing a still of it shows its placeholder as a
+  /// new tab page.
   func closeTabNow(_ tabID: TabID) {
     host.operation {
       guard let tab = tab(tabID) else { return }
-      // add-split-view D12: the other pane stays, by itself.
+      // The other pane stays, by itself.
       if tab.splitPartnerID != ClairTabIDNone {
         host.clearSplit(tabID)
       }
-      // A bound tab closing leaves its pin, unbound (D2).
+      // A bound tab closing leaves its pin, unbound.
       if let pinID = tab.pinID, host.boundTab(of: pinID)?.tabID == tabID {
         host.pageViews[tabID] = nil
         if cameFromID == tabID {
@@ -738,7 +734,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
         cameFromID = ClairTabIDNone
       }
       if activeTabID == tabID {
-        // A close that changes the active tab clears the came-from (D4).
+        // A close that changes the active tab clears the came-from.
         cameFromID = ClairTabIDNone
         isChoosingNext = true
         setActive(next)
@@ -749,8 +745,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// Makes a tab active, as Chromium does for any reason. The window shows
-  /// the tab's Space (D3), and remembers the row the user came from (D4).
-  /// The placeholder leaves both alone; any other tab ends the still.
+  /// the tab's Space, and remembers the row the user came from. The
+  /// placeholder leaves both alone; any other tab ends the still.
   func setActive(_ tabID: TabID) {
     host.operation {
       let previous = activeTabID
@@ -784,7 +780,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
         endStill()
       }
       clairWindow?.activeTabDidChange(tabID)
-      // D2: the row shown until now goes back to a window with a still of it,
+      // The row shown until now goes back to a window with a still of it,
       // if no window shows it.
       if previous != placeholderID, let from = self.tab(previous) {
         let row = from.peekParentID != ClairTabIDNone ? from.peekParentID : from.tabID
@@ -805,13 +801,13 @@ final class FakeBrowser: NSObject, ClairBrowser {
     clairWindow?.shownSpaceDidChange(spaceID, from: previous, swappedInFor: ClairBrowserIDNone)
   }
 
-  /// D4: the row to show before the active row `rowID` leaves the Space: the
+  /// The row to show before the active row `rowID` leaves the Space: the
   /// row the user came from, if it's still listed, or the nearest row above,
   /// or below, from every window's rows. With `avoidingShown`, for a close
   /// another window started, none another window shows.
   func nextRow(leaving rowID: TabID, avoidingShown: Bool = false) -> TabID? {
-    // add-pinned-tabs-and-favorites D4: open pinned tabs, then Today rows;
-    // unopened pins are passed over, and a favorite counts as came-from.
+    // Open pinned tabs, then Today rows; unopened pins are passed over, and a
+    // favorite counts as came-from.
     let rows = openRows
     let isFavorite = host.isFavoriteTab(rowID)
     let index = rows.firstIndex(of: rowID)
@@ -852,8 +848,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
       && TabListLogic.highlightedRow(activeTabID: activeTabID, in: tabs + pinnedTabs) == tabID
   }
 
-  /// add-profiles D9: the active tab moved to another Space; the window
-  /// shows that Space, with the tab still active.
+  /// The active tab moved to another Space; the window shows that Space, with
+  /// the tab still active.
   func followActiveTab() {
     guard let tab = tab(activeTabID), tab.spaceID != shownSpaceID else { return }
     lastActive[tab.spaceID] = tab.tabID
@@ -861,8 +857,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
     clairWindow?.activeTabDidChange(activeTabID)
   }
 
-  /// add-profiles D9: `tabID` was reopened in another profile; it closes at
-  /// once with its Peek, without its page asking, and picks no next tab.
+  /// `tabID` was reopened in another profile; it closes at once with its
+  /// Peek, without its page asking, and picks no next tab.
   func closeReopened(_ tabID: TabID) {
     guard let tab = tab(tabID) else { return }
     if let peek = self.tab(tab.peekID) {
@@ -872,14 +868,13 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// Closes a tab this window holds as Clair does, first showing the next
-  /// tab if it's the active row (D4, share-tabs-across-windows D3). The last
-  /// row of the Space leaves a new tab page with the command bar in its place,
-  /// and closing a new tab page that is the Space's only row closes the
-  /// window (add-profiles D13).
+  /// tab if it's the active row. The last row of the Space leaves a new tab
+  /// page with the command bar in its place, and closing a new tab page that
+  /// is the Space's only row closes the window.
   fileprivate func closeAsClair(_ tabID: TabID, forAnotherWindow: Bool = false) {
     guard let tab = tab(tabID) else { return }
-    // add-split-view D12: a pane of the shown split closes alone, and the
-    // other shows by itself; a pinned split's pane leaves its item (D10).
+    // A pane of the shown split closes alone, and the other shows by itself;
+    // a pinned split's pane leaves its item.
     if let partner = self.tab(tab.splitPartnerID), isShowingSplit(of: tabID) {
       if let pinID = tab.pinID, let other = partner.pinID,
         let split = host.pinRecord(pinID)?.splitID, host.pinRecord(other)?.splitID == split
@@ -912,7 +907,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     closeTabNow(tabID)
   }
 
-  /// D13: the user's close of the window, as its close button does, with
+  /// The user's close of the window, as its close button does, with
   /// `tabID` closing instead of being handed on.
   private func closeWindowAsUser(closing tabID: TabID) {
     // The page closes with the window, without another tab becoming active.
@@ -931,14 +926,14 @@ final class FakeBrowser: NSObject, ClairBrowser {
     closeWindow()
   }
 
-  // MARK: Tabs shared across windows (share-tabs-across-windows D1, D2, D4)
+  // MARK: Tabs shared across windows
 
-  /// D1: moves `tabID`, with its Peek, here and activates it. The window
+  /// Moves `tabID`, with its Peek, here and activates it. The window
   /// holding it keeps a still if it showed it.
   func take(_ tabID: TabID) {
     guard let tab = rowTab(tabID), tab.browserID != browserID, let holder = holder(of: tab) else { return }
     let row = tab.peekParentID != ClairTabIDNone ? tab.peekParentID : tab.tabID
-    // add-split-view: a split comes whole, both panes with their Peeks.
+    // A split comes whole, both panes with their Peeks.
     let partner = host.tab(row)?.splitPartnerID ?? ClairTabIDNone
     let panes = partner == ClairTabIDNone ? [row] : [row, partner]
     if panes.contains(where: holder.isActiveRow) {
@@ -965,7 +960,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
-  /// D2: another window took `row`, which this window showed.
+  /// Another window took `row`, which this window showed.
   fileprivate func beginStill(of row: TabID) {
     stillTabID = row
     stillImage = nextStillImage
@@ -975,7 +970,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     setActive(placeholderID)
   }
 
-  /// D2: another tab became active; the placeholder closes.
+  /// Another tab became active; the placeholder closes.
   private func endStill() {
     stillTabID = ClairTabIDNone
     stillImage = nil
@@ -986,7 +981,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     clairWindow?.stillDidChange()
   }
 
-  /// D2: the still's tab closed: the placeholder becomes a new tab page at
+  /// The still's tab closed: the placeholder becomes a new tab page at
   /// the top of the shown Space, with the command bar.
   func stillTabClosedForHost() {
     let placeholder = placeholderID
@@ -1002,7 +997,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     clairWindow?.showCommandBar(mode: .currentTab)
   }
 
-  /// D2: takes back the tab of its still, which no window shows any more,
+  /// Takes back the tab of its still, which no window shows any more,
   /// without becoming key.
   func takeBack(_ row: TabID) {
     guard stillTabID == row else { return }
@@ -1010,7 +1005,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// The window became key, as when the user clicks in it: it becomes the
-  /// most recently active, and takes back the tab of its still (D2).
+  /// most recently active, and takes back the tab of its still.
   func becomeKey() {
     host.operation {
       host.activated(self)
@@ -1020,7 +1015,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
-  /// D4: hands every tab, the placeholder left out, to the most recently
+  /// Hands every tab, the placeholder left out, to the most recently
   /// active other regular window. Returns whether there was one.
   private func handTabsToAnotherWindow() -> Bool {
     guard profileKind == .regular, let target = host.mostRecentBrowser(except: self) else { return false }
@@ -1037,7 +1032,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// Opens a Peek of `parent` right after it in its Space and shows it, as a
-  /// Shift+click does in Chromium (add-peek design D1).
+  /// Shift+click does in Chromium.
   @discardableResult
   func openPeek(of parent: TabID, title: String = "", url: String? = nil) -> FakeTab? {
     guard let parentTab = tab(parent) else { return nil }
@@ -1119,7 +1114,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// Reports a download starting from this window, as Chromium does once its
-  /// save path is decided (add-download-animation D1).
+  /// save path is decided.
   func startDownload(_ downloadID: String) {
     clairWindow?.downloadDidStart(downloadID)
   }
@@ -1148,9 +1143,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
     host.operation {
       record("showSpace \(spaceID)")
       guard profileKind == .regular, host.isSpace(spaceID), spaceID != shownSpaceID else { return }
-      // share-tabs-across-windows D3: the tab last active there here unless
-      // another window shows it, else the most recently active row no window
-      // shows, from any window.
+      // The tab last active there here unless another window shows it, else
+      // the most recently active row no window shows, from any window.
       let list = host.list(spaceID)
       let rows = TabListLogic.rows(list).map(\.tabID).filter { !host.isShown($0, except: self) }
       let last = lastActive[spaceID].flatMap { id -> TabID? in
@@ -1164,7 +1158,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
       } else if let recent {
         activateRow(recent)
       } else {
-        // D3: a Space with no tab to show opens a new tab page with the
+        // A Space with no tab to show opens a new tab page with the
         // command bar.
         addTab(url: "chrome://newtab/")
         clairWindow?.showCommandBar(mode: .currentTab)
@@ -1186,7 +1180,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func close(tab tabID: TabID) {
     host.operation {
       record("close \(tabID)")
-      // D4: Clair picks the next tab before it closes the active row, in the
+      // Clair picks the next tab before it closes the active row, in the
       // window that holds it.
       guard let tab = rowTab(tabID) else { return }
       holder(of: tab)?.closeAsClair(tabID, forAnotherWindow: tab.browserID != browserID)
@@ -1260,7 +1254,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
-  // MARK: Split view (add-split-view D2, D8, D10 to D12)
+  // MARK: Split view
 
   /// Whether the window shows `tabID`'s split: the active tab, or the Peek's
   /// parent, is one of its panes.
@@ -1291,10 +1285,10 @@ final class FakeBrowser: NSObject, ClairBrowser {
         tab.peekParentID == ClairTabIDNone, other.peekParentID == ClairTabIDNone,
         tab.splitPartnerID == ClairTabIDNone, other.splitPartnerID == ClairTabIDNone
       else { return }
-      // split-pins-by-copy D1, D2: a pinned tab's or favorite's page stays
-      // with its pin, and its copy joins the split. The split's row takes
-      // the place of the tab listed first, as the engine's does, so the
-      // newer tab moves beside the older one (ClairUI's own copies too).
+      // A pinned tab's or favorite's page stays with its pin, and its copy
+      // joins the split. The split's row takes the place of the tab listed
+      // first, as the engine's does, so the newer tab moves beside the older
+      // one (ClairUI's own copies too).
       let first = copyOfPinned(tab), second = copyOfPinned(other)
       if second > first {
         moveRow(second, beside: first, after: side == .trailing)
@@ -1309,8 +1303,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
-  /// split-pins-by-copy D1: the tab, or for a pinned tab's or favorite's
-  /// page a copy of it, a new Today tab at the top of the shown Space.
+  /// The tab, or for a pinned tab's or favorite's page a copy of it, a new
+  /// Today tab at the top of the shown Space.
   private func copyOfPinned(_ tab: FakeTab) -> TabID {
     guard tab.pinID != nil else { return tab.tabID }
     return addCopy(title: tab.title, url: tab.urlText)
@@ -1398,7 +1392,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
       else {
         return
       }
-      // split-pins-by-copy D1: a pinned tab's or favorite's copy.
+      // A pinned tab's or favorite's copy.
       let tabID = copyOfPinned(pane)
       guard let tab = rowTab(tabID) else { return }
       if tab.browserID != browserID {
@@ -1437,8 +1431,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
         dropped.splitPartnerID == ClairTabIDNone, dropped.peekParentID == ClairTabIDNone,
         newTabID != pane.splitPartnerID
       else { return }
-      // split-pins-by-copy D1: a pinned tab's or favorite's copy, beside the
-      // other pane.
+      // A pinned tab's or favorite's copy, beside the other pane.
       let newTabID = copyOfPinned(dropped)
       if newTabID != dropped.tabID {
         moveRow(newTabID, beside: partner.tabID, after: !pane.isLeadingPane)
@@ -1527,8 +1520,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
         parent.splitPartnerID == ClairTabIDNone
       else { return }
       unlinkPeek(peek.tabID)
-      // split-pins-by-copy D1: a pinned tab's or favorite's page stays with
-      // its pin, and its copy leads, the first Today row.
+      // A pinned tab's or favorite's page stays with its pin, and its copy
+      // leads, the first Today row.
       let lead = copyOfPinned(parent)
       if lead != parent.tabID {
         moveRow(peek.tabID, beside: lead, after: true)
@@ -1538,14 +1531,14 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
-  // MARK: Pins (add-pinned-tabs-and-favorites D4, D5)
+  // MARK: Pins
 
   func openPin(_ pinID: PinID) {
     host.operation {
       record("openPin \(pinID)")
       guard profileKind == .regular, let record = host.pinRecord(pinID) else { return }
-      // add-split-view D10: a pinned split opens each page that isn't open,
-      // as a split with its ratio.
+      // A pinned split opens each page that isn't open, as a split with its
+      // ratio.
       if let splitID = record.splitID, let split = host.splitRecord(splitID) {
         var panes: [TabID] = []
         for pin in host.pinRecords(ofSplit: splitID) {
@@ -1591,7 +1584,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func duplicate(tab tabID: TabID) { record("duplicate \(tabID)") }
   func setMuted(_ muted: Bool, tab tabID: TabID) { record("\(muted ? "mute" : "unmute") \(tabID)") }
 
-  // MARK: The tab switcher (add-tab-switcher-and-tabs-menu D1, D4)
+  // MARK: The tab switcher
 
   func show(tab tabID: TabID) {
     host.operation {
@@ -1678,7 +1671,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     record("infobar \(infobarID) \(tabID) \(action.rawValue)")
   }
 
-  // MARK: Bookmarks (add-bookmarks-menu design D3)
+  // MARK: Bookmarks
 
   var bookmarkFolders: [any ClairBookmarkFolder] { host.bookmarks.folders }
 
@@ -1701,7 +1694,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func requestClose() {
     host.operation {
       record("requestClose")
-      // D4: another regular window keeps the tabs, and this one closes.
+      // Another regular window keeps the tabs, and this one closes.
       if handTabsToAnotherWindow() {
         closeWindow()
       }

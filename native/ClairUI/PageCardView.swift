@@ -5,16 +5,16 @@
 import AppKit
 import ClairHost
 
-/// A pane's card, which holds its page (design D5, adopt-idiomatic-appkit-window
-/// D4): rounded corners from a masked container, and a soft shadow from the
-/// outer layer, since a masked layer can't cast one. The header runs across
-/// its top while the window shows it, and the page's surface fills the rest:
-/// the page, its DevTools, infobars, new tab page and crashed view.
+/// A pane's card, which holds its page: rounded corners from a masked
+/// container, and a soft shadow from the outer layer, since a masked layer
+/// can't cast one. The header runs across its top while the window shows it,
+/// and the page's surface fills the rest: the page, its DevTools, infobars,
+/// new tab page and crashed view.
 ///
-/// While a Peek shows (add-peek design D4), the surface holds the parent's
-/// page, shrunk a little and washed out, under a click catcher that closes
-/// the Peek; the Peek's page, with its DevTools, infobars and crashed view,
-/// is in the card's `peek`, which the page area places above both panes.
+/// While a Peek shows, the surface holds the parent's page, shrunk a little
+/// and washed out, under a click catcher that closes the Peek; the Peek's
+/// page, with its DevTools, infobars and crashed view, is in the card's
+/// `peek`, which the page area places above both panes.
 ///
 /// Laid out by constraints. The card reads nothing from the model: its
 /// pane's view controller sets what it shows (`PaneViewController`).
@@ -28,7 +28,7 @@ final class PageCardView: NSView {
   /// Peek, and Chromium's tab-modal dialogs centre on it.
   let surface = PageSurfaceView()
   /// The Peek's card and buttons, which the page area puts over the page
-  /// area, above both panes (D4).
+  /// area, above both panes.
   let peek = PeekView()
 
   /// The active tab's page: the Peek's while a Peek shows.
@@ -36,14 +36,14 @@ final class PageCardView: NSView {
   /// The page behind the Peek, while one shows.
   private(set) weak var parentPageView: NSView?
   /// The faded still of a page another window took, over the hidden
-  /// placeholder tab (share-tabs-across-windows D2).
+  /// placeholder tab.
   let stillView = StillView()
   private(set) weak var devToolsView: NSView?
   private var devToolsLayout = DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false)
 
   /// Holds the container; its layer's sublayer transform shrinks the whole
   /// card, corners and wash included, behind a Peek, as in Arc, without
-  /// resizing the page (add-peek design D4).
+  /// resizing the page.
   private let cardScaler = FlippedView()
   /// Washes the parent page out toward the window's background.
   private let wash = DynamicFillView(color: PeekWash.color)
@@ -56,10 +56,9 @@ final class PageCardView: NSView {
   /// The surface's top at the header's bottom, while it shows.
   private var surfaceBelowHeader: NSLayoutConstraint?
 
-  /// The toolbar across the card's top, while the window shows it
-  /// (add-page-toolbar D2): inside the container, so a Peek shrinks and
-  /// washes it with the page (D3). As tall as its controls make it
-  /// (adopt-idiomatic-appkit-window D5).
+  /// The toolbar across the card's top, while the window shows it: inside the
+  /// container, so a Peek shrinks and washes it with the page. As tall as its
+  /// controls make it.
   var toolbar: NSView? {
     didSet {
       guard toolbar !== oldValue else { return }
@@ -74,7 +73,7 @@ final class PageCardView: NSView {
       updateHeader()
     }
   }
-  /// The Peek's own toolbar, across the top of its card (D3).
+  /// The Peek's own toolbar, across the top of its card.
   var peekToolbar: NSView? {
     get { peek.toolbar }
     set { peek.toolbar = newValue }
@@ -107,7 +106,7 @@ final class PageCardView: NSView {
     }
   }
   /// Whether another page shares the card's tab, which draws the yellow
-  /// border around it (show-shared-tab-as-arc D3), but in page full screen.
+  /// border around it, but in page full screen.
   var isShared = false {
     didSet { if isShared != oldValue { updateSharedBorder() } }
   }
@@ -130,10 +129,9 @@ final class PageCardView: NSView {
     didSet { if infobarView !== oldValue { distributeSurfaceViews() } }
   }
 
-  /// Clair's new tab page, over a new tab page's empty web page
-  /// (add-new-tab-page-shortcuts D2): directly above the page, below the
-  /// infobars and the crashed view, with the page's frame. The page stays
-  /// visible beneath it, so it keeps the keyboard.
+  /// Clair's new tab page, over a new tab page's empty web page: directly
+  /// above the page, below the infobars and the crashed view, with the page's
+  /// frame. The page stays visible beneath it, so it keeps the keyboard.
   var newTabPageView: NSView? {
     didSet { if newTabPageView !== oldValue { distributeSurfaceViews() } }
   }
@@ -144,7 +142,7 @@ final class PageCardView: NSView {
   }
 
   /// Shows `tab`'s infobars and crashed page, or none without a tab, in
-  /// views that update in place (migrate-window-to-appkit D15).
+  /// views that update in place.
   func showOverlays(of tab: (any ClairTab)?, actions: (any OverlayActions)?) {
     if let tab, !tab.infobars.isEmpty {
       let view = infobarView ?? InfobarsView(actions: actions)
@@ -177,15 +175,15 @@ final class PageCardView: NSView {
   }
 
   /// Where and when the last left press in the card was, which a new Peek
-  /// grows from (add-peek design D5).
+  /// grows from.
   private var lastPress: (point: CGPoint, time: TimeInterval)?
   nonisolated(unsafe) private var pressMonitor: Any?
   /// Where the shown Peek grew from, in the card's coordinates, which it
   /// shrinks back to.
   private var peekOrigin: CGPoint?
 
-  /// The pane the card shows while split, for its accessibility identifier
-  /// (add-split-view D13): `clair.pane.N`, or `clair.card` outside a split.
+  /// The pane the card shows while split, for its accessibility identifier:
+  /// `clair.pane.N`, or `clair.card` outside a split.
   var paneIndex: Int? {
     didSet {
       if paneIndex != oldValue {
@@ -397,7 +395,7 @@ final class PageCardView: NSView {
   }
 
   /// What the card shows changes from one tab to another, or a Peek opens,
-  /// closes or expands (add-peek design D5).
+  /// closes or expands.
   private enum Transition {
     case none, open, close, expand
   }
@@ -513,7 +511,7 @@ final class PageCardView: NSView {
     return CGPath(roundedRect: rect, cornerWidth: Self.cornerRadius, cornerHeight: Self.cornerRadius, transform: nil)
   }
 
-  // MARK: Animation (add-peek design D5)
+  // MARK: Animation
 
   private var reduceMotion: Bool {
     NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -684,18 +682,18 @@ final class PageCardView: NSView {
   }
 }
 
-/// Where a page and what goes with it lie, in a card or a Peek
-/// (adopt-idiomatic-appkit-window D4): the infobars across the top, and
-/// below them the engine's views (the page, and docked DevTools), the new
-/// tab page over the page and the crashed view over all of it.
+/// Where a page and what goes with it lie, in a card or a Peek: the infobars
+/// across the top, and below them the engine's views (the page, and docked
+/// DevTools), the new tab page over the page and the crashed view over all of
+/// it.
 ///
 /// The engine's views keep their autoresizing masks: Clair never adds a
 /// constraint to a view the engine made, and sets their frames here, in
-/// `layout()` (D6, rule 7). Clair's own views are placed by constraints: the
-/// infobars against the top, as tall as they make themselves, the crashed
-/// view against the room below them, and the new tab page against
-/// `pageGuide`, the page's frame, which `layout()` sets from DevTools'
-/// placement in that room before the views are laid out.
+/// `layout()`. Clair's own views are placed by constraints: the infobars
+/// against the top, as tall as they make themselves, the crashed view against
+/// the room below them, and the new tab page against `pageGuide`, the page's
+/// frame, which `layout()` sets from DevTools' placement in that room before
+/// the views are laid out.
 final class PageSurfaceView: NSView {
   /// The page's frame: the room below the infobars, or the part of it
   /// docked DevTools leaves.
@@ -872,7 +870,7 @@ final class PageSurfaceView: NSView {
 
 /// The wash over the parent page behind a Peek: the window's background
 /// colour, light grey in Light Mode and dark grey in Dark Mode, part
-/// transparent (add-peek design D4).
+/// transparent.
 enum PeekWash {
   static let color = NSColor(name: "clair.peekWash") { appearance in
     appearance.isDark

@@ -5,11 +5,11 @@
 import AppKit
 import ClairHost
 
-/// One open back or forward menu (arc-navigation-feedback design D3): a
-/// native menu of the active tab's pages in that direction, nearest first,
-/// each with its favicon and title, from Chromium's `BackForwardMenuModel`
-/// through a `ClairHistoryMenu` session. Favicons that arrive while the menu
-/// is open replace the placeholder in place.
+/// One open back or forward menu: a native menu of the active tab's pages in
+/// that direction, nearest first, each with its favicon and title, from
+/// Chromium's `BackForwardMenuModel` through a `ClairHistoryMenu` session.
+/// Favicons that arrive while the menu is open replace the placeholder in
+/// place.
 final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelegate {
   static let iconSize = NSSize(width: 16, height: 16)
   /// What a page without a favicon yet shows, so titles stay aligned.

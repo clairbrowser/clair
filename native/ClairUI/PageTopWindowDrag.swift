@@ -4,10 +4,9 @@
 
 import AppKit
 
-/// Whether a drag from the top of the page moves the window (design D4 of
-/// `drag-window-from-page-top`). Read at each press, so a change applies to
-/// open windows at once. The Settings window will show it as "Allow window
-/// dragging from the top of webpages".
+/// Whether a drag from the top of the page moves the window. Read at each
+/// press, so a change applies to open windows at once. The Settings window
+/// will show it as "Allow window dragging from the top of webpages".
 struct WindowDragPreference {
   static let key = "ClairDragWindowFromPageTop"
 
@@ -23,14 +22,14 @@ struct WindowDragPreference {
   }
 }
 
-/// When a drag from the top of the page moves the window (design D1), as in
-/// Arc: a press in the strip under the arrow cursor arms it, and the press's
-/// first drag moves the window if the cursor is still the arrow. Any other
-/// cursor (the I-beam over text, the hand over links, a page's own cursor)
-/// leaves the drag to the page. A page that cancels the press under the arrow
-/// cursor, as some canvas apps and maps do, loses the drag to the window, as
-/// in Arc: keeping it would need the renderer's input acknowledgements
-/// through the contract.
+/// When a drag from the top of the page moves the window, as in Arc: a press
+/// in the strip under the arrow cursor arms it, and the press's first drag
+/// moves the window if the cursor is still the arrow. Any other cursor (the
+/// I-beam over text, the hand over links, a page's own cursor) leaves the
+/// drag to the page. A page that cancels the press under the arrow cursor, as
+/// some canvas apps and maps do, loses the drag to the window, as in Arc:
+/// keeping it would need the renderer's input acknowledgements through the
+/// contract.
 struct PageTopWindowDrag {
   /// Arc's strip: a press 58 pt below the page's top moves its window, one at
   /// 59 pt doesn't.
@@ -55,9 +54,9 @@ struct PageTopWindowDrag {
   /// The press whose first drag moves the window.
   private(set) var armedPress: Int?
 
-  /// Whether the strip takes a press itself (design D1, step 5): in a window
-  /// that isn't key, Chromium doesn't pass the first press to the page, so
-  /// the strip takes it, and AppKit's title bar can't.
+  /// Whether the strip takes a press itself: in a window that isn't key,
+  /// Chromium doesn't pass the first press to the page, so the strip takes
+  /// it, and AppKit's title bar can't.
   static func takesPress(_ event: Event, isWindowKey: Bool) -> Bool {
     event.kind == .press && !isWindowKey && event.isInStrip
   }
@@ -87,7 +86,7 @@ struct PageTopWindowDrag {
 /// After the window server takes a window drag, drags that still reach the
 /// app mean it didn't start: they're kept from the page, and so is the
 /// release if they went more than 1 pt, so the page neither selects nor
-/// clicks (design D1, step 3).
+/// clicks.
 struct WindowDragSafetyNet {
   private(set) var distance = CGVector.zero
 
@@ -101,7 +100,7 @@ struct WindowDragSafetyNet {
   }
 }
 
-/// A transparent strip over the top of the page (design D1 and D2).
+/// A transparent strip over the top of the page.
 ///
 /// In a key window it never takes a press: Chromium's page view hit-tests the
 /// window for every mouse event, so the strip's hit test sees the press and

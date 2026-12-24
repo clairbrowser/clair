@@ -4,8 +4,8 @@
 
 import AppKit
 
-// The footer's plus menu (match-arc-plus-menu): a popover of Clair's own, as
-// Arc's, in a child panel that takes the keyboard while it shows.
+// The footer's plus menu: a popover of Clair's own, as Arc's, in a child
+// panel that takes the keyboard while it shows.
 
 /// What the plus menu's rows ask the window to do.
 @MainActor
@@ -17,10 +17,10 @@ protocol PlusMenuActions: AnyObject {
 
 extension BrowserWindowController: PlusMenuActions {}
 
-/// The plus menu's highlighted row, which Return chooses (D3): the last row
-/// as it opens, the row under the pointer, none once the pointer has been
-/// over the rows and left them, and Up and Down stepping over the rows and
-/// going round, but doing nothing while none is highlighted, as in Arc.
+/// The plus menu's highlighted row, which Return chooses: the last row as it
+/// opens, the row under the pointer, none once the pointer has been over the
+/// rows and left them, and Up and Down stepping over the rows and going
+/// round, but doing nothing while none is highlighted, as in Arc.
 struct PlusMenuHighlight: Equatable {
   let rowCount: Int
   private(set) var row: Int?
@@ -50,7 +50,7 @@ struct PlusMenuHighlight: Equatable {
   }
 }
 
-/// What the release of the press that opened the plus menu does (D5).
+/// What the release of the press that opened the plus menu does.
 enum PlusMenuRelease: Equatable {
   case choose, keepOpen, close
 
@@ -62,9 +62,9 @@ enum PlusMenuRelease: Equatable {
   }
 }
 
-/// The plus menu's colours (D2), resolved for the appearance they're drawn
-/// in: an opaque surface, and the highlight and the line tinted with the
-/// Mac's accent colour, where Arc's take the Space's.
+/// The plus menu's colours, resolved for the appearance they're drawn in: an
+/// opaque surface, and the highlight and the line tinted with the Mac's
+/// accent colour, where Arc's take the Space's.
 enum PlusMenuFill {
   static let surface = NSColor(name: nil) {
     $0.isDark
@@ -88,9 +88,9 @@ enum PlusMenuFill {
 
 // MARK: The panel
 
-/// The plus menu's window (D1): a borderless child of the browser window
-/// above the footer, that takes the keyboard while it shows and stands for
-/// the browser window meanwhile, which stays main and is drawn as key.
+/// The plus menu's window: a borderless child of the browser window above the
+/// footer, that takes the keyboard while it shows and stands for the browser
+/// window meanwhile, which stays main and is drawn as key.
 final class PlusMenuPanel: NSPanel, StandsForParentWhileKey {
   /// Esc where the content doesn't take it.
   var onEscape: (() -> Void)?
@@ -118,12 +118,11 @@ final class PlusMenuPanel: NSPanel, StandsForParentWhileKey {
   }
 }
 
-/// The plus menu's content (D2, D3, D5): the surface with its arrow, and the
-/// rows over it in a column, with a line between groups. It takes the
-/// pointer, the keys and the clicks, and VoiceOver reads it as a menu of
-/// items. Its items are the window's for its whole life, as a window's
-/// profile is, so it's given them as it's made rather than reading them
-/// from the model.
+/// The plus menu's content: the surface with its arrow, and the rows over it
+/// in a column, with a line between groups. It takes the pointer, the keys
+/// and the clicks, and VoiceOver reads it as a menu of items. Its items are
+/// the window's for its whole life, as a window's profile is, so it's given
+/// them as it's made rather than reading them from the model.
 final class PlusMenuView: ElementView {
   /// A row was chosen.
   var onChoose: ((SpacesLogic.PlusMenuItem) -> Void)?
@@ -290,8 +289,8 @@ final class PlusMenuView: ElementView {
   }
 }
 
-/// The surface and its arrow, one drawn shape (D2), and the highlight
-/// behind the highlighted row, where the row is as it's drawn.
+/// The surface and its arrow, one drawn shape, and the highlight behind the
+/// highlighted row, where the row is as it's drawn.
 final class PlusMenuSurfaceView: NSView {
   var tipX: CGFloat = 0 {
     didSet { if tipX != oldValue { shapeChanged() } }
@@ -422,8 +421,8 @@ final class PlusMenuLineView: NSView {
   }
 }
 
-/// A row (D3): its icon, its semibold title and, for New Tab, its shortcut
-/// at the trailing end, 40 pt tall. VoiceOver reads it as a menu item.
+/// A row: its icon, its semibold title and, for New Tab, its shortcut at the
+/// trailing end, 40 pt tall. VoiceOver reads it as a menu item.
 final class PlusMenuRowView: ElementView {
   let item: SpacesLogic.PlusMenuItem
   let icon: NSImageView
@@ -484,7 +483,7 @@ final class PlusMenuRowView: ElementView {
 
 // MARK: Showing and closing
 
-/// Shows the plus menu (D6): a new panel each time, a child of the browser
+/// Shows the plus menu: a new panel each time, a child of the browser
 /// window above the footer's plus button, that takes the keyboard and fades
 /// in, growing from its arrow's tip, and gives the browser window the
 /// keyboard back as it goes. One per window, owned by its controller.
@@ -518,7 +517,7 @@ final class PlusMenuPresenter {
 
   var isOpen: Bool { panel != nil }
 
-  /// The plus button's press, from its first event to its release (D5).
+  /// The plus button's press, from its first event to its release.
   func press(_ press: IconButton.Press, on button: NSView) {
     switch press {
     case .began:
@@ -592,7 +591,7 @@ final class PlusMenuPresenter {
     watchClicks()
   }
 
-  /// The panel's frame (D4), set by hand, as a window's is.
+  /// The panel's frame, set by hand, as a window's is.
   private func place() {
     guard let panel, let view, let parent = parentWindow, let button, button.window === parent else { return }
     let buttonFrame = parent.convertToScreen(button.convert(button.bounds, to: nil))
@@ -632,8 +631,8 @@ final class PlusMenuPresenter {
   }
 
   /// A press outside the popover, in the browser window, only closes it, as
-  /// in Arc: it doesn't reach what it pressed (D6). One in another window
-  /// goes on, and the panel closes as it loses the keyboard.
+  /// in Arc: it doesn't reach what it pressed. One in another window goes on,
+  /// and the panel closes as it loses the keyboard.
   private func watchClicks() {
     guard monitor == nil else { return }
     monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {

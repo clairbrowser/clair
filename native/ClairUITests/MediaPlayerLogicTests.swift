@@ -9,8 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Which hosts are music sites (add-sidebar-media-player D4; `media-player`,
-/// "Music sites").
+/// Which hosts are music sites (`media-player`, "Music sites").
 struct MusicSitesTests {
   @Test func eachListedDomainAndItsSubdomainsCount() {
     #expect(MusicSites.domains.count == 8)
@@ -38,7 +37,7 @@ struct MusicSitesTests {
   }
 }
 
-/// Which tabs have a card, and their order (add-sidebar-media-player D3).
+/// Which tabs have a card, and their order.
 struct MediaPlayersTests {
   @Test func noTabWithMediaMeansNoCard() {
     var players = MediaPlayers()
@@ -121,8 +120,7 @@ struct MediaPlayersTests {
   }
 }
 
-/// The window's cards, from the tab changes it hears
-/// (add-sidebar-media-player D3).
+/// The window's cards, from the tab changes it hears.
 @MainActor
 struct MediaPlayerStateTests {
   private let host = FakeHost()
@@ -292,9 +290,9 @@ struct MediaPlayerStateTests {
     #expect(second.model.mediaPlayers.cards == [music.tabID, other.tabID])
   }
 
-  /// The window the user sees is one browser per profile (add-profiles D3):
-  /// swapping one in for another leaves the tab that one showed, so its card
-  /// shows, dismissed before or not, and the other dismissals stay.
+  /// The window the user sees is one browser per profile: swapping one in for
+  /// another leaves the tab that one showed, so its card shows, dismissed
+  /// before or not, and the other dismissals stay.
   @Test func aSwapLeavesTheTabTheWindowShowed() throws {
     let third = browser.addTab(title: "Third")
     browser.change(music.with(mediaPlayback: .playing))

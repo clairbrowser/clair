@@ -4,15 +4,14 @@
 
 import AppKit
 
-/// Looks for ambiguous layouts in the browser windows while Clair runs
-/// (adopt-idiomatic-appkit-window D12), on only when the environment has
-/// `CLAIR_LAYOUT_CHECK`, as the runtime suite and the probe's launcher set
-/// it; a shipped Clair never does. At the end of a turn of the run loop, at
-/// most once a second, it lays out each watched window, and its child
-/// windows, walks their views, and logs an error naming each view whose
-/// layout is ambiguous, once. `tests/runtime/run.sh` and
-/// `tests/probe/resize-walk.sh` fail on the error, which starts with
-/// `LayoutCheck.marker`.
+/// Looks for ambiguous layouts in the browser windows while Clair runs,
+/// on only when the environment has `CLAIR_LAYOUT_CHECK`, as the runtime
+/// suite and the probe's launcher set it; a shipped Clair never does. At the
+/// end of a turn of the run loop, at most once a second, it lays out each
+/// watched window, and its child windows, walks their views, and logs an
+/// error naming each view whose layout is ambiguous, once.
+/// `tests/runtime/run.sh` and `tests/probe/resize-walk.sh` fail on the error,
+/// which starts with `LayoutCheck.marker`.
 ///
 /// AppKit reports constraints that can't all hold by itself, in its own log
 /// (`com.apple.AppKit`, category `Layout`), which those scripts read too.

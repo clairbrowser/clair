@@ -7,10 +7,9 @@ import ClairHost
 import Observation
 import SwiftUI
 
-/// The Link Rules dialog (add-link-rules design D5): Dia's controls and
-/// layout on a Clair dialog. The rows are its content, "Add Rule" its leading
-/// button, and Cancel, which turns into "Discard Changes" over unsaved edits,
-/// and Done its buttons.
+/// The Link Rules dialog: Dia's controls and layout on a Clair dialog. The
+/// rows are its content, "Add Rule" its leading button, and Cancel, which
+/// turns into "Discard Changes" over unsaved edits, and Done its buttons.
 enum LinkRulesDialog {
   /// Dia's dialog is 640 pt wide.
   static let width: CGFloat = 640
@@ -148,8 +147,8 @@ struct LinkRulesList: View {
       // focusing it now would be dropped.
       Task { @MainActor in focusedField = row }
     }
-    // Leaving a field rewrites its text as its option keeps it
-    // (import-link-rules D7): focus moving to another row's field or away...
+    // Leaving a field rewrites its text as its option keeps it: focus moving
+    // to another row's field or away...
     .onChange(of: focusedField) { old, _ in
       if let old {
         Self.afterTheField { state.finishEditing(old) }

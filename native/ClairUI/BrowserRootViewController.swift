@@ -5,20 +5,20 @@
 import AppKit
 import ClairHost
 
-/// The browser window's content (adopt-idiomatic-appkit-window D2): one
-/// translucent material behind everything, the split view of the sidebar and
-/// the page, the floating panel the hidden sidebar is revealed in, the edge
-/// that resizes it there, and the overlays above them.
+/// The browser window's content: one translucent material behind everything,
+/// the split view of the sidebar and the page, the floating panel the hidden
+/// sidebar is revealed in, the edge that resizes it there, and the overlays
+/// above them.
 ///
-/// It also keeps the sidebar where the model says (D3): docked in the split
+/// It also keeps the sidebar where the model says: docked in the split
 /// view's item, collapsed out of the window, or floating over the page. A
 /// `ModelEffect` reads the model and collapses or expands the item, slides
 /// the panel in and out, and moves the sidebar between the two, never in a
-/// layout pass (D9).
+/// layout pass.
 ///
-/// Its view has the layout guides the overlays pin to (D6, rule 3): where
-/// the cards go, and the focused pane's page, which it moves to the pane
-/// the model focuses as it updates its constraints.
+/// Its view has the layout guides the overlays pin to: where the cards go,
+/// and the focused pane's page, which it moves to the pane the model focuses
+/// as it updates its constraints.
 final class BrowserRootViewController: NSViewController {
   let model: BrowserWindowModel
   let sidebar: SidebarViewController
@@ -27,8 +27,8 @@ final class BrowserRootViewController: NSViewController {
   /// The revealed sidebar's panel: a shadow around a lighter material.
   let revealedPanel = RevealedSidebarPanel()
   /// The grip across the panel's trailing edge, which resizes the revealed
-  /// sidebar (resize-revealed-sidebar design D1): shown while the panel
-  /// rests, and hidden while it's away, slides or docks.
+  /// sidebar: shown while the panel rests, and hidden while it's away, slides
+  /// or docks.
   let revealedEdge = RevealedSidebarEdge()
   /// How far the press that drags the edge was from the panel's trailing
   /// edge, or nil while none does.
@@ -36,7 +36,7 @@ final class BrowserRootViewController: NSViewController {
   private(set) var reveal: SidebarRevealController?
   private let background = NSVisualEffectView()
   /// Arc's near-black in Dark Mode over the window's material, which is grey
-  /// there; clear in Light Mode (design D18).
+  /// there; clear in Light Mode.
   private let backgroundTint = DynamicFillView(color: SidebarTint.window)
   /// The panel's leading edge from the window's, which slides it in and out.
   private var panelLeading: NSLayoutConstraint?
@@ -62,7 +62,7 @@ final class BrowserRootViewController: NSViewController {
   private var focusedPane: Int?
 
   /// Edit > Copy URL (Shift+Cmd+C), which reaches the window through the
-  /// responder chain (design D18).
+  /// responder chain.
   var onCopyURL: (() -> Void)?
   var canCopyURL: () -> Bool = { false }
 
@@ -172,7 +172,7 @@ final class BrowserRootViewController: NSViewController {
     if split.sidebarHost.holdsSidebar { sidebar.placeWindowControls() }
   }
 
-  // MARK: The overlays' guides (D6, rule 3)
+  // MARK: The overlays' guides
 
   /// The page area's guide, and the focused pane's on the pane the model
   /// focuses: the leading one, but in a split whose trailing pane has the
@@ -229,9 +229,9 @@ final class BrowserRootViewController: NSViewController {
 
   /// In full screen there's no desktop behind the window to blend with, and
   /// macOS redraws the behind-window material darker for about a second
-  /// whenever the sidebar redraws, as on hover (design D18). An opaque fill
-  /// of the material's usual colour covers it there. In page full screen the
-  /// page covers everything.
+  /// whenever the sidebar redraws, as on hover. An opaque fill of the
+  /// material's usual colour covers it there. In page full screen the page
+  /// covers everything.
   private func updateMaterial() {
     backgroundTint.color = model.isWindowFullscreen ? SidebarTint.fullScreen : SidebarTint.window
     let bare = model.isPageFullscreen
@@ -239,7 +239,7 @@ final class BrowserRootViewController: NSViewController {
     backgroundTint.isHidden = bare
   }
 
-  // MARK: The sidebar's place (D3)
+  // MARK: The sidebar's place
 
   /// The panel's leading constant while it's out of the window, its shadow
   /// included.
@@ -391,7 +391,7 @@ final class BrowserRootViewController: NSViewController {
     panelLeading?.constant = awayConstant
   }
 
-  // MARK: The revealed sidebar's edge (resize-revealed-sidebar design D2 to D5)
+  // MARK: The revealed sidebar's edge
 
   /// Where the revealed edge goes for a sidebar asked to be `width` wide,
   /// and what that chooses: the docked divider's placement, with the same
@@ -415,7 +415,7 @@ final class BrowserRootViewController: NSViewController {
   }
 
   /// A press on the revealed edge, at `point` in the window: the sidebar
-  /// stays revealed until its release, wherever the pointer goes (D4).
+  /// stays revealed until its release, wherever the pointer goes.
   func pressRevealedEdge(at point: NSPoint) {
     edgePressOffset = view.convert(point, from: nil).x - revealedPanel.frame.maxX
     reveal?.isHeld = true
@@ -485,7 +485,7 @@ final class BrowserRootViewController: NSViewController {
   }
 }
 
-/// An animation group of the window's whose end is certain (D10): its
+/// An animation group of the window's whose end is certain: its
 /// completion runs once, when AppKit's group ends or at a deadline after
 /// it should have, whichever comes first. A split view's collapse ends with
 /// what Core Animation draws, so a window out of sight might never see it,
@@ -553,7 +553,7 @@ final class WindowRootView: NSView {
   }
 
   /// Edit > Copy URL (Shift+Cmd+C), which reaches the window through the
-  /// responder chain (design D18).
+  /// responder chain.
   @objc func copyCurrentURL(_ sender: Any?) {
     copyURL?()
   }
@@ -569,7 +569,7 @@ extension WindowRootView: NSMenuItemValidation {
 /// a lighter material with a hairline edge, and the sidebar over it.
 final class RevealedSidebarPanel: NSView {
   private let background = NSVisualEffectView()
-  /// Over the material, so it's less translucent than a popover (design D18).
+  /// Over the material, so it's less translucent than a popover.
   private let tint = DynamicFillView(color: SidebarTint.revealed)
   static let cornerRadius: CGFloat = 10
 
@@ -706,7 +706,7 @@ final class DynamicFillView: NSView {
   }
 }
 
-/// The fills over the sidebar's materials (design D18).
+/// The fills over the sidebar's materials.
 enum SidebarTint {
   /// Arc's dark sidebar, which measures (16, 19, 25) in a window capture.
   /// Opaque: any translucency lets the desktop behind the window lighten it.

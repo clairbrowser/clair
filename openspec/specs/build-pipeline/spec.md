@@ -7,7 +7,7 @@ Defines how Clair is built and checked, so that most changes are checked in minu
 ## Requirements
 
 ### Requirement: Engine key
-The repository SHALL define an engine key: a hash computed from the contents of every input to the Chromium build, as listed in design D10. Files that are not Chromium build inputs MUST NOT affect the key.
+The repository SHALL define an engine key: a hash computed from the contents of every input to the Chromium build. Files that are not Chromium build inputs MUST NOT affect the key.
 
 #### Scenario: Engine input changes
 - **WHEN** a commit changes a file in `engine/patches/`

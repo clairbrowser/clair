@@ -5,9 +5,9 @@
 import Foundation
 import XCTest
 
-/// The certificate data check (keep-certificate-data-current D6): the
-/// component updater lets the PKI metadata component through, fetches it over
-/// HTTPS and installs it into the data folder.
+/// The certificate data check: the component updater lets the PKI metadata
+/// component through, fetches it over HTTPS and installs it into the data
+/// folder.
 @MainActor
 final class CertificateDataTests: RuntimeTestCase {
   override func setUp() async throws {

@@ -5,8 +5,7 @@
 import AppKit
 import ClairHost
 
-/// What a row of the tab list shows; each kind has its cell
-/// (migrate-sidebar-to-appkit D17).
+/// What a row of the tab list shows; each kind has its cell.
 enum TabListContent {
   case tab(TabCell.Content)
   case pin(PinCell.Content)
@@ -32,8 +31,7 @@ enum TabListContent {
 
 /// A row of the tab list: its box, which is inset from the list's edges and
 /// further in a folder, with the pill behind the row's content, all placed by
-/// constraints (adopt-idiomatic-appkit-window D6). A subclass per kind of row
-/// adds the content.
+/// constraints. A subclass per kind of row adds the content.
 ///
 /// The table reuses a cell for another row as the list scrolls and changes:
 /// `show(_:id:indent:)` gives it the row it shows now, and a cell keeps
@@ -49,14 +47,12 @@ class TabListCell: NSTableCellView {
   /// The row's ID in the list. Another row's ID means the cell is reused.
   private(set) var rowID: String?
 
-  /// How far the row is indented: a step for each folder it's listed under
-  /// (nest-tab-folders D5).
+  /// How far the row is indented: a step for each folder it's listed under.
   private(set) var indent: CGFloat = 0
 
   /// Whether the row is selected with Cmd+click or Shift+click, or as the
   /// active tab's among such rows: it shows the selection's fill, darker than
-  /// a row's under the pointer, and the active tab's row keeps its own look
-  /// (add-sidebar-multi-select D8).
+  /// a row's under the pointer, and the active tab's row keeps its own look.
   var isSelected = false {
     didSet {
       guard isSelected != oldValue else { return }
@@ -75,7 +71,7 @@ class TabListCell: NSTableCellView {
     if box.isAccessibilitySelected() != selected { box.setAccessibilitySelected(selected) }
   }
 
-  /// Whether a press draws the row smaller (D8).
+  /// Whether a press draws the row smaller.
   var isPressed = false {
     didSet { if isPressed != oldValue { updateScale() } }
   }
@@ -111,7 +107,7 @@ class TabListCell: NSTableCellView {
   /// Shows `content` as the row `id`. A cell given another row's content
   /// shows it at once, without the animations a row's own changes get.
   /// Its own indent changes over `slide`, with a folder that opens or closes
-  /// around it (nest-tab-folders D7).
+  /// around it.
   final func show(_ content: TabListContent, id: String, indent: CGFloat, slide: TimeInterval? = nil) {
     let isSameRow = id == rowID
     rowID = id
@@ -140,13 +136,13 @@ class TabListCell: NSTableCellView {
   }
 
   /// Shows `content`, which is another row's than before unless `isSameRow`.
-  /// What the row's tab shows, it reads itself as it lays out (D9); what
-  /// this changes, it changes only when it differs, so the list's update
-  /// lays out only the rows it changed.
+  /// What the row's tab shows, it reads itself as it lays out; what this
+  /// changes, it changes only when it differs, so the list's update lays out
+  /// only the rows it changed.
   func show(_ content: TabListContent, isSameRow: Bool) {}
 
   /// Reads what the row's tabs show, before the box lays out its views:
-  /// AppKit lays the box out again when that changes (D9).
+  /// AppKit lays the box out again when that changes.
   func layoutRow() {}
 
   func hoverChanged() {}
@@ -167,7 +163,7 @@ class TabListCell: NSTableCellView {
   /// The menu a right-click opens, or nil for the sidebar's own.
   func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? { nil }
 
-  // MARK: The split it would make (D9)
+  // MARK: The split it would make
 
   /// Shows the split that a drag on `side` would make of the row with the
   /// dragged tab, in place of the row, or the row again.
@@ -205,7 +201,7 @@ class TabListCell: NSTableCellView {
   // MARK: Layout
 
   /// The press's scale is a transform of the cell's layer about its middle,
-  /// in its own bounds (D6, rule 7).
+  /// in its own bounds.
   override func layout() {
     super.layout()
     updateScale()
@@ -382,7 +378,7 @@ final class PillView: NSView {
   private static let activeFill = SidebarFill.activePillColor(isWindowKey: true)
   private static let inactiveWindowFill = SidebarFill.activePillColor(isWindowKey: false)
 
-  /// The fill is a layer in the view's own bounds (D6, rule 7).
+  /// The fill is a layer in the view's own bounds.
   override func layout() {
     super.layout()
     withoutActions { fillLayer.frame = bounds }

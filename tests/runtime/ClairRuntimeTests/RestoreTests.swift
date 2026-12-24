@@ -29,9 +29,8 @@ extension Browser {
     try require(closed, "The last window didn't close: \(try await pageTargets().map(\.url))")
   }
 
-  /// keep-today-tabs-on-last-window-close D3: the profiles Local State lists
-  /// as waiting for their kept tabs to come back, read while Clair isn't
-  /// running.
+  /// The profiles Local State lists as waiting for their kept tabs to come
+  /// back, read while Clair isn't running.
   func reopenProfiles() throws -> [String] {
     let data = try Data(contentsOf: dataDirectory.appending(path: "Local State"))
     let state = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -118,10 +117,9 @@ enum SessionCommands {
 }
 
 /// Quitting and relaunching, with "When opening Clair, restore windows from
-/// previous session" on and off (add-spaces D11, add-profiles D6). Each test
-/// sets up everything one relaunch checks, since the relaunch is what takes
-/// the time; its steps check separate state, so a failure names what didn't
-/// come back.
+/// previous session" on and off. Each test sets up everything one relaunch
+/// checks, since the relaunch is what takes the time; its steps check
+/// separate state, so a failure names what didn't come back.
 @MainActor
 final class RestoreTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -168,12 +166,11 @@ final class RestoreTests: NativeWindowTestCase {
   /// With restoring on, one window of one profile comes back on the Space
   /// and tab it showed, both Spaces' tabs in order and a new tab page left
   /// in Home gone; Restore Last Closed Tab returns a tab to its Space and
-  /// shows it.
-  /// split-pins-by-copy D3: a Today split an earlier version saved with a
-  /// favorite's own page comes back as its Today tab alone, in the split's
-  /// place, and the page open with its favorite (tasks 4.3). The session is
-  /// this version's, its tab marked as the favorite's while Clair is quit,
-  /// as an earlier version wrote it.
+  /// shows it. A Today split an earlier version saved with a favorite's own
+  /// page comes back as its Today tab alone, in the split's place, and the
+  /// page open with its favorite. The session is this version's, its tab
+  /// marked as the favorite's while Clair is quit, as an earlier version
+  /// wrote it.
   func testASavedSplitWithAFavoritesPageComesBackSeparated() async throws {
     executionTimeAllowance = 300
     try Harness.setRestoreWindows(true)
@@ -235,7 +232,7 @@ final class RestoreTests: NativeWindowTestCase {
     let workRows = browser.tabTitles
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
-    // A new tab page left open at quit doesn't come back (add-profiles D6).
+    // A new tab page left open at quit doesn't come back.
     let homeRows = browser.tabTitles.filter { $0 != "New Tab" }
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
@@ -278,8 +275,8 @@ final class RestoreTests: NativeWindowTestCase {
   /// With restoring on, two windows of one profile come back where they
   /// were, at their size, on two relaunches: A on the tab it showed, B, which
   /// showed a new tab page, on its Space's most recently active tab A doesn't
-  /// show (refine-tab-close-and-launch D5), with no new tab page, and the
-  /// Space's tabs, opened in both, in order.
+  /// show, with no new tab page, and the Space's tabs, opened in both, in
+  /// order.
   func testRestoringOnKeepsTwoWindows() async throws {
     try Harness.setRestoreWindows(true)
     let (browser, h1) = try await startWithPage("counter.html?h1")
@@ -330,8 +327,8 @@ final class RestoreTests: NativeWindowTestCase {
 
   /// With restoring on, a window of two profiles, resized and quit while it
   /// shows Work, of the second profile, comes back as one window at its
-  /// frame, on Work's tab, on two relaunches (add-profiles D6, #192); then
-  /// Restore Last Closed Tab, chosen in Home, brings back a tab Work closed.
+  /// frame, on Work's tab, on two relaunches (#192); then Restore Last Closed
+  /// Tab, chosen in Home, brings back a tab Work closed.
   func testRestoringOnKeepsAWindowOfTwoProfiles() async throws {
     try Harness.setRestoreWindows(true)
     let (browser, h1) = try await startWithPage("counter.html?h1")
@@ -513,12 +510,12 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertTrue(workBack, "Work doesn't list its tabs: \(browser.tabTitles)")
   }
 
-  /// With restoring off (refine-tab-close-and-launch D5): a relaunch onto a
-  /// Space with tabs, while another Space has tabs too, shows the tab last
-  /// active in it, here not its top row, with no new tab page in either list
-  /// and no command bar; a relaunch onto an empty Space while a favorite is
-  /// open shows the favorite, with no new tab page and the command bar
-  /// closed (browser-window spec, "Windows restored at launch").
+  /// With restoring off: a relaunch onto a Space with tabs, while another
+  /// Space has tabs too, shows the tab last active in it, here not its top
+  /// row, with no new tab page in either list and no command bar; a relaunch
+  /// onto an empty Space while a favorite is open shows the favorite, with no
+  /// new tab page and the command bar closed (browser-window spec, "Windows
+  /// restored at launch").
   ///
   /// A runtime test for what's written to disk and read by another launch:
   /// the session, and the Space and tab last shown.
@@ -674,8 +671,8 @@ final class RestoreTests: NativeWindowTestCase {
   /// With restoring off and two profiles, the start-up profile's Spaces
   /// empty and the last Space the other profile's: the window shows that
   /// Space's restored tab, with the command bar closed, though that profile
-  /// restores after the window shows (D10), and the first profile's Space
-  /// then shows one new tab page, not two (refine-tab-close-and-launch D9).
+  /// restores after the window shows, and the first profile's Space then
+  /// shows one new tab page, not two.
   func testRelaunchOntoAnotherProfilesSpace() async throws {
     executionTimeAllowance = 300
     try Harness.setRestoreWindows(false)
@@ -763,12 +760,11 @@ final class RestoreTests: NativeWindowTestCase {
     try await assertShowsLaunchedPage(browser, "with restoring on", suffix: "?launched-again")
   }
 
-  /// keep-today-tabs-on-last-window-close: closing the last window keeps its
-  /// Today tabs, and its open pinned tab and favorite come back not open
-  /// after a quit with no window open; a later quit with the window open
-  /// brings an opened pin back open (browser-window, "Tabs restored after a
-  /// quit with no window open"). Local State lists the profile until its tabs
-  /// are back.
+  /// Closing the last window keeps its Today tabs, and its open pinned tab
+  /// and favorite come back not open after a quit with no window open; a
+  /// later quit with the window open brings an opened pin back open
+  /// (browser-window, "Tabs restored after a quit with no window open").
+  /// Local State lists the profile until its tabs are back.
   func testQuittingWithNoWindowUnloadsPins() async throws {
     try Harness.setRestoreWindows(false)
     let (browser, first) = try await startWithPage("counter.html?pin")
@@ -830,12 +826,12 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertTrue(pinBack, "The pinned tab opened before a quit with the window open didn't come back open")
   }
 
-  /// keep-today-tabs-on-last-window-close D5: with no window open, the Dock
-  /// icon and Cmd+N each open one window as a launch does: on the Space and
-  /// tab it showed, its Today tabs in order, with no new tab page and the
-  /// command bar closed; closed on an open pinned tab, on the Space's last
-  /// active Today tab, the pin listed and not open; and closed with no Today
-  /// tab in the Space, on one new tab page with the command bar open.
+  /// With no window open, the Dock icon and Cmd+N each open one window as a
+  /// launch does: on the Space and tab it showed, its Today tabs in order,
+  /// with no new tab page and the command bar closed; closed on an open
+  /// pinned tab, on the Space's last active Today tab, the pin listed and not
+  /// open; and closed with no Today tab in the Space, on one new tab page
+  /// with the command bar open.
   func testReopeningTheLastWindow() async throws {
     executionTimeAllowance = 300
     try Harness.setRestoreWindows(false)
@@ -915,10 +911,10 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertTrue(homeKept, "Home's Today tab didn't come back with the emptied Space")
   }
 
-  /// keep-today-tabs-on-last-window-close D7: with no window open, the first
-  /// Cmd+Shift+T reopens the window, without the tab closed before it, and the
-  /// second brings that tab back, the window's tabs listed once; with no tab
-  /// closed before, Cmd+Shift+T alone reopens the window.
+  /// With no window open, the first Cmd+Shift+T reopens the window, without
+  /// the tab closed before it, and the second brings that tab back, the
+  /// window's tabs listed once; with no tab closed before, Cmd+Shift+T alone
+  /// reopens the window.
   func testRestoreLastClosedTabAfterTheLastWindowCloses() async throws {
     try Harness.setRestoreWindows(false)
     let (browser, docs) = try await startWithPage("counter.html?docs")

@@ -5,9 +5,8 @@
 import AppKit
 import ClairHost
 
-/// A key in a new tab page key cap (add-new-tab-page-shortcuts D5): an SF
-/// Symbol for a modifier and the click, the mark itself for a letter.
-/// `text` is what VoiceOver reads.
+/// A key in a new tab page key cap: an SF Symbol for a modifier and the
+/// click, the mark itself for a letter. `text` is what VoiceOver reads.
 struct NewTabPageKey: Equatable {
   let text: String
   /// The SF Symbols to try in turn; the first macOS has is drawn. Empty for a
@@ -39,13 +38,12 @@ struct NewTabPageKey: Equatable {
 }
 
 /// One row of the new tab page's list: what the shortcut does and its keys,
-/// each drawn as its own key cap (add-new-tab-page-shortcuts D6).
+/// each drawn as its own key cap.
 struct NewTabPageShortcut: Equatable {
   let label: String
   let keys: [NewTabPageKey]
 
-  /// What VoiceOver reads as the row's value: its keys, joined by spaces
-  /// (D7).
+  /// What VoiceOver reads as the row's value: its keys, joined by spaces.
   var keysText: String { keys.map(\.text).joined(separator: " ") }
 
   /// The four rows, top to bottom. The modifiers' glyphs and the letters are
@@ -72,10 +70,10 @@ struct NewTabPageShortcut: Equatable {
   }
 }
 
-/// When a card shows the new tab page's logo and shortcuts (D3): in a
-/// regular window, over a tab's own page, not a still, while that tab is on
-/// its new tab page and hasn't crashed. Incognito and guest windows keep
-/// Chromium's pages, which explain those modes.
+/// When a card shows the new tab page's logo and shortcuts: in a regular
+/// window, over a tab's own page, not a still, while that tab is on its new
+/// tab page and hasn't crashed. Incognito and guest windows keep Chromium's
+/// pages, which explain those modes.
 enum NewTabPageVisibility {
   static func shows(tab: (any ClairTab)?, profileKind: ProfileKind, showsStill: Bool) -> Bool {
     guard profileKind == .regular, !showsStill, let tab else { return false }
@@ -83,8 +81,8 @@ enum NewTabPageVisibility {
   }
 }
 
-/// What fits in a page of a given size (D4): the whole block, the logo
-/// alone, or nothing. The view centres what fits by constraints.
+/// What fits in a page of a given size: the whole block, the logo alone, or
+/// nothing. The view centres what fits by constraints.
 struct NewTabPageLayout: Equatable {
   enum Content: Equatable {
     case nothing, logo, shortcuts
@@ -119,7 +117,7 @@ struct NewTabPageLayout: Equatable {
   }
 }
 
-/// A key cap on the new tab page (D5): a filled rounded square with the key's
+/// A key cap on the new tab page: a filled rounded square with the key's
 /// symbol or letter centred in it. Every cap is the same size, so the caps
 /// line up in columns from the list's trailing edge. Neutral, unlike the
 /// tooltip's and the dialogs'.
@@ -174,7 +172,7 @@ enum NewTabKeyCap {
   }
 }
 
-/// The new tab page's colours (D4), which follow the window's appearance.
+/// The new tab page's colours, which follow the window's appearance.
 enum NewTabPageColors {
   /// The key caps' fill, so the logo and the caps are one grey.
   static var logo: NSColor { keyCapFill }
@@ -182,25 +180,24 @@ enum NewTabPageColors {
   static var keyCapFill: NSColor { .quaternaryLabelColor }
 }
 
-/// Clair's new tab page, over a new tab page's empty web page (D2): the
-/// grey logo and the shortcuts below it, centred. It draws no background: the
-/// page beneath is the card's own colour (empty-new-tab-page.patch), and
-/// covering a page's view with an opaque fill stops docked DevTools from
-/// painting. It takes no events: presses, right-clicks and scrolls reach the
-/// page beneath, which keeps the keyboard.
+/// Clair's new tab page, over a new tab page's empty web page: the grey logo
+/// and the shortcuts below it, centred. It draws no background: the page
+/// beneath is the card's own colour (empty-new-tab-page.patch), and covering
+/// a page's view with an opaque fill stops docked DevTools from painting. It
+/// takes no events: presses, right-clicks and scrolls reach the page beneath,
+/// which keeps the keyboard.
 ///
-/// Laid out by constraints (adopt-idiomatic-appkit-window D6): a column of
-/// the logo and a grid view of the shortcuts, each row's label at the
-/// leading edge and its key caps at the trailing edge, centred in the page.
-/// What fits is decided in `layout()` from the page's size, before the
-/// column is laid out (`NewTabPageLayout`).
+/// Laid out by constraints: a column of the logo and a grid view of the
+/// shortcuts, each row's label at the leading edge and its key caps at the
+/// trailing edge, centred in the page. What fits is decided in `layout()`
+/// from the page's size, before the column is laid out (`NewTabPageLayout`).
 final class NewTabPageView: NSView {
   /// `logo-mono-large.svg` from ClairUI's bundle: the cabbit's most detailed
-  /// drawing in one colour, as a template image. Dark Mode shows it (D8).
+  /// drawing in one colour, as a template image. Dark Mode shows it.
   static let logoImage = templateImage(named: "logo-mono-large")
   /// `logo-mono-tile.svg`: the same cabbit cut out of the icon's tile, so its
   /// fur is the page's colour and its features the logo's. Light Mode shows
-  /// it (D8).
+  /// it.
   static let tiledLogoImage = templateImage(named: "logo-mono-tile")
   /// Between a row's label and its first key cap, at the least.
   static let gap: CGFloat = 16
@@ -229,7 +226,7 @@ final class NewTabPageView: NSView {
   let labels: [NSTextField]
   let keyCaps: [NewTabKeyCapsView]
   /// What VoiceOver reads for each row: the label, with its keys as its
-  /// value (D7).
+  /// value.
   let rowElements: [NSAccessibilityElement]
   private let column = NSStackView()
   /// What the page's size has room for, from the last layout.
@@ -304,7 +301,7 @@ final class NewTabPageView: NSView {
     logoView.image = Self.logoImage(for: effectiveAppearance)
   }
 
-  /// Clicks go to the page beneath (D2).
+  /// Clicks go to the page beneath.
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   /// The list's width: the design's, or the widest row's when a translation
@@ -331,9 +328,9 @@ final class NewTabPageView: NSView {
     return row.union(CGRect(x: list.minX, y: row.minY, width: list.width, height: row.height))
   }
 
-  /// The rows that show, each where it is now; never the logo (D7). A
-  /// row's place is read as VoiceOver asks, outside any layout pass: in the
-  /// view's own `layout()`, the grid hasn't placed its rows yet.
+  /// The rows that show, each where it is now; never the logo. A row's place
+  /// is read as VoiceOver asks, outside any layout pass: in the view's own
+  /// `layout()`, the grid hasn't placed its rows yet.
   override func accessibilityChildren() -> [Any]? {
     guard content == .shortcuts else { return [] }
     for (index, element) in rowElements.enumerated() {
@@ -344,7 +341,7 @@ final class NewTabPageView: NSView {
 }
 
 /// A row's key caps, side by side, each the same size, so the caps line up
-/// in columns from the list's trailing edge (D5). VoiceOver reads them with
+/// in columns from the list's trailing edge. VoiceOver reads them with
 /// the row.
 final class NewTabKeyCapsView: NSView {
   let keys: [NewTabPageKey]

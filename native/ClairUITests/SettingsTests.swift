@@ -64,8 +64,8 @@ struct SettingsWindowTests {
     #expect(item.target == nil)
   }
 
-  /// add-profiles D12: the window opens on General each time, whichever page
-  /// it showed when it closed.
+  /// The window opens on General each time, whichever page it showed when it
+  /// closed.
   @Test func opensOnGeneralEachTime() throws {
     let settings = SettingsWindowController(host: FakeHost(), defaults: defaults)
     settings.show()
@@ -92,7 +92,7 @@ struct SettingsWindowTests {
   }
 
   /// The key and its two values are a stored format, which the engine reads
-  /// too: anything but "command" means Ctrl (add-space-shortcut-setting D1).
+  /// too: anything but "command" means Ctrl.
   @Test func theSpacesShortcutIsCtrlUnlessCmdIsStored() {
     #expect(SpaceShortcutPreference.key == "ClairSpaceShortcutModifier")
     let preference = SpaceShortcutPreference(defaults: defaults)
@@ -157,10 +157,9 @@ struct SettingsWindowTests {
   }
 }
 
-// MARK: Link rules (add-link-rules)
+// MARK: Link rules
 
-/// FakeHost keeps the rules as the engine's store does (add-link-rules D1,
-/// D3, D4; import-link-rules D5, D6).
+/// FakeHost keeps the rules as the engine's store does.
 @MainActor
 struct LinkRuleHostTests {
   /// Dia's rewriting of each kind of text, as measured: the text as the
@@ -188,8 +187,8 @@ struct LinkRuleHostTests {
   }
 }
 
-/// The Link Rules dialog (add-link-rules D5), one case per scenario of the
-/// link-rules spec from "Link Rules dialog" to "Discarding edits".
+/// The Link Rules dialog, one case per scenario of the link-rules spec from
+/// "Link Rules dialog" to "Discarding edits".
 @MainActor
 final class LinkRulesDialogTests {
   private let host = FakeHost()
@@ -443,7 +442,7 @@ final class LinkRulesDialogTests {
     #expect(answers == [false])
   }
 
-  // MARK: Options, placeholders and rewriting (import-link-rules D7)
+  // MARK: Options, placeholders and rewriting
 
   /// A new row matching `match` and holding `text`.
   private func row(_ match: LinkRuleMatch, _ text: String) throws -> (LinkRulesState, LinkRulesState.Row.ID) {
@@ -526,7 +525,7 @@ final class LinkRulesDialogTests {
   }
 }
 
-/// Settings › Links' "Link Rules…" (add-link-rules D7).
+/// Settings › Links' "Link Rules…".
 @MainActor
 struct LinkRulesButtonTests {
   private let defaults: UserDefaults = {

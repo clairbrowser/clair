@@ -256,20 +256,19 @@ simultaneously satisfy constraints") or a layout check's report that no
 state before reported fails. It prints each fault and
 exits 1 when there is any; each state's log is in `build/probe/resize-walk/`.
 `--selection` Cmd+clicks the first two Today tabs after each launch, so the
-walk runs with three rows selected (add-sidebar-multi-select), and fails a
+walk runs with three rows selected, and fails a
 state whose tree doesn't show them selected. It goes only with the states
 `shown`, `hidden`, `revealed`, `widest` and `narrowest`, whose setup keeps a
 selection, and not with `--incognito`. The state `narrowest` has the
 sidebar at 164 points, its least.
 `--media` plays `pages/media.html` in a Today tab in the background, so the
-walk runs with a media player's card in the sidebar
-(add-sidebar-media-player), and fails a state whose tree has no
+walk runs with a media player's card in the sidebar, and fails a state whose tree has no
 `clair.mediaPlayer` while the sidebar shows. It doesn't go with `--incognito`
 or `--recording`.
 `--appearance light` or `dark` switches the Mac to that mode for the walk and
 back after it, and `--incognito` walks an incognito window, which it opens
 after each launch; it has no Spaces, so the `split` state is skipped there.
-A fault `main` has too, which a later phase of the change fixes, is listed in
+A fault `main` has too, which a later change fixes, is listed in
 the script's `known` and printed as known without failing; take each out with
 its fix. None is listed now.
 It moves the window through System Events and drives Clair with the probe,

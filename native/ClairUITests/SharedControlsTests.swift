@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The shared pieces new window code is built from
-/// (adopt-idiomatic-appkit-window D8, D9).
+/// The shared pieces new window code is built from.
 @MainActor
 @Suite(.serialized)
 struct SharedControlsTests {

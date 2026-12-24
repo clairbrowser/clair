@@ -3,7 +3,7 @@
 
 The mark is Clair the cabbit, a cat with a rabbit's ears, on a colourful tile.
 The app icon is drawn five times, simpler as it gets smaller, and macOS shows
-each size its own drawing (design D2 of the redesign-app-icon-as-cabbit change):
+each size its own drawing:
 
   large   256 to 1024 px    everything
   dock    128 px            no whiskers or toes, a bolder face
@@ -15,7 +15,7 @@ Writes, relative to resources/icon/:
   drawings/<size>.svg                    the five drawings, on the app icon's 1024 px canvas,
                                            with the tile's shadow that macOS 15 shows
   logo-large.svg, logo.svg,              in-app colour logo: the large, dock, mid, small and
-    logo-mid.svg, logo-small.svg,          tiny drawings, cropped to the tile (design D5)
+    logo-mid.svg, logo-small.svg,          tiny drawings, cropped to the tile
     logo-tiny.svg
   logo-mono.svg, logo-mono-white.svg     one-colour logo and WebUI's dark-mode logo: the
                                            head and ears as a silhouette, the eyes cut out
@@ -40,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # The canvas is 1024 px with the tile inset 100 px, the layout macOS 11 to 15
 # expect of an app icon. macOS 26 and later mask the same tile to their rounder
-# corners (design D3).
+# corners.
 CX = 512
 TILE_INSET, TILE_SIDE, TILE_RADIUS = 100, 824, 185.4
 TILE = '<rect x="%d" y="%d" width="%d" height="%d" rx="%s"/>' % (
@@ -291,7 +291,7 @@ DEFS = background_defs() + """
 """ % TILE
 
 # The tile's own shadow, in the canvas's margin: macOS 15 shows the icon as drawn and
-# expects one. macOS 26 and later mask the icon to the tile and cast their own (design D3).
+# expects one. macOS 26 and later mask the icon to the tile and cast their own.
 TILE_SHADOW = '<rect x="%d" y="%d" width="%d" height="%d" rx="%s" fill="#000" fill-opacity="0.3" filter="url(#under)"/>' % (
     TILE_INSET, TILE_INSET + 10, TILE_SIDE, TILE_SIDE, TILE_RADIUS)
 
@@ -406,7 +406,7 @@ def cabbit(*, ear_w=1.0, inner_ear=True, tufts=2, stripes=True, stripe_w=15, whi
     inner = "".join(back) + f'<g transform="translate(0 {head_dy})">{"".join(head_parts)}</g>' + "".join(front)
     t = f"translate({CX} {CX + dy}) scale({grow}) translate({-CX} {-CX})"
     # Everything is clipped to the tile: macOS 26 and later shrink an icon that draws
-    # outside it onto a grey tile (design D3).
+    # outside it onto a grey tile.
     return f'<g clip-path="url(#tile)"><g filter="url(#drop)" transform="{t}">{inner}</g></g>'
 
 

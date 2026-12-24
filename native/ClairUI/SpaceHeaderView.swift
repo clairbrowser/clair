@@ -5,7 +5,7 @@
 import AppKit
 import ClairHost
 
-/// What the Space views ask the window to do (add-spaces design D10).
+/// What the Space views ask the window to do.
 @MainActor
 protocol SpaceActions: AnyObject {
   func showSpace(_ spaceID: SpaceID)
@@ -27,7 +27,7 @@ protocol SpaceActions: AnyObject {
   func beginChangingSpaceIcon()
   func endEditingSpaceHeader()
   /// The page takes the keyboard if nothing else has, as after Tab in the
-  /// Space's name field (migrate-window-to-appkit D19).
+  /// Space's name field.
   func returnKeyboardToPage()
   func renameSpace(_ spaceID: SpaceID, to name: String)
   func setIcon(_ icon: String?, forSpace spaceID: SpaceID)
@@ -37,7 +37,7 @@ protocol SpaceActions: AnyObject {
   func moveTab(_ tab: TabID, toSpace spaceID: SpaceID)
   func manageSpaces()
   /// New Folder: adds an open folder named "Untitled" at the end of the
-  /// pinned section, with its name in a field (add-tab-folders D6).
+  /// pinned section, with its name in a field.
   func newFolder()
 }
 
@@ -47,22 +47,20 @@ enum SpaceHeaderEdit: Equatable {
   case icon
 }
 
-/// The current Space's icon and name above the tab list
-/// (migrate-sidebar-to-appkit D18): the icon, an emoji 16.5 pt across from
-/// 18 pt in, then the name 44 pt in, or the name alone from 16 pt in. Under
-/// the pointer, while the Space has pinned tabs or folders, a pill shows, the
-/// name slides aside for the chevron, and a click anywhere on it collapses
-/// or expands the pinned section; the More
+/// The current Space's icon and name above the tab list: the icon, an emoji
+/// 16.5 pt across from 18 pt in, then the name 44 pt in, or the name alone
+/// from 16 pt in. Under the pointer, while the Space has pinned tabs or
+/// folders, a pill shows, the name slides aside for the chevron, and a click
+/// anywhere on it collapses or expands the pinned section; the More
 /// button opens its menu, as a right-click does. Rename Space… turns the name
 /// into a field, with "Done" where the More button is. A row or tile dropped
-/// on it is pinned last, under Arc's band (D7).
+/// on it is pinned last, under Arc's band.
 ///
-/// Laid out by constraints (adopt-idiomatic-appkit-window D6): the icon and
-/// the name, or its field, in a row whose start slides aside for the
-/// chevron, the name cut short before the More button. It reads what it
-/// shows in `layout()` (D9); what changes with an animation, or takes the
-/// keyboard, follows the model in a `ModelEffect` and the pointer as it
-/// moves.
+/// Laid out by constraints: the icon and the name, or its field, in a row
+/// whose start slides aside for the chevron, the name cut short before the
+/// More button. It reads what it shows in `layout()`; what changes with an
+/// animation, or takes the keyboard, follows the model in a `ModelEffect` and
+/// the pointer as it moves.
 final class SpaceHeaderView: ElementView {
   /// Arc's, recorded at 60 fps: the pill shows and goes at once, while the
   /// name slides aside, and back, in about 85 ms as the chevron fades. The
@@ -410,7 +408,7 @@ final class SpaceHeaderView: ElementView {
     layer.add(animation, forKey: "fade")
     guard !shows else { return }
     // Hidden once it's out, by the clock: a window out of sight may never
-    // finish the animation (D10).
+    // finish the animation.
     let timer = Timer(timeInterval: duration, repeats: false) { [weak self, weak view] _ in
       MainActor.assumeIsolated {
         guard let self, let view else { return }
@@ -478,7 +476,7 @@ final class SpaceHeaderView: ElementView {
   /// Focused, for VoiceOver, while the name's field has the keyboard.
   override func isAccessibilityFocused() -> Bool { field?.holdsKeyboard ?? false }
 
-  // MARK: Drops (D7)
+  // MARK: Drops
 
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
     dragOperation(sender)
@@ -519,7 +517,7 @@ final class SpaceHeaderView: ElementView {
   }
 
   /// The header's menu for `space`, which its More button and the sidebar's
-  /// own menu offer too (add-tab-folders D10).
+  /// own menu offer too.
   static func menuItems(for space: any ClairSpace, model: BrowserWindowModel, actions: (any SpaceActions)?)
     -> [MenuBuilder.Entry]
   {
@@ -543,7 +541,7 @@ final class SpaceHeaderView: ElementView {
     }
   }
 
-  /// Set Profile's items for `space` (add-profiles D10).
+  /// Set Profile's items for `space`.
   static func profileItems(for space: any ClairSpace, in spaces: SpacesModel, actions: (any SpaceActions)?)
     -> [MenuBuilder.Entry]
   {
@@ -675,7 +673,7 @@ private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
     case #selector(NSResponder.insertTab(_:)):
       // The keyboard goes on to the window's first control, and the field
       // stays open. With none, which is how the window is, it goes to the
-      // page (migrate-window-to-appkit D19).
+      // page.
       guard let window else { return false }
       window.makeFirstResponder(nil)
       window.selectNextKeyView(nil)

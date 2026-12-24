@@ -1,8 +1,7 @@
 #!/bin/bash
-# Follows the patch check on the engine update pull request
-# (automate-engine-updates D7). engine-update-status.yml runs it from main
-# after each CI run on the branch engine-update; it never checks out or runs
-# the pull request's code.
+# Follows the patch check on the engine update pull request.
+# engine-update-status.yml runs it from main after each CI run on the branch
+# engine-update; it never checks out or runs the pull request's code.
 #
 #   engine-update-status.sh
 #

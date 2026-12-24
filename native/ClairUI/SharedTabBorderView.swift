@@ -6,10 +6,9 @@ import AppKit
 import ClairHost
 
 /// The yellow border around the card of a tab that another page shares, as
-/// in Arc (show-shared-tab-as-arc D3): a line centred on the card's edge,
-/// whose width goes from 2 pt to 5 pt and back every 2 s while it shows, and
-/// stays 2 pt under Reduce Motion. The colour is the same in Light and Dark
-/// Mode.
+/// in Arc: a line centred on the card's edge, whose width goes from 2 pt to 5
+/// pt and back every 2 s while it shows, and stays 2 pt under Reduce Motion.
+/// The colour is the same in Light and Dark Mode.
 ///
 /// The view lies over the card, as big as it, and its line reaches past its
 /// edges. It takes no clicks, so the page under it does.
@@ -71,8 +70,7 @@ final class SharedTabBorderView: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The line is a layer in the view's own bounds (adopt-idiomatic-appkit-window
-  /// D6, rule 7).
+  /// The line is a layer in the view's own bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()

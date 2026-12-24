@@ -9,10 +9,9 @@ import Testing
 @testable import ClairUI
 
 /// What shows over the page and the window, pinned to the root's layout
-/// guides (adopt-idiomatic-appkit-window D6, rule 3; tasks 7.1 and 7.4):
-/// find and the notice at the focused pane's top-trailing corner below its
-/// header, the toast at the page area's bottom, the link status at its
-/// page's bottom-leading corner, the command bar a third of the way down,
+/// guides: find and the notice at the focused pane's top-trailing corner
+/// below its header, the toast at the page area's bottom, the link status at
+/// its page's bottom-leading corner, the command bar a third of the way down,
 /// centred on the window or the focused pane. Each follows the model with
 /// nothing telling it.
 @MainActor
@@ -71,7 +70,7 @@ struct OverlayPlacementTests {
 
   func near(_ a: CGFloat, _ b: CGFloat) -> Bool { nearly(a, b, in: root) }
 
-  // MARK: Find and the notice (7.1)
+  // MARK: Find and the notice
 
   /// Find, 10 pt inside the focused pane's top-trailing corner, below its
   /// header; in a split, the focused pane's, and the other's once it has
@@ -126,7 +125,7 @@ struct OverlayPlacementTests {
     #expect(overlays.subviews.last === notice)
   }
 
-  // MARK: The toast and the link status (7.1)
+  // MARK: The toast and the link status
 
   /// The toast, centred on the page area, 36 pt above its bottom, and no
   /// wider than it less 20 pt each side.
@@ -180,7 +179,7 @@ struct OverlayPlacementTests {
     #expect(near(frame(of: capsule).maxY, frame(of: card).maxY - 8))
   }
 
-  // MARK: The command bar (7.1)
+  // MARK: The command bar
 
   /// A third of the way down the window, 764 pt wide and centred on it, or
   /// on the focused pane while split, but inside the window; no wider than
@@ -212,7 +211,7 @@ struct OverlayPlacementTests {
     #expect(frame(of: split).minX >= 0 && frame(of: split).maxX <= 500)
   }
 
-  // MARK: Soundness (7.1, D12)
+  // MARK: Soundness
 
   /// The root with every overlay, at the window's minimum size and a large
   /// one, in a single page and in a split, with no ambiguity or conflict.
@@ -236,7 +235,7 @@ struct OverlayPlacementTests {
     expectSoundLayout(of: root, sizes: sizes)
   }
 
-  // MARK: Observation (7.4)
+  // MARK: Observation
 
   /// The link status shows Chromium's link once it's rested, and leaves
   /// after it.

@@ -5,10 +5,9 @@
 import AppKit
 import ClairHost
 
-/// The sidebar (migrate-sidebar-to-appkit D22). Its view is the sidebar's
-/// root, which the split view's sidebar item holds while it's docked, and the
-/// floating panel while it's revealed over the page
-/// (adopt-idiomatic-appkit-window D3).
+/// The sidebar. Its view is the sidebar's root, which the split view's
+/// sidebar item holds while it's docked, and the floating panel while it's
+/// revealed over the page.
 @MainActor
 final class SidebarViewController: NSViewController {
   let model: BrowserWindowModel
@@ -48,7 +47,7 @@ final class SidebarViewController: NSViewController {
     readWindowControls()
   }
 
-  // MARK: The window controls (place-traffic-lights-with-appkit D3)
+  // MARK: The window controls
 
   /// The trailing edge of the split view's sidebar item, from the window's
   /// leading edge, while the item holds the sidebar; nil while it floats.
@@ -119,10 +118,10 @@ final class SidebarViewController: NSViewController {
   }
 }
 
-/// Where the window controls go (design D4; place-traffic-lights-with-appkit
-/// D3): at Arc's offsets from the sidebar's top-leading corner, wherever the
-/// sidebar is, and hidden once it's off the window or a page is in full
-/// screen. The window's own title bar layout puts them there.
+/// Where the window controls go: at Arc's offsets from the sidebar's
+/// top-leading corner, wherever the sidebar is, and hidden once it's off the
+/// window or a page is in full screen. The window's own title bar layout puts
+/// them there.
 struct WindowControlsPlacement: Equatable {
   /// The close button's top-leading corner, from the sidebar's. Accessibility
   /// reports the buttons a point up and left of their frames, so this reads
@@ -150,11 +149,10 @@ struct WindowControlsPlacement: Equatable {
   }
 }
 
-/// The sidebar's root, as in Arc: one column (adopt-idiomatic-appkit-window
-/// D6) of the top row, the URL field and the extensions (`SidebarTopView`),
-/// the favorites, the Space's header and tabs or the New Space form
-/// (`SpacePagerView`), which take the room the others leave, the media
-/// player's cards (`MediaPlayerStackView`, add-sidebar-media-player D5), the
+/// The sidebar's root, as in Arc: one column of the top row, the URL field
+/// and the extensions (`SidebarTopView`), the favorites, the Space's header
+/// and tabs or the New Space form (`SpacePagerView`), which take the room the
+/// others leave, the media player's cards (`MediaPlayerStackView`), the
 /// update banner's slot and the footer, with no gaps but the list's top
 /// padding.
 ///
@@ -166,11 +164,11 @@ struct WindowControlsPlacement: Equatable {
 /// for when it needs one.
 ///
 /// It reads the model in `updateConstraints()`, which AppKit runs again when
-/// what it read changes (D9); the banner's slide is an effect of the model.
+/// what it read changes; the banner's slide is an effect of the model.
 final class SidebarRootView: NSView {
   /// The pill shows, and the complete card closes, by sliding 15 pt down
   /// and fading, with ease-in over 0.12 s, as the list makes and takes back
-  /// its room (add-update-banners D5).
+  /// its room.
   static var slotDuration: TimeInterval = 0.12
   static let slotSlide: CGFloat = 15
 
@@ -180,7 +178,7 @@ final class SidebarRootView: NSView {
   private var top: SidebarTopView?
   private var favorites: FavoritesView?
   /// Where a drag above the Space header opens the favorites' drop zone,
-  /// over the top, while the zone may open (show-favorites-drop-zone D1).
+  /// over the top, while the zone may open.
   private var opener: FavoritesOpenerView?
   private var openerBottom: NSLayoutConstraint?
   private var pager: SpacePagerView?
@@ -188,11 +186,10 @@ final class SidebarRootView: NSView {
   /// The media player's cards, between the list and the banner's slot: as
   /// tall as the cards it shows, so the list ends above them, and it takes
   /// its place from layout alone, so the cards jump when the slot below
-  /// opens (add-sidebar-media-player D5, D6).
+  /// opens.
   private(set) var players: MediaPlayerStackView?
   /// The banner's slot, between the players and the footer: as tall as what the
-  /// banner shows, so the list ends above it (keep-update-cards-off-tabs
-  /// D1), and no height without one.
+  /// banner shows, so the list ends above it, and no height without one.
   private let slot = NSView()
   private lazy var slotHeight = slot.heightAnchor.constraint(equalToConstant: 0)
   /// The banner's view, while its slot shows or slides out. It keeps the
@@ -249,8 +246,7 @@ final class SidebarRootView: NSView {
     // The list takes the room the others leave, and gives it up first in a
     // short window, down to the Space's header and the list's slack, which
     // its page holds just below required; then the favorites, whose height
-    // is theirs at `FavoritesView.heightPriority`, clip
-    // (adopt-idiomatic-appkit-window D6, rule 6).
+    // is theirs at `FavoritesView.heightPriority`, clip.
     pager.setContentHuggingPriority(.init(1), for: .vertical)
     pager.setContentCompressionResistancePriority(.init(1), for: .vertical)
     addSubview(constrained: column)
@@ -333,12 +329,12 @@ final class SidebarRootView: NSView {
 
   /// Shows the banner in its slot, or slides the slot out, keeping the last
   /// banner as it goes. A slide is an animation, so it starts here rather
-  /// than in a layout pass (D9).
+  /// than in a layout pass.
   private func followBanner() {
     let shown = model.updateBanner.banner
-    // add-sidebar-media-player D5, D6: under a player card, the cards show
-    // the list's line, and the banner keeps its open card's room from the
-    // moment it starts to open until it has closed, so the cards jump.
+    // Under a player card, the cards show the list's line, and the banner
+    // keeps its open card's room from the moment it starts to open until it
+    // has closed, so the cards jump.
     let hasPlayers = !model.mediaPlayers.cards.isEmpty
     let showsLine = model.tabListOverflows && !hasPlayers
     let animated = hasShownBanner && window?.isVisible == true
@@ -404,8 +400,7 @@ final class SidebarRootView: NSView {
   }
 
   /// Gives the slot `height`, which the list gives up or takes back. A list
-  /// that shows its last tab goes on showing it (keep-update-cards-off-tabs
-  /// D2).
+  /// that shows its last tab goes on showing it.
   private func setSlotHeight(_ height: CGFloat) {
     guard slotHeight.constant != height else { return }
     if height > slotHeight.constant { pager?.keepLastTabInView() }
@@ -472,8 +467,7 @@ final class SidebarRootView: NSView {
     return frames
   }
 
-  /// A download's glyph lands on the footer's downloads button
-  /// (add-download-animation D8).
+  /// A download's glyph lands on the footer's downloads button.
   func catchDownloadLanding() {
     footer?.catchDownloadLanding()
   }

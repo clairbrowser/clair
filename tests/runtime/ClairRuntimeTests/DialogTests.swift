@@ -6,7 +6,7 @@ import Foundation
 import XCTest
 
 extension Browser {
-  /// The dialog showing on any window (add-clair-dialogs).
+  /// The dialog showing on any window.
   var dialog: XCUIElement {
     ui.descendants(matching: .any).matching(identifier: "clair.dialog").firstMatch
   }
@@ -16,8 +16,8 @@ extension Browser {
   }
 }
 
-/// Clair's own dialogs (add-clair-dialogs task 2.2), through an extension's
-/// install dialog: it shows as a sheet and blocks its own window only.
+/// Clair's own dialogs, through an extension's install dialog: it shows as a
+/// sheet and blocks its own window only.
 @MainActor
 final class DialogTests: NativeWindowTestCase {
   /// Lets the test server's CRX ask to install (ungoogled-chromium's flag).
@@ -97,8 +97,7 @@ final class DialogTests: NativeWindowTestCase {
   }
 
   /// An extension asking to remove another (chrome.management.uninstall): the
-  /// remove dialog names it, and keeps its title and buttons
-  /// (name-extension-requesting-removal task 3.1).
+  /// remove dialog names it, and keeps its title and buttons.
   func testRemoveDialogNamesTheRequestingExtension() async throws {
     let target = "Clair Test Action"
     let requester = "Clair Test Remover"

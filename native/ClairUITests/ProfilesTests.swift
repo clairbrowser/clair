@@ -21,11 +21,10 @@ func profilesWindow(tabs: Int = 1, suite: String = #function)
   return (host, browser, controller, work, workProfile)
 }
 
-/// The fake engine's profile rules (add-profiles D1, D7, D9, D13), which the
-/// tests of ClairUI rely on.
+/// The fake engine's profile rules, which the tests of ClairUI rely on.
 @MainActor
 struct FakeProfilesTests {
-  /// D9: the Space's tabs reopen at their URLs, in order, without Peeks, and
+  /// The Space's tabs reopen at their URLs, in order, without Peeks, and
   /// the window shows the one reopened from its active tab.
   @Test func settingTheProfileReopensTheTabs() {
     let host = FakeHost()
@@ -53,7 +52,7 @@ struct FakeProfilesTests {
     #expect(host.commands.count == commands + 1)
   }
 
-  /// D9: moving a tab to a Space of another profile reopens it at the top.
+  /// Moving a tab to a Space of another profile reopens it at the top.
   @Test func movingAcrossProfilesReopensTheTab() {
     let host = FakeHost()
     let workProfile = host.addProfile("Work")
@@ -73,7 +72,7 @@ struct FakeProfilesTests {
   }
 }
 
-/// The model's profile calls (add-profiles D1, D7).
+/// The model's profile calls.
 @MainActor
 struct SpacesModelProfileTests {
   @Test func theModelFollowsTheHostsProfiles() {
@@ -120,8 +119,8 @@ struct SpacesModelProfileTests {
   }
 }
 
-/// The profile popup in the New Space form and Manage Spaces (add-profiles
-/// D12; profiles spec, "Choosing a profile for a new Space").
+/// The profile popup in the New Space form and Manage Spaces (profiles spec,
+/// "Choosing a profile for a new Space").
 @MainActor
 struct ProfilePopupTests {
   @Test func thePopupListsEveryProfileThenNewProfile() {
@@ -190,8 +189,8 @@ func typeName(_ text: String, in dialog: ClairDialog) throws {
   state.text = text
 }
 
-/// Set Profile, Change Profile and their confirmation (add-profiles D10;
-/// profiles spec, "Changing a Space's profile").
+/// Set Profile, Change Profile and their confirmation (profiles spec,
+/// "Changing a Space's profile").
 @MainActor
 struct SetProfileTests {
   @Test func anEmptySpaceChangesAtOnce() {
@@ -253,7 +252,7 @@ struct SetProfileTests {
     _ = workProfile
   }
 
-  /// D12: Manage Spaces asks in place of the list, and stays open.
+  /// Manage Spaces asks in place of the list, and stays open.
   @Test func manageSpacesAsksInPlace() throws {
     let (host, _, controller, _, workProfile) = profilesWindow()
     controller.manageSpaces()
@@ -268,7 +267,7 @@ struct SetProfileTests {
   }
 }
 
-/// The New, Rename and Delete profile dialogs (add-profiles D12).
+/// The New, Rename and Delete profile dialogs.
 @MainActor
 struct ProfileDialogTests {
   static func state(of dialog: ClairDialog) -> ProfileNameState? {
@@ -357,7 +356,7 @@ struct ProfileDialogTests {
   }
 }
 
-/// Settings › Profiles (add-profiles D12; profiles spec, "Profiles page").
+/// Settings › Profiles (profiles spec, "Profiles page").
 @MainActor
 struct ProfilesPageTests {
   @Test func theFirstProfileIsSelectedAndANeighbourAfterARemoval() {
@@ -451,7 +450,7 @@ struct ProfilesPageTests {
   }
 }
 
-/// D12: the slide across profiles, in a window the group swaps in.
+/// The slide across profiles, in a window the group swaps in.
 @MainActor
 struct SwapTests {
   @Test func aSwappedInWindowSlidesFromTheEarlierSpace() throws {
@@ -481,7 +480,7 @@ struct SwapTests {
     _ = browser
   }
 
-  /// D9: the shown Space's profile changed; the window of the new profile is
+  /// The shown Space's profile changed; the window of the new profile is
   /// swapped in for the same Space, with no slide, and Manage Spaces moves.
   @Test func aSwapForTheSameSpaceKeepsManageSpaces() throws {
     let (host, browser, controller, work, _) = profilesWindow()
@@ -519,7 +518,7 @@ struct SwapTests {
     #expect(incoming.dialogs.showing?.page.title == "Manage Spaces")
   }
 
-  /// D3: the window takes the sidebar and Manage Spaces of the window the
+  /// The window takes the sidebar and Manage Spaces of the window the
   /// engine names, not of another window showing the same Space.
   @Test func theSwapTakesFromTheWindowItReplaces() throws {
     let (host, browser, controller, work, _) = profilesWindow()

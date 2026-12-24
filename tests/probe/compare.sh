@@ -1,8 +1,7 @@
 #!/bin/bash
 # Compares two builds' windows: puts each in sidebar-state.sh's state,
 # captures it in a list of states, and reports the pixels and the
-# accessibility elements that differ (tests/probe/README.md,
-# adopt-idiomatic-appkit-window D12).
+# accessibility elements that differ (tests/probe/README.md).
 #
 #   compare.sh [--base <ref>] [--head <ref>] [--modes <mode>[,<mode>]...]
 #              [--group <group>[,<group>]...] [--states <state>[,<state>]...]
@@ -35,16 +34,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 out="$work/compare"
 # The captures' format. A mode's captures record it once finished, and
 # --keep-base reuses only those in this one: before 2, the trees held frames
-# and where a capture was taken (adopt-idiomatic-appkit-window D12); before 3,
-# there were none of the states with nested folders; before 4, none of a
-# pinned split's recording states or a pinned tab's away from its pinned URL
-# (match-arc-pinned-split-hover); before 5, none of a closed folder's popover
-# (add-folder-hover-list); before 6, none of the Space switcher under the
-# pointer in a compact strip, with its tooltip or scrolling
-# (match-arc-space-indicators); before 7, none of rows selected together
-# (add-sidebar-multi-select); before 8, `menu-new`, the system's menu, in
-# place of `panel-menu-new`, the plus menu's popover (match-arc-plus-menu);
-# before 9, none of the media player's states (add-sidebar-media-player).
+# and where a capture was taken; before 3, there were none of the states with
+# nested folders; before 4, none of a pinned split's recording states or a
+# pinned tab's away from its pinned URL; before 5, none of a closed folder's
+# popover; before 6, none of the Space switcher under the pointer in a compact
+# strip, with its tooltip or scrolling; before 7, none of rows selected
+# together; before 8, `menu-new`, the system's menu, in place of
+# `panel-menu-new`, the plus menu's popover; before 9, none of the media
+# player's states.
 capture_format=9
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
@@ -644,7 +641,7 @@ shoot() {
 # The tree's elements that have an identifier, a label, a title or a value,
 # with their roles and in their order, without their frames, the numbers each
 # run makes up and the page's content: what VoiceOver and the runtime suite
-# read. Where an element is may change (adopt-idiomatic-appkit-window D11).
+# read. Where an element is may change.
 elements() {
   awk '
     /^ *Path to element/ { exit }
@@ -720,9 +717,9 @@ click_open() {
   probe "key escape" "sleep 0.5" >/dev/null
   away
 }
-# The footer's plus menu, Clair's own popover (match-arc-plus-menu), opened
-# with a click. A base from before it opens the system's menu, which isn't a
-# panel: the state is new there.
+# The footer's plus menu, Clair's own popover, opened with a click. A base from
+# before it opens the system's menu, which isn't a panel: the state is new
+# there.
 plus_menu() {
   find_spot clair.footerNew
   probe "hover $x $y" "sleep 0.8" "click $x $y" "sleep 1" >/dev/null
@@ -737,10 +734,9 @@ key_shot() {
   shoot
   sleep 3
 }
-# The popup in the page's corner (migrate-window-to-appkit, phase 2): presses
-# the key `$1` with the modifiers `$2`, captures the popup once its spring has
-# settled, and waits for it to go, 5 s after it came, so that the next one
-# springs in rather than replacing it.
+# The popup in the page's corner: presses the key `$1` with the modifiers `$2`,
+# captures the popup once its spring has settled, and waits for it to go, 5 s
+# after it came, so that the next one springs in rather than replacing it.
 notice_key() {
   probe "key $1 ${2-}" "sleep 1" >/dev/null
   shoot
@@ -813,7 +809,7 @@ link_status() {
   sleep 1
 }
 # A Space switcher item's tooltip, above the item, which the base may not
-# have (match-arc-space-indicators).
+# have.
 space_tooltip() {
   find_spot "$@"
   probe "hover $x $y" "sleep 1.2" >/dev/null
@@ -882,11 +878,10 @@ switcher() {
   probe "sleep 0.8" >/dev/null
   away
 }
-# The menu a right-click opens.
-# Two Today tabs selected with the active one, by Cmd+click
-# (add-sidebar-multi-select). A click on the active tab's row, the fourth,
-# ends the selection. A build from before it takes each Cmd+click as a click,
-# which the last click puts right too.
+# The menu a right-click opens. Two Today tabs selected with the active one, by
+# Cmd+click. A click on the active tab's row, the fourth, ends the selection. A
+# build from before it takes each Cmd+click as a click, which the last click
+# puts right too.
 selection() {
   find_spot clair.tabRow 1
   probe "click $x $y cmd" "sleep 0.4" >/dev/null
@@ -1211,9 +1206,8 @@ in_background_tab() {
   tree
   show_last_tab
 }
-# Runs the rest of the line while the sidebar shows a media player's card
-# (add-sidebar-media-player). A build from before the player has none: its
-# state is reported as new.
+# Runs the rest of the line while the sidebar shows a media player's card. A
+# build from before the player has none: its state is reported as new.
 with_card() {
   tree
   if [[ -z "$(spot clair.mediaPlayer)" ]]; then
@@ -1247,8 +1241,8 @@ on_page() {
 # it with the pointer below it, then closes it. After the text, `down` selects
 # the second row, `hover_row <n>` rests the pointer on the nth row, coming
 # from the row before it (on `main` a row took the hover only of a pointer
-# that came from another row: migrate-window-to-appkit D13, as built), and
-# `keyword <text>` presses Tab, which enters keyword mode, and types the text.
+# that came from another row), and `keyword <text>` presses Tab, which enters
+# keyword mode, and types the text.
 bar_typed() {
   probe "key t cmd" "sleep 1" >/dev/null
   [[ "$1" == - ]] || probe "type $1" "sleep 1.5" >/dev/null

@@ -47,9 +47,8 @@ extension Browser {
   }
 }
 
-/// Several rows of the sidebar selected together (add-sidebar-multi-select
-/// tasks 3.5, 4.3 and 5.2), with real Cmd+clicks, drags, the selection's menu
-/// and Cmd+W.
+/// Several rows of the sidebar selected together, with real Cmd+clicks,
+/// drags, the selection's menu and Cmd+W.
 @MainActor
 final class SelectionTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }

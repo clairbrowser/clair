@@ -58,7 +58,7 @@ struct ImportShapeTests {
     #expect(ImportShape.pinned(items) == items)
   }
 
-  /// nest-tab-folders D9: right after the seventh, in the sixth.
+  /// Right after the seventh, in the sixth.
   @Test func anEighthFollowsTheSeventhNamedWithItsPath() {
     let seventh = { (children: [ImportItem]) -> [ImportItem] in
       [(1...6).reversed().reduce(.folder(name: "G", children: children)) { .folder(name: "\($1)", children: [$0, tab("T")]) }]
@@ -113,7 +113,7 @@ struct ImportShapeTests {
   }
 }
 
-// MARK: The plan's JSON (design D3)
+// MARK: The plan's JSON
 
 struct ImportPlanJSONTests {
   private func everyKind() -> ImportPlan {
@@ -195,7 +195,7 @@ struct ImportPlanJSONTests {
     #expect(extensions[0]["enabled"] as? Bool == true)
     #expect(extensions[0]["pinned"] as? Bool == true)
 
-    // import-link-rules D3: app-wide, in order, by profile key and Space name.
+    // App-wide, in order, by profile key and Space name.
     let rules = try #require(json["linkRules"] as? [[String: String]])
     #expect(
       rules == [
@@ -234,9 +234,8 @@ struct ImportPlanJSONTests {
   }
 }
 
-/// The names Clair gives what a source left unnamed (add-localization-support
-/// D8): in the language shown, so the engine's English fallbacks are never
-/// reached.
+/// The names Clair gives what a source left unnamed: in the language shown,
+/// so the engine's English fallbacks are never reached.
 struct ImportPlanNamesTests {
   @Test func unnamedProfilesSpacesAndFoldersAreNamed() {
     let plan = ImportPlan(

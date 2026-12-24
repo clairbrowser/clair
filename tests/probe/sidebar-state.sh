@@ -1,7 +1,7 @@
 #!/bin/bash
 # Launches a test copy of Clair with a fixed set of tabs, pinned tabs, folders,
 # splits, favorites and Spaces, and starts the probe on it, so two builds can
-# be compared (tests/probe/README.md, migrate-sidebar-to-appkit D23).
+# be compared (tests/probe/README.md).
 #
 #   sidebar-state.sh [--app <path>] [--width <points>] [--favorites <n>] [--no-hint]
 #                    [--extensions] [--more-extensions <n>] [--insecure-host]
@@ -27,9 +27,9 @@
 # server too, for a page Clair marks not secure (localhost counts as secure);
 # Chromium then warns about the switch above every page. --music-host does
 # the same for http://music.apple.com:8765/ and http://open.spotify.com:8765/,
-# so pages/media.html plays on a music site (add-sidebar-media-player), with
-# the same warning. music.youtube.com can't be mapped: Chromium only loads it
-# over HTTPS, which the page server doesn't speak.
+# so pages/media.html plays on a music site, with the same warning.
+# music.youtube.com can't be mapped: Chromium only loads it over HTTPS, which
+# the page server doesn't speak.
 #
 # --spaces gives the profile 1 to 20 Spaces in place of two: the third has no
 # icon, so its switcher item is a dot, and twenty are more than the switcher

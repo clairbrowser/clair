@@ -5,11 +5,10 @@
 import AppKit
 import ClairHost
 
-/// The Help menu's links (add-help-menu-links design D3): Visit Website,
-/// Improve Translation and Send Feedback, in place of Chromium's Clair Help,
-/// which the engine deletes (D2). Each opens its page through the host, in a
-/// new tab of the most recently active browser window or a new window, so
-/// they're on without a window.
+/// The Help menu's links: Visit Website, Improve Translation and Send
+/// Feedback, in place of Chromium's Clair Help, which the engine deletes.
+/// Each opens its page through the host, in a new tab of the most recently
+/// active browser window or a new window, so they're on without a window.
 final class HelpMenu: NSObject {
   /// Clair's tags, clear of Chromium's command IDs and the other menus'.
   static let baseTag = 0x436C_5300

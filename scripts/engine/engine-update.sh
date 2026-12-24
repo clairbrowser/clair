@@ -1,8 +1,7 @@
 #!/bin/bash
 # Keeps one engine update pull request open, from the branch engine-update,
 # for the ungoogled-chromium tag that ungoogled-chromium-macos's newest tag
-# pins (automate-engine-updates D2 to D5). engine-update.yml runs it on a
-# schedule, in a checkout of main.
+# pins. engine-update.yml runs it on a schedule, in a checkout of main.
 #
 #   engine-update.sh
 #
@@ -80,7 +79,7 @@ remote_git() {
     "$@"
 }
 
-# --- ungoogled-chromium's tags (D2) ------------------------------------------
+# --- ungoogled-chromium's tags ------------------------------------------
 
 # list_tags <url> <file>: writes "<tag> <commit>" lines, oldest first, for the
 # tags whose names match the pattern. An annotated tag's commit is its peeled
@@ -143,7 +142,7 @@ gitlink_of() {
   git ls-tree "$1" ungoogled-chromium | awk '$2 == "commit" { print $3 }'
 }
 
-# --- The commit (D4) ---------------------------------------------------------
+# --- The commit ---------------------------------------------------------
 
 is_engine_fragment() {
   grep -qx 'kind: Updated' "$1" &&
@@ -192,7 +191,7 @@ push_branch() {
     die "pushing $branch was rejected; it may have moved since this run fetched it. The next run tries again."
 }
 
-# --- The description (D5) ----------------------------------------------------
+# --- The description ----------------------------------------------------
 
 # conflicts <head>: true when <head> doesn't merge cleanly into main.
 conflicts() {
@@ -265,7 +264,7 @@ write_block() {
   } >"$work/block"
 }
 
-# --- ungoogled-chromium-macos's tags (D2) ------------------------------------
+# --- ungoogled-chromium-macos's tags ------------------------------------
 
 # list_macos_tags: writes "<n1> <n2> <n3> <n4> <tag>" lines to
 # $work/macos-tags, oldest version first. Its tags name the version alone
@@ -449,7 +448,7 @@ if [[ "$branch_pin" == "$target_commit" ]]; then
   exit 0
 fi
 
-# Held (D3): an engine build was started for the branch's current pin.
+# Held: an engine build was started for the branch's current pin.
 pin_moved_at="$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd \
   "$branch_commit" -- ungoogled-chromium)"
 GH_TOKEN="$actions_token" gh api "repos/$GH_REPO/actions/workflows/engine.yml/runs?per_page=100" \

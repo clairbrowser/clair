@@ -5,21 +5,19 @@
 import AppKit
 import ClairHost
 
-/// One favorite's tile (favorites spec, design D11; migrate-sidebar-to-appkit
-/// D19): its icon centred on a tinted tile, white with a ring in the icon's
-/// colour while the window shows it, and its Peek's favicon as a badge. A
-/// favorited split's tile has a segment per page, a thin line between them,
-/// and a ring blending from one page's colour to the other's
-/// (add-split-view, "The favorite split tile").
+/// One favorite's tile (favorites spec): its icon centred on a tinted tile,
+/// white with a ring in the icon's colour while the window shows it, and its
+/// Peek's favicon as a badge. A favorited split's tile has a segment per
+/// page, a thin line between them, and a ring blending from one page's colour
+/// to the other's (split-view spec, "The favorite split tile").
 ///
 /// A click opens it, a double-click also takes a favorite back to its pinned
 /// URL, a right-click opens its menu (a split's, the page's
 /// under the pointer), and a drag moves it, which `FavoritesView` starts.
 ///
 /// Its pages' segments are layout guides side by side, a 1 pt line apart,
-/// each with its icon in the middle, by constraints
-/// (adopt-idiomatic-appkit-window D6); the grid makes it as wide as its
-/// column, and it's a favorite tile's height.
+/// each with its icon in the middle, by constraints; the grid makes it as
+/// wide as its column, and it's a favorite tile's height.
 final class FavoriteTileView: ElementView {
   /// One page of the tile: a favorite's, or a pane of a favorited split.
   struct Page {
@@ -40,15 +38,13 @@ final class FavoriteTileView: ElementView {
     /// tile shows none, as in Arc.
     var indicators: TabIndicators = []
     /// Whether its page plays on a music site, which shows the notes above
-    /// its icon (add-sidebar-media-player D7); a favorited split's tile shows
-    /// none.
+    /// its icon; a favorited split's tile shows none.
     var playsMusic = false
     /// What a drag of it carries.
     let dragItem: SidebarDragItem
     let open: () -> Void
     /// What the second click of a double-click does after `open`: Back to
-    /// Pinned URL, for a favorite; a favorited split has none
-    /// (reset-favorite-on-double-click D2).
+    /// Pinned URL, for a favorite; a favorited split has none.
     var goBack: (() -> Void)? = nil
 
     var isSplit: Bool { pages.count > 1 }
@@ -68,7 +64,7 @@ final class FavoriteTileView: ElementView {
   static let badgeScale: CGFloat = 0.75
   static let badgeInset: CGFloat = 6
   /// The recording dot's centre, this far in from the tile's trailing and
-  /// bottom edges, as in Arc (add-tab-recording-indicator D5).
+  /// bottom edges, as in Arc.
   static let recordingDotInset: CGFloat = 10
   /// Where the notes start, from the tile's centre: at the icon's top, and
   /// they drift towards the tile's leading corner, as in Arc.
@@ -98,8 +94,8 @@ final class FavoriteTileView: ElementView {
   private var pressStart: NSPoint? {
     didSet { isPressed = pressStart != nil }
   }
-  /// Whether a press draws the tile smaller, as a pressed row
-  /// (sidebar, "Pressing a row"; migrate-sidebar-to-appkit D8).
+  /// Whether a press draws the tile smaller, as a pressed row (sidebar,
+  /// "Pressing a row").
   private(set) var isPressed = false {
     didSet { if isPressed != oldValue { updateScale() } }
   }
@@ -252,7 +248,7 @@ final class FavoriteTileView: ElementView {
   }
 
   /// Draws the tile smaller while pressed, about its middle: a transform of
-  /// its layer in its own bounds (adopt-idiomatic-appkit-window D6).
+  /// its layer in its own bounds.
   private func updateScale() {
     guard let layer else { return }
     layer.sublayerTransform = layer.scaling(
@@ -330,7 +326,7 @@ final class FavoriteTileView: ElementView {
     guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
     content?.open()
     // The second release of a double-click, as Arc's; a third does nothing
-    // more (reset-favorite-on-double-click D1).
+    // more.
     if event.clickCount == 2 { content?.goBack?() }
   }
 

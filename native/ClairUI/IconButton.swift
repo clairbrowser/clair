@@ -4,18 +4,18 @@
 
 import AppKit
 
-/// An icon button in Clair's style, as in Arc, on `NSButton`
-/// (adopt-idiomatic-appkit-window D8): borderless and image only, with a
-/// rounded fill that fades in under the pointer, Clair's tooltip, and a grey
-/// glyph that dims while disabled or while the window isn't key (`sidebar`,
-/// "Icon controls"). `NSButton` gives it the press, the action, the disabled
-/// state, the keyboard and what VoiceOver reads; its intrinsic size is the
-/// button's, which is Clair's design (`Metrics.IconButton`), not the glyph's.
+/// An icon button in Clair's style, as in Arc, on `NSButton`: borderless and
+/// image only, with a rounded fill that fades in under the pointer, Clair's
+/// tooltip, and a grey glyph that dims while disabled or while the window
+/// isn't key (`sidebar`, "Icon controls"). `NSButton` gives it the press, the
+/// action, the disabled state, the keyboard and what VoiceOver reads; its
+/// intrinsic size is the button's, which is Clair's design
+/// (`Metrics.IconButton`), not the glyph's.
 ///
 /// With `makeMenu`, it's a pull-down: the menu opens on the press, under the
 /// button, and VoiceOver reads it as a menu button. With `onPress`, it opens
 /// something of its own on the press and follows the pointer until the
-/// release, as the footer's plus does (match-arc-plus-menu D5).
+/// release, as the footer's plus does.
 class IconButton: NSButton {
   /// A press of a button with `onPress`: its start, the pointer's moves and
   /// its release, the pointer's place on the screen, how long after the

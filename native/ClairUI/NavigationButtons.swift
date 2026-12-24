@@ -6,8 +6,8 @@ import AppKit
 import ClairHost
 
 /// Back or forward: an icon button whose right click or Control-click opens
-/// the tab's history in that direction under it (arc-navigation-feedback
-/// design D3). The sidebar's top row and the page toolbar both show it.
+/// the tab's history in that direction under it. The sidebar's top row and
+/// the page toolbar both show it.
 final class HistoryButtonView: IconButton {
   /// Starts the history menu, or returns nil when the tab can't go that way.
   var makeHistoryMenu: () -> HistoryMenuBuilder? = { nil }
@@ -54,7 +54,7 @@ final class ReloadButtonView: IconButton {
       if isLoading != oldValue { glyphs.show(isLoading: isLoading, animated: window != nil) }
     }
   }
-  /// The pointer came over it or left it, for reload's timing (design D2).
+  /// The pointer came over it or left it, for reload's timing.
   var onHover: (Bool) -> Void = { _ in }
 
   private let glyphs: ReloadGlyphs
@@ -113,11 +113,10 @@ final class ReloadButtonView: IconButton {
   }
 }
 
-/// The split button, as in Arc, with Dia's menu (add-split-view design D9):
-/// Split with Tab on a single page, Move Left or Right, Separate Tabs and
-/// Close This Tab in a pane. Its click opens the menu below it, its trailing
-/// edge at the button's when it's wider, as the button sits at the toolbar's
-/// trailing end.
+/// The split button, as in Arc, with Dia's menu: Split with Tab on a single
+/// page, Move Left or Right, Separate Tabs and Close This Tab in a pane. Its
+/// click opens the menu below it, its trailing edge at the button's when it's
+/// wider, as the button sits at the toolbar's trailing end.
 final class SplitButtonView: IconButton {
   static let symbol = "square.split.2x1"
 

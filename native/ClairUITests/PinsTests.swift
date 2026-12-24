@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 @testable import ClairUI
 
 /// One regular window on a fake host with its controller, its preferences in
-/// their own suite (add-pinned-tabs-and-favorites).
+/// their own suite.
 @MainActor
 struct PinWindow {
   let host = FakeHost()
@@ -34,7 +34,7 @@ struct PinWindow {
   var todayTitles: [String] { TabListLogic.rows(model.tabs).map(\.title) }
 }
 
-// MARK: The favorites grid (favorites spec, design "Arc reference")
+// MARK: The favorites grid (favorites spec)
 
 struct FavoritesLayoutTests {
   /// Arc's measurements at its default 228 pt sidebar: columns, rows, tile
@@ -52,9 +52,9 @@ struct FavoritesLayoutTests {
     #expect(abs(layout.height - height) < 0.01, "height \(layout.height)")
   }
 
-  /// Arc's measurements at other widths (wrap-favorites-to-sidebar-width,
-  /// "Arc, measured"): at most four across, and fewer once a tile would be
-  /// under 47 pt wide.
+  /// Arc's measurements at other widths (docs/reference/arc-sidebar-rows.md,
+  /// "The favorites grid at each width"): at most four across, and fewer once
+  /// a tile would be under 47 pt wide.
   @Test(arguments: [
     (4, 228.0, 4, 1, 47.0), (4, 220.0, 2, 2, 98.0), (4, 164.0, 2, 2, 70.0), (4, 500.0, 4, 1, 115.0),
     (3, 173.0, 3, 1, 47.0), (3, 172.0, 2, 2, 74.0),
@@ -276,7 +276,7 @@ struct PinsLogicTests {
   }
 
   /// sidebar, "Today tab menu"; pinned-tabs, "Pinned tab menu"; favorites,
-  /// "Favorite menu" (add-tab-switcher-and-tabs-menu D6).
+  /// "Favorite menu".
   @Test func theMenusListTheirGroupsInOrder() {
     #expect(
       titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true)) == [
@@ -456,7 +456,7 @@ struct PinsPreferencesTests {
   }
 }
 
-// MARK: The fakes keep the engine's rules (design D2 to D6)
+// MARK: The fakes keep the engine's rules
 
 @MainActor
 struct FakePinsTests {
@@ -557,7 +557,7 @@ struct FakePinsTests {
     // The engine posts the pins again once the navigation commits.
     w.host.rebind(pinID, to: w.host.boundTab(of: pinID)!)
     #expect(PinsLogic.isNavigatedAway(w.model.pins[0]))
-    // From the menu's Edit Pinned Page › (add-tab-switcher-and-tabs-menu D6).
+    // From the menu's Edit Pinned Page ›.
     let pin = w.model.pins[0]
     let items = PinMenus.pinnedItems(pin: pin, tab: w.model.tab(ofPin: pin), moveTargets: [], actions: w.controller)
     guard case .submenu(_, let edit)? = items.first(where: { $0.title == "Edit Pinned Page" }),

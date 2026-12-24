@@ -1,5 +1,5 @@
-# Publishes a release of Clair (change 1 design D5, D6, D11). Started by hand from
-# main, after adding Changie fragments (.changes/README.md):
+# Publishes a release of Clair. Started by hand from main, after adding Changie
+# fragments (.changes/README.md):
 #
 #   gh workflow run release.yml -f release-type=auto
 #   gh workflow run release.yml -f release-type=auto -f dry-run=true

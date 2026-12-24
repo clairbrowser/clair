@@ -167,7 +167,7 @@ printf '#!/bin/bash\necho "0.1;x"\n' >"$stubs/changie"
 PATH="$stubs:$PATH" expect_refusal "refuses a next version that isn't X.Y.Z" "$repo" "isn't X.Y.Z" --release-type auto
 
 # --- Clair's Changie configuration --------------------------------------------
-# What the release commit runs (design D5).
+# What the release commit runs.
 make_repo "$repo" 5 ""
 fragment "$repo" New "First release"
 if (cd "$repo" && changie batch 0.1.0 >/dev/null && changie merge >/dev/null); then

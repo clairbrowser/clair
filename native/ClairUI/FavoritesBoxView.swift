@@ -6,14 +6,13 @@ import AppKit
 
 /// The box where favorites go while a profile has none: a dashed accent
 /// border on a light accent tint, a star, "Drag to add Favorites" and a
-/// dismiss ×. As the drop zone a drag opens once the box is gone
-/// (show-favorites-drop-zone D3), it has no ×, a fainter border and a faint
-/// white fill, and under the drag a solid border and faded contents, as in
-/// Arc (migrate-sidebar-to-appkit D19).
+/// dismiss ×. As the drop zone a drag opens once the box is gone, it has no
+/// ×, a fainter border and a faint white fill, and under the drag a solid
+/// border and faded contents, as in Arc.
 ///
-/// Laid out by constraints (adopt-idiomatic-appkit-window D6): the title and
-/// the message wrap in the box's width, and the box grows taller than Arc's
-/// when they need more lines, in a longer language or a narrow sidebar.
+/// Laid out by constraints: the title and the message wrap in the box's
+/// width, and the box grows taller than Arc's when they need more lines, in a
+/// longer language or a narrow sidebar.
 final class FavoritesBoxView: ElementView {
   /// The box as drawn, 8 pt below the URL field and 30 pt above the Space
   /// name's centre, as in Arc, at least.
@@ -26,8 +25,7 @@ final class FavoritesBoxView: ElementView {
   static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
   static let messageFont = NSFont.systemFont(ofSize: 12)
   /// How far above the drop zone a drag still counts as over it, as in
-  /// Arc, so the zone is targeted the moment it opens
-  /// (migrate-sidebar-to-appkit D13).
+  /// Arc, so the zone is targeted the moment it opens.
   static let dropZoneOvershoot: CGFloat = 10
   static let cornerRadius: CGFloat = 12
   /// Arc's, measured: a 16 pt star 11.5 pt from the top, the title centred
@@ -77,8 +75,8 @@ final class FavoritesBoxView: ElementView {
   private let dismiss: IconButton?
 
   /// A centred line of text that wraps in the box, which VoiceOver reads as
-  /// text. It gives way to the box's width rather than widen the sidebar
-  /// (adopt-idiomatic-appkit-window D3), and wraps there in the next pass.
+  /// text. It gives way to the box's width rather than widen the sidebar,
+  /// and wraps there in the next pass.
   private static func text(_ string: String, font: NSFont, color: NSColor) -> NSTextField {
     let text = NSTextField(wrappingLabelWithString: string)
     text.font = font

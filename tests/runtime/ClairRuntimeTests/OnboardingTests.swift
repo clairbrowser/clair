@@ -7,7 +7,7 @@ import Foundation
 import XCTest
 
 extension Browser {
-  /// Onboarding's window (add-onboarding design D7).
+  /// Onboarding's window.
   var onboardingWindow: XCUIElement {
     ui.windows.matching(identifier: "clair.onboarding").firstMatch
   }
@@ -53,10 +53,9 @@ extension Browser {
   }
 }
 
-/// Onboarding on a first run (add-onboarding tasks 5.2 and 5.3): it shows
-/// instead of a browser window, holds windows back until Get Started, shows
-/// again after a quit until then, and keeps an import's Today tabs for the
-/// first window.
+/// Onboarding on a first run: it shows instead of a browser window, holds
+/// windows back until Get Started, shows again after a quit until then, and
+/// keeps an import's Today tabs for the first window.
 @MainActor
 final class OnboardingTests: NativeWindowTestCase {
   var home: ImportHome!
@@ -129,7 +128,7 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertTrue(noReopenWindow, "Reopening the app opened a window during onboarding")
     XCTAssertTrue(browser.onboardingWindow.exists, "Reopening the app closed onboarding")
 
-    // A link from another app opens nothing, and onboarding stays (D4).
+    // A link from another app opens nothing, and onboarding stays.
     try await browser.openFromAnotherApp(page)
     let noLinkWindow = try await browser.opensNoPage()
     XCTAssertTrue(noLinkWindow, "A link from another app opened a window during onboarding")
@@ -149,7 +148,7 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding showed again after Get Started")
   }
 
-  // MARK: An import in onboarding (task 5.3)
+  // MARK: An import in onboarding
 
   private static let todayPages = ["wiki/Africa", "wiki/Asia", "wiki/Dog", "news.ycombinator.com", "weather.com"]
 
@@ -237,9 +236,8 @@ final class OnboardingTests: NativeWindowTestCase {
     try await expectTodayTabs(browser, "after the window closed and reopened")
 
     try await browser.quit()
-    // Read while Clair is quit, only what Arc brought (import-into-first-run-
-    // profile D1, D2): the first run's profile and Space became Arc's, with
-    // no "Home" beside them.
+    // Read while Clair is quit, only what Arc brought: the first run's
+    // profile and Space became Arc's, with no "Home" beside them.
     let profiles = try browser.profileNames().values.sorted()
     XCTAssertEqual(profiles, ["Work", "Your Arc"], "Profiles after an import in onboarding: \(profiles)")
     let spaces = try browser.spaceRecords().values.compactMap { $0["name"] as? String }.sorted()

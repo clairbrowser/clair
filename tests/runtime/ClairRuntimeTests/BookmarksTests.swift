@@ -60,8 +60,8 @@ extension Array where Element == BookmarkNode {
 }
 
 /// The Bookmarks menu, the Bookmarks Bar notice, the bookmark dialog and
-/// bookmark suggestions (add-bookmarks-menu tasks 3.4 to 3.6), on a profile
-/// whose Bookmarks file the test writes before launch (design D9).
+/// bookmark suggestions, on a profile whose Bookmarks file the test writes
+/// before launch.
 @MainActor
 final class BookmarksTests: NativeWindowTestCase {
   static let barExtension = "Clair Test Bookmarks"
@@ -97,7 +97,7 @@ final class BookmarksTests: NativeWindowTestCase {
     return (browser, tab)
   }
 
-  // MARK: The menu and the Bookmarks Bar (task 3.4)
+  // MARK: The menu and the Bookmarks Bar
 
   /// The seeded Bookmarks Bar moves to the top of Other Bookmarks at launch,
   /// the Bookmarks Bar notice says so once, and the menu lists Other Bookmarks'
@@ -200,7 +200,7 @@ final class BookmarksTests: NativeWindowTestCase {
     XCTAssertEqual(after, tabs, "Choosing the bookmark opened a tab")
   }
 
-  // MARK: The bookmark dialog (task 3.5)
+  // MARK: The bookmark dialog
 
   /// Shift+Cmd+B adds the page and opens "Bookmark Added" with its title
   /// selected; Esc keeps a new name; Edit Bookmark… then moves it to a
@@ -298,7 +298,7 @@ final class BookmarksTests: NativeWindowTestCase {
     XCTAssertFalse(browser.dialog.exists, "Cmd+D opened a dialog")
   }
 
-  // MARK: Suggestions (task 3.6)
+  // MARK: Suggestions
 
   private func openCommandBar(_ browser: Browser) throws -> XCUIElement {
     browser.ui.typeKey("t", modifierFlags: .command)

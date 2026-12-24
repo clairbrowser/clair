@@ -4,18 +4,17 @@
 
 import AppKit
 
-/// The window's two panes, the sidebar and the page
-/// (adopt-idiomatic-appkit-window D3): a split view whose first item holds
-/// the sidebar while it's docked, and whose second is the page area. The
-/// item owns the sidebar's width, its limits and its collapse; the page has
-/// a minimum, which the sidebar gives way to in a narrow window.
+/// The window's two panes, the sidebar and the page: a split view whose first
+/// item holds the sidebar while it's docked, and whose second is the page
+/// area. The item owns the sidebar's width, its limits and its collapse; the
+/// page has a minimum, which the sidebar gives way to in a narrow window.
 ///
 /// The model is the source. `model.sidebar.width` is the chosen width, which
 /// a constraint at `.sidebarWidth` asks of the sidebar's item; a divider drag
 /// writes it as it moves, and `SidebarPreferences` when it ends. A width the
 /// window forces is never written. The root view controller collapses and
 /// expands the item as `model.sidebar.isHidden` changes, never in a layout
-/// pass (D9).
+/// pass.
 final class BrowserSplitViewController: NSSplitViewController {
   let model: BrowserWindowModel
   let sidebarHost: SidebarHostViewController
@@ -38,7 +37,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// Called with each change of the item's collapse, for tests.
   var onCollapseChange: ((Bool) -> Void)?
   /// How many times the item's collapse changed during the split view's
-  /// layout, which it never should (D9). Read by tests.
+  /// layout, which it never should. Read by tests.
   private(set) var collapsesDuringLayout = 0
 
   /// The chosen width's priority (`.sidebarWidth`): the page's minimum and
@@ -58,7 +57,7 @@ final class BrowserSplitViewController: NSSplitViewController {
     self.preferences = preferences
     sidebarHost = SidebarHostViewController(sidebar: sidebar)
     // A plain item, not the system's sidebar kind: Clair keeps its own
-    // material (D3).
+    // material.
     sidebarItem = NSSplitViewItem(viewController: sidebarHost)
     pageItem = NSSplitViewItem(viewController: pageArea)
     super.init(nibName: nil, bundle: nil)
@@ -170,7 +169,7 @@ final class BrowserSplitViewController: NSSplitViewController {
     return max(sidebarItem.minimumThickness, min(model.sidebar.width, room, sidebarItem.maximumThickness))
   }
 
-  // MARK: The divider (D3)
+  // MARK: The divider
 
   /// The divider takes no room and draws nothing; its grip is 6 points wide
   /// across the sidebar's edge, for the resize pointer and the drag. None
@@ -221,7 +220,6 @@ final class BrowserSplitViewController: NSSplitViewController {
   }
 
   // MARK: The rules of a drag, for the docked edge and the revealed one
-  // (resize-revealed-sidebar design D2)
 
   /// The narrowest and the widest a drag of either edge makes the sidebar:
   /// the item's, which follow the window controls.
@@ -327,7 +325,7 @@ final class BrowserSplitView: NSSplitView {
   }
 }
 
-/// The sidebar's item (D3): a permanent host, whose view the split view keeps
+/// The sidebar's item: a permanent host, whose view the split view keeps
 /// for the window's life, and which holds the sidebar while it's docked. The
 /// sidebar moves out to the floating panel while it's revealed over the
 /// page, and back.

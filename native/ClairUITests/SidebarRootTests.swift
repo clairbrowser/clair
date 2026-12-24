@@ -9,8 +9,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The sidebar's root in a window (migrate-sidebar-to-appkit D22): where it
-/// puts the sections, and the controls' frames it hands the window.
+/// The sidebar's root in a window: where it puts the sections, and the
+/// controls' frames it hands the window.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarRootTests {
@@ -161,7 +161,7 @@ struct SidebarRootTests {
 
   /// The sidebar lays out soundly at its narrowest and its widest, at the
   /// window's least height and a tall one, with and without favorites, a
-  /// banner and pinned extensions (adopt-idiomatic-appkit-window D12).
+  /// banner and pinned extensions.
   @Test(arguments: [(false, UpdateBanner.none), (true, .waiting(version: "9.9")), (true, .complete(version: "9.9"))])
   func theSidebarLaysOutSoundly(full: Bool, shown: UpdateBanner) {
     if full {
@@ -187,7 +187,7 @@ struct SidebarRootTests {
     }
   }
 
-  // MARK: What VoiceOver reads (adopt-idiomatic-appkit-window D11)
+  // MARK: What VoiceOver reads
 
   /// The identifiers of the elements under the sidebar, in the order
   /// VoiceOver reads them.
@@ -288,9 +288,8 @@ struct SidebarRootTests {
 }
 
 /// The continuous rounded rectangle `CGPath` draws for the New Space form's
-/// dashed squares (migrate-sidebar-to-appkit D18), against SwiftUI's
-/// `RoundedRectangle(style: .continuous)` element for element, so the dashes
-/// start at the same place.
+/// dashed squares, against SwiftUI's `RoundedRectangle(style: .continuous)`
+/// element for element, so the dashes start at the same place.
 struct ContinuousRoundedRectTests {
   private func elements(_ path: CGPath) -> [[CGFloat]] {
     var result: [[CGFloat]] = []

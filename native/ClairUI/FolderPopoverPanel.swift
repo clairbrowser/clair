@@ -5,8 +5,7 @@
 import AppKit
 import ClairHost
 
-/// What a folder's popover asks the window to do (add-folder-hover-list D3,
-/// D4).
+/// What a folder's popover asks the window to do.
 @MainActor
 protocol FolderPopoverActions: AnyObject {
   func openPin(_ pinID: PinID)
@@ -22,10 +21,10 @@ protocol FolderPopoverActions: AnyObject {
 
 extension BrowserWindowController: FolderPopoverActions {}
 
-/// A closed folder's popover's window (add-folder-hover-list D1): a
-/// borderless child of the browser window, over the page beside the sidebar,
-/// that takes the keyboard for its field and stands for the browser window
-/// meanwhile, which stays main and is drawn as key.
+/// A closed folder's popover's window: a borderless child of the browser
+/// window, over the page beside the sidebar, that takes the keyboard for its
+/// field and stands for the browser window meanwhile, which stays main and is
+/// drawn as key.
 final class FolderPopoverPanel: NSPanel, StandsForParentWhileKey {
   /// Esc where the field doesn't take it.
   var onEscape: (() -> Void)?
@@ -51,11 +50,10 @@ final class FolderPopoverPanel: NSPanel, StandsForParentWhileKey {
   }
 }
 
-/// A closed folder's popover's content (add-folder-hover-list D3, D5, D8): a
-/// field over the folder's tabs, on the surface of Clair's popovers. The
-/// field takes the keyboard, and sends Up, Down, Return and Esc to the list.
-/// It reads the folder from the model as it updates its constraints, so its
-/// rows follow the folder's tabs (adopt-idiomatic-appkit-window D9).
+/// A closed folder's popover's content: a field over the folder's tabs, on
+/// the surface of Clair's popovers. The field takes the keyboard, and sends
+/// Up, Down, Return and Esc to the list. It reads the folder from the model
+/// as it updates its constraints, so its rows follow the folder's tabs.
 final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
   static let noMatch = String(
     localized: "No tabs matching that search", bundle: #bundle,
@@ -210,7 +208,7 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
 
   // MARK: The model
 
-  /// The folder's tabs that match the text, from the model (D3).
+  /// The folder's tabs that match the text, from the model.
   override func updateConstraints() {
     if let folder = PinsLogic.allFolders(model.pinnedItems).first(where: { $0.folderID == folderID }) {
       if folder.name != folderName {
@@ -328,7 +326,7 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   }
 
   /// The button of row `index`: what it does in the sidebar, and nothing
-  /// else. The field keeps the keyboard and its text (D4).
+  /// else. The field keeps the keyboard and its text.
   func pressButton(_ index: Int) {
     guard rows.indices.contains(index) else { return }
     switch rows[index].buttonAction {
@@ -402,9 +400,9 @@ final class FolderPopoverTableView: NSTableView {
   override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool { true }
 }
 
-/// A row of the popover (D3): the tab's icon and title in the sidebar's row's
+/// A row of the popover: the tab's icon and title in the sidebar's row's
 /// pill, highlighted while it's the one Return chooses, and the tab's button
-/// under the pointer (D4). VoiceOver reads it as its title, with its button
+/// under the pointer. VoiceOver reads it as its title, with its button
 /// inside.
 final class FolderPopoverRowView: ElementView {
   static let reuseIdentifier = NSUserInterfaceItemIdentifier("clair.folderPopoverRow")
@@ -515,10 +513,10 @@ extension NSLayoutConstraint {
   }
 }
 
-/// Shows a folder's popover for its controller (add-folder-hover-list D1, D7):
-/// a new panel each time, a child of the browser window, beside the sidebar
-/// and centred on the row, which takes the keyboard and fades in, and gives
-/// the browser window the keyboard back as it goes.
+/// Shows a folder's popover for its controller: a new panel each time, a
+/// child of the browser window, beside the sidebar and centred on the row,
+/// which takes the keyboard and fades in, and gives the browser window the
+/// keyboard back as it goes.
 @MainActor
 final class FolderPopoverPresenter: FolderPopoverPresenting {
   private let model: BrowserWindowModel
@@ -637,9 +635,8 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     // screen, and takes the keyboard once it has grown: the browser window
     // giving the keyboard up holds back what the screen shows by a third of
     // a second, as the engine takes it in, which would swallow the
-    // animation (match-arc-folder-popover-motion). A key pressed meanwhile
-    // goes to the field at once. With Reduce Motion it shows and takes the
-    // keyboard at once.
+    // animation. A key pressed meanwhile goes to the field at once. With
+    // Reduce Motion it shows and takes the keyboard at once.
     if reducesMotion() {
       if panel.parent !== parent { parent.addChildWindow(panel, ordered: .above) }
       takeKeyboard()
@@ -711,8 +708,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   /// Puts a panel on the screen beside `row`, transparent and letting
   /// clicks through, while the pointer rests there, for the popover to show
   /// in: a window ordered in as the rest ends reaches the screen a tenth of
-  /// a second late, which swallows the start of its growing in
-  /// (match-arc-folder-popover-motion).
+  /// a second late, which swallows the start of its growing in.
   func preparePopover(beside row: NSView) {
     guard let parent = row.window else { return }
     let panel = prepared ?? spare ?? FolderPopoverPanel()
@@ -745,7 +741,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   }
 
   /// The panel's frame for a folder of `tabCount` tabs, worked out as it
-  /// shows and as the folder's tabs change (D5). Set by hand, as the
+  /// shows and as the folder's tabs change. Set by hand, as the
   /// tooltip's: a window's frame.
   private func place(tabCount: Int) {
     guard let panel, let parent = parentWindow else { return }
@@ -829,7 +825,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   }
 
   /// The browser window takes the keyboard back from `panel`, if it still
-  /// has it, which gives it to the view that had it (D1).
+  /// has it, which gives it to the view that had it.
   private static func giveKeyboardBack(from panel: NSWindow, to parent: NSWindow?) {
     if panel.isKeyWindow, let parent, parent.isVisible { parent.makeKey() }
   }
@@ -862,12 +858,11 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
 }
 
 /// A folder's popover growing in from its row as it shows, or shrinking back
-/// as it goes, as in Arc (match-arc-folder-popover-motion): the panel's
-/// opacity and its content's scale about `anchor`, a frame at a time on the
-/// display link, with the window's shadow taken again each frame so it
-/// follows the content's shape, which a Core Animation transform alone
-/// wouldn't move. Its time starts at its first frame, so work on the main
-/// thread before that doesn't cut it short.
+/// as it goes, as in Arc: the panel's opacity and its content's scale about
+/// `anchor`, a frame at a time on the display link, with the window's shadow
+/// taken again each frame so it follows the content's shape, which a Core
+/// Animation transform alone wouldn't move. Its time starts at its first
+/// frame, so work on the main thread before that doesn't cut it short.
 @MainActor
 final class FolderPopoverAnimation: NSObject {
   let panel: NSWindow

@@ -7,8 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Reload turning into stop only once a load has run a while, as in Arc
-/// (add-peek design D12).
+/// Reload turning into stop only once a load has run a while, as in Arc.
 @MainActor
 struct ReloadStopTests {
   typealias Mode = ReloadStopMode

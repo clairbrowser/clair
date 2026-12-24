@@ -4,11 +4,11 @@
 
 import AppKit
 
-/// Tells a view when the pointer comes over it and leaves it
-/// (migrate-sidebar-to-appkit D16). The hover also ends when the view moves
-/// from under a resting pointer, leaves its window or is hidden, and when its
-/// window stops being key, unless it `staysWithoutKey`, as the icon buttons'.
-/// Views that move while the button is down keep the hover they had.
+/// Tells a view when the pointer comes over it and leaves it. The hover also
+/// ends when the view moves from under a resting pointer, leaves its window
+/// or is hidden, and when its window stops being key, unless it
+/// `staysWithoutKey`, as the icon buttons'. Views that move while the button
+/// is down keep the hover they had.
 ///
 /// The view keeps the tracker and calls `update()` from its
 /// `updateTrackingAreas()`, which AppKit calls as the view moves or resizes,
@@ -91,8 +91,7 @@ final class HoverTracker: NSObject {
   }
 
   /// Whether the view shows, in its key window unless it `staysWithoutKey`.
-  /// A window whose key child stands for it counts as key
-  /// (add-folder-hover-list D1).
+  /// A window whose key child stands for it counts as key.
   private var canBeHovered: Bool {
     guard let view, let window = view.window else { return false }
     return (window.isKeyForHover || staysWithoutKey || pointerIsOverForTests != nil)
@@ -118,8 +117,7 @@ final class HoverTracker: NSObject {
   /// The view's window, or a child of it, became key or stopped being. A turn
   /// later: as the keyboard passes between the window and its child, one
   /// resigns before the other becomes key, and the view would stop hovering
-  /// between the two, which ends the Esc of a folder's popover
-  /// (add-folder-hover-list D6).
+  /// between the two, which ends the Esc of a folder's popover.
   @objc private func keyChanged(_ notification: Notification) {
     guard let window = notification.object as? NSWindow, let viewWindow = view?.window,
       window === viewWindow || window.parent === viewWindow
@@ -137,7 +135,7 @@ final class HoverTracker: NSObject {
 }
 
 /// A child window that stands for its parent while it has the keyboard: the
-/// parent is drawn as key, and its views hover (add-folder-hover-list D1).
+/// parent is drawn as key, and its views hover.
 @MainActor
 protocol StandsForParentWhileKey: NSWindow {}
 

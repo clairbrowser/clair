@@ -56,12 +56,11 @@ struct FolderPopoverRunLoopClock: FolderPopoverClock {
   }
 }
 
-/// When a closed folder's popover shows and goes (add-folder-hover-list D2,
-/// D6), one per window: it shows once the pointer has rested on the folder's
-/// row, stays while the pointer is on the row or the popover, or while text
-/// is typed in it, and goes a moment after the pointer has left both, or at
-/// once for Esc, a click outside, a choice or anything that keeps it from
-/// showing.
+/// When a closed folder's popover shows and goes, one per window: it shows
+/// once the pointer has rested on the folder's row, stays while the pointer
+/// is on the row or the popover, or while text is typed in it, and goes a
+/// moment after the pointer has left both, or at once for Esc, a click
+/// outside, a choice or anything that keeps it from showing.
 @MainActor
 final class FolderPopoverController {
   private let model: BrowserWindowModel
@@ -233,8 +232,7 @@ final class FolderPopoverController {
 
   /// The pointer may have left both the row and the popover: with nothing
   /// typed, it goes after the grace, unless the pointer is then between
-  /// them, as in Arc, where the grace starts again
-  /// (match-arc-folder-popover-motion D9).
+  /// them, as in Arc, where the grace starts again.
   private func pointerLeft() {
     guard let shown, !isHeld, !isPointerInPopover, hovered?.folderID != shown, grace == nil else { return }
     grace = clock.after(Metrics.FolderPopover.grace) { [weak self] in

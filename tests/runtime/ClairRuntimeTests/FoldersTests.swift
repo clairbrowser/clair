@@ -210,9 +210,9 @@ extension Browser {
   }
 }
 
-/// Folders in the pinned section (add-tab-folders task 3.9), driven through
-/// the sidebar, the menu bar and the keyboard, and what the stores save, read
-/// from Local State after quitting.
+/// Folders in the pinned section, driven through the sidebar, the menu bar
+/// and the keyboard, and what the stores save, read from Local State after
+/// quitting.
 @MainActor
 final class FoldersTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -329,9 +329,9 @@ final class FoldersTests: NativeWindowTestCase {
     XCTAssertTrue(closedIDs.isEmpty, "Docs, opened again, is still in clair.closed_groups: \(closedIDs)")
   }
 
-  /// Closing and opening a folder slides its tabs in the tab list's table
-  /// (migrate-sidebar-to-appkit D3), which lists the right rows once the
-  /// slide ends, and keeps the rows' and the list's identifiers.
+  /// Closing and opening a folder slides its tabs in the tab list's table,
+  /// which lists the right rows once the slide ends, and keeps the rows' and
+  /// the list's identifiers.
   func testAFolderSlidesClosedAndOpenInTheTable() async throws {
     executionTimeAllowance = 240
     let (browser, home) = try await startWithPage("counter.html?home")
@@ -513,11 +513,11 @@ final class FoldersTests: NativeWindowTestCase {
       records.values.contains { $0["name"] as? String == "Ideas" }, "The deleted Space's folder is still saved")
   }
 
-  /// Each item is its own record (add-tab-folders D1): a pin moving up a row
-  /// rewrites only its own record and keeps its place across a relaunch, a
-  /// folder moving to another Space rewrites its record and its pins', and a
-  /// pinned tab whose folder's record is gone lists at its Space's top level.
-  /// Placing keys in any order is scripts/engine/order-key.test.sh's.
+  /// Each item is its own record: a pin moving up a row rewrites only its own
+  /// record and keeps its place across a relaunch, a folder moving to another
+  /// Space rewrites its record and its pins', and a pinned tab whose folder's
+  /// record is gone lists at its Space's top level. Placing keys in any order
+  /// is scripts/engine/order-key.test.sh's.
   func testFolderRecords() async throws {
     executionTimeAllowance = 420
     try Harness.setRestoreWindows(false)
@@ -602,10 +602,10 @@ final class FoldersTests: NativeWindowTestCase {
     }
   }
 
-  /// Profile IDs (add-tab-folders D13): one per profile in clair.profiles,
-  /// kept across launches, saved by the Spaces and favorites in place of
-  /// directories, dropped with the profile, and an entry for a missing
-  /// directory dropped at the next launch.
+  /// Profile IDs: one per profile in clair.profiles, kept across launches,
+  /// saved by the Spaces and favorites in place of directories, dropped with
+  /// the profile, and an entry for a missing directory dropped at the next
+  /// launch.
   func testProfileIDs() async throws {
     // Two relaunches and a last quit.
     executionTimeAllowance = 420
@@ -692,8 +692,8 @@ final class FoldersTests: NativeWindowTestCase {
   }
 }
 
-/// Folders in folders, and what a closed folder lists (nest-tab-folders),
-/// from records written into Local State while Clair is quit.
+/// Folders in folders, and what a closed folder lists, from records written
+/// into Local State while Clair is quit.
 @MainActor
 final class NestedFoldersTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -791,7 +791,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     _ = try await session.send("Target.activateTarget", ["targetId": try XCTUnwrap(target).id])
   }
 
-  /// D1: a store without nesting lists and saves as before; nested folders
+  /// A store without nesting lists and saves as before; nested folders
   /// load in their folders; and a folder whose outer folder is missing, two
   /// that hold each other, and an eighth go to the top level.
   func testLoadingNestedFolders() async throws {
@@ -971,11 +971,11 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(open, in: browser, "Both tabs are where they were")
   }
 
-  /// tab-folders spec, "The popover beside a closed folder"
-  /// (add-folder-hover-list): resting on a closed folder shows its tabs, at
-  /// any depth; typing and Return show one, which the folder, still closed,
-  /// then lists; × and − act and leave the popover open; Esc gives the
-  /// keyboard back to the page's field; an open folder shows none.
+  /// tab-folders spec, "The popover beside a closed folder": resting on a
+  /// closed folder shows its tabs, at any depth; typing and Return show one,
+  /// which the folder, still closed, then lists; × and − act and leave the
+  /// popover open; Esc gives the keyboard back to the page's field; an open
+  /// folder shows none.
   func testAClosedFoldersPopover() async throws {
     executionTimeAllowance = 300
     var records = Records()
@@ -1136,8 +1136,8 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(["[Media]"], in: browser, "With the camera off, Media lists")
   }
 
-  /// Every window agrees (nest-tab-folders D10): a folder that closes lists
-  /// the tab each window shows.
+  /// Every window agrees: a folder that closes lists the tab each window
+  /// shows.
   func testAClosedFolderListsTheTabOfEachWindow() async throws {
     executionTimeAllowance = 300
     var records = Records()

@@ -5,9 +5,9 @@
 import AppKit
 import ClairHost
 
-/// The menu bar's Extensions menu, left of Window, as in Arc
-/// (arc-site-control-center design D11): the main browser window's extensions
-/// from A to Z, then "Add Extension…" and "Manage Extensions…".
+/// The menu bar's Extensions menu, left of Window, as in Arc: the main
+/// browser window's extensions from A to Z, then "Add Extension…" and "Manage
+/// Extensions…".
 final class ExtensionsMenu: NSObject, NSMenuDelegate {
   static let title = String(
     localized: "Extensions", bundle: #bundle, comment: "Title of the menu bar's Extensions menu, before Window.")
@@ -31,7 +31,7 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate {
     let item = NSMenuItem(title: Self.title, action: nil, keyEquivalent: "")
     item.submenu = menu
     // Window is found by Chromium's command tag, since its title is in
-    // Chromium's language (add-localization-support D9).
+    // Chromium's language.
     let window =
       mainMenu.items.firstIndex { $0.submenu != nil && $0.submenu === NSApp.windowsMenu }
       ?? mainMenu.items.firstIndex { $0.tag == TabsMenu.windowMenuTag } ?? mainMenu.numberOfItems
@@ -52,7 +52,7 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate {
       item.target = self
       item.representedObject = action.extensionID
       item.image = Self.icon(for: action)
-      // As a dimmed tile ignores a click (design D4).
+      // As a dimmed tile ignores a click.
       item.isEnabled = action.isEnabled
       menu.addItem(item)
     }

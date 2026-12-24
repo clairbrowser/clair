@@ -49,7 +49,7 @@ BrowserRootViewController            the window's material, then:
 - **The engine's side** is new files in `engine/overlay/chrome/browser/clair/`, with the window's in `window/`, and patches in `engine/patches/clair/`. A feature keeps its state and rules there.
 - **`ClairUI`'s side** is `native/ClairUI/`, with unit tests against a fake Chromium in `native/ClairUITests/` (`FakeBrowser.swift`, `FakeHost.swift`).
 - **Runtime tests** on a packaged Clair are in `tests/runtime/ClairRuntimeTests/`.
-- **What a feature must do** is in its spec in `openspec/specs/`. Why it is built as it is, is in the comments of its code and its patch's header, in [the ADRs](adrs/README.md) for the decisions that are hard to change, and in the `design.md` of the change that added it, under `openspec/changes/archive/`, which comments cite as "`<change>` design D<n>".
+- **What a feature must do** is in its spec in `openspec/specs/`. Why it is built as it is, is in the comments of its code and its patch's header, and in [the ADRs](adrs/README.md) for the decisions that are hard to change.
 
 This page doesn't list each feature's files or walk through its code: read the code.
 

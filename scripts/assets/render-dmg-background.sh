@@ -1,7 +1,6 @@
 #!/bin/bash
 # Renders the DMG window's background from its SVG into one TIFF holding the 1x
-# and 2x images, which Finder picks between for the display (style-release-dmg
-# design D3).
+# and 2x images, which Finder picks between for the display.
 #
 #   render-dmg-background.sh resources/dmg/background.svg resources/dmg/background.tiff
 #

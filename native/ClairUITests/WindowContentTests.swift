@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The native window's content (design D4, D5), against the fake browser.
+/// The native window's content, against the fake browser.
 @MainActor
 struct WindowContentTests {
   func makeWindow(tabs: Int = 2) -> (FakeBrowser, BrowserWindowController) {
@@ -137,8 +137,8 @@ struct MainMenuTitlesTests {
     #expect(item.title == "Open Location Bar")
   }
 
-  /// add-bookmarks-menu D1: Chromium's Open Bookmarks Manager reads "Manage
-  /// Bookmarks", found by its tag; other items keep their titles.
+  /// Chromium's Open Bookmarks Manager reads "Manage Bookmarks", found by its
+  /// tag; other items keep their titles.
   @Test func renamesTheBookmarkManager() {
     let menu = NSMenu()
     let bookmarks = NSMenuItem(title: "Bookmarks", action: nil, keyEquivalent: "")

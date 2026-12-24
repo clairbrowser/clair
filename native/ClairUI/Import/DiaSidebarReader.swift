@@ -7,11 +7,10 @@ import CryptoKit
 import Foundation
 import SQLite3
 
-/// Reads Dia's sidebar (add-browser-import design D5): each profile's
-/// `tabs.db`, a SQLCipher 4 database, decrypted in memory with its `-wal`
-/// folded in and opened with `sqlite3_deserialize`, so no plaintext touches the
-/// disk. Its Spaces are Dia's "profiles"; their favorites merge into the
-/// Chromium profile's.
+/// Reads Dia's sidebar: each profile's `tabs.db`, a SQLCipher 4 database,
+/// decrypted in memory with its `-wal` folded in and opened with
+/// `sqlite3_deserialize`, so no plaintext touches the disk. Its Spaces are
+/// Dia's "profiles"; their favorites merge into the Chromium profile's.
 nonisolated enum DiaSidebarReader {
   /// The HMAC key of Dia's database key derivation, from its binary.
   private static let saltKey = Data(base64Encoded: "iOe1Ue/XtonbieE/5m1nAgewvWQlePHRcKnoU10EyOM=")!
