@@ -21159,73 +21159,73 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Link in Peek öffnen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Abrir enlace en Peek"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Ouvrir le lien dans Peek"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Apri link in Peek"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Peek でリンクを開く"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Peek에서 링크 열기"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Link openen in Peek"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Otwórz link w Peek"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Abrir link no Peek"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "Открыть ссылку в Peek"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "在 Peek 中打开链接"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Link in Peek"
+            "value" : "在 Peek 中開啟連結"
           }
         }
       }
