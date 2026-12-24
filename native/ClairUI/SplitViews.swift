@@ -192,9 +192,8 @@ final class PageDropView: NSView {
 }
 
 /// The drop zone: the accent colour at low opacity with a 2 pt accent
-/// border, as Arc's (arc-reference/README.md, "Dragging a tab onto the
-/// page"). The page area places it by constraints (adopt-idiomatic-appkit-window
-/// D4).
+/// border, as Arc's (docs/reference/arc-page.md, "Split view"). The page area
+/// places it by constraints (adopt-idiomatic-appkit-window D4).
 final class DropZoneView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)

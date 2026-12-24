@@ -82,8 +82,8 @@ struct TabListChange: Equatable {
 
   var isEmpty: Bool { removals.isEmpty && insertions.isEmpty }
 
-  /// Arc's lengths, as recorded at 60 fps (arc-reference/README.md): about
-  /// 200 ms opening and 250 ms closing, ease-out.
+  /// Arc's lengths, as recorded at 60 fps (docs/reference/arc-folders.md):
+  /// about 200 ms opening and 250 ms closing, ease-out.
   static let openingDuration: TimeInterval = 0.2
   static let closingDuration: TimeInterval = 0.22
   /// Arc's length for a tab's row coming or going, as recorded at 60 fps:

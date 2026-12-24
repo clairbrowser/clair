@@ -694,7 +694,7 @@ final class PageHeaderView: TitleBarAreaView {
       setAccessibilityIdentifier(state.content.identifier)
       setAccessibilityLabel(state.content.label)
       // Clair keeps the toggle first, with the sidebar shown or hidden, as
-      // Dia does (dia-reference/).
+      // Dia does (docs/reference/dia.md).
       sidebarToggle.help =
         state.isSidebarHidden
         ? String(

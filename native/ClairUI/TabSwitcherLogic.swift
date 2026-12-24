@@ -129,7 +129,8 @@ struct SwitcherState: Equatable {
 }
 
 /// The switcher panel's sizes, from Arc's measurements
-/// (add-tab-switcher-and-tabs-menu D3, `arc-reference/`), in points. The
+/// (add-tab-switcher-and-tabs-menu D3, docs/reference/arc-tab-switcher.md),
+/// in points. The
 /// panel lays its cards out by them (adopt-idiomatic-appkit-window D6), and
 /// is as big as its cards.
 enum SwitcherLayout {

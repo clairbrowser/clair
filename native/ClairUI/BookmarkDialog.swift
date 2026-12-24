@@ -48,7 +48,7 @@ enum BookmarkDialog {
   static let done = String(
     localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes.")
 
-  // MARK: Metrics, from Dia's (dia-reference/README.md)
+  // MARK: Metrics, from Dia's (docs/reference/dia.md)
 
   static let labelWidth: CGFloat = 68
   static let rowHeight: CGFloat = 36

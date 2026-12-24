@@ -44,8 +44,8 @@ final class SpaceSwitcherView: ElementView {
   static let dotSize: CGFloat = 8
   /// The icon's font size. An emoji is drawn about a quarter larger than
   /// its font size, so 12.5 pt gives icons 15 pt across, as measured
-  /// with the recordings' own emoji (match-arc-space-indicators,
-  /// arc-reference).
+  /// with the recordings' own emoji
+  /// (docs/reference/arc-spaces-and-profiles.md).
   static let iconFontSize: CGFloat = 12.5
   /// Items narrower than this make the strip compact: one item
   /// stays `wideItemWidth` wide, and the others show a smaller dot.

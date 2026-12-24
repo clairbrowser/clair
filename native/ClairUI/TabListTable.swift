@@ -22,9 +22,9 @@ struct TabListTable {
   /// How far the pointer moves with the button down before a drag starts.
   static let dragThreshold: CGFloat = 4
   /// The count on a dragged selection's pill, Arc's
-  /// (drag-between-today-tabs.jpg): a red disc 18 pt across at the pill's
-  /// top-leading corner, and the second pill's edge showing past the first's
-  /// trailing end and below it.
+  /// (docs/reference/pictures/selection-drag.jpg): a red disc 18 pt across at
+  /// the pill's top-leading corner, and the second pill's edge showing past
+  /// the first's trailing end and below it.
   enum DragBadge {
     static let diameter: CGFloat = 18
     /// How far the disc's centre is in from the pill's corner.

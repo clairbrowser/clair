@@ -178,7 +178,7 @@ enum Metrics {
   }
 
   /// The footer's plus menu, as Arc's (match-arc-plus-menu D2 to D6;
-  /// `arc-reference/`).
+  /// docs/reference/arc-spaces-and-profiles.md).
   enum PlusMenu {
     static let width: CGFloat = 210
     /// From the body's bottom down to the button's top, which the arrow
@@ -344,7 +344,7 @@ enum Metrics {
   }
 
   /// The sidebar's media player (add-sidebar-media-player D5), as measured
-  /// in Arc (the change's `arc-reference/README.md`).
+  /// in Arc (docs/reference/arc-media-player.md).
   enum MediaPlayer {
     /// A card's room from the sidebar's sides, as the update banner's.
     static let inset: CGFloat = 8
@@ -412,7 +412,7 @@ enum Metrics {
     static let toolbarHeight: CGFloat = 24
     /// The page toolbar's glyphs, smaller than the sidebar's 16: Arc's toolbar
     /// toggle, back, forward and reload ink match SF Symbols at 14 pt, and its
-    /// link icon at 12 (add-page-toolbar arc-reference, measured 2026-11-22).
+    /// link icon at 12 (docs/reference/arc-toolbar.md, measured 2026-11-22).
     static let toolbarGlyph: CGFloat = 14
     static let toolbarLinkGlyph: CGFloat = 12
     /// Arc's toolbar extension icons are 16 × 16, and its site-controls glyph's

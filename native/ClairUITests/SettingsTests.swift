@@ -163,8 +163,8 @@ struct SettingsWindowTests {
 /// D3, D4; import-link-rules D5, D6).
 @MainActor
 struct LinkRuleHostTests {
-  /// Every row of `dia-reference/README.md`'s rewriting table: the text as
-  /// the row's new option keeps it.
+  /// Dia's rewriting of each kind of text, as measured: the text as the
+  /// row's new option keeps it.
   @Test func rewritesATextAsDiaDoes() {
     let host = FakeHost()
     let table: [(LinkRuleMatch, String, String)] = [
