@@ -646,7 +646,7 @@ struct TabSwitcherContentTests {
       #expect(nearly(text.minX - iconFrame.maxX, 8, in: view), "\(iconFrame) \(text)")
       #expect(nearly(iconFrame.minX - view.preview.frame.minX, 2, in: view), "\(iconFrame)")
       #expect(text.maxX <= view.preview.frame.maxX + 0.5)
-      // In the middle of the 28.5 pt below the preview: the row is placed on
+      // In the middle of the 40.5 pt below the preview: the row is placed on
       // the window's pixels, and the icon in it again, so at 1x the two
       // roundings can put it more than a pixel from the quarter point.
       let room = view.preview.frame.maxY + SwitcherLayout.labelHeight / 2
@@ -749,6 +749,7 @@ struct TabSwitcherContentTests {
     content.layoutSubtreeIfNeeded()
     #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [true, false])
     #expect(content.cardViews[0].title.textColor == TabSwitcherCardView.selectedTitleColor)
+    #expect(content.cardViews.map(\.title.font) == [TabSwitcherCardView.selectedTitleFont, TabSwitcherCardView.titleFont])
     // The cards are kept as the selection moves.
     #expect(zip(content.cardViews, views).allSatisfy { $0 === $1 })
     model.cards = [card(1, "One"), card(2, "Second"), card(3, "Three")]

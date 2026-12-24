@@ -142,8 +142,9 @@ enum SwitcherLayout {
   /// 12 pt around the preview, which makes the gap between two previews.
   static let highlightInset: CGFloat = 12
   static let highlightHeight: CGFloat = 157.5
-  /// The room below the preview for the favicons and the title.
-  static var labelHeight: CGFloat { highlightHeight - previewSize.height - 2 * highlightInset }
+  /// The room for the favicons and the title, from the preview to the
+  /// highlight's bottom edge: they're in its middle.
+  static var labelHeight: CGFloat { highlightHeight - highlightInset - previewSize.height }
   static let highlightRadius: CGFloat = 12
   static let height: CGFloat = 189
   /// Around the row of cards, in the panel: the padding less the highlight's
