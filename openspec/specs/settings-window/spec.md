@@ -93,7 +93,7 @@ The Advanced page SHALL have a toggle labelled "Warn before quitting" that shows
 
 #### Scenario: The quit dialog
 - **WHEN** the quit dialog shows
-- **THEN** it is on the key browser window, or the most recently active one, with the title "Are you sure you want to quit Clair?", the message "You may lose unsaved work in your tabs.", "Always quit" at the bottom leading corner, and Cancel and a destructive Quit at the trailing corner, as in `native-quit-confirmation`'s `dia-reference/`
+- **THEN** it is on the key browser window, or the most recently active one, with the title "Are you sure you want to quit Clair?", the message "You may lose unsaved work in your tabs.", "Always quit" at the bottom leading corner, and Cancel and a destructive Quit at the trailing corner, as in Dia's
 
 #### Scenario: Cancel
 - **WHEN** the quit dialog shows and the user presses Esc or clicks Cancel

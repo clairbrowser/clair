@@ -46,7 +46,7 @@ enum SplitLogic {
   /// Arc's gap between the panes, where the divider sits.
   static let gap: CGFloat = 10
   /// The narrowest a pane's page gets while dragging the divider, as Dia's
-  /// (dia-reference/README.md).
+  /// (docs/reference/dia.md).
   static let minimumPageWidth: CGFloat = 210
   /// The divider this near the centre makes the panes equal.
   static let snapDistance: CGFloat = 20

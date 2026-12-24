@@ -1,6 +1,6 @@
-# Arc menu bar and keyboard shortcuts
+# Arc: the menu bar and its shortcuts
 
-Captured 2026-10-26 from Arc 1.170.0 via `dump-arc-menus.applescript` (System Events accessibility). Context-dependent items only appear when applicable. Apple and Services menus omitted.
+Read on 2026-10-26 from Arc 1.170.0's accessibility tree. Context-dependent items only appear when applicable. Apple and Services menus omitted.
 
 | Menu path | Shortcut |
 |---|---|

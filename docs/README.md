@@ -23,6 +23,7 @@ Where do I find...
 ## Why it is the way it is
 
 - **[Product decisions](product.md).** What Clair is meant to be, what it leaves out, and where it differs from Arc on purpose.
+- **[Reference notes](reference/README.md).** What was measured in Arc and Dia for the parts of Clair that copy them: sizes, colours, timings, wording. Arc's can't be measured again.
 - **[Architecture decision records](adrs/README.md).** The decisions that are hard to change, each with its context and the options weighed.
 - **[Specs](../openspec/specs/).** What Clair must do, one folder for each capability. Planned and finished changes are in [`openspec/changes/`](../openspec/changes/).
 
@@ -32,5 +33,6 @@ Where do I find...
 - **What one folder holds:** that folder's `README.md`.
 - **What Clair must do:** a spec, through an OpenSpec change ([Contributing](CONTRIBUTING.md#planning-openspec)).
 - **Why a hard-to-change decision was made:** an ADR.
+- **What Arc or Dia does, as measured:** the [reference note](reference/README.md) for its area.
 - **Why one line of code is the way it is:** a comment beside it. A comment says what the code can't; it doesn't repeat these documents.
 - **A rule every agent session needs:** `CLAUDE.md`, kept short. A rule for one area goes in that area's `CLAUDE.md` (`native/`, `tests/`) or its document here.

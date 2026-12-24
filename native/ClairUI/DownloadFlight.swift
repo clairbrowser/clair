@@ -7,7 +7,7 @@ import AppKit
 extension Metrics {
   /// The glyph that flies from the pointer to the downloads button as a
   /// download starts, as Arc tosses its own (add-download-animation D4, D5
-  /// and D8; `arc-reference/`), at Clair's length.
+  /// and D8; docs/reference/arc-downloads-and-updates.md), at Clair's length.
   enum DownloadFlight {
     /// The flight's length, from the pointer to the landing.
     static let duration: TimeInterval = 0.8

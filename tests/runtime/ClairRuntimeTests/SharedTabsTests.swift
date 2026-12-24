@@ -279,7 +279,8 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertEqual(windowB.activeRow, travelTab, "B's tab changed")
   }
 
-  /// `arc-reference.md`'s close sequences with the row above held by another
+  /// Arc's close sequences (docs/reference/arc-spaces-and-profiles.md) with
+  /// the row above held by another
   /// window, shown there and not, and a Space's last tab.
   func testTheTabShownAfterACloseAcrossWindows() async throws {
     let (browser, windowA, windowB, a, b) = try await startWithTwoWindows()

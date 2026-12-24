@@ -229,8 +229,8 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertTrue(browser.pinTitles.isEmpty, "The deleted Space's pin came back")
   }
 
-  /// `arc-reference.md`'s close sequences: the tab the user came from, then
-  /// the row above, then the row below.
+  /// Arc's close sequences (docs/reference/arc-spaces-and-profiles.md): the
+  /// tab the user came from, then the row above, then the row below.
   func testTheTabShownAfterAClose() async throws {
     let (browser, tab) = try await startWithPage("counter.html?I")
     defer { tab.close() }

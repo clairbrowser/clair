@@ -100,7 +100,7 @@ The bookmark dialog SHALL be one of Clair's dialogs (`dialogs`), with Dia's cont
 
 #### Scenario: Layout
 - **WHEN** the bookmark dialog opens
-- **THEN** it shows the title, then "Name" beside its field, "Folder" beside its popup, Remove at the leading edge and Done ↵ at the trailing edge, as in `dia-reference/screenshots/edit.jpg`
+- **THEN** it shows the title, then "Name" beside its field, "Folder" beside its popup, Remove at the leading edge and Done ↵ at the trailing edge, as in `docs/reference/pictures/dia-bookmark-edit.jpg`
 
 #### Scenario: Name selected
 - **WHEN** the dialog opens and the user types "Reading"

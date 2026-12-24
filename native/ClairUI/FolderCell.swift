@@ -216,9 +216,9 @@ final class FolderIconView: ElementView {
   }
 
   /// The icon's colours for a tint, as measured in Arc
-  /// (arc-reference/README.md): in Light Mode an outline of the tint, a back
-  /// of it at 60% over white and a front at 10%; in Dark Mode the outline and
-  /// the front trade places.
+  /// (docs/reference/arc-folders.md): in Light Mode an outline of the tint, a
+  /// back of it at 60% over white and a front at 10%; in Dark Mode the outline
+  /// and the front trade places.
   struct Colors: Equatable {
     let outline: NSColor
     let back: NSColor
@@ -296,7 +296,7 @@ final class FolderIconView: ElementView {
 
   // MARK: Paths
 
-  // Arc's shapes, measured in its icon (arc-reference/README.md). Closed,
+  // Arc's shapes, measured in its icon (docs/reference/arc-folders.md). Closed,
   // it's about 18.6 pt wide and 18.8 pt high with its outline, a little past
   // the box. Open, the back leans a little towards the leading edge and its
   // tab drops, and the front, shorter, leans out past the box's trailing
