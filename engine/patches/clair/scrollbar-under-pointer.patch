@@ -83,7 +83,15 @@
    // |window.focus()| on a page has been invoked in the renderer process.
 --- a/third_party/blink/renderer/core/input/event_handler.cc
 +++ b/third_party/blink/renderer/core/input/event_handler.cc
-@@ -326,6 +326,7 @@
+@@ -39,6 +39,7 @@
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/common/input/web_input_event.h"
+ #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
++#include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
+ #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
+ #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
+ #include "third_party/blink/public/platform/task_type.h"
+@@ -326,6 +327,7 @@
    active_interval_timer_.Stop();
    last_mouse_move_event_subframe_ = nullptr;
    last_scrollbar_under_mouse_ = nullptr;
@@ -91,7 +99,7 @@
    frame_set_being_resized_ = nullptr;
    drag_target_ = nullptr;
    should_only_fire_drag_over_event_ = false;
-@@ -1539,6 +1540,7 @@
+@@ -1539,6 +1541,7 @@
  void EventHandler::OnScrollbarDestroyed(const Scrollbar& scrollbar) {
    if (last_scrollbar_under_mouse_ == &scrollbar) {
      last_scrollbar_under_mouse_ = nullptr;
@@ -99,13 +107,14 @@
    }
  }
  
-@@ -2603,8 +2605,25 @@
+@@ -2602,7 +2605,24 @@
+       scrollbar->MouseEntered();
  
      last_scrollbar_under_mouse_ = set_last ? scrollbar : nullptr;
-   }
++  }
 +  ClairReportScrollbarUnderMouse();
- }
- 
++}
++
 +// Clair: tells the browser when the pointer comes over a scrollbar that can
 +// scroll, or leaves it, so that ClairUI leaves a press there to the page
 +// instead of moving the window. A mouse move ends here, so a scrollbar that
@@ -116,15 +125,13 @@
 +  if (over_scrollbar == clair_reported_scrollbar_under_mouse_ ||
 +      !frame_->IsAttached()) {
 +    return;
-+  }
+   }
 +  clair_reported_scrollbar_under_mouse_ = over_scrollbar;
 +  frame_->GetLocalFrameHostRemote().ClairPointerOverScrollbarChanged(
 +      over_scrollbar);
-+}
-+
+ }
+ 
  WebInputEventResult EventHandler::PassMousePressEventToSubframe(
-     MouseEventWithHitTestResults& mev,
-     LocalFrame* subframe) {
 --- a/third_party/blink/renderer/core/input/event_handler.h
 +++ b/third_party/blink/renderer/core/input/event_handler.h
 @@ -400,6 +400,10 @@
