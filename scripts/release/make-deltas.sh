@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes a release's Sparkle deltas from up to three previous releases, and signs
-# the DMG and every delta (change 1 design D5, D6). Each delta is applied before
-# it's kept, and the result must pass codesign.
+# the DMG and every delta. Each delta is applied before it's kept, and the
+# result must pass codesign.
 #
 #   make-deltas.sh --app <Clair.app> --dmg <file> --version <x.y.z> --build <n>
 #                  --out <dir> [--sparkle <dir>] [--repo <owner/name>]

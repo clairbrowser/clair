@@ -1,10 +1,10 @@
-# Clair's update relaunch hook (change 1 design D4, task 4.6): Chromium's
-# relauncher reopens the app only once a waiting Sparkle update has replaced it.
-# Without this, the relauncher would reopen the old app while the installer is
-# replacing it. Chromium also activates the app as it shows restored windows, so
-# a relaunch from the background ignores activation until the user brings Clair
-# forward. The logic lives in engine/overlay/chrome/browser/; this patch only adds the
-# calls and the sources.
+# Clair's update relaunch hook: Chromium's relauncher reopens the app only once
+# a waiting Sparkle update has replaced it. Without this, the relauncher would
+# reopen the old app while the installer is replacing it. Chromium also
+# activates the app as it shows restored windows, so a relaunch from the
+# background ignores activation until the user brings Clair forward. The logic
+# lives in engine/overlay/chrome/browser/; this patch only adds the calls and
+# the sources.
 
 --- a/chrome/browser/mac/BUILD.gn
 +++ b/chrome/browser/mac/BUILD.gn

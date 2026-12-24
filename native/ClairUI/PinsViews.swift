@@ -7,7 +7,7 @@ import ClairHost
 import UniformTypeIdentifiers
 
 /// What the pinned rows, the favorites and the rename field ask the window
-/// to do (add-pinned-tabs-and-favorites design D11).
+/// to do.
 @MainActor
 protocol PinActions: AnyObject {
   /// Selects a pinned tab or favorite, opening its pinned URL if it isn't.
@@ -34,14 +34,18 @@ protocol PinActions: AnyObject {
   func endRenaming(_ row: RowRename.Row, change: PinsLogic.NameChange)
   /// The favorite's "Rename Tab…" dialog.
   func renameFavorite(_ pinID: PinID)
+  /// A favorited split's Rename…, which names the split.
+  func renameFavoritedSplit(_ splitID: PinnedSplitID)
   func clearToday()
   func togglePinnedSection()
   func dismissFavoritesHint()
-  /// A row or tile dropped somewhere it moves to.
+  /// A row or tile dropped somewhere it moves to, or several rows selected
+  /// together, which land there in the list's order.
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget)
+  /// A command of the menu of the rows selected together, on each of them.
+  func performOnSelection(_ command: SelectionCommand)
 
-  // Folders (add-tab-folders design D4, D6 to D8, D11); New Folder is a
-  // SpaceActions call.
+  // Folders; New Folder is a SpaceActions call.
   /// Tabs › New Folder…: asks for the name first.
   func newFolderWithDialog()
   /// A click on the folder's row.
@@ -55,21 +59,36 @@ protocol PinActions: AnyObject {
   func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID)
   /// Asks first when it has tabs.
   func deleteFolder(_ folderID: FolderID)
+  /// The pointer came over a folder's row `row`, or left it; a row that's
+  /// renamed isn't hovered.
+  func folderRowHoverChanged(_ folderID: FolderID, isHovered: Bool, row: NSView)
+  /// A click on a folder's row, after it opened or closed the folder.
+  func folderRowClicked(_ folderID: FolderID)
 }
 
-// MARK: Dragging between sections (design D5, D11)
+// MARK: Dragging between sections
 
 /// What a row or tile carries while dragged.
-enum SidebarDragItem: Equatable {
+indirect enum SidebarDragItem: Equatable {
   case tab(TabID)
   case pin(PinID)
   /// A folder, with everything in it, which moves only within its Space's
-  /// pinned section (add-tab-folders D4).
+  /// pinned section.
   case folder(FolderID)
+  /// Several rows of the tab list, selected together, in the list's order:
+  /// each a tab, a pin or a folder.
+  case rows([SidebarDragItem])
 
   var isFolder: Bool {
     if case .folder = self { return true }
     return false
+  }
+
+  /// Whether it's a folder, or several rows with a folder among them, which
+  /// go only where a folder can.
+  var holdsFolder: Bool {
+    if case .rows(let rows) = self { return rows.contains(where: \.isFolder) }
+    return isFolder
   }
 
   /// Its own type, so a page's text or link dropped on the sidebar is
@@ -83,15 +102,31 @@ enum SidebarDragItem: Equatable {
     case .tab(let tabID): "tab:\(tabID)"
     case .pin(let pinID): "pin:\(pinID)"
     case .folder(let folderID): "folder:\(folderID)"
+    // No ID has a comma: a tab's is a number, a pin's and a folder's a UUID.
+    case .rows(let rows): "rows:" + rows.map(\.payload).joined(separator: ",")
     }
   }
 
   nonisolated init?(payload: String) {
+    if payload.hasPrefix("rows:") {
+      let rows = payload.dropFirst(5).split(separator: ",", omittingEmptySubsequences: false).map {
+        SidebarDragItem(row: String($0))
+      }
+      // Several rows, each a row: one that isn't refuses them all.
+      guard rows.count > 1, !rows.contains(nil) else { return nil }
+      self = .rows(rows.compactMap { $0 })
+    } else {
+      self.init(row: payload)
+    }
+  }
+
+  /// One row's payload.
+  private nonisolated init?(row payload: String) {
     if payload.hasPrefix("tab:"), let tabID = TabID(payload.dropFirst(4)) {
       self = .tab(tabID)
-    } else if payload.hasPrefix("pin:") {
+    } else if payload.hasPrefix("pin:"), payload.count > 4 {
       self = .pin(String(payload.dropFirst(4)))
-    } else if payload.hasPrefix("folder:") {
+    } else if payload.hasPrefix("folder:"), payload.count > 7 {
       self = .folder(String(payload.dropFirst(7)))
     } else {
       return nil
@@ -103,31 +138,28 @@ enum SidebarDragItem: Equatable {
 enum SidebarDropTarget: Equatable {
   /// At this index among the Space's pinned items, pinned tabs and folders.
   case pinned(Int)
-  /// At this index among a folder's items (add-tab-folders D4, D5).
+  /// At this index among a folder's items.
   case folder(FolderID, Int)
   case today(Int)
   case favorites(Int)
   /// On the middle of a tab's row, the Today tab's (`.tab`) or the pinned
-  /// tab's (`.pin`): a split of the two, the dropped tab on `side`
-  /// (migrate-sidebar-to-appkit D9).
+  /// tab's (`.pin`): a split of the two, the dropped tab on `side`.
   case split(onto: SidebarDragItem, side: SplitSide)
 }
 
 // MARK: The menus of pinned tabs and favorites
 
 extension PinMenus {
-  /// A pinned tab's menu, with Move to Space's submenu; a pinned split's
-  /// chip's with `inSplit`, whose Rename… is `renameSplit`.
+  /// A pinned tab's menu, with Move to Space's submenu.
   static func pinnedItems(
-    pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?,
-    inSplit: Bool = false, renameSplit: (() -> Void)? = nil
+    pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let menu = PinsLogic.pinnedMenu(
-      isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty, inSplit: inSplit)
+      isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty)
     // Move to Space's submenu, found by its command, since its title is in
     // the user's language.
     let pinID = pin.pinID
-    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions, renameSplit: renameSplit)).map { entry, item in
+    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions)).map { entry, item in
       guard entry?.command == .moveToSpace, case .action(let title, _) = item else { return item }
       return .submenu(
         title,
@@ -142,34 +174,18 @@ extension PinMenus {
 /// The context menus of pinned tabs and favorites, as `MenuBuilder` entries.
 @MainActor
 enum PinMenus {
-  /// `renameSplit`, in a split's menu, is what its Rename… does: it names
-  /// the split (split-view spec, "Naming a split").
+  /// A pinned tab's or favorite's menu. Its Split with Tab › splits a copy
+  /// of its page, whatever splits hold copies already.
   static func items(
-    _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?,
-    renameSplit: (() -> Void)? = nil
+    _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let pinID = pin.pinID
     return menu.map { item -> MenuBuilder.Entry in
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
-      case .rename where renameSplit != nil:
-        return .action(item.title) { renameSplit?() }
       case .splitWithTab:
-        // Disabled while the pin's page is in a split (add-split-view D9).
-        if pin.tabs.contains(where: { $0.splitPartnerID != ClairTabIDNone }) {
-          return .disabledSubmenu(item.title)
-        }
         return .submenu(item.title, actions?.splitWithTabItems(tab: nil, pin: pinID) ?? [])
-      case .separateTabs:
-        // A pinned split's, or a Today split's holding the pin's page.
-        return .action(item.title) { [weak actions] in
-          if let splitID = pin.pinnedSplitID {
-            actions?.separatePinnedSplit(splitID)
-          } else if pin.tabID != ClairTabIDNone {
-            actions?.separateSplit(of: pin.tabID)
-          }
-        }
       case .editPinnedPage:
         return .submenu(
           item.title,
@@ -207,13 +223,14 @@ enum PinMenus {
     case .closeTab: actions?.closeKeepingPin(pinID)
     case .removeFavorite: actions?.removePin(pinID)
     case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow,
-      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs:
+      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs, .closeSplit, .page,
+      .newFolderWithItems:
       break
     }
   }
 }
 
-// MARK: The selected favorite's ring (design D11)
+// MARK: The selected favorite's ring
 
 /// The main colour of an icon: its most saturated common colour, worked out
 /// once per image.

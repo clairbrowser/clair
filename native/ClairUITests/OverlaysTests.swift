@@ -10,7 +10,7 @@ import Testing
 @testable import ClairUI
 
 /// The overlays' colours, each against the same colour built with SwiftUI's
-/// `Color` (migrate-window-to-appkit D9).
+/// `Color`.
 @MainActor
 struct OverlayColorTests {
   struct Mode: CustomTestStringConvertible {
@@ -87,13 +87,12 @@ struct OverlayColorTests {
   }
 }
 
-/// The key caps and capsules' sizes (migrate-window-to-appkit D15).
+/// The key caps and capsules' sizes.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct OverlaySizeTests {
   /// A key cap is its name and 4 pt each side, at least 18 pt wide, and its
-  /// 18 pt face and 1.5 pt depth high, its name in the middle of its face
-  /// (adopt-idiomatic-appkit-window D6).
+  /// 18 pt face and 1.5 pt depth high, its name in the middle of its face.
   @Test func aKeyCapIsAtLeast18PointsWideAnd19AndAHalfHigh() {
     #expect(KeyCapView(key: "⌘").intrinsicContentSize == CGSize(width: 18, height: 19.5))
     let text = TextSize.of("esc", font: KeyCapView.font)
@@ -173,7 +172,7 @@ struct OverlaySizeTests {
   /// The tooltip's capsule is its text and 10 pt each side, 28 pt high for
   /// a line, with the keys 6 pt after the text and 3 pt apart; two lines are
   /// 6 pt above and below and 1 pt apart; the view is 14 pt larger each
-  /// side, for the shadow (adopt-idiomatic-appkit-window D6).
+  /// side, for the shadow.
   @Test func tooltipSizes() {
     let margin = TooltipContentView.margin
     let content = TooltipContentView()
@@ -195,16 +194,70 @@ struct OverlaySizeTests {
     #expect(content.show(Tooltip(text: "Downloads")) == plain)
   }
 
-  /// Its layout holds for a line, keys and two lines
-  /// (adopt-idiomatic-appkit-window D12).
+  /// Its layout holds for a line, keys and two lines.
   @Test(arguments: [
     Tooltip(text: "Go back"), Tooltip(text: "Close tab", shortcut: ["⌘", "W"]),
-    Tooltip(text: "Counter\nDouble-click to rename"),
+    Tooltip(text: "Counter\nDouble-click to rename"), Tooltip(text: "Work", shortcut: ["⌃", "2"], chip: "Office"),
   ])
   func tooltipLayoutIsSound(_ tooltip: Tooltip) {
     let content = TooltipContentView()
     let size = content.show(tooltip)
     expectSoundLayout(of: content, sizes: [size])
+  }
+
+  /// The chip, as a Space's profile, sits between the text and the keys,
+  /// 6 pt from each, 22 pt high; a tooltip without one shows none.
+  @Test func tooltipChipSitsBetweenTheTextAndTheKeys() throws {
+    let content = TooltipContentView()
+    let plain = content.show(Tooltip(text: "Work", shortcut: ["⌃", "2"]))
+    #expect(content.chip.isHidden)
+    let chipped = content.show(Tooltip(text: "Work", shortcut: ["⌃", "2"], chip: "Office"))
+    #expect(!content.chip.isHidden)
+    #expect(content.chip.text == "Office")
+    func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: content) }
+    let chip = frame(content.chip)
+    let name = TextSize.of("Office", font: TooltipContentView.Metrics.font)
+    #expect(chip.height == TooltipChipView.height)
+    #expect(abs(chip.width - (name.width + 2 * TooltipChipView.padding)) <= 1)
+    // From the text's end: a label's frame is wider than its alignment rect.
+    let title = content.title
+    let text = try #require(title.superview).convert(title.alignmentRect(forFrame: title.frame), to: content)
+    #expect(abs(chip.minX - text.maxX - 6) <= 1, "\(chip) after \(text)")
+    #expect(abs(frame(try #require(content.keys.first)).minX - chip.maxX - 6) <= 1)
+    #expect(abs(chipped.width - plain.width - chip.width - 6) <= 1)
+    #expect(chipped.height == plain.height)
+    // None again.
+    #expect(content.show(Tooltip(text: "Work", shortcut: ["⌃", "2"])) == plain)
+    #expect(content.chip.isHidden)
+  }
+
+  /// A tooltip placed above a rectangle has its capsule centred over it,
+  /// 3 pt above its top, and moves sideways only as far as keeps it on the
+  /// screen; the pointer's placement is below and after the pointer.
+  @Test func tooltipSitsAboveARectangleOrByThePointer() {
+    let margin = TooltipContentView.margin
+    let size = CGSize(width: 120 + 2 * margin, height: 28 + 2 * margin)
+    let screen = NSRect(x: 0, y: 0, width: 1000, height: 800)
+    let pointer = NSPoint(x: 500, y: 400)
+    func capsule(_ placement: Tooltip.Placement) -> NSRect {
+      TooltipWindow.kept(TooltipWindow.frame(size: size, placement: placement, pointer: pointer), in: screen)
+        .insetBy(dx: margin, dy: margin)
+    }
+    let item = NSRect(x: 300, y: 10, width: 34, height: 32)
+    let above = capsule(.above(item))
+    #expect(above.midX == item.midX)
+    #expect(above.minY == item.maxY + Tooltip.gapAbove)
+    #expect(above.size == CGSize(width: 120, height: 28))
+    // At the screen's edge it's whole, and no longer centred; as high.
+    let edge = capsule(.above(NSRect(x: 4, y: 10, width: 34, height: 32)))
+    #expect(edge.minX == margin)
+    #expect(edge.minY == above.minY)
+    let trailing = capsule(.above(NSRect(x: 980, y: 10, width: 20, height: 32)))
+    #expect(trailing.maxX == screen.maxX - margin)
+    // The pointer's: the capsule's top-leading corner 10 pt after and below.
+    let byPointer = capsule(.pointer)
+    #expect(byPointer.minX == pointer.x + 10)
+    #expect(byPointer.maxY == pointer.y - 10)
   }
 
   @Test func tooltipContentIsHiddenFromVoiceOver() {
@@ -218,7 +271,7 @@ struct OverlaySizeTests {
   }
 }
 
-/// The dragged page card's image (migrate-window-to-appkit D15).
+/// The dragged page card's image.
 @MainActor
 struct DraggedPageCardTests {
   /// The pixel at `x`, `y` from the image's top-leading corner, in sRGB.

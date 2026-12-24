@@ -7,10 +7,10 @@ import ClairHost
 import Observation
 import SwiftUI
 
-/// The bookmark dialog (add-bookmarks-menu design D4, D5): Dia's controls on
-/// a Clair dialog. Its content is a Name row and a Folder row, Remove its
-/// leading button and Done its one button. Adding and editing share it; only
-/// the title differs. Done, Return and Esc save, as Esc does in Dia.
+/// The bookmark dialog: Dia's controls on a Clair dialog. Its content is a
+/// Name row and a Folder row, Remove its leading button and Done its one
+/// button. Adding and editing share it; only the title differs. Done, Return
+/// and Esc save, as Esc does in Dia.
 @MainActor
 enum BookmarkDialog {
   // MARK: Wording
@@ -27,7 +27,7 @@ enum BookmarkDialog {
   static let folderLabel = String(
     localized: "Folder", bundle: #bundle,
     comment: "Bookmark dialog: the label of the menu that picks the folder the bookmark is in.")
-  /// What the dialog calls Other Bookmarks (D6).
+  /// What the dialog calls Other Bookmarks.
   static let rootFolderTitle = String(
     localized: "Bookmarks", bundle: #bundle,
     comment: "Bookmark dialog: in the folder menu, the top folder that holds every bookmark and folder.")
@@ -48,7 +48,7 @@ enum BookmarkDialog {
   static let done = String(
     localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes.")
 
-  // MARK: Metrics, from Dia's (dia-reference/README.md)
+  // MARK: Metrics, from Dia's (docs/reference/dia.md)
 
   static let labelWidth: CGFloat = 68
   static let rowHeight: CGFloat = 36
@@ -318,7 +318,7 @@ private struct BookmarkFieldBox<Content: View>: View {
   }
 }
 
-/// The Folder popup (D5): "Bookmarks", its folders indented one level per
+/// The Folder popup: "Bookmarks", its folders indented one level per
 /// depth, the bookmark's folder checked, then New Folder…, a divider and
 /// Manage Bookmarks. An `NSPopUpButton`, for the menu's indentation and
 /// checkmark.

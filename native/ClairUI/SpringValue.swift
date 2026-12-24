@@ -5,10 +5,9 @@
 import CoreGraphics
 import Foundation
 
-/// A number that follows its target with a spring, stepped by a display link
-/// (design D12), as a split's divider sliding to the centre. A new target
-/// mid-flight keeps the current velocity, so the motion turns around
-/// smoothly.
+/// A number that follows its target with a spring, stepped by a display link,
+/// as a split's divider sliding to the centre. A new target mid-flight keeps
+/// the current velocity, so the motion turns around smoothly.
 struct SpringValue {
   /// Tuned against Arc, whose sidebar slid in or out in about 0.15 s with
   /// hardly any bounce.

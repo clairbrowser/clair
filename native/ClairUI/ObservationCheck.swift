@@ -6,14 +6,14 @@ import AppKit
 import Observation
 
 /// Checks at launch that AppKit keeps views up to date with the observable
-/// objects they read (adopt-idiomatic-appkit-window D9; `native-layer`, "The
-/// window follows its state on every supported macOS"). Views read the model
-/// in `layout()` and the other methods AppKit tracks, and rely on AppKit
-/// laying them out again when what they read changes. On macOS 15 that
-/// depends on `NSObservationTrackingEnabled` in the app's Info.plist, which
-/// `package.sh` sets, and no CI job runs macOS 15. When it doesn't work,
-/// the window still shows, but stops following its state, so the check logs
-/// an error with the macOS version.
+/// objects they read (`native-layer`, "The window follows its state on every
+/// supported macOS"). Views read the model in `layout()` and the other
+/// methods AppKit tracks, and rely on AppKit laying them out again when what
+/// they read changes. On macOS 15 that depends on
+/// `NSObservationTrackingEnabled` in the app's Info.plist, which `package.sh`
+/// sets, and no CI job runs macOS 15. When it doesn't work, the window still
+/// shows, but stops following its state, so the check logs an error with the
+/// macOS version.
 @MainActor
 enum ObservationCheck {
   @Observable

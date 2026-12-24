@@ -1,7 +1,7 @@
 #!/bin/bash
-# Provides Sparkle from its pinned release tarball, checked against its sha512
-# (change 1 design D4): Sparkle.framework for package.sh to embed, and the
-# sign_update, BinaryDelta and generate_keys tools for releases.
+# Provides Sparkle from its pinned release tarball, checked against its sha512:
+# Sparkle.framework for package.sh to embed, and the sign_update, BinaryDelta
+# and generate_keys tools for releases.
 #
 #   fetch-sparkle.sh <dest-dir>
 #

@@ -18,10 +18,11 @@
 # variable in Clair, such as --env CLAIR_TEST_FEED_URL=http://localhost:8000/appcast.xml for a local appcast
 # (docs/updates.md). --language runs it in those languages, in order of preference, such as fr, fr-CA or it,fr,
 # with the first one's region; without it, Clair runs in English with the United States region, whatever the
-# Mac's language (add-localization-support D13). --double-strings shows every string Clair looks up in its catalog
-# twice, so text that isn't looked up stands out (docs/native-window.md, "Localization"). Launching again quits the
-# previous test copy first; the probe stops with it, so start it again. The test copy runs with its layout check on
-# (CLAIR_LAYOUT_CHECK, adopt-idiomatic-appkit-window D12), which logs an error for each ambiguous layout it finds;
+# Mac's language. --double-strings shows every string Clair looks up in its
+# catalog twice, so text that isn't looked up stands out (docs/native-window.md,
+# "Localization"). Launching again quits the previous test copy first; the probe
+# stops with it, so start it again. The test copy runs with its layout check on
+# (CLAIR_LAYOUT_CHECK), which logs an error for each ambiguous layout it finds;
 # resize-walk.sh reads those. Unless --env gives CLAIR_TEST_FEED_URL, Sparkle checks a feed that doesn't answer:
 # from the real one, it would download a newer release and install it over the test copy as the copy quits.
 #
@@ -101,10 +102,9 @@ unregister_other_clairs "$app"
 [[ -n "$keep" ]] || rm -rf "$profile"
 
 # The language, the region and doubled strings are Clair's preferences for
-# this launch, not arguments, which Chromium would open as tabs
-# (add-localization-support D13). The test copy shares the owner's Clair's
-# preferences, so the earlier values go back once it has started, and only
-# this launch reads these.
+# this launch, not arguments, which Chromium would open as tabs. The test copy
+# shares the owner's Clair's preferences, so the earlier values go back once it
+# has started, and only this launch reads these.
 saved="$work/language-defaults.plist"
 defaults export "$clair_id" "$saved" 2>/dev/null || plutil -create xml1 "$saved"
 restore_language() {

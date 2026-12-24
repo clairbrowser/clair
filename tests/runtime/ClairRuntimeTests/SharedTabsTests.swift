@@ -46,8 +46,7 @@ struct NativeWindow {
     let name = element("clair.spaceName")
     return name.exists ? name.value as? String ?? "" : ""
   }
-  /// The faded still of a tab another window took (share-tabs-across-windows
-  /// D2).
+  /// The faded still of a tab another window took.
   var still: XCUIElement { element("clair.still") }
 
   /// Whether the window shows a still: one of the app's stills lies in the
@@ -97,8 +96,8 @@ extension Browser {
   }
 }
 
-/// Tabs shared across windows (share-tabs-across-windows task 3.4), with the
-/// counter page, whose state shows that a tab kept its page.
+/// Tabs shared across windows, with the counter page, whose state shows that
+/// a tab kept its page.
 @MainActor
 final class SharedTabsTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -164,7 +163,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertEqual(windowA.activeRow, "Counter a", "A doesn't keep the tab's row highlighted")
     XCTAssertEqual(windowA.urlField.label, "Search or Enter URL…", "A's URL field isn't empty")
     XCTAssertFalse(windowA.element("clair.back").isEnabled, "A's back button is on")
-    // A narrow window's toolbar leaves reload out (add-page-toolbar D4).
+    // A narrow window's toolbar leaves reload out.
     let reload = windowA.element("clair.reload")
     XCTAssertFalse(reload.exists && reload.isEnabled, "A's reload button is on")
     XCTAssertFalse(windowA.element("clair.forward").isEnabled, "A's forward button is on")
@@ -226,11 +225,7 @@ final class SharedTabsTests: NativeWindowTestCase {
   /// Creates a Space from the window's plus menu and closes the command bar
   /// its new tab page opens with.
   func createSpace(_ name: String, in window: NativeWindow) async throws {
-    let plus = window.element("clair.footerNew")
-    plus.click()
-    let item = plus.menuItems["New Space…"]
-    try require(item.waitForExistence(timeout: 5), "The plus menu has no New Space…")
-    item.click()
+    try window.browser.choosePlusMenuRow("newSpace", in: window.element)
     let field = window.element("clair.newSpaceName")
     try require(field.waitForExistence(timeout: 10), "The New Space form didn't open")
     // Typing needs the field focused; the form focuses it as it appears,
@@ -283,7 +278,8 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertEqual(windowB.activeRow, travelTab, "B's tab changed")
   }
 
-  /// `arc-reference.md`'s close sequences with the row above held by another
+  /// Arc's close sequences (docs/reference/arc-spaces-and-profiles.md) with
+  /// the row above held by another
   /// window, shown there and not, and a Space's last tab.
   func testTheTabShownAfterACloseAcrossWindows() async throws {
     let (browser, windowA, windowB, a, b) = try await startWithTwoWindows()
@@ -321,7 +317,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertTrue(still, "A shows no still of the row B took")
 
     // A Space's last page: B stays on the Space, on a new tab page, and no
-    // tab of Home is shown or moved (add-profiles D13).
+    // tab of Home is shown or moved.
     try await createSpace("Work", in: windowB)
     let page = try await browser.open(counter("page"))
     defer { page.close() }
@@ -335,7 +331,14 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertFalse(windowA.showsStill, "A tab of Home was taken")
   }
 
-  func testTabCommandsReachRowsFromAnotherWindow() async throws {
+  /// The tab commands reach rows whose tab another window shows: Cmd+2 in A
+  /// takes B's tab, and Next Tab goes on to A's own. Then, with B showing
+  /// its tab again, a tab B takes from A comes with its Peek, both pages as
+  /// they were.
+  ///
+  /// A runtime test for the engine: it moves a tab's page, and its Peek's,
+  /// between windows without reloading them.
+  func testTabCommandsAndAPeekAcrossWindows() async throws {
     let (browser, windowA, windowB, a, b) = try await startWithTwoWindows()
     defer {
       a.close()
@@ -357,15 +360,11 @@ final class SharedTabsTests: NativeWindowTestCase {
     browser.ui.typeKey(.downArrow, modifierFlags: [.command, .option])
     shown = await windowA.waitForActiveRow("Counter a")
     XCTAssertTrue(shown, "Next Tab didn't go to the next row")
-  }
+    // A moved on, so B has its tab back for the Peek's steps
+    // (testTakingTabsAndStills checks that it does).
+    _ = await windowB.waitForStill(false)
 
-  func testAPeekMovesWithItsTab() async throws {
-    let (browser, windowA, windowB, a, b) = try await startWithTwoWindows()
-    defer {
-      a.close()
-      b.close()
-    }
-    windowA.click()
+    // A Peek moves with its tab.
     let links = try await browser.open(url("peek.html"))
     defer { links.close() }
     _ = await windowA.waitForActiveRow(PeekTests.links)
@@ -395,14 +394,12 @@ final class SharedTabsTests: NativeWindowTestCase {
     _ = await windowB.waitForActiveRow("Counter a")
     let still = await windowA.waitForStill()
     try require(still, "A shows no still")
-    // Let session restore write the tabs.
-    try await Task.sleep(for: .seconds(3))
     a.close()
     b.close()
     try await browser.quit()
     // With windows restored, A, which held only the placeholder under its
     // still, doesn't come back: a window holding nothing but a new tab page
-    // doesn't (add-profiles D6).
+    // doesn't.
     try Harness.setRestoreWindows(true)
     try await browser.start()
     let windows = try await browser.waitForNativeWindows(1, seconds: 60)

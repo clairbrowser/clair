@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Settings › Advanced › Delete All Data & Reset… (add-data-reset design D2,
-/// D7).
+/// Settings › Advanced › Delete All Data & Reset….
 @MainActor
 struct DataResetTests {
   private let defaults: UserDefaults

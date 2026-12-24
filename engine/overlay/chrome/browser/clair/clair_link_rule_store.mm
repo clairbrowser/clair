@@ -30,7 +30,7 @@ constexpr char kMatchKey[] = "match";
 constexpr char kTextKey[] = "text";
 constexpr char kSpaceKey[] = "space";
 
-// import-link-rules D5: "exact", from before "domain", is no longer read.
+// "exact", from before "domain", is no longer read.
 constexpr char kContains[] = "contains";
 constexpr char kPrefix[] = "prefix";
 constexpr char kDomain[] = "domain";
@@ -84,7 +84,7 @@ bool HasScheme(std::string_view text) {
   });
 }
 
-// D3's comparison form: the spec without the fragment, and without the
+// The comparison form: the spec without the fragment, and without the
 // scheme and "://" when `scheme_free`.
 std::string ComparisonForm(const GURL& url, bool scheme_free) {
   std::string spec = url.GetWithoutRef().spec();
@@ -220,8 +220,8 @@ std::vector<LinkRule> ClairLinkRuleStore::Valid(std::vector<LinkRule> rules) {
   std::vector<LinkRule> valid;
   std::set<std::pair<LinkRuleMatch, std::string>> seen;
   for (LinkRule& rule : rules) {
-    // As the dialog shows it, so a "URLs starting with" text from before
-    // import-link-rules gains its https:// (D5), and repeats compare alike.
+    // As the dialog shows it, so an older "URLs starting with" text gains its
+    // https://, and repeats compare alike.
     rule.text = LinkRuleText(rule.text, rule.match);
     if (!ReadLinkRuleText(rule.text, rule.match) ||
         !spaces->Contains(rule.space) ||

@@ -5,8 +5,8 @@
 import AppKit
 import ClairHost
 
-/// The split the window shows (add-split-view design D2, D3): its two tabs,
-/// leading pane first, its ratio, and which pane is focused.
+/// The split the window shows: its two tabs, leading pane first, its ratio,
+/// and which pane is focused.
 struct ShownSplit: Equatable {
   let leadingID: TabID
   let trailingID: TabID
@@ -23,7 +23,7 @@ struct ShownSplit: Equatable {
 }
 
 /// The rules of split view in the window, kept apart from the views so they
-/// can be tested (add-split-view design D2, D3, D8, D9, D13).
+/// can be tested.
 enum SplitLogic {
   // MARK: The shown split
 
@@ -41,12 +41,12 @@ enum SplitLogic {
       focusedIndex: shown.tabID == leading.tabID ? 0 : 1)
   }
 
-  // MARK: Panes (D3)
+  // MARK: Panes
 
   /// Arc's gap between the panes, where the divider sits.
   static let gap: CGFloat = 10
   /// The narrowest a pane's page gets while dragging the divider, as Dia's
-  /// (dia-reference/README.md).
+  /// (docs/reference/dia.md).
   static let minimumPageWidth: CGFloat = 210
   /// The divider this near the centre makes the panes equal.
   static let snapDistance: CGFloat = 20
@@ -88,7 +88,7 @@ enum SplitLogic {
     return ratio(forDividerAt: x, width: width, current: current)
   }
 
-  // MARK: The split button's menus (D9)
+  // MARK: The split button's menus
 
   enum MenuEntry: Equatable {
     /// A heading, which can't be chosen.
@@ -164,7 +164,7 @@ enum SplitLogic {
     return tab.title.isEmpty ? (tab.displayHost ?? tab.urlText) : tab.title
   }
 
-  // MARK: Dragging a tab onto the page (D8)
+  // MARK: Dragging a tab onto the page
 
   /// Where a dragged tab lands on the page.
   enum DropZone: Hashable {
@@ -207,7 +207,7 @@ enum SplitLogic {
   /// How long the page takes to slide aside, ease-out, as in Arc.
   static let slideDuration: TimeInterval = 0.2
 
-  // MARK: The link status (D13a)
+  // MARK: The link status
 
   /// What the link status reads for a link `url`, with `modifiers` held:
   /// Option names the split, and Shift the Peek while the Peek preference is
@@ -234,7 +234,7 @@ enum SplitLogic {
   }
 }
 
-/// The actions split view takes in the window (add-split-view design D2).
+/// The actions split view takes in the window.
 @MainActor
 protocol SplitActions: AnyObject {
   /// Shows a split with the pane focused last, as its row's click does.
@@ -249,9 +249,11 @@ protocol SplitActions: AnyObject {
   func replacePane(of tabID: TabID, with newTabID: TabID)
   func setSplitRatio(_ ratio: Double, of tabID: TabID)
   func separatePinnedSplit(_ splitID: PinnedSplitID)
+  /// Duplicate in a split's menu: copies of its pages as a new Today split.
+  func duplicateSplit(of tabID: TabID)
+  func duplicatePinnedSplit(_ splitID: PinnedSplitID)
   /// Focuses a pane, as a click in it does.
   func focusPane(_ tabID: TabID)
-  /// A tab menu's Split with Tab › items for a Today tab, or a pin
-  /// (add-split-view D9).
+  /// A tab menu's Split with Tab › items for a Today tab, or a pin.
   func splitWithTabItems(tab: TabID?, pin: PinID?) -> [MenuBuilder.Entry]
 }

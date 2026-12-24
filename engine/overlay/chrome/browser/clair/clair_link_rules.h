@@ -9,12 +9,11 @@
 
 namespace clair {
 
-// app_controller_mac.mm's -openStartupTabsReplacingNTP: hook (add-link-rules
-// design D2), once start-up has completed: the links macOS handed Clair from
-// outside it, through Launch Services or Handoff. Each http or https link
-// that a link rule matches opens in a new foreground tab of the first
-// matching rule's Space, and leaves `tabs`. The rest stay, in their order,
-// for Chromium to open as it would.
+// app_controller_mac.mm's -openStartupTabsReplacingNTP: hook, once start-up has
+// completed: the links macOS handed Clair from outside it, through Launch
+// Services or Handoff. Each http or https link that a link rule matches opens
+// in a new foreground tab of the first matching rule's Space, and leaves
+// `tabs`. The rest stay, in their order, for Chromium to open as it would.
 void RouteLinksFromOtherApps(StartupTabs& tabs);
 
 }  // namespace clair

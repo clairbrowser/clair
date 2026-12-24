@@ -72,8 +72,8 @@ extension DevToolsSession {
   }
 }
 
-/// Peek (add-peek tasks 2.6, 3.2, 4.1 and 5.1): Shift+click opens a link in a
-/// Peek over its tab, which closes, expands and lives with its tab.
+/// Peek: Shift+click opens a link in a Peek over its tab, which closes,
+/// expands and lives with its tab.
 @MainActor
 final class PeekTests: NativeWindowTestCase {
   static let links = "Clair Peek links"
@@ -110,8 +110,7 @@ final class PeekTests: NativeWindowTestCase {
   }
 
   /// A Peek whose page closes itself (window.close()) returns to its tab,
-  /// which a tab's close by its page leaves alone (refine-tab-close-and-launch
-  /// D7).
+  /// which a tab's close by its page leaves alone.
   func testAPeekThatClosesItself() async throws {
     let browser = try await startBrowser()
     let other = try await browser.open(url("index.html?other"))
@@ -162,7 +161,7 @@ final class PeekTests: NativeWindowTestCase {
     // The row follows the list's update, a turn after the Peek is listed.
     XCTAssertTrue(browser.peekBadge.waitForExistence(timeout: 10), "The parent's row shows no badge")
     XCTAssertEqual(browser.tabRow(Self.links)?.isSelected, true, "The parent's row isn't highlighted")
-    // The Peek's own toolbar (add-page-toolbar D3).
+    // The Peek's own toolbar.
     let peekToolbar = browser.element("clair.peekToolbar")
     let peekHost = browser.element("clair.urlField", in: peekToolbar)
     XCTAssertEqual(peekHost.label, "127.0.0.1", "The Peek's toolbar doesn't show the Peek's site")
@@ -325,7 +324,7 @@ final class PeekTests: NativeWindowTestCase {
     _ = try await asking.evaluate("window.guard = false; 1")
 
     // With another window open, closing the parent's window keeps the parent
-    // and its Peek in the other (share-tabs-across-windows D4).
+    // and its Peek in the other.
     let second = try await browser.open(url("index.html?second"), newWindow: true)
     defer { second.close() }
     _ = try await browser.waitForNativeWindows(2)
@@ -339,8 +338,7 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertTrue(parentKept && peekKept, "Closing the parent's window closed the parent or its Peek")
 
     // Closing the last window keeps the parent; reopening the window with
-    // Cmd+Shift+T brings it back once, without its Peek (D9,
-    // keep-today-tabs-on-last-window-close D7).
+    // Cmd+Shift+T brings it back once, without its Peek.
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closedWindow = await browser.waitForTarget("peek.html", open: false)
     try require(closedWindow, "Cmd+Shift+W didn't close the last window")
@@ -425,12 +423,10 @@ final class PeekTests: NativeWindowTestCase {
 
     // A Peek open at quit doesn't come back with its tab.
     try await openPeek("plain", in: links, browser: browser, suffix: "?plain")
-    // Let session restore write the tabs.
-    try await Task.sleep(for: .seconds(3))
     links.close()
     other.close()
     try await browser.quit()
-    // With no switch: tabs come back at launch by default (add-spaces D11).
+    // With no switch: tabs come back at launch by default.
     try await browser.start()
     let restored = await browser.waitForTarget("peek.html", seconds: 60)
     try require(restored, "The Peek's parent tab didn't come back")

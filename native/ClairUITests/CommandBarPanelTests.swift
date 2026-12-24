@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// What each key does in the command bar's field (migrate-window-to-appkit
-/// D13, `brief-command-bar-find.md` 4.2).
+/// What each key does in the command bar's field.
 @MainActor
 struct CommandBarKeyTests {
   private func action(
@@ -71,7 +70,7 @@ struct CommandBarKeyTests {
   }
 }
 
-/// The command bar's panel in a window on the fake browser (D13).
+/// The command bar's panel in a window on the fake browser.
 @MainActor
 @Suite(.serialized)
 struct CommandBarPanelTests {
@@ -150,7 +149,7 @@ struct CommandBarPanelTests {
   }
 
   /// The panel is 64 pt with no rows, then 77 + 50 for each, and keeps its
-  /// top as rows come and go (design D18).
+  /// top as rows come and go.
   @Test func theHeightFollowsTheRows() async throws {
     let panel = try await open()
     #expect(panel.frame.height == 64)

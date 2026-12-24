@@ -7,7 +7,7 @@ A release runs from `main` through `.github/workflows/release.yml`, mostly on th
 - **Notes:** `.changes/unreleased/` needs at least one Changie fragment. User-facing pull requests add their own; see [`.changes/README.md`](../.changes/README.md).
 - **Runner:** the self-hosted Mac must be online and awake. Its runner starts at boot.
 - **Certificate:** the Developer ID certificate expires on 2027-02-01. The release warns in the last 30 days and stops once it has expired.
-- **Quality checks:** a passed quality run that covers the release commit counts: one on the same file tree, such as the merge queue's run for the merge group that landed it, or the branch run before the merge, or on its parent when the commit changed only documentation. If `quality.yml` is still running for the commit after its merge, wait for it. Otherwise the release runs the whole suite again.
+- **Quality checks:** the release ships only a commit that a run of `quality.yml` passed on, that exact commit. Merging doesn't run them. They run every night on `main` (see [Quality checks](building.md#quality-checks)), at a time when GitHub's hosted Macs are more likely to be free, so the morning after, `main` is covered unless something merged after the night's run. Check with `gh run list --workflow quality.yml --branch main --limit 3`: the newest run should be a success on `main`'s commit. If it isn't, the release's `quality` job runs the suite itself before anything is packaged, about half an hour when hosted Macs are free, and fails if none is. If the `quality-failure` issue is open, fix it first: the release would run the suite and stop at the same failure. To release without them, as when no hosted Mac can be had, add `-f skip-quality=true`: the release then looks for no run and runs no suite, and its run carries a warning saying so. Go through the [manual release checklist](#manual-release-checklist) on a dry run first.
 - **`main`:** merge nothing between the dry run you test and the release being published. The release ships `main` as it is when you start it, and stops if `main` moves before the Release is created.
 
 ## Start a release
@@ -24,7 +24,7 @@ With `auto`, a `New` fragment bumps the minor version and the other kinds bump t
 |---|---|---|
 | `validate` | Mac | Refuses a run with no fragments, an existing tag or notes, a build number Sparkle wouldn't offer, or notes that won't render |
 | `engine` | Mac, then hosted | Builds the engine only if `chromium-engine-<key>` isn't published in `clairbrowser/engine`, which can take about 4 hours. A hosted Mac smoke-tests it, and a hosted job in the `engine-publish` environment publishes it there |
-| `quality` | Hosted | Runs the quality checks only if no passed run covers the commit |
+| `quality` | Hosted | Runs the quality checks, only if no run passed on the commit and they aren't skipped |
 | `package` | Mac, `release` environment | Checks the credentials, then signs, notarizes and staples the app and the DMG, verifies them, makes the deltas and signs every asset |
 | `publish` | Mac, `release` environment | Makes the release commit, tags it, creates the GitHub Release, and pushes to `main` |
 
@@ -43,6 +43,8 @@ The quality checks can't cover these. Run them on a dry-run DMG of the commit yo
 - [ ] The notarized DMG opens after only the standard downloaded-from-the-internet prompt
 - [ ] The DMG's window opens at its fixed size with no toolbar or sidebar, Clair on the left, Applications on the right and the arrow between them, and the mounted disk shows Clair's icon. Open it in Light and in Dark Mode: both labels are readable in each. If both a Retina and a standard display are at hand, the background is sharp on the Retina one and lines up with the icons on both.
 - [ ] A CRX installs through the extension MIME flag
+- [ ] On a Chrome Web Store page the button reads "Add to Clair", no "Switch to Chrome" banner or popup shows, and installing asks in Clair's dialog and pins the extension. Nothing tests the store's page fixes, and the store can change its page without notice
+- [ ] After a change to the app icon: the Dock, a Finder list view at 16 pt, the Finder sidebar, Get Info, the Cmd+Tab switcher and the About window each show the cabbit whole on its tile, with no grey
 - [ ] ungoogled-chromium's default settings are in place
 - [ ] System Settings lists Clair as a default browser, and a link from another app opens in it
 - [ ] Opening a page on the local network makes macOS ask for access, with the text "Clair uses your local network to access websites and devices on your network."
@@ -114,10 +116,14 @@ The `release` environment is limited to `main`, and only the `package` and `publ
 
 `main`'s ruleset requires the merge gate's checks from everyone, admins included. Deploy keys are the only exception, and the release's should be the repository's only deploy key with write access. To replace it, add a new one, update the secret and remove the old one.
 
+The other ways to publish were rejected: a release pull request (the appcast must still reach `main` after the Release exists, and a failed build leaves a released-looking commit), an admin token with enforcement off for admins (it expires, and admins could then skip the checks), and fastlane (its lanes archive an Xcode project, assume a throwaway runner and staple only the DMG).
+
 The deploy key works only with two settings in place, which moving the repository into the `clairbrowser` organization lost (0.2.0's publish):
 
-- **The organization allows deploy keys:** `clairbrowser`'s Settings → Member privileges → Deploy keys → Enabled. New organizations start with them disabled, and while they're disabled every deploy key is too: it still authenticates, so the job's greeting check passes, but its pushes are refused with "Permission to clairbrowser/clair.git denied to deploy key". `gh api repos/clairbrowser/clair/keys --jq '.[].enabled'` shows `true` once the setting is back.
-- **`main`'s ruleset lets deploy keys bypass it:** Settings → Rules → Rulesets → `main` → Bypass list → Deploy keys, always allowed. Without it, the tag and the Release go out but the push to `main` is refused, and the appcast entry is stranded (see above). The push should report "Bypassed rule violations".
+- **The organization allows deploy keys.** While they're disabled the key still authenticates, so the job's greeting check passes, but its pushes are refused with "Permission to clairbrowser/clair.git denied to deploy key". `gh api repos/clairbrowser/clair/keys --jq '.[].enabled'` shows `true` once the setting is back.
+- **`main`'s ruleset lets deploy keys bypass it.** Without it, the tag and the Release go out but the push to `main` is refused, and the appcast entry is stranded (see above). The push should report "Bypassed rule violations".
+
+[Setting up the project's services](setup.md#github) says where both settings are.
 
 GitHub secrets can't be read back, so 1Password is the only way to restore them. Losing the certificate only means creating a new one under the same team, but losing the EdDSA key strands every installed copy.
 

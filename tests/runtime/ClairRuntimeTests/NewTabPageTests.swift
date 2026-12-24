@@ -6,16 +6,11 @@ import AppKit
 import Foundation
 import XCTest
 
-/// The new tab page (add-new-tab-page-shortcuts tasks 1.3 and 2.7): an empty
-/// web page with no most-visited tiles, under ClairUI's logo and shortcuts,
-/// which show only in regular windows and only while the tab is on it.
+/// The new tab page: an empty web page with no most-visited tiles, under
+/// ClairUI's logo and shortcuts, which show only in regular windows and only
+/// while the tab is on it.
 @MainActor
 final class NewTabPageTests: NativeWindowTestCase {
-  static let labels = [
-    "Open Location Bar", "Copy Page URL", "Open Link in Split View", "Open Link in Peek",
-  ]
-  static let keys = ["⌘ L", "⇧ ⌘ C", "⌥ Click", "⇧ Click"]
-
   /// The windows with a sidebar.
   func nativeWindows(_ browser: Browser) -> XCUIElementQuery {
     browser.ui.nativeWindowQuery
@@ -51,11 +46,6 @@ final class NewTabPageTests: NativeWindowTestCase {
     root.descendants(matching: .any).matching(identifier: "new-tab-page").firstMatch
   }
 
-  /// The rows' labels and values, top to bottom.
-  func rows(of page: XCUIElement) -> [(label: String, value: String)] {
-    page.staticTexts.allElementsBoundByIndex.map { ($0.label, $0.value as? String ?? "") }
-  }
-
   func waitForNewTabPage(_ shown: Bool, in root: XCUIElement, seconds: TimeInterval = 15) async -> Bool {
     await Harness.wait(for: seconds) { self.newTabPage(in: root).exists == shown }
   }
@@ -74,7 +64,7 @@ final class NewTabPageTests: NativeWindowTestCase {
   }
 
   /// A page visited many times gets no tile or link on the new tab page,
-  /// which keeps its title (task 1.3).
+  /// which keeps its title.
   func testNoMostVisitedSites() async throws {
     let (browser, tab) = try await startWithPage("index.html?visited")
     defer { tab.close() }
@@ -114,37 +104,31 @@ final class NewTabPageTests: NativeWindowTestCase {
       "The new tab page's background is \(background ?? "none"), not the card's")
   }
 
-  /// A new window shows the logo and the four rows, behind the command bar
-  /// and with it closed (task 2.7).
-  func testANewWindowShowsTheShortcuts() async throws {
+  /// A new window shows the view, behind the command bar and with it closed;
+  /// choosing a page removes it, and going back brings it back; and an
+  /// incognito window, opened beside it, keeps Chromium's own new tab page.
+  /// The rows' labels and keys are
+  /// `NewTabPageViewTests.theFourRowsInOrder`'s to check.
+  ///
+  /// A runtime test for the engine: it says which tab is on a new tab page,
+  /// through a navigation and back, and which window is incognito.
+  func testANewWindowShowsItAndAnIncognitoWindowDoesnt() async throws {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
     let window = try await openWindow(browser)
     let shown = await waitForNewTabPage(true, in: window)
     try require(shown, "The new window shows no new tab page view")
-    let page = newTabPage(in: window)
-    XCTAssertEqual(rows(of: page).map(\.label), Self.labels)
-    XCTAssertEqual(rows(of: page).map(\.value), Self.keys)
-    XCTAssertEqual(page.images.count, 0, "The logo is an accessibility element")
+    XCTAssertEqual(newTabPage(in: window).images.count, 0, "The logo is an accessibility element")
     // A window opened beside another tab of its Space doesn't open the
     // command bar by itself (command-bar spec): Cmd+L opens it.
     _ = try openCommandBar(browser, in: window)
     XCTAssertTrue(newTabPage(in: window).exists, "The new tab page view went behind the command bar")
-    XCTAssertEqual(rows(of: newTabPage(in: window)).map(\.label), Self.labels)
     browser.ui.typeKey(.escape, modifierFlags: [])
     let closed = await Harness.wait(for: 10) { !browser.element("clair.commandBarField", in: window).exists }
     try require(closed, "Esc didn't close the command bar")
     XCTAssertTrue(newTabPage(in: window).exists, "The new tab page view went with the command bar")
-    XCTAssertEqual(rows(of: newTabPage(in: window)).map(\.label), Self.labels)
-  }
 
-  /// Choosing a page removes the view; going back brings it back (task 2.7).
-  func testChoosingAPageAndGoingBack() async throws {
-    let (browser, tab) = try await startWithPage()
-    defer { tab.close() }
-    let window = try await openWindow(browser)
-    let shown = await waitForNewTabPage(true, in: window)
-    try require(shown, "The new window shows no new tab page view")
+    // Choosing a page removes the view; going back brings it back.
     let field = try openCommandBar(browser, in: window)
     field.typeKey("a", modifierFlags: .command)
     field.typeText(url("index.html?chosen") + "\n")
@@ -157,10 +141,21 @@ final class NewTabPageTests: NativeWindowTestCase {
     browser.ui.typeKey("[", modifierFlags: .command)
     let back = await waitForNewTabPage(true, in: window)
     XCTAssertTrue(back, "Going back didn't bring the new tab page view back")
-  }
 
-  /// View › Add Split View shows the view in the trailing pane only (task
-  /// 2.7).
+    // An incognito window keeps Chromium's own new tab page. It's looked for
+    // in that window alone: the regular one beside it shows the view again.
+    let pages = try await browser.pageTargets().count
+    let incognito = try await openWindow(browser, incognito: true)
+    let opened = await Harness.wait(for: 30) {
+      try await browser.pageTargets().count > pages
+    }
+    try require(opened, "The incognito window has no page")
+    let appeared = await waitForNewTabPage(true, in: incognito, seconds: 3)
+    XCTAssertFalse(appeared, "The incognito window shows the new tab page view")
+  }
+  /// View › Add Split View shows the view in the trailing pane only. A launch
+  /// of its own: the other test's new window is found as the only one showing
+  /// the view, which a split's pane here would also be.
   func testAddSplitViewShowsItInTheTrailingPane() async throws {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
@@ -173,18 +168,5 @@ final class NewTabPageTests: NativeWindowTestCase {
     XCTAssertTrue(trailing, "The trailing pane shows no new tab page view")
     XCTAssertFalse(
       newTabPage(in: browser.element("clair.pane.0")).exists, "The leading pane, on a visited page, shows the view")
-  }
-
-  /// An incognito window keeps Chromium's own new tab page (task 2.7).
-  func testAnIncognitoWindowDoesntShowIt() async throws {
-    let (browser, tab) = try await startWithPage()
-    defer { tab.close() }
-    let window = try await openWindow(browser, incognito: true)
-    let loaded = await Harness.wait(for: 30) {
-      try await browser.pageTargets().count >= 2
-    }
-    try require(loaded, "The incognito window has no page")
-    let appeared = await waitForNewTabPage(true, in: window, seconds: 3)
-    XCTAssertFalse(appeared, "The incognito window shows the new tab page view")
   }
 }

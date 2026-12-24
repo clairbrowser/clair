@@ -9,10 +9,10 @@ import Testing
 @testable import ClairUI
 
 /// The top of the sidebar in a window, with the window's model, laid out by
-/// constraints as the sidebar's column lays it out (adopt-idiomatic-appkit-
-/// window D6): the top row around the window controls' guide, the URL field
-/// and the pinned extensions (`browser-window`, "Top row follows the window
-/// controls"; `sidebar`, "Navigation controls").
+/// constraints as the sidebar's column lays it out: the top row around the
+/// window controls' guide, the URL field and the pinned extensions
+/// (`browser-window`, "Top row follows the window controls"; `sidebar`,
+/// "Navigation controls").
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarTopTests {
@@ -72,7 +72,7 @@ struct SidebarTopTests {
   /// the views what changed.
   private func settle() {
     for _ in 0..<2 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       window.layoutIfNeeded()
     }
   }
@@ -256,9 +256,8 @@ struct SidebarTopTests {
     #expect(field.controlFrames().count == 1)
   }
 
-  /// add-tab-recording-indicator: the camera, the microphone and location
-  /// show no indicator in the URL field (the tab's row shows the recording
-  /// dot instead).
+  /// The camera, the microphone and location show no indicator in the URL
+  /// field (the tab's row shows the recording dot instead).
   @Test func theCameraMicrophoneAndLocationShowNoIndicator() throws {
     resize(to: 300)
     let field = try #require(view("clair.urlField")?.superview?.superview as? URLFieldView)

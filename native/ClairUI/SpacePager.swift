@@ -7,18 +7,16 @@ import ClairHost
 
 /// The sidebar's content between the URL field and the footer: the Space's
 /// header and tab list, sliding sideways to another Space's as in Arc, or the
-/// New Space form (add-spaces D10, migrate-sidebar-to-appkit D18).
+/// New Space form.
 ///
-/// Each page, and the form, fills it by constraints
-/// (adopt-idiomatic-appkit-window D6); the slide moves the pages' layers
-/// (D6, rule 7: an animation's transform). Swapping the form and the page
+/// Each page, and the form, fills it by constraints; the slide moves the
+/// pages' layers (an animation's transform). Swapping the form and the page
 /// and starting a slide aren't layout, so they follow the model in a
-/// `ModelEffect` (D9).
+/// `ModelEffect`.
 final class SpacePagerView: NSView {
-  /// Arc's slide, recorded at 60 fps on an M1 Pro (add-spaces task 3.4):
-  /// about 90% of the way within two frames, settled by about 100 ms. A
-  /// critically damped spring of 0.08 s is 90% there at 50 ms and settled by
-  /// 85 ms.
+  /// Arc's slide, recorded at 60 fps on an M1 Pro: about 90% of the way
+  /// within two frames, settled by about 100 ms. A critically damped spring
+  /// of 0.08 s is 90% there at 50 ms and settled by 85 ms.
   static let slideResponse: CGFloat = 0.08
 
   private let model: BrowserWindowModel
@@ -65,7 +63,7 @@ final class SpacePagerView: NSView {
 
   /// The form in the pages' place while it shows, or the Space's page, and
   /// the slide the model asks for. Views come and go, and a slide starts,
-  /// outside a layout pass (D9).
+  /// outside a layout pass.
   private func followModel() {
     let showsForm = model.newSpaceForm != nil
     let slide = model.spaceSlide
@@ -118,8 +116,7 @@ final class SpacePagerView: NSView {
   // MARK: The slide between Spaces
 
   /// Starts the slide once the pager has its width: a window a group swaps in
-  /// may draw its sidebar for the first time with the slide already set
-  /// (add-profiles D12).
+  /// may draw its sidebar for the first time with the slide already set.
   private func startSlideIfLaidOut() {
     guard let slide, !slideStarted, let page else { return }
     let width = bounds.width
@@ -209,8 +206,7 @@ final class SpacePagerView: NSView {
 /// One Space's header and tab list: the window's, or the one sliding out,
 /// which takes no clicks or drops, doesn't animate and is hidden from
 /// accessibility. The header above the list, by constraints; the list
-/// follows the model in a `ModelEffect`, which updates its table's rows
-/// (the list's cells are phase 6's).
+/// follows the model in a `ModelEffect`, which updates its table's rows.
 final class SpacePageView: NSView {
   private let model: BrowserWindowModel
   /// The Space sliding out, or nil for the window's.
@@ -263,9 +259,9 @@ final class SpacePageView: NSView {
       self.header = header
     }
     // Down to the footer, as in Arc: its empty area below the rows moves the
-    // window and opens the sidebar's menu (migrate-sidebar-to-appkit D4).
-    // The list holds its own least height, its slack, just below required:
-    // a page shorter than that cuts the list off.
+    // window and opens the sidebar's menu. The list holds its own least
+    // height, its slack, just below required: a page shorter than that cuts
+    // the list off.
     addSubview(constrained: scroll)
     let toBottom = scroll.bottomAnchor.constraint(equalTo: bottomAnchor)
     toBottom.priority = .init(998)
@@ -306,7 +302,7 @@ final class SpacePageView: NSView {
   }
 
   /// Gives the list the rows the model has. Updating a table, which may
-  /// animate its rows, is an effect, not layout (D9).
+  /// animate its rows, is an effect, not layout.
   private func updateList() {
     list.update(Self.table(model: model, slide: slide, actions: actions, isSidebarHovered: isSidebarHovered))
   }

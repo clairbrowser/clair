@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair keys page</title>
+<script>
+  // A page that takes Ctrl and Cmd
+  // with a number for itself, as some web apps do. It keeps every one it
+  // gets in window.keys, as "ctrl+2" or "meta+2", and prevents its default.
+  // The title names the page by its query.
+  window.keys = [];
+  document.title = "Keys " + (location.search.slice(1) || "page");
+  addEventListener("keydown", event => {
+    if (!/^[0-9]$/.test(event.key) || !(event.ctrlKey || event.metaKey)) return;
+    window.keys.push((event.ctrlKey ? "ctrl+" : "meta+") + event.key);
+    event.preventDefault();
+  }, true);
+</script>
+<p>Press Ctrl or Cmd with a number.</p>

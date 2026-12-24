@@ -17,7 +17,7 @@ final class NativeLayer {
 
   let host: any ClairHost
 
-  /// Every Space and its tabs, as the host reports them (add-spaces D10).
+  /// Every Space and its tabs, as the host reports them.
   let spaces: SpacesModel
 
   /// Sparkle, once the layer is running inside Clair.app.
@@ -34,26 +34,27 @@ final class NativeLayer {
   /// The menu bar's Extensions menu.
   private(set) var extensionsMenu: ExtensionsMenu?
 
-  /// The menu bar's Spaces menu (add-spaces D8).
+  /// The menu bar's Spaces menu.
   private(set) var spacesMenu: SpacesMenu?
-  /// Clair's items in the Tab and View menus (add-pinned-tabs-and-favorites
-  /// D11).
+  /// Clair's items in the Tab and View menus.
   private(set) var pinsMenu: PinsMenu?
-  /// Split view's menu bar items (add-split-view D9).
+  /// Split view's menu bar items.
   private(set) var splitMenu: SplitMenu?
-  /// The Tabs menu (add-tab-switcher-and-tabs-menu D5).
+  /// The Tabs menu.
   private(set) var tabsMenu: TabsMenu?
-  /// The Help menu's links (add-help-menu-links D3).
+  /// The Help menu's links.
   private(set) var helpMenu: HelpMenu?
-  /// View › Hide Sidebar's target (add-localization-support D14).
+  /// View › Hide Sidebar's target.
   let sidebarMenu = SidebarMenuTarget()
-  /// View › Hide Toolbar's target (add-page-toolbar D8).
+  /// View › Hide Toolbar's target.
   let toolbarMenu = ToolbarMenuTarget()
-  /// Clair › Import from Another Browser… (add-browser-import D9).
+  /// View › Hide Toolbar, which onboarding holds back: its last screen makes
+  /// the same choice.
+  private(set) var toolbarItem: NSMenuItem?
+  /// Clair › Import from Another Browser….
   private(set) var importMenu: ImportMenu?
 
-  /// Onboarding's window, which the engine asks for on a first run
-  /// (add-onboarding D2, D7).
+  /// Onboarding's window, which the engine asks for on a first run.
   let onboarding: OnboardingWindowController
 
   init(host: any ClairHost) {
@@ -86,7 +87,6 @@ final class NativeLayer {
     let spacesMenu = SpacesMenu(spaces: spaces)
     spacesMenu.install(in: NSApp.mainMenu)
     self.spacesMenu = spacesMenu
-    // add-pinned-tabs-and-favorites D11.
     let pinsMenu = PinsMenu()
     pinsMenu.install(in: NSApp.mainMenu)
     self.pinsMenu = pinsMenu
@@ -98,9 +98,9 @@ final class NativeLayer {
     if MainMenuTitles.addSidebarItem(to: NSApp.mainMenu, target: sidebarMenu) == nil {
       NativeLayer.logger.error("The main menu has no View menu; View › Hide Sidebar and Hide Toolbar aren't added")
     }
-    MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
-    // add-tab-switcher-and-tabs-menu D5: in place of Chromium's Tab menu,
-    // which the engine deleted, just after Spaces (add-help-menu-links D1).
+    toolbarItem = MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
+    // In place of Chromium's Tab menu, which the engine deleted, just after
+    // Spaces.
     let tabsMenu = TabsMenu()
     tabsMenu.install(in: NSApp.mainMenu, after: spacesMenu.menu)
     self.tabsMenu = tabsMenu
@@ -116,23 +116,25 @@ final class NativeLayer {
     self.updates = updates
   }
 
-  /// What the menu bar holds back while onboarding shows (add-onboarding D8).
+  /// What the menu bar holds back while onboarding shows.
   let onboardingMenus = OnboardingMenuGuard()
 
-  /// Shows onboarding's window, or brings it forward (add-onboarding D2).
+  /// Shows onboarding's window, or brings it forward.
   func showOnboarding() {
     if !onboarding.isShowing {
       var items = Array((helpMenu?.items ?? [:]).values)
       if let importMenu {
         items.append(importMenu.item)
       }
+      if let toolbarItem {
+        items.append(toolbarItem)
+      }
       onboardingMenus.begin(in: NSApp.mainMenu, items: items)
     }
     onboarding.show()
   }
 
-  /// Whether onboarding shows, so menus and silent relaunches hold back
-  /// (add-onboarding D8).
+  /// Whether onboarding shows, so menus and silent relaunches hold back.
   var isOnboardingShowing: Bool { onboarding.isShowing }
 
   /// Starts the native layer with Chromium's host. A second call keeps the
@@ -146,7 +148,6 @@ final class NativeLayer {
     let layer = NativeLayer(host: host)
     current = layer
     layer.startInApp()
-    // adopt-idiomatic-appkit-window D9 and D12.
     ObservationCheck.runAtLaunch()
     LayoutCheck.start()
     logger.info(

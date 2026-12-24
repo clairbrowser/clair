@@ -5,13 +5,13 @@
 import AppKit
 import ClairHost
 
-// MARK: The divider (add-split-view design D3)
+// MARK: The divider
 
 /// Moves a split's divider to a ratio with the sidebar's spring, a frame at
 /// a time. `onStep` takes each ratio, `done` with the last, and returns
 /// whether to go on. The panes' split view doesn't animate its divider in
-/// an animation group (adopt-idiomatic-appkit-window D4, as built), so this
-/// steps `setPosition` instead, and the pages resize in step.
+/// an animation group, so this steps `setPosition` instead, and the pages
+/// resize in step.
 final class SplitRatioAnimator: NSObject {
   private var spring = SpringValue(0.5)
   private var link: CADisplayLink?
@@ -56,7 +56,7 @@ final class SplitRatioAnimator: NSObject {
   }
 }
 
-// MARK: Dragging a tab onto the page (D8)
+// MARK: Dragging a tab onto the page
 
 /// Takes a sidebar row or tile dragged over the page: the half or pane under
 /// it becomes a drop zone, which `onTarget` reports and the page area shows,
@@ -96,6 +96,8 @@ final class PageDropView: NSView {
     let payload = sender.draggingPasteboard.string(
       forType: NSPasteboard.PasteboardType(SidebarDragItem.type.identifier))
     item = payload.flatMap(SidebarDragItem.init(payload:))
+    // Several rows make no split: the zones stay shut and the pill a pill.
+    if case .rows = item { item = nil }
     originals = [:]
     card = nil
     return update(sender)
@@ -189,9 +191,8 @@ final class PageDropView: NSView {
 }
 
 /// The drop zone: the accent colour at low opacity with a 2 pt accent
-/// border, as Arc's (arc-reference/README.md, "Dragging a tab onto the
-/// page"). The page area places it by constraints (adopt-idiomatic-appkit-window
-/// D4).
+/// border, as Arc's (docs/reference/arc-page.md, "Split view"). The page area
+/// places it by constraints.
 final class DropZoneView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -224,8 +225,7 @@ final class DropZoneView: NSView {
 }
 
 /// A tab dragged over the page, as Arc draws it: a white portrait card with
-/// the favicon above the title in bold, drawn into an image for the drag
-/// (migrate-window-to-appkit D15).
+/// the favicon above the title in bold, drawn into an image for the drag.
 enum DraggedPageCard {
   static let cornerRadius: CGFloat = 14
   static let padding: CGFloat = 16
@@ -322,14 +322,15 @@ enum DraggedPageCard {
   }
 }
 
-// MARK: The sidebar's split rows (add-split-view design D2, D10)
+// MARK: The sidebar's split rows
 
 /// What a split's row in Today or the pinned section shows.
 @MainActor
 enum SplitRows {
   /// A Today split's row, its chips in pane order, or its name once named
-  /// (split-view spec, "Naming a split"). A chip holding a pinned tab's or
-  /// favorite's page has that pin's menu, whose Rename… names the split.
+  /// (split-view spec, "Naming a split"), with the split's menu. Hovered, it
+  /// shows a × on each chip while selected, and one × that closes both its
+  /// pages otherwise, as Arc's.
   static func today(
     _ tab: any ClairTab, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
     actions: (any WindowActions)?
@@ -337,7 +338,7 @@ enum SplitRows {
     let panes = TabListLogic.panes(of: tab, in: model.allTabs).map { [$0.leading, $0.trailing] } ?? [tab]
     let pages = panes.map { pane in
       SplitChipPage(
-        title: SplitLogic.title(of: pane), icon: pane.favicon, tab: pane, pin: model.pin(ofTab: pane.tabID),
+        title: SplitLogic.title(of: pane), icon: pane.favicon, tab: pane, pin: nil,
         state: model.rowState(of: pane), describe: { (SplitLogic.title(of: $0), $0.favicon) })
     }
     let tabID = tab.tabID
@@ -353,43 +354,34 @@ enum SplitRows {
       panes.contains { $0.tabID == split.paneIDs[split.focusedIndex] } ? split.focusedIndex : nil
     }
     let isActive = panes.contains { $0.tabID == highlighted }
-    let menuItems = { [weak actions] (index: Int) -> [MenuBuilder.Entry] in
-      let page = pages[index]
-      guard let pane = page.tab else { return [] }
-      if let pin = page.pin {
-        return pin.isFavorite
-          ? PinMenus.items(
-            PinsLogic.favoriteMenu(isShown: true, isOpen: true, isMuted: pane.isMuted, inSplit: true), pin: pin,
-            actions: actions, renameSplit: renameSplit)
-          : PinMenus.pinnedItems(
-            pin: pin, tab: pane, moveTargets: moveTargets, actions: actions, inSplit: true, renameSplit: renameSplit)
-      }
-      return TabMenus.items(
-        tab: pane, canPin: model.showsPins, moveTargets: moveTargets, actions: actions, inSplit: true,
-        renameSplit: renameSplit)
+    let canPin = model.showsPins
+    let menuItems = { [weak actions] in
+      SplitMenus.items(
+        kind: .today, pages: pages, pinnedSplitID: nil, canPin: canPin, moveTargets: moveTargets, actions: actions,
+        rename: renameSplit)
     }
+    let close: () -> Void = { [weak actions] in actions?.closeSplit(of: tabID) }
     let name = panes.lazy.compactMap(\.splitName).first { !$0.isEmpty }
     if name != nil || rename != nil {
-      let close: () -> Void = { [weak actions] in actions?.closeSplit(of: tabID) }
       return .namedSplit(
         NamedSplitCell.Content(
           name: name, pageCount: panes.count, isActive: isActive, isWindowKey: model.isWindowKey,
           button: .closeSplit, rename: rename, renameRow: renameRow,
           onActivate: { [weak actions] in actions?.showSplit(of: tabID) }, onButton: close, onMiddleClick: close,
-          // The menu of the pane focused while the split shows, or of its
-          // leading pane.
-          menuItems: { menuItems(focusedIndex ?? 0) },
+          menuItems: menuItems,
           onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) }))
     }
     return .split(
       SplitCell.Content(
         pages: pages, isActive: isActive, isWindowKey: model.isWindowKey,
-        button: nil,
+        button: isActive ? nil : .closeSplit,
         onActivate: { [weak actions] in actions?.showSplit(of: tabID) },
-        onButton: {},
-        // Each chip's × closes its page only, as a pane's × does.
-        onChipClose: { [weak actions] index in actions?.close(tab: panes[index].tabID) },
+        onButton: close,
+        // While selected, each chip's × closes its page only, as a pane's ×
+        // does.
+        onChipClose: isActive ? { [weak actions] index in actions?.close(tab: panes[index].tabID) } : nil,
         focusedIndex: focusedIndex,
+        onMiddleClick: close,
         menuItems: menuItems))
   }
 
@@ -424,27 +416,30 @@ enum SplitRows {
         actions?.removePin(firstPin)
       }
     }
-    let menuItems = { [weak actions] (index: Int) -> [MenuBuilder.Entry] in
-      PinMenus.pinnedItems(
-        pin: pages[index].pin!, tab: pages[index].tab, moveTargets: moveTargets, actions: actions, inSplit: true,
-        renameSplit: renameSplit)
+    let splitID = split.pinnedSplitID
+    let menuItems = { [weak actions] in
+      SplitMenus.items(
+        kind: .pinned, pages: pages, pinnedSplitID: splitID, canPin: true, moveTargets: moveTargets,
+        actions: actions, rename: renameSplit)
+    }
+    // A middle-click closes its open pages, keeping its pins, as its − does.
+    let close: () -> Void = { [weak actions] in
+      if let openTab { actions?.closeSplit(of: openTab) }
     }
     let name = split.name.flatMap { $0.isEmpty ? nil : $0 }
     if name != nil || rename != nil {
-      let focusedIndex = model.shownSplit.flatMap { shown in
-        pins.contains { $0.tabID == shown.paneIDs[shown.focusedIndex] } ? shown.focusedIndex : nil
-      }
       return .namedSplit(
         NamedSplitCell.Content(
           name: name, pageCount: pins.count, isActive: isActive, isWindowKey: model.isWindowKey, button: button,
           rename: rename, renameRow: renameRow, onActivate: { [weak actions] in open(split, actions: actions) },
-          onButton: onButton, menuItems: { menuItems(focusedIndex ?? 0) },
+          onButton: onButton, onMiddleClick: close, menuItems: menuItems,
           onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) }))
     }
     return .split(
       SplitCell.Content(
         pages: pages, isActive: isActive, isWindowKey: model.isWindowKey, button: button,
-        onActivate: { [weak actions] in open(split, actions: actions) }, onButton: onButton, menuItems: menuItems))
+        onActivate: { [weak actions] in open(split, actions: actions) }, onButton: onButton, onMiddleClick: close,
+        menuItems: menuItems))
   }
 
   /// Shows an open pinned split with the pane focused last, or opens its
@@ -477,6 +472,115 @@ extension NSMenuItem {
     image = SplitRows.menuIcon(favicon)
     if #available(macOS 27, *) {
       preferredImageVisibility = .visible
+    }
+  }
+}
+
+// MARK: A split's menu
+
+/// The one menu of a split's row or a favorited split's tile, as Arc's,
+/// wherever it's right-clicked.
+@MainActor
+enum SplitMenus {
+  /// The menu of a split of `pages`, in pane order: a Today split's, or a
+  /// pinned or favorited split's (`pinnedSplitID`). `rename` names the split.
+  static func items(
+    kind: PinsLogic.SplitKind, pages: [SplitChipPage], pinnedSplitID: PinnedSplitID?, canPin: Bool,
+    moveTargets: [any ClairSpace], actions: (any WindowActions)?, rename: @escaping () -> Void
+  ) -> [MenuBuilder.Entry] {
+    // A Today split's tab, or a pinned split's open page, stands for the
+    // split; its first pin for its pins.
+    let openTab = pages.lazy.compactMap { $0.tab?.tabID }.first
+    let firstPin = pages.first?.pin?.pinID
+    let menuPages = pages.map {
+      PinsLogic.SplitMenuPage(title: $0.shown.title, isOpen: $0.tab != nil, isMuted: $0.tab?.isMuted == true)
+    }
+    let menu = PinsLogic.splitMenu(
+      kind: kind, isOpen: openTab != nil, canPin: canPin, canMoveToSpace: !moveTargets.isEmpty, pages: menuPages)
+    return menu.compactMap { item -> MenuBuilder.Entry? in
+      guard let item else { return .separator }
+      switch item.command {
+      case .duplicate:
+        return .action(item.title) { [weak actions] in
+          if let pinnedSplitID {
+            actions?.duplicatePinnedSplit(pinnedSplitID)
+          } else if let openTab {
+            actions?.duplicateSplit(of: openTab)
+          }
+        }
+      case .page(let index):
+        return .submenu(item.title, pageItems(pages[index], menuPage: menuPages[index], actions: actions))
+      case .pin:
+        return .action(item.title) { [weak actions] in if let openTab { actions?.pin(tab: openTab) } }
+      case .pinToFavorites:
+        return .action(item.title) { [weak actions] in
+          if let firstPin {
+            actions?.pinToFavorites(pin: firstPin)
+          } else if let openTab {
+            actions?.pinToFavorites(tab: openTab)
+          }
+        }
+      case .unpin, .removeFavorite:
+        return .action(item.title) { [weak actions] in
+          guard let firstPin else { return }
+          if item.command == .unpin { actions?.unpin(firstPin) } else { actions?.removePin(firstPin) }
+        }
+      case .separateTabs:
+        return .action(item.title) { [weak actions] in
+          if let pinnedSplitID {
+            actions?.separatePinnedSplit(pinnedSplitID)
+          } else if let openTab {
+            actions?.separateSplit(of: openTab)
+          }
+        }
+      case .moveToSpace:
+        // Every other Space.
+        return .submenu(
+          item.title,
+          moveTargets.map { space in
+            let spaceID = space.spaceID
+            return .action(SpacesLogic.label(of: space)) { [weak actions] in
+              if let firstPin {
+                actions?.movePin(firstPin, toSpace: spaceID)
+              } else if let openTab {
+                actions?.moveTab(openTab, toSpace: spaceID)
+              }
+            }
+          })
+      case .rename:
+        return .action(item.title, rename)
+      case .closeSplit:
+        return .action(item.title) { [weak actions] in if let openTab { actions?.closeSplit(of: openTab) } }
+      case .closeTabsBelow:
+        return .action(item.title) { [weak actions] in if let openTab { actions?.closeTabs(below: openTab) } }
+      default:
+        return nil
+      }
+    }
+  }
+
+  /// A page's submenu: Copy Link, Duplicate, and Mute or Unmute, on its tab,
+  /// or on its pin while it's a pinned or favorited split's.
+  private static func pageItems(
+    _ page: SplitChipPage, menuPage: PinsLogic.SplitMenuPage, actions: (any WindowActions)?
+  ) -> [MenuBuilder.Entry] {
+    let pinID = page.pin?.pinID
+    let tabID = page.tab?.tabID
+    return PinsLogic.splitPageMenu(menuPage).map { item in
+      guard item.isEnabled else { return .disabled(item.title) }
+      return .action(item.title) { [weak actions] in
+        switch (item.command, pinID, tabID) {
+        case (.copyLink, let pinID?, _): actions?.copyLink(ofPin: pinID)
+        case (.copyLink, nil, let tabID?): actions?.copyLink(of: tabID)
+        case (.duplicate, let pinID?, _): actions?.duplicate(pin: pinID)
+        case (.duplicate, nil, let tabID?): actions?.duplicate(tab: tabID)
+        case (.mute, let pinID?, _), (.unmute, let pinID?, _):
+          actions?.setMuted(item.command == .mute, pin: pinID)
+        case (.mute, nil, let tabID?), (.unmute, nil, let tabID?):
+          actions?.setMuted(item.command == .mute, tab: tabID)
+        default: break
+        }
+      }
     }
   }
 }

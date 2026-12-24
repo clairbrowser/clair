@@ -6,8 +6,7 @@ import AppKit
 
 /// The size of one line of text: its width rounded up to a whole pixel and
 /// its height to a whole point, for tests to compare a view's size with its
-/// text's. The views themselves take their text's size from their labels
-/// (adopt-idiomatic-appkit-window D6).
+/// text's. The views themselves take their text's size from their labels.
 enum TextSize {
   static func of(_ text: String, font: NSFont, scale: CGFloat = 2) -> CGSize {
     let size = NSAttributedString(string: text, attributes: [.font: font]).size()

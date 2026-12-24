@@ -9,9 +9,8 @@ import Testing
 @testable import ClairUI
 
 /// Fails the test when `view`, laid out at each of `sizes`, has a view with
-/// an ambiguous layout or constraints AppKit can't all satisfy
-/// (adopt-idiomatic-appkit-window D12). Call it at the smallest and the
-/// largest size the view can take.
+/// an ambiguous layout or constraints AppKit can't all satisfy. Call it at
+/// the smallest and the largest size the view can take.
 ///
 /// The view, which has no superview yet, is pinned to the edges of an
 /// off-screen window's content at each size, and taken out again after.
@@ -47,13 +46,24 @@ func expectSoundLayout(
 
 /// What `expectSoundLayout` fails on, one line each: each ambiguous view and
 /// each of AppKit's layout errors, with the size it was laid out at, and a
-/// read of the log that failed. `readLog` reads the helper's marks and
-/// AppKit's layout errors since a date; a test of the helper gives it another.
+/// read of the log that failed. The log is read off the main thread, in the
+/// read the tests waiting share.
 @MainActor
-func layoutFaults(
-  of view: NSView, sizes: [NSSize],
-  readLog: (Date) throws -> [LayoutLogRecord] = { try layoutLog(since: $0) }
-) -> [String] {
+func layoutFaults(of view: NSView, sizes: [NSSize]) async -> [String] {
+  let run = LayoutRun(of: view, sizes: sizes)
+  let log: Result<[LayoutLogRecord], any Error>
+  do {
+    log = .success(try await LayoutLogReader.shared.records(since: run.start))
+  } catch {
+    log = .failure(error)
+  }
+  return run.ambiguous + run.logFaults(in: { try log.get() })
+}
+
+/// `layoutFaults` with the log `readLog` reads, the helper's marks and
+/// AppKit's layout errors since a date, for a test of the helper.
+@MainActor
+func layoutFaults(of view: NSView, sizes: [NSSize], readLog: (Date) throws -> [LayoutLogRecord]) -> [String] {
   let run = LayoutRun(of: view, sizes: sizes)
   return run.ambiguous + run.logFaults(in: { try readLog(run.start) })
 }
@@ -103,7 +113,7 @@ struct LayoutRun: Sendable {
       content.layoutSubtreeIfNeeded()
       // A view whose layout settles over a few turns, as one that reads the
       // model in `layout()`, settles here too.
-      RunLoop.main.run(until: .now + 0.01)
+      runLoopTurn()
       content.layoutSubtreeIfNeeded()
       for ambiguous in LayoutCheck.ambiguousViews(in: view) {
         self.ambiguous.append("\(LayoutCheck.name(of: ambiguous)) has an ambiguous layout \(self.sizes[index])")
@@ -186,15 +196,51 @@ nonisolated func layoutLog(since start: Date) throws -> [LayoutLogRecord] {
   }
 }
 
-/// AppKit's layout errors and faults this process has logged since `start`,
-/// such as "Unable to simultaneously satisfy constraints". It throws when
-/// the log can't be read, which callers report rather than take for a log
-/// without errors.
-@MainActor
-func appKitLayoutErrors(since start: Date) throws -> [LayoutLogEntry] {
-  try layoutLog(since: start).compactMap { record in
-    if case .error(let entry) = record { entry } else { nil }
+/// A place in the process's log, made where a test starts what it checks
+/// for AppKit's layout errors: `appKitLayoutErrors(since:)` returns those
+/// logged after it.
+struct LayoutLogMark: Sendable {
+  /// From when to read the log: a little before the mark, since the log's
+  /// clock and `Date()` differ by a fraction of a millisecond.
+  fileprivate let start = Date().addingTimeInterval(-1)
+  fileprivate let text: String
+
+  init() {
+    let text = UUID().uuidString
+    self.text = text
+    layoutMarks.notice("\(text, privacy: .public)")
   }
+}
+
+/// A mark that `appKitLayoutErrors(since:)` didn't find in the log it read.
+struct LayoutLogMarkMissing: Error {}
+
+/// AppKit's layout errors and faults this process logged between `mark` and
+/// this call, such as "Unable to simultaneously satisfy constraints". It
+/// throws when the log can't be read or lacks either end, which callers
+/// report rather than take for a log without errors.
+///
+/// The log is read off the main thread, in the read the tests waiting share:
+/// a read takes over a second, and on the main thread it kept every other
+/// test waiting. The call marks the log before it waits, so what other tests
+/// log during the read isn't returned; what they log between the mark and
+/// the call is, so make no `await` between the two.
+@MainActor
+func appKitLayoutErrors(since mark: LayoutLogMark) async throws -> [LayoutLogEntry] {
+  let end = LayoutLogMark()
+  var errors: [LayoutLogEntry] = []
+  var isInside = false
+  for record in try await LayoutLogReader.shared.records(since: mark.start) {
+    switch record {
+    case .mark(mark.text): isInside = true
+    case .mark(end.text):
+      guard isInside else { throw LayoutLogMarkMissing() }
+      return errors
+    case .mark: break
+    case .error(let entry): if isInside { errors.append(entry) }
+    }
+  }
+  throw LayoutLogMarkMissing()
 }
 
 // MARK: Reading the log after the test

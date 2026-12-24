@@ -15,7 +15,7 @@ enum SuggestionDisplay {
     case .history: "clock"
     // A tab whose page has no favicon shows the sidebar's globe.
     case .openTab: "globe"
-    // add-bookmarks-menu D8: the shape of Dia's bookmark button.
+    // The shape of Dia's bookmark button.
     case .bookmark: "bookmark"
     @unknown default: "globe"
     }
@@ -39,7 +39,7 @@ enum SuggestionDisplay {
 
   /// The row as VoiceOver reads it: its text, its domain, whether it
   /// switches to an open tab, and whether it's a bookmark, which its icon
-  /// says (add-bookmarks-menu D8).
+  /// says.
   static func accessibilityText(of suggestion: any ClairSuggestion) -> String {
     var parts = [suggestion.contents]
     if let domain = domain(of: suggestion) { parts.append(domain) }
@@ -66,17 +66,17 @@ enum SuggestionDisplay {
   }
 }
 
-/// What a key pressed in the command bar's field does (migrate-window-to-appkit
-/// D13). The field editor turns the key into a command after the input method
-/// has had its turn, so a key that ends a composition never reaches here.
+/// What a key pressed in the command bar's field does. The field editor turns
+/// the key into a command after the input method has had its turn, so a key
+/// that ends a composition never reaches here.
 enum CommandBarKey: Equatable {
   /// Up or Down, with or without modifiers: the field is one line, so the
-  /// arrows have nothing else to move (migrate-window-to-appkit D13).
+  /// arrows have nothing else to move.
   case moveSelection(Int)
   /// Tab: keyword mode, when the selected row offers it.
   case acceptKeyword
   /// Shift+Tab selects the field's text and keeps the keyboard there: the
-  /// panel has no other control that takes it (D13).
+  /// panel has no other control that takes it.
   case selectAll
   case submit(newTab: Bool)
   case cancel
@@ -84,7 +84,7 @@ enum CommandBarKey: Equatable {
   case leaveKeywordMode
   /// Option+Command+Delete.
   case deleteSelected
-  /// Taken, and nothing done: a held Return, and Ctrl+Return (D13).
+  /// Taken, and nothing done: a held Return, and Ctrl+Return.
   case nothing
   /// The field editor's own.
   case pass
@@ -100,7 +100,7 @@ enum CommandBarKey: Equatable {
   ) -> CommandBarKey {
     // An arrow moves the selection whatever its modifiers make of it
     // (moveDownAndModifySelection:, moveToEndOfDocument:...). Ctrl+N and
-    // Ctrl+P, also moveDown: and moveUp:, edit the text (D13).
+    // Ctrl+P, also moveDown: and moveUp:, edit the text.
     if let arrow { return .moveSelection(arrow) }
     let modifiers = modifiers.intersection(modifierMask)
     switch selector {
@@ -124,8 +124,8 @@ enum CommandBarKey: Equatable {
   }
 
   /// What a key equivalent does while the command bar shows: Option+Command+
-  /// Delete and Command+Return, which reach no menu (D13). Nil for every
-  /// other key, which goes on to the menus and the page.
+  /// Delete and Command+Return, which reach no menu. Nil for every other key,
+  /// which goes on to the menus and the page.
   static func keyEquivalent(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> CommandBarKey? {
     let modifiers = modifiers.intersection(modifierMask)
     switch keyCode {
@@ -150,13 +150,11 @@ enum CommandBarKey: Equatable {
   }
 }
 
-/// The command bar's panel (design D11, migrate-window-to-appkit D13): the
-/// field and up to five rows, floating over the window, in a column
-/// (adopt-idiomatic-appkit-window D6): the field's row, the line under it and
-/// a column of the rows, whose hidden ones it leaves out, so its height is
-/// its content's and it grows downwards from its top. It shows one
-/// `CommandBarModel`, which it reads as it updates its constraints (D9), and
-/// is made anew for the next.
+/// The command bar's panel: the field and up to five rows, floating over the
+/// window, in a column: the field's row, the line under it and a column of
+/// the rows, whose hidden ones it leaves out, so its height is its content's
+/// and it grows downwards from its top. It shows one `CommandBarModel`, which
+/// it reads as it updates its constraints, and is made anew for the next.
 final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   enum Metrics {
     static let width: CGFloat = 764
@@ -178,7 +176,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     static let fieldFont = NSFont.systemFont(ofSize: 19, weight: .medium)
     /// The field's height. Its frame is 2 pt beyond its room each side,
     /// where its alignment rectangle, which the row places, ends; VoiceOver
-    /// reads it a point larger each way (D13).
+    /// reads it a point larger each way.
     static let fieldFrameHeight: CGFloat = 22
     static let chipFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
     static let chipPadding = CGSize(width: 8, height: 3)
@@ -217,7 +215,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   private let rowsColumn = NSStackView()
   private(set) var rows: [SuggestionRowView] = []
   /// Writes the model's text into the field when it changes elsewhere, which
-  /// isn't layout (D9).
+  /// isn't layout.
   private var textEffect: ModelEffect?
   /// The field's placeholders, worded once: a lookup in the catalog isn't
   /// for a layout pass.
@@ -375,7 +373,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   // MARK: The model
 
   /// The rows, the keyword's chip and hint, from the model: what the panel
-  /// holds, which changes its column, so here and not in `layout()` (D9).
+  /// holds, which changes its column, so here and not in `layout()`.
   override func updateConstraints() {
     let suggestions = model.suggestions
     let selection = model.selection
@@ -443,7 +441,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
 
   func controlTextDidChange(_ notification: Notification) {
     // The model hears of the text once an input method has committed it, so
-    // the rows don't follow a composition (D13).
+    // the rows don't follow a composition.
     guard !field.hasMarkedText else { return }
     model.setText(field.text)
   }
@@ -498,9 +496,9 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     return true
   }
 
-  /// Option+Command+Delete and Command+Return (D13). AppKit asks every view
-  /// in the window, wherever the keyboard is, so every other key is left
-  /// alone, and these two too while an input method composes in the field.
+  /// Option+Command+Delete and Command+Return. AppKit asks every view in the
+  /// window, wherever the keyboard is, so every other key is left alone, and
+  /// these two too while an input method composes in the field.
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     guard event.type == .keyDown, !field.hasMarkedText,
       let action = CommandBarKey.keyEquivalent(keyCode: event.keyCode, modifiers: event.modifierFlags)
@@ -557,7 +555,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     }
   }
 
-  /// The panel's layers, in its own bounds (D6, rule 7).
+  /// The panel's layers, in its own bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()
@@ -782,12 +780,12 @@ private final class KeywordHintView: ElementView {
 }
 
 /// One of the command bar's five rows: 50 pt that take the pointer, with a
-/// 46 pt fill in the middle (design D11). Hover tints it and never moves the
+/// 46 pt fill in the middle. Hover tints it and never moves the
 /// selection, as in Arc; a click opens it. VoiceOver reads it as one element.
 ///
 /// A row of its icon, its title, a gap that takes the rest, and at its end the
-/// "Switch to Tab" tag and the ×, 12 pt apart (adopt-idiomatic-appkit-window
-/// D6); the title is cut short in its middle first.
+/// "Switch to Tab" tag and the ×, 12 pt apart; the title is cut short in its
+/// middle first.
 final class SuggestionRowView: ElementView {
   enum Metrics {
     static let fillInset: CGFloat = 2
@@ -1130,10 +1128,10 @@ private final class TabTagView: NSView {
   }
 }
 
-/// The × on a suggestion that can be deleted (design D5), measured on Arc's:
-/// 24 pt, a 12 pt `xmark`, under the pointer a background that darkens the
-/// row by about 6% in Light Mode and lightens it by about 7% in Dark Mode. It
-/// dims while pressed. VoiceOver finds the row's action instead.
+/// The × on a suggestion that can be deleted, measured on Arc's: 24 pt, a 12
+/// pt `xmark`, under the pointer a background that darkens the row by about
+/// 6% in Light Mode and lightens it by about 7% in Dark Mode. It dims while
+/// pressed. VoiceOver finds the row's action instead.
 final class SuggestionDeleteButton: NSControl {
   static let pressedOpacity: CGFloat = 0.75
   /// The press that may click, as it begins.

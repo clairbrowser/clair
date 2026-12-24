@@ -9,8 +9,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The sidebar's root in a window (migrate-sidebar-to-appkit D22): where it
-/// puts the sections, and the controls' frames it hands the window.
+/// The sidebar's root in a window: where it puts the sections, and the
+/// controls' frames it hands the window.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarRootTests {
@@ -39,7 +39,7 @@ struct SidebarRootTests {
   /// them out in the next.
   private func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.05)
+      runLoopTurn()
       controller.rootViewController.view.layoutSubtreeIfNeeded()
     }
   }
@@ -127,16 +127,22 @@ struct SidebarRootTests {
   /// hadn't moved, from the moving sidebar's corner, and asked the split
   /// view for a sidebar wider than its maximum, which AppKit then reported as
   /// constraints it couldn't satisfy.
-  @Test func theWindowControlsAreReadOnlyAtRest() throws {
+  @Test func theWindowControlsAreReadOnlyAtRest() async throws {
     let root = controller.rootViewController
     root.reducesMotion = { false }
     controller.browserWindow.orderFront(nil)
     defer { controller.browserWindow.orderOut(nil) }
     settle()
-    let start = Date().addingTimeInterval(-0.05)
+    let start = LayoutLogMark()
     let docked = controller.model.windowControls
+    // A turn for the model's effect, which starts the motion, then until the
+    // split view's item and the revealed panel are both at rest.
     func waitForMotions() {
-      RunLoop.main.run(until: .now + WindowMotion.deadline + 0.2)
+      settle()
+      let panel = root.revealedPanel
+      runLoop(within: WindowMotion.deadline + 0.2) {
+        !root.split.isSidebarMoving && (panel.isHidden || panel.frame.minX == Metrics.Window.revealedInset)
+      }
       settle()
     }
     controller.toggleSidebar()
@@ -149,13 +155,13 @@ struct SidebarRootTests {
     waitForMotions()
     #expect(controller.model.windowControls == docked)
     #expect(controller.model.windowControls.narrowestSidebar <= SidebarState.widthRange.upperBound)
-    let faults = try appKitLayoutErrors(since: start)
+    let faults = try await appKitLayoutErrors(since: start)
     #expect(faults.isEmpty, "\(faults.map(\.message))")
   }
 
   /// The sidebar lays out soundly at its narrowest and its widest, at the
   /// window's least height and a tall one, with and without favorites, a
-  /// banner and pinned extensions (adopt-idiomatic-appkit-window D12).
+  /// banner and pinned extensions.
   @Test(arguments: [(false, UpdateBanner.none), (true, .waiting(version: "9.9")), (true, .complete(version: "9.9"))])
   func theSidebarLaysOutSoundly(full: Bool, shown: UpdateBanner) {
     if full {
@@ -181,7 +187,7 @@ struct SidebarRootTests {
     }
   }
 
-  // MARK: What VoiceOver reads (adopt-idiomatic-appkit-window D11)
+  // MARK: What VoiceOver reads
 
   /// The identifiers of the elements under the sidebar, in the order
   /// VoiceOver reads them.
@@ -282,9 +288,8 @@ struct SidebarRootTests {
 }
 
 /// The continuous rounded rectangle `CGPath` draws for the New Space form's
-/// dashed squares (migrate-sidebar-to-appkit D18), against SwiftUI's
-/// `RoundedRectangle(style: .continuous)` element for element, so the dashes
-/// start at the same place.
+/// dashed squares, against SwiftUI's `RoundedRectangle(style: .continuous)`
+/// element for element, so the dashes start at the same place.
 struct ContinuousRoundedRectTests {
   private func elements(_ path: CGPath) -> [[CGFloat]] {
     var result: [[CGFloat]] = []

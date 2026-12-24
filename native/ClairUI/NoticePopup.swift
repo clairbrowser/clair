@@ -5,10 +5,9 @@
 import AppKit
 import Observation
 
-/// Arc's popup in the card's top-trailing corner (design D18): "Copied
-/// Current URL" with a share button, the full-screen and hidden-cursor
-/// notices, and the zoom level. It springs in from its top centre and
-/// shrinks back there.
+/// Arc's popup in the card's top-trailing corner: "Copied Current URL" with a
+/// share button, the full-screen and hidden-cursor notices, and the zoom
+/// level. It springs in from its top centre and shrinks back there.
 struct Notice: Equatable, Identifiable {
   let id = UUID()
   var text: String
@@ -25,11 +24,9 @@ final class NoticeState {
   private(set) var isShown = false
   @ObservationIgnored private var hiding: Task<Void, Never>?
 
-  /// Every notice's time (arc-popup-notices D6): Arc keeps "Copied Current
-  /// URL" up for about 5 s.
+  /// Every notice's time: Arc keeps "Copied Current URL" up for about 5 s.
   static let duration: Duration = .seconds(5)
-  /// Arc's: in with a slight overshoot in about 0.2 s, out in about 0.17 s
-  /// (migrate-window-to-appkit D6).
+  /// Arc's: in with a slight overshoot in about 0.2 s, out in about 0.17 s.
   static let showResponse: TimeInterval = 0.28
   static let showDamping: CGFloat = 0.72
   static let hideDuration: TimeInterval = 0.17
@@ -77,11 +74,10 @@ final class NoticeState {
 /// text 14 pt semibold 13 pt in, and a 31 pt share button 8 pt from the end.
 /// Arc tints it with the Space's colour; Clair with the accent colour.
 ///
-/// It stays in the window, empty and without a size, while no notice shows
-/// (migrate-window-to-appkit D15). A margin around the popup, for its shadow,
-/// takes no clicks. The popup comes and goes, and springs in and out, from a
-/// `ModelEffect` on the state (adopt-idiomatic-appkit-window D9): adding a
-/// view and starting an animation aren't layout.
+/// It stays in the window, empty and without a size, while no notice shows.
+/// A margin around the popup, for its shadow, takes no clicks. The popup
+/// comes and goes, and springs in and out, from a `ModelEffect` on the state:
+/// adding a view and starting an animation aren't layout.
 final class NoticePopupView: ElementView {
   /// Room around the popup for its shadow.
   static let margin: CGFloat = 12
@@ -172,9 +168,9 @@ final class NoticePopupView: ElementView {
     return super.hitTest(point)
   }
 
-  /// Marks a bare "Esc" as a key labelled "esc", as Arc labels it
-  /// (arc-popup-notices D2), so the text never says it as well as the key
-  /// cap: "To exit full screen, press Esc" reads as "…press [esc]".
+  /// Marks a bare "Esc" as a key labelled "esc", as Arc labels it, so the
+  /// text never says it as well as the key cap: "To exit full screen, press
+  /// Esc" reads as "…press [esc]".
   static func markingKeys(in text: String) -> String {
     guard !text.contains("|") else { return text }
     return text.replacingOccurrences(of: #"\bEsc\b"#, with: "|esc|", options: .regularExpression)
@@ -198,8 +194,8 @@ final class NoticePopupView: ElementView {
 }
 
 /// The popup itself: its tinted gradient with a hairline and a shadow, and a
-/// row of the message, its words and its keys, and the share button
-/// (adopt-idiomatic-appkit-window D6). Its width is its content's.
+/// row of the message, its words and its keys, and the share button. Its
+/// width is its content's.
 final class NoticeBubbleView: ElementView {
   enum Metrics {
     static let height: CGFloat = 46
@@ -352,7 +348,7 @@ final class NoticeBubbleView: ElementView {
     }
   }
 
-  /// The popup's layers, in its own bounds (D6, rule 7).
+  /// The popup's layers, in its own bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()
@@ -363,7 +359,7 @@ final class NoticeBubbleView: ElementView {
     shadowLayer.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: Metrics.cornerRadius)
     CATransaction.commit()
   }
-  // MARK: Animation (migrate-window-to-appkit D6)
+  // MARK: Animation
 
   /// The transform that shrinks the popup to `scale` about its top centre.
   private func shrunk(_ scale: CGFloat) -> CATransform3D {
@@ -389,9 +385,8 @@ final class NoticeBubbleView: ElementView {
       ("opacity", NSNumber(value: fromOpacity), NSNumber(value: 1)),
     ] as [(String, Any, Any)] {
       let spring = CASpringAnimation(keyPath: key)
-      // A spring given by its response and damping fraction
-      // (migrate-window-to-appkit D6): mass 1, stiffness (2π/response)²,
-      // damping 4π·dampingFraction/response.
+      // A spring given by its response and damping fraction: mass 1,
+      // stiffness (2π/response)², damping 4π·dampingFraction/response.
       spring.mass = 1
       spring.stiffness = pow(2 * .pi / response, 2)
       spring.damping = 4 * .pi * damping / response
@@ -426,8 +421,8 @@ final class NoticeBubbleView: ElementView {
 
 /// The share button: a key cap of its own, as Arc draws it, with the share
 /// glyph a point above the middle of its face. A press dims all of it, as
-/// the window's other plain buttons do. Clair's own (adopt-idiomatic-appkit-
-/// window D8): no system button is drawn as a raised key.
+/// the window's other plain buttons do. Clair's own: no system button is
+/// drawn as a raised key.
 final class NoticeShareButton: NSView {
   static let size = CGSize(width: 31, height: 31)
   /// The face, above the key's 2 pt depth.
@@ -514,7 +509,7 @@ final class NoticeShareButton: NSView {
     }
   }
 
-  /// The key's layers, in its own bounds (D6, rule 7).
+  /// The key's layers, in its own bounds.
   override func layout() {
     super.layout()
     let face = CGRect(x: 0, y: 0, width: bounds.width, height: Self.faceHeight)
@@ -627,8 +622,7 @@ final class NoticeShareButton: NSView {
 
 extension NSColor {
   /// A grey in sRGB, as the window's other greys are: `NSColor(white:)` is
-  /// in another colour space, and comes out about 3 levels off
-  /// (migrate-window-to-appkit D9).
+  /// in another colour space, and comes out about 3 levels off.
   static func sRGBGrey(_ white: CGFloat, alpha: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: white, green: white, blue: white, alpha: alpha)
   }

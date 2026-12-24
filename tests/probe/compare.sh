@@ -1,8 +1,7 @@
 #!/bin/bash
 # Compares two builds' windows: puts each in sidebar-state.sh's state,
 # captures it in a list of states, and reports the pixels and the
-# accessibility elements that differ (tests/probe/README.md,
-# adopt-idiomatic-appkit-window D12).
+# accessibility elements that differ (tests/probe/README.md).
 #
 #   compare.sh [--base <ref>] [--head <ref>] [--modes <mode>[,<mode>]...]
 #              [--group <group>[,<group>]...] [--states <state>[,<state>]...]
@@ -35,11 +34,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 out="$work/compare"
 # The captures' format. A mode's captures record it once finished, and
 # --keep-base reuses only those in this one: before 2, the trees held frames
-# and where a capture was taken (adopt-idiomatic-appkit-window D12); before 3,
-# there were none of the states with nested folders; before 4, none of a
-# pinned split's recording states or a pinned tab's away from its pinned URL
-# (match-arc-pinned-split-hover).
-capture_format=4
+# and where a capture was taken; before 3, there were none of the states with
+# nested folders; before 4, none of a pinned split's recording states or a
+# pinned tab's away from its pinned URL; before 5, none of a closed folder's
+# popover; before 6, none of the Space switcher under the pointer in a compact
+# strip, with its tooltip or scrolling; before 7, none of rows selected
+# together; before 8, `menu-new`, the system's menu, in place of
+# `panel-menu-new`, the plus menu's popover; before 9, none of the media
+# player's states.
+capture_format=9
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -104,6 +107,7 @@ press-downloads   LD  press clair.downloads
 press-space       LD  press clair.space.2
 [sidebar]
 press-tab         LD  press_row clair.tabRow 4
+sidebar-selection LDN selection
 press-tabClose    LD  press_trailing clair.tabRow
 press-speaker     LD  press clair.tabSpeaker
 menu-tab          L   menu clair.tabRow
@@ -112,7 +116,7 @@ menu-folder       L   menu clair.folderRow
 menu-split        L   menu clair.splitChip.1 2
 menu-newTab       L   menu clair.newTabRow
 [footer]
-menu-new          LD  click_open clair.footerNew
+panel-menu-new    LD  plus_menu
 downloads-list    LD  click_open clair.downloads
 [sidebar]
 menu-more         LD  menu_more
@@ -136,6 +140,8 @@ pin-away-behind-hover LDN with_pin 1 away_from_pin behind 1 hover clair.pinRow
 pin-away-behind-back LDN with_pin 1 away_from_pin behind 1 hover clair.backToPinnedURL
 folder-open-tab   LD  with_pin 2 folder_closed
 folder-tab-hover  LD  with_pin 2 folder_closed_hover
+panel-folder-popover LD folder_popover rest
+panel-folder-popover-search LD folder_popover typed guide rest
 nested-folders    LDN relaunched --nested-folders rest
 nested-folders-closed LD relaunched --nested-folders with_pin 3 folder_closed
 split-shown       LDN with_split rest
@@ -226,6 +232,11 @@ spaces-3          LDN relaunched --spaces,3 rest
 spaces-3-hover    LD  relaunched --spaces,3 hover clair.space.3
 spaces-9          LDN relaunched --spaces,9 rest
 spaces-9-new      LD  relaunched --spaces,9 new_space rest
+spaces-9-hover    LDN relaunched --spaces,9 hover clair.space.4
+spaces-9-hover-icon LD relaunched --spaces,9 hover clair.space.2
+panel-tooltip-space LD relaunched --spaces,9 space_tooltip clair.space.2
+spaces-20         LDN relaunched --spaces,20 rest
+spaces-20-end     LDN relaunched --spaces,20 scrolled_across clair.space.2 -400
 downloading       LDN relaunched --download,running rest
 downloading-hover LD  relaunched --download,running hover clair.downloads
 downloading-press LD  relaunched --download,running press clair.downloads
@@ -342,6 +353,24 @@ recording-favorite-split LD relaunched --camera,--favorites,3 with_favorite_spli
 panel-switcher-recording LD relaunched --camera,--favorites,3 recent_five in_background_tab camera.html switcher
 panel-switcher-recording-shown LD relaunched --camera,--favorites,3 recent_five in_new_tab camera.html switcher
 panel-switcher-recording-split LD relaunched --camera,--favorites,3 recent_five with_split recording camera.html switcher
+[media]
+media-rest        LDN in_background_tab media.html?name=one with_card rest
+media-hover       LDN in_background_tab media.html?name=one with_card hover clair.mediaPlayer
+media-press       LD  in_background_tab media.html?name=one with_card press clair.mediaPlayer.playPause
+media-paused      LD  in_background_tab media.html?name=one with_card clicked clair.mediaPlayer.playPause rest
+media-muted       LD  in_background_tab media.html?name=one with_card clicked clair.mediaPlayer.mute rest
+media-tracks      LD  in_background_tab media.html?tracks=prev,next with_card hover clair.mediaPlayer.next
+media-two         LDN in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card rest
+media-two-fanned  LDN in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card hover clair.mediaPlayer
+media-overflow    LDN relaunched --many-tabs in_background_tab media.html?name=one with_card rest
+media-two-overflow LDN relaunched --many-tabs in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card rest
+media-two-fanned-overflow LDN relaunched --many-tabs in_background_tab media.html?name=one in_background_tab media.html?kind=video with_card hover clair.mediaPlayer
+media-pill        LDN relaunched --update,waiting in_background_tab media.html?name=one with_card rest
+media-pill-open   LDN relaunched --update,waiting in_background_tab media.html?name=one with_card hover clair.updateBanner
+media-pill-overflow LDN relaunched --update,waiting,--many-tabs in_background_tab media.html?name=one with_card rest
+media-pill-open-overflow LDN relaunched --update,waiting,--many-tabs in_background_tab media.html?name=one with_card hover clair.updateBanner
+media-notes       LDN relaunched --music-host in_background_tab http://music.apple.com:8765/media.html with_card rest
+media-favorite-notes LDN relaunched --music-host,--favorites,3 with_favorite 1 on_page http://music.apple.com:8765/media.html rest
 [popovers]
 popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
 popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
@@ -586,6 +615,13 @@ shoot() {
     popover-*) rect="$(popover_rect)" ;;
     bar-*) rect="$(bar_rect)" ;;
   esac
+  # A surface the change adds, such as a new panel, isn't in the base: a
+  # state that says so with `absent_ok=1 shoot` is reported as new (compare).
+  # Any other state that captures nothing fails.
+  if [[ -z "$rect" && "$side" == base && -n "${absent_ok-}" ]]; then
+    touch "$dir/$state.absent"
+    return 0
+  fi
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
   screencapture -x -R "$rect" "$dir/$state.1.png"
   # The tree is read as the second capture waits, not after it: what shows
@@ -605,7 +641,7 @@ shoot() {
 # The tree's elements that have an identifier, a label, a title or a value,
 # with their roles and in their order, without their frames, the numbers each
 # run makes up and the page's content: what VoiceOver and the runtime suite
-# read. Where an element is may change (adopt-idiomatic-appkit-window D11).
+# read. Where an element is may change.
 elements() {
   awk '
     /^ *Path to element/ { exit }
@@ -681,6 +717,16 @@ click_open() {
   probe "key escape" "sleep 0.5" >/dev/null
   away
 }
+# The footer's plus menu, Clair's own popover, opened with a click. A base from
+# before it opens the system's menu, which isn't a panel: the state is new
+# there.
+plus_menu() {
+  find_spot clair.footerNew
+  probe "hover $x $y" "sleep 0.8" "click $x $y" "sleep 1" >/dev/null
+  if [[ -n "$(own_window_rect)" ]]; then shoot; else absent_ok=1 shoot; fi
+  probe "key escape" "sleep 0.5" >/dev/null
+  away
+}
 # Presses the key `$1` with the modifiers `$2` and captures at once what
 # shows only for a moment, such as a toast, then waits for it to go.
 key_shot() {
@@ -688,10 +734,9 @@ key_shot() {
   shoot
   sleep 3
 }
-# The popup in the page's corner (migrate-window-to-appkit, phase 2): presses
-# the key `$1` with the modifiers `$2`, captures the popup once its spring has
-# settled, and waits for it to go, 5 s after it came, so that the next one
-# springs in rather than replacing it.
+# The popup in the page's corner: presses the key `$1` with the modifiers `$2`,
+# captures the popup once its spring has settled, and waits for it to go, 5 s
+# after it came, so that the next one springs in rather than replacing it.
 notice_key() {
   probe "key $1 ${2-}" "sleep 1" >/dev/null
   shoot
@@ -763,6 +808,28 @@ link_status() {
   away
   sleep 1
 }
+# A Space switcher item's tooltip, above the item, which the base may not
+# have.
+space_tooltip() {
+  find_spot "$@"
+  probe "hover $x $y" "sleep 1.2" >/dev/null
+  absent_ok=1 shoot
+  away
+}
+# Scrolls sideways by `$2` points over the element with the identifier `$1`,
+# as the Space switcher with more Spaces than fit, captures it at rest there,
+# and scrolls back. With real wheel events (tools/mouse.swift): the probe's
+# scroll doesn't reach the switcher.
+scrolled_across() {
+  find_spot "$1"
+  "$bin/mouse" scroll "$((wx + x))" "$((wy + y))" "$2" 0
+  sleep 1
+  away
+  shoot
+  "$bin/mouse" scroll "$((wx + x))" "$((wy + y))" "$((-$2))" 0
+  sleep 1
+  away
+}
 # A tooltip that waits 2 s, as a row's title's.
 hover_long() {
   find_spot "$@"
@@ -812,6 +879,20 @@ switcher() {
   away
 }
 # The menu a right-click opens.
+# Two Today tabs selected with the active one, by Cmd+click. A click on the
+# active tab's row, the fourth, ends the selection. A build from before it
+# takes each Cmd+click as a click, which the last click puts right too.
+selection() {
+  find_spot clair.tabRow 1
+  probe "click $x $y cmd" "sleep 0.4" >/dev/null
+  find_spot clair.tabRow 2
+  probe "click $x $y cmd" "sleep 0.4" >/dev/null
+  away
+  shoot
+  find_spot clair.tabRow 4
+  probe "click $x $y" "sleep 0.6" >/dev/null
+  away
+}
 menu() {
   find_spot "$@"
   probe "hover $x $y" "sleep 0.8" "rclick $x $y" "sleep 1" >/dev/null
@@ -995,6 +1076,31 @@ hover_clear() {
   hover clair.clearToday
   tree
 }
+# Closes "Docs", rests on its row until its popover shows, runs the rest of
+# the line, then closes the popover and opens the folder again.
+folder_popover() {
+  find_spot clair.folderRow
+  probe "click $x $y" "sleep 1" "hover $away_x $away_y" "sleep 0.8" >/dev/null
+  # The real pointer onto the row: the probe's hover jumps there, and the row
+  # doesn't always hear it. Then up to 3 s for the popover.
+  local k points=() shown=""
+  for k in 0 1 2 3 4 5 6 7 8 9 10; do
+    points+=("$((wx + away_x + (x - away_x) * k / 10))" "$((wy + away_y + (y - away_y) * k / 10))")
+  done
+  "$bin/mouse" path 16 "${points[@]}" >/dev/null
+  for k in 1 2 3 4 5 6; do
+    sleep 0.5
+    shown="$(own_window_rect)"
+    [[ -z "$shown" ]] || break
+  done
+  # Without the popover (a base from before it), nothing types into the
+  # sidebar: shoot marks the state absent.
+  if [[ -n "$shown" ]]; then "$@"; else absent_ok=1 shoot; fi
+  # Esc with the pointer away: with it on the row, no popover shows until the
+  # pointer has left the row.
+  probe "hover $away_x $away_y" "sleep 0.5" "key escape" "sleep 0.5" "click $x $y" "sleep 1" >/dev/null
+  away
+}
 folder_closed_hover() {
   find_spot clair.folderRow
   probe "click $x $y" "sleep 1" >/dev/null
@@ -1080,11 +1186,14 @@ recording() {
   away
   tree
 }
-# Opens pages/`$1` in a new tab, at the top of Today, and shows the last
-# Today tab again, the fifth row now, so the new tab is in the background;
-# runs the rest of the line, then closes the new tab.
+# Opens pages/`$1`, or a full URL, in a new tab, at the top of Today, and
+# shows the fifth row, the last Today tab unless another call opened a tab
+# before, so the new tab is in the background; runs the rest of the line,
+# then closes the new tab.
 in_background_tab() {
-  probe "key t cmd" "sleep 1" "type localhost:8765/$1" "key return" "sleep 3" >/dev/null
+  local url="$1"
+  [[ "$url" == http* ]] || url="localhost:8765/$url"
+  probe "key t cmd" "sleep 1" "type $url" "key return" "sleep 3" >/dev/null
   tree
   find_spot clair.tabRow 5
   probe "click $x $y" "sleep 1" >/dev/null
@@ -1097,12 +1206,43 @@ in_background_tab() {
   tree
   show_last_tab
 }
+# Runs the rest of the line while the sidebar shows a media player's card. A
+# build from before the player has none: its state is reported as new.
+with_card() {
+  tree
+  if [[ -z "$(spot clair.mediaPlayer)" ]]; then
+    [[ "$side" == base ]] || die "$mode, $state: the sidebar shows no media player's card"
+    touch "$dir/$state.absent"
+    return 0
+  fi
+  "$@"
+}
+# Clicks the element `$1`, as a card's pause or mute, and runs the rest of
+# the line.
+clicked() {
+  find_spot "$1"
+  probe "click $x $y" "sleep 1" >/dev/null
+  away
+  tree
+  "${@:2}"
+}
+# Loads the full URL `$1` in the tab that shows, runs the rest of the line,
+# and goes back to the page before.
+on_page() {
+  probe "key l cmd" "sleep 0.8" "type $1" "key return" "sleep 3" >/dev/null
+  away
+  tree
+  "${@:2}"
+  probe "key [ cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+}
 # Opens the command bar with Cmd+T, types `$1` (- for nothing), and captures
 # it with the pointer below it, then closes it. After the text, `down` selects
 # the second row, `hover_row <n>` rests the pointer on the nth row, coming
 # from the row before it (on `main` a row took the hover only of a pointer
-# that came from another row: migrate-window-to-appkit D13, as built), and
-# `keyword <text>` presses Tab, which enters keyword mode, and types the text.
+# that came from another row), and `keyword <text>` presses Tab, which enters
+# keyword mode, and types the text.
 bar_typed() {
   probe "key t cmd" "sleep 1" >/dev/null
   [[ "$1" == - ]] || probe "type $1" "sleep 1.5" >/dev/null
@@ -1530,6 +1670,11 @@ moved=0 differences=0 compared=0
 compare() {
   local name="$1" a b pair result="" best="" found=""
   compared=$((compared + 1))
+  if [[ -f "$out/base/$name.absent" ]]; then
+    moved=$((moved + 1))
+    echo "$name: new: the base has nothing to capture; look through $out/head/$name.1.png"
+    return 0
+  fi
   for pair in "1 1" "2 2" "1 2" "2 1"; do
     read -r a b <<<"$pair"
     [[ -f "$out/base/$name.$a.png" && -f "$out/head/$name.$b.png" ]] || continue

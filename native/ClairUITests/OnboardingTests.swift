@@ -11,7 +11,7 @@ import Testing
 @testable import ClairUI
 
 /// Onboarding's model, its button rows, the welcome round and what it holds
-/// back (add-onboarding design D6 to D9).
+/// back.
 @MainActor
 struct OnboardingTests {
   let host = FakeHost()
@@ -52,7 +52,7 @@ struct OnboardingTests {
     flow.proceed()
   }
 
-  // MARK: The model (D7)
+  // MARK: The model
 
   @Test func nextShowsTheImportWithANewFlow() {
     defer { fixture.remove() }
@@ -161,7 +161,7 @@ struct OnboardingTests {
     #expect(model.isFinished)
   }
 
-  // MARK: The button rows (D6, D7)
+  // MARK: The button rows
 
   @Test func eachImportStepHasSkipBackWhereTheDialogHasItAndTheDialogsButton() async throws {
     defer { fixture.remove() }
@@ -239,7 +239,7 @@ struct OnboardingTests {
   }
 }
 
-// MARK: The welcome round (D9)
+// MARK: The welcome round
 
 /// A bundle of `.lproj` folders, each translating the key or not.
 private struct WordsBundle {
@@ -308,7 +308,7 @@ struct WelcomeWordsTests {
   }
 }
 
-// MARK: What onboarding holds back (D8)
+// MARK: What onboarding holds back
 
 @MainActor
 struct OnboardingHoldsBackTests {

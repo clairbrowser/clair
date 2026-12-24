@@ -1,9 +1,8 @@
 #!/bin/bash
-# The local edit-to-run loop (replace-browser-window design D15): packages the
-# checkout's ClairUI against the published engine for its key, signed ad hoc,
-# and launches it with a throwaway profile and the mock keychain, so the
-# owner's own Clair data and "Clair Safe Storage" keychain item stay untouched.
-# It never fetches or builds Chromium.
+# The local edit-to-run loop: packages the checkout's ClairUI against the
+# published engine for its key, signed ad hoc, and launches it with a throwaway
+# profile and the mock keychain, so the owner's own Clair data and "Clair Safe
+# Storage" keychain item stay untouched. It never fetches or builds Chromium.
 #
 #   run-local.sh [options] [-- <Chromium arguments>...]
 #

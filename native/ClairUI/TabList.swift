@@ -6,8 +6,7 @@ import AppKit
 import ClairHost
 
 /// The pinned section, the divider, the "New Tab" row and the Today tabs, in
-/// one list that scrolls (add-pinned-tabs-and-favorites D11), shown by an
-/// AppKit table (migrate-sidebar-to-appkit D1, D18): this works out its rows
+/// one list that scrolls, shown by an AppKit table: this works out its rows
 /// from the model. Rows drag between the pinned section and Today, and to
 /// and from the favorites.
 @MainActor
@@ -26,7 +25,7 @@ struct TabList {
 
   /// One of the list's items.
   enum Item: Identifiable {
-    /// A pinned tab or a folder (add-tab-folders D4).
+    /// A pinned tab or a folder.
     case pinned(PinsLogic.PinnedRow)
     /// The divider, when it shows, and "New Tab", as one row, so the list
     /// offers no place between them.
@@ -48,7 +47,7 @@ struct TabList {
     }
 
     /// How far its content is indented: a step for each folder it's listed
-    /// under (nest-tab-folders D5).
+    /// under.
     var indent: CGFloat {
       if case .pinned(let row) = self { return CGFloat(row.place.depth) * Metrics.Folder.indent }
       return 0
@@ -69,10 +68,10 @@ struct TabList {
       }
     }
 
-    /// The row as a press sees it (migrate-sidebar-to-appkit D8), with
-    /// whether its tab records, which moves its icon in, and whether it shows
-    /// its speaker.
-    func pressKind(isRecording: Bool, showsSpeaker: Bool) -> TabListPress.RowKind {
+    /// The row as a press sees it, with whether its tab records, which moves
+    /// its icon in, and whether it shows its speaker, and for a split,
+    /// whether each chip shows a ×.
+    func pressKind(isRecording: Bool, showsSpeaker: Bool, closesChips: Bool) -> TabListPress.RowKind {
       switch self {
       case .pinned(.pin(let pin, _)):
         .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin), showsSpeaker: showsSpeaker, isRecording: isRecording)
@@ -81,7 +80,7 @@ struct TabList {
       case .pinned(.folder(let folder, _)): .folder(showsClose: PinsLogic.listsTabs(folder))
       case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? Metrics.Divider.height : 0)
       case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
-        tab.splitName?.isEmpty == false ? .namedSplit : .todaySplit
+        tab.splitName?.isEmpty == false ? .namedSplit : .todaySplit(closesChips: closesChips)
       case .tab: .todayTab(showsSpeaker: showsSpeaker, isRecording: isRecording)
       }
     }
@@ -90,7 +89,7 @@ struct TabList {
     var dragItem: SidebarDragItem? {
       switch self {
       case .pinned(.pin(let pin, _)): .pin(pin.pinID)
-      // add-split-view D10: a pinned split moves as one.
+      // A pinned split moves as one.
       case .pinned(.split(let split, _)): split.pins.first.map { .pin($0.pinID) }
       case .pinned(.folder(let folder, _)): .folder(folder.folderID)
       case .boundary: nil
@@ -99,8 +98,8 @@ struct TabList {
     }
 
     /// Whether `rename` is one of the row's: for a Today row, of its panes'
-    /// tabs, or of the pins whose pages they are.
-    func isRenamed(by rename: RowRename?, panes: [TabID], panePins: [PinID]) -> Bool {
+    /// tabs.
+    func isRenamed(by rename: RowRename?, panes: [TabID]) -> Bool {
       guard let row = rename?.row else { return false }
       switch (self, row) {
       case (.pinned(.pin(let pin, _)), .pin(let pinID)): return pin.pinID == pinID
@@ -108,7 +107,6 @@ struct TabList {
       case (.pinned(.split(let split, _)), .pinnedSplit(let splitID)): return split.pinnedSplitID == splitID
       case (.pinned(.folder(let folder, _)), .folder(let folderID)): return folder.folderID == folderID
       case (.tab, .tab(let tabID)), (.tab, .split(let tabID)): return panes.contains(tabID)
-      case (.tab, .pin(let pinID)): return panePins.contains(pinID)
       default: return false
       }
     }
@@ -116,8 +114,8 @@ struct TabList {
 
   /// What the table shows.
   var table: TabListTable {
-    // A Peek has no row; its parent's row stands for both (add-peek D4).
-    // Worked out once per update, not per row.
+    // A Peek has no row; its parent's row stands for both. Worked out once
+    // per update, not per row.
     let rows = TabListLogic.rows(tabs)
     let peeks = model.rowPeeks(in: tabs)
     let highlighted = model.highlightedTab
@@ -131,15 +129,29 @@ struct TabList {
     let isLive = actions != nil
     let renaming = model.renaming
     let allTabs = model.allTabs
+    // The rows selected with Cmd+click and Shift+click, in the list that
+    // takes presses.
+    let listed = isLive && !model.selection.isEmpty ? model.listedRows : nil
+    let selected =
+      listed.map {
+        TabSelectionLogic.selected(picked: model.selection.picked, activeRow: $0.active, listed: $0.rows)
+      } ?? []
+    let selectedSet = Set(selected.map(\.payload))
+    let isSelected = { (item: Item) in item.dragItem.map { selectedSet.contains($0.payload) } ?? false }
     return TabListTable(
       space: spaceID, pinsCollapsed: collapsed,
       rows: listItems.map { item in
-        TabListTable.Row(
+        let rowContent = content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets)
+        var closesChips = false
+        if case .split(let split) = rowContent { closesChips = split.onChipClose != nil }
+        return TabListTable.Row(
           listRow: item.listRow, height: item.height, indent: item.indent, dropRow: dropRow(item),
-          pressKind: item.pressKind(isRecording: isRecording(item), showsSpeaker: showsSpeaker(item)),
+          pressKind: item.pressKind(
+            isRecording: isRecording(item), showsSpeaker: showsSpeaker(item), closesChips: closesChips),
           isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
           splitPage: splitPage(of: item),
-          content: content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets))
+          content: rowContent,
+          isSelected: isSelected(item), isSelectedWithOthers: selected.count > 1 && isSelected(item))
       },
       isLive: isLive,
       dragged: { item in dragged(item, in: listItems) },
@@ -151,16 +163,40 @@ struct TabList {
         if listItems.indices.contains(index) { select(listItems[index]) }
       },
       menuItems: model.showsSpaces && isLive ? sidebarMenuItems : nil,
-      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil)
+      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil,
+      onSelect: { [model] change in
+        switch change {
+        case .toggle(let index):
+          if listItems.indices.contains(index), let row = listItems[index].dragItem { model.toggleSelection(of: row) }
+        case .extend(let index):
+          if listItems.indices.contains(index), let row = listItems[index].dragItem { model.extendSelection(to: row) }
+        case .end:
+          model.endSelection()
+        }
+      },
+      selectionDrag: selected.count > 1 ? Self.drag(of: selected, pinned: pinned) : nil,
+      selectionMenu: selected.count > 1
+        ? { [model, weak actions] in SelectionMenus.items(model: model, actions: actions) } : nil,
+      selectionCount: selected.count,
+      selectionLead: listed?.active.flatMap { active in
+        selected.contains(active) ? listItems.firstIndex { $0.dragItem == active } : nil
+      })
   }
 
-  /// Whether the row shows a rename field. A pinned tab whose page is in a
-  /// Today split shows it in both its rows.
+  /// What a drag of the selected rows carries: a row listed under a selected
+  /// folder goes with its folder.
+  static func drag(of selected: [SidebarDragItem], pinned: [PinsLogic.PinnedRow]) -> SidebarDragItem {
+    let rows = TabSelectionLogic.dragged(selected) { row in
+      pinned.first { TabSelectionLogic.row($0) == row }?.place.under.map(\.folderID) ?? []
+    }
+    return rows.count == 1 ? rows[0] : .rows(rows)
+  }
+
+  /// Whether the row shows a rename field.
   private func isRenamed(_ item: Item, by renaming: RowRename?, in allTabs: [any ClairTab]) -> Bool {
-    guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: [], panePins: []) }
+    guard case .tab(let tab) = item else { return item.isRenamed(by: renaming, panes: []) }
     let panes = TabListLogic.panes(of: tab, in: allTabs).map { [$0.leading.tabID, $0.trailing.tabID] } ?? [tab.tabID]
-    // A Today split's pane holding a pinned tab's page renames the pin.
-    return item.isRenamed(by: renaming, panes: panes, panePins: panes.compactMap { model.pin(ofTab: $0)?.pinID })
+    return item.isRenamed(by: renaming, panes: panes)
   }
 
   /// The sidebar's own menu: the Space header's.
@@ -178,17 +214,17 @@ struct TabList {
     }
   }
 
-  // MARK: Drops (migrate-sidebar-to-appkit D6, D9)
+  // MARK: Drops
 
   private func dropRow(_ item: Item) -> TabListDropPlace.Row {
     switch item {
-    case .pinned(.pin(let pin, _)):
-      TabListDropPlace.Row(
-        kind: .pinnedTab, inSplit: model.tab(ofPin: pin).map { $0.splitPartnerID != ClairTabIDNone } ?? false)
+    // A pinned tab's page is never a split's pane: a split with it holds a
+    // copy.
+    case .pinned(.pin): TabListDropPlace.Row(kind: .pinnedTab)
     case .pinned(.split): TabListDropPlace.Row(kind: .split)
     case .pinned(.folder(let folder, let place)):
       // Closed or open, the folder's middle takes a drop while it lists
-      // nothing (nest-tab-folders D6).
+      // nothing.
       TabListDropPlace.Row(
         kind: .folder(
           listsItems: folder.isOpen ? !folder.items.isEmpty : PinsLogic.listsTabs(folder), depth: place.depth + 1))
@@ -215,12 +251,21 @@ struct TabList {
       return (.todayTab(inSplit: tab.map { $0.splitPartnerID != ClairTabIDNone } ?? false), row)
     case .pin(let pinID):
       guard let pin = model.spaces.pin(pinID) else { return nil }
-      let inSplit =
-        pin.pinnedSplitID != nil || model.tab(ofPin: pin).map { $0.splitPartnerID != ClairTabIDNone } ?? false
+      // A pinned or favorited split's pin is the whole split.
+      let inSplit = pin.pinnedSplitID != nil
       return (pin.isFavorite ? .favorite(inSplit: inSplit) : .pinnedTab(inSplit: inSplit), row)
     case .folder(let folderID):
       guard let folder = model.spaces.folder(folderID) else { return nil }
       return (.folder(height: PinsLogic.height(of: folder)), row)
+    case .rows(let rows):
+      // Another window's selection isn't this list's to place.
+      guard model.takesDrop(of: item) else { return nil }
+      let indexes = rows.compactMap { row in listItems.firstIndex { $0.dragItem == row } }
+      let heights = rows.compactMap { row -> Int? in
+        guard case .folder(let folderID) = row, let folder = model.spaces.folder(folderID) else { return nil }
+        return PinsLogic.height(of: folder)
+      }
+      return (.several(folderHeight: heights.max() ?? 0, rows: Set(indexes)), nil)
     }
   }
 
@@ -229,6 +274,9 @@ struct TabList {
     of place: TabListDropPlace, item: SidebarDragItem, draggedRow: Int?, in listItems: [Item],
     pinned: [PinsLogic.PinnedRow]
   ) -> SidebarDropTarget? {
+    if case .rows(let rows) = item {
+      return target(of: place, rows: rows, in: listItems, pinned: pinned)
+    }
     switch place {
     case .gap(let gap):
       // As `onMove` and `onInsert` placed rows: the row being moved no
@@ -257,12 +305,36 @@ struct TabList {
     }
   }
 
+  /// Where several rows dropped at `place` go: where one row would, counted
+  /// in the list as it is, or nil where the rows can't go.
+  private func target(
+    of place: TabListDropPlace, rows: [SidebarDragItem], in listItems: [Item], pinned: [PinsLogic.PinnedRow]
+  ) -> SidebarDropTarget? {
+    let target: SidebarDropTarget?
+    switch place {
+    case .gap(let gap):
+      target = PinsLogic.listDrop(
+        destination: gap, rows: pinned, items: items, collapsed: model.isPinnedSectionCollapsed, boundaryCount: 1,
+        today: tabs
+      ).map(Self.target(of:))
+    case .intoFolder(let row):
+      guard case .pinned(.folder(let folder, _)) = listItems[row] else { return nil }
+      target = .folder(folder.folderID, 0)
+    case .nowhere, .split:
+      target = nil
+    }
+    guard let target,
+      SelectionDrop.plan(rows: rows, target: target, state: SelectionDrop.State(items: items, today: tabs)) != nil
+    else { return nil }
+    return target
+  }
+
   private func draggedFolder(_ item: SidebarDragItem) -> (any ClairFolder)? {
     if case .folder(let folderID) = item { return model.spaces.folder(folderID) }
     return nil
   }
 
-  // MARK: The press (migrate-sidebar-to-appkit D12)
+  // MARK: The press
 
   /// Selects the row's tab, as its click did.
   private func select(_ item: Item) {
@@ -277,8 +349,7 @@ struct TabList {
 
   // MARK: Rows
 
-  /// Whether the row's tab, or its pinned tab's, uses the camera or the
-  /// microphone (add-tab-recording-indicator).
+  /// Whether the row's tab, or its pinned tab's, shows the recording dot.
   private func isRecording(_ item: Item) -> Bool {
     switch item {
     case .pinned(.pin(let pin, _)): model.tab(ofPin: pin)?.indicators.isRecording == true
@@ -332,7 +403,8 @@ struct TabList {
       return .folder(
         FolderCell.Content(
           folder: folder, canNest: place.depth + 1 < ClairMaxFolderDepth, moveTargets: moveTargets,
-          rename: model.renaming?.row == .folder(folder.folderID) ? model.renaming : nil, actions: actions))
+          rename: model.renaming?.row == .folder(folder.folderID) ? model.renaming : nil, actions: actions,
+          model: model))
     case .boundary(let showsDivider):
       return .boundary(
         BoundaryCell.Content(
@@ -343,7 +415,7 @@ struct TabList {
           isHighlighted: model.commandBar?.mode == .newTab,
           menuItems: model.showsSpaces && actions != nil ? sidebarMenuItems : nil, actions: actions))
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
-      // add-split-view D2: a split's row, its chips in pane order.
+      // A split's row, its chips in pane order.
       return SplitRows.today(tab, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions)
     case .tab(let tab):
       return .tab(

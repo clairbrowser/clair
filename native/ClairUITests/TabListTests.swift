@@ -9,8 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The tab list's row changes and how the table shows them
-/// (migrate-sidebar-to-appkit D3).
+/// The tab list's row changes and how the table shows them.
 struct TabListChangeTests {
   private func pin(_ id: String, in folders: String...) -> TabListRow {
     TabListRow(id: "pin-\(id)", kind: .pinned, under: folders)
@@ -30,7 +29,7 @@ struct TabListChangeTests {
     TabListChange.State(space: space, rows: rows, pinsCollapsed: collapsed)
   }
 
-  /// nest-tab-folders D7: what the folders in a folder list slides with it.
+  /// What the folders in a folder list slides with it.
   @Test func anOuterFolderSlidesEverythingUnderIt() {
     // "Docs" holds the open "Drafts" with "Plan", the closed "Notes", which
     // lists "Memo", and "Spec".
@@ -132,10 +131,58 @@ struct TabListChangeTests {
     #expect(TabListChange.between(state([]), three, animates: true).style == .atOnce)
     #expect(TabListChange.between(three, three, animates: true).isEmpty)
   }
+
+  // MARK: The slide
+
+  typealias Run = TabListChange.Slide.Run
+
+  /// A folder's rows are one run: as far up as they're tall together, with
+  /// the rows below them, from under the folder's row, which stays.
+  @Test func aFoldersRowsSlideAsOneBlock() {
+    let slide = TabListChange.slide(moving: IndexSet(1...3), heights: [41, 41, 41, 41, 58, 41])
+    #expect(slide.distances == [0, 123, 123, 123, 123, 123])
+    #expect(slide.runs == [Run(rows: 1..<4, height: 123, edgeDistance: 0)])
+  }
+
+  /// A row that stays among them, as the tab a closed folder lists, splits
+  /// them: what's below it comes from under it, and it moves with what's
+  /// above. First or last, it leaves one run.
+  @Test func aRowThatStaysSplitsTheRuns() {
+    let heights: [CGFloat] = [41, 41, 41, 41, 41, 58]
+    let middle = TabListChange.slide(moving: IndexSet([1, 2, 4]), heights: heights)
+    #expect(middle.distances == [0, 82, 82, 82, 123, 123])
+    #expect(
+      middle.runs == [
+        Run(rows: 1..<3, height: 82, edgeDistance: 0), Run(rows: 4..<5, height: 41, edgeDistance: 82),
+      ])
+    let first = TabListChange.slide(moving: IndexSet(2...4), heights: heights)
+    #expect(first.distances == [0, 0, 123, 123, 123, 123])
+    #expect(first.runs == [Run(rows: 2..<5, height: 123, edgeDistance: 0)])
+    let last = TabListChange.slide(moving: IndexSet(1...3), heights: heights)
+    #expect(last.distances == [0, 123, 123, 123, 123, 123])
+  }
+
+  /// The pinned section's first rows have no row above them to come from
+  /// under, and nothing moves in a list where nothing comes or goes.
+  @Test func theFirstRowsComeFromTheListsTop() {
+    let collapsed = TabListChange.slide(moving: IndexSet([0, 1, 3]), heights: [41, 41, 41, 41, 58])
+    #expect(collapsed.distances == [82, 82, 82, 123, 123])
+    #expect(collapsed.runs.map(\.edgeDistance) == [0, 82])
+    let still = TabListChange.slide(moving: IndexSet(), heights: [41, 58])
+    #expect(still.distances == [0, 0])
+    #expect(still.runs.isEmpty)
+  }
+
+  /// Thirty rows go thirty rows' way in the time two take, as in Arc.
+  @Test func manyRowsGoFurtherInTheSameTime() {
+    let slide = TabListChange.slide(moving: IndexSet(1...30), heights: Array(repeating: 41, count: 32))
+    #expect(slide.distances[31] == 1230)
+    #expect(slide.runs.first?.height == 1230)
+    #expect(TabListChange.Style.slide(opening: true).slideDuration == TabListChange.openingDuration)
+  }
 }
 
-/// Where a drag over the list lands, with Arc's zones
-/// (migrate-sidebar-to-appkit D6, D9).
+/// Where a drag over the list lands, with Arc's zones.
 struct TabListDropPlaceTests {
   typealias Row = TabListDropPlace.Row
   private let today = TabListDropPlace.Dragged.todayTab(inSplit: false)
@@ -169,15 +216,15 @@ struct TabListDropPlaceTests {
   }
 
   @Test func otherRowsHaveHalves() {
-    let rows = [Row(kind: .split), Row(kind: .boundary), Row(kind: .todayTab, inSplit: true)]
+    let rows = [Row(kind: .split), Row(kind: .boundary)]
     for row in 0..<2 {
       #expect(place(rows, over: row, 0.3) == .gap(row))
       #expect(place(rows, over: row, 0.6) == .gap(row + 1))
     }
   }
 
-  /// nest-tab-folders D6: into a folder it fits in, and nowhere in the
-  /// middle of one it doesn't, whose edges are still the gaps beside it.
+  /// Into a folder it fits in, and nowhere in the middle of one it doesn't,
+  /// whose edges are still the gaps beside it.
   @Test func aFolderDraggedOverAFolder() {
     for (depth, height, fits) in [(6, 1, true), (6, 2, false), (7, 1, false), (1, 6, true), (1, 7, false)] {
       let rows = [Row(kind: .folder(listsItems: false, depth: depth))]
@@ -233,7 +280,6 @@ struct TabListDropPlaceTests {
   }
 
   @Test(arguments: [
-    // D9's pairs.
     (TabListDropPlace.Dragged.todayTab(inSplit: false), Row(kind: .todayTab), true),
     (.todayTab(inSplit: false), Row(kind: .pinnedTab), true),
     (.pinnedTab(inSplit: false), Row(kind: .todayTab), true),
@@ -241,7 +287,6 @@ struct TabListDropPlaceTests {
     // And what makes no split.
     (.pinnedTab(inSplit: false), Row(kind: .pinnedTab), false),
     (.todayTab(inSplit: true), Row(kind: .todayTab), false),
-    (.todayTab(inSplit: false), Row(kind: .pinnedTab, inSplit: true), false),
     (.todayTab(inSplit: false), Row(kind: .split), false),
     (.folder(height: 1), Row(kind: .todayTab), false),
   ])
@@ -252,12 +297,12 @@ struct TabListDropPlaceTests {
   }
 }
 
-/// What a press on a row does (migrate-sidebar-to-appkit D8, D12).
+/// What a press on a row does.
 @MainActor
 struct TabListPressTests {
   /// A row as wide as Arc's sidebar.
   private let size = CGSize(width: 228, height: Metrics.Row.pitch)
-  private let selectsAndShrinks = TabListPress.Effect(shrinks: true, selects: .row, drags: true)
+  private let selectsAndShrinks = TabListPress.Effect(shrinks: true, selects: .row, drags: true, picks: .endsOnPress)
 
   private func effect(
     _ kind: TabListPress.RowKind, x: CGFloat, y: CGFloat = 20, indent: CGFloat = 0, control: Bool = false,
@@ -285,9 +330,9 @@ struct TabListPressTests {
     #expect(effect(.todayTab(showsSpeaker: true), x: 20) == selectsAndShrinks)
   }
 
-  /// add-tab-recording-indicator: while the row records, its icon, and the
-  /// speaker after it, are 14 pt further in, and so is the press the speaker
-  /// takes; a press on the icon selects the row.
+  /// While the row records, its icon, and the speaker after it, are 14 pt
+  /// further in, and so is the press the speaker takes; a press on the icon
+  /// selects the row.
   @Test func aRecordingRowsSpeakerIsFurtherIn() {
     let favicon: CGFloat = 8 + 23 + 9
     let speaker: CGFloat = 8 + 23 + 18 + 4.5 + 13
@@ -310,18 +355,26 @@ struct TabListPressTests {
   }
 
   @Test func aSplitsChipIsTheHalfUnderThePress() {
-    #expect(effect(.todaySplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true))
-    #expect(effect(.todaySplit, x: 140) == TabListPress.Effect(shrinks: true, selects: .chip(1), drags: true))
-    #expect(effect(.pinnedSplit, x: 40) == TabListPress.Effect(shrinks: true, selects: .chip(0), drags: true))
-    // Each Today chip's × at its trailing end.
-    #expect(effect(.todaySplit, x: 228 - 8 - 4 - 10) == TabListPress.Effect())
-    #expect(effect(.todaySplit, x: 114 - 1.5 - 10) == TabListPress.Effect())
+    let chip = { (index: Int) in
+      TabListPress.Effect(shrinks: true, selects: .chip(index), drags: true, picks: .endsOnPress)
+    }
+    #expect(effect(.todaySplit(closesChips: true), x: 40) == chip(0))
+    #expect(effect(.todaySplit(closesChips: true), x: 140) == chip(1))
+    #expect(effect(.pinnedSplit, x: 40) == chip(0))
+    // Each chip's × at its trailing end, while the split is selected.
+    #expect(effect(.todaySplit(closesChips: true), x: 228 - 8 - 4 - 10) == TabListPress.Effect())
+    #expect(effect(.todaySplit(closesChips: true), x: 114 - 1.5 - 10) == TabListPress.Effect())
+    // Regression: a split that wasn't selected kept the leading chip's ×
+    // from the press, so a press near the row's middle did nothing. It has
+    // the row's × alone, at its trailing end.
+    #expect(effect(.todaySplit(closesChips: false), x: 114 - 1.5 - 10) == chip(0))
+    #expect(effect(.todaySplit(closesChips: false), x: 228 - 8 - 4 - 10) == TabListPress.Effect())
   }
 
   /// split-view spec, "The named split's row": one row, its button at its
   /// trailing end, selected and dragged from anywhere else.
   @Test func aNamedSplitIsOneRow() {
-    let selects = TabListPress.Effect(shrinks: true, selects: .row, drags: true)
+    let selects = TabListPress.Effect(shrinks: true, selects: .row, drags: true, picks: .endsOnPress)
     for x: CGFloat in [20, 105, 140, 228 - 8 - 5 - 27] {
       #expect(effect(.namedSplit, x: x) == selects)
     }
@@ -329,15 +382,15 @@ struct TabListPressTests {
   }
 
   @Test func aFolderNeitherShrinksNorSelectsButDrags() {
-    #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true))
+    #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true, picks: .endsOnPress))
     // Close This Folder takes its press; without it, the row's end drags.
     #expect(effect(.folder(showsClose: true), x: 228 - 8 - 5 - 13) == TabListPress.Effect())
-    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true))
+    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true, picks: .endsOnPress))
   }
 
-  /// nest-tab-folders D5: in a pill just wide enough for its icon, seven
-  /// folders deep at the sidebar's narrowest, the icon selects the tab and
-  /// the rest of the button's place is the button's.
+  /// In a pill just wide enough for its icon, seven folders deep at the
+  /// sidebar's narrowest, the icon selects the tab and the rest of the
+  /// button's place is the button's.
   @Test func aPillWithNoRoomForBothSharesItWithTheButton() {
     let narrow = CGSize(width: 164, height: Metrics.Row.pitch)
     let press = { (x: CGFloat) in
@@ -388,10 +441,63 @@ struct TabListPressTests {
     #expect(effect(.todayTab(showsSpeaker: false), x: -2) == TabListPress.Effect())
     #expect(effect(.todayTab(showsSpeaker: false), x: 40, y: 60) == TabListPress.Effect())
   }
+
+  // MARK: Rows selected together
+
+  /// Every kind of row that can be selected, with where a press takes the
+  /// row and what it does unheld.
+  private static let selectable: [(TabListPress.RowKind, TabListPress.Selection, shrinks: Bool)] = [
+    (.todayTab(showsSpeaker: false), .row, true), (.pinnedTab(navigated: false), .row, true),
+    (.todaySplit(closesChips: false), .chip(0), true), (.pinnedSplit, .chip(0), true), (.namedSplit, .row, true),
+    (.folder(showsClose: false), .none, false),
+  ]
+
+  /// `tab-selection`, "What can be selected": Command toggles and Shift
+  /// extends, with no shrink, no tab made active and no drag; a row selected
+  /// with others waits for the release; any other row ends the selection.
+  @Test func aPressPicksEndsOrWaits() {
+    for (kind, selects, shrinks) in Self.selectable {
+      let press = { (command: Bool, shift: Bool, selected: Bool) in
+        TabListPress.effect(
+          of: kind, at: CGPoint(x: 40, y: 20), in: self.size, command: command, shift: shift,
+          isSelectedWithOthers: selected)
+      }
+      for selected in [false, true] {
+        #expect(press(true, false, selected) == TabListPress.Effect(picks: .toggles), "\(kind)")
+        #expect(press(false, true, selected) == TabListPress.Effect(picks: .extends), "\(kind)")
+        // Command wins over Shift.
+        #expect(press(true, true, selected) == TabListPress.Effect(picks: .toggles), "\(kind)")
+      }
+      #expect(
+        press(false, false, true)
+          == TabListPress.Effect(shrinks: shrinks, selects: selects, drags: true, picks: .endsOnRelease), "\(kind)")
+      #expect(
+        press(false, false, false)
+          == TabListPress.Effect(shrinks: shrinks, selects: selects, drags: true, picks: .endsOnPress), "\(kind)")
+    }
+  }
+
+  /// "New Tab", a row's button, a rename field and a Control-click are as
+  /// they are with nothing held, and leave the selection alone.
+  @Test(arguments: [(false, false), (true, false), (false, true)])
+  func whatTakesItsOwnPressIgnoresTheModifiers(command: Bool, shift: Bool) {
+    let press = { (kind: TabListPress.RowKind, x: CGFloat, y: CGFloat, control: Bool, renaming: Bool) in
+      TabListPress.effect(
+        of: kind, at: CGPoint(x: x, y: y), in: CGSize(width: 228, height: y > 41 ? 58 : Metrics.Row.pitch),
+        control: control, command: command, shift: shift, isSelectedWithOthers: true, isRenaming: renaming)
+    }
+    let tab = TabListPress.RowKind.todayTab(showsSpeaker: false)
+    // "New Tab", under a 17 pt divider, and the divider itself.
+    #expect(press(.boundary(dividerHeight: 17), 40, 45, false, false) == TabListPress.Effect(shrinks: true))
+    #expect(press(.boundary(dividerHeight: 17), 40, 8, false, false) == TabListPress.Effect())
+    // The close button, a rename field and a Control-click.
+    #expect(press(tab, 228 - 8 - 5 - 13, 20, false, false) == TabListPress.Effect())
+    #expect(press(tab, 40, 20, false, true) == TabListPress.Effect())
+    #expect(press(tab, 40, 20, true, false) == TabListPress.Effect())
+  }
 }
 
-/// A tab dropped on a tab's row makes a split (migrate-sidebar-to-appkit
-/// D9).
+/// A tab dropped on a tab's row makes a split.
 @MainActor
 struct TabListSplitDropTests {
   @Test(arguments: [SplitSide.leading, .trailing])
@@ -407,31 +513,35 @@ struct TabListSplitDropTests {
     #expect(w.browser.activeTabID == docs.tabID)
   }
 
-  @Test func aTodayTabOnAClosedPinOpensItFirst() {
+  /// split-view, "A Today tab on a pinned tab": a copy at the pinned URL
+  /// splits, and the pin stays closed.
+  @Test func aTodayTabOnAClosedPinSplitsWithACopy() throws {
     let w = PinWindow()
     let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
     let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
     w.controller.drop(.tab(docs.tabID), on: .split(onto: .pin(mail), side: .trailing))
-    let pinTab = w.model.spaces.pin(mail)?.tabID ?? ClairTabIDNone
-    #expect(pinTab != ClairTabIDNone)
-    // The fake reports the pin's page before its openPin activates it, so
-    // the focus isn't checked here; the engine activates first.
-    #expect(w.browser.commands == ["openPin \(mail)", "split \(pinTab) \(docs.tabID) \(SplitSide.trailing.rawValue)"])
-    #expect(w.host.tab(pinTab)?.splitPartnerID == docs.tabID)
+    let copy = try #require(w.host.tab(w.host.tab(docs.tabID)?.splitPartnerID ?? ClairTabIDNone))
+    #expect(copy.pinID == nil && copy.urlText == "https://mail.example/")
     #expect(w.host.tab(docs.tabID)?.isLeadingPane == false)
-    // The pin keeps its row.
+    #expect(w.browser.activeTabID == docs.tabID)
+    // The pin keeps its row, not open.
     #expect(w.pinTitles == ["Mail"])
+    #expect(w.model.spaces.pin(mail)?.tabID == ClairTabIDNone)
   }
 
-  @Test func aFavoriteOnATodayTab() {
+  @Test func aFavoriteOnATodayTabSplitsWithACopy() throws {
     let w = PinWindow()
     let calendar = w.host.addPin(url: "https://cal.example/", title: "Calendar", inSpace: nil)
+    w.browser.openPin(calendar)
+    let pinTab = w.model.spaces.pin(calendar)?.tabID ?? ClairTabIDNone
     let news = w.browser.addTab(title: "News", url: "https://news.example/")
     w.controller.drop(.pin(calendar), on: .split(onto: .tab(news.tabID), side: .leading))
-    let pinTab = w.model.spaces.pin(calendar)?.tabID ?? ClairTabIDNone
-    #expect(w.host.tab(news.tabID)?.splitPartnerID == pinTab)
-    #expect(w.host.tab(pinTab)?.isLeadingPane == true)
-    #expect(w.browser.activeTabID == pinTab)
+    let copy = try #require(w.host.tab(w.host.tab(news.tabID)?.splitPartnerID ?? ClairTabIDNone))
+    #expect(copy.tabID != pinTab && copy.pinID == nil && copy.isLeadingPane)
+    #expect(w.browser.activeTabID == copy.tabID)
+    // The favorite keeps its page, outside the split.
+    #expect(w.host.tab(pinTab)?.splitPartnerID == ClairTabIDNone)
+    #expect(w.model.spaces.pin(calendar)?.tabID == pinTab)
   }
 
   @Test func aTabOnItselfMakesNothing() {
@@ -453,8 +563,7 @@ struct TabListSplitDropTests {
   }
 }
 
-/// The favorites drop zone forgives an overshoot (migrate-sidebar-to-appkit
-/// D13).
+/// The favorites drop zone forgives an overshoot.
 struct FavoritesOvershootTests {
   @Test func theZonesAreaReachesTenPointsAboveIt() {
     let size = CGSize(width: 212, height: FavoritesBoxView.minimumHeight)
@@ -469,7 +578,7 @@ struct FavoritesOvershootTests {
 }
 
 /// A gap in Today is placed by counting each row's family once, as
-/// `TabListLogic.rowFamily` lists it (migrate-sidebar-to-appkit D6).
+/// `TabListLogic.rowFamily` lists it.
 struct TodayGapTests {
   @Test func familiesCountTheirPeeksAndSplits() {
     // A plain tab, a tab with its Peek, a split whose trailing pane has a
@@ -491,26 +600,20 @@ struct TodayGapTests {
   }
 }
 
-/// Which rows show a rename field, which the table leaves its clicks to
-/// (migrate-sidebar-to-appkit D8).
+/// Which rows show a rename field, which the table leaves its clicks to.
 @MainActor
 struct TabListRenameRowsTests {
-  @Test func aPinnedPaneInATodaySplitProtectsBothItsRows() {
-    let mail = FakeTab(id: 1, splitPartnerID: 2, isLeadingPane: true)
-    let pin = FakePin(id: "mail", url: "https://mail.example/", tab: mail)
-    let pinRow = TabList.Item.pinned(.pin(pin, at: PinsLogic.RowPlace()))
-    let splitRow = TabList.Item.tab(mail)
-    let rename = RowRename(row: .pin("mail"), selectsAll: true, caret: nil)
-    #expect(pinRow.isRenamed(by: rename, panes: [], panePins: []))
-    // The split's row shows the field in the pin's chip.
-    #expect(splitRow.isRenamed(by: rename, panes: [1, 2], panePins: ["mail"]))
-    // Another pin's rename, a tab's, or none.
-    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("docs"), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
-    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2), selectsAll: true, caret: nil), panes: [1, 2], panePins: ["mail"]))
-    #expect(!splitRow.isRenamed(by: nil, panes: [1, 2], panePins: ["mail"]))
+  @Test func aTodaySplitsRowIsRenamedByEitherPane() {
+    let news = FakeTab(id: 1, splitPartnerID: 2, isLeadingPane: true)
+    let splitRow = TabList.Item.tab(news)
+    #expect(splitRow.isRenamed(by: RowRename(row: .split(1), selectsAll: true, caret: nil), panes: [1, 2]))
+    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2), selectsAll: true, caret: nil), panes: [1, 2]))
+    // A pin's rename, or none.
+    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("mail"), selectsAll: true, caret: nil), panes: [1, 2]))
+    #expect(!splitRow.isRenamed(by: nil, panes: [1, 2]))
     // Each protected row takes no press.
     #expect(
-      TabListPress.effect(of: .todaySplit, at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)
+      TabListPress.effect(of: .todaySplit(closesChips: true), at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)
         == TabListPress.Effect())
   }
 }

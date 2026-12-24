@@ -5,8 +5,8 @@
 import AppKit
 
 /// A view that VoiceOver reads as one element, or, as a group, with its
-/// subviews inside (migrate-sidebar-to-appkit D16). A plain `NSView` says it's
-/// disabled, and `unknown` would be read out as its role.
+/// subviews inside. A plain `NSView` says it's disabled, and `unknown` would
+/// be read out as its role.
 class ElementView: NSView {
   /// What VoiceOver's press does, or nil for nothing.
   var onAccessibilityPress: (() -> Void)?

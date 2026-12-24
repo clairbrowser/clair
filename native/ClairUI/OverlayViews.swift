@@ -24,6 +24,6 @@ enum OverlayStyle {
   static let backgroundColor = NSColor.windowBackgroundColor
   static let secondaryColor = NSColor.secondaryLabelColor
   /// The accent that tints the notice popup, the tooltip and their key caps:
-  /// the system's, as the user sets it (migrate-window-to-appkit D9).
+  /// the system's, as the user sets it.
   static let accentColor = NSColor.controlAccentColor
 }

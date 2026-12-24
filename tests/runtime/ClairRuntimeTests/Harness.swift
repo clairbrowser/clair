@@ -63,27 +63,25 @@ enum Harness {
   }
 
   /// Turns "When opening Clair, restore windows from previous session" on or
-  /// off, as Settings › Advanced does (add-profiles D6). Clair reads it at
-  /// launch.
+  /// off, as Settings › Advanced does. Clair reads it at launch.
   static func setRestoreWindows(_ on: Bool) throws {
     let result = try run("/usr/bin/defaults", ["write", bundleID, "ClairRestoreWindows", "-bool", on ? "YES" : "NO"])
     try require(result.status == 0, "Couldn't set ClairRestoreWindows: \(result.output)")
   }
 
   /// Shows the toolbar above the page or keeps the browser controls in the
-  /// sidebar, as Settings › General does (add-page-toolbar D8). On when
-  /// unset; written before launch, as the restore setting is.
+  /// sidebar, as Settings › General does. On when unset; written before
+  /// launch, as the restore setting is.
   static func setShowsToolbar(_ on: Bool) throws {
     let result = try run("/usr/bin/defaults", ["write", bundleID, "ClairShowsToolbar", "-bool", on ? "YES" : "NO"])
     try require(result.status == 0, "Couldn't set ClairShowsToolbar: \(result.output)")
   }
 
   /// Runs Clair in English with the United States region, whatever the
-  /// machine's language, so tests can name controls by their English text
-  /// (add-localization-support D13). They're Clair's preferences, written
-  /// before each launch, not launch arguments: Chromium would open
-  /// `-AppleLanguages (en)`'s `(en)` as a tab. reset() deletes them with the
-  /// rest.
+  /// machine's language, so tests can name controls by their English text.
+  /// They're Clair's preferences, written before each launch, not launch
+  /// arguments: Chromium would open `-AppleLanguages (en)`'s `(en)` as a tab.
+  /// reset() deletes them with the rest.
   static func setEnglish() throws {
     for arguments in [["AppleLanguages", "-array", "en"], ["AppleLocale", "-string", "en_US"]] {
       let result = try run("/usr/bin/defaults", ["write", bundleID] + arguments)
@@ -92,9 +90,9 @@ enum Harness {
   }
 
   /// Makes every string catalog lookup read twice ("Home Home"), so a test can
-  /// tell text that came from ClairUI's catalog from text that didn't
-  /// (close-localization-gaps D5). A preference of Clair's, written before
-  /// launch; reset() deletes it with the rest.
+  /// tell text that came from ClairUI's catalog from text that didn't. A
+  /// preference of Clair's, written before launch; reset() deletes it with
+  /// the rest.
   static func setDoubledStrings() throws {
     let result = try run("/usr/bin/defaults", ["write", bundleID, "NSDoubleLocalizedStrings", "-bool", "YES"])
     try require(result.status == 0, "Couldn't set NSDoubleLocalizedStrings: \(result.output)")
@@ -185,7 +183,7 @@ final class Browser {
   /// file, and the throwaway data directory, if any. With `allowsFirstRun`,
   /// it leaves out `--no-first-run`, so a data folder without Chromium's
   /// `First Run` file gets a real first run, and one with it doesn't, unlike
-  /// with `--force-first-run` (add-data-reset D8).
+  /// with `--force-first-run`.
   func launchArguments(allowsFirstRun: Bool = false) throws -> [String] {
     // run.sh uploads these logs when the suite fails.
     let logs = Fixture.directory.appending(path: "logs")
@@ -208,9 +206,9 @@ final class Browser {
   /// Starts Clair and waits until it answers over DevTools. Unless
   /// `searchSuggestions` is set, a profile Clair hasn't created yet starts
   /// with search suggestions off, so the command bar's rows don't depend on
-  /// Google (restore-google-search, task 3.1). Unless `waitsForPage` is
-  /// false, it also waits for a page, which a launch that shows onboarding
-  /// has none of (add-onboarding). `allowsFirstRun` is launchArguments'.
+  /// Google. Unless `waitsForPage` is false, it also waits for a page, which
+  /// a launch that shows onboarding has none of. `allowsFirstRun` is
+  /// launchArguments'.
   func start(
     feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
     searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true,
@@ -226,7 +224,7 @@ final class Browser {
     ui.launchArguments = try launchArguments(allowsFirstRun: allowsFirstRun) + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
     // run.sh turns on Clair's layout check, and fails the run when Clair logs
-    // a layout fault (adopt-idiomatic-appkit-window D12).
+    // a layout fault.
     if let check = ProcessInfo.processInfo.environment["CLAIR_LAYOUT_CHECK"] {
       ui.launchEnvironment["CLAIR_LAYOUT_CHECK"] = check
     }
@@ -245,7 +243,15 @@ final class Browser {
     try require(answered, "Clair didn't answer over DevTools within two minutes")
   }
 
-  /// Quits the way the user would, so Clair finishes writing its logs.
+  /// Quits the way the user would, and returns once the process has ended.
+  /// By then Clair has written its logs, the session and Local State: the
+  /// quit ends every profile's session service first, which saves the
+  /// commands its 2.5 s timer hadn't yet (`chrome::ExitIgnoreUnloadHandlers`,
+  /// `SessionService::~SessionService`), and the browser process commits its
+  /// preferences as it goes. So nothing sleeps before a quit to let them be
+  /// written. What a test does wait for is its own last step: a key or a
+  /// click XCUITest sent reaches Clair after this command may, so wait until
+  /// the window shows what it did.
   func quit() async throws {
     let browser = try await browserSession()
     defer { browser.close() }
@@ -390,7 +396,7 @@ final class Browser {
   }
 }
 
-// MARK: - Bookmarks (add-bookmarks-menu D9)
+// MARK: - Bookmarks
 
 /// A bookmark or folder to write into a profile's Bookmarks file, or one read
 /// back from it.

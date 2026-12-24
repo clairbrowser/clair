@@ -1,0 +1,22 @@
+# A muted tab keeps its media session, so its card in the sidebar's media
+# player stays and still pauses, resumes and changes track (media-player,
+# "Mute from the card"). Chromium drops the session so that a muted tab doesn't
+# take audio focus and pause or duck other tabs, but audio focus is enforced
+# only on ChromeOS (features::kAudioFocusEnforcement).
+
+--- a/content/browser/media/session/media_session_controller.cc
++++ b/content/browser/media/session/media_session_controller.cc
+@@ -288,9 +288,10 @@
+     return true;
+   }
+ 
+-  // We want to make sure we do not request audio focus on a muted tab as it
+-  // would break user expectations by pausing/ducking other playbacks.
+-  return has_audio_ && !web_contents_->IsAudioMuted();
++  // Clair: a muted tab keeps its session, so the sidebar's media player can
++  // still control it. Audio focus isn't enforced on macOS, so it doesn't
++  // pause or duck other playbacks.
++  return has_audio_;
+ }
+ 
+ bool MediaSessionController::AddOrRemovePlayer() {

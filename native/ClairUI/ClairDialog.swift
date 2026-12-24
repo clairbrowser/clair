@@ -6,8 +6,8 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// A button in a dialog's row (add-clair-dialogs D1). Its role decides its
-/// look, its key and how it answers.
+/// A button in a dialog's row. Its role decides its look, its key and how it
+/// answers.
 struct ClairDialogButton {
   enum Role {
     /// Esc; answers `.cancelled`.
@@ -17,10 +17,10 @@ struct ClairDialogButton {
     /// Return, filled with red, for one that destroys something; answers
     /// `.accepted`.
     case destructive
-    /// Filled with red, for an action too costly to choose by accident
-    /// (add-data-reset D7): it's no default button, so it shows no key and
-    /// Return doesn't choose it. Only a click does, or Space once Tab has
-    /// moved the focus to it. Answers `.accepted`.
+    /// Filled with red, for an action too costly to choose by accident:
+    /// it's no default button, so it shows no key and Return doesn't choose
+    /// it. Only a click does, or Space once Tab has moved the focus to it.
+    /// Answers `.accepted`.
     case destructiveClickOnly
   }
 
@@ -28,8 +28,8 @@ struct ClairDialogButton {
   var role: Role
   var isEnabled = true
   /// Filled with red: a button of either destructive role, or a cancelling one
-  /// that discards something, such as "Discard Changes" (add-link-rules D6).
-  /// A destructive cancelling button keeps Esc and answers `.cancelled`.
+  /// that discards something, such as "Discard Changes". A destructive
+  /// cancelling button keeps Esc and answers `.cancelled`.
   var isDestructive: Bool
   /// Runs instead of answering and closing, as a swapped card's buttons do
   /// to go back. Nil answers with the role.
@@ -53,7 +53,7 @@ struct ClairDialogButton {
   var isAccepting: Bool { role != .cancel }
 
   /// Esc for the cancelling button and Return for the default one, unless
-  /// it's disabled (D2). None for one that needs a click.
+  /// it's disabled. None for one that needs a click.
   var shortcut: KeyboardShortcut? {
     switch role {
     case .cancel: .cancelAction
@@ -62,7 +62,7 @@ struct ClairDialogButton {
     }
   }
 
-  /// The key that chooses it as a page's leading button: none (D6).
+  /// The key that chooses it as a page's leading button: none.
   func shortcut(isLeading: Bool) -> KeyboardShortcut? {
     isLeading ? nil : shortcut
   }
@@ -93,7 +93,7 @@ struct ClairDialogButton {
 }
 
 /// What a dialog's card shows. A dialog can swap it for another and come
-/// back (D1).
+/// back.
 struct ClairDialogPage {
   var icon: NSImage?
   var title: String
@@ -103,13 +103,12 @@ struct ClairDialogPage {
   var content: AnyView?
   var buttons: [ClairDialogButton]
   /// A button alone at the bottom leading corner, such as Dia's "Always
-  /// quit" (native-quit-confirmation; add-link-rules D6). It shows no key,
-  /// neither Esc nor Return chooses it, and it answers only through its
-  /// action. It's styled as Cancel, whatever its role.
+  /// quit". It shows no key, neither Esc nor Return chooses it, and it
+  /// answers only through its action. It's styled as Cancel, whatever its
+  /// role.
   var leadingButton: ClairDialogButton?
   /// The card's width, when it isn't `ClairDialogView.width`, as the Link
-  /// Rules dialog's 640 pt (add-link-rules D5). The content slot widens with
-  /// it.
+  /// Rules dialog's 640 pt. The content slot widens with it.
   var width: CGFloat?
   /// Esc presses the default button when there's no cancelling one, as for
   /// a dialog whose one button is "Done".
@@ -175,7 +174,7 @@ final class ClairDialog {
   /// The presenter showing it or holding it in its queue.
   @ObservationIgnored weak var presenter: ClairDialogPresenter?
   /// Bumped to move keyboard focus to the default button when the page's
-  /// buttons change under it, as an import's steps do (D2). The sheet's
+  /// buttons change under it, as an import's steps do. The sheet's
   /// opening needs none: the default button takes the focus first.
   private(set) var defaultFocusRequests = 0
 
@@ -235,7 +234,7 @@ final class ClairDialog {
   }
 }
 
-/// A window's dialogs (D1): shows one at a time as a sheet, the rest waiting
+/// A window's dialogs: shows one at a time as a sheet, the rest waiting
 /// behind it. Each dialog is answered at most once.
 @MainActor
 final class ClairDialogPresenter {
@@ -323,7 +322,7 @@ final class ClairDialogPresenter {
 }
 
 /// Shows dialogs as sheets on a window: AppKit centres and dims, makes the
-/// sheet modal to its window and keeps Tab inside it (D1).
+/// sheet modal to its window and keeps Tab inside it.
 @MainActor
 private final class ClairDialogSheets {
   private weak var parent: NSWindow?
@@ -347,7 +346,7 @@ private final class ClairDialogSheets {
     parent.endSheet(sheet)
     sheet.orderOut(nil)
     // Focus goes back where it was, as the command bar returns it to the
-    // page (D2).
+    // page.
     if let responder = responder.value, parent.firstResponder !== responder,
       (responder as? NSView)?.window === parent
     {
@@ -384,15 +383,14 @@ final class ClairDialogWindow: NSWindow {
   override var canBecomeKey: Bool { true }
 
   /// Without a field, the card's default button is the first to take the
-  /// keyboard focus (D2); its ring only shows with keyboard navigation on.
-  /// As the sheet orders in, AppKit gives the focus to the window's initial
-  /// first responder. Unset, it sets it to the card, which takes no focus,
-  /// so the card's first control takes it instead: Cancel or a leading
-  /// button, which would hold it until the default button took it. SwiftUI
-  /// adds each control's key view only as the sheet orders in, so the
-  /// default button's is found when AppKit asks, ahead of the stored value.
-  /// With a destructive button that needs a click, the focus starts on Cancel
-  /// instead (add-data-reset D7).
+  /// keyboard focus; its ring only shows with keyboard navigation on. As the
+  /// sheet orders in, AppKit gives the focus to the window's initial first
+  /// responder. Unset, it sets it to the card, which takes no focus, so the
+  /// card's first control takes it instead: Cancel or a leading button, which
+  /// would hold it until the default button took it. SwiftUI adds each
+  /// control's key view only as the sheet orders in, so the default button's
+  /// is found when AppKit asks, ahead of the stored value. With a destructive
+  /// button that needs a click, the focus starts on Cancel instead.
   override var initialFirstResponder: NSView? {
     get { contentView.flatMap { Self.firstKeyView(in: $0, page: dialog.page) } ?? super.initialFirstResponder }
     set { super.initialFirstResponder = newValue }
@@ -407,7 +405,7 @@ final class ClairDialogWindow: NSWindow {
     }
   }
 
-  /// Gives keyboard focus to the card's first field (D2).
+  /// Gives keyboard focus to the card's first field.
   func focusFirstField() {
     if let field = contentView.flatMap(Self.firstField(in:)) {
       makeFirstResponder(field)
@@ -487,12 +485,11 @@ final class ClairDialogWindow: NSWindow {
   }
 }
 
-/// The card (D1): an optional icon, a title, a message, the page's content
-/// and the button row, the default button last and the leading button, if
-/// any, alone at the leading edge. Its metrics are Arc's,
-/// measured from its extension dialogs: 450 pt wide, 38 pt in at the top and
-/// leading edge, 28 pt at the trailing edge and 26 pt at the bottom, a 62 pt
-/// icon and an 18 pt title.
+/// The card: an optional icon, a title, a message, the page's content and the
+/// button row, the default button last and the leading button, if any, alone
+/// at the leading edge. Its metrics are Arc's, measured from its extension
+/// dialogs: 450 pt wide, 38 pt in at the top and leading edge, 28 pt at the
+/// trailing edge and 26 pt at the bottom, a 62 pt icon and an 18 pt title.
 struct ClairDialogView: View {
   let dialog: ClairDialog
   @FocusState private var focusedButton: ClairDialogButton.Role?
@@ -522,7 +519,7 @@ struct ClairDialogView: View {
   }
 
   /// A list area on the card, such as the Link Rules dialog's: the card's
-  /// background a little darker, or lighter in Dark Mode (add-link-rules D5).
+  /// background a little darker, or lighter in Dark Mode.
   static func listBackground(_ scheme: ColorScheme) -> Color {
     scheme == .dark
       ? background(scheme).mix(with: .white, by: 0.06)

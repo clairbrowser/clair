@@ -1,5 +1,6 @@
-# actionlint settings. clair-release is the author's self-hosted Mac (design D9).
+# actionlint settings. clair-release is the author's self-hosted Mac.
 self-hosted-runner:
   labels:
     - clair-release
+    - getmac-golden-gate-rc
     - xcode-27

@@ -44,7 +44,7 @@ SkBitmap ClairTabPreview::CutFromTop(const SkBitmap& copy,
   if (copy.drawsNothing() || shape.IsEmpty() || width <= 0) {
     return SkBitmap();
   }
-  // The page's top, fitted to the card's width (D4, `tab-switcher` "Cards").
+  // The page's top, fitted to the card's width (`tab-switcher` "Cards").
   const int height = std::min(
       copy.height(),
       std::max(1, static_cast<int>(std::lround(copy.width() * shape.height() /

@@ -8,9 +8,9 @@ import Testing
 
 @testable import ClairUI
 
-/// The download's flight to the downloads button (add-download-animation
-/// tasks 2.1 to 2.5): the path and the glyph's sizes as pure functions, where
-/// it lands, its view, the button's catch, and when the window flies one.
+/// The download's flight to the downloads button: the path and the glyph's
+/// sizes as pure functions, where it lands, its view, the button's catch, and
+/// when the window flies one.
 @MainActor
 struct DownloadFlightPathTests {
   typealias M = Metrics.DownloadFlight
@@ -57,7 +57,7 @@ struct DownloadFlightPathTests {
     }
   }
 
-  // MARK: Where it lands (2.2)
+  // MARK: Where it lands
 
   let window = CGRect(x: 0, y: 0, width: 1200, height: 900)
   let frame = CGRect(x: 8, y: 9, width: 32, height: 32)
@@ -79,7 +79,7 @@ struct DownloadFlightPathTests {
 }
 
 /// The flight in a window: its view, the button's catch, and when the window
-/// flies one (tasks 2.3 to 2.5).
+/// flies one.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct DownloadFlightWindowTests {
@@ -124,7 +124,7 @@ struct DownloadFlightWindowTests {
 
   func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
     }
   }
@@ -140,7 +140,7 @@ struct DownloadFlightWindowTests {
     flights.pointer = { window.convertPoint(toScreen: point) }
   }
 
-  // MARK: The view (2.3)
+  // MARK: The view
 
   /// It takes no clicks, isn't an accessibility element, and sits at the
   /// overlays' top-left corner at its own size.
@@ -201,7 +201,7 @@ struct DownloadFlightWindowTests {
     #expect(abs(centre(last).x - landing.x) < 0.01 && abs(centre(last).y - landing.y) < 0.01)
   }
 
-  // MARK: The controller (2.5)
+  // MARK: The controller
 
   /// One download, one flight, and waits for the catch, as the glyph lands,
   /// and for the flight's end.
@@ -307,7 +307,7 @@ struct DownloadFlightWindowTests {
     #expect(!overlays.bounds.contains(centre))
   }
 
-  // MARK: The catch (2.4)
+  // MARK: The catch
 
   /// The catch moves the glyph's layer only: the button's frame and size
   /// are the same before, during and after.

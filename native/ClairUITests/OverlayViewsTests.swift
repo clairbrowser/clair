@@ -56,7 +56,7 @@ extension NSView {
   }
 }
 
-/// The infobars and the crashed page (migrate-window-to-appkit D15).
+/// The infobars and the crashed page.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct InfobarAndCrashedPageTests {
@@ -102,7 +102,7 @@ struct InfobarAndCrashedPageTests {
   }
 
   /// The infobars and the crashed page in a card from a 120-point pane to a
-  /// full window, with and without a header (D12).
+  /// full window, with and without a header.
   @Test func theInfobarsAndTheCrashedPageLayOutSoundly() {
     let header = PaneCardTests.header()
     let card = PageCardView()
@@ -240,8 +240,7 @@ struct InfobarAndCrashedPageTests {
   }
 }
 
-/// The notice popup (browser-window spec, "Notice popup";
-/// migrate-window-to-appkit D6, D15).
+/// The notice popup (browser-window spec, "Notice popup").
 @MainActor
 struct NoticePopupViewTests {
   private let state = NoticeState()
@@ -389,7 +388,7 @@ struct NoticePopupViewTests {
 }
 
 /// The toast and the link status in the window (browser-window spec,
-/// "Toasts"; migrate-window-to-appkit D15).
+/// "Toasts").
 @MainActor
 struct ToastViewTests {
   private func settle(_ condition: () -> Bool) async {

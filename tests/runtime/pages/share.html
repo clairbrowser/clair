@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair sharing page</title>
+<!-- Shares a tab, as a video call does, and plays it: `state` is the shared
+     tab's track's, or the error's name, and `frameCount` the frames shown. -->
+<video id="video" autoplay muted playsinline></video>
+<script>
+  window.state = null;
+  window.frameCount = 0;
+  const video = document.getElementById("video");
+  function count() {
+    window.frameCount += 1;
+    video.requestVideoFrameCallback(count);
+  }
+  function share() {
+    navigator.mediaDevices.getDisplayMedia({ video: true }).then(
+      (stream) => {
+        const track = stream.getVideoTracks()[0];
+        window.state = track.readyState;
+        track.addEventListener("ended", () => { window.state = track.readyState; });
+        video.srcObject = stream;
+        video.requestVideoFrameCallback(count);
+      },
+      (error) => { window.state = error.name; });
+  }
+  function stop() {
+    // A track the page stops itself fires no "ended".
+    for (const track of video.srcObject.getTracks()) {
+      track.stop();
+      window.state = track.readyState;
+    }
+  }
+</script>

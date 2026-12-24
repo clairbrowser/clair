@@ -9,14 +9,13 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: ./build.sh [-d] [-k] [-j JOBS] [-s SDK_PATH] [-t SECONDS] [STAGE...]
+Usage: ./build.sh [-c] [-d] [-k] [-j JOBS] [-s SDK_PATH] [-t SECONDS] [STAGE...]
 
 Stages (run in the order given; default: all):
   fetch      Retrieve the Chromium source into build/src
   prepare    Prune binaries, apply all patches, copy engine/overlay/, rebrand UI
              strings, replace the icon and logos, apply domain substitution
-             and unpack platform toolchains. "fetch prepare" is the
-             patch-only mode.
+             and unpack platform toolchains.
   update     Bring a tree prepared with -k up to date with Clair's patches
              in place, so ninja rebuilds only what changed. Falls back to
              "fetch prepare" when the tree can't be updated in place.
@@ -27,6 +26,11 @@ Stages (run in the order given; default: all):
   all        fetch prepare configure compile
 
 Options:
+  -c           Patch-only mode, for any host: "./build.sh -c fetch prepare"
+               shows that every patch, the overlay and the logos apply. It
+               leaves out what needs a Mac, the platform toolchains and the
+               compiling of the icon, so the tree can't be configured or
+               compiled. Allows only the fetch and prepare stages.
   -d           Use the Chromium source archive instead of cloning
   -k           Keep a clone of the tree from before Clair's patches in
                build/base, so a later "update" can work in place (APFS only)
@@ -45,7 +49,10 @@ _main_repo="$_root_dir/ungoogled-chromium"
 _engine_dir="$_root_dir/engine"
 _status_file="$_root_dir/build/compile_status"
 _prepared_stamp="$_src_dir/.clair_prepared"
-# In-place updates (D11): build/base is an APFS clone of build/src from before
+# What prepare leaves in place of .clair_prepared in the patch-only mode (-c):
+# a patched tree with no toolchains and Chromium's own app icon.
+_patch_only_stamp="$_src_dir/.clair_patch_only"
+# In-place updates: build/base is an APFS clone of build/src from before
 # Clair's patches, base_key names the inputs it was made from, and layer_files
 # lists the files Clair's patches and substitutions touched in build/src.
 _base_dir="$_root_dir/build/base"
@@ -59,13 +66,15 @@ _sync_tree="$_engine_dir/steps/sync_tree.py"
 # patches, the toolchains), so existing bases are replaced.
 _base_format=1
 
+_check_only=false
 _clone=true
 _keep_base=false
 _sdk_path=""
 _time_limit=""
 _ninja_jobs=()
-while getopts ':dkj:s:t:h' option; do
+while getopts ':cdkj:s:t:h' option; do
   case "$option" in
+    c) _check_only=true ;;
     d) _clone=false ;;
     k) _keep_base=true ;;
     j)
@@ -89,8 +98,25 @@ while getopts ':dkj:s:t:h' option; do
 done
 shift "$((OPTIND - 1))"
 
-if [[ "$(uname -m)" != "arm64" ]]; then
-  echo "Clair builds only on Apple Silicon (arm64) Macs." >&2
+if $_check_only; then
+  # The patch-only mode runs on any host (ci.yml's Patch check runs it on
+  # Linux), and stops before anything that needs a Mac.
+  if $_keep_base; then
+    echo "-c can't be combined with -k: a patch-only tree is never updated in place." >&2
+    exit 1
+  fi
+  if [[ $# -eq 0 ]]; then
+    echo "-c needs its stages: ./build.sh -c fetch prepare" >&2
+    exit 1
+  fi
+  for stage in "$@"; do
+    if [[ "$stage" != fetch && "$stage" != prepare ]]; then
+      echo "-c allows only the fetch and prepare stages, not $stage." >&2
+      exit 1
+    fi
+  done
+elif [[ "$(uname -m)" != "arm64" ]]; then
+  echo "Clair builds only on Apple Silicon (arm64) Macs. \"./build.sh -c fetch prepare\" applies the patches on any host." >&2
   exit 1
 fi
 
@@ -116,6 +142,11 @@ clear_base() {
   rm -f "$_base_key_file" "$_layer_file" "$_layer_stamp" "$_updating_file"
 }
 
+# Says which patch applies the series: the first on PATH, GNU's or Apple's.
+print_patch_tool() {
+  echo "patch: $(command -v patch || echo "not found") ($(patch --version 2>/dev/null | head -n 1))"
+}
+
 # Clair's layer: its patch series, the overlay, UI string rebranding, the icon
 # and logos, and domain substitution, applied to the tree in $1.
 apply_layer() {
@@ -127,6 +158,7 @@ apply_layer() {
   # all, before the overlay is copied.
   local failed_list="$_root_dir/build/clair_patch_failures"
   : >"$failed_list"
+  print_patch_tool
   CLAIR_PATCH_FAILURES="$failed_list" PATCH_BIN="$_engine_dir/steps/patch-no-fuzz.sh" \
     python3 "$_main_repo/utils/patches.py" apply "$tree" "$_engine_dir/patches"
   if [[ -s "$failed_list" ]]; then
@@ -148,8 +180,14 @@ apply_layer() {
   # Rebrand Chrome/Chromium as Clair in UI strings and their translations.
   python3 "$_engine_dir/steps/name_substitution.py" --sub -t "$tree"
   # Replace Chromium's app icon and product logos with Clair's. Fails and names
-  # the path if a destination no longer exists in this Chromium version.
-  "$_engine_dir/steps/replace-icon-resources.sh" "$tree"
+  # the path if a destination no longer exists in this Chromium version. The
+  # patch-only mode checks every destination and copies the logos, but leaves
+  # Chromium's app icon: compiling Clair's needs Xcode.
+  local icon_options=()
+  if $_check_only; then
+    icon_options=(--no-compile)
+  fi
+  "$_engine_dir/steps/replace-icon-resources.sh" ${icon_options[@]+"${icon_options[@]}"} "$tree"
   # Leaves out the files that name the Chrome Web Store. Fails and names a file
   # that is no longer in ungoogled-chromium's list.
   local substitution_list="$_root_dir/build/domain_substitution.list"
@@ -191,7 +229,7 @@ stage_fetch() {
 }
 
 stage_prepare() {
-  if [[ -e "$_prepared_stamp" ]]; then
+  if [[ -e "$_prepared_stamp" || -e "$_patch_only_stamp" ]]; then
     echo "build/src is already patched. Run the fetch stage again to start from clean source." >&2
     exit 1
   fi
@@ -204,10 +242,16 @@ stage_prepare() {
   # Applies ungoogled-chromium's series, which stops at the first patch that
   # does not apply and names it, then (in apply_layer) Clair's engine/patches/series,
   # which names every patch that does not apply.
+  print_patch_tool
   python3 "$_main_repo/utils/patches.py" apply "$_src_dir" "$_main_repo/patches"
-  mkdir -p "$_src_dir/third_party/llvm-build/Release+Asserts"
-  mkdir -p "$_src_dir/third_party/rust-toolchain/bin"
-  "$_engine_dir/retrieve_and_unpack_resource.py" -p arm64
+  # The platform toolchains are macOS binaries that no patch touches, and
+  # retrieve_and_unpack_resource.py unpacks them on a Mac only, so the
+  # patch-only mode leaves them out.
+  if ! $_check_only; then
+    mkdir -p "$_src_dir/third_party/llvm-build/Release+Asserts"
+    mkdir -p "$_src_dir/third_party/rust-toolchain/bin"
+    "$_engine_dir/retrieve_and_unpack_resource.py" -p arm64
+  fi
   # Old versions of the downloads stay in the cache otherwise.
   python3 "$_engine_dir/steps/prune-download-cache.py" "$_main_repo/utils" \
     "$_root_dir/build/download_cache" "$_main_repo/downloads.ini" "$_engine_dir/downloads-arm64.ini"
@@ -226,7 +270,21 @@ stage_prepare() {
     record_layer "$_src_dir" > "$_layer_file"
   fi
 
-  touch "$_prepared_stamp"
+  if $_check_only; then
+    touch "$_patch_only_stamp"
+    echo "Every patch, the overlay and the logos apply. The tree is patch-only: it has no toolchains and Chromium's own app icon."
+  else
+    touch "$_prepared_stamp"
+  fi
+}
+
+# A tree prepared with -c has no toolchains, so it can't be configured or
+# compiled.
+require_full_tree() {
+  if [[ -e "$_patch_only_stamp" ]]; then
+    echo "build/src was prepared in the patch-only mode (-c). Run \"./build.sh fetch prepare\" to build from it." >&2
+    exit 1
+  fi
 }
 
 stage_update() {
@@ -295,6 +353,7 @@ relink_toolchains() {
 }
 
 stage_configure() {
+  require_full_tree
   relink_toolchains
   # The engine key covers engine/macos-sdk-major, so an engine is always compiled
   # with an SDK of that major version.
@@ -393,6 +452,7 @@ stage_configure() {
 }
 
 stage_compile() {
+  require_full_tree
   relink_toolchains
   cd "$_src_dir"
   echo running > "$_status_file"

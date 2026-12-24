@@ -31,9 +31,8 @@ void RouteLinksFromOtherApps(StartupTabs& tabs) {
       rest.push_back(std::move(tab));
       continue;
     }
-    // D2: in the most recently active regular window, switched to the
-    // rule's Space, or in a new window showing it (add-spaces D7,
-    // add-profiles D8).
+    // In the most recently active regular window, switched to the rule's Space,
+    // or in a new window showing it.
     ClairWindowGroup::OpenInSpace(rule->space, tab.url);
   }
   tabs = std::move(rest);

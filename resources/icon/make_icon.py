@@ -3,7 +3,7 @@
 
 The mark is Clair the cabbit, a cat with a rabbit's ears, on a colourful tile.
 The app icon is drawn five times, simpler as it gets smaller, and macOS shows
-each size its own drawing (design D2 of the redesign-app-icon-as-cabbit change):
+each size its own drawing:
 
   large   256 to 1024 px    everything
   dock    128 px            no whiskers or toes, a bolder face
@@ -15,7 +15,7 @@ Writes, relative to resources/icon/:
   drawings/<size>.svg                    the five drawings, on the app icon's 1024 px canvas,
                                            with the tile's shadow that macOS 15 shows
   logo-large.svg, logo.svg,              in-app colour logo: the large, dock, mid, small and
-    logo-mid.svg, logo-small.svg,          tiny drawings, cropped to the tile (design D5)
+    logo-mid.svg, logo-small.svg,          tiny drawings, cropped to the tile
     logo-tiny.svg
   logo-mono.svg, logo-mono-white.svg     one-colour logo and WebUI's dark-mode logo: the
                                            head and ears as a silhouette, the eyes cut out
@@ -40,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # The canvas is 1024 px with the tile inset 100 px, the layout macOS 11 to 15
 # expect of an app icon. macOS 26 and later mask the same tile to their rounder
-# corners (design D3).
+# corners.
 CX = 512
 TILE_INSET, TILE_SIDE, TILE_RADIUS = 100, 824, 185.4
 TILE = '<rect x="%d" y="%d" width="%d" height="%d" rx="%s"/>' % (
@@ -54,20 +54,20 @@ TOE = "#CFA9DE"
 MONO = "#222222"
 MONO_WHITE = "#FFFFFF"
 
-# The background: a diagonal base under seven soft blobs of colour. To recolour the
-# tile, change these and nothing else. (id, centre x, centre y, radius, stops)
-BASE = ("#FF4A8D", "#7B52F2")
+# The background: a pale base under five soft blobs of colour, which shows where they
+# thin out. Later blobs cover earlier ones. To recolour the tile, change these and
+# nothing else.
+# (id, centre x, centre y, radius, stops)
+BASE = "#F6B4E4"
 BLOBS = [
-    ("magenta", 512, 540, 330, [(0, "#E23AD2", 0.75), (1, "#E23AD2", 0)]),
-    ("red", 110, 520, 360, [(0, "#FF3048", 1), (1, "#FF3048", 0)]),
-    ("pink", 210, 190, 430, [(0, "#FF2C9C", 1), (1, "#FF2C9C", 0)]),
-    ("violet", 910, 610, 430, [(0, "#A44BFF", 1), (1, "#A44BFF", 0)]),
-    ("orange", 800, 210, 520, [(0, "#FFAE12", 1), (0.45, "#FF8A1C", 0.85), (1, "#FF7A2A", 0)]),
-    ("indigo", 170, 910, 440, [(0, "#4338C4", 1), (1, "#4338C4", 0)]),
-    ("sky", 860, 900, 400, [(0, "#1FB2F0", 1), (1, "#1FB2F0", 0)]),
+    ("pink", 210, 190, 560, [(0, "#FF2063", 1), (1, "#FF2063", 0)]),
+    ("violet", 910, 610, 480, [(0, "#EF7AFF", 1), (1, "#EF7AFF", 0)]),
+    ("orange", 800, 210, 620, [(0, "#FE9F1B", 1), (1, "#FE9F1B", 0)]),
+    ("indigo", 170, 910, 520, [(0, "#6C63FF", 1), (1, "#6C63FF", 0)]),
+    ("sky", 860, 900, 520, [(0, "#02A4FD", 1), (1, "#02A4FD", 0)]),
 ]
-# A vector icon has no gradients: its tile is one flat colour, the base's pink.
-FLAT_TILE_ARGB = (0xFF, 0xFF, 0x4A, 0x8D)
+# A vector icon has no gradients: its tile is one flat colour, the pink of the top left.
+FLAT_TILE_ARGB = (0xFF, 0xFF, 0x4D, 0x82)
 WHITE_ARGB = (0xFF, 0xFF, 0xFF, 0xFF)
 
 # The head, in head coordinates: its top is at y = 448 and it is symmetric about
@@ -256,8 +256,7 @@ def eye_outline(x, rx, ry):
 
 
 def background_defs():
-    out = ['<linearGradient id="base" x1="0" y1="0" x2="1" y2="1">'
-           '<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % BASE]
+    out = []
     for name, cx, cy, r, stops in BLOBS:
         marks = "".join('<stop offset="%s" stop-color="%s" stop-opacity="%s"/>' % stop for stop in stops)
         out.append('<radialGradient id="b-%s" gradientUnits="userSpaceOnUse" cx="%d" cy="%d" r="%d">%s</radialGradient>'
@@ -292,13 +291,13 @@ DEFS = background_defs() + """
 """ % TILE
 
 # The tile's own shadow, in the canvas's margin: macOS 15 shows the icon as drawn and
-# expects one. macOS 26 and later mask the icon to the tile and cast their own (design D3).
+# expects one. macOS 26 and later mask the icon to the tile and cast their own.
 TILE_SHADOW = '<rect x="%d" y="%d" width="%d" height="%d" rx="%s" fill="#000" fill-opacity="0.3" filter="url(#under)"/>' % (
     TILE_INSET, TILE_INSET + 10, TILE_SIDE, TILE_SIDE, TILE_RADIUS)
 
 BACKGROUND = '<g clip-path="url(#tile)">' + "".join(
-    '<rect x="%d" y="%d" width="%d" height="%d" fill="url(#%s)"/>' % (TILE_INSET, TILE_INSET, TILE_SIDE, TILE_SIDE, g)
-    for g in ["base"] + ["b-" + blob[0] for blob in BLOBS] + ["gloss"]) + "</g>"
+    '<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % (TILE_INSET, TILE_INSET, TILE_SIDE, TILE_SIDE, fill)
+    for fill in [BASE] + ["url(#b-%s)" % blob[0] for blob in BLOBS] + ["url(#gloss)"]) + "</g>"
 
 
 def both(svg):
@@ -407,7 +406,7 @@ def cabbit(*, ear_w=1.0, inner_ear=True, tufts=2, stripes=True, stripe_w=15, whi
     inner = "".join(back) + f'<g transform="translate(0 {head_dy})">{"".join(head_parts)}</g>' + "".join(front)
     t = f"translate({CX} {CX + dy}) scale({grow}) translate({-CX} {-CX})"
     # Everything is clipped to the tile: macOS 26 and later shrink an icon that draws
-    # outside it onto a grey tile (design D3).
+    # outside it onto a grey tile.
     return f'<g clip-path="url(#tile)"><g filter="url(#drop)" transform="{t}">{inner}</g></g>'
 
 

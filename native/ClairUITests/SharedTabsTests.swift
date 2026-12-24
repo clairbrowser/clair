@@ -10,8 +10,8 @@ import Testing
 @testable import ClairUI
 
 /// Two regular windows on one fake host, each with its controller, as ClairUI
-/// sees them (share-tabs-across-windows D1). A holds Docs and Notes, Docs
-/// active; B holds "B tab", active there.
+/// sees them. A holds Docs and Notes, Docs active; B holds "B tab", active
+/// there.
 @MainActor
 struct SharedWindows {
   let host = FakeHost()
@@ -89,8 +89,7 @@ struct SharedTabListTests {
   }
 }
 
-/// share-tabs-across-windows D2: what a window shows while another took its
-/// tab.
+/// What a window shows while another took its tab.
 @MainActor
 struct StillTests {
   @Test func theStillHighlightsItsRowWithoutItsPeekAndDisablesTheControls() {
@@ -176,8 +175,8 @@ struct StillTests {
   }
 }
 
-/// Row actions on a row another window holds (share-tabs-across-windows D1,
-/// D3): each reaches the tab, wherever it is.
+/// Row actions on a row another window holds: each reaches the tab, wherever
+/// it is.
 @MainActor
 struct OtherWindowRowTests {
   @Test func selectingTakesTheTab() {
@@ -225,8 +224,7 @@ struct OtherWindowRowTests {
     w.controllerA.moveTab(w.bTab.tabID, toSpace: work)
     #expect(w.host.list(work).first?.tabID == w.bTab.tabID)
     #expect(!w.controllerA.model.tabs.contains { $0.tabID == w.bTab.tabID })
-    // add-profiles D9: B, which showed it, follows it; A, which didn't, says
-    // where it went.
+    // B, which showed it, follows it; A, which didn't, says where it went.
     #expect(w.b.shownSpaceID == work)
     #expect(w.b.activeTabID == w.bTab.tabID)
     #expect(w.a.shownSpaceID == FakeHost.homeID)
@@ -236,7 +234,7 @@ struct OtherWindowRowTests {
   @Test func tabCommandsReachRowsFromAnotherWindow() {
     let w = SharedWindows()
     // Close Tabs Below from B's row closes A's rows too. A, left with no row
-    // it may show, stays on its Space on a new tab page (add-profiles D13).
+    // it may show, stays on its Space on a new tab page.
     w.controllerB.closeTabs(below: w.bTab.tabID)
     #expect(w.titles(w.controllerA) == ["", "B tab"])
     #expect(w.titles(w.controllerB) == ["", "B tab"])

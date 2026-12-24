@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Probe permission element</title>
+<style>
+  body { margin: 0; font: 24px -apple-system, sans-serif; background: #2b6fd6; color: #fff; }
+  main { padding: 60px; }
+</style>
+<!--
+  The page's own permission buttons, drawn by Chromium, as Google Meet uses for
+  the camera and the microphone. A press on one opens a prompt over the page.
+-->
+<main>
+  <p><usermedia id="media"></usermedia></p>
+  <p><permission id="both" type="camera microphone"></permission></p>
+  <p><geolocation id="place"></geolocation></p>
+  <p id="state"></p>
+</main>
+<script>
+  const state = document.getElementById("state");
+  const kinds = ["HTMLUserMediaElement", "HTMLPermissionElement", "HTMLGeolocationElement"];
+  state.textContent = kinds.filter((kind) => kind in window).join(", ") || "None supported";
+  for (const id of ["media", "both", "place"]) {
+    for (const event of ["promptaction", "promptdismiss", "validationstatuschanged", "stream", "location"]) {
+      document.getElementById(id).addEventListener(event, () => { state.textContent = `${id} ${event}`; });
+    }
+  }
+</script>

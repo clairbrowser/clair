@@ -1,0 +1,76 @@
+# Settings' "Shortcut for Spaces" lets the Spaces take Cmd with a number and
+# the tabs Ctrl with a number, in place of the other way round. Chromium's own
+# shortcut table maps Cmd+1 to Cmd+9 to the tabs and is built once, so it lists
+# the numbers with Ctrl too, and CommandForKeyEvent() skips the ones with the
+# modifier the Spaces have, which then reach ClairUI's Spaces menu. The
+# preference is read from UserDefaults on each key, so a change applies without
+# a relaunch; anything but "command" means Ctrl, as ClairUI reads it. The
+# function that reads it is in this patch, not the overlay: the table is
+# compiled into //chrome/browser, which the overlay's target depends on. It
+# filters at lookup because the table is a NoDestructor static, never rebuilt.
+
+--- a/chrome/browser/global_keyboard_shortcuts_mac.mm
++++ b/chrome/browser/global_keyboard_shortcuts_mac.mm
+@@ -103,6 +103,23 @@
+   return {cmd, /*from_main_menu=*/false};
+ }
+ 
++// Clair: whether `item`, one of the hidden shortcuts, selects a tab by number
++// with the modifier that Settings' "Shortcut for Spaces" gives the Spaces. The
++// key is then the Spaces menu's. Anything but "command" means Ctrl.
++bool IsClairSpaceShortcut(NSMenuItem* item) {
++  if (item.tag != IDC_SELECT_LAST_TAB &&
++      (item.tag < IDC_SELECT_TAB_0 || item.tag > IDC_SELECT_TAB_7)) {
++    return false;
++  }
++  const bool spaces_use_command = [[NSUserDefaults.standardUserDefaults
++      stringForKey:@"ClairSpaceShortcutModifier"] isEqualToString:@"command"];
++  const NSEventModifierFlags either =
++      NSEventModifierFlagCommand | NSEventModifierFlagControl;
++  return (item.keyEquivalentModifierMask & either) ==
++         (spaces_use_command ? NSEventModifierFlagCommand
++                             : NSEventModifierFlagControl);
++}
++
+ }  // namespace
+ 
+ // Returns a vector of hidden keyboard shortcuts (i.e. ones that arent present
+@@ -144,6 +161,27 @@
+       {true,  false, false, false, kVK_ANSI_Keypad8,      IDC_SELECT_TAB_7},
+       {true,  false, false, false, kVK_ANSI_9,            IDC_SELECT_LAST_TAB},
+       {true,  false, false, false, kVK_ANSI_Keypad9,      IDC_SELECT_LAST_TAB},
++      // Clair: the same with Ctrl, for when Settings gives Cmd to the Spaces.
++      // CommandForKeyEvent() skips whichever of the two the Spaces have. After
++      // the Cmd rows, so GetDefaultMacAcceleratorForCommandId() answers Cmd.
++      {false, false, true,  false, kVK_ANSI_1,            IDC_SELECT_TAB_0},
++      {false, false, true,  false, kVK_ANSI_Keypad1,      IDC_SELECT_TAB_0},
++      {false, false, true,  false, kVK_ANSI_2,            IDC_SELECT_TAB_1},
++      {false, false, true,  false, kVK_ANSI_Keypad2,      IDC_SELECT_TAB_1},
++      {false, false, true,  false, kVK_ANSI_3,            IDC_SELECT_TAB_2},
++      {false, false, true,  false, kVK_ANSI_Keypad3,      IDC_SELECT_TAB_2},
++      {false, false, true,  false, kVK_ANSI_4,            IDC_SELECT_TAB_3},
++      {false, false, true,  false, kVK_ANSI_Keypad4,      IDC_SELECT_TAB_3},
++      {false, false, true,  false, kVK_ANSI_5,            IDC_SELECT_TAB_4},
++      {false, false, true,  false, kVK_ANSI_Keypad5,      IDC_SELECT_TAB_4},
++      {false, false, true,  false, kVK_ANSI_6,            IDC_SELECT_TAB_5},
++      {false, false, true,  false, kVK_ANSI_Keypad6,      IDC_SELECT_TAB_5},
++      {false, false, true,  false, kVK_ANSI_7,            IDC_SELECT_TAB_6},
++      {false, false, true,  false, kVK_ANSI_Keypad7,      IDC_SELECT_TAB_6},
++      {false, false, true,  false, kVK_ANSI_8,            IDC_SELECT_TAB_7},
++      {false, false, true,  false, kVK_ANSI_Keypad8,      IDC_SELECT_TAB_7},
++      {false, false, true,  false, kVK_ANSI_9,            IDC_SELECT_LAST_TAB},
++      {false, false, true,  false, kVK_ANSI_Keypad9,      IDC_SELECT_LAST_TAB},
+ 
+       {true,  true,  false, false, kVK_ANSI_M,            IDC_SHOW_AVATAR_MENU},
+       {true,  false, false, true,  kVK_ANSI_L,            IDC_SHOW_DOWNLOADS},
+@@ -216,7 +254,9 @@
+   // Scan through keycodes and see if it corresponds to one of the non-menu
+   // shortcuts.
+   for (NSMenuItem* menu_item : GetMenuItemsNotPresentInMainMenu()) {
+-    if ([menu_item cr_firesForKeyEquivalentEvent:event])
++    // Clair: but for a number with the Spaces' modifier.
++    if ([menu_item cr_firesForKeyEquivalentEvent:event] &&
++        !IsClairSpaceShortcut(menu_item))
+       return ShortcutCommand(menu_item.tag);
+   }
+ 

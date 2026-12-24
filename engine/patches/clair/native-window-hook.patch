@@ -1,38 +1,36 @@
-# Clair's native-window hooks (replace-browser-window design D13). Each hunk
-# calls into engine/overlay/chrome/browser/clair/window/, makes Chromium skip UI the
-# native window replaces, or switches off a feature Clair removes. The logic
-# lives in the overlay; every call does nothing for Chromium's own windows, so a
-# bare engine behaves as Chromium.
+# Clair's native-window hooks. Each hunk calls into
+# engine/overlay/chrome/browser/clair/window/, makes Chromium skip UI the native
+# window replaces, or switches off a feature Clair removes. The logic lives in
+# the overlay; every call does nothing for Chromium's own windows, so a bare
+# engine behaves as Chromium.
 #
 # - browser_window_factory.cc: a normal browser window is ClairBrowserWindow
-#   while ClairUI runs (D2).
+#   while ClairUI runs.
 # - tab_strip_model.cc: a native window adds tabs without a kept position at
-#   the top of its sidebar (D12), and links opened in the background below
+#   the top of its sidebar, and links opened in the background below
 #   the tab they came from.
 # - devtools_window.cc, devtools_window_views.cc: Chromium docks DevTools only
 #   through a Views DevtoolsUIController, which a native window doesn't have.
-#   These let it dock, and hand the docked DevTools to the card (D5).
+#   These let it dock, and hand the docked DevTools to the card.
 # - bubble_anchor_util_views.cc: a native window has no BrowserView to anchor
-#   page info and permission prompts to; they attach where it says (D7).
+#   page info and permission prompts to; they attach where it says.
 # - toast_controller.cc: ToastController needs a Views anchor and otherwise
-#   reaches CHECK_IS_TEST(); a native window shows the toast's text (D8).
+#   reaches CHECK_IS_TEST(); a native window shows the toast's text.
 # - sad_tab_controller.cc: SadTabController dereferences the BrowserView; a
-#   native window shows a crashed page itself (D5).
+#   native window shows a crashed page itself.
 # - download_ui_controller.cc: a new download goes to the sidebar instead of
-#   Chromium's download bubble (D7).
+#   Chromium's download bubble.
 # - browser_web_contents_delegate.cc: Chromium treats every status bubble as a
-#   Views one; a native window shows the hovered link's URL itself (D8). A
+#   Views one; a native window shows the hovered link's URL itself. A
 #   link Shift+clicked in a native window opens in a Peek instead of a new
-#   window (add-peek D2).
+#   window.
 # - browser_prefs.cc, page_visibility.ts: passwords and autofill are off, and
-#   their settings section is hidden (D17). In Chromium 156 the section is
+#   their settings section is hidden. In Chromium 156 the section is
 #   gated by `yourSavedInfo`; a partial visibility object would hide the other
 #   sections' menu items, so every other section is listed as visible, except
-#   "On startup": tabs always come back at launch
-#   (add-pinned-tabs-and-favorites design D12).
+#   "On startup": tabs always come back at launch.
 #   browser_prefs.cc also registers Clair's Local State prefs, which hold the
-#   Spaces and pins, and its profile defaults turn passwords and autofill off
-#   (add-spaces D1).
+#   Spaces and pins, and its profile defaults turn passwords and autofill off.
 # - new_tab_page_handler.cc, new_tab_page_feature_promo_helper.cc,
 #   extension_install_ui_desktop.cc, read_anything_side_panel_controller.cc:
 #   crash sites for a browser without a BrowserView (its footer controller, side
@@ -40,28 +38,27 @@
 #   the reading-mode controller's CHECK_IS_TEST(). They skip that UI.
 # - settings_clear_browsing_data_handler.cc: clearing history CHECKs for the
 #   BrowserView's element to send a promo event; a native window has none, so
-#   it skips the event, as Chromium's other users of that element do (D18).
+#   it skips the event, as Chromium's other users of that element do.
 # - constrained_window_views.cc: tab-modal dialogs (JavaScript dialogs, leave
 #   prompts, HTTP authentication) are positioned only over a Views host, and
 #   browser-modal ones (the extension install prompt) become sheets only on a
 #   Views window; a native window is neither, so they'd float in the middle of
 #   the screen above every app. They're placed over the card as child windows
-#   instead (D9).
+#   instead.
 # - tab_dialog_manager.cc: tab-scoped dialogs (HTTPS-first's "Ask before
 #   HTTP", FedCM's account chooser, autofill and WebUI dialogs) CHECK for the
 #   browser's Views widget; in a native window they're parented to its dialog
-#   host and placed over the card, as the JavaScript dialogs above (D9).
+#   host and placed over the card, as the JavaScript dialogs above.
 # - native_widget_mac.mm: a Views widget whose parent view sits in a window
 #   no widget owns is a free top-level window; for a native window's
 #   permission prompts, page info and dialogs that meant hiding behind the
-#   browser window. They're kept as its child windows (D9).
+#   browser window. They're kept as its child windows.
 # - render_view_context_menu_mac_cocoa.mm: a page's context menu shows only
 #   inside a Views widget; in a native window it shows without one, less the
-#   items of D9's unavailable features (adapted from Crest).
+#   items of the unavailable features (adapted from Crest).
 # - extension_error_controller.cc: Chromium's alert for a blocklisted
 #   extension is a global error bubble on the toolbar's app menu, which a
-#   native window doesn't have. It's a Clair dialog instead
-#   (disable-flagged-store-extensions D6).
+#   native window doesn't have. It's a Clair dialog instead.
 # - chrome/browser/ui/BUILD.gn, components/constrained_window/BUILD.gn,
 #   ui/views/BUILD.gn: the overlay's sources.
 
@@ -348,7 +345,7 @@
  
    registry->RegisterBooleanPref(prefs::kUpdateOnZeroWindowEnabled, true);
 +
-+  // Clair: the Spaces (add-spaces design D1).
++  // Clair: the Spaces.
 +  clair::RegisterLocalStatePrefs(registry);
  #endif
  
@@ -358,8 +355,8 @@
  
    registry->RegisterBooleanPref(prefs::kStaticStorageQuotaEnabled, false);
 +
-+  // Clair: passwords and autofill are off (replace-browser-window design
-+  // D17).
++  // Clair: passwords and autofill
++  // are off.
 +  clair::RegisterProfilePrefOverrides(registry);
  }
  
@@ -474,14 +471,14 @@
  }
  
 +if (is_mac) {
-+  # Clair's native browser window (replace-browser-window design D1), its
-+  # Spaces (add-spaces design D1, D2, D6), profiles (add-profiles design D1,
-+  # D3), pins (add-pinned-tabs-and-favorites design D1, D7), link rules
-+  # (add-link-rules design D1, D2), bookmarks (add-bookmarks-menu design D3
-+  # to D6) and its alert for blocklisted extensions
-+  # (disable-flagged-store-extensions design D6). Since Chromium 157 the
-+  # browser target takes no sources, so they get a target of their own. It
-+  # includes //chrome/browser headers throughout, so it depends on :core,
++  # Clair's native browser window,
++  # its Spaces, profiles, pins, link rules and bookmarks,
++  # and its alert for blocklisted extensions.
++  #
++  # Since Chromium 157 the browser target takes no sources,
++  # so they get a target of their own.
++  #
++  # It includes //chrome/browser headers throughout, so it depends on :core,
 +  # which holds browser's sources and their dependencies since Chromium 159.
 +  source_set("clair_window") {
 +    sources = [
@@ -541,7 +538,7 @@
 +
 +    public_deps = [ ":core" ]
 +
-+    # The import (add-browser-import design D8, D13) writes through
++    # The import writes through
 +    # Chromium's importer and reads sessions and databases.
 +    deps = [
 +      "//chrome/browser/importer",

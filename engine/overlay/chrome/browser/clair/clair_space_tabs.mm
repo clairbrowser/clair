@@ -62,18 +62,21 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/media_session.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/apple/url_conversions.h"
+#include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
 
 namespace {
 
-// --- The Space tag (D2, D6) ---------------------------------------------------
+// --- The Space tag ---------------------------------------------------
 
 const void* const kSpaceTagKey = &kSpaceTagKey;
 const void* const kSpaceTabsKey = &kSpaceTabsKey;
@@ -81,7 +84,7 @@ const void* const kPlaceholderKey = &kPlaceholderKey;
 
 const void* const kOpenedFromLinkKey = &kOpenedFromLinkKey;
 
-// share-tabs-across-windows D2: marks a window's placeholder tab.
+// Marks a window's placeholder tab.
 struct PlaceholderMark : public base::SupportsUserData::Data {};
 
 // Marks a link opened in a new tab, with the tab it was opened from and
@@ -103,30 +106,28 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // What the session holds for the tab, so it's written only on a change.
   std::string written_space;
   int written_rank = -1;
-  // add-profiles D6: the window group a restored tab's window belonged to,
-  // and the group the session holds for it.
+  // The window group a restored tab's window belonged to, and the group the
+  // session holds for it.
   std::string window;
   std::string written_window;
-  // add-pinned-tabs-and-favorites D2, D3: the pin the tab is bound to, is to
-  // be bound to as it joins a strip, or was bound to before Remove Pin, so
-  // that Restore Last Closed Tab binds it again. Bound or not is
-  // ClairSpaceTabs::bound_'s.
+  // The pin the tab is bound to, is to be bound to as it joins a strip, or was
+  // bound to before Remove Pin, so that Restore Last Closed Tab binds it again.
+  // Bound or not is ClairSpaceTabs::bound_'s.
   std::string pin;
   // The tab's custom name while it isn't bound; a bound tab's is its pin's.
   std::string name;
   // What the session holds for the two; nullopt when unknown.
   std::optional<std::string> written_pin;
   std::optional<std::string> written_name;
-  // add-split-view, "Naming a split": the name of the split the tab is a pane
-  // of, which its partner carries too, and what the session holds for it. A
-  // tab that left its split by closing its partner keeps it, unshown.
+  // The name of the split the tab is a pane of, which its partner carries too,
+  // and what the session holds for it. A tab that left its split by closing its
+  // partner keeps it, unshown.
   std::string split_name;
   std::optional<std::string> written_split_name;
-  // add-split-view D7: when the tab was first listed, by a count; a split's
-  // row keeps the place of the pane listed first.
+  // When the tab was first listed, by a count; a split's row keeps the place of
+  // the pane listed first.
   uint64_t listed = 0;
-  // auto-close-unpinned-tabs D3: when the tab was last in use, and what the
-  // session holds for it.
+  // When the tab was last in use, and what the session holds for it.
   base::Time last_used;
   base::Time written_last_used;
   // The tab a link opened in a new tab was opened from: the tabs opened from
@@ -139,7 +140,7 @@ uint64_t NextListed() {
   return ++count;
 }
 
-// add-profiles D6: the group of the window holding `contents`, or empty.
+// The group of the window holding `contents`, or empty.
 std::string GroupOf(content::WebContents* contents) {
   ClairBrowserWindow* window = ClairBrowserWindow::FromWebContents(contents);
   ClairWindowGroup* group = window ? ClairWindowGroup::Of(window) : nullptr;
@@ -172,7 +173,7 @@ NSString* NSStringOrNil(const std::u16string& text) {
   return text.empty() ? nil : base::SysUTF16ToNSString(text);
 }
 
-// The camera, microphone and screen capture indicators of `contents`.
+// The camera, microphone, screen capture and shared indicators of `contents`.
 ClairTabIndicators CaptureIndicatorsOf(content::WebContents* contents) {
   ClairTabIndicators indicators = ClairTabIndicatorsNone;
   scoped_refptr<MediaStreamCaptureIndicator> capture =
@@ -185,7 +186,10 @@ ClairTabIndicators CaptureIndicatorsOf(content::WebContents* contents) {
     if (capture->IsCapturingAudio(contents)) {
       indicators |= ClairTabIndicatorsMicrophone;
     }
-    if (capture->IsBeingMirrored(contents) || capture->IsCapturingTab(contents) ||
+    if (capture->IsBeingMirrored(contents)) {
+      indicators |= ClairTabIndicatorsShared;
+    }
+    if (capture->IsCapturingTab(contents) ||
         capture->IsCapturingWindow(contents) ||
         capture->IsCapturingDisplay(contents)) {
       indicators |= ClairTabIndicatorsScreenCapture;
@@ -201,17 +205,56 @@ bool IsAudible(content::WebContents* contents) {
          (audible && audible->WasRecentlyAudible());
 }
 
-// nest-tab-folders D10: whether `contents` plays sound or uses the camera or
-// the microphone, so a closed folder keeps its row in view.
+// Whether the page's media session is one Chromium's own media controls would
+// list, and whether it plays. A sound too short to control and a page without
+// media have a session that isn't controllable or is inactive.
+ClairMediaPlayback MediaPlaybackOf(content::WebContents* contents) {
+  content::MediaSession* session = content::MediaSession::GetIfExists(contents);
+  if (!session) {
+    return ClairMediaPlaybackNone;
+  }
+  using Info = media_session::mojom::MediaSessionInfo;
+  const media_session::mojom::MediaSessionInfoPtr info =
+      session->GetMediaSessionInfoSync();
+  if (!info || !info->is_controllable ||
+      info->state == Info::SessionState::kInactive) {
+    return ClairMediaPlaybackNone;
+  }
+  return info->playback_state ==
+                 media_session::mojom::MediaPlaybackState::kPlaying
+             ? ClairMediaPlaybackPlaying
+             : ClairMediaPlaybackPaused;
+}
+
+// The track actions the page registered handlers for.
+ClairMediaActions MediaActionsOf(content::WebContents* contents) {
+  ClairMediaActions actions = ClairMediaActionsNone;
+  content::MediaSession* session = content::MediaSession::GetIfExists(contents);
+  if (!session || MediaPlaybackOf(contents) == ClairMediaPlaybackNone) {
+    return actions;
+  }
+  using Action = media_session::mojom::MediaSessionAction;
+  for (Action action : session->GetMediaSessionActionsSync()) {
+    if (action == Action::kPreviousTrack) {
+      actions |= ClairMediaActionsPreviousTrack;
+    } else if (action == Action::kNextTrack) {
+      actions |= ClairMediaActionsNextTrack;
+    }
+  }
+  return actions;
+}
+
+// Whether `contents` plays sound, uses the camera or the microphone, or is
+// shared, so a closed folder keeps its row in view.
 bool PlaysOrRecords(content::WebContents* contents) {
   return IsAudible(contents) ||
          (CaptureIndicatorsOf(contents) &
-          (ClairTabIndicatorsCamera | ClairTabIndicatorsMicrophone)) != 0;
+          (ClairTabIndicatorsCamera | ClairTabIndicatorsMicrophone |
+           ClairTabIndicatorsShared)) != 0;
 }
 
-// nest-tab-folders D10: whether a window shows `tab`: as its active row, or as
-// a still. A window its group ordered out counts, as its tab comes back with
-// it.
+// Whether a window shows `tab`: as its active row, or as a still. A window its
+// group ordered out counts, as its tab comes back with it.
 bool IsShownInAWindow(const tabs::TabInterface* tab) {
   if (!tab) {
     return false;
@@ -311,6 +354,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize canGoForward = _canGoForward;
 @synthesize isAudible = _isAudible;
 @synthesize isMuted = _isMuted;
+@synthesize mediaPlayback = _mediaPlayback;
+@synthesize mediaActions = _mediaActions;
 @synthesize isCrashed = _isCrashed;
 @synthesize indicators = _indicators;
 @synthesize infobars = _infobars;
@@ -370,15 +415,16 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
       gfx::Image image = favicons->GetFavicon();
       _favicon = image.IsEmpty() ? nil : image.ToNSImage();
     }
-    // Chromium's toolbar and tab strip state (replace-browser-window D1): a
-    // frame loading on its own or a same-document navigation doesn't show
-    // stop.
+    // Chromium's toolbar and tab strip state: a frame loading on its own or a
+    // same-document navigation doesn't show stop.
     _isLoading = contents->IsLoading() && contents->ShouldShowLoadingUI();
     _loadProgress = contents->GetLoadProgress();
     _canGoBack = contents->GetController().CanGoBack();
     _canGoForward = contents->GetController().CanGoForward();
     _isAudible = IsAudible(contents);
     _isMuted = contents->IsAudioMuted();
+    _mediaPlayback = MediaPlaybackOf(contents);
+    _mediaActions = MediaActionsOf(contents);
     _isCrashed = contents->IsCrashed();
     _indicators = IndicatorsOf(contents);
     NSMutableArray<id<ClairInfobar>>* infobars = [NSMutableArray array];
@@ -452,7 +498,6 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 }
 @end
 
-// add-tab-folders D2.
 @interface ClairChromiumFolder : NSObject <ClairFolder>
 - (instancetype)initWithFolder:(const clair::Folder&)folder
                          items:(NSArray<id<ClairPinnedItem>>*)items;
@@ -482,7 +527,6 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 }
 @end
 
-// add-split-view D10.
 @interface ClairChromiumPinnedSplit : NSObject <ClairPinnedSplit>
 - (instancetype)initWithSplit:(const clair::PinnedSplit&)split
                          pins:(NSArray<id<ClairPin>>*)pins;
@@ -567,11 +611,12 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 // --- Observation ---------------------------------------------------------------
 
 // Tells the lists when a tab's load progress or security state changes, so it
-// rides the tab's coalesced push (replace-browser-window D4), and when a bound
-// tab's title, icon or URL changes (add-pinned-tabs-and-favorites D2).
+// rides the tab's coalesced push, when a bound tab's title, icon or URL
+// changes, and when its media session's state or actions change.
 class ClairSpaceTabs::ProgressObserver
     : public content::WebContentsObserver,
-      public favicon::FaviconDriverObserver {
+      public favicon::FaviconDriverObserver,
+      public media_session::mojom::MediaSessionObserver {
  public:
   ProgressObserver(ClairSpaceTabs* owner, content::WebContents* contents)
       : content::WebContentsObserver(contents), owner_(owner) {
@@ -579,7 +624,30 @@ class ClairSpaceTabs::ProgressObserver
             favicon::ContentFaviconDriver::FromWebContents(contents)) {
       favicon_observation_.Observe(favicons);
     }
+    // Every tab has a session, which stays inactive until its page plays.
+    content::MediaSession::Get(contents)->AddObserver(
+        media_session_receiver_.BindNewPipeAndPassRemote());
   }
+
+  // media_session::mojom::MediaSessionObserver: the snapshot reads the
+  // session itself, so these only say that it changed.
+  void MediaSessionInfoChanged(
+      media_session::mojom::MediaSessionInfoPtr info) override {
+    owner_->TabChanged(web_contents());
+  }
+  void MediaSessionActionsChanged(
+      const std::vector<media_session::mojom::MediaSessionAction>& actions)
+      override {
+    owner_->TabChanged(web_contents());
+  }
+  void MediaSessionMetadataChanged(
+      const std::optional<media_session::MediaMetadata>& metadata) override {}
+  void MediaSessionImagesChanged(
+      const base::flat_map<media_session::mojom::MediaSessionImageType,
+                           std::vector<media_session::MediaImage>>& images)
+      override {}
+  void MediaSessionPositionChanged(
+      const std::optional<media_session::MediaPosition>& position) override {}
 
   // content::WebContentsObserver:
   void LoadProgressChanged(double progress) override {
@@ -593,8 +661,11 @@ class ClairSpaceTabs::ProgressObserver
       owner_->BoundTabUpdated(web_contents());
     }
   }
-  void WebContentsDestroyed() override { favicon_observation_.Reset(); }
-  // auto-close-unpinned-tabs D3: a page stops being shown or playing sound.
+  void WebContentsDestroyed() override {
+    favicon_observation_.Reset();
+    media_session_receiver_.reset();
+  }
+  // A page stops being shown or playing sound.
   void OnVisibilityChanged(content::Visibility visibility) override {
     if (visibility == content::Visibility::HIDDEN) {
       owner_->MarkInUse(web_contents());
@@ -620,7 +691,7 @@ class ClairSpaceTabs::ProgressObserver
   void DidChangeVisibleSecurityState() override {
     owner_->TabChanged(web_contents());
   }
-  // D4: the page answered a close, before Chromium acts on the answer.
+  // The page answered a close, before Chromium acts on the answer.
   void BeforeUnloadFired(bool proceed) override {
     if (ClairBrowserWindow* window =
             ClairBrowserWindow::FromWebContents(web_contents())) {
@@ -633,6 +704,8 @@ class ClairSpaceTabs::ProgressObserver
   base::ScopedObservation<favicon::FaviconDriver,
                           favicon::FaviconDriverObserver>
       favicon_observation_{this};
+  mojo::Receiver<media_session::mojom::MediaSessionObserver>
+      media_session_receiver_{this};
 };
 
 // --- ClairSpaceTabs ------------------------------------------------------------
@@ -782,8 +855,8 @@ void ClairSpaceTabs::SetPendingPin(content::WebContents* contents,
   }
   SpaceTag* tag = EnsureTag(contents);
   tag->pin = pin;
-  // add-spaces D3: a pinned tab's window shows its Space once it's active,
-  // which may be before the lists hear of it.
+  // A pinned tab's window shows its Space once it's active, which may be before
+  // the lists hear of it.
   const clair::Pin* record = clair::ClairPinStore::Get()->Find(pin);
   if (record && !record->container.is_favorites()) {
     tag->space = record->container.space;
@@ -800,8 +873,7 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   if (!tag || !lists || !lists->is_regular()) {
     return tags;
   }
-  // add-pinned-tabs-and-favorites D2: a bound tab carries its pin, and a
-  // favorite's tab may have no Space.
+  // A bound tab carries its pin, and a favorite's tab may have no Space.
   const std::string pin = lists->SessionPinOf(tab);
   if (tag->space.empty() && pin.empty()) {
     return tags;
@@ -829,19 +901,17 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   if (std::string name = lists->NameOf(tab); !name.empty()) {
     tags[clair::kNameSessionKey] = name;
   }
-  // add-split-view, "Naming a split".
+  // (split-view spec, "Naming a split")
   if (!tag->split_name.empty()) {
     tags[clair::kSplitNameSessionKey] = tag->split_name;
   }
-  // auto-close-unpinned-tabs D3.
   if (!tag->last_used.is_null()) {
     tags[clair::kLastUsedSessionKey] = base::NumberToString(
         tag->last_used.ToDeltaSinceWindowsEpoch().InMicroseconds());
   }
-  // keep-today-tabs-on-last-window-close D3: a pin's or favorite's tab the
-  // last window's close unloads keeps its mark through a rebuild. Only a
-  // tab bound to its pin now: one that kept a removed pin's ID for Restore
-  // Last Closed Tab is a Today tab.
+  // A pin's or favorite's tab the last window's close unloads keeps its mark
+  // through a rebuild. Only a tab bound to its pin now: one that kept a removed
+  // pin's ID for Restore Last Closed Tab is a Today tab.
   if (tab && !lists->PinOf(tab).empty()) {
     ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
     ClairWindowGroup* group = holder ? ClairWindowGroup::Of(holder) : nullptr;
@@ -1002,8 +1072,9 @@ bool InFamilyOf(tabs::TabInterface* tab, tabs::TabInterface* opener) {
 }
 
 // Where the row of `opener`, a row tab, starts in `list`: where either pane
-// is listed, as a pinned tab's page in a Today split is only through its
-// partner. Nothing when neither is, as for a pinned tab or a favorite.
+// is listed, as a pinned split's page whose partner a Today tab replaced is
+// only through that partner. Nothing when neither is, as for a pinned tab or
+// a favorite.
 std::optional<size_t> RowIndex(const std::vector<tabs::TabHandle>& list,
                                tabs::TabInterface* opener) {
   if (!opener) {
@@ -1076,8 +1147,8 @@ std::string ClairSpaceTabs::SpaceOf(const tabs::TabInterface* tab) const {
       return space;
     }
   }
-  // add-pinned-tabs-and-favorites D2: a pinned tab's is its pin's, and a
-  // favorite's tab has none. A bound tab's Peek follows it.
+  // A pinned tab's is its pin's, and a favorite's tab has none. A bound tab's
+  // Peek follows it.
   const tabs::TabInterface* bound = tab;
   std::string pin = PinOf(tab);
   if (pin.empty()) {
@@ -1144,7 +1215,7 @@ bool ClairSpaceTabs::IsFavoriteTab(const tabs::TabInterface* tab) const {
 std::vector<tabs::TabInterface*> ClairSpaceTabs::PinnedTabsIn(
     const std::string& space) const {
   std::vector<tabs::TabInterface*> result;
-  // add-tab-folders D9: its folders' too, in the sidebar's order.
+  // Its folders' too, in the sidebar's order.
   for (const clair::Pin* pin : clair::ClairPinStore::Get()->AllPinsIn(space)) {
     if (tabs::TabInterface* tab = BoundTab(pin->id)) {
       result.push_back(tab);
@@ -1203,8 +1274,7 @@ void ClairSpaceTabs::SetName(tabs::TabInterface* tab, const std::string& name) {
 
 namespace {
 
-// add-split-view D10: the pinned or favorited split whose pages `tab` and
-// `partner` are, or empty.
+// The pinned or favorited split whose pages `tab` and `partner` are, or empty.
 std::string PinnedSplitOf(const ClairSpaceTabs& lists,
                           const tabs::TabInterface* tab,
                           const tabs::TabInterface* partner) {
@@ -1265,7 +1335,7 @@ void ClairSpaceTabs::KeepSplitName(tabs::TabInterface* tab,
   }
   tag->split_name = name;
   // Its snapshot and its session tags, with its list, or for a bound tab, as
-  // a pinned tab's or favorite's page in a Today split, its own.
+  // a pinned split's page whose partner a Today tab replaced, its own.
   if (IsListed(tab)) {
     SplitChanged(tab);
   }
@@ -1287,7 +1357,7 @@ bool ClairSpaceTabs::IsAtPinnedURL(const tabs::TabInterface* tab) const {
   if (!entry || entry->IsInitialEntry()) {
     return true;
   }
-  // D2: a redirect from the pinned URL counts as being at it.
+  // A redirect from the pinned URL counts as being at it.
   return clair::SamePinnedURL(entry->GetURL(), record->url) ||
          clair::SamePinnedURL(entry->GetVirtualURL(), record->url) ||
          clair::SamePinnedURL(entry->GetOriginalRequestURL(), record->url);
@@ -1307,8 +1377,8 @@ std::string ClairSpaceTabs::IntendedSpaceOf(tabs::TabInterface* tab) const {
   if (!tag) {
     return std::string();
   }
-  // add-pinned-tabs-and-favorites D2: a favorite's tab, bound or about to
-  // be, belongs to no Space, and leaves its window's as it is.
+  // A favorite's tab, bound or about to be, belongs to no Space, and leaves its
+  // window's as it is.
   if (!tag->pin.empty()) {
     const clair::Pin* record = clair::ClairPinStore::Get()->Find(tag->pin);
     if (record && record->container.is_favorites() &&
@@ -1376,7 +1446,6 @@ id<ClairTab> ClairSpaceTabs::Snapshot(content::WebContents* contents) const {
   const std::string pin = PinOf(tab);
   const std::string name = NameOf(tab);
   const std::string split_name = SplitNameOf(tab);
-  // add-split-view D2.
   tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
   return [[ClairChromiumTab alloc]
       initWithContents:contents
@@ -1421,7 +1490,7 @@ NSArray<id<ClairTab>>* ClairSpaceTabs::Snapshots(const std::string& space) const
   return snapshots;
 }
 
-// --- Placing tabs (D2) ---
+// --- Placing tabs ---
 
 void ClairSpaceTabs::Insert(TabStripModel* model,
                             tabs::TabInterface* tab,
@@ -1438,15 +1507,14 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
   contents->RemoveUserData(kOpenedFromLinkKey);
   Remove(tab);
   ClairBrowserWindow* window = WindowFor(model);
-  // share-tabs-across-windows D2: a placeholder, marked before it joined the
-  // strip, is in no Space.
+  // A placeholder, marked before it joined the strip, is in no Space.
   if (IsPlaceholder(contents)) {
     return;
   }
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
   SpaceTag* tag = GetTag(contents);
-  // add-pinned-tabs-and-favorites D3: a tab restored or opened for a pin
-  // binds to it, unless the pin is gone or already has a tab.
+  // A tab restored or opened for a pin binds to it, unless the pin is gone or
+  // already has a tab.
   if (is_regular() && tag && !tag->pin.empty()) {
     if (Bind(tab, tag->pin)) {
       return;
@@ -1464,7 +1532,7 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
     space = tag->space;
     rank = tag->rank;
   } else {
-    // A new tab joins the Space its window shows (D3), or, in a window that
+    // A new tab joins the Space its window shows, or, in a window that
     // shows none yet, a Space of its own profile. A Peek joins its parent's
     // once it's linked (PeekLinked).
     space = window && IsOwnSpace(window->shown_space())
@@ -1528,8 +1596,7 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
 
 std::string ClairSpaceTabs::Remove(const tabs::TabInterface* tab) {
   std::string space = RemoveFromLists(tab);
-  // add-pinned-tabs-and-favorites D2: a bound tab leaving for good leaves its
-  // pin in place, unbound.
+  // A bound tab leaving for good leaves its pin in place, unbound.
   Unbind(tab, /*keep_tag=*/true);
   return space;
 }
@@ -1548,16 +1615,15 @@ std::string ClairSpaceTabs::RemoveFromLists(const tabs::TabInterface* tab) {
   return std::string();
 }
 
-// --- Binding (add-pinned-tabs-and-favorites D2 to D5) ---
+// --- Binding ---
 
 bool ClairSpaceTabs::Bind(tabs::TabInterface* tab, const std::string& pin) {
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   if (!tab || !is_regular() || ClairSpaceTabs::IsPlaceholder(tab->GetContents())) {
     return false;
   }
-  // D3: a tab Restore Last Closed Tab brings back with a removed pin brings
-  // the pin back first.
-  // add-tab-folders D7: a pin of a deleted folder brings the folder back.
+  // A tab Restore Last Closed Tab brings back with a removed pin brings the pin
+  // back first. A pin of a deleted folder brings the folder back.
   if (!store->Find(pin) && store->WasRemoved(pin)) {
     store->RestorePin(pin);
   }
@@ -1585,7 +1651,7 @@ bool ClairSpaceTabs::Bind(tabs::TabInterface* tab, const std::string& pin) {
   }
   bound_[pin] = tab->GetHandle();
   tag->pin = pin;
-  // nest-tab-folders D10: a tab a window shows is listed where its pin is.
+  // A tab a window shows is listed where its pin is.
   if (IsShownInAWindow(tab)) {
     store->SetShown(pin, true);
   }
@@ -1600,8 +1666,8 @@ bool ClairSpaceTabs::Bind(tabs::TabInterface* tab, const std::string& pin) {
   clair::PinsChanged(record->container);
   TabChanged(contents);
   PostFlush();
-  // add-split-view D10: a pin of a pinned split shows beside the other one's
-  // page, once both are open in one window.
+  // A pin of a pinned split shows beside the other one's page, once both are
+  // open in one window.
   if (!record->split.empty()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&clair::JoinPinnedSplit, pin));
@@ -1667,8 +1733,8 @@ bool ClairSpaceTabs::IsOwnSpace(const std::string& space) const {
 }
 
 std::string ClairSpaceTabs::OwnSpace() const {
-  // add-profiles D8: the Space a new window of the profile shows. A profile
-  // no Space uses has none; its window hands its pages to clair.last_space.
+  // The Space a new window of the profile shows. A profile no Space uses has
+  // none; its window hands its pages to clair.last_space.
   std::string space = ClairWindowGroup::SpaceForNewWindow(profile_);
   return space.empty() ? clair::ClairSpaceStore::Get()->last_space() : space;
 }
@@ -1707,7 +1773,7 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
                                      tabs::TabInterface* trail,
                                      const clair::PinContainer& container,
                                      size_t index) {
-  // add-split-view D10: a split of two Today tabs, as one item.
+  // A split of two Today tabs, as one item.
   for (tabs::TabInterface* tab : {lead, trail}) {
     if (!tab || !is_regular() || !PinOf(tab).empty() || SpaceOf(tab).empty() ||
         PeekParentOf(tab)) {
@@ -1787,7 +1853,7 @@ void ClairSpaceTabs::UnbindToToday(tabs::TabInterface* tab,
 }
 
 void ClairSpaceTabs::UnbindForReopen(tabs::TabInterface* tab) {
-  // nest-tab-folders D10: the page reopening for the pin keeps it listed.
+  // The page reopening for the pin keeps it listed.
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const std::string pin = PinOf(tab);
   const bool shown = store->WasShown(pin);
@@ -1812,7 +1878,7 @@ void ClairSpaceTabs::TabShown(tabs::TabInterface* tab) {
 
 bool ClairSpaceTabs::IsPinListed(const clair::Pin& pin) const {
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
-  // add-split-view D10: either pin lists the split.
+  // Either pin lists the split.
   const clair::Pin* panes[] = {&pin, store->PartnerOf(pin.id)};
   return std::ranges::any_of(panes, [&](const clair::Pin* pane) {
     tabs::TabInterface* tab = pane ? BoundTab(pane->id) : nullptr;
@@ -1831,7 +1897,7 @@ void ClairSpaceTabs::PeekExpanded(tabs::TabInterface* peek,
   if (!peek || !is_regular() || IsListed(peek)) {
     return;
   }
-  // D7: at the top of Today, as any new tab.
+  // At the top of Today, as any new tab.
   ListInToday(peek, space, 0);
 }
 
@@ -1851,16 +1917,16 @@ void ClairSpaceTabs::OnPinsChanged(const clair::PinContainer& container) {
       continue;
     }
     if (!record) {
-      // D3, D9: the pin was removed; its tab, unless it's closing, joins a
-      // Space's Today tabs. It keeps the pin in its tag while Restore Last
-      // Closed Tab can bring it back.
+      // The pin was removed; its tab, unless it's closing, joins a Space's
+      // Today tabs. It keeps the pin in its tag while Restore Last Closed Tab
+      // can bring it back.
       Unbind(tab, /*keep_tag=*/true);
       ListInToday(tab, FallbackSpaceFor(tab), 0);
       continue;
     }
     if (store->ProfileOf(*record) != profile) {
-      // D5: it moved to another profile, which reopens the tab there; this
-      // one closes.
+      // It moved to another profile, which reopens the tab there; this one
+      // closes.
       continue;
     }
     // It may have moved between a Space and the favorites, or between
@@ -1892,7 +1958,7 @@ void ClairSpaceTabs::BoundTabUpdated(content::WebContents* contents) {
   if (pin.empty()) {
     return;
   }
-  // D2: the pin's title follows its page only at the pinned URL.
+  // The pin's title follows its page only at the pinned URL.
   if (IsAtPinnedURL(tab) && !contents->GetTitle().empty()) {
     clair::ClairPinStore::Get()->SetTitle(pin,
                                           base::UTF16ToUTF8(contents->GetTitle()));
@@ -1944,8 +2010,8 @@ void ClairSpaceTabs::MoveTab(tabs::TabInterface* tab, int index) {
   }
   std::vector<tabs::TabHandle>& list = lists_[space];
   std::vector<tabs::TabHandle> handles = TakeFamily(list, tab);
-  // add-split-view D7: a Today split moves as one block, its leading pane
-  // first, as the sidebar counts it as one row.
+  // A Today split moves as one block, its leading pane first, as the sidebar
+  // counts it as one row.
   if (tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
       partner && std::ranges::find(list, partner->GetHandle()) != list.end()) {
     const std::vector<tabs::TabHandle> other = TakeFamily(list, partner);
@@ -2004,8 +2070,7 @@ void ClairSpaceTabs::PeekLinked(tabs::TabInterface* parent,
   if (!peek) {
     return;
   }
-  // add-pinned-tabs-and-favorites D2: a bound tab's Peek is in no list; it
-  // comes with its pin.
+  // A bound tab's Peek is in no list; it comes with its pin.
   if (!PinOf(parent).empty()) {
     RemoveFromLists(peek);
     if (std::string space = SpaceOf(parent); !space.empty()) {
@@ -2050,7 +2115,7 @@ void ClairSpaceTabs::SpaceRemoved(const std::string& space,
   ListChanged(fallback);
 }
 
-// --- Moving between windows (share-tabs-across-windows D1, D2) ---
+// --- Moving between windows ---
 
 void ClairSpaceTabs::BeginMove(tabs::TabInterface* tab) {
   if (tab) {
@@ -2092,7 +2157,7 @@ void ClairSpaceTabs::ListPlaceholder(TabStripModel* model,
   Insert(model, tab, 0);
 }
 
-// --- Pushes (D9) ---
+// --- Pushes ---
 
 void ClairSpaceTabs::ListChanged(const std::string& space) {
   if (space.empty()) {
@@ -2131,8 +2196,8 @@ void ClairSpaceTabs::TabChanged(content::WebContents* contents) {
   }
   changed_tabs_.insert(static_cast<int32_t>(tab_id));
   PostFlush();
-  // nest-tab-folders D10: a closed folder lists a tab while it plays or
-  // records, or its Peek does, so its pin is pushed as that starts and ends.
+  // A closed folder lists a tab while it plays or records, or its Peek does, so
+  // its pin is pushed as that starts and ends.
   tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
   if (tabs::TabInterface* parent = PeekParentOf(tab)) {
     tab = parent;
@@ -2156,7 +2221,7 @@ void ClairSpaceTabs::SplitChanged(tabs::TabInterface* tab) {
   if (!tab) {
     return;
   }
-  // nest-tab-folders D10: a pane of the split a window shows.
+  // A pane of the split a window shows.
   if (IsShownInAWindow(tab)) {
     TabShown(tab);
   }
@@ -2166,10 +2231,10 @@ void ClairSpaceTabs::SplitChanged(tabs::TabInterface* tab) {
 }
 
 void ClairSpaceTabs::KeepSplitsTogether(std::vector<tabs::TabHandle>& list) {
-  // add-split-view D7: each split whose tabs are both in the list is one row:
-  // the leading pane and its Peek, then the trailing pane and its, at the
-  // place of the pane listed first, as a new tab joins the top of the list
-  // before Chromium makes it a split.
+  // Each split whose tabs are both in the list is one row: the leading pane and
+  // its Peek, then the trailing pane and its, at the place of the pane listed
+  // first, as a new tab joins the top of the list before Chromium makes it a
+  // split.
   std::set<tabs::TabHandle> done;
   bool moved = true;
   while (moved) {
@@ -2275,7 +2340,7 @@ void ClairSpaceTabs::Flush() {
   }
 }
 
-// --- The last window's close (keep-today-tabs-on-last-window-close D3) ---
+// --- The last window's close ---
 
 void ClairSpaceTabs::WriteUnloadTags(ClairBrowserWindow* window, bool unload) {
   SessionService* service =
@@ -2322,7 +2387,7 @@ bool ClairSpaceTabs::HoldsTabsToKeep(ClairBrowserWindow* window) const {
   return false;
 }
 
-// --- Sessions (D6) ---
+// --- Sessions ---
 
 void ClairSpaceTabs::WriteSessionTags(const std::string& space) {
   auto list = lists_.find(space);
@@ -2361,9 +2426,9 @@ void ClairSpaceTabs::SessionRestored(Profile* profile, int tab_count) {
       }
     }
   }
-  // nest-tab-folders D10: a closed folder lists what the restored windows
-  // show, not the tabs that were active for a moment as their windows filled.
-  // Later, once each window shows its own.
+  // A closed folder lists what the restored windows show, not the tabs that
+  // were active for a moment as their windows filled. Later, once each window
+  // shows its own.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&ClairSpaceTabs::KeepOnlyShownListed,
                                 weak_factory_.GetWeakPtr()));
@@ -2387,7 +2452,7 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   SpaceTag* tag = EnsureTag(contents);
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
   const std::string group = GroupOf(contents);
-  // add-pinned-tabs-and-favorites D2, D3: its pin and its name.
+  // Its pin and its name.
   const std::string pin = SessionPinOf(tab);
   const std::string name = NameOf(tab);
   if (!service || !browser ||
@@ -2417,7 +2482,7 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   // with what it had.
   service->AddTabExtraData(window_id, tab_id, clair::kPinSessionKey, pin);
   service->AddTabExtraData(window_id, tab_id, clair::kNameSessionKey, name);
-  // add-split-view, "Naming a split".
+  // (split-view spec, "Naming a split")
   service->AddTabExtraData(window_id, tab_id, clair::kSplitNameSessionKey,
                            tag->split_name);
   tag->written_space = space;
@@ -2438,7 +2503,7 @@ void ClairSpaceTabs::OnTabStripModelChanged(
     case TabStripModelChange::kInserted:
       for (const auto& inserted : change.GetInsert()->contents) {
         Watch(inserted.contents);
-        // share-tabs-across-windows D1: a tab Clair moves keeps its place.
+        // A tab Clair moves keeps its place.
         if (inserted.tab && moving_.contains(inserted.tab->GetHandle())) {
           continue;
         }
@@ -2446,15 +2511,15 @@ void ClairSpaceTabs::OnTabStripModelChanged(
       }
       break;
     case TabStripModelChange::kRemoved:
-      // A tab moving to another window comes back with its tag (D2).
+      // A tab moving to another window comes back with its tag.
       for (const auto& removed : change.GetRemove()->contents) {
         if (removed.tab && moving_.contains(removed.tab->GetHandle())) {
           continue;
         }
         Unwatch(removed.contents);
         Remove(removed.tab);
-        // share-tabs-across-windows D2: a window showing a still of the tab
-        // shows its placeholder as a new tab page.
+        // A window showing a still of the tab shows its placeholder as a new
+        // tab page.
         if (removed.remove_reason == TabRemovedReason::kDeleted &&
             removed.tab) {
           const tabs::TabHandle handle = removed.tab->GetHandle();
@@ -2485,7 +2550,7 @@ void ClairSpaceTabs::OnTabStripModelChanged(
     }
     case TabStripModelChange::kMoved:
     case TabStripModelChange::kSelectionOnly:
-      // The strip's order means nothing to the user (D2).
+      // The strip's order means nothing to the user.
       break;
   }
 }
@@ -2540,10 +2605,16 @@ void ClairSpaceTabs::InfobarChanged(infobars::InfoBar* infobar) {
 }
 
 void ClairSpaceTabs::OnInfoBarAdded(infobars::InfoBar* infobar) {
+  if (infobar->delegate()->GetIdentifier() ==
+      infobars::InfoBarDelegate::TAB_SHARING_INFOBAR_DELEGATE) {
+    // Chromium puts one on every tab while a tab is shared, and stops sharing
+    // when the shared tab's goes. It stays, unseen: the shared tab shows a
+    // recording dot and a border instead.
+    return;
+  }
   if (!infobar->delegate()->AsConfirmInfoBarDelegate()) {
-    // replace-browser-window D8: only confirm infobars have a native bar.
-    // Others are logged and dismissed once the manager has finished adding
-    // this one.
+    // Only confirm infobars have a native bar. Others are logged and dismissed
+    // once the manager has finished adding this one.
     LOG(WARNING) << "Clair: dismissing an infobar the native window can't "
                     "show (identifier "
                  << static_cast<int>(infobar->delegate()->GetIdentifier())
@@ -2577,7 +2648,7 @@ void ClairSpaceTabs::OnManagerWillBeDestroyed(
   }
 }
 
-// --- The host's Space calls (D7, D9) ----------------------------------------
+// --- The host's Space calls ----------------------------------------
 
 namespace clair {
 
@@ -2589,8 +2660,7 @@ NSHashTable<id<ClairSpacesObserver>>* Observers() {
   return observers;
 }
 
-// add-pinned-tabs-and-favorites D10: pushes each container's pins once per
-// run-loop turn, after the tab lists.
+// Pushes each container's pins once per run-loop turn, after the tab lists.
 class PinPusher : public ClairPinStore::Observer {
  public:
   static PinPusher* Get() {
@@ -2616,7 +2686,7 @@ class PinPusher : public ClairPinStore::Observer {
     pending_.clear();
     for (const PinContainer& container : pending) {
       if (container.is_favorites()) {
-        // add-split-view D10: favorites and favorited splits.
+        // Favorites and favorited splits.
         NSArray<id<ClairPinnedItem>>* items =
             FavoriteItemSnapshots(container.profile);
         for (id<ClairSpacesObserver> observer in Observers().allObjects) {
@@ -2625,7 +2695,7 @@ class PinPusher : public ClairPinStore::Observer {
         }
         continue;
       }
-      // add-tab-folders D2: a Space's pinned items, folders included.
+      // A Space's pinned items, folders included.
       NSArray<id<ClairPinnedItem>>* items = PinnedItemSnapshots(container.space);
       for (id<ClairSpacesObserver> observer in Observers().allObjects) {
         [observer pinnedItemsDidChange:items
@@ -2746,7 +2816,7 @@ void NotifyTab(id<ClairTab> tab) {
 namespace {
 
 // Closes the tabs of a deleted Space in every window, each with its
-// leave-page confirmation, and removes it (D7).
+// leave-page confirmation, and removes it.
 void CloseTabsOfDeletedSpace(const std::string& space,
                              const std::string& neighbour) {
   ClairSpaceStore* store = ClairSpaceStore::Get();
@@ -2787,15 +2857,14 @@ void CloseTabsOfDeletedSpace(const std::string& space,
     for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
       lists->SpaceRemoved(space, neighbour);
     }
-    // add-pinned-tabs-and-favorites D9: its pinned tabs go, for good; a tab
-    // still bound to one, as one whose leave-page confirmation is up, joins
-    // the neighbour's Today tabs.
+    // Its pinned tabs go, for good; a tab still bound to one, as one whose
+    // leave-page confirmation is up, joins the neighbour's Today tabs.
     ClairPinStore::Get()->RemoveContainer(PinContainer::OfSpace(space));
   }
 }
 
-// add-profiles D9: opens `url` as a tab of `space`, at `rank` in its list, in
-// `window`'s strip, without activating it.
+// Opens `url` as a tab of `space`, at `rank` in its list, in `window`'s strip,
+// without activating it.
 tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
                                    const GURL& url,
                                    const std::string& space,
@@ -2806,7 +2875,7 @@ tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
   std::unique_ptr<content::WebContents> contents =
       content::WebContents::Create(content::WebContents::CreateParams(profile));
   // Its Space and place, before it joins the strip, as a restored tab's, and
-  // the pin it's bound to (add-pinned-tabs-and-favorites D5).
+  // the pin it's bound to.
   ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
   if (!pin.empty() || !name.empty()) {
     ClairSpaceTabs::SetRestoredPinTag(contents.get(), pin, name);
@@ -2821,9 +2890,8 @@ tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
   return tabs::TabInterface::MaybeGetFromContents(raw);
 }
 
-// add-profiles D9: closes `row` and its Peek at once, without their pages
-// asking before leaving. A window with a still of it shows a new tab page
-// (share-tabs-across-windows D2).
+// Closes `row` and its Peek at once, without their pages asking before leaving.
+// A window with a still of it shows a new tab page.
 void CloseReopened(tabs::TabHandle handle) {
   tabs::TabInterface* row = handle.Get();
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(row);
@@ -2850,8 +2918,8 @@ void CloseReopened(tabs::TabHandle handle) {
   }
 }
 
-// add-profiles D9: each group showing `space` on a member of another profile
-// than the Space's switches to its member for the Space's profile.
+// Each group showing `space` on a member of another profile than the Space's
+// switches to its member for the Space's profile.
 void SwapGroupsShowing(const std::string& space) {
   const std::string profile = ClairSpaceStore::Get()->ProfileOf(space);
   for (ClairWindowGroup* group : ClairWindowGroup::RegularByActivation()) {
@@ -2863,12 +2931,11 @@ void SwapGroupsShowing(const std::string& space) {
   }
 }
 
-// add-profiles D9: reopens each of `rows`, in order, as a tab of `space` in
-// its window group's member for the Space's profile, from `first_rank` on,
-// and closes the originals. In a window that showed one of them, the tab
-// reopened from it becomes active, and the group shows its member. Two rows
-// that were a split's panes are a split again, with its ratio
-// (add-split-view D7).
+// Reopens each of `rows`, in order, as a tab of `space` in its window group's
+// member for the Space's profile, from `first_rank` on, and closes the
+// originals. In a window that showed one of them, the tab reopened from it
+// becomes active, and the group shows its member. Two rows that were a split's
+// panes are a split again, with its ratio.
 void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                      const std::string& space,
                      int first_rank) {
@@ -2886,7 +2953,7 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               tabs::TabHandle lead;
               tabs::TabHandle trail;
               double ratio;
-              // add-split-view, "Naming a split".
+              // (split-view spec, "Naming a split")
               std::string name;
             };
             std::vector<SplitPanes> splits;
@@ -2921,8 +2988,7 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               const std::string previous = group->shown_space();
               const GURL url = row->GetContents()->GetVisibleURL();
               const int this_rank = rank++;
-              // add-pinned-tabs-and-favorites D5: a bound tab reopens bound
-              // to its pin, and a tab keeps its name.
+              // A bound tab reopens bound to its pin, and a tab keeps its name.
               ClairSpaceTabs* lists =
                   ClairSpaceTabs::ForWebContents(row->GetContents());
               const std::string pin =
@@ -2970,8 +3036,8 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                             group->SwapTo(member, previous);
                           }
                         }
-                        // D9: every other group showing the Space swaps to
-                        // its member for the Space's profile too, before the
+                        // Every other group showing the Space swaps to its
+                        // member for the Space's profile too, before the
                         // original closes: its outgoing member, hidden, then
                         // shows no still of it to replace.
                         SwapGroupsShowing(space);
@@ -3022,7 +3088,7 @@ void DeleteSpace(const std::string& space) {
   const std::string neighbour =
       store->spaces()[*index > 0 ? *index - 1 : 1].id;
   // Each window showing it shows the neighbour first, which may be of another
-  // profile, whose member may need its profile loaded (add-profiles D3).
+  // profile, whose member may need its profile loaded.
   std::vector<ClairWindowGroup*> showing;
   for (ClairWindowGroup* group : ClairWindowGroup::RegularByActivation()) {
     if (group->shown_space() == space) {
@@ -3062,21 +3128,21 @@ void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space) {
   if (lists->SpaceOf(tab) == space) {
     return;
   }
-  // add-pinned-tabs-and-favorites D5: a pinned tab moves with its pin, to the
-  // end of the other Space's pinned tabs.
+  // A pinned tab moves with its pin, to the end of the other Space's pinned
+  // tabs.
   if (const std::string pin = lists->PinOf(tab); !pin.empty()) {
     MovePin(pin, PinContainer::OfSpace(space),
             std::numeric_limits<size_t>::max());
     return;
   }
-  // add-split-view D7: a Today split moves whole, the other pane after this
-  // one; a pinned tab's or favorite's pane stays with its pin, and the split
+  // A Today split moves whole, the other pane after this one. A pinned split's
+  // page whose partner a Today tab replaced stays with its pin, and the split
   // ends.
   tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
   const bool whole_split = partner && lists->PinOf(partner).empty() &&
                            lists->SpaceOf(partner) == lists->SpaceOf(tab);
-  // add-profiles D9: a page can't change profile; it reopens at the top of
-  // the other Space, in its profile, a Today split as a split.
+  // A page can't change profile; it reopens at the top of the other Space, in
+  // its profile, a Today split as a split.
   if (store->ProfileOf(space) != ClairProfiles::IDOf(lists->profile())) {
     std::vector<tabs::TabHandle> rows{tab->GetHandle()};
     if (whole_split) {
@@ -3104,8 +3170,7 @@ void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space) {
   if (partner) {
     lists->SetSpace(partner, space);
   }
-  // The window follows its active tab, which stays active (D9, replacing
-  // add-spaces D7's next-tab choice).
+  // The window follows its active tab, which stays active.
   if (follows) {
     window->FollowActiveTab();
   }
@@ -3118,9 +3183,8 @@ void SetSpaceProfile(const std::string& space, const std::string& profile) {
       !store->SetProfile(space, profile)) {
     return;
   }
-  // D9: every tab of the Space, in its order, Peeks left out: the open
-  // pinned tabs, which reopen bound to their pins
-  // (add-pinned-tabs-and-favorites D5), then the Today tabs.
+  // Every tab of the Space, in its order, Peeks left out: the open pinned tabs,
+  // which reopen bound to their pins, then the Today tabs.
   std::vector<tabs::TabHandle> rows;
   for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
     if (!lists->is_regular() ||
@@ -3153,7 +3217,7 @@ void SetSpaceProfile(const std::string& space, const std::string& profile) {
   ReopenInProfile(std::move(rows), space, /*first_rank=*/0);
 }
 
-// --- Pins (add-pinned-tabs-and-favorites D2 to D7, D9, D10) ---
+// --- Pins ---
 
 tabs::TabInterface* BoundTabOf(std::string_view pin) {
   for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
@@ -3199,8 +3263,7 @@ NSArray<id<ClairPin>>* PinSnapshots(const PinContainer& container) {
 namespace {
 
 // A container's items as snapshots, in order: its pins, splits and folders,
-// each with its own items (add-tab-folders D2, add-split-view D10,
-// nest-tab-folders D4).
+// each with its own items.
 NSArray<id<ClairPinnedItem>>* ItemSnapshots(const PinContainer& container) {
   NSMutableArray<id<ClairPinnedItem>>* items = [NSMutableArray array];
   ClairPinStore* store = ClairPinStore::Get();
@@ -3271,14 +3334,13 @@ void PinTab(tabs::TabInterface* tab,
   if (space.empty() || !lists->PinOf(tab).empty()) {
     return;
   }
-  // add-tab-folders D2: into a folder of its Space; the store refuses one of
-  // another Space.
+  // Into a folder of its Space; the store refuses one of another Space.
   const PinContainer container =
       favorite ? PinContainer::OfProfile(ClairProfiles::IDOf(lists->profile()))
       : folder.empty() ? PinContainer::OfSpace(space)
                        : PinContainer::OfFolder(space, folder);
-  // add-split-view D10: a split of two Today tabs is pinned as one; a split
-  // with a pinned tab or favorite isn't.
+  // A split of two Today tabs is pinned as one; one with a pinned split's page,
+  // whose partner a Today tab replaced, isn't.
   if (tabs::TabInterface* partner = ClairSplits::PartnerOf(tab)) {
     if (!lists->PinOf(partner).empty() || lists->SpaceOf(partner) != space) {
       return;
@@ -3331,8 +3393,7 @@ namespace {
 
 // The bound tab of a pin that moved from `old_profile` follows it: within a
 // profile it keeps its page, and its window follows it when it's the active
-// row; to another profile it reopens there, bound to the pin (add-profiles
-// D9, add-pinned-tabs-and-favorites D5).
+// row; to another profile it reopens there, bound to the pin.
 void BoundTabMoved(tabs::TabHandle handle,
                    const std::string& pin,
                    const std::string& old_profile) {
@@ -3365,9 +3426,9 @@ void BoundTabMoved(tabs::TabHandle handle,
 
 namespace {
 
-// nest-tab-folders D10: `pins` moved from under the closed folder `from`, or
-// none, to `to`. A closed folder they weren't under lists those a window
-// shows, not the ones shown before they came.
+// `pins` moved from under the closed folder `from`, or none, to `to`. A closed
+// folder they weren't under lists those a window shows, not the ones shown
+// before they came.
 void KeepShownUnder(const std::vector<std::string>& pins,
                     const std::string& from,
                     const PinContainer& to) {
@@ -3391,7 +3452,7 @@ void MovePin(const std::string& pin, const PinContainer& to, size_t index) {
   }
   const std::string old_closed = store->ClosedFolderAround(record->container);
   const std::string old_profile = store->ProfileOf(*record);
-  // add-split-view D10: a pinned split's pins move together.
+  // A pinned split's pins move together.
   std::vector<std::pair<std::string, tabs::TabHandle>> moved;
   std::vector<std::string> ids = {pin};
   if (!record->split.empty()) {
@@ -3413,13 +3474,13 @@ void MovePin(const std::string& pin, const PinContainer& to, size_t index) {
   }
 }
 
-// --- Folders (add-tab-folders D6 to D8, D11) ---
+// --- Folders ---
 
 void SetFolderOpen(const std::string& folder, bool open) {
   ClairPinStore* store = ClairPinStore::Get();
   std::set<std::string> shown;
   if (!open) {
-    // nest-tab-folders D10: closed, it lists the tabs a window shows.
+    // Closed, it lists the tabs a window shows.
     for (const Pin* pin : store->PinsUnder(folder)) {
       if (IsShownInAWindow(BoundTabOf(pin->id))) {
         shown.insert(pin->id);
@@ -3440,7 +3501,7 @@ void MoveFolder(const std::string& folder,
   const std::string old_profile =
       ClairSpaceStore::Get()->ProfileOf(record->container.space);
   const std::string old_closed = store->ClosedFolderAround(record->container);
-  // nest-tab-folders D4: those in it at every depth.
+  // Those in it at every depth.
   std::vector<std::string> pins;
   std::vector<std::pair<std::string, tabs::TabHandle>> bound;
   for (const Pin* pin : store->PinsUnder(folder)) {
@@ -3453,7 +3514,7 @@ void MoveFolder(const std::string& folder,
     return;
   }
   KeepShownUnder(pins, old_closed, to);
-  // D11: its open pinned tabs move as Move to Space moves one.
+  // Its open pinned tabs move as Move to Space moves one.
   for (const auto& [pin, handle] : bound) {
     BoundTabMoved(handle, pin, old_profile);
   }
@@ -3474,9 +3535,9 @@ void DeleteFolder(const std::string& folder) {
       handles.push_back(tab->GetHandle());
     }
   }
-  // D7: removed before its tabs close, as one removal, so their own entries
-  // in the recently closed list are the newer, and each brings the folder
-  // back with it.
+  // Removed before its tabs close, as one removal, so their own entries in the
+  // recently closed list are the newer, and each brings the folder back with
+  // it.
   store->RemoveFolder(folder, /*remember=*/true);
   for (const tabs::TabHandle& handle : handles) {
     tabs::TabInterface* tab = handle.Get();
@@ -3489,12 +3550,11 @@ void DeleteFolder(const std::string& folder) {
 void CloseTabsInFolder(const std::string& folder) {
   ClairPinStore* store = ClairPinStore::Get();
   // Close This Folder: each tab it lists through the close flow, as Clear
-  // Today closes its tabs; the pins stay, and so do the pages it doesn't list
-  // (nest-tab-folders D10).
+  // Today closes its tabs; the pins stay, and so do the pages it doesn't list.
   struct Closing {
     tabs::TabHandle tab;
     // A pinned split's open split, which closes as one: a pane closed alone
-    // takes its pin out of the split (add-split-view D10).
+    // takes its pin out of the split.
     bool as_split = false;
   };
   std::vector<Closing> closing;
@@ -3537,8 +3597,8 @@ std::string TurnFolderIntoSpace(const std::string& folder) {
     return std::string();
   }
   const PinContainer contents = record->Contents();
-  // D8: after the last Space, named after the folder, without an icon, with
-  // its Space's profile.
+  // After the last Space, named after the folder, without an icon, with its
+  // Space's profile.
   const std::string created =
       spaces->Create(record->name, std::string(),
                      spaces->ProfileOf(contents.space));
@@ -3546,8 +3606,7 @@ std::string TurnFolderIntoSpace(const std::string& folder) {
     return created;
   }
   // Its items become the new Space's pinned items, in order, with their tabs,
-  // as Move to Space moves them; each folder brings what it holds
-  // (nest-tab-folders D4).
+  // as Move to Space moves them; each folder brings what it holds.
   const PinContainer section = PinContainer::OfSpace(created);
   for (const std::string& child : store->ChildrenOf(contents)) {
     if (store->FindFolder(child)) {
@@ -3568,7 +3627,7 @@ void RemovePin(const std::string& pin) {
   if (!store->Find(pin)) {
     return;
   }
-  // add-split-view D10: a pinned split's pins go together, with their tabs.
+  // A pinned split's pins go together, with their tabs.
   std::vector<tabs::TabHandle> handles;
   const Pin* record = store->Find(pin);
   std::vector<std::string> ids = {pin};
@@ -3583,8 +3642,8 @@ void RemovePin(const std::string& pin) {
       handles.push_back(bound->GetHandle());
     }
   }
-  // D3: removed before its tab closes, so the tab's own entry in the
-  // recently closed list is the newer, and brings the pin back with it.
+  // Removed before its tab closes, so the tab's own entry in the recently
+  // closed list is the newer, and brings the pin back with it.
   store->Remove(pin, /*remember=*/true);
   if (handles.size() == 2 &&
       ClairSplits::PartnerOf(handles[0].Get()) == handles[1].Get()) {
@@ -3608,7 +3667,7 @@ void ReturnToPinnedURL(const std::string& pin) {
   if (!record || !tab) {
     return;
   }
-  // D6: a new navigation the browser starts, so Back returns.
+  // A new navigation the browser starts, so Back returns.
   tab->GetContents()->GetController().LoadURL(
       record->url, content::Referrer(), ui::PAGE_TRANSITION_AUTO_BOOKMARK,
       std::string());
@@ -3647,8 +3706,8 @@ void SetPinName(const std::string& pin, const std::string& name) {
 }
 
 void ClearToday(const std::string& space) {
-  // D4: the Space's Today tabs in every window, through the close flow; a
-  // Peek closes with its parent.
+  // The Space's Today tabs in every window, through the close flow; a Peek
+  // closes with its parent.
   std::vector<tabs::TabHandle> rows;
   for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
     if (!lists->is_regular()) {
@@ -3676,8 +3735,8 @@ void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
       store->ProfileOf(*record) != ClairProfiles::IDOf(lists->profile())) {
     return;
   }
-  // add-split-view D10: a pinned split opens each page that isn't open, and
-  // shows both as a split with its ratio.
+  // A pinned split opens each page that isn't open, and shows both as a split
+  // with its ratio.
   if (const PinnedSplit* split = store->FindSplit(record->split)) {
     std::vector<tabs::TabHandle> panes;
     for (const Pin* pane : store->PinsOfSplit(split->id)) {
@@ -3695,7 +3754,7 @@ void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
     }
     return;
   }
-  // D2: one tab per pin.
+  // One tab per pin.
   if (tabs::TabInterface* bound = lists->BoundTab(pin)) {
     window->ActivateRow(bound);
     return;
@@ -3726,11 +3785,10 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   if (!ClairSpaceStore::Get()->Contains(space)) {
     return;
   }
-  // add-split-view D10: a pinned split becomes a Today split, its pages
-  // opening when they aren't.
+  // A pinned split becomes a Today split, its pages opening when they aren't.
   if (const PinnedSplit* split = store->FindSplit(record->split)) {
     const double ratio = split->ratio;
-    // add-split-view, "Naming a split": its name goes with its pages.
+    // Its name goes with its pages.
     const std::string split_name = split->name;
     std::vector<tabs::TabHandle> panes;
     std::vector<const Pin*> pins = store->PinsOfSplit(split->id);
@@ -3790,7 +3848,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
     }
     return;
   }
-  // D5: a pin without a page opens one, in the background.
+  // A pin without a page opens one, in the background.
   const GURL url = record->url;
   const std::string name = record->name;
   store->Remove(pin, /*remember=*/false);
@@ -3814,7 +3872,7 @@ bool RestoreRemovedPin(ClairBrowserWindow* window) {
       service && !service->entries().empty()) {
     newest = service->entries().front()->timestamp;
   }
-  // D3: the newer of the two comes back.
+  // The newer of the two comes back.
   if (removal->time <= newest) {
     return false;
   }
@@ -3916,8 +3974,8 @@ bool LeavesFavorite(ClairBrowserWindow* window, const GURL& url) {
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   tabs::TabInterface* active =
       window ? window->browser()->tab_strip_model()->GetActiveTab() : nullptr;
-  // add-split-view: a favorited split's pane loads it in place, as Arc's
-  // does.
+  // A favorited split's pane loads it in place, as Arc's does. A favorite's
+  // page is in no other split.
   return lists && active && lists->IsFavoriteTab(active) &&
          !active->IsSplit() &&
          IsOtherSite(url, active->GetContents()->GetLastCommittedURL());

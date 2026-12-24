@@ -286,7 +286,7 @@ void ClairProfiles::Rename(std::string_view id, std::string_view name) {
 void ClairProfiles::Delete(std::string_view id) {
   const base::FilePath path = PathOf(id);
   ProfileManager* manager = g_browser_process->profile_manager();
-  // D7: only a profile no Space uses, which is never the last one.
+  // Only a profile no Space uses, which is never the last one.
   if (path.empty() || !manager ||
       ClairSpaceStore::Get()->SpaceCountOf(id) > 0 || List().size() <= 1) {
     return;
@@ -301,20 +301,20 @@ void ClairProfiles::Changed() {
 }
 
 void ClairProfiles::OnProfileAdded(const base::FilePath& profile_path) {
-  // D13: its ID, from now on.
+  // Its ID, from now on.
   StoredIDOf(profile_path.BaseName().AsUTF8Unsafe());
   Changed();
 }
 
 void ClairProfiles::OnProfileWasRemoved(const base::FilePath& profile_path,
                                         const std::u16string& profile_name) {
-  // D2: a Space whose profile is gone, as when Chromium's own pages delete
-  // it, uses the default profile.
+  // A Space whose profile is gone, as when Chromium's own pages delete it, uses
+  // the default profile.
   ClairSpaceStore::Get()->ProfileRemoved(profile_path.BaseName().AsUTF8Unsafe());
-  // add-pinned-tabs-and-favorites D9: its favorites go with it.
+  // Its favorites go with it.
   ClairPinStore::Get()->RemoveContainer(
       PinContainer::OfProfile(profile_path.BaseName().AsUTF8Unsafe()));
-  // add-tab-folders D13: and its ID, once nothing saves it.
+  // And its ID, once nothing saves it.
   if (PrefService* prefs = LocalState()) {
     const std::string directory = profile_path.BaseName().AsUTF8Unsafe();
     std::vector<std::string> ids;

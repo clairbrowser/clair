@@ -5,11 +5,11 @@
 import AppKit
 import ClairHost
 
-/// The page's item of the window's split view (adopt-idiomatic-appkit-window
-/// D2, D4): the panes' split view, and what lies around and over it.
+/// The page's item of the window's split view: the panes' split view, and
+/// what lies around and over it.
 ///
 /// It keeps what moves where the model says, a turn after it changes, never
-/// in a layout pass (D9): the half-page slide under a tab dragged onto the
+/// in a layout pass: the half-page slide under a tab dragged onto the
 /// page and the drop zone, from `model.pageDrop`, and the loading
 /// indicator, from the active tab's load.
 final class PageAreaViewController: NSViewController {
@@ -48,7 +48,7 @@ final class PageAreaViewController: NSViewController {
     loadingEffect = ModelEffect { [weak self] in self?.followLoading() }
   }
 
-  // MARK: A tab dragged onto the page (D4)
+  // MARK: A tab dragged onto the page
 
   /// The drop zone under a dragged tab, and the page's slide to the other
   /// half, a turn after the drag moves.
@@ -102,7 +102,7 @@ final class PageAreaViewController: NSViewController {
     if !animated { pageArea.layoutSubtreeIfNeeded() }
   }
 
-  // MARK: The loading indicator (arc-navigation-feedback D4)
+  // MARK: The loading indicator
 
   /// Follows the active tab's load: a tab switch shows the new tab's state
   /// at once, without finishing the old one's.
@@ -125,7 +125,7 @@ final class PageAreaViewController: NSViewController {
 /// The page area: the panes, with the inset above them that acts as the
 /// window's title bar, the drop target for tabs dragged onto the page and
 /// its zone, the Peek over the panes, the strip that drags the window from
-/// the top of the page, and the loading indicator (D4).
+/// the top of the page, and the loading indicator.
 ///
 /// Laid out by constraints. `cardGuide` is where the cards go: inset from
 /// the page area's edges, but for the leading edge while the sidebar is
@@ -136,7 +136,7 @@ final class PageAreaViewController: NSViewController {
 /// laid out: a constraint that preferred the page area's edge would push
 /// the page area itself away from the window's edge. The view reads the
 /// model in `updateConstraints()` and `layout()`, which AppKit runs again
-/// when what they read changes (D9).
+/// when what they read changes.
 final class PageAreaView: NSView {
   /// The narrowest the page area may be: one page's minimum and the card's
   /// margin at the trailing edge. A split's panes keep their ratio below it
@@ -155,15 +155,18 @@ final class PageAreaView: NSView {
   let card: PageCardView
   /// A split's trailing pane; collapsed outside a split.
   let secondCard: PageCardView
-  /// Takes tabs dragged onto the page (add-split-view D8).
+  /// Takes tabs dragged onto the page.
   let pageDrop = PageDropView()
   /// The half or the pane a dragged tab would land in.
   let dropZone = DropZoneView()
-  /// Moves the window from the top of the page (drag-window-from-page-top),
-  /// the single page's or the leading pane's.
+  /// Moves the window from the top of the page, the single page's or the
+  /// leading pane's.
   let dragStrip = PageTopDragStrip()
-  /// Arc's loading capsule in the inset above the card (arc-navigation-feedback D4).
+  /// Arc's loading capsule in the inset above the card.
   let loadingIndicator = LoadingIndicatorView()
+  /// Where the pointer shows each pane's header's controls while the pane
+  /// isn't focused: the leading card's and the trailing card's.
+  let paneHoverBands = [PaneHoverBand(), PaneHoverBand()]
   /// Called after each layout of the page area, which places the panes.
   var onLayout: (() -> Void)?
 
@@ -204,7 +207,7 @@ final class PageAreaView: NSView {
     // In the order they're drawn: the drop zone behind the panes until it's
     // a pane's, the strip over the leading pane's page, the Peeks over both
     // panes, and the indicator in the inset.
-    for view in [topInset, dropZone, panesRoot, dragStrip, pageDrop, card.peek, secondCard.peek, loadingIndicator] {
+    for view in paneHoverBands + [topInset, dropZone, panesRoot, dragStrip, pageDrop, card.peek, secondCard.peek, loadingIndicator] {
       addSubview(constrained: view)
     }
     let inset = Metrics.Window.shownInset
@@ -287,6 +290,15 @@ final class PageAreaView: NSView {
     indicatorCentres += [card.centerXAnchor, secondCard.centerXAnchor].map {
       loadingIndicator.centerXAnchor.constraint(equalTo: $0)
     }
+    let reach = Metrics.PageHeader.height + Metrics.PageHeader.otherPaneReach
+    for (band, pane) in zip(paneHoverBands, [card, secondCard]) {
+      NSLayoutConstraint.activate([
+        band.topAnchor.constraint(equalTo: topAnchor),
+        band.leadingAnchor.constraint(equalTo: pane.leadingAnchor),
+        band.trailingAnchor.constraint(equalTo: pane.trailingAnchor),
+        band.bottomAnchor.constraint(equalTo: pane.topAnchor, constant: reach),
+      ])
+    }
     let page = card.surface.pageGuide
     let height = dragStrip.heightAnchor.constraint(equalToConstant: PageTopWindowDrag.stripHeight)
     height.priority = .pageContent
@@ -341,7 +353,7 @@ final class PageAreaView: NSView {
     onLayout?()
   }
 
-  // MARK: Split view (add-split-view design D3, D8)
+  // MARK: Split view
 
   /// The focused pane's card, or the single page's. In page full screen the
   /// focused pane's page fills the window from its own card.
@@ -411,5 +423,36 @@ final class PageAreaView: NSView {
     guard let index = order.firstIndex(where: { $0 === other }) else { return }
     order.insert(view, at: inFront ? index + 1 : index)
     orderSubviews(order)
+  }
+}
+
+/// The top of a pane, from the window's top to a little below its header,
+/// where the pointer shows the header's controls while the pane isn't
+/// focused, as in Arc (split-view spec, "Controls of the other pane"). It
+/// takes no clicks: the header and the page under it do.
+final class PaneHoverBand: NSView {
+  /// Called as the pointer enters (true) or leaves the band.
+  var onHover: ((Bool) -> Void)?
+  private var hoverArea: NSTrackingArea?
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func isAccessibilityElement() -> Bool { false }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    if let hoverArea { removeTrackingArea(hoverArea) }
+    let area = NSTrackingArea(
+      rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+    addTrackingArea(area)
+    hoverArea = area
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    onHover?(true)
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    onHover?(false)
   }
 }

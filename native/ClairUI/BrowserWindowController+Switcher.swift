@@ -5,23 +5,25 @@
 import AppKit
 import ClairHost
 
-/// The window's recent tabs and Ctrl+Tab's switcher
-/// (add-tab-switcher-and-tabs-menu design D1 to D4).
+/// The window's recent tabs and Ctrl+Tab's switcher.
 extension BrowserWindowController: TabSwitcherHost {
-  /// Every tab the window can show from the switcher, by ID: every Space's
-  /// tabs, pinned tabs and favorites, of every profile, as the recents span
-  /// Spaces and follow a profile swap; an incognito or guest window's own.
-  var switcherTabs: [TabID: any ClairTab] {
+  /// Every tab the window can show, by ID: every Space's tabs, pinned tabs
+  /// and favorites, of every profile, as the recents are kept across Spaces
+  /// and follow a profile swap; an incognito or guest window's own.
+  var switcherTabs: [TabID: any ClairTab] { switcherTabs(ofProfile: nil) }
+
+  /// The tabs of `switcherTabs` of one profile, or of every one for nil.
+  private func switcherTabs(ofProfile profileID: ProfileID?) -> [TabID: any ClairTab] {
     var tabs: [TabID: any ClairTab] = [:]
     let spaces = model.spaces
     if model.showsSpaces {
-      for space in spaces.spaces {
+      for space in spaces.spaces where profileID == nil || space.profileID == profileID {
         for tab in spaces.tabs(inSpace: space.spaceID) { tabs[tab.tabID] = tab }
         for pin in spaces.pins(inSpace: space.spaceID) {
           for tab in pin.tabs { tabs[tab.tabID] = tab }
         }
       }
-      for profile in spaces.profiles {
+      for profile in spaces.profiles where profileID == nil || profile.profileID == profileID {
         for pin in spaces.favorites(ofProfile: profile.profileID) {
           for tab in pin.tabs { tabs[tab.tabID] = tab }
         }
@@ -32,18 +34,20 @@ extension BrowserWindowController: TabSwitcherHost {
     return tabs
   }
 
-  /// D1: the window showed another tab; its row moves to the front, or
-  /// waits for the list that adds it. The still's placeholder never comes.
+  /// The window showed another tab; its row moves to the front, or waits for
+  /// the list that adds it. The still's placeholder never comes.
   func noteShownTab() {
     let tabID = model.activeTabID
     guard tabID != ClairTabIDNone else { return }
     pendingRecent = recents.show(tabID, in: switcherTabs) ? ClairTabIDNone : tabID
   }
 
-  /// D1: tabs or pins changed somewhere: closed pages leave the recents, and
-  /// the switcher closes when the shown tab did.
+  /// Tabs or pins changed somewhere: closed pages leave the recents, and
+  /// the switcher closes when the shown tab did. The player cards span every
+  /// Space as the recents do, so they follow the same tabs.
   func recentTabsChanged() {
     let tabs = switcherTabs
+    model.mediaPlayers.tabsChanged(Array(tabs.values))
     recents.prune(in: tabs)
     if pendingRecent != ClairTabIDNone, pendingRecent == model.activeTabID, recents.show(pendingRecent, in: tabs) {
       pendingRecent = ClairTabIDNone
@@ -56,14 +60,25 @@ extension BrowserWindowController: TabSwitcherHost {
   var switcherWindow: NSWindow { browserWindow }
 
   var switcherMayAct: Bool {
-    browser != nil && browserWindow.isKeyWindow && dialogs.showing == nil && browserWindow.attachedSheet == nil
+    // Also while a folder's popover has the keyboard for the window.
+    browser != nil && browserWindow.isKeyForHover && dialogs.showing == nil && browserWindow.attachedSheet == nil
+  }
+
+  func switcherWillOpen() {
+    // Before the switcher opens: the keyboard coming back to the window as
+    // the popover goes would cancel it.
+    folderPopover.dismiss()
   }
 
   /// The recents as the rows they are now: a tab that joined a split since
-  /// counts as the split, which a tab's own update, not a list's, says.
+  /// counts as the split, which a tab's own update, not a list's, says. Only
+  /// the shown Space's profile's, as in Arc: another profile's stay in
+  /// `recents` for when the window shows it again.
   var recentTabIDs: [TabID] {
     recents.prune(in: switcherTabs)
-    return recents.ids
+    guard let profileID = model.profileID else { return recents.ids }
+    let tabs = switcherTabs(ofProfile: profileID)
+    return recents.ids.filter { tabs[$0] != nil }
   }
 
   func switcherCards(for entries: [TabID]) -> [SwitcherCard] {

@@ -51,11 +51,14 @@
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_service_base.h"
+#include "chrome/browser/sessions/session_service_lookup.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_handler.h"
 #include "chrome/browser/ui/autofill/save_address_bubble_controller.h"
 #include "chrome/browser/ui/autofill/update_address_bubble_controller.h"
 #include "chrome/browser/ui/browser.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_active_state_manager/browser_active_state_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -138,7 +141,7 @@ std::map<const BrowserWindowInterface*, ClairBrowserWindow*>& NativeWindows() {
   return *windows;
 }
 
-// D9: a feature the native window doesn't host does nothing, and says so once.
+// A feature the native window doesn't host does nothing, and says so once.
 void LogUnavailable(const char* feature) {
   static base::NoDestructor<std::set<std::string>> logged;
   if (logged->insert(feature).second) {
@@ -147,7 +150,7 @@ void LogUnavailable(const char* feature) {
   }
 }
 
-// D17: passwords and autofill are off, so their bubbles never show.
+// Passwords and autofill are off, so their bubbles never show.
 class ClairAutofillBubbleHandler : public autofill::AutofillBubbleHandler {
  public:
   autofill::AutofillBubbleBase* ShowSaveCreditCardBubble(
@@ -433,9 +436,8 @@ void ClairFindBar::SetFindTextAndSelectedRange(const std::u16string& find_text,
                                                const gfx::Range& selected_range) {
   text_ = find_text;
   selected_range_ = selected_range;
-  // migrate-window-to-appkit D14: the page's selection, or a find pasteboard
-  // another app changed, reaches a field that shows. The controller searches
-  // it; the field only shows it.
+  // The page's selection, or a find pasteboard another app changed, reaches a
+  // field that shows. The controller searches it; the field only shows it.
   if (visible_) {
     [window_->clair_window() showFindWithText:base::SysUTF16ToNSString(text_)
                                         focus:NO];
@@ -534,7 +536,7 @@ void ClairFindBar::FindFromField(const std::u16string& text, bool forward) {
 void ClairFindBar::ActiveTabWillChange() {
   // As FindBarHost's focus tracking: the tab keeps whether its field had the
   // keyboard, which FindBarController::ChangeWebContents passes back to Show()
-  // when the tab is shown again (D14). Asked before the window gives the new
+  // when the tab is shown again. Asked before the window gives the new
   // tab's page the keyboard.
   content::WebContents* contents =
       controller_ ? controller_->web_contents() : nullptr;
@@ -579,11 +581,11 @@ void ClairExclusiveAccessContext::EnterFullscreen(
     const url::Origin& origin,
     ExclusiveAccessBubbleType bubble_type,
     FullscreenTabParams fullscreen_tab_params) {
-  // add-profiles D3: a member its group keeps hidden stays as it is, whoever
-  // asks (an extension's chrome.windows.update, DevTools): its window never
-  // shows on its own, and the group's full screen is the shown member's.
-  // Chromium's request ends once it has returned, so that it does not wait
-  // for a transition that never comes.
+  // A member its group keeps hidden stays as it is, whoever asks (an
+  // extension's chrome.windows.update, DevTools): its window never shows on its
+  // own, and the group's full screen is the shown member's. Chromium's request
+  // ends once it has returned, so that it does not wait for a transition that
+  // never comes.
   if (window_->IsHiddenMember()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(
@@ -605,8 +607,7 @@ void ClairExclusiveAccessContext::EnterFullscreen(
           bubble_type)) {
     SetPageFullscreen(true);
   }
-  // add-profiles D4: the group's full-screen window, while this one covers
-  // it.
+  // The group's full-screen window, while this one covers it.
   NSWindow* window = window_->FullscreenNSWindow();
   if (!(window.styleMask & NSWindowStyleMaskFullScreen)) {
     entered_window_fullscreen_ = true;
@@ -620,18 +621,17 @@ void ClairExclusiveAccessContext::EnterFullscreen(
 
 void ClairExclusiveAccessContext::ExitFullscreen() {
   // Without a page in full screen, Chromium is leaving the window's own,
-  // however it was entered, as when Esc is held (arc-popup-notices D3).
+  // however it was entered, as when Esc is held.
   const bool window_fullscreen_only = !page_fullscreen_;
   SetPageFullscreen(false);
   HideNotice(ExclusiveAccessBubbleHideReason::kInterrupted);
-  // add-profiles D4: the group's full-screen window, while this one covers
-  // it. A cover leaves the group's full screen only when asked to by the
-  // user (IDC_FULLSCREEN, toggleFullScreen:, holding Esc), never with a
-  // page's.
+  // The group's full-screen window, while this one covers it. A cover leaves
+  // the group's full screen only when asked to by the user (IDC_FULLSCREEN,
+  // toggleFullScreen:, holding Esc), never with a page's.
   NSWindow* window = window_->FullscreenNSWindow();
   // A page leaves only what entering changed: a window already in full
-  // screen stays. add-profiles D3, D4: so does a hidden member's, as the
-  // full-screen owner under a cover, whose full screen the cover now shows.
+  // screen stays. So does a hidden member's, as the full-screen owner under a
+  // cover, whose full screen the cover now shows.
   if ((entered_window_fullscreen_ || window_fullscreen_only) &&
       !window_->IsHiddenMember() &&
       (window.styleMask & NSWindowStyleMaskFullScreen)) {
@@ -724,8 +724,8 @@ void ClairExclusiveAccessContext::UpdateUIForTabFullscreen() {
 void ClairExclusiveAccessContext::UpdateExclusiveAccessBubble(
     const ExclusiveAccessBubbleParams& params,
     ExclusiveAccessBubbleHideCallback first_hide_callback) {
-  // arc-popup-notices D7: a download alone, in full screen or a pointer lock,
-  // keeps the popup as it is.
+  // A download alone, in full screen or a pointer lock, keeps the popup as it
+  // is.
   if (params.type == EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE) {
     if (first_hide_callback) {
       std::move(first_hide_callback)
@@ -743,9 +743,8 @@ void ClairExclusiveAccessContext::UpdateExclusiveAccessBubble(
     std::move(notice_hide_callback_)
         .Run(ExclusiveAccessBubbleHideReason::kInterrupted);
   }
-  // arc-popup-notices D1-D3, D7: Arc's wording for a hidden cursor, in
-  // ClairUI's language (close-localization-gaps D3), every key as "esc", the
-  // window's own full screen too, and no download.
+  // Arc's wording for a hidden cursor, in ClairUI's language, every key as
+  // "esc", the window's own full screen too, and no download.
   const std::u16string text =
       params.type == EXCLUSIVE_ACCESS_BUBBLE_TYPE_POINTERLOCK_EXIT_INSTRUCTION
           ? base::SysNSStringToUTF16(
@@ -758,8 +757,8 @@ void ClairExclusiveAccessContext::UpdateExclusiveAccessBubble(
   notice_visible_ = true;
   notice_in_popup_ = true;
   notice_hide_callback_ = std::move(first_hide_callback);
-  // arc-popup-notices D6: ClairUI times the popup. This timer keeps Chromium's
-  // bookkeeping as its own bubble would.
+  // ClairUI times the popup. This timer keeps Chromium's bookkeeping as its own
+  // bubble would.
   notice_timer_.Start(
       FROM_HERE, ExclusiveAccessBubble::kShowTime,
       base::BindOnce(&ClairExclusiveAccessContext::NoticeTimedOut,
@@ -913,8 +912,7 @@ void ClairStatusBubble::MouseMoved(bool left_content) {}
 void ClairStatusBubble::Update() {
   const bool is_link = status_.empty() && !url_.empty();
   const std::u16string& text = status_.empty() ? url_ : status_;
-  // add-split-view D13a: the page the text is for, which places the capsule
-  // in its pane.
+  // The page the text is for, which places the capsule in its pane.
   content::WebContents* active =
       window_->browser()->tab_strip_model()->GetActiveWebContents();
   const ClairTabID tab =
@@ -947,14 +945,13 @@ ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
                                                     contentRect:ToNSRect(bounds)];
   [ns_window_ setFrame:ToNSRect(bounds) display:NO];
 
-  // add-profiles D3: the window joins the group creating it, or starts one.
+  // The window joins the group creating it, or starts one.
   ClairWindowGroup::Join(this);
-  // add-spaces D3, add-profiles D8: a new window shows the Space last shown
-  // in a key window, which is the Space of the window it was opened from,
-  // when it's of the window's profile; or else the profile's Space shown
-  // most recently, or its first. A member its group creates waits for the
-  // group to show a Space. An incognito or guest window shows its profile's
-  // own.
+  // A new window shows the Space last shown in a key window, which is the Space
+  // of the window it was opened from, when it's of the window's profile; or
+  // else the profile's Space shown most recently, or its first. A member its
+  // group creates waits for the group to show a Space. An incognito or guest
+  // window shows its profile's own.
   space_tabs_ = ClairSpaceTabs::ForProfile(browser->GetProfile());
   if (!space_tabs_->is_regular()) {
     shown_space_ = space_tabs_->private_space();
@@ -967,19 +964,19 @@ ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
   // Before the Peeks, so the lists hear of a tab before it's linked.
   space_tabs_->AddBrowser(this);
   extensions_ = std::make_unique<ClairExtensions>(this);
-  downloads_ = std::make_unique<ClairDownloads>(this);
+  ClairDownloads::Get().Watch(browser->GetProfile());
   // After the bridge, so the bridge hears of tab strip changes first.
   peeks_ = std::make_unique<ClairPeeks>(this);
-  // add-split-view D1: after the Peeks, whose placing it relies on.
+  // After the Peeks, whose placing it relies on.
   splits_ = std::make_unique<ClairSplits>(this);
   clair::ApplyPasswordAndAutofillOverrides(browser->GetProfile());
 
-  // D2: ClairUI returns a window for every browser. A nil window is a bug that
+  // ClairUI returns a window for every browser. A nil window is a bug that
   // must not go unnoticed, so Clair stops rather than show Chromium's window.
   clair_window_ = clair::CreateClairWindow(bridge_);
   CHECK(clair_window_) << "ClairUI returned no window for a browser";
   [bridge_ attachWindow:clair_window_];
-  // add-bookmarks-menu D6: the profile's Bookmarks Bar stays empty.
+  // The profile's Bookmarks Bar stays empty.
   ClairBookmarkBarDrain::WindowOpened(this);
 
   if (auto* zoom = BrowserWindowZoomObserver::From(browser)) {
@@ -987,8 +984,8 @@ ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
         &ClairBrowserWindow::ZoomChanged, weak_factory_.GetWeakPtr()));
   }
 
-  // add-profiles D8: a window of a profile no Space uses hands its pages to
-  // clair.last_space and closes, once Chromium has given it its tabs.
+  // A window of a profile no Space uses hands its pages to clair.last_space and
+  // closes, once Chromium has given it its tabs.
   if (hands_over_) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(
@@ -1013,7 +1010,6 @@ ClairBrowserWindow::~ClairBrowserWindow() {
   DetachFromClairUI();
   zoom_subscription_ = {};
   extensions_.reset();
-  downloads_.reset();
   [ns_window_ detachBrowserWindow];
   [ns_window_ orderOut:nil];
   [ns_window_ close];
@@ -1065,8 +1061,7 @@ std::set<content::WebContents*> ClairBrowserWindow::PagesShownWith(
       peeks_ ? peeks_->PagesShownWith(active)
       : active ? std::set<content::WebContents*>{active}
                : std::set<content::WebContents*>();
-  // add-split-view D5: the split's other pane, beside the active one or the
-  // parent of its Peek.
+  // The split's other pane, beside the active one or the parent of its Peek.
   tabs::TabInterface* tab =
       active ? tabs::TabInterface::MaybeGetFromContents(active) : nullptr;
   if (tabs::TabInterface* parent = tab && peeks_ ? peeks_->ParentOf(tab) : nullptr) {
@@ -1078,7 +1073,7 @@ std::set<content::WebContents*> ClairBrowserWindow::PagesShownWith(
   return pages;
 }
 
-// --- Spaces (add-spaces D3, D4, D5) ---
+// --- Spaces ---
 
 void ClairBrowserWindow::SetShownSpace(const std::string& space) {
   if (space == shown_space_) {
@@ -1086,8 +1081,8 @@ void ClairBrowserWindow::SetShownSpace(const std::string& space) {
   }
   const std::string previous = shown_space_;
   shown_space_ = space;
-  // keep-today-tabs-on-last-window-close D1: a page that asks as the window
-  // closes shows its Space, which stays out of what the next window opens on.
+  // A page that asks as the window closes shows its Space, which stays out of
+  // what the next window opens on.
   if (!IsClosingForGood()) {
     if (IsActive() && space_tabs_ && space_tabs_->is_regular()) {
       clair::ClairSpaceStore::Get()->SetLastSpace(space);
@@ -1123,8 +1118,8 @@ void ClairBrowserWindow::SyncShownSpace() {
 
 namespace {
 
-// share-tabs-across-windows D2: the key window takes back the tab of its
-// still, unless the still has ended meanwhile.
+// The key window takes back the tab of its still, unless the still has ended
+// meanwhile.
 void PostTakeBack(base::WeakPtr<ClairBrowserWindow> window) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(
@@ -1150,8 +1145,9 @@ ClairBrowserWindow* ClairBrowserWindow::HolderOf(const tabs::TabInterface* tab) 
 namespace {
 
 // The row `tab` shows in: its parent if it's a Peek, in whichever window;
-// for a split's pane, the split's row (add-split-view D2): its pane listed in
-// Today, or its leading pane when both are pinned tabs' or favorites'.
+// for a split's pane, the split's row: its pane listed in Today, or its leading
+// pane when both are a pinned or favorited split's. A lone pinned tab's or
+// favorite's page is never a pane.
 tabs::TabInterface* RowOf(tabs::TabInterface* tab) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
   ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
@@ -1170,9 +1166,24 @@ tabs::TabInterface* RowOf(tabs::TabInterface* tab) {
   return panes.front();
 }
 
-// share-tabs-across-windows D2: `row` stopped showing in its window. If no
-// window shows it now, the most recently active window with a still of it
-// takes it back, without becoming key, as Arc does.
+// Whether `tab` is a pane of a pinned or favorited split, whose two pins
+// share its record.
+bool IsPinnedSplitPane(const tabs::TabInterface* tab) {
+  const tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
+  ClairSpaceTabs* lists =
+      partner ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
+  if (!lists) {
+    return false;
+  }
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::Pin* pin = store->Find(lists->PinOf(tab));
+  const clair::Pin* other = store->Find(lists->PinOf(partner));
+  return pin && other && !pin->split.empty() && pin->split == other->split;
+}
+
+// `row` stopped showing in its window. If no window shows it now, the most
+// recently active window with a still of it takes it back, without becoming
+// key, as Arc does.
 void GiveBackToStill(tabs::TabHandle handle) {
   tabs::TabInterface* row = handle.Get();
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(row);
@@ -1190,7 +1201,7 @@ void GiveBackToStill(tabs::TabHandle handle) {
         return true;
       });
   // Only into the Space the window shows, which the still belongs to, or a
-  // favorite's tab of its profile (add-pinned-tabs-and-favorites D2).
+  // favorite's tab of its profile.
   if (!target || target == holder || !target->space_tabs() ||
       (target->space_tabs()->SpaceOf(row) != target->shown_space() &&
        !target->space_tabs()->IsFavoriteTab(row))) {
@@ -1205,8 +1216,8 @@ std::vector<tabs::TabInterface*> ClairBrowserWindow::SpaceTabs() const {
   if (!space_tabs_) {
     return std::vector<tabs::TabInterface*>();
   }
-  // share-tabs-across-windows D1: every window lists the Space's tabs; an
-  // incognito or guest window lists its own.
+  // Every window lists the Space's tabs; an incognito or guest window lists its
+  // own.
   return space_tabs_->is_regular() ? space_tabs_->TabsIn(shown_space_)
                                    : space_tabs_->TabsIn(shown_space_, browser_);
 }
@@ -1224,10 +1235,9 @@ void ClairBrowserWindow::AddRowPins(
     const clair::PinContainer& container,
     bool closed,
     std::vector<const clair::Pin*>& pins) const {
-  // add-tab-folders D9, nest-tab-folders D4: the items in order, as
-  // PinsLogic.pinnedRows lists them in the sidebar: each pinned tab, a pinned
-  // split's two in pane order, and what each folder lists; under a closed
-  // folder, at any depth, only the open tabs it lists.
+  // The items in order, as PinsLogic.pinnedRows lists them in the sidebar: each
+  // pinned tab, a pinned split's two in pane order, and what each folder lists;
+  // under a closed folder, at any depth, only the open tabs it lists.
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   auto add = [&](const clair::Pin* pin) {
     if (!closed ||
@@ -1249,12 +1259,11 @@ void ClairBrowserWindow::AddRowPins(
 }
 
 std::vector<tabs::TabInterface*> ClairBrowserWindow::Rows() const {
-  // add-pinned-tabs-and-favorites D4: the open pinned tabs, then the Today
-  // tabs. Favorites are never rows. nest-tab-folders D10: a closed folder's
-  // tabs aren't, except those it lists.
+  // The open pinned tabs, then the Today tabs. Favorites are never rows. A
+  // closed folder's tabs aren't, except those it lists.
   std::vector<tabs::TabInterface*> rows;
   for (const clair::Pin* pin : RowPins(shown_space_)) {
-    // add-split-view: a pinned split's row is its leading pane's.
+    // A pinned split's row is its leading pane's.
     if (tabs::TabInterface* tab = space_tabs_->BoundTab(pin->id);
         tab && RowOf(tab) == tab) {
       rows.push_back(tab);
@@ -1280,7 +1289,7 @@ bool ClairBrowserWindow::IsActiveRow(const tabs::TabInterface* tab) const {
   }
   tabs::TabInterface* shown =
       peeks_ && peeks_->ParentOf(active) ? peeks_->ParentOf(active) : active;
-  // add-split-view D2: either pane of the shown split.
+  // Either pane of the shown split.
   return active == tab || shown == tab || ClairSplits::PartnerOf(shown) == tab;
 }
 
@@ -1292,13 +1301,13 @@ tabs::TabInterface* ClairBrowserWindow::HighlightedRow() const {
   if (!active || ClairSpaceTabs::IsPlaceholder(active->GetContents())) {
     return nullptr;
   }
-  // A Peek's parent's row, or a split's (add-split-view D2).
+  // A Peek's parent's row, or a split's.
   return RowOf(active);
 }
 
 bool ClairBrowserWindow::IsShownElsewhere(const tabs::TabInterface* row) const {
   ClairBrowserWindow* holder = HolderOf(row);
-  // add-profiles D5: a hidden member shows no tab.
+  // A hidden member shows no tab.
   return holder && holder != this && !holder->IsHiddenMember() &&
          holder->IsActiveRow(row);
 }
@@ -1337,7 +1346,7 @@ void ClairBrowserWindow::ActivateRow(tabs::TabInterface* row,
   }
   ClairBrowserWindow* holder = HolderOf(row);
   ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
-  // add-split-view: a split shows with the pane focused last.
+  // A split shows with the pane focused last.
   tabs::TabInterface* pane = ClairSplits::LastFocusedPane(row);
   tabs::TabInterface* peek = peeks ? peeks->PeekOf(pane) : nullptr;
   ActivateTab(peek ? peek : pane, std::move(options));
@@ -1366,15 +1375,15 @@ tabs::TabInterface* ClairBrowserWindow::NextAfterClose(
   }
   const std::vector<tabs::TabInterface*> rows = Rows();
   auto it = std::ranges::find(rows, row);
-  // add-pinned-tabs-and-favorites D4: a favorite's tab is no row, but its
-  // close shows the tab it was selected from, or else the first row.
+  // A favorite's tab is no row, but its close shows the tab it was selected
+  // from, or else the first row.
   const bool favorite = space_tabs_ && space_tabs_->IsFavoriteTab(row);
   if (it == rows.end() && !favorite) {
     return nullptr;
   }
-  // share-tabs-across-windows D3: from every row, a row another window shows
-  // included; it's taken from there. A close another window started takes
-  // none: the user is looking at that window, maybe at the very row.
+  // From every row, a row another window shows included; it's taken from there.
+  // A close another window started takes none: the user is looking at that
+  // window, maybe at the very row.
   const bool avoid_shown = closing_for_another_window_;
   auto usable = [&](tabs::TabInterface* candidate) {
     return candidate != row && (!avoid_shown || !IsShownElsewhere(candidate));
@@ -1406,9 +1415,8 @@ tabs::TabInterface* ClairBrowserWindow::NextAfterClose(
       }
     }
   }
-  // refine-tab-close-and-launch D1: with no row, an open favorite, before a
-  // new tab page. A pinned tab whose page isn't open is no row, and opens
-  // nothing.
+  // With no row, an open favorite, before a new tab page. A pinned tab whose
+  // page isn't open is no row, and opens nothing.
   return LatestFavorite(usable);
 }
 
@@ -1455,14 +1463,14 @@ bool ClairBrowserWindow::IsCleanNewTabPage(tabs::TabInterface* tab) const {
 }
 
 bool ClairBrowserWindow::IsEmptiedSpacePage(tabs::TabInterface* row) const {
-  // add-split-view: a split of new tab pages isn't the emptied Space's page;
-  // closing it leaves one.
+  // A split of new tab pages isn't the emptied Space's page; closing it leaves
+  // one.
   if (!row || !space_tabs_ || !space_tabs_->is_regular() || RowOf(row) != row ||
       ClairSplits::PartnerOf(row)) {
     return false;
   }
-  // refine-tab-close-and-launch D3: only a clean one, and only when the
-  // close would show nothing else, as an open favorite.
+  // Only a clean one, and only when the close would show nothing else, as an
+  // open favorite.
   const std::vector<tabs::TabInterface*> rows = Rows();
   return rows.size() == 1 && rows.front() == row && IsCleanNewTabPage(row) &&
          !NextAfterClose(row);
@@ -1490,16 +1498,14 @@ void ClairBrowserWindow::CloseTab(tabs::TabInterface* tab) {
   if (!tab) {
     return;
   }
-  // share-tabs-across-windows D3: in whichever window holds it, which picks
-  // its own next tab.
+  // In whichever window holds it, which picks its own next tab.
   if (ClairBrowserWindow* holder = HolderOf(tab); holder && holder != this) {
     base::AutoReset<bool> elsewhere(&holder->closing_for_another_window_, true);
     holder->CloseTab(tab);
     return;
   }
   // The tab closes once the next one shows, which may wait for a page's copy
-  // in another window (share-tabs-across-windows D2): closing first would
-  // close a window holding no other tab.
+  // in another window: closing first would close a window holding no other tab.
   base::OnceClosure close =
       base::BindOnce(&ClairBrowserWindow::CloseTabNow,
                      weak_factory_.GetWeakPtr(), tab->GetHandle());
@@ -1510,10 +1516,9 @@ void ClairBrowserWindow::CloseTab(tabs::TabInterface* tab) {
 
 bool ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
                                       base::OnceClosure* then) {
-  // add-split-view D12: a pane of the shown split closes alone, and the other
-  // pane shows by itself in the split's place. A pane of a pinned or
-  // favorited split takes its pin out of the split, as in Arc (D10), which
-  // Restore Last Closed Tab brings back.
+  // A pane of the shown split closes alone, and the other pane shows by itself
+  // in the split's place. A pane of a pinned or favorited split takes its pin
+  // out of the split, as in Arc, which Restore Last Closed Tab brings back.
   if (tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
       partner && IsActiveRow(tab)) {
     clair::ClairPinStore* store = clair::ClairPinStore::Get();
@@ -1539,15 +1544,14 @@ bool ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
     }
     return true;
   }
-  // D4: Clair picks the next tab first; without one in the Space, a new tab
-  // page takes its place (add-profiles D13).
+  // Clair picks the next tab first; without one in the Space, a new tab
+  // page takes its place.
   if (!IsActiveRow(tab)) {
     return true;
   }
-  // refine-tab-close-and-launch D7: a page or an extension never closes the
-  // window by closing a tab.
+  // A page or an extension never closes the window by closing a tab.
   const bool by_user = then != nullptr;
-  // D13: the emptied Space's own new tab page closes the window, whatever the
+  // The emptied Space's own new tab page closes the window, whatever the
   // page answers about unloading.
   if (by_user && IsEmptiedSpacePage(tab)) {
     KeepEmptiedSpace(tab);
@@ -1556,7 +1560,10 @@ bool ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
   if (tab->GetContents()->NeedToFireBeforeUnloadOrUnloadEvents()) {
     // Chromium asks the page before it closes the tab, and its leave-page
     // confirmation makes the tab active again. The choice waits for the
-    // page's answer, in BeforeUnloadFired().
+    // page's answer, in BeforeUnloadFired(). Known gap: Chromium skips the
+    // handlers of a disabled extension's page and of a tab the actor closes, so
+    // no answer comes, and it picks the next tab by strip order. Telling needs
+    // an accessor on TabStripModel.
     pending_close_ = tab->GetHandle();
     pending_close_for_another_window_ = closing_for_another_window_;
     return true;
@@ -1588,9 +1595,8 @@ void ClairBrowserWindow::CloseTabNow(tabs::TabHandle handle) {
 
 void ClairBrowserWindow::BeforeUnloadFired(content::WebContents* contents,
                                            bool proceed) {
-  // add-profiles D5: staying on a page cancels the window's close, which
-  // Chromium does on hearing the answer, after this; the group's close stops
-  // with it.
+  // Staying on a page cancels the window's close, which Chromium does on
+  // hearing the answer, after this; the group's close stops with it.
   if (!proceed &&
       UnloadController::From(browser_)->is_attempting_to_close_browser()) {
     if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
@@ -1614,7 +1620,7 @@ void ClairBrowserWindow::BeforeUnloadFired(content::WebContents* contents,
                                   pending_close_for_another_window_);
   // Staying on the page leaves everything as it was, the came-from row too.
   // The page agreed to leave, so an emptied Space keeps a new tab page
-  // rather than closing the window (add-profiles D13).
+  // rather than closing the window.
   if (proceed && IsActiveRow(tab) && !ShowNextRow(tab) && RowOf(tab) == tab &&
       space_tabs_ && space_tabs_->is_regular()) {
     OpenNewTabPage(/*show_command_bar=*/true);
@@ -1625,13 +1631,12 @@ void ClairBrowserWindow::CloseTabsBelow(tabs::TabInterface* tab) {
   if (!tab || !space_tabs_) {
     return;
   }
-  // Below the tab's Peek, which goes only with the tab (add-peek D8), over
-  // the Space's rows in every window (share-tabs-across-windows D3).
+  // Below the tab's Peek, which goes only with the tab, over the Space's rows
+  // in every window.
   ClairBrowserWindow* holder = HolderOf(tab);
   ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
-  // add-split-view: a split is one row, which shows where its Today pane is
-  // listed when its other pane is a pinned tab or favorite. Neither pane is
-  // below it.
+  // A split is one row, which shows where its Today pane is listed. Neither
+  // pane is below it.
   tabs::TabInterface* row = RowOf(tab);
   std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(row);
   if (panes.empty()) {
@@ -1639,11 +1644,11 @@ void ClairBrowserWindow::CloseTabsBelow(tabs::TabInterface* tab) {
   }
   const bool row_pinned = !space_tabs_->PinOf(row).empty();
   const std::string space = space_tabs_->SpaceOf(row);
-  // add-pinned-tabs-and-favorites D4: from a pinned tab, the open pinned tabs
-  // below it and every Today tab; from a Today tab, the Today tabs below it.
+  // From a pinned tab, the open pinned tabs below it and every Today tab; from
+  // a Today tab, the Today tabs below it.
   std::vector<tabs::TabInterface*> tabs;
   if (space_tabs_->is_regular()) {
-    // add-tab-folders D9: the pinned rows the window lists.
+    // The pinned rows the window lists.
     for (const clair::Pin* pin : RowPins(space)) {
       if (tabs::TabInterface* bound = space_tabs_->BoundTab(pin->id)) {
         tabs.push_back(bound);
@@ -1711,7 +1716,69 @@ void ClairBrowserWindow::OpenInShownSpace(const GURL& url) {
   Navigate(&params);
 }
 
-// --- Split view (add-split-view D2, D8, D10 to D12) ---
+tabs::TabInterface* ClairBrowserWindow::DuplicateTab(tabs::TabInterface* tab,
+                                                     bool active) {
+  ClairBrowserWindow* holder = HolderOf(tab);
+  if (!tab || !holder) {
+    return nullptr;
+  }
+  TabStripModel* source_strip = holder->browser()->tab_strip_model();
+  const int source_index = source_strip->GetIndexOfTab(tab);
+  // Chromium's own guard, asked of the window that holds it.
+  if (source_index == TabStripModel::kNoTab ||
+      !chrome::CanDuplicateTabAt(holder->browser(), source_index)) {
+    return nullptr;
+  }
+  ClairSpaceTabs* lists = ClairSpaceTabs::ForWebContents(tab->GetContents());
+  const bool bound = lists && !lists->PinOf(tab).empty();
+  TabStripModel* strip = browser_->tab_strip_model();
+  content::WebContents* copy = nullptr;
+  if (holder == this && active) {
+    copy = chrome::DuplicateTabAt(browser_, source_index);
+  } else {
+    // A copy of another window's tab opens here; DuplicateTabAt() would put it
+    // in that window, in whichever Space it shows. A copy in the background is
+    // made the same way, as DuplicateTabAt() always activates its copy, at the
+    // strip's end, where it parts no split's panes.
+    std::unique_ptr<content::WebContents> clone = tab->GetContents()->Clone();
+    copy = clone.get();
+    strip->InsertWebContentsAt(
+        strip->count(), std::move(clone),
+        (active ? AddTabTypes::ADD_ACTIVE : AddTabTypes::ADD_NONE) |
+            AddTabTypes::ADD_INHERIT_OPENER);
+    if (SessionServiceBase* session =
+            GetAppropriateSessionServiceIfExisting(browser_)) {
+      session->TabRestored(copy, /*pinned=*/false);
+    }
+  }
+  tabs::TabInterface* copied =
+      copy ? tabs::TabInterface::MaybeGetFromContents(copy) : nullptr;
+  if (copied && space_tabs_) {
+    // A pinned tab's or favorite's copy is a Today tab at the top.
+    if (bound) {
+      space_tabs_->MoveTab(copied, 0);
+    } else if (holder != this) {
+      space_tabs_->MoveTabBeside(copied, tab, /*after=*/true);
+    }
+  }
+  return copied;
+}
+
+tabs::TabInterface* ClairBrowserWindow::OpenBackgroundTab(const GURL& url) {
+  NavigateParams params(browser_, url, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+  params.disposition = WindowOpenDisposition::kNewBackgroundTab;
+  params.window_action = NavigateParams::WindowAction::kNoAction;
+  Navigate(&params);
+  content::WebContents* contents = params.navigated_or_inserted_contents;
+  tabs::TabInterface* tab =
+      contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
+  if (tab && space_tabs_) {
+    space_tabs_->MoveTab(tab, 0);
+  }
+  return tab;
+}
+
+// --- Split view ---
 
 void ClairBrowserWindow::BringHere(tabs::TabInterface* tab,
                                    base::OnceClosure then) {
@@ -1722,8 +1789,8 @@ void ClairBrowserWindow::BringHere(tabs::TabInterface* tab,
     std::move(then).Run();
     return;
   }
-  // share-tabs-across-windows D1: taken at once, its row with it; the other
-  // window keeps a still if it showed it.
+  // Taken at once, its row with it; the other window keeps a still if it showed
+  // it.
   ClairTakeOptions options;
   options.wait_for_copy = false;
   options.then = std::move(then);
@@ -1733,8 +1800,27 @@ void ClairBrowserWindow::BringHere(tabs::TabInterface* tab,
 void ClairBrowserWindow::SplitTabs(tabs::TabInterface* tab,
                                    tabs::TabInterface* other,
                                    bool other_leading) {
-  if (!tab || !other || tab == other || !splits_) {
+  if (!tab || !other || tab == other || !splits_ ||
+      !ClairSplits::CanSplit(tab) || !ClairSplits::CanSplit(other)) {
     return;
+  }
+  // A pinned tab's or favorite's page stays with its pin, and a copy of it
+  // joins the split, beside the Today tab, whose place the split's row takes,
+  // or at the top with another copy.
+  const bool tab_copied = space_tabs_ && !space_tabs_->PinOf(tab).empty();
+  const bool other_copied = space_tabs_ && !space_tabs_->PinOf(other).empty();
+  tab = splits_->CopyOfPinned(tab);
+  other = splits_->CopyOfPinned(other);
+  if (!tab || !other) {
+    return;
+  }
+  // The copy joins the Today tab's Space, which may be another than the
+  // one shown, so the split's panes share one Today list.
+  if (tab_copied || other_copied) {
+    tabs::TabInterface* copy = other_copied ? other : tab;
+    tabs::TabInterface* beside = copy == other ? tab : other;
+    const bool copy_leading = (copy == other) == other_leading;
+    ClairSplits::PlaceBeside(copy, beside, /*after=*/!copy_leading);
   }
   base::OnceClosure make = base::BindOnce(
       [](base::WeakPtr<ClairBrowserWindow> window, tabs::TabHandle first,
@@ -1760,7 +1846,12 @@ void ClairBrowserWindow::SplitTabs(tabs::TabInterface* tab,
 }
 
 void ClairBrowserWindow::SplitWithNewTab(tabs::TabInterface* tab) {
-  if (!tab || !splits_) {
+  if (!tab || !splits_ || !ClairSplits::CanSplit(tab)) {
+    return;
+  }
+  // A pinned tab's or favorite's copy, the first Today row.
+  tab = splits_->CopyOfPinned(tab);
+  if (!tab) {
     return;
   }
   BringHere(tab, base::BindOnce(
@@ -1781,8 +1872,21 @@ void ClairBrowserWindow::ShowSplit(tabs::TabInterface* tab) {
 
 void ClairBrowserWindow::ReplacePane(tabs::TabInterface* pane,
                                      tabs::TabInterface* replacement) {
-  if (!pane || !replacement || !splits_ || HolderOf(pane) != this) {
+  if (!pane || !replacement || !splits_ || HolderOf(pane) != this ||
+      !ClairSplits::PartnerOf(pane) || replacement == pane ||
+      replacement == ClairSplits::PartnerOf(pane) ||
+      !ClairSplits::CanSplit(replacement)) {
     return;
+  }
+  // A pinned tab's or favorite's copy, in the other pane's Space.
+  tabs::TabInterface* const dropped = replacement;
+  replacement = splits_->CopyOfPinned(replacement);
+  if (!replacement) {
+    return;
+  }
+  if (replacement != dropped) {
+    ClairSplits::PlaceBeside(replacement, ClairSplits::PartnerOf(pane),
+                             /*after=*/!ClairSplits::IsLeading(pane));
   }
   BringHere(replacement,
             base::BindOnce(
@@ -1802,7 +1906,7 @@ void ClairBrowserWindow::SeparateSplit(tabs::TabInterface* tab) {
   if (!partner || !holder || !holder->splits()) {
     return;
   }
-  // D10: a pinned or favorited split's pins take its place.
+  // A pinned or favorited split's pins take its place.
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const clair::Pin* pin =
       space_tabs_ ? store->Find(space_tabs_->PinOf(tab)) : nullptr;
@@ -1855,8 +1959,8 @@ void ClairBrowserWindow::CloseTabsNow(std::vector<tabs::TabHandle> handles) {
 void ClairBrowserWindow::CloseTabsAutomatically(
     const std::vector<tabs::TabHandle>& idle) {
   TabStripModel* strip = browser_->tab_strip_model();
-  // refine-tab-close-and-launch D8: idle rows are never the window's shown
-  // ones; as a guard, a row it shows stays, so no shown Space is emptied.
+  // Idle rows are never the window's shown ones; as a guard, a row it shows
+  // stays, so no shown Space is emptied.
   std::vector<tabs::TabHandle> rows;
   for (const tabs::TabHandle& handle : idle) {
     if (!IsActiveRow(handle.Get())) {
@@ -1864,7 +1968,7 @@ void ClairBrowserWindow::CloseTabsAutomatically(
     }
   }
   // A Peek ends with its tab and isn't kept for Restore Last Closed Tab, as
-  // when its parent closes (add-peek).
+  // when its parent closes.
   std::vector<tabs::TabHandle> peeks;
   for (const tabs::TabHandle& handle : rows) {
     tabs::TabInterface* row = handle.Get();
@@ -1902,7 +2006,7 @@ void ClairBrowserWindow::CloseSplit(tabs::TabInterface* tab) {
   }
   tabs::TabInterface* row = RowOf(tab);
   if (IsActiveRow(row)) {
-    // D4: the next row first; without one, a new tab page.
+    // The next row first; without one, a new tab page.
     base::OnceClosure close =
         base::BindOnce(&ClairBrowserWindow::CloseTabsNow,
                        weak_factory_.GetWeakPtr(), handles);
@@ -1973,15 +2077,24 @@ void ClairBrowserWindow::OpenPeekInSplit(tabs::TabInterface* tab) {
   }
   tabs::TabInterface* parent = peeks->ParentOf(tab) ? peeks->ParentOf(tab) : tab;
   tabs::TabInterface* peek = peeks->PeekOf(parent);
-  // D11: not while the parent is in a split, which holds two tabs.
+  // Not while the parent is in a split, which holds two tabs.
   if (!peek || ClairSplits::PartnerOf(parent)) {
     return;
   }
+  // A pinned tab's or favorite's page stays with its pin, without its Peek, and
+  // a copy of it leads, the first Today row.
+  tabs::TabInterface* lead = holder->splits()->CopyOfPinned(parent);
+  if (!lead) {
+    return;
+  }
   peeks->Expand(parent);
-  holder->splits()->Make(parent, peek, /*other_leading=*/false, 0.5, peek);
+  if (lead != parent && holder->space_tabs()) {
+    holder->space_tabs()->MoveTabBeside(peek, lead, /*after=*/true);
+  }
+  holder->splits()->Make(lead, peek, /*other_leading=*/false, 0.5, peek);
 }
 
-// --- Window groups (add-profiles D3 to D6, D8, D13) ---
+// --- Window groups ---
 
 bool ClairBrowserWindow::IsHiddenMember() const {
   ClairWindowGroup* group = ClairWindowGroup::Of(this);
@@ -2039,8 +2152,8 @@ void ClairBrowserWindow::Reveal(NSWindow* above, bool make_key) {
 }
 
 void ClairBrowserWindow::Conceal(bool order_out) {
-  // D5: a still ends when the group swaps away; the tab stays with the
-  // window that took it, and the placeholder stays active without a still.
+  // A still ends when the group swaps away; the tab stays with the window that
+  // took it, and the placeholder stays active without a still.
   if (still_tab_ != tabs::TabHandle::Null()) {
     still_tab_ = tabs::TabHandle::Null();
     still_image_ = nil;
@@ -2049,9 +2162,10 @@ void ClairBrowserWindow::Conceal(bool order_out) {
   CancelPendingTake();
   if (content::WebContents* active =
           browser_->tab_strip_model()->GetActiveWebContents()) {
-    // add-tab-switcher-and-tabs-menu D4: the pages leave without an active
-    // tab change; the switcher's previews are taken here too.
+    // The pages leave without an active tab change; the switcher's previews are
+    // taken here too.
     KeepPreviews(active, {});
+    ClairSplits::MarkFocusedPane(browser_->tab_strip_model()->GetActiveTab());
     for (content::WebContents* page : PagesShownWith(active)) {
       page->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
     }
@@ -2128,18 +2242,19 @@ void ClairBrowserWindow::ShowRestoredSpace(const std::string& space) {
   if (ShowLaunchPage(space)) {
     return;
   }
-  // A favorite's tab belongs to no Space, and shows in any of its profile's
-  // (add-pinned-tabs-and-favorites D2).
+  // A favorite's tab belongs to no Space, and shows in any of its profile's.
+  // Known gap: a window that quit on a new tab page and kept only a favorite's
+  // tab shows the favorite, even when its Space's tabs came back in another
+  // window.
   if (active && !IsCleanNewTabPage(active) &&
       (space_tabs_->IntendedSpaceOf(active) == space ||
        space_tabs_->IsFavoriteTab(active))) {
     SetShownSpace(space);
     return;
   }
-  // D6: the selected tab didn't come back, as a new tab page, or is of
-  // another Space: the Space's tab that did, or an open favorite, shows in
-  // its place; with neither, a new tab page opens
-  // (refine-tab-close-and-launch D5).
+  // The selected tab didn't come back, as a new tab page, or is of another
+  // Space: the Space's tab that did, or an open favorite, shows in its place;
+  // with neither, a new tab page opens.
   if (!clair::ClairSpaceStore::Get()->Contains(space)) {
     return;
   }
@@ -2210,9 +2325,8 @@ bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   // which joined the Space the window shows. Restored tabs are never on one
   // (clair::DropTabsNotRestored), so that page is the launch's.
   tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
-  // refine-tab-close-and-launch D5: a tab that came back, or an open
-  // favorite, shows before a new tab page: the one last active in the Space,
-  // as switching to it would.
+  // A tab that came back, or an open favorite, shows before a new tab page: the
+  // one last active in the Space, as switching to it would.
   if (space_tabs_ && space_tabs_->is_regular() &&
       clair::ClairSpaceStore::Get()->ProfileOf(space) ==
           clair::ClairProfiles::IDOf(browser_->GetProfile())) {
@@ -2287,7 +2401,7 @@ void ClairBrowserWindow::OpenCommandBarWhenShown() {
     command_bar_when_key_ = true;
     return;
   }
-  // For the tab active now: not for one shown in its place meanwhile (D10).
+  // For the tab active now: not for one shown in its place meanwhile.
   tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
@@ -2324,7 +2438,7 @@ void ClairBrowserWindow::DropPendingTakeOf(const tabs::TabInterface* tab) {
   }
 }
 
-// --- The tab switcher (add-tab-switcher-and-tabs-menu D1, D4) ---
+// --- The tab switcher ---
 
 void ClairBrowserWindow::ShowTab(tabs::TabInterface* tab) {
   ClairBrowserWindow* holder = HolderOf(tab);
@@ -2342,7 +2456,7 @@ void ClairBrowserWindow::ShowTab(tabs::TabInterface* tab) {
     ActivateRow(row);
     return;
   }
-  // add-profiles D3: another profile's tab; the group swaps to its member.
+  // Another profile's tab; the group swaps to its member.
   if (!space_tabs_ || !space_tabs_->is_regular() || !lists ||
       !lists->is_regular() || !lists->IsListed(row)) {
     return;
@@ -2415,7 +2529,8 @@ void ClairBrowserWindow::KeepPreviews(
     // Hidden, a page gives up its compositor, and viz never draws the
     // surface the copy waits for. As Chromium's background thumbnails do, a
     // hidden capture keeps it painting, the page told it's hidden, until the
-    // copy is back.
+    // copy is back. Not ThumbnailTabHelper's own: it captures a hidden tab only
+    // with kTabHoverCardImages, which is off on macOS.
     base::ScopedClosureRunner painting = page->IncrementCapturerCount(
         gfx::Size(), /*stay_hidden=*/true, /*stay_awake=*/false,
         /*is_activity=*/false);
@@ -2439,7 +2554,7 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
       (space == shown_space_ && !again)) {
     return;
   }
-  // add-profiles D3: a Space of another profile is the group's to show.
+  // A Space of another profile is the group's to show.
   if (store->ProfileOf(space) !=
       clair::ClairProfiles::IDOf(browser_->GetProfile())) {
     if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
@@ -2448,9 +2563,8 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
     }
     return;
   }
-  // add-tab-switcher-and-tabs-menu D1: the switcher's tab, a row of the Space
-  // or a favorite, shows in place of the one Clair would pick, so no other
-  // tab shows on the way.
+  // The switcher's tab, a row of the Space or a favorite, shows in place of the
+  // one Clair would pick, so no other tab shows on the way.
   if (tab && space_tabs_->IsListed(tab) &&
       (space_tabs_->SpaceOf(tab) == space || space_tabs_->IsFavoriteTab(tab))) {
     SetShownSpace(space);
@@ -2480,11 +2594,10 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
 }
 
 tabs::TabInterface* ClairBrowserWindow::TabToShowIn(const std::string& space) {
-  // share-tabs-across-windows D3: the tab last active in the Space here,
-  // unless another window shows it; else the Space's most recently active row
-  // that no window shows, from any window.
-  // add-pinned-tabs-and-favorites D2: its open pinned tabs are rows too, and
-  // the favorite last shown in it may show again.
+  // The tab last active in the Space here, unless another window shows it; else
+  // the Space's most recently active row that no window shows, from any window.
+  // Its open pinned tabs are rows too, and the favorite last shown in it may
+  // show again.
   std::vector<tabs::TabInterface*> rows = space_tabs_->PinnedTabsIn(space);
   for (tabs::TabInterface* tab : space_tabs_->TabsIn(space)) {
     if (RowOf(tab) == tab) {
@@ -2519,8 +2632,8 @@ tabs::TabInterface* ClairBrowserWindow::TabToShowAtLaunch(
   if (!space_tabs_ || !space_tabs_->is_regular()) {
     return nullptr;
   }
-  // refine-tab-close-and-launch D4: TabToShowIn() keeps an emptied Space's
-  // new tab page for a switch to it; a launch looks past it.
+  // TabToShowIn() keeps an emptied Space's new tab page for a switch to it; a
+  // launch looks past it.
   if (tabs::TabInterface* target = TabToShowIn(space);
       target && !IsCleanNewTabPage(target)) {
     return target;
@@ -2555,10 +2668,38 @@ void ClairBrowserWindow::ShowTabOfSpace(tabs::TabInterface* target) {
   }
 }
 
+std::vector<ClairBrowserWindow::TabCommandRow>
+ClairBrowserWindow::TabCommandRows() const {
+  std::vector<TabCommandRow> rows;
+  std::set<std::string> splits;
+  for (const clair::Pin* pin : RowPins(shown_space_)) {
+    // A pinned split is one row.
+    if (!pin->split.empty() && !splits.insert(pin->split).second) {
+      continue;
+    }
+    rows.push_back({space_tabs_->BoundTab(pin->id), pin->id});
+  }
+  for (tabs::TabInterface* row : TodayRows()) {
+    rows.push_back({row, std::string()});
+  }
+  return rows;
+}
+
+bool ClairBrowserWindow::HasRowForTabCommand(int command) const {
+  if (command == IDC_SELECT_LAST_TAB) {
+    return !TabCommandRows().empty();
+  }
+  if (command < IDC_SELECT_TAB_0 || command > IDC_SELECT_TAB_7) {
+    return false;
+  }
+  return static_cast<size_t>(command - IDC_SELECT_TAB_0) <
+         TabCommandRows().size();
+}
+
 bool ClairBrowserWindow::ExecuteTabCommand(int command) {
   const bool select_index =
       command >= IDC_SELECT_TAB_0 && command <= IDC_SELECT_TAB_7;
-  // add-tab-switcher-and-tabs-menu D5a: Ctrl+Tab is ClairUI's switcher.
+  // Ctrl+Tab is ClairUI's switcher.
   const bool step = command == IDC_SELECT_NEXT_TAB ||
                     command == IDC_SELECT_PREVIOUS_TAB;
   TabStripModel* strip = browser_->tab_strip_model();
@@ -2569,26 +2710,11 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
   if (select_index || step || command == IDC_SELECT_LAST_TAB) {
     // Over the rows the sidebar lists, where a tab and its Peek are one
     // stop, and never into another Space. A row another window holds is
-    // taken from it (share-tabs-across-windows D3). Every pinned tab is a
-    // row, open or not, and landing on one that isn't opens it; favorites
-    // are none (add-pinned-tabs-and-favorites D4). A closed folder's pinned
-    // tabs are none either, except those it lists (nest-tab-folders D10).
-    struct Slot {
-      raw_ptr<tabs::TabInterface> tab;
-      std::string pin;
-    };
-    std::vector<Slot> slots;
-    std::set<std::string> split_slots;
-    for (const clair::Pin* pin : RowPins(shown_space_)) {
-      // add-split-view: a pinned split is one row.
-      if (!pin->split.empty() && !split_slots.insert(pin->split).second) {
-        continue;
-      }
-      slots.push_back({space_tabs_->BoundTab(pin->id), pin->id});
-    }
-    for (tabs::TabInterface* row : TodayRows()) {
-      slots.push_back({row, std::string()});
-    }
+    // taken from it. Every pinned tab is a row, open or not, and landing on one
+    // that isn't opens it; favorites are none. A closed folder's pinned tabs
+    // are none either, except those it lists.
+    using Slot = TabCommandRow;
+    const std::vector<Slot> slots = TabCommandRows();
     if (slots.empty()) {
       return true;
     }
@@ -2628,9 +2754,8 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
     case IDC_MOVE_TAB_NEXT:
     case IDC_MOVE_TAB_PREVIOUS: {
       // One row down or up within its section, stopping at the ends as
-      // Chromium does (add-pinned-tabs-and-favorites D4), and within its
-      // folder (add-tab-folders D9). The strip keeps its order, which means
-      // nothing to the user (D2).
+      // Chromium does, and within its folder. The strip keeps its order, which
+      // means nothing to the user.
       if (!space_tabs_) {
         return true;
       }
@@ -2662,34 +2787,45 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
       return true;
     }
     case IDC_RESTORE_TAB:
-      // add-pinned-tabs-and-favorites D3: a pin removed after the last tab
-      // Chromium would reopen comes back first. add-profiles D3: what closed
-      // last in any of the group's profiles comes back.
+      // A pin removed after the last tab Chromium would reopen comes back
+      // first. What closed last in any of the group's profiles comes back.
       return clair::RestoreLastClosed(this);
     case IDC_CLOSE_WINDOW:
-      // The user closes the window: its tabs may move to another
-      // (share-tabs-across-windows D4).
+      // The user closes the window: its tabs may move to another.
       WindowCloseRequested();
       return true;
     case IDC_FULLSCREEN:
-      // add-profiles D4: a window covering its group's full-screen one
-      // leaves the group's full screen; Chromium would try to enter its own.
+      // A window covering its group's full-screen one leaves the group's full
+      // screen; Chromium would try to enter its own.
       if (NSWindow* fullscreen = FullscreenNSWindow(); fullscreen != ns_window_) {
         [fullscreen toggleFullScreen:nil];
         return true;
       }
       return false;
-    case IDC_CLOSE_TAB:
-      // A Peek's Cmd+W is ClairPeeks'; it runs first. While the window shows
-      // a still, the still's row is the one closed.
-      CloseTab(still_tab_.Get() ? still_tab_.Get() : active);
+    case IDC_CLOSE_TAB: {
+      // A Peek's Cmd+W is ClairPeeks'; it runs first. Then the sidebar's
+      // rows selected together close together, which ClairUI does.
+      if ([clair_window() closeSelection]) {
+        return true;
+      }
+      // While the window shows a still, the still's row is the one closed.
+      tabs::TabInterface* target = still_tab_.Get() ? still_tab_.Get() : active;
+      // As in Arc, Cmd+W in a pinned or favorited split closes both its pages
+      // and keeps its pins, as its − does; in a Today split, the focused pane
+      // alone.
+      if (IsPinnedSplitPane(target)) {
+        CloseSplit(target);
+      } else {
+        CloseTab(target);
+      }
       return true;
+    }
     default:
       return false;
   }
 }
 
-// --- Tabs shared across windows (share-tabs-across-windows D1, D2, D4) ---
+// --- Tabs shared across windows ---
 
 bool ClairBrowserWindow::CanTake(const tabs::TabInterface* tab) const {
   ClairBrowserWindow* holder = HolderOf(tab);
@@ -2710,8 +2846,8 @@ void ClairBrowserWindow::Take(tabs::TabInterface* tab,
   tabs::TabInterface* row = RowOf(tab);
   const tabs::TabHandle handle = tab->GetHandle();
   ClairBrowserWindow* holder = HolderOf(tab);
-  // D2: the holder keeps a still of what it shows; a hidden member shows
-  // nothing (add-profiles D5).
+  // The holder keeps a still of what it shows; a hidden member shows
+  // nothing.
   if (holder->IsActiveRow(row) && !holder->IsHiddenMember()) {
     if (options.wait_for_copy) {
       // The tab waits for its page's copy, taken while the holder still
@@ -2880,8 +3016,7 @@ void ClairBrowserWindow::MoveFamilyHere(ClairBrowserWindow* from,
   }
   TabStripModel* source = from->browser()->tab_strip_model();
   TabStripModel* target = browser_->tab_strip_model();
-  // add-split-view D7: a split moves whole, as one collection, with its
-  // panes' Peeks.
+  // A split moves whole, as one collection, with its panes' Peeks.
   if (const std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(row);
       !panes.empty() && source->GetIndexOfTab(row) != TabStripModel::kNoTab) {
     std::vector<std::pair<tabs::TabInterface*, tabs::TabInterface*>> peeks;
@@ -2933,7 +3068,9 @@ void ClairBrowserWindow::MoveFamilyHere(ClairBrowserWindow* from,
   for (tabs::TabInterface* member : family) {
     space_tabs_->BeginMove(member);
   }
-  // The tabs and their handles survive the move (design Context).
+  // The tabs and their handles survive the move. Never
+  // chrome::MoveTabsToExistingWindow, which appends and shows the target
+  // window.
   std::vector<std::unique_ptr<tabs::TabModel>> models;
   for (tabs::TabInterface* member : family) {
     const int index = source->GetIndexOfTab(member);
@@ -3032,7 +3169,7 @@ void ClairBrowserWindow::StillTabClosed() {
   if (!placeholder || !space_tabs_) {
     return;
   }
-  // D2: an ordinary new tab page at the top of the shown Space, with the
+  // An ordinary new tab page at the top of the shown Space, with the
   // command bar.
   space_tabs_->ListPlaceholder(browser_->tab_strip_model(), placeholder);
   last_active_[shown_space_] = placeholder->GetHandle();
@@ -3056,8 +3193,7 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target,
   std::vector<tabs::TabHandle> rows;
   for (int i = 0; i < strip->count(); ++i) {
     tabs::TabInterface* tab = strip->GetTabAtIndex(i);
-    // A Peek, and a split's pane that isn't its row, move with their row
-    // (add-split-view D7).
+    // A Peek, and a split's pane that isn't its row, move with their row.
     if (!tab || tab == active_row || tab == except ||
         ClairSpaceTabs::IsPlaceholder(tab->GetContents()) ||
         RowOf(tab) != tab) {
@@ -3076,8 +3212,8 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target,
     if (tabs::TabInterface* row = handle.Get()) {
       target->MoveFamilyHere(this, row);
     }
-    // D2: a third window with a still of it takes it back, as no window
-    // shows it now.
+    // A third window with a still of it takes it back, as no window shows it
+    // now.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&GiveBackToStill, handle));
   }
@@ -3116,8 +3252,8 @@ void ClairBrowserWindow::ForgetFindBar() {
 void ClairBrowserWindow::WindowDidBecomeKey() {
   // A browser that's closing has left Chromium's list of browsers, which
   // CHECKs that an active one is in it. Its window can still become key, as
-  // when it handed its tabs to another window (share-tabs-across-windows D4)
-  // and AppKit orders a child window such as a tooltip.
+  // when it handed its tabs to another window and AppKit orders a child window
+  // such as a tooltip.
   if (detached_ || browser_->IsDeleteScheduled() ||
       browser_->tab_strip_model()->empty()) {
     return;
@@ -3130,14 +3266,13 @@ void ClairBrowserWindow::WindowDidBecomeKey() {
     command_bar_when_key_ = false;
     OpenCommandBarWhenShown();
   }
-  // add-spaces D1: the Space a new window shows; not one shown while the
-  // window closes (keep-today-tabs-on-last-window-close D1).
+  // The Space a new window shows; not one shown while the window closes.
   if (space_tabs_ && space_tabs_->is_regular() && !IsClosingForGood()) {
     clair::ClairSpaceStore::Get()->SetLastSpace(shown_space_);
   }
-  // share-tabs-across-windows D2: a window showing a still takes its tab
-  // back, once AppKit has finished making it key. As in Arc, the click that
-  // made it key reaches no row, so it doesn't wait for that click.
+  // A window showing a still takes its tab back, once AppKit has finished
+  // making it key. As in Arc, the click that made it key reaches no row, so it
+  // doesn't wait for that click.
   if (still_tab_ != tabs::TabHandle::Null()) {
     PostTakeBack(weak_factory_.GetWeakPtr());
   }
@@ -3153,9 +3288,9 @@ void ClairBrowserWindow::WindowGeometryChanged() {
   }
   // The group's hidden members follow the shown one's frame. Session restore
   // builds the window from the first profile it restores, which may be a
-  // hidden member's (add-profiles D6): without this, a window moved or
-  // resized while it showed another profile's Space came back at that
-  // member's old frame. A hidden member's own change goes no further.
+  // hidden member's: without this, a window moved or resized while it showed
+  // another profile's Space came back at that member's old frame. A hidden
+  // member's own change goes no further.
   ClairWindowGroup* group = ClairWindowGroup::Of(this);
   if (group && group->shown() == this && !IsFullscreen() && !IsMinimized()) {
     for (ClairBrowserWindow* member : group->members()) {
@@ -3191,20 +3326,19 @@ bool ClairBrowserWindow::CountEscapeTap(NSEvent* event) {
 void ClairBrowserWindow::WindowFullscreenChanged(bool entered) {
   exclusive_access_context_.WindowFullscreenChanged(entered);
   WindowGeometryChanged();
-  // add-profiles D4: the group's full-screen owner, and its cover.
+  // The group's full-screen owner, and its cover.
   if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
     group->FullscreenChanged(this, entered);
   }
 }
 
 void ClairBrowserWindow::WindowCloseRequested() {
-  // share-tabs-across-windows D4, add-profiles D5: when the user closes the
-  // window, by its close button or File > Close Window, and another regular
-  // window is open, the tabs of every member of its group move there and
-  // none closes. Moving the last one empties a strip, and TabStripEmpty()
-  // closes that browser. With none, the members close through Chromium's
-  // close flow. Every other close, as by an extension or of a profile, is
-  // Chromium's for this browser alone.
+  // When the user closes the window, by its close button or File > Close
+  // Window, and another regular window is open, the tabs of every member of its
+  // group move there and none closes. Moving the last one empties a strip, and
+  // TabStripEmpty() closes that browser. With none, the members close through
+  // Chromium's close flow. Every other close, as by an extension or of a
+  // profile, is Chromium's for this browser alone.
   ClairWindowGroup* group = ClairWindowGroup::Of(this);
   if (group && !browser_->IsDeleteScheduled() && space_tabs_ &&
       space_tabs_->is_regular()) {
@@ -3243,7 +3377,7 @@ void ClairBrowserWindow::ZoomChanged(bool can_show_bubble) {
   if (!zoom) {
     return;
   }
-  // arc-popup-notices D4: the level alone, in the popup.
+  // The level alone, in the popup.
   [clair_window_ showZoomLevel:zoom->GetZoomPercent()];
 }
 
@@ -3262,8 +3396,7 @@ bool ClairBrowserWindow::IsMinimized() const {
 }
 
 bool ClairBrowserWindow::IsFullscreen() const {
-  // add-profiles D4: the cover over a full-screen window is in full screen
-  // with its group.
+  // The cover over a full-screen window is in full screen with its group.
   if (ClairWindowGroup* group = ClairWindowGroup::Of(this);
       group && group->IsFullscreen() && !IsHiddenMember()) {
     return true;
@@ -3294,7 +3427,7 @@ void ClairBrowserWindow::Show() {
   // a restored window that isn't moved quits with no frame in the session
   // and comes back at the default one on the next launch. Hidden members of
   // a group record theirs too, since session restore builds the window from
-  // whichever profile it restores first (add-profiles D6).
+  // whichever profile it restores first.
   if (!placement_recorded_) {
     placement_recorded_ = true;
     if (chrome::ShouldSaveWindowPlacement(browser_)) {
@@ -3305,12 +3438,12 @@ void ClairBrowserWindow::Show() {
               : initial_show_state_);
     }
   }
-  // add-profiles D6: session restore's windows wait until it has finished.
+  // Session restore's windows wait until it has finished.
   if (ClairWindowGroup::HoldsShow(this)) {
     return;
   }
-  // D3: Chromium asks to see a hidden member, as for a link from another app
-  // or Switch to Tab: the group switches to it.
+  // Chromium asks to see a hidden member, as for a link from another app or
+  // Switch to Tab: the group switches to it.
   if (ClairWindowGroup* group = ClairWindowGroup::Of(this);
       group && group->IsHidden(this)) {
     // Start-up showing what it restored, after the arrangement chose.
@@ -3334,8 +3467,8 @@ void ClairBrowserWindow::ShowNow() {
   if (extensions_) {
     extensions_->FlushIfStale();
   }
-  // Change 1's background-relaunch hook keeps this from bringing Clair
-  // forward when it relaunched behind another app.
+  // The background-relaunch hook (update-relaunch-hook.patch) keeps this
+  // from bringing Clair forward when it relaunched behind another app.
   [NSApp activateIgnoringOtherApps:YES];
   [ns_window_ makeKeyAndOrderFront:nil];
   if (!was_visible) {
@@ -3373,24 +3506,24 @@ void ClairBrowserWindow::ShowInactive() {
 }
 
 void ClairBrowserWindow::Close() {
-  // add-peek D9: Peeks close with the window's other tabs; session restore
-  // and Reopen Closed Window leave them out by their tag.
-  // Chromium's close flow: beforeunload may veto it; then the tabs close, and
-  // TabStripEmpty() calls this again for the empty browser, whose deletion
-  // UnloadController then schedules. The browser is never deleted here.
+  // Peeks close with the window's other tabs; session restore and Reopen Closed
+  // Window leave them out by their tag. Chromium's close flow: beforeunload may
+  // veto it; then the tabs close, and TabStripEmpty() calls this again for the
+  // empty browser, whose deletion UnloadController then schedules. The browser
+  // is never deleted here.
   UnloadController* unload = UnloadController::From(browser_);
   unload->OnWindowClosing();
   if (!browser_->IsDeleteScheduled() &&
       !unload->is_attempting_to_close_browser()) {
-    // add-profiles D5: a warning, as of downloads in progress, stopped the
-    // close before it started; the group's close stops with it.
+    // A warning, as of downloads in progress, stopped the close before it
+    // started; the group's close stops with it.
     if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
       group->CloseCancelled(this);
     }
     return;
   }
   if (browser_->IsDeleteScheduled()) {
-    // add-profiles D4: a cover over this window stays, as the window.
+    // A cover over this window stays, as the window.
     if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
       group->OwnerClosing(this);
     }
@@ -3418,10 +3551,10 @@ void ClairBrowserWindow::Activate() {
   [ns_window_ makeKeyAndOrderFront:nil];
 }
 
-// add-profiles D3: a member its group keeps hidden stays as it is, whoever
-// asks (an extension's chrome.windows.update, DevTools): ordering it back
-// would show it beside the shown member, and the group gives it the shown
-// member's frame when it swaps it in. Activate() reaches it, as a switch.
+// A member its group keeps hidden stays as it is, whoever asks (an extension's
+// chrome.windows.update, DevTools): ordering it back would show it beside the
+// shown member, and the group gives it the shown member's frame when it swaps
+// it in. Activate() reaches it, as a switch.
 
 void ClairBrowserWindow::Deactivate() {
   if (IsHiddenMember()) {
@@ -3536,8 +3669,7 @@ void ClairBrowserWindow::SetStatusURL(const GURL& url,
 
 void ClairBrowserWindow::UpdateTitleBar() {
   // The title isn't drawn, but the Window menu and Mission Control show it.
-  // add-pinned-tabs-and-favorites D8: the active row's custom name, if it has
-  // one.
+  // The active row's custom name, if it has one.
   if (tabs::TabInterface* row = HighlightedRow(); row && space_tabs_) {
     if (const std::string name = space_tabs_->NameOf(row); !name.empty()) {
       ns_window_.title = base::SysUTF8ToNSString(name);
@@ -3561,7 +3693,7 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
                                             content::WebContents* new_contents,
                                             int index,
                                             int reason) {
-  // Before anything below moves the keyboard (migrate-window-to-appkit D14).
+  // Before anything below moves the keyboard.
   if (find_bar_) {
     find_bar_->ActiveTabWillChange();
   }
@@ -3579,28 +3711,31 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
   const bool old_closed =
       !old_tab || browser_->tab_strip_model()->GetIndexOfTab(old_tab) ==
                       TabStripModel::kNoTab;
-  // keep-today-tabs-on-last-window-close D1: the window's tabs are closing
-  // one by one as it goes. A tab made active between two closes shows
-  // nothing, neither its Space nor its page. A page that asks before the
-  // window closes becomes active with the tab it replaces still there, and
-  // shows as usual.
+  // The window's tabs are closing one by one as it goes. A tab made active
+  // between two closes shows nothing, neither its Space nor its page. A page
+  // that asks before the window closes becomes active with the tab it replaces
+  // still there, and shows as usual.
   const UnloadController* unload = UnloadController::From(browser_);
   if (old_closed && unload && unload->is_attempting_to_close_browser()) {
     return;
   }
-  // add-spaces D3: the window shows the active tab's Space. Chromium tells
-  // the window before the lists hear of a new tab: a restored one already
-  // carries its Space, and a new one joins the shown Space.
+  // A split leaving the window comes back with the pane, or the pane's Peek,
+  // that was focused.
   tabs::TabInterface* new_tab =
       tabs::TabInterface::MaybeGetFromContents(new_contents);
-  // share-tabs-across-windows D2: the placeholder under a still is in no
+  if (!old_closed && (!new_tab || RowOf(new_tab) != RowOf(old_tab))) {
+    ClairSplits::MarkFocusedPane(old_tab);
+  }
+  // The window shows the active tab's Space. Chromium tells the window before
+  // the lists hear of a new tab: a restored one already carries its Space, and
+  // a new one joins the shown Space. The placeholder under a still is in no
   // Space, and leaves the shown Space and the came-from row alone.
   const bool new_is_placeholder = ClairSpaceTabs::IsPlaceholder(new_contents);
   const bool old_is_placeholder =
       old_contents && ClairSpaceTabs::IsPlaceholder(old_contents);
   if (space_tabs_ && new_tab && !new_is_placeholder) {
-    // nest-tab-folders D10: before ClairUI hears of the Space or the tab, so
-    // a closed folder lists its row by then.
+    // Before ClairUI hears of the Space or the tab, so a closed folder lists
+    // its row by then.
     space_tabs_->TabShown(new_tab);
     const std::string space = space_tabs_->IntendedSpaceOf(new_tab);
     if (!space.empty() && space != shown_space_) {
@@ -3608,7 +3743,7 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
     }
     last_active_[shown_space_] = new_tab->GetHandle();
   }
-  // D4: the row the user came from, unless a close or Clair's own choice
+  // The row the user came from, unless a close or Clair's own choice
   // changed the active tab.
   if (new_is_placeholder) {
     // The still keeps the row the user came to it from.
@@ -3621,27 +3756,27 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
   } else if (choosing_next_ || old_closed) {
     came_from_ = tabs::TabHandle::Null();
   } else if (new_tab) {
-    // A tab and its Peek, or a split's panes (add-split-view), are one row.
+    // A tab and its Peek, or a split's panes, are one row.
     tabs::TabInterface* row = RowOf(old_tab);
     if (RowOf(new_tab) != row) {
       came_from_ = row->GetHandle();
     }
   }
-  // D1: another tab became active here than the one a take waits for, as
-  // when the user selected another row meanwhile: the take is dropped.
+  // Another tab became active here than the one a take waits for, as when the
+  // user selected another row meanwhile: the take is dropped.
   if (!new_is_placeholder && taking_ != tabs::TabHandle::Null() &&
       (!new_tab || new_tab->GetHandle() != taking_)) {
     CancelPendingTake();
   }
-  // D2: another tab became active, which ends the still: the still's tab came
+  // Another tab became active, which ends the still: the still's tab came
   // back, or the user selected another row or Space. A member swapped away
-  // kept its placeholder without a still (add-profiles D5); it closes too.
+  // kept its placeholder without a still; it closes too.
   if (!new_is_placeholder && (still_tab_ != tabs::TabHandle::Null() ||
                               placeholder_ != tabs::TabHandle::Null())) {
     EndStill();
   }
-  // D2: the row shown until now goes back to a window with a still of it,
-  // if no window shows it once the strip is done.
+  // The row shown until now goes back to a window with a still of it, if no
+  // window shows it once the strip is done.
   if (old_tab && !old_closed && !old_is_placeholder) {
     tabs::TabInterface* old_row = RowOf(old_tab);
     if (!new_tab || RowOf(new_tab) != old_row) {
@@ -3649,11 +3784,11 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
           FROM_HERE, base::BindOnce(&GiveBackToStill, old_row->GetHandle()));
     }
   }
-  // A tab and its Peek show together (add-peek D4).
+  // A tab and its Peek show together.
   const std::set<content::WebContents*> shown = PagesShownWith(new_contents);
-  // add-tab-switcher-and-tabs-menu D4: the switcher's previews, while the
-  // pages leaving are still in the card: once ClairUI takes a page's view out
-  // of the window, its surface can't be copied.
+  // The switcher's previews, while the pages leaving are still in the card:
+  // once ClairUI takes a page's view out of the window, its surface can't be
+  // copied.
   if (old_contents) {
     KeepPreviews(old_contents, shown);
   }
@@ -3686,8 +3821,8 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
 
 void ClairBrowserWindow::OnTabDetached(content::WebContents* contents,
                                        bool was_active) {
-  // add-profiles D5: a hidden member needs no tab of its own; when its last
-  // one is taken or closes, it closes.
+  // A hidden member needs no tab of its own; when its last one is taken or
+  // closes, it closes.
   if (IsHiddenMember()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(
@@ -3738,9 +3873,9 @@ PinnedToolbarActions* ClairBrowserWindow::GetPinnedToolbarActions() {
 }
 
 void ClairBrowserWindow::SetFocusToLocationBar(bool is_user_initiated) {
-  // Cmd+L: the command bar on the current URL (D10). Chromium also asks for
-  // the location bar on its own, as when a new tab page loads, which would
-  // open the command bar over every new window; that keeps the page focused.
+  // Cmd+L: the command bar on the current URL. Chromium also asks for the
+  // location bar on its own, as when a new tab page loads, which would open the
+  // command bar over every new window; that keeps the page focused.
   if (!is_user_initiated) {
     return;
   }
@@ -3816,7 +3951,7 @@ void ClairBrowserWindow::ShowIntentPickerBubble(
 
 void ClairBrowserWindow::ShowBookmarkBubble(const GURL& url,
                                             bool already_bookmarked) {
-  // D10: no bookmarks in the interface.
+  // No bookmarks in the interface.
   LogUnavailable("The bookmark bubble");
 }
 
@@ -3857,8 +3992,7 @@ ClairBrowserWindow::PreHandleKeyboardEvent(
     const input::NativeWebKeyboardEvent& event) {
   // As BrowserNativeWidgetMac: key equivalents with modifiers were offered to
   // CommandDispatcher already; the page may have them first unless they're a
-  // browser shortcut.
-  // add-peek D6: Esc while Confirm shows closes the Peek before the page
+  // browser shortcut. Esc while Confirm shows closes the Peek before the page
   // sees it.
   if (peeks_) {
     const content::KeyboardEventProcessingResult result =
@@ -3867,9 +4001,8 @@ ClairBrowserWindow::PreHandleKeyboardEvent(
       return result;
     }
   }
-  // arc-popup-notices D3: an Esc for the page counts towards the double tap
-  // that leaves the window's full screen, and the page still gets it. A
-  // Peek's Esc is the Peek's.
+  // An Esc for the page counts towards the double tap that leaves the window's
+  // full screen, and the page still gets it. A Peek's Esc is the Peek's.
   if (!peeks_ ||
       !peeks_->ParentOf(browser_->tab_strip_model()->GetActiveTab())) {
     exclusive_access_context_.CountEscapeTap(event.os_event.Get());
@@ -3892,7 +4025,7 @@ bool ClairBrowserWindow::HandleKeyboardEvent(
   if (!ShouldHandleKeyboardEvent(event)) {
     return false;
   }
-  // add-peek D6: an Esc the Peek's page didn't use closes the Peek.
+  // An Esc the Peek's page didn't use closes the Peek.
   if (peeks_ && peeks_->HandleKeyboardEvent(event)) {
     return true;
   }

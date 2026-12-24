@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compiles Clair's app icon set into the two files Chromium's macOS bundle takes
-# its icon from (design D3 of the redesign-app-icon-as-cabbit change).
+# its icon from.
 #
 #   compile-icon.sh resources/icon/AppIcon.appiconset out/
 #     ->  out/Assets.car   asset catalog, compiled by actool: what macOS shows

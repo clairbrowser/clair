@@ -21,12 +21,12 @@ class ModalDialogHost;
 
 namespace constrained_window {
 
-// Clair's native browser window (replace-browser-window design D9) hosts
-// tab-modal dialogs in an NSView that no Views widget owns, so Chromium can't
-// position them and leaves them as free top-level windows in the middle of the
-// screen. These place such a dialog at the host's GetDialogPosition(), in
-// screen coordinates; ui/views/cocoa/clair_native_parent.mm keeps it a child
-// window of the host's window, so it sits over the page and moves with it.
+// Clair's native browser window hosts tab-modal dialogs in an NSView that no
+// Views widget owns, so Chromium can't position them and leaves them as free
+// top-level windows in the middle of the screen. These place such a dialog at
+// the host's GetDialogPosition(), in screen coordinates;
+// ui/views/cocoa/clair_native_parent.mm keeps it a child window of the host's
+// window, so it sits over the page and moves with it.
 
 // Whether `parent_view` is in a window that no Views widget owns (Clair's
 // native window), where a browser-modal dialog can't be a sheet and is

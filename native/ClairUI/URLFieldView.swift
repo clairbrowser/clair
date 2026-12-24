@@ -5,17 +5,16 @@
 import AppKit
 import ClairHost
 
-/// The sidebar's URL field, as in Arc (migrate-sidebar-to-appkit D20): the
-/// host or full URL, or a magnifier and the placeholder on a new tab page;
-/// the not-secure mark; the permission indicators; and, while the pointer is
-/// over the key window's sidebar, copy and site-controls buttons at its
-/// trailing end, which fade in. A click on the text opens the command bar on
-/// the current URL. Arc's flat fill darkens under the pointer (design D18).
+/// The sidebar's URL field, as in Arc: the host or full URL, or a magnifier
+/// and the placeholder on a new tab page; the not-secure mark; the permission
+/// indicators; and, while the pointer is over the key window's sidebar, copy
+/// and site-controls buttons at its trailing end, which fade in. A click on
+/// the text opens the command bar on the current URL. Arc's flat fill darkens
+/// under the pointer.
 ///
-/// One row (adopt-idiomatic-appkit-window D6) whose text takes the room the
-/// rest leave and truncates; it reads the model in `updateConstraints()`
-/// and `layout()` (D9), and the buttons' fade, an animation, is an effect of
-/// the model and the sidebar's hover.
+/// One row whose text takes the room the rest leave and truncates; it reads
+/// the model in `updateConstraints()` and `layout()`, and the buttons' fade,
+/// an animation, is an effect of the model and the sidebar's hover.
 final class URLFieldView: NSView {
   static let height: CGFloat = 36
   static let cornerRadius: CGFloat = 10
@@ -43,9 +42,9 @@ final class URLFieldView: NSView {
 
   /// The permission indicators, in the order they show, with their symbols
   /// and tooltips: screen sharing alone, since a tab that uses the camera or
-  /// the microphone shows the recording dot on its row instead, and location
-  /// shows nowhere but in page info (add-tab-recording-indicator D6). The
-  /// page toolbar and a split's pane headers show them too.
+  /// the microphone, or is itself shared, shows the recording dot on its row instead, and location
+  /// shows nowhere but in page info. The page toolbar and a split's pane
+  /// headers show them too.
   static let indicatorSymbols: [(TabIndicators, String, String)] = [
     (
       .screenCapture, "rectangle.inset.filled.on.rectangle",
@@ -89,8 +88,7 @@ final class URLFieldView: NSView {
   /// site-controls button shows on hover; it holds the popover in the
   /// accessibility tree, after the buttons, where XCUITest finds it. It
   /// shows the popover only when this button opened it, and closes it when
-  /// the field goes away: nothing hands it to the toolbar
-  /// (migrate-window-to-appkit D12).
+  /// the field goes away: nothing hands it to the toolbar.
   private let anchor: PopoverAnchorView
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
   /// Fades the buttons in and out as the sidebar's hover, the window's key
@@ -159,7 +157,7 @@ final class URLFieldView: NSView {
     // Every indicator and both buttons in the narrowest sidebar make the row
     // longer than the field: its end gives way, past the field's edge, before
     // the controls or the sidebar's chosen width, which it would otherwise
-    // widen (adopt-idiomatic-appkit-window D3).
+    // widen.
     let rowEnd = row.trailingAnchor.constraint(equalTo: trailingAnchor)
     rowEnd.priority = .sidebarWidth - 10
     NSLayoutConstraint.activate([
@@ -231,8 +229,7 @@ final class URLFieldView: NSView {
     let isWindowKey = model.isWindowKey
     for button in [copy, siteControls] + indicators.map(\.1) { button.isWindowKey = isWindowKey }
     // A click while the popover is open only closes it: the transient
-    // popover takes the press, and the button must not then open it again
-    // (arc-site-control-center design D2).
+    // popover takes the press, and the button must not then open it again.
     siteControls.ignoresClicks = model.isSiteControlCenterOpen
     super.layout()
   }
@@ -381,7 +378,7 @@ final class URLFieldView: NSView {
   override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }
 
   /// Copy URL, and Show as Toolbar: the field shows only while the toolbar is
-  /// off (add-page-toolbar D8).
+  /// off.
   private func contextMenu() -> NSMenu {
     var entries: [MenuBuilder.Entry] = []
     if display != nil {

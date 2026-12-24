@@ -6,8 +6,7 @@
 //
 // Posts real key events, with Ctrl and Shift held across steps, which
 // XCUITest's typeKey can't do: it lets go of its modifiers after each key.
-// For Ctrl+Tab's switcher (add-tab-switcher-and-tabs-menu design D8), in Arc
-// and in Clair. The steps run in order:
+// For Ctrl+Tab's switcher. The steps run in order:
 //
 //   ctrldown, ctrlup     press or release Control
 //   shiftdown, shiftup   press or release Shift

@@ -1,11 +1,11 @@
 # Keeps the certificate data that Chromium compiles in and trusts for 10 weeks
-# from lapsing as the engine ages (keep-certificate-data-current). The update
-# checker's hunk that lets the PKI metadata component through, beside the
-# certificate revocation list, is in clair/restore-web-store.patch.
+# from lapsing as the engine ages. The update checker's hunk that lets the PKI
+# metadata component through, beside the certificate revocation list, is in
+# clair/restore-web-store.patch.
 
 # Not a revert: the PKI metadata component (CT log list, static key pins and
 # Chrome Root Store) downloads over HTTPS only, under the rule the revocation
-# list's downloads follow (D2).
+# list's downloads follow.
 --- a/chrome/browser/component_updater/pki_metadata_component_installer_policy.cc
 +++ b/chrome/browser/component_updater/pki_metadata_component_installer_policy.cc
 @@ -38,7 +38,10 @@

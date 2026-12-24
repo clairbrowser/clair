@@ -8,8 +8,8 @@ import XCTest
 
 extension Harness {
   /// Settings › General's "Automatically close unpinned tabs", in hours, 0
-  /// for Off (auto-close-unpinned-tabs D2). Clair reads it on every sweep, so
-  /// it may be written while Clair runs.
+  /// for Off. Clair reads it on every sweep, so it may be written while Clair
+  /// runs.
   static func setAutoCloseHours(_ hours: Int) throws {
     let result = try run(
       "/usr/bin/defaults", ["write", bundleID, "ClairCloseUnpinnedTabsAfterHours", "-int", String(hours)])
@@ -23,9 +23,8 @@ extension Harness {
   }
 }
 
-/// Closing idle unpinned tabs (auto-close-unpinned-tabs task 3.2), with one
-/// hour of the setting made one second (D7), so "12 hours" is 12 seconds and
-/// the sweep runs every second.
+/// Closing idle unpinned tabs, with one hour of the setting made one second,
+/// so "12 hours" is 12 seconds and the sweep runs every second.
 @MainActor
 final class TabAutoCloseTests: NativeWindowTestCase {
   static let hourSeconds = ["CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS": "1"]
@@ -49,6 +48,16 @@ final class TabAutoCloseTests: NativeWindowTestCase {
 
   func isOpen(_ browser: Browser, _ suffix: String) async throws -> Bool {
     try await browser.target(endingWith: suffix) != nil
+  }
+
+  /// Sleeps until `time`, and not at all once it has passed: for a tab that
+  /// has to have been idle for a time, some of which the test's own steps
+  /// took.
+  func sleep(until time: Date) async throws {
+    let left = time.timeIntervalSinceNow
+    if left > 0 {
+      try await Task.sleep(for: .seconds(left))
+    }
   }
 
   /// Idle Today tabs close, one asking before leaving among them, without a
@@ -138,6 +147,7 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     _ = try await browser.open(url("counter.html?shown"))
     let shown = await browser.waitForActiveRow("Counter shown")
     try require(shown, "Counter shown isn't active: \(browser.activeRow ?? "none")")
+    let idleSince = Date.now
 
     // An incognito window with two pages, the first hidden.
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
@@ -153,9 +163,13 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     browser.ui.typeText(url("index.html?private-b") + "\n")
     let second = await browser.waitForTarget("index.html?private-b")
     try require(second, "The incognito window didn't open its second page")
+    let privateIdleSince = Date.now
 
-    // tab-auto-close, "Off".
-    try await Task.sleep(for: .seconds(16))
+    // tab-auto-close, "Off". The sweep runs every second, and one that took
+    // Off for no time at all would close the idle tab at its first: the tab
+    // has been hidden through the incognito window's steps, and this makes
+    // that six sweeps at least. Only time passing shows a tab staying.
+    try await sleep(until: idleSince.addingTimeInterval(6))
     let offIdle = try await isOpen(browser, "counter.html?idle")
     XCTAssertTrue(offIdle, "An idle tab closed while the setting is Off")
 
@@ -188,7 +202,9 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Choosing 12 hours didn't close the idle tabs and the Peek: \(browser.tabTitles)")
     let shownOpen = try await isOpen(browser, "counter.html?shown")
     XCTAssertTrue(shownOpen, "The shown tab closed")
-    // "Incognito".
+    // "Incognito": hidden for the 12 seconds and two sweeps more, where a
+    // regular window's tab would have closed.
+    try await sleep(until: privateIdleSince.addingTimeInterval(14))
     let privateOpen = try await isOpen(browser, "index.html?private-a")
     XCTAssertTrue(privateOpen, "The incognito window's hidden tab closed")
   }
@@ -215,11 +231,12 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     _ = try await browser.open(url("counter.html?other"))
     let otherActive = await browser.waitForActiveRow("Counter other")
     try require(otherActive, "Counter other isn't active: \(browser.activeRow ?? "none")")
+    let hiddenSince = Date.now
     try await browser.quit()
     try await relaunch(browser)
 
-    // design D3: hidden just now, it counts from when it was hidden, not
-    // from when it was first shown.
+    // Hidden just now, it counts from when it was hidden, not from when it
+    // was first shown.
     let restored = await browser.waitForTarget("counter.html?long", seconds: 30)
     try require(restored, "Counter long wasn't restored")
     try await Task.sleep(for: .seconds(3))
@@ -230,7 +247,9 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     // the chosen time": still open when Clair quits, it closes after the
     // launch.
     try await browser.quit()
-    try await Task.sleep(for: .seconds(26))
+    // Quit until the tab has been hidden for 26 seconds, past the setting,
+    // counting the time it was hidden while Clair ran.
+    try await sleep(until: hiddenSince.addingTimeInterval(26))
     try await relaunch(browser)
     let restoredAgain = await browser.waitForTarget("pins.html", seconds: 30)
     try require(restoredAgain, "The session wasn't restored: the pinned page didn't come back")

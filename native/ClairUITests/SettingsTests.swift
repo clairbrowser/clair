@@ -64,8 +64,8 @@ struct SettingsWindowTests {
     #expect(item.target == nil)
   }
 
-  /// add-profiles D12: the window opens on General each time, whichever page
-  /// it showed when it closed.
+  /// The window opens on General each time, whichever page it showed when it
+  /// closed.
   @Test func opensOnGeneralEachTime() throws {
     let settings = SettingsWindowController(host: FakeHost(), defaults: defaults)
     settings.show()
@@ -89,6 +89,30 @@ struct SettingsWindowTests {
     #expect(TabAutoClosePreference.hours(in: defaults) == 12)
     defaults.set(0, forKey: TabAutoClosePreference.key)
     #expect(TabAutoClosePreference.hours(in: defaults) == 0)
+  }
+
+  /// The key and its two values are a stored format, which the engine reads
+  /// too: anything but "command" means Ctrl.
+  @Test func theSpacesShortcutIsCtrlUnlessCmdIsStored() {
+    #expect(SpaceShortcutPreference.key == "ClairSpaceShortcutModifier")
+    let preference = SpaceShortcutPreference(defaults: defaults)
+    #expect(preference.modifier == .control)
+    defaults.set("command", forKey: SpaceShortcutPreference.key)
+    #expect(preference.modifier == .command)
+    defaults.set("option", forKey: SpaceShortcutPreference.key)
+    #expect(preference.modifier == .control)
+    defaults.set(true, forKey: SpaceShortcutPreference.key)
+    #expect(preference.modifier == .control)
+    preference.modifier = .command
+    #expect(defaults.string(forKey: SpaceShortcutPreference.key) == "command")
+    preference.modifier = .control
+    #expect(defaults.string(forKey: SpaceShortcutPreference.key) == "control")
+  }
+
+  /// The subtitle names the keys the tabs use, which are the other choice's.
+  @Test func theSpacesShortcutsSubtitleNamesTheTabsKeys() {
+    #expect(SpaceShortcutPreference.subtitle(for: .control) == "Tabs use ⌘1, ⌘2, ⌘3…")
+    #expect(SpaceShortcutPreference.subtitle(for: .command) == "Tabs use ⌃1, ⌃2, ⌃3…")
   }
 
   @Test func anUnknownAutoCloseValueShowsAsThreeDays() {
@@ -133,14 +157,13 @@ struct SettingsWindowTests {
   }
 }
 
-// MARK: Link rules (add-link-rules)
+// MARK: Link rules
 
-/// FakeHost keeps the rules as the engine's store does (add-link-rules D1,
-/// D3, D4; import-link-rules D5, D6).
+/// FakeHost keeps the rules as the engine's store does.
 @MainActor
 struct LinkRuleHostTests {
-  /// Every row of `dia-reference/README.md`'s rewriting table: the text as
-  /// the row's new option keeps it.
+  /// Dia's rewriting of each kind of text, as measured: the text as the
+  /// row's new option keeps it.
   @Test func rewritesATextAsDiaDoes() {
     let host = FakeHost()
     let table: [(LinkRuleMatch, String, String)] = [
@@ -164,8 +187,8 @@ struct LinkRuleHostTests {
   }
 }
 
-/// The Link Rules dialog (add-link-rules D5), one case per scenario of the
-/// link-rules spec from "Link Rules dialog" to "Discarding edits".
+/// The Link Rules dialog, one case per scenario of the link-rules spec from
+/// "Link Rules dialog" to "Discarding edits".
 @MainActor
 final class LinkRulesDialogTests {
   private let host = FakeHost()
@@ -419,7 +442,7 @@ final class LinkRulesDialogTests {
     #expect(answers == [false])
   }
 
-  // MARK: Options, placeholders and rewriting (import-link-rules D7)
+  // MARK: Options, placeholders and rewriting
 
   /// A new row matching `match` and holding `text`.
   private func row(_ match: LinkRuleMatch, _ text: String) throws -> (LinkRulesState, LinkRulesState.Row.ID) {
@@ -502,7 +525,7 @@ final class LinkRulesDialogTests {
   }
 }
 
-/// Settings › Links' "Link Rules…" (add-link-rules D7).
+/// Settings › Links' "Link Rules…".
 @MainActor
 struct LinkRulesButtonTests {
   private let defaults: UserDefaults = {

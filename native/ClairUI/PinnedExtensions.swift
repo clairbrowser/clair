@@ -5,8 +5,8 @@
 import AppKit
 import ClairHost
 
-/// How pinned extensions wrap, as in Arc (arc-site-control-center design D1):
-/// as few rows as the width allows, then as few columns as those rows allow.
+/// How pinned extensions wrap, as in Arc: as few rows as the width allows,
+/// then as few columns as those rows allow.
 nonisolated struct PinnedExtensionsGrid: Equatable {
   static let spacing: CGFloat = 8
   static let tileHeight: CGFloat = 28
@@ -38,8 +38,8 @@ nonisolated struct PinnedExtensionsGrid: Equatable {
   }
 }
 
-/// An extension badge's colours (arc-site-control-center design D10). Chromium
-/// reports nil for colours the extension didn't set.
+/// An extension badge's colours. Chromium reports nil for colours the
+/// extension didn't set.
 enum ExtensionBadgeColors {
   /// Clair's badge, where Chromium has its own default: black on white, or
   /// white on near-black in Dark Mode, so it stands out from the tile.
@@ -76,12 +76,11 @@ enum ExtensionBadgeColors {
 
 
 /// An extension action's icon in a square box, its badge at the box's
-/// bottom-trailing corner, and dimmed while its action is off for the tab
-/// (migrate-sidebar-to-appkit D20). The sidebar's tile, the toolbar's button
-/// and the Site Control Center's tile draw it, the last without the badge.
-/// Without an icon it shows a puzzle piece in the button's grey. Its pieces
-/// are placed by constraints around the box, in the middle of the glyph
-/// (adopt-idiomatic-appkit-window D6).
+/// bottom-trailing corner, and dimmed while its action is off for the tab.
+/// The sidebar's tile, the toolbar's button and the Site Control Center's
+/// tile draw it, the last without the badge. Without an icon it shows a
+/// puzzle piece in the button's grey. Its pieces are placed by constraints
+/// around the box, in the middle of the glyph.
 final class ExtensionGlyphView: NSView, TintedGlyph {
   private let icon = ImageView()
   private let puzzle = NSImageView.symbol("puzzlepiece", size: 13)
@@ -158,7 +157,7 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 
     /// The layer scales the image, which keeps its edges as the sidebar's
     /// other icons have them, where drawing it in `draw(_:)` smooths them
-    /// differently (migrate-sidebar-to-appkit D20).
+    /// differently.
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
@@ -224,14 +223,13 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
   }
 }
 
-/// Any extension's tile in the Site Control Center (migrate-sidebar-to-appkit
-/// D20): 48 × 32 pt, without its badge's text, whose fill darkens with the
-/// pointer over the tile's view, badge included (migrate-window-to-appkit
-/// D5). A left click does nothing while the action is off for the tab, but
-/// its highlight and menu still work. A right click or a Control-click opens
-/// the extension's menu. The sidebar's is `PinnedExtensionTile`, the page
-/// header's `ToolbarExtensionButton`; all three are on `IconButton`
-/// (adopt-idiomatic-appkit-window D8).
+/// Any extension's tile in the Site Control Center: 48 × 32 pt, without its
+/// badge's text, whose fill darkens with the pointer over the tile's view,
+/// badge included. A left click does nothing while the action is off for the
+/// tab, but its highlight and menu still work. A right click or a
+/// Control-click opens the extension's menu. The sidebar's is
+/// `PinnedExtensionTile`, the page header's `ToolbarExtensionButton`; all
+/// three are on `IconButton`.
 final class ExtensionButtonView: IconButton {
   /// The tile's corners.
   static let tileCornerRadius: CGFloat = 8
@@ -354,10 +352,9 @@ private final class ExtensionTileContent: NSView, TintedGlyph {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// A pinned extension's tile in the sidebar (migrate-sidebar-to-appkit D20):
-/// the URL field's fill, darker under the pointer, under the extension's
-/// icon and badge, sharing its row with the others; on `IconButton`
-/// (adopt-idiomatic-appkit-window D8), as wide as its grid's column. A left
+/// A pinned extension's tile in the sidebar: the URL field's fill, darker
+/// under the pointer, under the extension's icon and badge, sharing its row
+/// with the others; on `IconButton`, as wide as its grid's column. A left
 /// click does nothing while the action is off for the tab, but its highlight
 /// and menu still work. A right click or a Control-click opens the
 /// extension's menu.
@@ -380,8 +377,7 @@ final class PinnedExtensionTile: IconButton {
       size: NSSize(width: PinnedExtensionsGrid.tileHeight, height: PinnedExtensionsGrid.tileHeight))
     // The tile is as wide as its column: the grid makes the columns as wide
     // as each other. A column count from a wider sidebar, until the next
-    // layout counts again, squeezes the tiles rather than widen the sidebar
-    // (adopt-idiomatic-appkit-window D3).
+    // layout counts again, squeezes the tiles rather than widen the sidebar.
     setContentHuggingPriority(.init(1), for: .horizontal)
     setContentCompressionResistancePriority(.sidebarWidth - 10, for: .horizontal)
     // While pressed, the fill and the icon each dim on their own, not as one
@@ -437,11 +433,10 @@ final class PinnedExtensionTile: IconButton {
   override func accessibilityValue() -> Any? { badgeText }
 }
 
-/// A pinned extension's button in a page header (add-page-toolbar D4): an
-/// icon button with Arc's 16 pt icon and the action's badge, on `IconButton`
-/// (adopt-idiomatic-appkit-window D8). A left click does nothing while the
-/// action is off for the tab, but its highlight and menu still work. A right
-/// click or a Control-click opens the extension's menu.
+/// A pinned extension's button in a page header: an icon button with Arc's 16
+/// pt icon and the action's badge, on `IconButton`. A left click does nothing
+/// while the action is off for the tab, but its highlight and menu still
+/// work. A right click or a Control-click opens the extension's menu.
 final class ToolbarExtensionButton: IconButton {
   let extensionID: String
   private let glyphView = ExtensionGlyphView(
@@ -490,16 +485,14 @@ final class ToolbarExtensionButton: IconButton {
   override func accessibilityValue() -> Any? { badgeText }
 }
 
-/// The sidebar's pinned extensions, shown while any is pinned
-/// (migrate-sidebar-to-appkit D20): as few rows of tiles as the width allows,
-/// then as few columns as those rows allow, a shorter last row staying at the
-/// leading edge with tiles of the same width (arc-site-control-center design
-/// D1).
+/// The sidebar's pinned extensions, shown while any is pinned: as few rows of
+/// tiles as the width allows, then as few columns as those rows allow, a
+/// shorter last row staying at the leading edge with tiles of the same width.
 ///
-/// A grid view (adopt-idiomatic-appkit-window D6, rule 1): it doesn't wrap,
-/// so `layout()` takes the column count from `PinnedExtensionsGrid` for its
-/// width, before its views are laid out, and builds the rows again only when
-/// the count or the tiles change, which settles in one more pass.
+/// A grid view: it doesn't wrap, so `layout()` takes the column count from
+/// `PinnedExtensionsGrid` for its width, before its views are laid out, and
+/// builds the rows again only when the count or the tiles change, which
+/// settles in one more pass.
 final class PinnedExtensionsView: NSView {
   /// Runs an action from its tile.
   var run: (String) -> Void = { _ in }

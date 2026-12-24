@@ -8,19 +8,18 @@ import Testing
 
 @testable import ClairUI
 
-/// The recording dot (add-tab-recording-indicator D1 to D3): what shows it,
-/// what it is, and its pulse; and its larger style on the tab switcher's
-/// cards (add-switcher-recording-dot D1, D2).
+/// The recording dot: what shows it, what it is, and its pulse; and its
+/// larger style on the tab switcher's cards.
 @MainActor
 struct RecordingDotTests {
-  /// The camera or the microphone shows it, alone or with any other bit;
-  /// screen capture, location and a blocked permission don't.
+  /// The camera, the microphone or being shared shows it, alone or with any
+  /// other bit; screen capture, location and a blocked permission don't.
   @Test func theCameraOrTheMicrophoneRecords() {
-    let bits: [TabIndicators] = [.camera, .microphone, .location, .screenCapture, .blockedPermission]
+    let bits: [TabIndicators] = [.camera, .microphone, .location, .screenCapture, .blockedPermission, .shared]
     for combination in 0..<(1 << bits.count) {
       var indicators: TabIndicators = []
       for (index, bit) in bits.enumerated() where combination & (1 << index) != 0 { indicators.insert(bit) }
-      let expected = indicators.contains(.camera) || indicators.contains(.microphone)
+      let expected = indicators.contains(.camera) || indicators.contains(.microphone) || indicators.contains(.shared)
       #expect(indicators.isRecording == expected, "\(indicators.rawValue)")
     }
   }
@@ -114,7 +113,7 @@ struct RecordingDotTests {
     window.close()
   }
 
-  // MARK: The switcher's card's (add-switcher-recording-dot D1, D2)
+  // MARK: The switcher's card's
 
   /// A 20 pt white disc holding a 14 pt red core, in the same colours and
   /// with the same label, and no clicks of its own.

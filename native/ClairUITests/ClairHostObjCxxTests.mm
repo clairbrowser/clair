@@ -53,6 +53,14 @@
 }
 - (void)moveTab:(ClairTabID)tabID toSpace:(ClairSpaceID)spaceID {
 }
+- (void)playMediaInTab:(ClairTabID)tabID {
+}
+- (void)pauseMediaInTab:(ClairTabID)tabID {
+}
+- (void)previousMediaTrackInTab:(ClairTabID)tabID {
+}
+- (void)nextMediaTrackInTab:(ClairTabID)tabID {
+}
 - (NSArray<id<ClairProfile>>*)profiles {
   return @[];
 }
@@ -164,7 +172,7 @@
 }
 @end
 
-// A rule as ClairUI hands it over (add-link-rules design D4).
+// A rule as ClairUI hands it over.
 @interface ObjCxxLinkRule : NSObject <ClairLinkRule>
 @end
 
@@ -191,13 +199,13 @@
   XCTAssertEqualObjects(host.chromiumVersion, @"156.0.8078.73");
   XCTAssertEqual(host.silentRelaunchBlockers & ClairRelaunchBlockersIncognitoWindow,
                  ClairRelaunchBlockersIncognitoWindow);
-  // The Space calls (add-spaces design D9), as the overlay calls them.
+  // The Space calls, as the overlay calls them.
   ClairSpaceID space = [host createSpaceNamed:@(std::string("Work").c_str())
                                          icon:nil
                                       profile:@"Default"];
   XCTAssertNotNil(space);
   XCTAssertNil([host createSpaceNamed:@"" icon:@"💼" profile:@"Default"]);
-  // The profile calls (add-profiles design D11).
+  // The profile calls.
   __block ClairProfileID created = nil;
   [host createProfileNamed:@"Work"
                 completion:^(ClairProfileID profileID) {
@@ -216,21 +224,21 @@
   [host quitWithoutWarning];
   [host deleteAllDataAndQuit];
   XCTAssertEqual([host tabsInSpace:space].count, 0u);
-  // The pin calls (add-pinned-tabs-and-favorites design D10).
+  // The pin calls.
   XCTAssertEqual([host pinnedItemsInSpace:space].count, 0u);
   XCTAssertEqual([host favoritesOfProfile:@"Default"].count, 0u);
   [host pinTab:3 inFolder:nil atIndex:0];
   [host setName:nil forTab:3];
   ClairPinID pin = @(std::string("6f1c0d1e-0000-4000-8000-000000000000").c_str());
   [host movePin:pin toSpace:space folder:nil atIndex:NSIntegerMax];
-  // The folder calls (add-tab-folders design D2).
+  // The folder calls.
   ClairFolderID folder_id = [host createFolderNamed:@(std::string("Trip").c_str())
                                             inSpace:space
                                              folder:nil
                                             atIndex:NSIntegerMax];
   XCTAssertNotNil(folder_id);
   XCTAssertNil([host createFolderNamed:@"" inSpace:space folder:folder_id atIndex:0]);
-  // Folders in folders (nest-tab-folders design D2, D3).
+  // Folders in folders.
   [host moveFolder:folder_id toSpace:space folder:nil atIndex:0];
   int max_depth = ClairMaxFolderDepth;
   XCTAssertEqual(max_depth, 7);
@@ -238,9 +246,9 @@
   [host setFolder:folder_id open:NO];
   XCTAssertNil([host turnFolderIntoSpace:folder_id]);
   [host setPinnedURL:[NSURL URLWithString:@"https://example.com/"] forPin:pin];
-  // The pinned split calls (add-split-view design D10).
+  // The pinned split calls.
   [host separatePinnedSplit:@(std::string("0e4b2a10-0000-4000-8000-000000000000").c_str())];
-  // The link rule calls (add-link-rules design D4, import-link-rules D6).
+  // The link rule calls.
   XCTAssertEqual(host.linkRules.count, 0u);
   [host replaceLinkRules:@[ [[ObjCxxLinkRule alloc] init] ]];
   XCTAssertTrue([host isValidLinkRuleText:@"example.com" forMatch:ClairLinkRuleMatchDomain]);
@@ -270,7 +278,7 @@
   XCTAssertEqual(ClairSuggestionKindBookmark, 4);
   std::string kinds[] = {"regular", "incognito", "guest"};
   XCTAssertEqual(kinds[ClairProfileKindGuest], "guest");
-  // add-split-view design D2: the side a split's new tab takes.
+  // The side a split's new tab takes.
   std::string sides[] = {"leading", "trailing"};
   XCTAssertEqual(sides[ClairSplitSideTrailing], "trailing");
   for (Protocol* protocol in @[
@@ -286,8 +294,7 @@
        ]) {
     XCTAssertTrue(protocol_conformsToProtocol(protocol, @protocol(NSObject)));
   }
-  // add-download-animation D2: the overlay sends it to the window a download
-  // came from.
+  // The overlay sends it to the window a download came from.
   struct objc_method_description started = protocol_getMethodDescription(
       @protocol(ClairWindow), @selector(downloadDidStart:), YES, YES);
   XCTAssertTrue(started.name == @selector(downloadDidStart:));

@@ -1,10 +1,10 @@
-# Option+click on a link opens it in a split on macOS, as in Dia
-# (add-split-view design D6), instead of downloading it. Chromium already maps
-# Cmd+Option+click to split view; plain Option+click now does the same, in the
-# renderer's click policy and in the browser's click disposition. The link
-# then reaches the browser as WindowOpenDisposition::NEW_SPLIT_VIEW, which the
-# native window handles (clair_window_hooks.mm). Option+click no longer
-# downloads; Save Link As… in the context menu still does.
+# Option+click on a link opens it in a split on macOS, as in Dia, instead of
+# downloading it. Chromium already maps Cmd+Option+click to split view; plain
+# Option+click now does the same, in the renderer's click policy and in the
+# browser's click disposition. The link then reaches the browser as
+# WindowOpenDisposition::NEW_SPLIT_VIEW, which the native window handles
+# (clair_window_hooks.mm). Option+click no longer downloads; Save Link As… in
+# the context menu still does.
 
 --- a/ui/base/window_open_disposition_utils.cc
 +++ b/ui/base/window_open_disposition_utils.cc

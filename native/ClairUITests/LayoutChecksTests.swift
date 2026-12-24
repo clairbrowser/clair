@@ -7,8 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The launch check that AppKit keeps views up to date
-/// (adopt-idiomatic-appkit-window D9).
+/// The launch check that AppKit keeps views up to date.
 @MainActor
 struct ObservationCheckTests {
   @Test func passesWhenAViewFollowsWhatItRead() {
@@ -34,7 +33,7 @@ struct ObservationCheckTests {
   }
 }
 
-/// The layout check that runs in Clair under `CLAIR_LAYOUT_CHECK` (D12).
+/// The layout check that runs in Clair under `CLAIR_LAYOUT_CHECK`.
 @MainActor
 @Suite(.serialized)
 struct LayoutCheckTests {
@@ -80,8 +79,8 @@ struct LayoutCheckTests {
 
   /// A view of the system's private frameworks isn't Clair's to lay out: the
   /// input source's indicator, a remote view in a child window, said it was
-  /// ambiguous while an input method was chosen (task 9.10). Made outside
-  /// its view service, such a view throws, so the bundle's rule is tested.
+  /// ambiguous while an input method was chosen. Made outside its view
+  /// service, such a view throws, so the bundle's rule is tested.
   @Test func leavesOutTheSystemsPrivateViews() throws {
     let remote: AnyClass = try #require(NSClassFromString("NSRemoteView"))
     #expect(LayoutCheck.isPrivateSystemBundle(Bundle(for: remote).bundlePath))
@@ -92,8 +91,7 @@ struct LayoutCheckTests {
   }
 
   /// A popover's window and a child panel, such as the tab switcher's, are
-  /// the watched window's child windows, which the check walks too
-  /// (adopt-idiomatic-appkit-window D12, as built (phase 8)).
+  /// the watched window's child windows, which the check walks too.
   @Test func namesAViewInAPopoverAndInAChildPanel() throws {
     let window = Self.window(holding: Widthless(), sound: true)
     window.orderFront(nil)
@@ -141,6 +139,29 @@ struct LayoutCheckTests {
     #expect(reports.isEmpty)
   }
 
+  /// Regression: the runtime suite failed on "CapsuleLabelView (clair.toast)
+  /// has an ambiguous layout, at {{0, 0}, {0, 0}}". AppKit hadn't laid the
+  /// window out yet in the turn the toast was added, and a label has no size
+  /// in the layout before its first pass, so a sound view read as ambiguous.
+  @Test func passesASoundViewAddedSinceTheLastLayoutPass() throws {
+    let window = Self.window(holding: Widthless(), sound: true)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let content = try #require(window.contentView)
+    let toast = CapsuleLabelView(
+      text: "Cannot Add New Pane", font: CapsuleLabelView.toastFont, identifier: "clair.toast")
+    content.addSubview(constrained: toast)
+    NSLayoutConstraint.activate([
+      toast.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+      toast.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+    ])
+    var reports: [String] = []
+    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    check.watch(window)
+    check.check()
+    #expect(reports.isEmpty, "\(reports)")
+  }
+
   /// Once started, it checks after the run loop's turn, without being asked.
   @Test func checksAfterATurnOfTheRunLoop() {
     let window = Self.window(holding: Widthless(), sound: false)
@@ -166,13 +187,13 @@ struct LayoutCheckTests {
   }
 }
 
-/// The unit tests' own check, `expectSoundLayout` (D12).
+/// The unit tests' own check, `expectSoundLayout`.
 @MainActor
 @Suite(.serialized)
 struct SoundLayoutTests {
   private let sizes = [NSSize(width: 120, height: 40), NSSize(width: 600, height: 80)]
 
-  @Test func failsOnAnAmbiguousView() {
+  @Test func failsOnAnAmbiguousView() async {
     let container = NSView()
     let loose = NSView()
     container.addSubview(constrained: loose)
@@ -181,14 +202,14 @@ struct SoundLayoutTests {
       loose.leadingAnchor.constraint(equalTo: container.leadingAnchor),
       loose.topAnchor.constraint(equalTo: container.topAnchor),
     ])
-    let faults = layoutFaults(of: container, sizes: sizes)
+    let faults = await layoutFaults(of: container, sizes: sizes)
     #expect(faults.count == 2, "\(faults)")
     #expect(faults.allSatisfy { $0.contains("NSView has an ambiguous layout") })
   }
 
   /// Two required widths that don't fit the container fail at the small size
   /// only (`native-layer`, "Constraints that conflict at a small size").
-  @Test func failsAtTheSizeThatConflicts() {
+  @Test func failsAtTheSizeThatConflicts() async {
     let container = NSView()
     let first = NSView(), second = NSView()
     for view in [first, second] { container.addSubview(constrained: view) }
@@ -200,17 +221,19 @@ struct SoundLayoutTests {
       first.topAnchor.constraint(equalTo: container.topAnchor), second.topAnchor.constraint(equalTo: container.topAnchor),
       first.heightAnchor.constraint(equalToConstant: 10), second.heightAnchor.constraint(equalToConstant: 10),
     ])
-    let faults = layoutFaults(of: container, sizes: [NSSize(width: 164, height: 40), NSSize(width: 500, height: 40)])
+    let faults = await layoutFaults(
+      of: container, sizes: [NSSize(width: 164, height: 40), NSSize(width: 500, height: 40)])
     #expect(!faults.isEmpty)
     #expect(faults.allSatisfy { $0.contains("at 164 × 40") }, "\(faults)")
   }
 
-  @Test func passesASoundStackView() {
+  @Test func passesASoundStackView() async {
     let stack = NSStackView(views: [NSTextField.label("A label"), NSImageView.symbol("plus", size: 16)])
     stack.orientation = .horizontal
     stack.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
     // Narrower than its content: the label cuts its text short.
-    #expect(layoutFaults(of: stack, sizes: [NSSize(width: 60, height: 30), NSSize(width: 600, height: 30)]).isEmpty)
+    let faults = await layoutFaults(of: stack, sizes: [NSSize(width: 60, height: 30), NSSize(width: 600, height: 30)])
+    #expect(faults.isEmpty)
   }
 
   /// A log that can't be read fails the check: no pass is taken for one

@@ -4,14 +4,13 @@
 
 import AppKit
 
-/// What a key pressed in the find field does (migrate-window-to-appkit D13).
-/// As in the command bar, a key that ends an input method's composition never
-/// reaches here.
+/// What a key pressed in the find field does. As in the command bar, a key
+/// that ends an input method's composition never reaches here.
 enum FindKey: Equatable {
   case find(forward: Bool)
   case close
   /// Tab and Shift+Tab select the field's text and keep the keyboard there:
-  /// find has no other control that takes it (migrate-window-to-appkit D13).
+  /// find has no other control that takes it.
   case selectAll
   /// Taken, and nothing done: a held Return, and Ctrl+Return.
   case nothing
@@ -34,11 +33,10 @@ enum FindKey: Equatable {
   }
 }
 
-/// The find field at the focused pane's top-trailing corner (design D8,
-/// migrate-window-to-appkit D13, D14): a magnifier, the field, the result and
-/// three buttons, in a row (adopt-idiomatic-appkit-window D6). The field holds
-/// what the user typed; the model gives it only the result, which the bar
-/// reads as it lays out (D9).
+/// The find field at the focused pane's top-trailing corner: a magnifier, the
+/// field, the result and three buttons, in a row. The field holds what the
+/// user typed; the model gives it only the result, which the bar reads as it
+/// lays out.
 ///
 /// Its size is its content's. In a pane too narrow for it, which the window
 /// says at `.overlayFit`, the field gives up its width first; past that the
@@ -51,7 +49,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     static let fieldWidth: CGFloat = 180
     /// The field's height. Its frame is 2 pt beyond its room each side,
     /// where its alignment rectangle, which the row places, ends; VoiceOver
-    /// reads it a point larger each way (migrate-window-to-appkit D13).
+    /// reads it a point larger each way.
     static let fieldHeight: CGFloat = 16
     static let resultMinimumWidth: CGFloat = 44
     static let cornerRadius: CGFloat = 10
@@ -76,18 +74,18 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   let nextButton: FindButton
   let closeButton: FindButton
   /// The text find opened with, searched once as the view joins its window,
-  /// which steps to its next match (migrate-window-to-appkit D13).
+  /// which steps to its next match.
   private var openingText: String?
   /// What's in the field but for what an input method is composing: what
   /// the keys and the buttons search: a composition isn't searched until
-  /// it's committed (migrate-window-to-appkit D13).
+  /// it's committed.
   private var committedText: String
   /// The find the result was last worded for.
   private var shownFind: FindState?
 
   /// Opens with `text`, which it searches as it joins its window when
   /// `searches`: the text find opened with, not one Chromium gave it since
-  /// and has searched itself (D14).
+  /// and has searched itself.
   init(text: String, searches: Bool = true, model: BrowserWindowModel, actions: (any OverlayActions)?) {
     self.model = model
     self.actions = actions
@@ -200,7 +198,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
 
   /// Shows `text`, when given and it differs, all selected, and gives the
   /// field the keyboard with all its text selected when `takesKeyboard`, also
-  /// while it's being edited, as Chrome's find bar does (D14); otherwise the
+  /// while it's being edited, as Chrome's find bar does; otherwise the
   /// keyboard stays where it is. A text the user is composing with an input
   /// method is left alone. Nothing is searched: the engine searches what it
   /// gives. Returns whether the field holds `text`.
@@ -232,7 +230,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
 
   func controlTextDidChange(_ notification: Notification) {
     // The search waits for an input method to commit its text, so a
-    // composition isn't searched (migrate-window-to-appkit D13).
+    // composition isn't searched.
     guard !field.hasMarkedText else { return }
     committedText = field.text
     updateButtons()
@@ -278,9 +276,9 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     }
   }
 
-  /// The result, from the model, before the row is laid out (D9), worded
-  /// only when it changed: a lookup in the catalog isn't for every layout
-  /// pass. And the bar's layers, in its own bounds.
+  /// The result, from the model, before the row is laid out, worded only when
+  /// it changed: a lookup in the catalog isn't for every layout pass. And the
+  /// bar's layers, in its own bounds.
   override func layout() {
     let find = model.find
     if find != shownFind {
@@ -373,9 +371,8 @@ final class FindButton: IconButton {
 
 /// A symbol that VoiceOver reads as an image: identified by the symbol's
 /// name and labelled with the system's description of it, with a capital,
-/// so the runtime tests and `compare.sh` find it (migrate-window-to-appkit
-/// D10): find's magnifier, the command bar's, and the crashed page's
-/// warning. Its size is the symbol's.
+/// so the runtime tests and `compare.sh` find it: find's magnifier, the
+/// command bar's, and the crashed page's warning. Its size is the symbol's.
 final class SymbolElementView: NSImageView {
   private let name: String
 

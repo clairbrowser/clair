@@ -9,7 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-// MARK: Recent tabs (tab-switcher, "Recent tabs"; design D1)
+// MARK: Recent tabs (tab-switcher, "Recent tabs")
 
 /// A window's recents, read through its controller as Chromium drives it.
 @MainActor
@@ -30,6 +30,35 @@ struct RecentTabsTests {
     // Home shows the tab last shown there.
     window.browser.showSpace(home)
     #expect(recents.prefix(2) == ["Recipes", "Mail"])
+  }
+
+  /// tab-switcher, "Another profile" and "Back to a profile": the recents are
+  /// the shown Space's profile's, its favorites included, and each profile's
+  /// order is kept while the window shows another.
+  @Test func theyStayInTheShownProfile() throws {
+    let home = window.browser.shownSpaceID
+    let work = window.host.addSpaces("Work")[0]
+    let studio = window.host.addSpaces("Studio")[0]
+    window.host.setProfile(window.host.addProfile("Office"), forSpace: studio)
+    let office = try #require(window.model.spaces.space(studio)?.profileID)
+    window.browser.addTab(title: "Recipes")
+    window.browser.openPin(window.host.addPin(url: "https://calendar.example/", title: "Calendar", inSpace: nil))
+    window.browser.showSpace(work)
+    window.browser.addTab(title: "Mail")
+    let own = recents
+    // An empty Space opens an untitled new tab page, which counts too.
+    #expect(own.filter { !$0.isEmpty } == ["Mail", "Calendar", "Recipes"])
+
+    window.browser.showSpace(studio)
+    window.browser.addTab(title: "Invoices")
+    window.browser.openPin(
+      window.host.addPin(url: "https://chat.example/", title: "Chat", inSpace: nil, profile: office))
+    #expect(recents.prefix(2) == ["Chat", "Invoices"])
+    #expect(Set(recents).isDisjoint(with: ["Mail", "Calendar", "Recipes"]))
+
+    window.browser.showSpace(home)
+    #expect(Set(recents) == Set(own))
+    #expect(recents.dropFirst().first == "Mail")
   }
 
   @Test func aPinnedTabLeavesWhenItsPageCloses() throws {
@@ -93,6 +122,25 @@ struct RecentTabsTests {
     #expect(incoming.recentTabIDs.prefix(2) == [docs.tabID, mail.tabID])
   }
 
+  /// A window restored at launch, first shown by a profile swap, keeps its
+  /// active tab, so the engine reports none: that tab was missing from the
+  /// recents, and Ctrl+Tab did nothing from the next tab opened.
+  @Test func aSwappedInWindowsOwnTabEntersTheList() throws {
+    window.browser.addTab(title: "Mail")
+    let office = window.host.addProfile("Office")
+    let studio = try #require(window.host.createSpace(named: "Studio", icon: nil, profile: office))
+    let member = FakeBrowser(host: window.host)
+    member.showSpace(studio)
+    let invoices = member.addTab(title: "Invoices")
+    let incoming = BrowserWindowController(browser: member, spaces: member.spaces)
+    member.clairWindow = incoming
+    incoming.shownSpaceDidChange(
+      studio, from: window.browser.shownSpaceID, swappedInFor: window.browser.browserID)
+    #expect(incoming.recentTabIDs == [invoices.tabID])
+    let clients = member.addTab(title: "Clients")
+    #expect(incoming.recentTabIDs == [clients.tabID, invoices.tabID])
+  }
+
   @Test func rowsResolveFromThePeekAndTheTrailingPane() {
     let parent = FakeTab(id: 1, title: "Parent", peekID: 2)
     let peek = FakeTab(id: 2, title: "Peek", peekParentID: 1)
@@ -114,7 +162,7 @@ struct RecentTabsTests {
   }
 }
 
-// MARK: The switcher's state (design D2, D3)
+// MARK: The switcher's state
 
 struct SwitcherStateTests {
   let t0 = ContinuousClock.now
@@ -203,7 +251,7 @@ struct SwitcherStateTests {
   }
 }
 
-// MARK: The keys and the pointer (design D2)
+// MARK: The keys and the pointer
 
 /// A window the switcher sits over, standing in for the controller.
 @MainActor
@@ -220,16 +268,20 @@ final class StubSwitcherHost: TabSwitcherHost {
   /// When set, previews wait here instead of arriving at once.
   var holdsPreviews = false
   var heldPreviews: [(TabID, (NSImage?) -> Void)] = []
+  /// How many times the switcher said it was about to open.
+  private(set) var willOpen = 0
 
   init() {
     switcherWindow.isReleasedWhenClosed = false
   }
 
+  func switcherWillOpen() { willOpen += 1 }
+
   func switcherCards(for entries: [TabID]) -> [SwitcherCard] {
     entries.map {
       SwitcherCard(
         id: $0, paneIDs: [$0], title: "Tab \($0)", favicons: [nil], label: "Tab \($0)",
-        isRecording: recording.contains($0))
+        indicators: recording.contains($0) ? .camera : [])
     }
   }
 
@@ -399,6 +451,14 @@ struct TabSwitcherKeyTests {
     #expect(!switcher.state.isOpen)
   }
 
+  /// Ctrl+Tab tells the window before the switcher opens, so that a folder's
+  /// popover holding its keyboard goes first (a review finding).
+  @Test func theWindowHearsBeforeItOpens() {
+    switcher.handle(key(48, .control))
+    #expect(host.willOpen == 1)
+    #expect(switcher.state.isOpen)
+  }
+
   @Test func theShownTabClosingCancels() {
     switcher.handle(key(48, .control))
     switcher.tabsDidChange(open: [2, 3, 4])
@@ -406,7 +466,7 @@ struct TabSwitcherKeyTests {
   }
 }
 
-// MARK: The panel's place (design D3)
+// MARK: The panel's place
 
 struct SwitcherLayoutTests {
   /// tab-switcher, "Five cards": about 938 by 189 points.
@@ -458,11 +518,11 @@ struct SwitcherCardTests {
   }
 
   /// tab-switcher, "Recording dot on a card": the camera, the microphone or
-  /// both; not screen capture or location alone.
+  /// both, or a tab that's shared; not screen capture or location alone.
   @Test func theCameraOrTheMicrophoneRecords() {
     let cases: [(TabIndicators, Bool)] = [
       ([], false), (.camera, true), (.microphone, true), ([.camera, .microphone], true), (.screenCapture, false),
-      (.location, false), ([.screenCapture, .microphone], true),
+      (.location, false), ([.screenCapture, .microphone], true), (.shared, true),
     ]
     for (indicators, expected) in cases {
       let tab = FakeTab(id: 1, title: "Meeting", indicators: indicators)
@@ -489,7 +549,7 @@ struct SwitcherCardTests {
   }
 }
 
-// MARK: The panel's content (adopt-idiomatic-appkit-window D6)
+// MARK: The panel's content
 
 /// The cards the panel draws from `TabSwitcherPanelModel`.
 @MainActor
@@ -509,7 +569,8 @@ struct TabSwitcherContentTests {
   ) -> SwitcherCard {
     let panes = panes ?? [id]
     return SwitcherCard(
-      id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title, isRecording: isRecording)
+      id: id, paneIDs: panes, title: title, favicons: panes.map { _ in nil }, label: title,
+      indicators: isRecording ? .camera : [])
   }
 
   /// Shows `cards` with `selection`, as the switcher does, with the panel
@@ -594,7 +655,7 @@ struct TabSwitcherContentTests {
   }
 
   /// A view laid out by constraints with one card to the most the switcher
-  /// shows (adopt-idiomatic-appkit-window D12).
+  /// shows.
   @Test(arguments: [1, 5])
   func itsLayoutIsSound(cards: Int) {
     #expect(SwitcherState.maxCards == 5)
@@ -607,7 +668,7 @@ struct TabSwitcherContentTests {
     expectSoundLayout(of: content, sizes: [size])
   }
 
-  // MARK: The recording dot (add-switcher-recording-dot D4, D6)
+  // MARK: The recording dot
 
   /// tab-switcher, "Recording dot on a card": its centre is 4 pt in from the
   /// preview's leading and top edges, over the preview and its border, on a
@@ -679,7 +740,7 @@ struct TabSwitcherContentTests {
   }
 
   /// The cards follow the model with nothing telling them, in the next
-  /// layout pass (adopt-idiomatic-appkit-window D9).
+  /// layout pass.
   @Test func theCardsFollowTheModel() {
     let content = show([card(1, "One"), card(2, "Two")], selection: 1)
     let views = content.cardViews

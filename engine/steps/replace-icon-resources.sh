@@ -1,8 +1,8 @@
 #!/bin/bash
 # Replaces Chromium's app icon and product logos with Clair's, in a patched
-# Chromium source tree (change 1 design D2, redesign-app-icon-as-cabbit design D3 and D5).
+# Chromium source tree.
 #
-#   replace-icon-resources.sh build/src [resources/icon]
+#   replace-icon-resources.sh [--no-compile] build/src [resources/icon]
 #
 # Compiles <icon-dir>/AppIcon.appiconset with compile-icon.sh and copies Assets.car
 # and app.icns into chrome/app/theme/chromium/mac/. Then copies every entry in
@@ -10,9 +10,19 @@
 # <icon-dir>/logos/<destination>, "-" entries from <icon-dir>/<source>.
 # Every destination must already exist, so a Chromium update that moves a logo
 # fails here and names the path. Nothing is copied unless every check passes.
+#
+# With --no-compile, for build.sh's patch-only mode on a host without Xcode:
+# every destination is still checked, Assets.car and app.icns among them, and
+# the logos are copied, but the icon isn't compiled and Chromium's Assets.car
+# and app.icns stay.
 
 set -euo pipefail
 
+compile=true
+if [[ "${1-}" == "--no-compile" ]]; then
+  compile=false
+  shift
+fi
 src_dir="${1-}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 icon_dir="${2-$script_dir/../../resources/icon}"
@@ -24,7 +34,7 @@ die() {
   exit 1
 }
 
-[[ -n "$src_dir" ]] || die "usage: replace-icon-resources.sh <chromium-src> [icon-dir]"
+[[ -n "$src_dir" ]] || die "usage: replace-icon-resources.sh [--no-compile] <chromium-src> [icon-dir]"
 [[ -d "$src_dir" ]] || die "Chromium source not found: $src_dir"
 [[ -d "$icon_dir" ]] || die "icon directory not found: $icon_dir"
 [[ -f "$list" ]] || die "list not found: $list"
@@ -73,9 +83,15 @@ done
 [[ "$missing" -eq 0 ]] ||
   die "$missing destination(s) missing; update $list for this Chromium version"
 
-"$script_dir/compile-icon.sh" "$icon_dir/AppIcon.appiconset" "$work/compiled"
-
+# The compiled files are the first two entries.
 i=0
+if $compile; then
+  "$script_dir/compile-icon.sh" "$icon_dir/AppIcon.appiconset" "$work/compiled"
+else
+  [[ -d "$icon_dir/AppIcon.appiconset" ]] || die "icon set not found: $icon_dir/AppIcon.appiconset"
+  echo "replace-icon-resources: not compiling the icon; $mac_dir/Assets.car and $mac_dir/app.icns stay Chromium's"
+  i=2
+fi
 while [[ "$i" -lt ${#sources[@]} ]]; do
   cp "${sources[$i]}" "$src_dir/${destinations[$i]}"
   echo "replaced ${destinations[$i]}"

@@ -82,7 +82,7 @@ content::NavigationThrottle::ThrottleCheckResult
 ClairPinnedLinkThrottle::WillStartRequest() {
   content::NavigationHandle* handle = navigation_handle();
   content::WebContents* contents = handle->GetWebContents();
-  // D7: a link the user clicked in the page, and nothing else: no redirect,
+  // A link the user clicked in the page, and nothing else: no redirect,
   // form, script without a gesture, reload or history navigation.
   if (!handle->IsInPrimaryMainFrame() || !handle->IsRendererInitiated() ||
       !handle->HasUserGesture() || handle->IsSameDocument() ||

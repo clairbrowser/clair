@@ -4,18 +4,17 @@
 
 import AppKit
 
-/// The window's two panes, the sidebar and the page
-/// (adopt-idiomatic-appkit-window D3): a split view whose first item holds
-/// the sidebar while it's docked, and whose second is the page area. The
-/// item owns the sidebar's width, its limits and its collapse; the page has
-/// a minimum, which the sidebar gives way to in a narrow window.
+/// The window's two panes, the sidebar and the page: a split view whose first
+/// item holds the sidebar while it's docked, and whose second is the page
+/// area. The item owns the sidebar's width, its limits and its collapse; the
+/// page has a minimum, which the sidebar gives way to in a narrow window.
 ///
 /// The model is the source. `model.sidebar.width` is the chosen width, which
 /// a constraint at `.sidebarWidth` asks of the sidebar's item; a divider drag
 /// writes it as it moves, and `SidebarPreferences` when it ends. A width the
 /// window forces is never written. The root view controller collapses and
 /// expands the item as `model.sidebar.isHidden` changes, never in a layout
-/// pass (D9).
+/// pass.
 final class BrowserSplitViewController: NSSplitViewController {
   let model: BrowserWindowModel
   let sidebarHost: SidebarHostViewController
@@ -29,7 +28,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   private var chosenWidth: NSLayoutConstraint?
   /// Follows the model's chosen width and the window controls' minimum.
   private var widthEffect: ModelEffect?
-  /// Whether the divider has moved since the press that's dragging it.
+  /// Whether an edge has moved since the press that's dragging it.
   private var dragMoved = false
   /// How many animated collapses or expansions are under way.
   private var collapseMotions = 0
@@ -38,7 +37,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// Called with each change of the item's collapse, for tests.
   var onCollapseChange: ((Bool) -> Void)?
   /// How many times the item's collapse changed during the split view's
-  /// layout, which it never should (D9). Read by tests.
+  /// layout, which it never should. Read by tests.
   private(set) var collapsesDuringLayout = 0
 
   /// The chosen width's priority (`.sidebarWidth`): the page's minimum and
@@ -58,7 +57,7 @@ final class BrowserSplitViewController: NSSplitViewController {
     self.preferences = preferences
     sidebarHost = SidebarHostViewController(sidebar: sidebar)
     // A plain item, not the system's sidebar kind: Clair keeps its own
-    // material (D3).
+    // material.
     sidebarItem = NSSplitViewItem(viewController: sidebarHost)
     pageItem = NSSplitViewItem(viewController: pageArea)
     super.init(nibName: nil, bundle: nil)
@@ -79,8 +78,12 @@ final class BrowserSplitViewController: NSSplitViewController {
 
   override func loadView() {
     browserSplitView.isVertical = true
-    browserSplitView.onDragEnded = { [weak self] in self?.dragEnded() }
-    browserSplitView.onDoubleClick = { [weak self] in self?.resetSidebarWidth() }
+    browserSplitView.onDragEnded = { [weak self] in self?.storeMovedWidth() }
+    // Not on a divider with no sidebar beside it, nor one still moving.
+    browserSplitView.onDoubleClick = { [weak self] in
+      guard let self, !self.sidebarItem.isCollapsed, !self.isSidebarMoving else { return }
+      self.resetSidebarWidth()
+    }
     splitView = browserSplitView
     super.loadView()
   }
@@ -166,7 +169,7 @@ final class BrowserSplitViewController: NSSplitViewController {
     return max(sidebarItem.minimumThickness, min(model.sidebar.width, room, sidebarItem.maximumThickness))
   }
 
-  // MARK: The divider (D3)
+  // MARK: The divider
 
   /// The divider takes no room and draws nothing; its grip is 6 points wide
   /// across the sidebar's edge, for the resize pointer and the drag. None
@@ -207,9 +210,25 @@ final class BrowserSplitViewController: NSSplitViewController {
       return super.splitView(splitView, constrainSplitPosition: proposedPosition, ofSubviewAt: dividerIndex)
     }
     let placement = Self.placement(
-      forDividerAt: proposedPosition, chosen: model.sidebar.width,
-      limits: sidebarItem.minimumThickness...sidebarItem.maximumThickness, splitWidth: splitView.bounds.width,
-      pageMinimum: pageItem.minimumThickness)
+      forDividerAt: proposedPosition, chosen: model.sidebar.width, limits: sidebarWidthLimits,
+      splitWidth: splitView.bounds.width, pageMinimum: pageItem.minimumThickness)
+    choose(placement)
+    if !browserSplitView.isDragging {
+      storeMovedWidth()
+    }
+    return placement.shown
+  }
+
+  // MARK: The rules of a drag, for the docked edge and the revealed one
+
+  /// The narrowest and the widest a drag of either edge makes the sidebar:
+  /// the item's, which follow the window controls.
+  var sidebarWidthLimits: ClosedRange<CGFloat> {
+    min(sidebarItem.minimumThickness, sidebarItem.maximumThickness)...sidebarItem.maximumThickness
+  }
+
+  /// Takes the width a placement chooses into the model, as an edge moves.
+  func choose(_ placement: DividerPlacement) {
     if chosenWidth?.constant != placement.chosen {
       chosenWidth?.constant = placement.chosen
     }
@@ -217,10 +236,6 @@ final class BrowserSplitViewController: NSSplitViewController {
       model.sidebar.width = placement.chosen
       dragMoved = true
     }
-    if !browserSplitView.isDragging {
-      dragEnded()
-    }
-    return placement.shown
   }
 
   /// Where a divider moved to a position goes, and the width it chooses.
@@ -248,20 +263,20 @@ final class BrowserSplitViewController: NSSplitViewController {
     return DividerPlacement(shown: shown, chosen: heldByThePage && chosen >= shown ? chosen : shown)
   }
 
-  /// A drag that moved the divider stores the width, for the next window.
-  private func dragEnded() {
+  /// A drag that moved either edge stores the width as it ends, for the next
+  /// window.
+  func storeMovedWidth() {
     guard dragMoved else { return }
     dragMoved = false
-    preferences.remember(model.sidebar)
+    preferences.rememberWidth(model.sidebar.width)
   }
 
-  /// A double-click on the divider chooses the default width again, and
+  /// A double-click on either edge chooses the default width again, and
   /// stores it for the next window. The window's size and the
   /// page's minimum still win over it, as over any chosen width.
   func resetSidebarWidth() {
-    guard !sidebarItem.isCollapsed, !isSidebarMoving else { return }
     model.sidebar.width = SidebarState.defaultWidth
-    preferences.remember(model.sidebar)
+    preferences.rememberWidth(model.sidebar.width)
   }
 
   /// Drags the divider to `position` as a press would, and lets go: for
@@ -271,7 +286,7 @@ final class BrowserSplitViewController: NSSplitViewController {
     browserSplitView.isDragging = true
     splitView.setPosition(position, ofDividerAt: 0)
     browserSplitView.isDragging = false
-    dragEnded()
+    storeMovedWidth()
   }
 }
 
@@ -310,7 +325,7 @@ final class BrowserSplitView: NSSplitView {
   }
 }
 
-/// The sidebar's item (D3): a permanent host, whose view the split view keeps
+/// The sidebar's item: a permanent host, whose view the split view keeps
 /// for the window's life, and which holds the sidebar while it's docked. The
 /// sidebar moves out to the floating panel while it's revealed over the
 /// page, and back.
@@ -321,7 +336,10 @@ final class BrowserSplitView: NSSplitView {
 final class SidebarHostViewController: NSViewController {
   let sidebar: SidebarViewController
   private var fill: NSLayoutConstraint?
-  private var fixedWidth: NSLayoutConstraint?
+  /// The width the sidebar is held at while the item collapses or expands,
+  /// and while it's collapsed. It's the sidebar view's own, which leaving the
+  /// item doesn't take off, so `detachSidebar()` does.
+  private lazy var fixedWidth = sidebar.view.widthAnchor.constraint(equalToConstant: 0)
 
   init(sidebar: SidebarViewController) {
     self.sidebar = sidebar
@@ -352,7 +370,6 @@ final class SidebarHostViewController: NSViewController {
     view.addSubview(constrained: sidebar.view)
     let sidebarView = sidebar.view
     let fill = sidebarView.widthAnchor.constraint(equalTo: view.widthAnchor)
-    let fixedWidth = sidebarView.widthAnchor.constraint(equalToConstant: 0)
     NSLayoutConstraint.activate([
       sidebarView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       sidebarView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -360,13 +377,24 @@ final class SidebarHostViewController: NSViewController {
       fill,
     ])
     self.fill = fill
-    self.fixedWidth = fixedWidth
+  }
+
+  /// Gives the sidebar up to the floating panel, without the width it's held
+  /// at while the item is collapsed: left on, it would hold the sidebar at
+  /// that width in the panel, and the item at it for good once the sidebar
+  /// came back to fill it.
+  func detachSidebar() {
+    guard holdsSidebar else { return }
+    fixedWidth.isActive = false
+    fill = nil
+    sidebar.removeFromParent()
+    sidebar.view.removeFromSuperview()
   }
 
   /// Gives the sidebar a fixed width while the item collapses or expands, so
   /// it slides with the item's edge; nil fills the item again.
   func holdSidebarWidth(_ width: CGFloat?) {
-    guard holdsSidebar, let fill, let fixedWidth else { return }
+    guard holdsSidebar, let fill else { return }
     if let width {
       fill.isActive = false
       fixedWidth.constant = width

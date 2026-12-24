@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/functional/callback_forward.h"
@@ -28,12 +29,12 @@ class WebContents;
 struct OpenURLParams;
 }  // namespace content
 
-// One native window's split view (add-split-view design D1). A Clair split
-// is a Chromium split of two adjacent tabs in the window's strip: its ID is
-// the SplitTabId, its ratio the split's ratio, and its pane order the strip's
-// order. The active tab is the focused pane. This makes, changes and ends
-// splits, focuses the pane the user clicks in (D4), opens Option+clicked
-// links (D6) and keeps a pinned split's ratio in its record (D10).
+// One native window's split view. A Clair split is a Chromium split of two
+// adjacent tabs in the window's strip: its ID is the SplitTabId, its ratio the
+// split's ratio, and its pane order the strip's order. The active tab is the
+// focused pane. This makes, changes and ends splits, focuses the pane the user
+// clicks in, opens Option+clicked links and keeps a pinned split's ratio in its
+// record.
 class ClairSplits : public TabStripModelObserver {
  public:
   explicit ClairSplits(ClairBrowserWindow* window);
@@ -53,21 +54,51 @@ class ClairSplits : public TabStripModelObserver {
   // The pane of `tab`'s split the user looked at last, or `tab` outside a
   // split (spec "Selecting the split row").
   static tabs::TabInterface* LastFocusedPane(tabs::TabInterface* tab);
+  // Marks the focused pane, the active `tab` or its Peek's parent, as the one
+  // looked at last, as its split is about to leave the window.
+  static void MarkFocusedPane(tabs::TabInterface* tab);
 
   // --- This window's tabs ---
-  // D2: makes a split of `tab` and `other`, `other` leading when
-  // `other_leading`, with `ratio`. `focus`, one of them or null, becomes
-  // active. Both must be in this window's strip, and neither a Peek or in a
-  // split. Returns whether it made the split.
+  // Makes a split of `tab` and `other`, `other` leading when `other_leading`,
+  // with `ratio`. `focus`, one of them or null, becomes active. Both must be in
+  // this window's strip, and neither a Peek or in a split. Returns whether it
+  // made the split.
   bool Make(tabs::TabInterface* tab,
             tabs::TabInterface* other,
             bool other_leading,
             double ratio,
             tabs::TabInterface* focus);
-  // D2, D13b: a new tab page as the trailing, focused pane of `tab`'s split.
+  // A new tab page as the trailing, focused pane of `tab`'s split.
   void MakeWithNewTab(tabs::TabInterface* tab);
-  // D8: `replacement` takes `pane`'s place in its split, focused; `pane`
-  // leaves the split with its page.
+  // `tab`, or for a pinned tab's or favorite's page, a copy of it made here as
+  // Duplicate makes one, in the background, the first Today tab of the shown
+  // Space, whichever window holds the page. Null when it can't be copied.
+  tabs::TabInterface* CopyOfPinned(tabs::TabInterface* tab);
+  // A copy of `pin`'s page as CopyOfPinned() makes it, or a new background tab
+  // at its pinned URL, first in Today, while it has none, which leaves it
+  // closed. Null for an unknown pin or another profile's, and in an incognito
+  // or guest window.
+  tabs::TabInterface* CopyOfPin(const std::string& pin);
+  // A copy CopyOfPinned() made joins the Space of `tab`, the Today tab it
+  // splits with, if that's another, and its row goes right before or after
+  // `tab`'s, so the split's two panes share one Today list.
+  static void PlaceBeside(tabs::TabInterface* copy,
+                          tabs::TabInterface* tab,
+                          bool after);
+  // Whether `tab` can be a pane of a new split once CopyOfPinned() has
+  // passed it: a pinned tab's or favorite's page always, as a copy stands for
+  // it, and any other tab of the window's rows that is neither a Peek nor in
+  // a split.
+  static bool CanSplit(const tabs::TabInterface* tab);
+  // Copies of the pages of `tab`'s split as a new Today split, with its pane
+  // order and ratio, unnamed, the row right below it, shown with the copy of
+  // the pane focused last focused.
+  void Duplicate(tabs::TabInterface* tab);
+  // The same for the pinned or favorited split `split`, a page that isn't
+  // open opening at its pinned URL, as the first row of Today.
+  void DuplicatePinned(const std::string& split);
+  // `replacement` takes `pane`'s place in its split, focused; `pane` leaves the
+  // split with its page.
   void Replace(tabs::TabInterface* pane, tabs::TabInterface* replacement);
   // Move Left and Move Right: swaps the panes, the focused one staying
   // focused.
@@ -77,12 +108,11 @@ class ClairSplits : public TabStripModelObserver {
   void Separate(tabs::TabInterface* tab);
   void SetRatio(tabs::TabInterface* tab, double ratio);
 
-  // D6: a link Option+clicked in `source`, a page of this window, which
-  // reached the browser as kNewSplitView: in a Peek it loads there, as a
-  // plain click; in a split's pane it loads in the other pane, as a new
-  // navigation, and focuses it; otherwise it opens in a new tab beside the
-  // page, the trailing, focused pane of a split with it. Returns false when
-  // `source` isn't this window's.
+  // A link Option+clicked in `source`, a page of this window, which reached the
+  // browser as kNewSplitView: in a Peek it loads there, as a plain click; in a
+  // split's pane it loads in the other pane, as a new navigation, and focuses
+  // it; otherwise it opens in a new tab beside the page, the trailing, focused
+  // pane of a split with it. Returns false when `source` isn't this window's.
   bool OpenLink(content::WebContents* source,
                 const content::OpenURLParams& params,
                 base::OnceCallback<void(content::NavigationHandle&)>&
@@ -108,21 +138,36 @@ class ClairSplits : public TabStripModelObserver {
 
   TabStripModel* strip() const { return model_; }
   int IndexOf(const tabs::TabInterface* tab) const;
-  // D6: the page `contents` a link opened beside `source` becomes the
-  // trailing, focused pane of a split with it.
+  // The page `contents` a link opened beside `source` becomes the trailing,
+  // focused pane of a split with it.
   void SplitWithNewPage(tabs::TabInterface* source,
                         content::WebContents* contents);
-  // D4: a pane's page took keyboard focus, as from a click in it.
+  // A pane's page took keyboard focus, as from a click in it.
   void PaneFocused(content::WebContents* contents);
   void Watch(tabs::TabInterface* tab);
   void Unwatch(const tabs::TabInterface* tab);
-  // D6: a split Chromium made puts the tab that was active, the one the link
+  // A split Chromium made puts the tab that was active, the one the link
   // was clicked in, in the leading pane.
   void LeadWith(split_tabs::SplitTabId split, tabs::TabHandle leading);
-  // D5: both panes of the shown split are visible, and a page leaving it
-  // isn't unless the window shows it otherwise.
+  // A split Chromium made holding a pinned tab's or favorite's page: restored,
+  // it ends, the page staying with its pin; otherwise a copy of the page takes
+  // its pane.
+  void LeaveOutPinnedPages(split_tabs::SplitTabId split, bool restored);
+  // Whether `tab` is a pinned tab's or favorite's page outside a pinned or
+  // favorited split with `partner`.
+  static bool IsLonePinnedPage(const tabs::TabInterface* tab,
+                               const tabs::TabInterface* partner);
+  // `copies`, leading first, as a new Today split with `ratio`, the row right
+  // below `above`'s, or the first of Today without it, the copy at
+  // `focus_index` focused.
+  void MakeDuplicate(const std::vector<tabs::TabInterface*>& copies,
+                     double ratio,
+                     size_t focus_index,
+                     tabs::TabInterface* above);
+  // Both panes of the shown split are visible, and a page leaving it isn't
+  // unless the window shows it otherwise.
   void UpdateVisibility(const std::vector<tabs::TabInterface*>& panes);
-  // D10: a pinned or favorited split's ratio follows its open tabs'.
+  // A pinned or favorited split's ratio follows its open tabs'.
   void KeepPinnedRatio(split_tabs::SplitTabId split);
   void Changed(const std::vector<tabs::TabInterface*>& panes);
   void ActivateTab(tabs::TabInterface* tab);

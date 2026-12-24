@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The menu bar's Extensions menu (arc-site-control-center design D11).
+/// The menu bar's Extensions menu.
 @MainActor
 struct ExtensionsMenuTests {
   func window(_ actions: [FakeExtensionAction]) -> (FakeBrowser, BrowserWindowController) {
@@ -42,7 +42,7 @@ struct ExtensionsMenuTests {
   }
 
   /// Window is found by its tag, not its title, which is in Chromium's
-  /// language (add-localization-support D9).
+  /// language.
   @Test func itGoesBeforeWindowInAnotherLanguage() {
     let main = mainMenu(["Clair", "Fichier", "Fenêtre", "Aide"], window: "Fenêtre")
     #expect(ExtensionsMenu().install(in: main))

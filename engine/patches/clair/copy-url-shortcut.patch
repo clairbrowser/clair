@@ -1,7 +1,7 @@
-# Shift+Cmd+C copies the tab's URL in Clair, as in Arc (replace-browser-window
-# design D18). Chromium's own shortcut table maps it to Inspect Element and is
-# checked before the main menu's key equivalents, so the Edit > Copy URL item
-# ClairUI adds never got it. Opt+Cmd+C still inspects an element.
+# Shift+Cmd+C copies the tab's URL in Clair, as in Arc. Chromium's own shortcut
+# table maps it to Inspect Element and is checked before the main menu's key
+# equivalents, so the Edit > Copy URL item ClairUI adds never got it. Opt+Cmd+C
+# still inspects an element.
 
 --- a/chrome/browser/global_keyboard_shortcuts_mac.mm
 +++ b/chrome/browser/global_keyboard_shortcuts_mac.mm

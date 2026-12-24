@@ -53,7 +53,7 @@
 
 namespace {
 
-// D17's prefs, all off.
+// The password and autofill prefs, all off.
 constexpr const char* kOffPrefs[] = {
     password_manager::prefs::kCredentialsEnableService,
     password_manager::prefs::kCredentialsEnableAutosignin,
@@ -217,8 +217,7 @@ bool UpdateTargetURL(content::WebContents* source, const GURL& url) {
   if (!window) {
     return false;
   }
-  // The active page's links, or a split's other pane's (add-split-view
-  // D13a).
+  // The active page's links, or a split's other pane's.
   content::WebContents* active =
       window->browser()->tab_strip_model()->GetActiveWebContents();
   if (active && window->PagesShownWith(active).contains(source)) {
@@ -242,7 +241,7 @@ void WillCloseContents(BrowserWindowInterface* browser,
                        content::WebContents* contents) {
   ClairBrowserWindow* window = ClairBrowserWindow::FromBrowser(browser);
   // A member its group has ordered out shows no tab, and closes as
-  // Chromium's own window does once its last tab goes (add-profiles D5).
+  // Chromium's own window does once its last tab goes.
   if (!window || !contents || !window->space_tabs() ||
       !window->space_tabs()->is_regular() || window->IsHiddenMember() ||
       ClairSpaceTabs::IsPlaceholder(contents)) {
@@ -252,9 +251,9 @@ void WillCloseContents(BrowserWindowInterface* browser,
   tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
   // Only the window's own row, as it shows it: not while every tab closes or
   // while Clair activates a tab itself, not a Peek, which returns to its
-  // parent as it closes (add-peek), and not a tab it doesn't show, which
-  // leaves the window as it is. A tab whose next one already shows, as on a
-  // page's second close once it agreed to leave, isn't the active row.
+  // parent as it closes, and not a tab it doesn't show, which leaves the window
+  // as it is. A tab whose next one already shows, as on a page's second close
+  // once it agreed to leave, isn't the active row.
   if (!tab || strip->GetIndexOfWebContents(contents) == TabStripModel::kNoTab ||
       strip->closing_all() || window->choosing_next() ||
       (window->peeks() && window->peeks()->ParentOf(tab)) ||
@@ -286,8 +285,7 @@ ClairBrowserWindow* PeekWindowFor(BrowserWindowInterface* browser,
 
 namespace {
 
-// The native window whose page `source` is, for a link Option+clicked in it
-// (add-split-view D6).
+// The native window whose page `source` is, for a link Option+clicked in it.
 ClairBrowserWindow* SplitWindowFor(BrowserWindowInterface* browser,
                                    content::WebContents* source) {
   ClairBrowserWindow* window = ClairBrowserWindow::FromBrowser(browser);
@@ -307,9 +305,8 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
                    base::OnceCallback<void(content::NavigationHandle&)>&
                        navigation_handle_callback,
                    content::WebContents** result) {
-  // add-split-view D6: Option+click (split-on-option-click.patch). From a
-  // Peek or a split's pane it loads there or in the other pane; otherwise
-  // Chromium makes the split.
+  // Option+click (split-on-option-click.patch). From a Peek or a split's pane
+  // it loads there or in the other pane; otherwise Chromium makes the split.
   if (params.disposition == WindowOpenDisposition::kNewSplitView) {
     ClairBrowserWindow* window = SplitWindowFor(browser, source);
     return window && window->splits()->OpenLink(
@@ -397,21 +394,20 @@ void ApplyStartupPref(SessionStartupPref* pref) {
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   ClairSpaceStore::RegisterPrefs(registry);
-  // add-pinned-tabs-and-favorites D1: the pins, beside the Spaces.
+  // The pins, beside the Spaces.
   ClairPinStore::RegisterPrefs(registry);
-  // add-link-rules D1: the link rules, beside them.
+  // The link rules, beside them.
   ClairLinkRuleStore::RegisterPrefs(registry);
-  // add-bookmarks-menu D6: whether the Bookmarks Bar notice has shown, once
-  // for the whole app.
+  // Whether the Bookmarks Bar notice has shown, once for the whole app.
   ClairBookmarkBarDrain::RegisterPrefs(registry);
-  // add-tab-folders D13: the IDs the stores save for profiles.
+  // The IDs the stores save for profiles.
   ClairProfiles::RegisterPrefs(registry);
-  // add-onboarding D1, D5: whether onboarding is unfinished, and the Today
-  // tabs an import keeps for the first window.
+  // Whether onboarding is unfinished, and the Today tabs an import keeps for
+  // the first window.
   RegisterOnboardingPrefs(registry);
   RegisterKeptTodayPrefs(registry);
-  // add-profiles D1: Chromium's profile picker never shows at launch, however
-  // many profiles exist (ProfilePicker::AvailabilityOnStartup::kDisabled).
+  // Chromium's profile picker never shows at launch, however many profiles
+  // exist (ProfilePicker::AvailabilityOnStartup::kDisabled).
   registry->SetDefaultPrefValue(prefs::kBrowserProfilePickerAvailabilityOnStartup,
                                 base::Value(1));
 }
@@ -434,29 +430,29 @@ void ApplyPasswordAndAutofillOverrides(Profile* profile) {
 void InstallNativeWindowMenus() {
   NSMenu* main_menu = NSApp.mainMenu;
 
-  // add-profiles D10: no Profiles menu. ProfileMenuController sets its item's
-  // `hidden` on every rebuild, so the item leaves the menu bar; the controller
-  // keeps updating an item nobody sees.
+  // No Profiles menu. ProfileMenuController sets its item's `hidden` on every
+  // rebuild, so the item leaves the menu bar; the controller keeps updating an
+  // item nobody sees.
   if (NSMenuItem* profiles = [main_menu itemWithTag:IDC_PROFILE_MAIN_MENU]) {
     [main_menu removeItem:profiles];
   }
-  // add-tab-switcher-and-tabs-menu D5: no Tab menu; ClairUI's Tabs menu takes
-  // its place. Deleted rather than hidden, as a hidden item still fires its
-  // key equivalent (Ctrl+Tab, Search Tabs). AppController looks it up by tag
-  // whenever a window becomes main: its TabMenuBridge then fills nil, and
-  // -onVerticalTabStripModeChanged: returns early.
+  // No Tab menu; ClairUI's Tabs menu takes its place. Deleted rather than
+  // hidden, as a hidden item still fires its key equivalent (Ctrl+Tab, Search
+  // Tabs). AppController looks it up by tag whenever a window becomes main: its
+  // TabMenuBridge then fills nil, and -onVerticalTabStripModeChanged: returns
+  // early.
   if (NSMenuItem* tab_menu = [main_menu itemWithTag:IDC_TAB_MENU]) {
     [main_menu removeItem:tab_menu];
   }
-  // add-help-menu-links D2: no Clair Help, Chromium's link to its help page;
-  // ClairUI adds Clair's links to the Help menu. Deleted rather than hidden,
-  // so its Shift+Cmd+/ goes too and Help's search doesn't list it.
+  // No Clair Help, Chromium's link to its help page; ClairUI adds Clair's links
+  // to the Help menu. Deleted rather than hidden, so its Shift+Cmd+/ goes too
+  // and Help's search doesn't list it.
   if (NSMenuItem* help_page =
           [NSApp.helpMenu itemWithTag:IDC_HELP_PAGE_VIA_MENU]) {
     [NSApp.helpMenu removeItem:help_page];
   }
-  // add-profiles D10: Settings › Advanced replaces "Warn Before Quitting",
-  // which has no tag; it's found by its action, with the separator after it.
+  // Settings › Advanced replaces "Warn Before Quitting", which has no tag; it's
+  // found by its action, with the separator after it.
   if (NSMenu* app_menu = main_menu.itemArray.firstObject.submenu) {
     NSInteger found = -1;
     for (NSMenuItem* item in app_menu.itemArray) {
@@ -497,12 +493,11 @@ void InstallNativeWindowMenus() {
     }
   }
 
-  // add-bookmarks-menu D1: the Bookmarks menu starts with Bookmark This
-  // Page… on Shift+Cmd+B, then Manage Bookmarks. Chromium's two separators
-  // around Bookmark This Tab… go: BookmarkMenuBridge deletes them at its first
-  // rebuild anyway, and leaves fixed items where they are, so the order holds.
-  // The loop above has cleared Cmd+D from the item, and Shift+Cmd+B from
-  // View > Always Show Bookmarks Bar.
+  // The Bookmarks menu starts with Bookmark This Page… on Shift+Cmd+B, then
+  // Manage Bookmarks. Chromium's two separators around Bookmark This Tab… go:
+  // BookmarkMenuBridge deletes them at its first rebuild anyway, and leaves
+  // fixed items where they are, so the order holds. The loop above has cleared
+  // Cmd+D from the item, and Shift+Cmd+B from View > Always Show Bookmarks Bar.
   if (NSMenu* bookmarks = [main_menu itemWithTag:IDC_BOOKMARKS_MENU].submenu) {
     for (NSMenuItem* item in bookmarks.itemArray) {
       if (item.separatorItem && item.tag == IDC_BOOKMARK_THIS_TAB) {
@@ -521,7 +516,7 @@ void InstallNativeWindowMenus() {
 
   // Save Page As… moves to Shift+Cmd+S, as in Arc, and Cmd+S hides the
   // sidebar: ClairUI's View > Hide Sidebar (kClairHideSidebarTag), which
-  // ClairNativeWindow fires before the page (add-localization-support D14).
+  // ClairNativeWindow fires before the page.
   save_page.keyEquivalent = @"s";
   save_page.keyEquivalentModifierMask =
       NSEventModifierFlagCommand | NSEventModifierFlagShift;

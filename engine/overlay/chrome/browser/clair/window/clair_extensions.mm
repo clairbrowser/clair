@@ -291,7 +291,7 @@ NSArray<id<ClairExtensionAction>>* ClairExtensions::Snapshot() {
     ClairChromiumExtensionAction* item = [[ClairChromiumExtensionAction alloc] init];
     item.extensionID = base::SysUTF8ToNSString(id);
     // The menu and orders show the name; the button shows the action's title,
-    // as Chromium's toolbar does (label-extensions-by-name design D1).
+    // as Chromium's toolbar does.
     item.name = base::SysUTF16ToNSString(
         extensions::ui_util::GetFixupExtensionNameForUIDisplay(extension->name()));
     const std::string title = action->GetTitle(tab_id);
@@ -310,8 +310,8 @@ NSArray<id<ClairExtensionAction>>* ClairExtensions::Snapshot() {
     item.icon = icon.IsEmpty() ? nil : icon.ToNSImage();
     item.badgeText = base::SysUTF8ToNSString(action->GetDisplayBadgeText(tab_id));
     // Chromium leaves an unset colour transparent and substitutes its own;
-    // ClairUI picks the default for nil (arc-site-control-center design D10).
-    // A set background is drawn opaque, as Chromium draws it.
+    // ClairUI picks the default for nil. A set background is drawn opaque, as
+    // Chromium draws it.
     const SkColor background = action->GetBadgeBackgroundColor(tab_id);
     item.badgeBackgroundColor =
         SkColorGetA(background) == SK_AlphaTRANSPARENT
@@ -601,7 +601,7 @@ void ClairExtensions::SendSnapshot() {
   }
 }
 
-// --- The hooks (arc-extension-experience D4, D5) ---
+// --- The hooks ---
 
 namespace {
 

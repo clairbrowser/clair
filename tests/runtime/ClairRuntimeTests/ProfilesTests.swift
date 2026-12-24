@@ -110,10 +110,9 @@ extension Browser {
   }
 }
 
-/// Profiles (add-profiles task 3.9), driven through Settings, the Space
-/// menus and the New Space form, with the counter page, whose state shows
-/// that a tab kept its page, and the cookie page, whose cookie shows which
-/// profile a page uses.
+/// Profiles, driven through Settings, the Space menus and the New Space form,
+/// with the counter page, whose state shows that a tab kept its page, and the
+/// cookie page, whose cookie shows which profile a page uses.
 @MainActor
 final class ProfilesTests: NativeWindowTestCase {
   /// Chromium's name for the first profile.
@@ -133,6 +132,76 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.nativeWindow.click()
     try await browser.createSpace("Work", profile: "Work")
     return (browser, tab)
+  }
+
+  /// Work's downloads, listed while the window shows Home, on the default
+  /// profile: a PDF, which opens in Work, and a download still running once
+  /// Work has no tab, which can be cancelled.
+  ///
+  /// A runtime test for the engine: it follows each profile's downloads,
+  /// opens a file in the profile it's from, and keeps a profile loaded while
+  /// it downloads.
+  func testDownloadsOfAnotherProfile() async throws {
+    try Harness.setRestoreWindows(false)
+    let browser = try Browser()
+    self.browser = browser
+    let folder = browser.workDirectory.appending(path: "downloads")
+    try browser.addProfile("Work", savingDownloadsTo: folder)
+    try await browser.start()
+    let home = try await browser.open(counter("home"))
+    home.close()
+    browser.ui.activate()
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try await browser.createSpace("Work", profile: "Work")
+    // Before anything is downloaded: never to the user's own Downloads.
+    let work = try await browser.open("chrome://settings/downloads")
+    var saves: String?
+    _ = await Harness.wait(for: 15) {
+      saves = try await work.evaluate(
+        "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.default_directory', r))).value)()")
+        as? String
+      return saves != nil
+    }
+    try require(saves == folder.path, "Work saves its downloads to \(saves ?? "nothing"), not to the test's folder")
+    try await work.navigate(to: counter("work"))
+    defer { work.close() }
+    func value() -> String { browser.element("clair.downloads").value as? String ?? "" }
+
+    _ = try await work.evaluate("location.href = '/download/clair.pdf'; 1")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    var shown = await browser.waitForSpace("Home")
+    try require(shown, "Ctrl+1 didn't show Home")
+    let marked = await Harness.wait(for: 30) { value() == "New" }
+    XCTAssertTrue(marked, "Home doesn't mark Work's finished download")
+    try await browser.openDownloads(count: 1, "Work's PDF is done")
+    browser.downloadRows[0].click()
+    shown = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(shown, "Work's PDF didn't open in Work: \(browser.spaceName)")
+    let opened = await browser.waitForTarget("/clair.pdf", seconds: 30)
+    XCTAssertTrue(opened, "The PDF didn't open in a tab")
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The PDF opened a second window")
+
+    // A running one, once Work's tabs have closed and its browser with them.
+    _ = try await work.evaluate("location.href = '/slow-download'; 1")
+    let running = await Harness.wait(for: 30) { value().hasSuffix("%") }
+    try require(running, "Work's download didn't start")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    shown = await browser.waitForSpace("Home")
+    try require(shown, "Ctrl+1 didn't show Home again")
+    let session = try await browser.browserSession()
+    defer { session.close() }
+    for target in try await browser.pageTargets() where !target.url.hasSuffix("?home") {
+      _ = try await session.send("Target.closeTarget", ["targetId": target.id])
+    }
+    let onlyHome = await Harness.wait(for: 30) { try await browser.pageTargets().count == 1 }
+    try require(onlyHome, "Work's tabs didn't close: \(try await browser.pageTargets().map(\.url))")
+    try await browser.openDownloads(count: 2, "Work has no tab")
+    let row = browser.downloadRows[0]
+    XCTAssertTrue(row.label.contains("slow.bin"), "The newest download isn't first: \(row.label)")
+    browser.clickButton(ofDownload: row)
+    // Nothing keeps Work loaded now, so its rows may go too.
+    let cancelled = await Harness.wait(for: 30) { !value().hasSuffix("%") }
+    XCTAssertTrue(cancelled, "The download of a profile with no tab wasn't cancelled")
   }
 
   func testProfilesInSettingsAndTheMenuBar() async throws {
@@ -181,7 +250,15 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(gone, "The removed profile's data folder is still there")
   }
 
-  func testIsolationAndSwitching() async throws {
+  /// A Space of another profile doesn't see a cookie, in the same window at
+  /// the same frame, and a third Space on the first profile does. Then,
+  /// with those three Spaces: Move to Space within a profile keeps the page;
+  /// across profiles it reopens it. Moving the active tab takes the window
+  /// with it; moving another leaves a notice.
+  ///
+  /// A runtime test for the engine: its profiles keep the cookies apart, and
+  /// it moves or reopens the tab's page.
+  func testIsolationSwitchingAndMoveToSpace() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
     let frame = browser.nativeWindow.frame
@@ -214,87 +291,12 @@ final class ProfilesTests: NativeWindowTestCase {
     let seen = await Harness.wait(for: 15) { try await browser.hasCookie(same) }
     XCTAssertTrue(seen, "Another Space of the same profile doesn't see the cookie")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "Switching back showed a second window")
-  }
 
-  /// Setting a Space's profile asks when the Space has tabs and reopens them
-  /// in order; then closing the new tab page of an emptied Space closes the
-  /// window (design D13).
-  func testSettingASpacesProfileAndEmptyingIt() async throws {
-    let (browser, home) = try await startWithWorkProfile()
-    defer { home.close() }
-    // Work shows a new tab page, so it asks; Cancel changes nothing.
-    try await browser.setProfileFromHeader(Self.defaultProfile)
-    try require(browser.dialog.waitForExistence(timeout: 10), "A Space with a tab didn't ask")
-    browser.dialogElement("clair.dialogCancel").click()
-    XCTAssertEqual(browser.tabTitles.count, 1, "Cancel changed Work's tabs")
-
-    // Home, with tabs, one of which asks before leaving: confirming reopens
-    // them in Work, in order, without the page asking.
+    // Move to Space, between Home, Work and Errands. The cookie pages stay
+    // where they are, as rows the moves don't touch.
     browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    let asks = try await browser.open(url("beforeunload.html"))
-    // The page asks only after a click.
-    _ = try await asks.evaluate("document.body.id = 'body'; 1")
-    try await asks.click("body")
-    let checker = try await browser.open(cookie("check"))
-    let before = browser.tabTitles
-    asks.close()
-    checker.close()
-    try await browser.setProfileFromHeader("Work")
-    try require(browser.dialog.waitForExistence(timeout: 10), "A Space with tabs didn't ask")
-    browser.dialogElement("clair.dialogDefault").click()
-    let reopened = await browser.waitForTabs(30) { $0 == before }
-    XCTAssertTrue(reopened, "Home doesn't list the same tabs in order: \(browser.tabTitles) vs \(before)")
-    XCTAssertFalse(browser.dialog.exists, "A page asked before leaving")
-    XCTAssertEqual(browser.spaceName, "Home", "The window left Home")
-    let moved = try await browser.target(endingWith: "?check")
-    try require(moved != nil, "The cookie page didn't come back")
-    let session = try await browser.session(onTarget: moved!.id)
-    defer { session.close() }
-    let counter = try await browser.target(endingWith: "?home")
-    XCTAssertNotNil(counter, "The counter page didn't come back")
-
-    // Work's only row is a new tab page: closing it closes the window.
-    browser.ui.typeKey("2", modifierFlags: .control)
-    let work = await browser.waitForSpace("Work")
-    try require(work, "Ctrl+2 didn't show Work")
-    let emptied = await browser.waitForTabs { $0.count == 1 }
-    try require(emptied, "Work doesn't list its new tab page alone: \(browser.tabTitles)")
-    let windowsBefore = try await browser.windowCount()
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let closed = await Harness.wait(for: 30) { try await browser.windowCount() < windowsBefore }
-    XCTAssertTrue(closed, "Closing an emptied Space's new tab page didn't close the window")
-
-    // keep-today-tabs-on-last-window-close: the window reopens on the
-    // emptied Space's one new tab page, and Home's tabs were kept.
-    let gone = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 0 }
-    try require(gone, "The window is still on screen")
-    try browser.clickDockIcon()
-    let windowBack = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
-    try require(windowBack, "The Dock icon didn't reopen the window")
-    let onWork = await browser.waitForSpace("Work", seconds: 30)
-    XCTAssertTrue(onWork, "The window reopened on \(browser.spaceName), not Work")
-    let newTab = await browser.waitForTabs(30) { $0 == ["New Tab"] }
-    XCTAssertTrue(newTab, "Work doesn't show one new tab page: \(browser.tabTitles)")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    // A new tab page doesn't come back (browser-window, "New tab pages aren't
-    // restored").
-    let kept = before.filter { $0 != "New Tab" }
-    let homeKept = await browser.waitForTabs(30) { $0 == kept }
-    XCTAssertTrue(homeKept, "Home doesn't list the tabs it had: \(browser.tabTitles) vs \(kept)")
-  }
-
-  /// Move to Space within a profile keeps the page; across profiles it
-  /// reopens it. Moving the active tab takes the window with it (design D9);
-  /// moving another leaves a notice.
-  func testMoveToSpace() async throws {
-    let (browser, home) = try await startWithWorkProfile()
-    defer { home.close() }
-    try await browser.createSpace("Errands", profile: Self.defaultProfile)
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
+    let onHome = await browser.waitForSpace("Home")
+    try require(onHome, "Ctrl+1 didn't show Home for the moves: \(browser.spaceName)")
     let moving = try await browser.open(counter("moving"))
     let staying = try await browser.open(counter("staying"))
     defer {
@@ -353,6 +355,76 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertEqual(count, 0, "The tab kept its page across profiles")
   }
 
+  /// Setting a Space's profile asks when the Space has tabs and reopens them
+  /// in order; then closing the new tab page of an emptied Space closes the
+  /// window.
+  func testSettingASpacesProfileAndEmptyingIt() async throws {
+    let (browser, home) = try await startWithWorkProfile()
+    defer { home.close() }
+    // Work shows a new tab page, so it asks; Cancel changes nothing.
+    try await browser.setProfileFromHeader(Self.defaultProfile)
+    try require(browser.dialog.waitForExistence(timeout: 10), "A Space with a tab didn't ask")
+    browser.dialogElement("clair.dialogCancel").click()
+    XCTAssertEqual(browser.tabTitles.count, 1, "Cancel changed Work's tabs")
+
+    // Home, with tabs, one of which asks before leaving: confirming reopens
+    // them in Work, in order, without the page asking.
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    let asks = try await browser.open(url("beforeunload.html"))
+    // The page asks only after a click.
+    _ = try await asks.evaluate("document.body.id = 'body'; 1")
+    try await asks.click("body")
+    let checker = try await browser.open(cookie("check"))
+    let before = browser.tabTitles
+    asks.close()
+    checker.close()
+    try await browser.setProfileFromHeader("Work")
+    try require(browser.dialog.waitForExistence(timeout: 10), "A Space with tabs didn't ask")
+    browser.dialogElement("clair.dialogDefault").click()
+    let reopened = await browser.waitForTabs(30) { $0 == before }
+    XCTAssertTrue(reopened, "Home doesn't list the same tabs in order: \(browser.tabTitles) vs \(before)")
+    XCTAssertFalse(browser.dialog.exists, "A page asked before leaving")
+    XCTAssertEqual(browser.spaceName, "Home", "The window left Home")
+    let moved = try await browser.target(endingWith: "?check")
+    try require(moved != nil, "The cookie page didn't come back")
+    let session = try await browser.session(onTarget: moved!.id)
+    defer { session.close() }
+    let counter = try await browser.target(endingWith: "?home")
+    XCTAssertNotNil(counter, "The counter page didn't come back")
+
+    // Work's only row is a new tab page: closing it closes the window.
+    browser.ui.typeKey("2", modifierFlags: .control)
+    let work = await browser.waitForSpace("Work")
+    try require(work, "Ctrl+2 didn't show Work")
+    let emptied = await browser.waitForTabs { $0.count == 1 }
+    try require(emptied, "Work doesn't list its new tab page alone: \(browser.tabTitles)")
+    let windowsBefore = try await browser.windowCount()
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let closed = await Harness.wait(for: 30) { try await browser.windowCount() < windowsBefore }
+    XCTAssertTrue(closed, "Closing an emptied Space's new tab page didn't close the window")
+
+    // The window reopens on the emptied Space's one new tab page, and Home's
+    // tabs were kept.
+    let gone = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 0 }
+    try require(gone, "The window is still on screen")
+    try browser.clickDockIcon()
+    let windowBack = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
+    try require(windowBack, "The Dock icon didn't reopen the window")
+    let onWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(onWork, "The window reopened on \(browser.spaceName), not Work")
+    let newTab = await browser.waitForTabs(30) { $0 == ["New Tab"] }
+    XCTAssertTrue(newTab, "Work doesn't show one new tab page: \(browser.tabTitles)")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    // A new tab page doesn't come back (browser-window, "New tab pages aren't
+    // restored").
+    let kept = before.filter { $0 != "New Tab" }
+    let homeKept = await browser.waitForTabs(30) { $0 == kept }
+    XCTAssertTrue(homeKept, "Home doesn't list the tabs it had: \(browser.tabTitles) vs \(kept)")
+  }
+
   func moveRow(_ title: String, to space: String, in browser: Browser) async throws {
     browser.tabRow(title)?.rightClick()
     // The row's menu's own item: the Tabs menu has one of the same title.
@@ -367,7 +439,7 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// Changing the profile of a Space two windows show swaps both, including
-  /// the one that only shows a still of its tab (design D9).
+  /// the one that only shows a still of its tab.
   func testSettingTheProfileOfASpaceTwoWindowsShow() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -393,7 +465,7 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.dialogElement("clair.dialogDefault").click()
     // Both windows show Home in Work's profile and list its rows alike: the
     // reopened ones, and one new tab page for the window that showed the
-    // still (D9). A window left on the old profile would list a new tab page
+    // still. A window left on the old profile would list a new tab page
     // of its own as well.
     let after = try await browser.waitForNativeWindows(2)
     let same = await Harness.wait(for: 30) {
@@ -407,7 +479,7 @@ final class ProfilesTests: NativeWindowTestCase {
 
   /// In full screen, Work covers Home's full-screen window. When Home's
   /// window closes under it, as its only tab closes from outside Clair,
-  /// Work's window stays, as a window of its own (design D4).
+  /// Work's window stays, as a window of its own.
   func testTheCoverStaysWhenTheFullScreenWindowCloses() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -447,16 +519,55 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(controls, "The window kept the cover's hidden controls")
   }
 
-  /// What an extension asks of the window of a profile the window doesn't
-  /// show leaves it hidden, and leaves the group's full screen as it is.
-  func testAnExtensionLeavesAHiddenProfilesWindowHidden() async throws {
+  /// One launch with the popup-badge extension, loaded into both profiles.
+  ///
+  /// A window of a profile the group doesn't show hears of its extensions'
+  /// changes when it shows again: its pinned action's latest badge.
+  ///
+  /// Then, what an extension asks of the window of a profile the window
+  /// doesn't show leaves it hidden, and leaves the group's full screen as it
+  /// is. This comes second: it ends in full screen.
+  ///
+  /// A runtime test for another process, an extension, and the engine's
+  /// windows it acts on.
+  func testAnExtensionAndAHiddenProfilesWindow() async throws {
     let extensionPath = Fixture.directory.appending(path: "extensions/popup-badge").path
     let (browser, home) = try await startWithWorkProfile(arguments: ["--load-extension=\(extensionPath)"])
     defer { home.close() }
-    // The default profile's worker (the extension is loaded into Work's too):
-    // its one window is Home's, which the window hides while it shows Work.
+    // The default profile's worker (the extension is loaded into Work's too),
+    // while it still runs from start-up: the session keeps it from going
+    // idle.
     let worker = try await extensionWorker(browser, named: "Clair Test Action", pageEndingWith: "counter.html?home")
     defer { worker.close() }
+
+    // The badge Home's action got while Work showed.
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let homeShown = await browser.waitForSpace("Home")
+    try require(homeShown, "Ctrl+1 didn't show Home to pin the action")
+    let pinned = try browser.pinExtensionFromSiteControls()
+    let badge = await Harness.wait(for: 15) { (pinned.value as? String) == "3" }
+    try require(badge, "The pinned action doesn't show its badge")
+
+    browser.ui.typeKey("2", modifierFlags: .control)
+    let workShown = await browser.waitForSpace("Work")
+    try require(workShown, "Ctrl+2 didn't show Work to hide the action")
+    let set = try await worker.evaluate(
+      "chrome.action.setBadgeText({text: '7'}).then(() => 'done', error => error.message)") as? String
+    try require(set == "done", "chrome.action.setBadgeText failed: \(set ?? "nil")")
+    try await Task.sleep(for: .seconds(2))
+
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let homeAgain = await browser.waitForSpace("Home")
+    try require(homeAgain, "Ctrl+1 didn't show Home again")
+    let shown = browser.element("clair.extensionAction")
+    let updated = await Harness.wait(for: 5) { (shown.value as? String) == "7" }
+    XCTAssertTrue(updated, "Home's pinned action shows \(shown.value ?? "nothing"), not the badge it got while hidden")
+
+    // The default profile's one window is Home's, which the window hides
+    // while it shows Work.
+    browser.ui.typeKey("2", modifierFlags: .control)
+    let hidden = await browser.waitForSpace("Work")
+    try require(hidden, "Ctrl+2 didn't show Work to hide Home's window")
     let ids = try await worker.evaluate("chrome.windows.getAll().then(all => all.map(w => w.id))") as? [Int] ?? []
     try require(ids.count == 1, "The default profile has \(ids.count) windows")
     func update(_ info: String) async throws -> String? {
@@ -464,13 +575,17 @@ final class ProfilesTests: NativeWindowTestCase {
         "chrome.windows.update(\(ids[0]), \(info)).then(() => 'done', error => error.message)") as? String
     }
     let frame = browser.nativeWindow.frame
+    // Each call's promise resolves once the engine has handled it, and a
+    // hidden window's refusal is immediate (ClairBrowserWindow's
+    // IsHiddenMember() returns), so nothing sleeps after a call: what one
+    // wrongly started and hadn't finished, as a full screen transition, the
+    // later calls' checks and the ones after Ctrl+1 below find.
     for info in [
       "{focused: false}", "{state: 'minimized'}", "{state: 'maximized'}", "{state: 'fullscreen'}",
       "{state: 'normal'}", "{left: 40, top: 60, width: 500, height: 400}",
     ] {
       let result = try await update(info)
       XCTAssertEqual(result, "done", "chrome.windows.update(\(info)) failed")
-      try await Task.sleep(for: .seconds(2))
       XCTAssertEqual(browser.visibleNativeWindowCount, 1, "\(info) showed Home's window")
       XCTAssertEqual(browser.spaceName, "Work", "\(info) took the window away from Work")
       XCTAssertEqual(browser.nativeWindow.frame, frame, "\(info) changed the window's frame")
@@ -503,46 +618,11 @@ final class ProfilesTests: NativeWindowTestCase {
     let stillFull = await Harness.wait(for: 10) { browser.nativeWindow.frame.size == screen }
     XCTAssertTrue(stillFull, "Home's window left full screen under Work's: \(browser.nativeWindow.frame)")
   }
-
-  /// A window of a profile the group doesn't show hears of its extensions'
-  /// changes when it shows again.
-  func testAHiddenProfilesWindowShowsItsActionsLatestBadge() async throws {
-    let extensionPath = Fixture.directory.appending(path: "extensions/popup-badge").path
-    let (browser, home) = try await startWithWorkProfile(arguments: ["--load-extension=\(extensionPath)"])
-    defer { home.close() }
-    // Home's worker (the extension is loaded into Work's profile too), while
-    // it still runs from start-up: the session keeps it from going idle.
-    let worker = try await extensionWorker(browser, named: "Clair Test Action", pageEndingWith: "counter.html?home")
-    defer { worker.close() }
-    browser.ui.typeKey("1", modifierFlags: .control)
-    let onHome = await browser.waitForSpace("Home")
-    try require(onHome, "Ctrl+1 didn't show Home")
-    let pinned = try browser.pinExtensionFromSiteControls()
-    let badge = await Harness.wait(for: 15) { (pinned.value as? String) == "3" }
-    try require(badge, "The pinned action doesn't show its badge")
-
-    browser.ui.typeKey("2", modifierFlags: .control)
-    let onWork = await browser.waitForSpace("Work")
-    try require(onWork, "Ctrl+2 didn't show Work")
-    let set = try await worker.evaluate(
-      "chrome.action.setBadgeText({text: '7'}).then(() => 'done', error => error.message)") as? String
-    try require(set == "done", "chrome.action.setBadgeText failed: \(set ?? "nil")")
-    try await Task.sleep(for: .seconds(2))
-
-    browser.ui.typeKey("1", modifierFlags: .control)
-    let back = await browser.waitForSpace("Home")
-    try require(back, "Ctrl+1 didn't show Home again")
-    let shown = browser.element("clair.extensionAction")
-    let updated = await Harness.wait(for: 5) { (shown.value as? String) == "7" }
-    XCTAssertTrue(updated, "Home's pinned action shows \(shown.value ?? "nothing"), not the badge it got while hidden")
-  }
-
   /// Taking a tab of another profile between windows keeps its page and
   /// leaves a still; closing a window with tabs of two profiles keeps them
-  /// all, without a reload or a page asking (design D5). Closing the last
-  /// window keeps both profiles' Today tabs, which come back when it reopens,
-  /// and after a quit with no window open, without their Spaces being shown
-  /// (keep-today-tabs-on-last-window-close D6).
+  /// all, without a reload or a page asking. Closing the last window keeps
+  /// both profiles' Today tabs, which come back when it reopens, and after a
+  /// quit with no window open, without their Spaces being shown.
   func testSharedTabsAndClosingWindowsAcrossProfiles() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -635,11 +715,10 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// A data folder from before profiles, whose Spaces name no profile, loads
-  /// with every Space on the default profile (design D2).
+  /// with every Space on the default profile.
   func testAnOldDataFolderLoadsOnTheDefaultProfile() async throws {
     let (browser, home) = try await startWithWorkProfile()
     home.close()
-    try await Task.sleep(for: .seconds(3))
     try await browser.quit()
     let localState = browser.dataDirectory.appending(path: "Local State")
     guard var state = try JSONSerialization.jsonObject(with: Data(contentsOf: localState)) as? [String: Any],
@@ -666,10 +745,19 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(labels, "Both Spaces aren't on the default profile: \(browser.profileRows.map(\.label))")
   }
 
+  /// Settings act for a profile, with no window open and with one.
+  ///
   /// A Settings link for a profile opens with no window open: a new window,
-  /// on a Space of that profile (design D7), behind which the Today tabs the
-  /// last window kept come back (keep-today-tabs-on-last-window-close D6).
-  func testASettingsLinkWithNoWindowOpen() async throws {
+  /// on a Space of that profile, behind which the Today tabs the last window
+  /// kept come back.
+  ///
+  /// Then, in that window: Work's download location applies to Work only,
+  /// Search Engine opens Chromium's page in a Space of Work, and Manage
+  /// Extensions… opens in the shown Space's profile.
+  ///
+  /// A runtime test for the engine: its profiles' preferences and pages, and
+  /// the window it opens for a link.
+  func testSettingsPagesFollowTheProfileWithNoWindowOpenAndWithOne() async throws {
     let (browser, home) = try await startWithWorkProfile()
     home.close()
     // The window's two members, Home's hidden one first, close with it
@@ -679,33 +767,95 @@ final class ProfilesTests: NativeWindowTestCase {
     try require(closed, "The window didn't close: \(try await browser.pageTargets().map(\.url))")
     try browser.openProfilesPage()
     browser.profileRow("Work")?.click()
-    let links = browser.ui.windows["Profiles"].descendants(matching: .any).matching(identifier: "clair.profileLink")
-      .allElementsBoundByIndex
-    try require(links.count == 4, "The page doesn't have four link rows")
-    links[1].click()
-    let opened = await browser.waitForTarget("chrome://settings/privacy", seconds: 30)
-    XCTAssertTrue(opened, "Privacy and Security didn't open chrome://settings/privacy")
+    let linksWithNoWindow = browser.ui.windows["Profiles"].descendants(matching: .any)
+      .matching(identifier: "clair.profileLink").allElementsBoundByIndex
+    try require(linksWithNoWindow.count == 4, "With no window open, the page doesn't have four link rows")
+    linksWithNoWindow[1].click()
+    let privacyOpened = await browser.waitForTarget("chrome://settings/privacy", seconds: 30)
+    XCTAssertTrue(privacyOpened, "Privacy and Security didn't open chrome://settings/privacy")
     let window = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 1 }
-    XCTAssertTrue(window, "No window opened for the link")
-    let shown = await browser.waitForSpace("Work", seconds: 15)
-    XCTAssertTrue(shown, "The settings page isn't in a Space of Work: \(browser.spaceName)")
+    // The rest needs the window.
+    try require(window, "No window opened for the link")
+    let onWork = await browser.waitForSpace("Work", seconds: 15)
+    XCTAssertTrue(onWork, "The privacy page isn't in a Space of Work: \(browser.spaceName)")
     let kept = await browser.waitForTarget("?home", seconds: 30)
     XCTAssertTrue(kept, "Home's Today tab didn't come back behind the link's window")
     try await Task.sleep(for: .seconds(2))
-    let settings = try await browser.session(endingWith: "settings/privacy")
-    defer { settings.close() }
-    let visible = try await browser.visibility(of: settings)
+    let privacy = try await browser.session(endingWith: "settings/privacy")
+    let visible = try await browser.visibility(of: privacy)
+    privacy.close()
     XCTAssertEqual(visible, "visible", "The kept tabs took the window from the settings page")
     XCTAssertEqual(browser.spaceName, "Work", "The kept tabs switched the window's Space")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The kept tabs opened a second window")
-  }
 
+    // With the window open, on Work.
+    try browser.openProfilesPage()
+    browser.profileRow("Work")?.click()
+    let popup = browser.settingsElement("clair.downloadLocation")
+    try require(popup.waitForExistence(timeout: 10), "The page has no Download location")
+    // Profiles save to their download folder without asking by default: Work
+    // asks instead, and the default profile goes on saving without asking.
+    popup.click()
+    try await browser.openMenuItem("Ask every time").click()
+    try await Task.sleep(for: .seconds(1))
+
+    // Search Engine opens Chromium's page in a Space of Work.
+    let links = browser.ui.windows["Profiles"].descendants(matching: .any).matching(identifier: "clair.profileLink")
+      .allElementsBoundByIndex
+    try require(links.count == 4, "The page doesn't have four link rows")
+    links[0].click()
+    let opened = await browser.waitForTarget("chrome://settings/search", seconds: 30)
+    XCTAssertTrue(opened, "Search Engine didn't open chrome://settings/search")
+    let shown = await browser.waitForSpace("Work", seconds: 15)
+    XCTAssertTrue(shown, "The settings page isn't in a Space of Work: \(browser.spaceName)")
+    XCTAssertFalse(browser.ui.windows["Profiles"].exists, "Settings didn't close")
+
+    // Asking applies to Work only.
+    let searchTarget = try await browser.target(endingWith: "/search")
+    try require(searchTarget != nil, "The settings tab isn't open")
+    let workSettings = try await browser.session(onTarget: searchTarget!.id)
+    defer { workSettings.close() }
+    let asks = try await workSettings.evaluate(
+      "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.prompt_for_download', r))).value)()")
+    XCTAssertEqual(asks as? Bool, true, "Choosing Ask every time didn't apply to Work")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    let homeSettings = try await browser.open("chrome://settings/downloads")
+    defer { homeSettings.close() }
+    // Read once the page can answer.
+    var homeAsks: Bool?
+    _ = await Harness.wait(for: 15) {
+      homeAsks = try await homeSettings.evaluate(
+        "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.prompt_for_download', r))).value)()")
+        as? Bool
+      return homeAsks != nil
+    }
+    XCTAssertEqual(homeAsks, false, "Work's Ask every time applied to the default profile")
+
+    // The Extensions menu acts for the shown Space's profile.
+    func manageExtensions() {
+      browser.ui.menuBars.menuBarItems["Extensions"].click()
+      browser.ui.menuItems["Manage Extensions…"].click()
+    }
+    browser.ui.typeKey("2", modifierFlags: .control)
+    _ = await browser.waitForSpace("Work")
+    manageExtensions()
+    let inWork = await browser.waitForTabs(30) { $0.contains("Extensions") }
+    XCTAssertTrue(inWork, "Manage Extensions… didn't open in Work: \(browser.tabTitles)")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    manageExtensions()
+    let inHome = await browser.waitForTabs(30) { $0.contains("Extensions") }
+    XCTAssertTrue(inHome, "Manage Extensions… didn't open in Home: \(browser.tabTitles)")
+    // One page per profile: within one profile Chromium would reuse its tab.
+    let pages = try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://extensions") }
+    XCTAssertEqual(pages.count, 2, "The two Spaces' profiles share an extensions page")
+  }
   /// Staying on a page that asks stops the window's close, and every member
-  /// stays; closing again, and leaving, closes all of it (design D5, #147).
-  /// keep-today-tabs-on-last-window-close: the page asks in its own Space,
-  /// which staying leaves shown and a new window opens on (D1); a hidden
-  /// member's pages stay as they were while the shown one's page asks (D2);
-  /// and the window reopens on the Space it was closed on.
+  /// stays; closing again, and leaving, closes all of it (#147). The page
+  /// asks in its own Space, which staying leaves shown and a new window opens
+  /// on; a hidden member's pages stay as they were while the shown one's page
+  /// asks; and the window reopens on the Space it was closed on.
   func testStayingOnAPageStopsTheWindowsClose() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -813,78 +963,13 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertEqual(profile?["last_used"] as? String, "Default", "Closing the window made Work the profile last used")
   }
 
-  /// Settings act for a profile: Work's download location applies to Work only,
-  /// Search Engine opens Chromium's page in a Space of Work, and Manage
-  /// Extensions… opens in the shown Space's profile.
-  func testSettingsPagesFollowTheProfile() async throws {
-    let (browser, home) = try await startWithWorkProfile()
-    defer { home.close() }
-    try browser.openProfilesPage()
-    browser.profileRow("Work")?.click()
-    let popup = browser.settingsElement("clair.downloadLocation")
-    try require(popup.waitForExistence(timeout: 10), "The page has no Download location")
-    // Profiles save to their download folder without asking by default: Work
-    // asks instead, and the default profile goes on saving without asking.
-    popup.click()
-    try await browser.openMenuItem("Ask every time").click()
-    try await Task.sleep(for: .seconds(1))
-
-    // Search Engine opens Chromium's page in a Space of Work.
-    let links = browser.ui.windows["Profiles"].descendants(matching: .any).matching(identifier: "clair.profileLink")
-      .allElementsBoundByIndex
-    try require(links.count == 4, "The page doesn't have four link rows")
-    links[0].click()
-    let opened = await browser.waitForTarget("chrome://settings/search", seconds: 30)
-    XCTAssertTrue(opened, "Search Engine didn't open chrome://settings/search")
-    let shown = await browser.waitForSpace("Work", seconds: 15)
-    XCTAssertTrue(shown, "The settings page isn't in a Space of Work: \(browser.spaceName)")
-    XCTAssertFalse(browser.ui.windows["Profiles"].exists, "Settings didn't close")
-
-    // Asking applies to Work only.
-    let searchTarget = try await browser.target(endingWith: "/search")
-    try require(searchTarget != nil, "The settings tab isn't open")
-    let workSettings = try await browser.session(onTarget: searchTarget!.id)
-    defer { workSettings.close() }
-    let asks = try await workSettings.evaluate(
-      "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.prompt_for_download', r))).value)()")
-    XCTAssertEqual(asks as? Bool, true, "Choosing Ask every time didn't apply to Work")
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    let homeSettings = try await browser.open("chrome://settings/downloads")
-    defer { homeSettings.close() }
-    // Read once the page can answer.
-    var homeAsks: Bool?
-    _ = await Harness.wait(for: 15) {
-      homeAsks = try await homeSettings.evaluate(
-        "(async () => (await new Promise(r => chrome.settingsPrivate.getPref('download.prompt_for_download', r))).value)()")
-        as? Bool
-      return homeAsks != nil
-    }
-    XCTAssertEqual(homeAsks, false, "Work's Ask every time applied to the default profile")
-
-    // The Extensions menu acts for the shown Space's profile.
-    func manageExtensions() {
-      browser.ui.menuBars.menuBarItems["Extensions"].click()
-      browser.ui.menuItems["Manage Extensions…"].click()
-    }
-    browser.ui.typeKey("2", modifierFlags: .control)
-    _ = await browser.waitForSpace("Work")
-    manageExtensions()
-    let inWork = await browser.waitForTabs(30) { $0.contains("Extensions") }
-    XCTAssertTrue(inWork, "Manage Extensions… didn't open in Work: \(browser.tabTitles)")
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    manageExtensions()
-    let inHome = await browser.waitForTabs(30) { $0.contains("Extensions") }
-    XCTAssertTrue(inHome, "Manage Extensions… didn't open in Home: \(browser.tabTitles)")
-    // One page per profile: within one profile Chromium would reuse its tab.
-    let pages = try await browser.pageTargets().filter { $0.url.hasPrefix("chrome://extensions") }
-    XCTAssertEqual(pages.count, 2, "The two Spaces' profiles share an extensions page")
-  }
-
-  /// native-quit-confirmation: Cmd+Q and Clair › Quit Clair ask in Dia's
-  /// dialog; Cancel keeps Clair running, and "Always quit" quits and turns
-  /// the warning off, so after a relaunch Cmd+Q quits at once.
+  /// Cmd+Q and Clair › Quit Clair ask in Dia's dialog; Cancel keeps Clair
+  /// running, and "Always quit" quits and turns the warning off, so after a
+  /// relaunch Cmd+Q quits at once. The dialog's sentence and buttons are
+  /// `ClairDialogTests`' to check.
+  ///
+  /// A runtime test for the engine's quit and for a preference written to
+  /// Local State and read by the next launch.
   func testWarnBeforeQuitting() async throws {
     try Harness.setRestoreWindows(false)
     let (browser, tab) = try await startWithPage("counter.html?a")
@@ -892,10 +977,6 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.nativeWindow.click()
     browser.ui.typeKey("q", modifierFlags: .command)
     try require(browser.dialog.waitForExistence(timeout: 10), "Cmd+Q didn't ask before quitting")
-    XCTAssertTrue(
-      browser.dialog.staticTexts["Are you sure you want to quit Clair?"].exists, "The dialog isn't the quit dialog")
-    XCTAssertTrue(browser.dialogButton("clair.dialogLeading").exists, "The dialog has no Always quit button")
-    XCTAssertTrue(browser.dialogButton("clair.dialogDefault").exists, "The dialog has no Quit button")
     browser.dialogButton("clair.dialogCancel").click()
     try await Task.sleep(for: .seconds(2))
     XCTAssertNotNil(try browser.runningProcessID(), "Cancel quit Clair")

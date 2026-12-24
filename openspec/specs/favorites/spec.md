@@ -68,7 +68,7 @@ Favorites SHALL show as tiles of equal size between the URL field and the Space 
 - **THEN** they show in five rows of two, the last row holding one tile at its leading edge
 
 ### Requirement: Favorite tile states
-A tile SHALL be tinted against the sidebar, darker under the pointer in Light Mode and lighter in Dark Mode. The tile of the favorite whose page the window shows SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring in its icon's main colour. No other row SHALL be highlighted while it's shown.
+A tile SHALL have the same background as the URL field and the pinned extensions' tiles, hovered or not: tinted against the sidebar, darker under the pointer in Light Mode and lighter in Dark Mode. The tile of the favorite whose page the window shows SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring in its icon's main colour. No other row SHALL be highlighted while it's shown.
 
 #### Scenario: Selecting a favorite
 - **WHEN** the user clicks the tile of a favorite whose page isn't open
@@ -146,7 +146,7 @@ A favorite's context menu SHALL offer, with a divider between each group: Copy L
 - **THEN** the menu ends with Edit Pinned Page, with no Close Tab
 
 ### Requirement: Leaving a favorite's site
-From a favorite, a URL the user enters in the command bar or URL field that is on another site (another scheme or host, as for Peeks in `peek`) SHALL open in a new Today tab at the top, leaving the favorite's page as it was. A URL on the same site SHALL load in the favorite. A favorite's page in a split (`split-view`) SHALL load either in its pane. Its menu's Edit Pinned Page › offers Back to Pinned URL (`pinned-tabs`), except in a favorited split (`split-view`).
+From a favorite, a URL the user enters in the command bar or URL field that is on another site (another scheme or host, as for Peeks in `peek`) SHALL open in a new Today tab at the top, leaving the favorite's page as it was. A URL on the same site SHALL load in the favorite. A page of a favorited split (`split-view`) SHALL load either in its pane. Its menu's Edit Pinned Page › offers Back to Pinned URL (`pinned-tabs`), except in a favorited split (`split-view`).
 
 #### Scenario: Another site from the URL field
 - **WHEN** the window shows the favorite "Mail" at `https://mail.example.com/` and the user enters `https://news.example.org/` in the URL field
@@ -221,7 +221,7 @@ While the drop zone is open, a drag up to 10 pt above the zone SHALL count as ov
 - **THEN** the zone shows its dashed border, and the drag its own image
 
 ### Requirement: Recording dot on a favorite's tile
-While a favorite's page uses the camera, the microphone or both, its tile SHALL show the recording dot (`sidebar`, `Recording dot on a tab's row`) at its bottom-trailing corner, the dot's centre 10 points from the tile's trailing and bottom edges, as in Arc, over the tile and clear of its icon, which keeps its place. The dot SHALL pulse and explain itself as a row's does.
+While a favorite's page uses the camera, the microphone or both, or is shared, its tile SHALL show the recording dot (`sidebar`, `Recording dot on a tab's row`) at its bottom-trailing corner, the dot's centre 10 points from the tile's trailing and bottom edges, as in Arc, over the tile and clear of its icon, which keeps its place. The dot SHALL pulse and explain itself as a row's does.
 
 #### Scenario: A favorite in a call
 - **WHEN** a favorite's page starts using the camera
@@ -234,3 +234,45 @@ While a favorite's page uses the camera, the microphone or both, its tile SHALL 
 #### Scenario: A favorite whose page isn't open
 - **WHEN** a favorite's page is closed
 - **THEN** its tile shows no dot
+
+### Requirement: Double-clicking a favorite goes back to its pinned URL
+Double-clicking a favorite's tile while its page is open at another URL than its pinned URL SHALL load its pinned URL, as Back to Pinned URL does (`pinned-tabs`), as in Arc. The first click SHALL select the favorite, as a click does. A double-click SHALL NOT reload a favorite at its pinned URL, and SHALL only select a favorited split (`split-view`).
+
+#### Scenario: A favorite navigated away
+- **WHEN** the favorite "Mail", pinned at `https://mail.example.com/`, shows `https://mail.example.com/settings` and the user double-clicks its tile
+- **THEN** "Mail" loads `https://mail.example.com/`, its tile is selected, and Back returns to `https://mail.example.com/settings`
+
+#### Scenario: A favorite at its pinned URL
+- **WHEN** "Mail" shows `https://mail.example.com/` and the user double-clicks its tile
+- **THEN** "Mail" is selected and its page isn't reloaded
+
+#### Scenario: A favorite that isn't open
+- **WHEN** "Mail"'s page isn't open and the user double-clicks its tile
+- **THEN** "Mail" opens at `https://mail.example.com/`, loaded once
+
+#### Scenario: A favorited split navigated away
+- **WHEN** a favorited split's "Mail" pane shows another page of its site and the user double-clicks the split's tile
+- **THEN** the split is selected and neither pane navigates
+
+### Requirement: Music notes on a favorite's tile
+While a favorite's page plays media on a music site (`media-player`, `Music sites`), its tile SHALL show the music notes (`media-player`, `Music notes on a music site's card`) rising from above its icon, whether or not the favorite is selected, as in Arc. The icon SHALL keep its place. The notes SHALL stop when the media pauses, and SHALL NOT show with Reduce Motion on.
+
+#### Scenario: A favorite that plays, not selected
+- **WHEN** a favorite on `music.youtube.com` plays while another tab is selected
+- **THEN** notes rise above the icon on its tile, and its icon doesn't move
+
+#### Scenario: Selected
+- **WHEN** the user selects that favorite while it plays
+- **THEN** its tile still shows the notes
+
+#### Scenario: Paused
+- **WHEN** the favorite's media pauses
+- **THEN** its tile shows no notes
+
+#### Scenario: A favorite on another site
+- **WHEN** a favorite on a site that isn't a music site plays audio
+- **THEN** its tile shows no notes
+
+#### Scenario: A favorite that left its site
+- **WHEN** a favorite pinned to a music site has navigated to a site that isn't one and plays there
+- **THEN** its tile shows no notes

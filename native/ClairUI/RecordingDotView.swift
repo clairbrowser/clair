@@ -6,15 +6,14 @@ import AppKit
 import ClairHost
 
 extension TabIndicators {
-  /// Whether the page uses the camera, the microphone or both, which shows
-  /// the recording dot on its tab (add-tab-recording-indicator D2). Screen
-  /// capture and location don't.
-  var isRecording: Bool { !intersection([.camera, .microphone]).isEmpty }
+  /// Whether the page uses the camera, the microphone or both, or another
+  /// page shares it, which shows the recording dot on its tab. A page's own
+  /// screen capture and location don't.
+  var isRecording: Bool { !intersection([.camera, .microphone, .shared]).isEmpty }
 }
 
-/// The recording dot on a tab's row, a split's chip or a favorite's tile
-/// (add-tab-recording-indicator D1, D3), and, larger, on a card of the tab
-/// switcher (add-switcher-recording-dot D1), as in Arc: a white disc, the
+/// The recording dot on a tab's row, a split's chip or a favorite's tile,
+/// and, larger, on a card of the tab switcher, as in Arc: a white disc, the
 /// view's own layer, holding a red core, a sublayer, whose opacity pulses
 /// from 1 to 0.36 and back every 1.5 s, in phase with every other dot, and
 /// stays whole under Reduce Motion. The colours are the same in Light and
@@ -60,8 +59,22 @@ final class RecordingDotView: ElementView {
   static let faintest: Float = 0.36
   static let pulseKey = "clair.recordingPulse"
 
-  /// What its tooltip and VoiceOver say.
-  static var label: String {
+  /// What its tooltip and VoiceOver say: of a tab that's shared, that alone.
+  static func label(isShared: Bool) -> String {
+    isShared ? sharedLabel : recordingLabel
+  }
+
+  private static var sharedLabel: String {
+    String(
+      localized: "This tab is being shared", bundle: #bundle,
+      comment: """
+        Tooltip of the pulsing red dot on a tab in the sidebar while another page, such as a video call, shares what \
+        the tab shows, and what VoiceOver reads for it there and, after the tab's title, on the tab's card in the \
+        switcher that Ctrl+Tab shows.
+        """)
+  }
+
+  private static var recordingLabel: String {
     String(
       localized: "This tab is using your camera or microphone", bundle: #bundle,
       comment: """
@@ -72,6 +85,15 @@ final class RecordingDotView: ElementView {
   }
 
   let style: Style
+  /// Whether it shows for a tab another page shares, which it then says.
+  var isShared = false {
+    didSet {
+      guard isShared != oldValue else { return }
+      setAccessibilityLabel(Self.label(isShared: isShared))
+      // The one that shows changes with it.
+      if style.hasTooltip, hover.isHovered { updateTooltip() }
+    }
+  }
   /// The red core, centred in the disc.
   let core = CALayer()
   /// Whether animations are left out, as under Reduce Motion; tests say.
@@ -84,7 +106,7 @@ final class RecordingDotView: ElementView {
   init(style: Style = .tab) {
     self.style = style
     super.init(.image, identifier: "clair.recordingDot")
-    setAccessibilityLabel(Self.label)
+    setAccessibilityLabel(Self.label(isShared: false))
     wantsLayer = true
     layer?.backgroundColor = Self.ring.cgColor
     layer?.cornerRadius = style.size / 2
@@ -113,9 +135,8 @@ final class RecordingDotView: ElementView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The core is a layer in the view's own bounds (adopt-idiomatic-appkit-window
-  /// D6, rule 7). The shadows are set here too: AppKit clears one set on a
-  /// view's own layer as the view is made.
+  /// The core is a layer in the view's own bounds. The shadows are set here
+  /// too: AppKit clears one set on a view's own layer as the view is made.
   override func layout() {
     super.layout()
     CATransaction.begin()
@@ -200,7 +221,7 @@ final class RecordingDotView: ElementView {
   }
 
   /// Its tooltip, while the pointer is on it, for a style that has one.
-  var tooltip: Tooltip { Tooltip(text: Self.label) }
+  var tooltip: Tooltip { Tooltip(text: Self.label(isShared: isShared)) }
 
   private func updateTooltip() {
     TooltipCenter.shared.pointer(isOver: hover.isHovered, self, tooltip: hover.isHovered ? tooltip : nil)

@@ -37,15 +37,15 @@ Clair SHALL keep Chromium's Bookmarks Bar folder empty. Whatever is in it at lau
 - **THEN** they move to Other Bookmarks
 
 ### Requirement: Bookmarks Bar notice
-The first time Clair moves anything out of a Bookmarks Bar, in any profile, it SHALL show a dialog (`dialogs`) titled "Heads Up", with the message "Clair doesn't have a bookmarks bar, so it moves bookmarks saved or imported there to the Bookmarks menu." and one OK button, which Return and Esc choose. Clair SHALL show it only once, whichever profiles it moves bookmarks for afterwards.
+The first time Clair moves anything out of a Bookmarks Bar, in any profile, it SHALL show a dialog (`dialogs`) titled "Clair doesn't have a bookmarks bar", with the message "Items saved to the Bookmarks Bar or imported from another browser appear directly under the Bookmarks menu instead." and one OK button, which Return and Esc choose. Clair SHALL show it only once, whichever profiles it moves bookmarks for afterwards.
 
 #### Scenario: First move
 - **WHEN** a profile's Bookmarks Bar holds bookmarks and Clair launches for the first time with this change
-- **THEN** the bookmarks move to Other Bookmarks, and the window shows the Heads Up dialog
+- **THEN** the bookmarks move to Other Bookmarks, and the window shows the Bookmarks Bar notice
 
 #### Scenario: No window open
 - **WHEN** an extension adds the first bookmark to the Bookmarks Bar of a profile with no open window
-- **THEN** the Heads Up dialog shows in the first window that opens for that profile
+- **THEN** the Bookmarks Bar notice shows in the first window that opens for that profile
 
 #### Scenario: Only once
 - **WHEN** the user has seen the dialog, and an extension later creates a bookmark in the Bookmarks Bar
@@ -57,7 +57,7 @@ The first time Clair moves anything out of a Bookmarks Bar, in any profile, it S
 
 #### Scenario: Nothing to move
 - **WHEN** a profile's Bookmarks Bar is empty, and the user adds bookmarks with Bookmark This Page…
-- **THEN** the Heads Up dialog never shows
+- **THEN** the Bookmarks Bar notice never shows
 
 ### Requirement: Opening a bookmark from the menu
 Choosing a bookmark in the Bookmarks menu SHALL open it in the active tab of the frontmost window. ⌘-choosing it SHALL open it in a new tab.
@@ -100,7 +100,7 @@ The bookmark dialog SHALL be one of Clair's dialogs (`dialogs`), with Dia's cont
 
 #### Scenario: Layout
 - **WHEN** the bookmark dialog opens
-- **THEN** it shows the title, then "Name" beside its field, "Folder" beside its popup, Remove at the leading edge and Done ↵ at the trailing edge, as in `dia-reference/screenshots/edit.jpg`
+- **THEN** it shows the title, then "Name" beside its field, "Folder" beside its popup, Remove at the leading edge and Done ↵ at the trailing edge, as in Dia's
 
 #### Scenario: Name selected
 - **WHEN** the dialog opens and the user types "Reading"

@@ -11,22 +11,17 @@ import ClairHost
 @MainActor
 enum TabMenus {
   /// A Today tab's menu (sidebar spec, "Today tab menu"), with Rename… and the
-  /// pin items only where the window shows pins; or a Today split's chip's
-  /// with `inSplit` (add-split-view, "The split row's menu"), whose Rename…
-  /// is `renameSplit`, naming the split ("Naming a split").
+  /// pin items only where the window shows pins.
   static func items(
-    tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?,
-    inSplit: Bool = false, renameSplit: (() -> Void)? = nil
+    tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let tabID = tab.tabID, isMuted = tab.isMuted
-    let menu = PinsLogic.todayMenu(
-      isMuted: isMuted, canMoveToSpace: !moveTargets.isEmpty, canPin: canPin, inSplit: inSplit)
+    let menu = PinsLogic.todayMenu(isMuted: isMuted, canMoveToSpace: !moveTargets.isEmpty, canPin: canPin)
     return menu.compactMap { item -> MenuBuilder.Entry? in
       guard let item else { return .separator }
       switch item.command {
       case .copyLink: return .action(item.title) { actions?.copyLink(of: tabID) }
       case .rename:
-        if let renameSplit { return .action(item.title, renameSplit) }
         return .action(item.title) {
           actions?.beginRenaming(RowRename(row: .tab(tabID), selectsAll: true, caret: nil))
         }
@@ -35,7 +30,7 @@ enum TabMenus {
       case .pin: return .action(item.title) { actions?.pin(tab: tabID) }
       case .pinToFavorites: return .action(item.title) { actions?.pinToFavorites(tab: tabID) }
       case .moveToSpace:
-        // add-spaces D7: every other Space, and no item with one Space.
+        // Every other Space, and no item with one Space.
         return .submenu(
           item.title,
           moveTargets.map { space in
@@ -45,7 +40,6 @@ enum TabMenus {
       case .closeTab: return .action(item.title) { actions?.close(tab: tabID) }
       case .closeTabsBelow: return .action(item.title) { actions?.closeTabs(below: tabID) }
       case .splitWithTab: return .submenu(item.title, actions?.splitWithTabItems(tab: tabID, pin: nil) ?? [])
-      case .separateTabs: return .action(item.title) { actions?.separateSplit(of: tabID) }
       default: return nil
       }
     }

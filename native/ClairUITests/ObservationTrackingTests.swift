@@ -9,12 +9,12 @@ import Testing
 @testable import ClairUI
 
 /// Which of a view's and a view controller's methods AppKit runs again when
-/// an observable value they read changes (adopt-idiomatic-appkit-window D9).
-/// Each test reads `shown` in one method, changes it, and runs a pass with
-/// nothing telling the view: the method runs again. Changing `other`, which
-/// it didn't read, runs nothing. These pass on macOS 27; on macOS 15 the
-/// tracking rests on `NSObservationTrackingEnabled`, which the test host's
-/// Info.plist doesn't set, so they say nothing about it.
+/// an observable value they read changes. Each test reads `shown` in one
+/// method, changes it, and runs a pass with nothing telling the view: the
+/// method runs again. Changing `other`, which it didn't read, runs nothing.
+/// These pass on macOS 27; on macOS 15 the tracking rests on
+/// `NSObservationTrackingEnabled`, which the test host's Info.plist doesn't
+/// set, so they say nothing about it.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct ObservationTrackingTests {
@@ -84,7 +84,7 @@ struct ObservationTrackingTests {
   /// A turn of the run loop, then AppKit's passes, with nothing telling the
   /// view to update.
   private static func pass(_ window: NSWindow) {
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     window.updateConstraintsIfNeeded()
     window.layoutIfNeeded()
     window.displayIfNeeded()
@@ -179,7 +179,7 @@ struct ObservationTrackingTests {
     #expect(controller.calls == second, "\(method) ran again after a value it didn't read changed")
   }
 
-  // MARK: D9's typical shape
+  // MARK: The typical shape
 
   @Observable
   final class RowModel {
@@ -187,9 +187,9 @@ struct ObservationTrackingTests {
     var showsBadge = false
   }
 
-  /// A row as D9 describes it: `layout()` sets a label's text and a badge's
-  /// hidden state from the model, then calls `super.layout()`, which lays
-  /// out the stack they're in.
+  /// A typical row: `layout()` sets a label's text and a badge's hidden state
+  /// from the model, then calls `super.layout()`, which lays out the stack
+  /// they're in.
   final class RowView: NSView {
     let model: RowModel
     let label = NSTextField.label()

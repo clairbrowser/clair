@@ -4,10 +4,10 @@
 
 import Foundation
 
-/// Reads Arc's `StorableSidebar.json` (add-browser-import design D4): its
-/// Spaces with their emoji and profile, their pinned and Today trees, and each
-/// profile's favorites. Arc keeps every list as a flat array alternating an
-/// ID, or a key, and its object.
+/// Reads Arc's `StorableSidebar.json`: its Spaces with their emoji and
+/// profile, their pinned and Today trees, and each profile's favorites. Arc
+/// keeps every list as a flat array alternating an ID, or a key, and its
+/// object.
 nonisolated enum ArcSidebarReader {
   static func read(_ file: URL) -> ImportSidebar {
     guard let data = try? Data(contentsOf: file),

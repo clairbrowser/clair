@@ -7,7 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Menus built for views (migrate-sidebar-to-appkit D16).
+/// Menus built for views.
 @MainActor
 struct MenuBuilderTests {
   private final class Log {
@@ -34,11 +34,10 @@ struct MenuBuilderTests {
   }
 
   @Test func disabledItemsAndSeparators() {
-    let menu = MenuBuilder.menu([.disabled("Off"), .separator, .disabledSubmenu("More")])
-    #expect(menu.items.map(\.isSeparatorItem) == [false, true, false])
-    #expect(menu.items.map(\.title) == ["Off", "", "More"])
+    let menu = MenuBuilder.menu([.disabled("Off"), .separator])
+    #expect(menu.items.map(\.isSeparatorItem) == [false, true])
+    #expect(menu.items.map(\.title) == ["Off", ""])
     #expect(!menu.items[0].isEnabled && menu.items[0].submenu == nil)
-    #expect(!menu.items[2].isEnabled && menu.items[2].submenu?.items.isEmpty == true)
     // The menu keeps what it's told rather than asking its items' targets.
     #expect(!menu.autoenablesItems)
   }
@@ -58,7 +57,7 @@ struct MenuBuilderTests {
   }
 }
 
-/// The tooltip's entry for AppKit views (migrate-sidebar-to-appkit D16).
+/// The tooltip's entry for AppKit views.
 @MainActor
 struct ViewTooltipTests {
   /// Long enough never to show a window in a test.
@@ -96,9 +95,90 @@ struct ViewTooltipTests {
     center.pointer(isOver: true, view, tooltip: tooltip("Stop"), delay: delay)
     #expect(center.owner?.text == "Stop")
   }
+
+  // MARK: Groups
+
+  private func grouped(_ text: String, _ group: String? = "switcher") -> Tooltip {
+    Tooltip(text: text, group: group)
+  }
+
+  /// Waits for the centre to show `text`, or nothing for nil.
+  private func shows(_ text: String?) async throws -> Bool {
+    for _ in 0..<1000 where center.current?.text != text {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    return center.current?.text == text
+  }
+
+  /// Once a tooltip shows, the next control of its group shows its own at
+  /// once, whichever the pointer is reported over first: the one it leaves
+  /// or the one it enters.
+  @Test(arguments: [true, false])
+  func aGroupPassesAShowingTooltipOn(leavesFirst: Bool) async throws {
+    let first = NSView(), second = NSView()
+    defer { center.dismiss() }
+    center.pointer(isOver: true, first, tooltip: grouped("first"), delay: .milliseconds(1))
+    #expect(try await shows("first"))
+    if leavesFirst { center.pointer(isOver: false, first, tooltip: nil) }
+    center.pointer(isOver: true, second, tooltip: grouped("second"), delay: delay)
+    #expect(center.current?.text == "second")
+    if !leavesFirst { center.pointer(isOver: false, first, tooltip: nil) }
+    #expect(center.current?.text == "second")
+    // It's the second's now: leaving it hides it after the grace.
+    center.pointer(isOver: false, second, tooltip: nil)
+    #expect(center.current?.text == "second")
+    #expect(try await shows(nil))
+  }
+
+  /// Crossing a control before its tooltip shows passes nothing on: the next
+  /// one waits for its delay.
+  @Test func aGroupWaitsWhileNothingShows() {
+    let first = NSView(), second = NSView()
+    center.pointer(isOver: true, first, tooltip: grouped("first"), delay: delay)
+    center.pointer(isOver: false, first, tooltip: nil)
+    center.pointer(isOver: true, second, tooltip: grouped("second"), delay: delay)
+    #expect(center.current == nil)
+    #expect(center.owner?.text == "second")
+  }
+
+  /// A control of another group, or of none, doesn't take a showing tooltip
+  /// over: it waits for its own delay, and the showing one goes after the
+  /// grace.
+  @Test(arguments: ["other", nil] as [String?])
+  func anotherGroupStillWaits(group: String?) async throws {
+    let first = NSView(), second = NSView()
+    defer { center.dismiss() }
+    center.pointer(isOver: true, first, tooltip: grouped("first"), delay: .milliseconds(1))
+    #expect(try await shows("first"))
+    center.pointer(isOver: false, first, tooltip: nil)
+    center.pointer(isOver: true, second, tooltip: grouped("second", group), delay: delay)
+    #expect(center.current?.text == "first")
+    #expect(try await shows(nil))
+    #expect(center.owner?.text == "second")
+  }
+
+  /// A click hides a tooltip at once, during its group's grace too.
+  @Test func aClickHidesAGroupsTooltipAtOnce() async throws {
+    let first = NSView()
+    center.pointer(isOver: true, first, tooltip: grouped("first"), delay: .milliseconds(1))
+    #expect(try await shows("first"))
+    center.pointer(isOver: false, first, tooltip: nil)
+    #expect(center.current != nil)
+    center.mouseWentDown()
+    #expect(center.current == nil)
+  }
+
+  /// A tooltip without a group hides as the pointer leaves, with no grace.
+  @Test func aTooltipWithoutAGroupHidesAtOnce() async throws {
+    let view = NSView()
+    center.pointer(isOver: true, view, tooltip: tooltip("plain"), delay: .milliseconds(1))
+    #expect(try await shows("plain"))
+    center.pointer(isOver: false, view, tooltip: nil)
+    #expect(center.current == nil)
+  }
 }
 
-/// Hover for AppKit views (migrate-sidebar-to-appkit D16).
+/// Hover for AppKit views.
 @MainActor
 struct HoverTrackerTests {
   @Test func answersTheTrackingAreasMessages() throws {

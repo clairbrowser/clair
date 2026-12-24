@@ -33,13 +33,13 @@ namespace clair {
 
 namespace {
 
-// D2: the choices Settings offers; any other stored value means the default.
+// The choices Settings offers; any other stored value means the default.
 constexpr int kChoices[] = {0, 12, 24, 72, 168};
 constexpr int kDefaultHours = 72;
-// D4: how often the sweep runs.
+// How often the sweep runs.
 constexpr base::TimeDelta kSweepInterval = base::Minutes(5);
 
-// D7: the length of one hour of the setting, and of the sweep's interval.
+// The length of one hour of the setting, and of the sweep's interval.
 struct Clock {
   base::TimeDelta hour = base::Hours(1);
   base::TimeDelta interval = kSweepInterval;
@@ -56,7 +56,7 @@ Clock ReadClock() {
   return clock;
 }
 
-// D2: the stored value, read on each sweep so a change applies at the next.
+// The stored value, read on each sweep so a change applies at the next.
 std::optional<int> StoredHours() {
   id value = [NSUserDefaults.standardUserDefaults
       objectForKey:@(kCloseUnpinnedTabsAfterHoursKey)];
@@ -78,7 +78,7 @@ tabs::TabInterface* PeekOf(const tabs::TabInterface* row) {
   return holder && holder->peeks() ? holder->peeks()->PeekOf(row) : nullptr;
 }
 
-// D3: when `row` stopped being looked at or in use, with its Peek.
+// When `row` stopped being looked at or in use, with its Peek.
 base::Time IdleSince(tabs::TabInterface* row) {
   base::Time since = std::max(ClairBrowserWindow::LastActiveTime(row),
                               ClairSpaceTabs::LastUsed(row->GetContents()));
@@ -88,9 +88,9 @@ base::Time IdleSince(tabs::TabInterface* row) {
   return since;
 }
 
-// D3: the pages each window shows: its active tab and the pages shown with
-// it, and the tab it shows a still of. A window its group ordered out counts
-// too, as its tab comes back with it.
+// The pages each window shows: its active tab and the pages shown with it, and
+// the tab it shows a still of. A window its group ordered out counts too, as
+// its tab comes back with it.
 std::set<content::WebContents*> ShownPages() {
   std::set<content::WebContents*> shown;
   for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
@@ -115,8 +115,8 @@ class TabAutoClose {
     timer_.Start(FROM_HERE, clock_.interval,
                  base::BindRepeating(&TabAutoClose::Sweep,
                                      base::Unretained(this)));
-    // D4: after a launch, once Clair's own restore callbacks have placed
-    // every restored tab in its Space.
+    // After a launch, once Clair's own restore callbacks have placed every
+    // restored tab in its Space.
     restored_ = SessionRestore::RegisterOnSessionRestoredCallback(
         base::BindRepeating(&TabAutoClose::SessionRestored,
                             base::Unretained(this)));
@@ -131,7 +131,7 @@ class TabAutoClose {
 
   void Sweep() {
     const std::set<content::WebContents*> shown = ShownPages();
-    // D3: every tab in use now counts from now, whatever the setting, so
+    // Every tab in use now counts from now, whatever the setting, so
     // turning it on doesn't close a tab used while it was Off. Every tab of
     // every window, Peeks and pinned tabs included: a pinned tab may become
     // a Today tab later, and keeps its time.
@@ -155,8 +155,7 @@ class TabAutoClose {
     }
     const base::Time now = base::Time::Now();
     const base::TimeDelta limit = clock_.hour * *hours;
-    // D4: the idle rows, a split's panes together, collected before any
-    // closes.
+    // The idle rows, a split's panes together, collected before any closes.
     std::vector<std::vector<tabs::TabHandle>> closing;
     for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
       if (!lists->is_regular()) {

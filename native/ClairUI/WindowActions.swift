@@ -22,11 +22,11 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func goBack()
   func goForward()
   /// Starts the back or forward history menu, or nil when the tab can't go
-  /// that way (arc-navigation-feedback design D3).
+  /// that way.
   func historyMenu(_ direction: HistoryDirection) -> HistoryMenuBuilder?
   func reloadOrStop()
   /// Reload or Stop in an unfocused pane's header, for its own page, which
-  /// it focuses (add-split-view D9).
+  /// it focuses.
   func reloadOrStop(pane tabID: TabID)
   func reloadButtonHovered(_ hovering: Bool)
   func toggleSidebar()
@@ -49,14 +49,26 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func keepDownload(_ downloadID: String)
   func discardDownload(_ downloadID: String)
   func downloadsListOpened()
-  func openDownloadsPage()
-  /// Shows or hides the toolbar in every window (add-page-toolbar D8).
+  /// The footer's plus button's press, which opens its menu and chooses in
+  /// it.
+  func plusMenuPress(_ press: IconButton.Press, on button: NSView)
+  /// Shows or hides the toolbar in every window.
   func setToolbarShown(_ shown: Bool)
-  // The update banner (add-update-banners).
-  /// The banner's Restart and Update, with no version alert (D2).
+  // The media player's cards.
+  /// Resumes or pauses the media of a card's tab.
+  func setMediaPlaying(_ playing: Bool, tab: TabID)
+  /// Asks the page of a card's tab for its next or previous track.
+  func changeMediaTrack(toNext next: Bool, tab: TabID)
+  func setMediaMuted(_ muted: Bool, tab: TabID)
+  /// Selects a card's tab, showing its Space.
+  func showMediaTab(_ tab: TabID)
+  /// A card's close button.
+  func dismissMediaPlayer(of tab: TabID)
+  // The update banner.
+  /// The banner's Restart and Update, with no version alert.
   func restartToUpdate()
-  /// Closes "Update Complete!" in every window (D3).
+  /// Closes "Update Complete!" in every window.
   func closeUpdateComplete()
-  /// Opens the running version's release page and closes the card (D6).
+  /// Opens the running version's release page and closes the card.
   func updateWhatsNewChosen()
 }

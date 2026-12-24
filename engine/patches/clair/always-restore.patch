@@ -1,6 +1,6 @@
-# Tabs always come back at launch, as in Arc (add-pinned-tabs-and-favorites
-# design D12). SessionStartupPref::GetStartupPref(const PrefService*), which
-# every reader of the startup preference goes through, ends with a call to
+# Tabs always come back at launch, as in Arc.
+# SessionStartupPref::GetStartupPref(const PrefService*), which every reader of
+# the startup preference goes through, ends with a call to
 # engine/overlay/chrome/browser/clair/window/clair_window_hooks, which makes the type
 # "continue where you left off" whatever the stored value, an extension's
 # startup pages or a policy say, except in headless mode. Guest sessions
@@ -10,8 +10,7 @@
 # the New Tab page" for as long as the process that did the first run lives,
 # for Chromium's first run pages, which Clair doesn't have. Every later read
 # in that process goes through it too, so the last window's kept tabs didn't
-# come back until a relaunch (keep-today-tabs-on-last-window-close D5). It no
-# longer tells a first run from any other.
+# come back until a relaunch. It no longer tells a first run from any other.
 
 --- a/chrome/browser/prefs/session_startup_pref.cc
 +++ b/chrome/browser/prefs/session_startup_pref.cc
@@ -28,7 +27,7 @@
    URLListToPref(url_list, &pref);
  
 +  // Clair: tabs always come back at launch, whatever the stored value, an
-+  // extension or a policy says (add-pinned-tabs-and-favorites design D12).
++  // extension or a policy says.
 +  clair::ApplyStartupPref(&pref);
 +
    return pref;
@@ -42,7 +41,7 @@
  #else
 -  const bool is_first_run = first_run::IsChromeFirstRun();
 +  // Clair: tabs come back in a first run's process too, as when its last
-+  // window reopens (keep-today-tabs-on-last-window-close D5).
++  // window reopens.
 +  const bool is_first_run = false;
    const bool did_restart = StartupBrowserCreator::WasRestarted();
  #endif

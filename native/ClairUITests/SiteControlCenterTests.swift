@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// How pinned extensions wrap (arc-site-control-center design D1).
+/// How pinned extensions wrap.
 @MainActor
 struct PinnedExtensionsGridTests {
   /// A row with room for four tiles across, as Arc's narrower sidebars have.
@@ -73,7 +73,7 @@ struct PinnedExtensionsGridTests {
   }
 }
 
-/// The Site Control Center's rules (design D4, D5, D9).
+/// The Site Control Center's rules.
 @MainActor
 struct SiteControlCenterLogicTests {
   @Test func pinnedComeFirstInTheirOrderThenAToZ() {
@@ -167,7 +167,7 @@ struct SiteControlCenterViewTests {
   private var tiles: [SiteControlCenterTileView] { content.grid.tiles }
 
   private func settle() {
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     content.layoutSubtreeIfNeeded()
   }
 
@@ -179,8 +179,9 @@ struct SiteControlCenterViewTests {
         with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
         context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
     if isOver { tile.hover.mouseEntered(with: event) } else { tile.hover.mouseExited(with: event) }
-    // After the badge's fade.
-    RunLoop.main.run(until: .now + 0.4)
+    // After the badge's fade, which hides it once it's out.
+    runLoop(within: 2) { tile.badge.isHidden == !isOver }
+    settle()
   }
 
   @Test func itListsThePinnedFirstThenAToZ() {
@@ -250,8 +251,7 @@ struct SiteControlCenterViewTests {
     #expect(badge == CGRect(x: first.minX + 37, y: first.minY + 21, width: 14, height: 14))
   }
 
-  /// With no extension, and with more rows than show, which scroll
-  /// (adopt-idiomatic-appkit-window D12).
+  /// With no extension, and with more rows than show, which scroll.
   @Test(arguments: [0, 40])
   func itsLayoutIsSound(extensions: Int) {
     w.browser.setExtensionActions(
@@ -262,7 +262,7 @@ struct SiteControlCenterViewTests {
   }
 
   /// The tiles and Site Info follow the model with nothing telling them, in
-  /// the next layout pass (adopt-idiomatic-appkit-window D9).
+  /// the next layout pass.
   @Test func itFollowsTheModel() throws {
     let view = SiteControlCenterView(model: w.model, actions: nil) {}
     let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.contentSize()), styleMask: .borderless, backing: .buffered, defer: true)

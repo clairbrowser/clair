@@ -8,7 +8,7 @@ decision-makers: itsjoshpark
 
 ## Context and Problem Statement
 
-Everything `ClairUI` shows comes from one String Catalog, `native/ClairUI/Localizable.xcstrings`, with English as its source language (`add-localization-support`). English is the only language in it today. Chromium's own menus and pages already follow the system language.
+Everything `ClairUI` shows comes from one String Catalog, `native/ClairUI/Localizable.xcstrings`, with English as its source language. English is the only language in it today. Chromium's own menus and pages already follow the system language.
 
 Translators work in Crowdin. The project "Clair Browser" is file-based, from English into 12 languages: French, Spanish, German, Italian, Japanese, Korean, Dutch, Polish, Russian, Simplified and Traditional Chinese, and Brazilian Portuguese. Crowdin reads a String Catalog as one multilingual file and writes each translated language back into it, under Xcode's language identifiers (`es`, `zh-Hans`), as the owner's FrontRow app shows.
 

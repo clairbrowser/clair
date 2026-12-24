@@ -7,8 +7,7 @@ import Foundation
 import Observation
 
 /// A rule as ClairUI hands it to `-[ClairHost replaceLinkRules:]`: an immutable
-/// copy of a row (add-link-rules design D4). The engine copies its
-/// properties in turn.
+/// copy of a row. The engine copies its properties in turn.
 final class LinkRuleValue: NSObject, ClairLinkRule {
   let match: LinkRuleMatch
   let text: String
@@ -22,7 +21,7 @@ final class LinkRuleValue: NSObject, ClairLinkRule {
 }
 
 extension LinkRuleMatch {
-  /// The match popup's items, in Dia 1.58.2's order (import-link-rules D7).
+  /// The match popup's items, in Dia 1.58.2's order.
   static let menuOrder: [LinkRuleMatch] = [.contains, .prefix, .domain]
 
   /// The popup's title for it, as Dia's.
@@ -56,11 +55,10 @@ extension LinkRuleMatch {
   }
 }
 
-/// The Link Rules dialog's rows and what Done and Cancel do with them
-/// (add-link-rules design D5, import-link-rules D7). Edits stay here until
-/// Done saves them all. A row's text is rewritten as its option keeps it
-/// (`-[ClairHost linkRuleText:forMatch:]`) on choosing an option, on leaving
-/// its field and on Done.
+/// The Link Rules dialog's rows and what Done and Cancel do with them.
+/// Edits stay here until Done saves them all. A row's text is rewritten as
+/// its option keeps it (`-[ClairHost linkRuleText:forMatch:]`) on choosing an
+/// option, on leaving its field and on Done.
 @MainActor
 @Observable
 final class LinkRulesState {

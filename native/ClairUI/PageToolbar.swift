@@ -5,8 +5,7 @@
 import AppKit
 import ClairHost
 
-/// Which of the toolbar's groups a page header shows (add-page-toolbar D4,
-/// add-split-view D9).
+/// Which of the toolbar's groups a page header shows.
 enum PageHeaderContent: Equatable {
   /// The tab's toolbar: everything, with the split button at the trailing
   /// end.
@@ -95,17 +94,15 @@ enum PageHeaderSlot: Equatable {
 }
 
 /// The site-controls button that opened the Site Control Center: the
-/// sidebar's, a page header's by its pane, or the Peek's toolbar's
-/// (migrate-window-to-appkit D12).
+/// sidebar's, a page header's by its pane, or the Peek's toolbar's.
 enum SiteControlCenterPlace: Equatable {
   case sidebar
   case pane(Int)
   case peek
 }
 
-/// The toolbar's fills (add-page-toolbar D4): Arc's fixed grey, the line
-/// over the page's top row, about 5% black, and the host's background under
-/// the pointer.
+/// The toolbar's fills: Arc's fixed grey, the line over the page's top row,
+/// about 5% black, and the host's background under the pointer.
 enum ToolbarFill {
   static let background = NSColor(name: "clair.toolbar") { appearance in
     appearance.isDark ? NSColor(white: 0.17, alpha: 1) : NSColor(white: 238 / 255, alpha: 1)
@@ -118,16 +115,16 @@ enum ToolbarFill {
     appearance.isDark
       ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.1) : NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.07)
   }
-  /// The same, gone: it fades from the same white or black (D9).
+  /// The same, gone: it fades from the same white or black.
   static let hostRest = NSColor(name: "clair.toolbarHostRest") { appearance in
     appearance.isDark
       ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0) : NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0)
   }
 }
 
-/// What a page header shows, from the window's model and its slot
-/// (migrate-window-to-appkit D11): one value, so that the header changes
-/// only when something it shows does, not on any tab's change.
+/// What a page header shows, from the window's model and its slot: one value,
+/// so that the header changes only when something it shows does, not on any
+/// tab's change.
 struct PageHeaderState: Equatable {
   let slot: PageHeaderSlot
   /// A page's toolbar, a split's pane's header, expanded while focused or
@@ -192,8 +189,8 @@ struct PageHeaderState: Equatable {
     extensionIDs = model.pinnedExtensionActions.map(\.extensionID)
     canGoBack = tab?.canGoBack ?? false
     canGoForward = tab?.canGoForward ?? false
-    // An unfocused pane's reload follows its own page (add-split-view D9);
-    // the focused one's, the tab's and the Peek's, the window's timing.
+    // An unfocused pane's reload follows its own page; the focused one's, the
+    // tab's and the Peek's, the window's timing.
     let reloadStop = model.reloadStop.mode
     isLoading = isOtherPane ? tab?.isLoading == true : reloadStop.visible == .stop
     canReload = tab != nil && (isOtherPane || reloadStop.isEnabled)
@@ -204,7 +201,7 @@ struct PageHeaderState: Equatable {
 
   /// Which of the toolbar's groups the header in `slot` shows, from the
   /// little of the model it depends on: the split, the toolbar preference
-  /// and the pane under the pointer.
+  /// and the pane whose header the pointer is near.
   @MainActor
   static func content(model: BrowserWindowModel, slot: PageHeaderSlot) -> PageHeaderContent {
     switch slot {

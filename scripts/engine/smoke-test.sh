@@ -54,8 +54,8 @@ echo "$(basename "$app") rendered the smoke-test page."
 # Only meaningful for the branded app.
 if [[ "$(basename "$app")" == "Clair.app" ]]; then
   # Headless mode would use a temporary profile, so launch the app normally
-  # until the default profile appears.
-  # Its log shows whether the native-layer hook ran (task 9.2).
+  # until the default profile appears. Its log shows whether the native-layer
+  # hook ran.
   browser_log="$(mktemp)"
   "$app/Contents/MacOS/$executable" --no-first-run --use-mock-keychain \
     --no-default-browser-check --enable-logging=stderr about:blank \

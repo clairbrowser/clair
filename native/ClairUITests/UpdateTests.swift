@@ -193,7 +193,7 @@ struct UpdateControllerTests {
   }
 
   /// The banner's click is the confirmation, and incognito windows close
-  /// without a question, as in Arc (add-update-banners D2).
+  /// without a question, as in Arc.
   @Test func theBannerRelaunchesWithoutAnyPrompt() {
     let updates = controller()
     host.blockers = [.incognitoWindow]
@@ -261,7 +261,7 @@ struct UpdateControllerTests {
     #expect(UpdateController.shortVersion(fromDisplayString: "0.1.1") == "0.1.1")
   }
 
-  // MARK: The banner (add-update-banners D1, D3)
+  // MARK: The banner
 
   @Test func aWaitingUpdateReplacesUpdateComplete() throws {
     let defaults = try throwawayDefaults()
@@ -355,7 +355,7 @@ nonisolated final class ChangeFlag: @unchecked Sendable {
   func set() { value = true }
 }
 
-/// The banner's state in windows (add-update-banners D1, D6).
+/// The banner's state in windows.
 @MainActor
 struct UpdateBannerWindowTests {
   private let host = FakeHost()

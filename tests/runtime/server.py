@@ -2,21 +2,37 @@
 """The local web server for the runtime suite: test pages, test appcasts and
 their updates, plus a download that stays in progress until it's told to finish.
 
-    server.py <directory> <port>
+    server.py <directory> <port> [<tls port> <certificate> <key>]
+
+With a TLS port, it answers the same requests there over HTTPS, with the
+certificate and key in those PEM files. run.sh makes them for www.google.com,
+and SearchTests sends Clair's requests for that host here, so the search
+suggestions come from this server and not from Google.
 
     GET /slow-download         sends a chunk at a time until /slow-download/finish
     GET /slow-download/finish  lets every slow download end
     GET /download/clair.txt    a small text file, as a download
+    GET /download/clair.pdf    a small PDF, as a download, which Clair itself
+                               opens
     GET /slow-page             a page that answers only after 20 seconds, so a
                                test can act while a tab is still loading it
     GET /hits?<text>           how many requests so far had <text> in their path,
                                as plain text, so a test can tell a page loaded
+    GET /paths?<text>          those requests' paths, one a line, so a test can
+                               read what a request it can't see sent
+    GET /complete/search?q=<text>
+                               two search suggestions for <text>, as Google's
+                               suggest service answers Chromium: "<text>
+                               suggested by the test server" and "<text>
+                               suggested again"
 
 A .crx file is served as an extension, which Clair offers to install when it
 runs with --extension-mime-request-handling=always-prompt-for-install.
 """
 
 import http.server
+import json
+import ssl
 import sys
 import threading
 import time
@@ -39,6 +55,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith("/hits?"):
             self.send_hits(urllib.parse.unquote(self.path[len("/hits?"):]))
             return
+        if self.path.startswith("/paths?"):
+            self.send_paths(urllib.parse.unquote(self.path[len("/paths?"):]))
+            return
         with requested_lock:
             requested.append(self.path)
         if self.path == "/slow-download/finish":
@@ -47,18 +66,43 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         elif self.path == "/slow-download":
             self.send_slow_download()
         elif self.path == "/download/clair.txt":
-            self.send_text_download()
+            self.send_small_download("clair.txt", "text/plain", b"Downloaded by Clair's runtime suite.\n")
+        elif self.path == "/download/clair.pdf":
+            self.send_small_download("clair.pdf", "application/pdf", b"%PDF-1.4\n%%EOF\n")
         elif self.path == "/slow-page":
             self.send_slow_page()
+        elif self.path.startswith("/complete/search?"):
+            self.send_suggestions()
         else:
             super().do_GET()
 
     def send_hits(self, text):
         with requested_lock:
             count = sum(1 for path in requested if text in path)
-        body = str(count).encode()
+        self.send_plain_text(str(count))
+
+    def send_paths(self, text):
+        with requested_lock:
+            paths = [path for path in requested if text in path]
+        self.send_plain_text("\n".join(paths))
+
+    def send_plain_text(self, text):
+        body = text.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_suggestions(self):
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        text = query.get("q", [""])[0]
+        suggestions = [text + " suggested by the test server", text + " suggested again"]
+        answer = [text, suggestions, ["", ""], [], {"google:suggesttype": ["QUERY", "QUERY"]}]
+        body = json.dumps(answer).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=UTF-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -69,11 +113,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def send_text_download(self):
-        body = b"Downloaded by Clair's runtime suite.\n"
+    def send_small_download(self, name, content_type, body):
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
-        self.send_header("Content-Disposition", 'attachment; filename="clair.txt"')
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -111,11 +154,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
+    if len(sys.argv) not in (3, 6):
+        sys.exit("usage: server.py <directory> <port> [<tls port> <certificate> <key>]")
     directory, port = sys.argv[1], int(sys.argv[2])
 
     def handler(*args, **kwargs):
         return Handler(*args, directory=directory, **kwargs)
 
+    if len(sys.argv) == 6:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(sys.argv[4], sys.argv[5])
+        secure = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[3])), handler)
+        # The handshake runs in the request's thread, so a connection that
+        # never starts one doesn't hold up the others.
+        secure.socket = context.wrap_socket(secure.socket, server_side=True, do_handshake_on_connect=False)
+        threading.Thread(target=secure.serve_forever, daemon=True).start()
     http.server.ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()
 
 

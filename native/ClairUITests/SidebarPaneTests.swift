@@ -8,10 +8,10 @@ import Testing
 
 @testable import ClairUI
 
-/// The window and the sidebar's pane (adopt-idiomatic-appkit-window D2, D3):
-/// the window controller around the engine's window, the content view
-/// controller, the split view's sidebar item, its width, its collapse, the
-/// revealed sidebar and the window controls.
+/// The window and the sidebar's pane: the window controller around the
+/// engine's window, the content view controller, the split view's sidebar
+/// item, its width, its collapse, the revealed sidebar and the window
+/// controls.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarPaneTests {
@@ -51,7 +51,7 @@ struct SidebarPaneTests {
   private func settle(_ controller: BrowserWindowController) {
     let root = controller.rootViewController.view
     for turn in 0..<50 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       let settled = turn >= 2 && !isMarked(root)
       root.layoutSubtreeIfNeeded()
       if settled { return }
@@ -71,10 +71,15 @@ struct SidebarPaneTests {
     frame(of: controller.pageArea, in: controller)
   }
 
-  // MARK: The window controller (D2)
+  // MARK: The window controller
 
   @Test func theWindowKeepsItsDelegateItsFrameAndItsMinimum() {
-    final class Delegate: NSObject, NSWindowDelegate {}
+    final class Delegate: NSObject, NSWindowDelegate {
+      var sizes: [NSSize] = []
+      func windowDidResize(_ notification: Notification) {
+        if let window = notification.object as? NSWindow { sizes.append(window.frame.size) }
+      }
+    }
     let delegate = Delegate()
     let browser = FakeBrowser()
     browser.window.delegate = delegate
@@ -82,10 +87,15 @@ struct SidebarPaneTests {
     browser.window.styleMask.insert(.fullSizeContentView)
     let frame = NSRect(x: 120, y: 140, width: 1000, height: 700)
     browser.window.setFrame(frame, display: false)
+    delegate.sizes = []
     let controller = BrowserWindowController(
       browser: browser, spaces: browser.spaces, preferences: preferences,
       toolbarPreference: ToolbarPreference(defaults: defaults))
     browser.clairWindow = controller
+    // The engine records each size the window takes, but not one that fills
+    // the screen: a window that shrank to its content and back opened later
+    // windows, as New Incognito Window's, at 500 x 300.
+    #expect(delegate.sizes.allSatisfy { $0 == frame.size }, "The window resized as it was set up: \(delegate.sizes)")
     #expect(browser.window.delegate === delegate)
     #expect(browser.window.windowController === controller)
     #expect(controller.window === browser.window)
@@ -94,7 +104,7 @@ struct SidebarPaneTests {
     #expect(browser.window.minSize == NSSize(width: 500, height: 300))
   }
 
-  // MARK: The layout's soundness (D12)
+  // MARK: The layout's soundness
 
   @Test(arguments: [500] as [CGFloat])
   func theWindowLaysOutSoundlyFromItsSmallestSize(width: CGFloat) {
@@ -114,7 +124,7 @@ struct SidebarPaneTests {
       of: revealed.rootViewController.view, sizes: [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)])
   }
 
-  // MARK: The sidebar's width (D3)
+  // MARK: The sidebar's width
 
   @Test func theSidebarKeepsItsWidthAsTheWindowResizes() {
     let (_, controller) = makeWindow()
@@ -287,6 +297,23 @@ struct SidebarPaneTests {
     #expect(sidebarItemWidth(second) == 312)
   }
 
+  /// A chosen width and a sidebar hidden or shown are stored apart, each the
+  /// latest choice of any window's: a window that hides its sidebar doesn't
+  /// store its width over one another window chose since, and a resize, as
+  /// of a hidden sidebar while it's revealed, doesn't store that this
+  /// window's is hidden over another's shown since.
+  @Test func aWidthAndAHiddenSidebarAreStoredApart() {
+    let (_, controller) = makeWindow()
+    preferences.rememberWidth(300)
+    controller.toggleSidebar()
+    #expect(preferences.initialState == SidebarState(width: 300, isHidden: true))
+    controller.toggleSidebar()
+    settle(controller)
+    preferences.rememberHidden(true)
+    controller.rootViewController.split.dragDivider(to: 260)
+    #expect(preferences.initialState == SidebarState(width: 260, isHidden: true))
+  }
+
   /// A narrow sidebar keeps its width with more Spaces than its footer has
   /// room for: the footer's row gives way, not the sidebar.
   @Test func nineSpacesDontWidenANarrowSidebar() {
@@ -308,7 +335,7 @@ struct SidebarPaneTests {
     #expect(sidebarItemWidth(controller) == 300)
   }
 
-  // MARK: Hiding and showing (D3, D9)
+  // MARK: Hiding and showing
 
   @Test func theItemCollapsesATurnAfterTheModelAndNeverInALayoutPass() {
     let (_, controller) = makeWindow()
@@ -368,7 +395,7 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.pageArea.card, in: controller).minX == 228)
   }
 
-  // MARK: The revealed sidebar (D3)
+  // MARK: The revealed sidebar
 
   @Test func revealingAndDockingKeepTheSplitViewsArrangedSubviews() {
     let (_, controller) = makeWindow(hidden: true)
@@ -388,13 +415,43 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.pageArea.card, in: controller).minX == Metrics.Window.hiddenInset)
     // Docking: the item expands under the panel, then takes the sidebar.
     controller.toggleSidebar()
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
     #expect(root.split.splitView.arrangedSubviews == arranged)
     settle(controller)
     #expect(root.split.splitView.arrangedSubviews == arranged)
     #expect(controller.sidebar.parent === root.split.sidebarHost)
     #expect(root.revealedPanel.isHidden)
     #expect(frame(of: controller.sidebar.view, in: controller) == CGRect(x: 0, y: 0, width: 228, height: 800))
+  }
+
+  /// A sidebar hidden, revealed over the page and shown again still takes the
+  /// chosen width. Its width once locked for good there: hiding it held it at
+  /// its width, revealing it took it out of the item with that hold still on
+  /// it, and nothing took the hold off again, so no drag moved the divider.
+  /// Only that window locked, so a window of another profile swapped in for
+  /// it, or it for one, showed the sidebar at another width.
+  @Test(arguments: [true, false])
+  func aSidebarHiddenRevealedAndShownAgainStillResizes(docksWhileRevealed: Bool) {
+    let (_, controller) = makeWindow()
+    controller.toggleSidebar()
+    settle(controller)
+    controller.model.sidebar.isRevealed = true
+    settle(controller)
+    if !docksWhileRevealed {
+      controller.model.sidebar.isRevealed = false
+      settle(controller)
+    }
+    controller.toggleSidebar()
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == SidebarState.defaultWidth)
+    controller.rootViewController.split.dragDivider(to: 300)
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 300)
+    // As the window swapped in for another profile's takes that one's width.
+    controller.model.sidebar.width = 250
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 250)
+    #expect(frame(of: controller.sidebar.view, in: controller).width == 250)
   }
 
   /// The revealed panel is never wider than leaves the page its minimum.
@@ -406,6 +463,214 @@ struct SidebarPaneTests {
     let panel = frame(of: controller.rootViewController.revealedPanel, in: controller)
     #expect(panel.maxX <= 500 - PageAreaView.minimumWidth)
     #expect(panel.width >= SidebarState.widthRange.lowerBound)
+  }
+
+  // MARK: The revealed sidebar's edge
+
+  /// A point `x` from the window's leading edge, halfway down, in the
+  /// window's coordinates.
+  private func point(_ x: CGFloat, in controller: BrowserWindowController) -> NSPoint {
+    let root = controller.rootViewController.view
+    return root.convert(NSPoint(x: x, y: root.bounds.midY), to: nil)
+  }
+
+  /// Reveals the hidden sidebar with the pointer over it, wherever the
+  /// machine's is.
+  private func revealUnderThePointer(_ controller: BrowserWindowController) throws -> SidebarRevealController {
+    let reveal = try #require(controller.rootViewController.reveal)
+    let over = point(100, in: controller)
+    reveal.pointerInWindow = { _ in over }
+    controller.model.sidebar.isRevealed = true
+    settle(controller)
+    return reveal
+  }
+
+  private func panelFrame(_ controller: BrowserWindowController) -> CGRect {
+    frame(of: controller.rootViewController.revealedPanel, in: controller)
+  }
+
+  /// Whether the sidebar is still revealed once the conceal on its way, if
+  /// any, has run.
+  private func staysRevealed(_ controller: BrowserWindowController) async -> Bool {
+    await controller.rootViewController.reveal?.revealTask?.value
+    return controller.model.sidebar.isRevealed
+  }
+
+  /// `sidebar`, "A revealed sidebar stays while its edge is dragged": held,
+  /// it stays with the pointer far past it, where the area made again around
+  /// the resized panel would conceal it; let go, it stays with the pointer in
+  /// the area and slides out with the pointer away.
+  @Test func aHeldRevealStaysUntilItsLetGo() async throws {
+    let (_, controller) = makeWindow(hidden: true)
+    let reveal = try revealUnderThePointer(controller)
+    let over = point(100, in: controller)
+    let away = point(900, in: controller)
+    reveal.isHeld = true
+    reveal.pointerInWindow = { _ in away }
+    controller.model.sidebar.width = 300
+    settle(controller)
+    #expect(await staysRevealed(controller), "A held sidebar was concealed")
+    reveal.pointerInWindow = { _ in over }
+    reveal.isHeld = false
+    #expect(await staysRevealed(controller), "Letting go with the pointer over the sidebar concealed it")
+    // A hold that starts while a conceal is on its way stops that one too,
+    // as a press on the edge just after the pointer left the area.
+    reveal.isHeld = true
+    reveal.pointerInWindow = { _ in away }
+    reveal.isHeld = false
+    #expect(reveal.revealTask != nil, "Letting go with the pointer away started no conceal")
+    reveal.isHeld = true
+    #expect(await staysRevealed(controller), "A conceal on its way before the hold concealed the sidebar")
+    reveal.isHeld = false
+    #expect(await !staysRevealed(controller), "Letting go with the pointer away left the sidebar revealed")
+  }
+
+  /// The edge lies across the panel's trailing edge while the panel rests,
+  /// follows it with nothing telling it, and is VoiceOver's splitter, whose
+  /// steps are chosen and stored; it's hidden while the sidebar is hidden or
+  /// docked. The probe and these tests find it by its identifier.
+  @Test func theRevealedEdgeLiesAcrossTheRestingPanel() throws {
+    let (_, controller) = makeWindow(hidden: true)
+    let root = controller.rootViewController
+    let edge = root.revealedEdge
+    #expect(edge.isHidden, "The edge shows with the sidebar hidden")
+    _ = try revealUnderThePointer(controller)
+    #expect(!edge.isHidden)
+    var panel = panelFrame(controller)
+    #expect(frame(of: edge, in: controller) == CGRect(x: panel.maxX - 3, y: panel.minY, width: 6, height: panel.height))
+    #expect(edge.accessibilityIdentifier() == "clair.revealedSidebarEdge")
+    #expect(edge.accessibilityRole() == .splitter)
+    #expect(edge.accessibilityValue() as? CGFloat == 228)
+    controller.model.sidebar.width = 300
+    settle(controller)
+    panel = panelFrame(controller)
+    #expect(panel.width == 300)
+    #expect(frame(of: edge, in: controller).midX == panel.maxX)
+    #expect(edge.accessibilityPerformIncrement())
+    root.view.layoutSubtreeIfNeeded()
+    #expect(panelFrame(controller).width == 310)
+    #expect(preferences.initialState.width == 310)
+    #expect(edge.accessibilityPerformDecrement())
+    #expect(controller.model.sidebar.width == 300)
+    controller.toggleSidebar()
+    runLoopTurn()
+    #expect(edge.isHidden, "The edge shows while the sidebar docks")
+    settle(controller)
+    #expect(edge.isHidden, "The edge shows with the sidebar docked")
+  }
+
+  /// The edge goes as the panel starts to slide away, where its cursor
+  /// rectangle would stay behind.
+  @Test func theRevealedEdgeHidesWhileThePanelSlidesAway() {
+    let (browser, controller) = makeShownWindow(hidden: true)
+    defer { browser.window.orderOut(nil) }
+    let root = controller.rootViewController
+    reveal(controller)
+    #expect(run(within: 3) { !root.revealedEdge.isHidden }, "The edge didn't show over the resting panel")
+    startSlowMotion { controller.model.sidebar.isRevealed = false }
+    #expect(root.revealedEdge.isHidden && !root.revealedPanel.isHidden)
+  }
+
+  /// `sidebar`, "Dragging the revealed edge" and "The width is kept": the
+  /// panel follows the drag as it moves, the page keeping its size under it,
+  /// and the width is stored when it ends. Docked, the sidebar has that
+  /// width, and its own edge still drags: a width left held on the sidebar
+  /// as it moved between the panel and the item once locked it there (#511).
+  @Test func aDragOfTheRevealedEdgeChoosesTheSidebarsWidth() throws {
+    let (_, controller) = makeWindow(hidden: true)
+    let root = controller.rootViewController
+    let reveal = try revealUnderThePointer(controller)
+    let card = frame(of: controller.pageArea.card, in: controller)
+    let edge = panelFrame(controller).maxX
+    root.pressRevealedEdge(at: point(edge + 2, in: controller))
+    #expect(reveal.isHeld)
+    root.dragRevealedEdge(to: point(edge + 2 + 72, in: controller))
+    root.view.layoutSubtreeIfNeeded()
+    #expect(panelFrame(controller).width == 300)
+    #expect(frame(of: controller.sidebar.view, in: controller).width == 300)
+    #expect(controller.model.sidebar.width == 300)
+    #expect(frame(of: controller.pageArea.card, in: controller) == card)
+    #expect(preferences.initialState.width == 228, "The width was stored before the drag ended")
+    root.releaseRevealedEdge()
+    #expect(!reveal.isHeld)
+    #expect(preferences.initialState.width == 300)
+    settle(controller)
+    #expect(panelFrame(controller).width == 300)
+    // Docked where it is, at the width chosen while it was revealed.
+    controller.toggleSidebar()
+    settle(controller)
+    #expect(controller.sidebar.parent === root.split.sidebarHost)
+    #expect(sidebarItemWidth(controller) == 300)
+    #expect(frame(of: controller.sidebar.view, in: controller).width == 300)
+    root.split.dragDivider(to: 350)
+    settle(controller)
+    #expect(sidebarItemWidth(controller) == 350)
+    #expect(frame(of: controller.sidebar.view, in: controller).width == 350)
+    #expect(preferences.initialState.width == 350)
+  }
+
+  /// `sidebar`, "The same limits": the docked sidebar's, and no drag hides
+  /// the sidebar. At a limit the pointer shows the one way left.
+  @Test func theRevealedEdgeStopsAtTheDockedSidebarsLimits() throws {
+    let (_, controller) = makeWindow(hidden: true)
+    let root = controller.rootViewController
+    _ = try revealUnderThePointer(controller)
+    root.pressRevealedEdge(at: point(panelFrame(controller).maxX, in: controller))
+    root.dragRevealedEdge(to: point(-400, in: controller))
+    root.view.layoutSubtreeIfNeeded()
+    #expect(panelFrame(controller).width == 164)
+    #expect(controller.model.sidebar.width == 164)
+    #expect(controller.model.sidebar.isRevealed && !root.revealedPanel.isHidden)
+    #expect(!root.revealedEdge.canNarrow && root.revealedEdge.canWiden)
+    root.dragRevealedEdge(to: point(1100, in: controller))
+    root.view.layoutSubtreeIfNeeded()
+    #expect(panelFrame(controller).width == 500)
+    #expect(controller.model.sidebar.width == 500)
+    #expect(root.revealedEdge.canNarrow && !root.revealedEdge.canWiden)
+    root.releaseRevealedEdge()
+    #expect(preferences.initialState.width == 500)
+  }
+
+  /// `sidebar`, "A narrow window": the edge stops where the page beside it
+  /// would get narrower than its minimum, and held there it chooses nothing,
+  /// as the docked one (`browser-window`, "The sidebar gives way in a narrow
+  /// window").
+  @Test func anOutwardDragOfTheRevealedEdgeAgainstThePagesMinimumKeepsTheChosenWidth() throws {
+    let (_, controller) = makeWindow(width: 400, hidden: true)
+    let root = controller.rootViewController
+    _ = try revealUnderThePointer(controller)
+    controller.resize(to: NSSize(width: 500, height: 300))
+    settle(controller)
+    let widest = 500 - Metrics.Window.revealedInset - PageAreaView.minimumWidth
+    #expect(panelFrame(controller).width == widest)
+    root.pressRevealedEdge(at: point(panelFrame(controller).maxX, in: controller))
+    root.dragRevealedEdge(to: point(panelFrame(controller).maxX + 75, in: controller))
+    root.view.layoutSubtreeIfNeeded()
+    root.releaseRevealedEdge()
+    settle(controller)
+    #expect(panelFrame(controller).width == widest)
+    #expect(controller.model.sidebar.width == 400)
+    #expect(preferences.initialState.width == 400)
+    #expect(!root.revealedEdge.canWiden)
+  }
+
+  /// `sidebar`, "Double-click resets the width", for this window and the
+  /// next.
+  @Test func aDoubleClickOnTheRevealedEdgeResetsTheWidth() throws {
+    let (_, controller) = makeWindow(width: 400, hidden: true)
+    let root = controller.rootViewController
+    _ = try revealUnderThePointer(controller)
+    #expect(panelFrame(controller).width == 400)
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: point(panelFrame(controller).maxX, in: controller), modifierFlags: [],
+        timestamp: 0, windowNumber: controller.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 2,
+        pressure: 1))
+    root.revealedEdge.mouseDown(with: event)
+    root.view.layoutSubtreeIfNeeded()
+    #expect(panelFrame(controller).width == SidebarState.defaultWidth)
+    #expect(controller.model.sidebar.width == SidebarState.defaultWidth)
+    #expect(preferences.initialState.width == SidebarState.defaultWidth)
   }
 
   /// The hidden sidebar reveals once the pointer rests in the edge strip,
@@ -629,11 +894,14 @@ struct SidebarPaneTests {
     }
     change()
     // The model's effect starts the motion a turn later.
-    RunLoop.main.run(until: .now + 0.02)
+    runLoopTurn()
   }
 
   /// Reveals the sidebar over the page, and waits for the panel to rest.
   private func reveal(_ controller: BrowserWindowController) {
+    // With the pointer over it, wherever the machine's is.
+    let over = point(100, in: controller)
+    controller.rootViewController.reveal?.pointerInWindow = { _ in over }
     controller.model.sidebar.isRevealed = true
     let panel = controller.rootViewController.revealedPanel
     let rests = run(within: 3) { frame(of: panel, in: controller).minX == Metrics.Window.revealedInset }
@@ -745,7 +1013,7 @@ struct SidebarPaneTests {
     let split = root.split
     // A turn for the model's effect, and a layout.
     func turn() {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.view.layoutSubtreeIfNeeded()
     }
     controller.toggleSidebar()

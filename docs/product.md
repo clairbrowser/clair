@@ -1,0 +1,30 @@
+# Product decisions
+
+What Clair is meant to be, what it leaves out, and where it differs from Arc on purpose. The specs in [`openspec/specs/`](../openspec/specs/) say what Clair does; this page holds the decisions behind them that no spec states, so a later change doesn't undo one by accident. Changing a decision here is the author's call.
+
+## What Clair is
+
+- **Arc's interface on ungoogled-chromium.** Clair copies Arc's look and behavior, and where Arc's shortcuts conflict with Chrome's, Arc's win: Cmd+S hides the sidebar, Cmd+D pins, Cmd+L opens the command bar, Opt+Cmd+Left and Right change Space, Opt+Cmd+Up and Down change tab, Shift+Cmd+C copies the URL.
+- **Chromium's own UI stays until a native version replaces it:** permission prompts, extension popups, DevTools, file pickers and `chrome://` pages. WebUI is only for Chromium's internal pages.
+- **No archive.** Closing a tab closes it, and history is the only record. Arc's Archive menu is Clair's History menu.
+- **No password manager and no autofill.** Both are turned off in the engine.
+- **No sync yet.** iCloud sync of Spaces, favorites, pinned tabs and folders is planned after 1.0.0, and the saved data is already shaped for it ([ADR 008](adrs/008-saved-sidebar-data-is-shaped-for-sync.md)).
+- **Version 1.0.0 is the MVP:** the vertical sidebar with folders, pinned tabs, favorites for each profile, Spaces that share profiles many to one, the command bar on Chromium's `AutocompleteController`, resetting a pinned tab to its URL, a split view of two panes, Peek, and the update banners.
+
+## Where Clair differs from Arc on purpose
+
+Each of these was decided by the author. A pass that matches Clair to Arc must leave them alone.
+
+- **History, not an archive.** Arc's Archive menu is Clair's History menu, and nothing is archived.
+- **A window always shows a tab.** A new window opens on a new tab page with the command bar over it, where Arc's is empty; with no window open, it reopens the tabs the last one kept.
+- **Clair's shortcuts come before the page.** A page never receives a Space's or a tab's number shortcut while there is something for it to act on.
+- **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
+
+## Left out
+
+Not built, by decision.
+
+- **Arc's other products and services:** Little Arc, Easels, Capture, Library, Boosts, themes, Cast, Live Folders, and anything that needs an Arc account.
+- **Splits of more than two panes,** stacked splits and Arc's grid.
+- **Customizable shortcuts.**
+- **From the import:** passwords, cookies, sign-ins, autofill and payment methods; Safari's tabs and extensions; Firefox and other browsers that are neither Chromium nor Safari.

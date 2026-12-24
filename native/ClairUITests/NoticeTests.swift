@@ -8,7 +8,7 @@ import Testing
 @testable import ClairUI
 
 /// The popup in the card's top-trailing corner (browser-window spec, "Notice
-/// popup", "Zoom notice"; arc-popup-notices D4, D6).
+/// popup", "Zoom notice").
 @MainActor
 struct NoticeTests {
   /// Replaces the popup's clock: each notice's wait is recorded, and ends when

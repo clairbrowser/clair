@@ -1,7 +1,7 @@
-# Clair's native-layer hook (change 1 design D1, task 9.2): start ClairUI.framework
-# once the main menu is built, and compile the loader and Chromium's ClairHost
-# implementation from engine/overlay/chrome/browser/clair/. The logic lives there;
-# this patch only adds the call and the sources.
+# Clair's native-layer hook: start ClairUI.framework once the main menu is
+# built, and compile the loader and Chromium's ClairHost implementation from
+# engine/overlay/chrome/browser/clair/. The logic lives there; this patch only
+# adds the call and the sources.
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn

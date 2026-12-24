@@ -8,9 +8,9 @@ import Testing
 
 @testable import ClairUI
 
-/// A pane's card on its own (adopt-idiomatic-appkit-window D4): the page's
-/// surface, the header, the infobars and DevTools, by constraints, with the
-/// engine's views placed by hand and never constrained.
+/// A pane's card on its own: the page's surface, the header, the infobars and
+/// DevTools, by constraints, with the engine's views placed by hand and never
+/// constrained.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct PaneCardTests {
@@ -84,7 +84,7 @@ struct PaneCardTests {
   }
 
   /// Sound from the narrowest pane a split keeps to a full window, with and
-  /// without a header, infobars and DevTools (D12).
+  /// without a header, infobars and DevTools.
   @Test(arguments: [false, true])
   func aPaneLaysOutSoundly(withEverything: Bool) {
     let card = PageCardView()
@@ -107,9 +107,9 @@ struct PaneCardTests {
   }
 }
 
-/// The page area in a window (adopt-idiomatic-appkit-window D4): the panes'
-/// split view, its divider, the half-page slide under a dragged tab, the
-/// drop zone, page full screen, and what follows the model.
+/// The page area in a window: the panes' split view, its divider, the
+/// half-page slide under a dragged tab, the drop zone, page full screen, and
+/// what follows the model.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct PageAreaTests {
@@ -140,7 +140,7 @@ struct PageAreaTests {
   /// a layout.
   func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
     }
   }
@@ -174,7 +174,7 @@ struct PageAreaTests {
     settle()
   }
 
-  // MARK: The panes (3.2)
+  // MARK: The panes
 
   @Test func aSplitShowsBothPanesWithTheGapBetweenThem() {
     #expect(panes.items[1].isCollapsed)
@@ -207,6 +207,23 @@ struct PageAreaTests {
     settle()
     #expect(panes.items[1].isCollapsed && area.secondCard === second)
     #expect(frame(of: area.card) == area.paneArea)
+  }
+
+  /// Only the top of the other pane, down to 28 points below its header,
+  /// shows its header's controls, as in Arc, not its whole page
+  /// (`split-view`, "Controls of the other pane"); and the band takes no
+  /// clicks from the header or the page.
+  @Test func eachPanesHoverBandReachesJustBelowItsHeader() {
+    makeSplit(ratio: 0.3)
+    for (band, card) in zip(area.paneHoverBands, [area.card, area.secondCard]) {
+      let band = frame(of: band)
+      let card = frame(of: card)
+      #expect(band.minY == 0)
+      #expect(band.maxY == card.minY + Metrics.PageHeader.height + 28)
+      #expect(band.minX == card.minX && band.maxX == card.maxX)
+    }
+    let point = area.convert(NSPoint(x: 40, y: 10), from: area.secondCard)
+    #expect(area.hitTest(area.superview!.convert(point, from: area)).map { $0 is PaneHoverBand } == false)
   }
 
   /// A drag stops where either page would be narrower than 210 points
@@ -277,8 +294,7 @@ struct PageAreaTests {
     }
   }
 
-  /// No position is set during a layout pass (D9), however the split
-  /// changes.
+  /// No position is set during a layout pass, however the split changes.
   @Test func noPositionIsSetDuringALayoutPass() {
     makeSplit(ratio: 0.3)
     browser.setSplitRatio(0.6, of: mail.tabID)
@@ -295,7 +311,7 @@ struct PageAreaTests {
   }
 
   /// The second press of a double-click slides the divider to the centre and
-  /// keeps it there; out of sight, at once (3.3).
+  /// keeps it there; out of sight, at once.
   @Test func aDoubleClickCentresTheDividerAndStoresIt() throws {
     makeSplit(ratio: 0.3)
     let divider = panes.panesView
@@ -394,7 +410,7 @@ struct PageAreaTests {
     #expect(await wait { area.card.crashedView == nil && !area.dragStrip.isHidden })
   }
 
-  // MARK: Dragging a tab onto the page (3.5)
+  // MARK: Dragging a tab onto the page
 
   /// The panes' frame in the page area.
   var panesFrame: CGRect { area.convert(panes.view.bounds, from: panes.view) }
@@ -426,8 +442,9 @@ struct PageAreaTests {
     settle()
     #expect(panesFrame.minX == halves[0].minX && abs(panesFrame.width - halves[0].width) <= 0.5)
     #expect(abs(frame(of: area.dropZone).maxX - halves[1].maxX) <= 0.5)
-    // Leaving: the whole page area again, and no zone.
+    // Leaving: the whole page area again, and no zone, once the slide ends.
     controller.model.pageDrop = nil
+    #expect(run(within: 2) { area.panesAtRest })
     settle()
     #expect(panesFrame == area.paneArea)
     #expect(area.dropZone.isHidden && area.panesAtRest)
@@ -496,7 +513,7 @@ struct PageAreaTests {
     #expect(frame(of: area.card) == area.bounds, "\(frame(of: area.card)) in \(area.bounds), panes \(panesFrame)")
   }
 
-  // MARK: Page full screen (3.7)
+  // MARK: Page full screen
 
   /// The page's holder, the surface, is the window's content in page full
   /// screen, from either pane, with no header, margin or corner.
@@ -523,10 +540,11 @@ struct PageAreaTests {
     #expect(frame(of: area.card).minY == Metrics.Window.shownInset)
   }
 
-  // MARK: Soundness (D12)
+  // MARK: Soundness
 
   @Test func thePageAreaLaysOutSoundlyInEachState() {
     let sizes = [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)]
+    browser.change(docs.with(indicators: .shared))
     expectSoundLayout(of: root, sizes: sizes)
     makeSplit(ratio: 0.2)
     expectSoundLayout(of: root, sizes: sizes)
@@ -546,7 +564,7 @@ struct PageAreaTests {
     expectSoundLayout(of: root, sizes: sizes)
   }
 
-  // MARK: Observation (3.8)
+  // MARK: Observation
 
   /// Each follows the model a turn after it changes, with nothing telling
   /// the views.
@@ -562,6 +580,64 @@ struct PageAreaTests {
     settle()
     #expect(!area.card.showsFocusRing)
     #expect(area.card.container.accessibilityIdentifier() == "clair.card")
+  }
+
+  /// Bug: the focused pane's ring stayed at full strength around the pane
+  /// washed out behind its Peek, as the wash can't cover a border.
+  @Test func theFocusedPanesRingFadesOutBehindItsPeek() throws {
+    makeSplit()
+    let ring = try #require(area.secondCard.container.layer)
+    #expect(ring.borderWidth == 2 && ring.borderColor?.alpha == 1)
+    browser.openPeek(of: docs.tabID, title: "Peek", url: "https://peek.example/")
+    settle()
+    #expect(area.secondCard.isPeeking && ring.borderColor?.alpha == 0)
+    controller.closePeek()
+    settle()
+    #expect(ring.borderWidth == 2 && ring.borderColor?.alpha == 1)
+  }
+
+  /// browser-window, "Border around a shared tab": the card showing the
+  /// shared tab has the border, a split's pane or a Peek's card included,
+  /// with nothing telling it, and page full screen has none.
+  @Test func theSharedTabsCardHasTheBorder() throws {
+    func current(_ tab: FakeTab) throws -> FakeTab {
+      try #require(browser.tabs.first { $0.tabID == tab.tabID } as? FakeTab)
+    }
+    func shows(_ border: SharedTabBorderView?) -> Bool { border.map { !$0.isHidden } ?? false }
+    browser.setActive(mail.tabID)
+    browser.change(try current(docs).with(indicators: .shared))
+    settle()
+    #expect(!shows(area.card.sharedBorder), "The shared tab isn't the one shown")
+    browser.setActive(docs.tabID)
+    settle()
+    let border = try #require(area.card.sharedBorder)
+    #expect(shows(border) && frame(of: border) == frame(of: area.card))
+    #expect(border.hitTest(NSPoint(x: border.bounds.midX, y: 1)) == nil)
+    controller.model.isPageFullscreen = true
+    settle()
+    #expect(!shows(border))
+    controller.model.isPageFullscreen = false
+    makeSplit()
+    #expect(!shows(area.card.sharedBorder) && shows(area.secondCard.sharedBorder))
+    browser.separateSplit(of: docs.tabID)
+    browser.change(try current(docs).with(indicators: []))
+    settle()
+    #expect(!shows(area.card.sharedBorder) && !shows(area.secondCard.sharedBorder))
+  }
+
+  @Test func aSharedPeeksCardHasTheBorder() throws {
+    browser.setActive(mail.tabID)
+    browser.openPeek(of: mail.tabID, title: "Peek", url: "https://peek.example/")
+    settle()
+    let peek = try #require(browser.tabs.first { $0.title == "Peek" } as? FakeTab)
+    browser.change(peek.with(indicators: .shared))
+    settle()
+    let border = try #require(area.card.peek.sharedBorder)
+    #expect(!border.isHidden && frame(of: border) == frame(of: area.card.peek.card))
+    #expect(area.card.sharedBorder == nil)
+    controller.model.isPageFullscreen = true
+    settle()
+    #expect(border.isHidden)
   }
 
   @Test func thePeeksButtonsFollowTheSplit() {

@@ -8,14 +8,15 @@ import Testing
 
 @testable import ClairUI
 
-/// The menu bar's Spaces menu (add-spaces D8).
+/// The menu bar's Spaces menu.
 @MainActor
 struct SpacesMenuTests {
-  func make(_ names: [String] = ["Work", "Travel"], suite: String = #function)
-    -> (FakeHost, FakeBrowser, BrowserWindowController, SpacesMenu)
-  {
-    let (host, browser, controller) = spacesWindow(names, suite: suite)
-    let menu = SpacesMenu(spaces: controller.model.spaces)
+  func make(
+    _ names: [String] = ["Work", "Travel"], suite: String = #function,
+    shortcut: SpaceShortcutPreference = SpaceShortcutPreference()
+  ) -> (FakeHost, FakeBrowser, BrowserWindowController, SpacesMenu) {
+    let (host, browser, controller) = spacesWindow(names, suite: suite, spaceShortcutPreference: shortcut)
+    let menu = SpacesMenu(spaces: controller.model.spaces, shortcutPreference: shortcut)
     menu.currentController = { controller }
     menu.rebuild()
     return (host, browser, controller, menu)
@@ -53,6 +54,29 @@ struct SpacesMenuTests {
     let spaces = menu.menu.items.suffix(10)
     #expect(spaces.prefix(9).map(\.keyEquivalent) == (1...9).map(String.init))
     #expect(spaces.last?.keyEquivalent == "")
+    // Every Space's item, and no other, has the tag the engine finds them by
+    // to fire a Space's number before the page.
+    #expect(spaces.allSatisfy { $0.tag == kClairSpaceItemTag })
+    #expect(menu.menu.items.dropLast(10).allSatisfy { $0.tag != kClairSpaceItemTag })
+    #expect(kClairSpaceItemTag == 0x436C_7370)
+  }
+
+  /// With Cmd chosen in Settings the Spaces' items take Cmd, and a change of
+  /// the preference reaches the items and the window's model without the
+  /// menu being opened.
+  @Test func theSpacesKeysFollowThePreference() throws {
+    let name = "SpacesMenuTests.theSpacesKeysFollowThePreference"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defaults.removePersistentDomain(forName: name)
+    defaults.set("command", forKey: SpaceShortcutPreference.key)
+    let (_, _, controller, menu) = make(shortcut: SpaceShortcutPreference(defaults: defaults))
+    func spaces() -> [NSMenuItem] { ["Home", "Work", "Travel"].compactMap { item(menu, $0) } }
+    #expect(spaces().map(\.keyEquivalent) == ["1", "2", "3"])
+    #expect(spaces().allSatisfy { $0.keyEquivalentModifierMask == [.command] })
+    #expect(controller.model.spaceShortcutModifier == .command)
+    defaults.set("control", forKey: SpaceShortcutPreference.key)
+    #expect(spaces().allSatisfy { $0.keyEquivalentModifierMask == [.control] })
+    #expect(controller.model.spaceShortcutModifier == .control)
   }
 
   @Test func theWindowsSpaceIsChecked() {
@@ -135,8 +159,7 @@ struct SpacesMenuTests {
   }
 
   /// Chromium's menus are in its language: View is found by its tag, not
-  /// its title (add-localization-support D9). It isn't fourth here, so the
-  /// fallback place wouldn't pass.
+  /// its title. It isn't fourth here, so the fallback place wouldn't pass.
   @Test func installsAfterViewInAnotherLanguage() {
     let main = mainMenu(["Clair", "Fichier", "Édition", "Onglets", "Affichage", "Historique"], view: "Affichage")
     let (_, _, _, menu) = make()

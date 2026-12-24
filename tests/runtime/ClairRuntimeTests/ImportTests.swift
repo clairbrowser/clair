@@ -141,11 +141,11 @@ private var userTemporaryDirectory: URL {
   return URL(fileURLWithPath: path, isDirectory: true)
 }
 
-/// Importing from another browser (add-browser-import tasks 5.1 to 5.3):
-/// fixtures of Arc, Dia, Chrome and Safari data in a fake home that
-/// `CLAIR_TEST_IMPORT_ROOT` points Clair at, imported through the dialog, then
-/// checked in Local State, the Bookmarks files and menu, the command bar's
-/// suggestions, the open tabs and the suite's server log.
+/// Importing from another browser: fixtures of Arc, Dia, Chrome and Safari
+/// data in a fake home that `CLAIR_TEST_IMPORT_ROOT` points Clair at,
+/// imported through the dialog, then checked in Local State, the Bookmarks
+/// files and menu, the command bar's suggestions, the open tabs and the
+/// suite's server log.
 @MainActor
 final class ImportTests: NativeWindowTestCase {
   var home: ImportHome!
@@ -185,10 +185,10 @@ final class ImportTests: NativeWindowTestCase {
       .filter { $0.hasPrefix("clair-import-") }
   }
 
-  /// The Clair menu's items and the first step's cards (task 5.1), then
-  /// Arc's profiles into new profiles of their names, and again into the same
-  /// ones (task 5.2). An unticked profile's routes, and Dia's rules without
-  /// its key, are ClairUITests' ImportSourceTests.
+  /// The Clair menu's items and the first step's cards, then Arc's profiles
+  /// into new profiles of their names, and again into the same ones. An
+  /// unticked profile's routes, and Dia's rules without its key, are
+  /// ClairUITests' ImportSourceTests.
   func testArcImportAndImportingAgain() async throws {
     try home.addArc()
     let browser = try await start()
@@ -232,9 +232,9 @@ final class ImportTests: NativeWindowTestCase {
       XCTAssertTrue(targets.contains { $0.contains(page) }, "There's no Today tab of \(page): \(targets)")
     }
 
-    // Arc's routes to a Space, each opening in the Space it came over to
-    // (import-link-rules D1, D4): not the text Clair doesn't accept, nor the
-    // route to the most recent Space.
+    // Arc's routes to a Space, each opening in the Space it came over to:
+    // not the text Clair doesn't accept, nor the route to the most recent
+    // Space.
     let rules = try await browser.linkRuleList()
     XCTAssertEqual(
       rules, ["URLs containing arc-routed in Space 2", "URLs containing arc-work in Space 3"], "Link rules: \(rules)")
@@ -289,8 +289,8 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(spaces.filter { $0["name"] as? String == "Space 3" }.count, 1)
 
     let pins = try browser.pinRecords().values
-    // nest-tab-folders D9: nested as Arc has them, once each, and the folder
-    // named with a path still empty beside them.
+    // Nested as Arc has them, once each, and the folder named with a path
+    // still empty beside them.
     let paths = try folderPaths(in: browser)
     let nested = ["Parent Folder", "Child Folder", "Level 3", "Level 4", "Level 5", "Level 6", "Level 7"]
     XCTAssertEqual(
@@ -316,7 +316,7 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(bookmarks.bar, [])
   }
 
-  /// Dia, read with the test secret in place of the keychain (task 5.2).
+  /// Dia, read with the test secret in place of the keychain.
   func testDiaImport() async throws {
     try home.addDia()
     let browser = try await start()
@@ -339,7 +339,7 @@ final class ImportTests: NativeWindowTestCase {
     }
 
     // Dia's rules with their own options, each opening in the Space its Dia
-    // "profile" became (import-link-rules D2, D4).
+    // "profile" became.
     let rules = try await browser.linkRuleList()
     XCTAssertEqual(
       rules,
@@ -365,7 +365,7 @@ final class ImportTests: NativeWindowTestCase {
   }
 
   /// Safari's export, chosen through the file panel, into Clair's only
-  /// profile (task 5.2).
+  /// profile.
   func testSafariImport() async throws {
     let zip = try home.safariExport()
     let browser = try await start()
@@ -389,7 +389,7 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertTrue(counts.contains("1 history entry"), "Summary: \(counts)")
     try await browser.finishImport()
 
-    // No Heads Up: nothing landed in the Bookmarks Bar.
+    // No Bookmarks Bar notice: nothing landed in the Bookmarks Bar.
     try await Task.sleep(for: .seconds(2))
     XCTAssertFalse(browser.dialog.exists, "A dialog showed after the import: \(browser.dialogTitle ?? "")")
     let menu = try browser.openBookmarksMenu()
@@ -422,7 +422,7 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(profiles.count, 1, "Safari's import made a profile: \(profiles)")
   }
 
-  /// Chrome's last session (task 5.2, design D13).
+  /// Chrome's last session.
   func testChromeImport() async throws {
     try home.addChrome()
     let browser = try await start()
@@ -458,9 +458,8 @@ final class ImportTests: NativeWindowTestCase {
 
   /// A Web Store extension, turned on and pinned in the source, starts ticked
   /// on the extensions step and installs without a prompt, turned on and
-  /// pinned (task 5.3). It's in both of Chrome's profiles, so it installs in
-  /// both, and the summary counts it once (browser-import "Counting
-  /// extensions").
+  /// pinned. It's in both of Chrome's profiles, so it installs in both, and
+  /// the summary counts it once (browser-import "Counting extensions").
   func testAStoreExtensionInstallsWithoutAPrompt() async throws {
     // Dark Reader, with the manifest an installed copy keeps: its store
     // public key, and the permissions of its 4.9 releases, with a few more so

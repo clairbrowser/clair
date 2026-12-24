@@ -6,7 +6,7 @@ Profiles keep a user's browsing data separate between Spaces, as in Arc. This co
 ## Requirements
 
 ### Requirement: Profiles separate browsing data
-Each profile SHALL be a Chromium profile with its own cookies, logins, history, extensions, site permissions, downloads and settings. Spaces that use the same profile SHALL share all of these, and Spaces that use different profiles SHALL share none.
+Each profile SHALL be a Chromium profile with its own cookies, logins, history, extensions, site permissions, downloads and settings. Spaces that use the same profile SHALL share all of these, and Spaces that use different profiles SHALL share none. The sidebar's downloads list SHALL still show every profile's downloads (`sidebar`, "Downloads of the whole app").
 
 #### Scenario: Different profiles
 - **WHEN** the user signs in to a site in a Space using the default profile and opens the same site in a Space using the "Work" profile
@@ -19,6 +19,10 @@ Each profile SHALL be a Chromium profile with its own cookies, logins, history, 
 #### Scenario: Extensions follow the profile
 - **WHEN** an extension is installed and pinned in the default profile, and the user switches to a Space using "Work"
 - **THEN** the sidebar and the Extensions menu show the extensions of "Work", without that one
+
+#### Scenario: Chromium's downloads page
+- **WHEN** a file was downloaded in a Space using "Work" and the user chooses Window › Downloads in a Space using the default profile
+- **THEN** `chrome://downloads` lists the default profile's downloads, without that file
 
 ### Requirement: Each Space uses one profile
 Each Space SHALL use exactly one profile, and several Spaces MAY use the same one. A Space's tabs SHALL use its profile. A Space created without a choice of profile SHALL use the profile of the Space the window shows. The Space's profile SHALL persist across launches.
@@ -132,11 +136,15 @@ When a Space's tabs reopen in a new profile, no page SHALL ask before leaving, s
 - **THEN** the tab keeps its page as it is
 
 ### Requirement: No Chromium profile menu or picker
-The menu bar SHALL have no Profiles menu. Clair SHALL NOT show Chromium's profile picker at launch, however many profiles exist. A window SHALL open on a Space, never on a profile chosen in Chromium's own profile UI.
+The menu bar SHALL have no Profiles menu, and Clair's Dock menu no Profiles section. Clair SHALL NOT show Chromium's profile picker at launch, however many profiles exist. A window SHALL open on a Space, never on a profile chosen in Chromium's own profile UI.
 
 #### Scenario: Menu bar
 - **WHEN** the user reads the menu bar with two profiles present
 - **THEN** it has a Spaces menu and no Profiles menu
+
+#### Scenario: Dock menu
+- **WHEN** the user right-clicks Clair in the Dock with two profiles present
+- **THEN** the menu lists no profiles and has no "Profiles" heading, and still offers New Window and New Incognito Window
 
 #### Scenario: Launch with two profiles
 - **WHEN** Clair launches with two profiles present

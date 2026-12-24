@@ -4,8 +4,9 @@
 
 import Foundation
 
-/// What a press of the primary mouse button on a row of the tab list does
-/// (migrate-sidebar-to-appkit D8, D12). The table takes the press.
+/// What a press of the primary mouse button on a row of the tab list does,
+/// and to the rows selected with Cmd+click and Shift+click. The table takes
+/// the press.
 enum TabListPress {
   /// How much smaller a pressed row draws, about its centre: Arc's, about
   /// 1 pt each side of a row.
@@ -14,15 +15,16 @@ enum TabListPress {
   /// A row of the list, as a press sees it.
   enum RowKind: Equatable {
     /// A Today tab's row; its speaker shows while the tab plays or is muted,
-    /// 14 pt further in while it records (add-tab-recording-indicator D4).
+    /// 14 pt further in while it records.
     case todayTab(showsSpeaker: Bool, isRecording: Bool = false)
     /// A pinned tab's row; navigated away from its pinned URL, its icon is
     /// the Back to Pinned URL button, which moves in with the icon while it
     /// records. Its speaker shows as a Today tab's, after the "/" while
     /// navigated away.
     case pinnedTab(navigated: Bool, showsSpeaker: Bool = false, isRecording: Bool = false)
-    /// A Today split's row, with a × on each chip.
-    case todaySplit
+    /// A Today split's row: with a × on each chip while it's selected
+    /// (`closesChips`), and otherwise one × at its trailing end.
+    case todaySplit(closesChips: Bool)
     /// A pinned split's row, with − or × at its trailing end.
     case pinnedSplit
     /// A named split's row, Today's or pinned, one row with its button at
@@ -44,22 +46,61 @@ enum TabListPress {
     case chip(Int)
   }
 
+  /// What a press does to the rows selected with others.
+  enum Picks: Equatable {
+    /// Nothing: a row's button, "New Tab", a rename field, a Control-click.
+    case keeps
+    /// Command: adds the row, or takes it out.
+    case toggles
+    /// Shift: selects from the anchor to the row.
+    case extends
+    /// A row outside the selection: the selection ends on the press.
+    case endsOnPress
+    /// A row selected with others: nothing while the button is down, so the
+    /// press can drag them all. Released without a drag, the selection ends
+    /// and the press does then what `selects` says and the row's click.
+    case endsOnRelease
+  }
+
   struct Effect: Equatable {
     var shrinks = false
+    /// What the press makes active: on the press, or on release where
+    /// `picks` is `.endsOnRelease`.
     var selects = Selection.none
     /// Whether moving the pointer with the button down lifts the row.
     var drags = false
+    var picks = Picks.keeps
   }
 
   /// What a press `point` from the top-leading corner of a row of `size`
-  /// does (D8, D12). The row's pill is inset `Metrics.Row.inset` each side,
-  /// and its content `indent` more on the leading side in a folder. The
-  /// row's buttons, at the places their metrics give, take the press
-  /// themselves; Control opens the row's menu, and a rename field takes its
-  /// own clicks.
+  /// does. The row's pill is inset `Metrics.Row.inset` each side, and its
+  /// content `indent` more on the leading side in a folder. The row's
+  /// buttons, at the places their metrics give, take the press themselves;
+  /// Control opens the row's menu, and a rename field takes its own clicks.
+  ///
+  /// With `command` or `shift` held, a row that can be selected is picked
+  /// and nothing else: its tab stays as it is, and a folder stays open or
+  /// closed. A press on a row selected with others
+  /// (`isSelectedWithOthers`) waits for the release. Any other press on a
+  /// row ends the selection first.
   static func effect(
     of kind: RowKind, at point: CGPoint, in size: CGSize, indent: CGFloat = 0, control: Bool = false,
-    isRenaming: Bool = false
+    command: Bool = false, shift: Bool = false, isSelectedWithOthers: Bool = false, isRenaming: Bool = false
+  ) -> Effect {
+    var effect = plainEffect(of: kind, at: point, in: size, indent: indent, control: control, isRenaming: isRenaming)
+    // What takes the press itself, and "New Tab", are as ever, whatever is
+    // held.
+    guard effect.drags else { return effect }
+    if command || shift {
+      return Effect(picks: command ? .toggles : .extends)
+    }
+    effect.picks = isSelectedWithOthers ? .endsOnRelease : .endsOnPress
+    return effect
+  }
+
+  /// What a press does to the row itself.
+  private static func plainEffect(
+    of kind: RowKind, at point: CGPoint, in size: CGSize, indent: CGFloat, control: Bool, isRenaming: Bool
   ) -> Effect {
     guard !control, !isRenaming, point.x >= 0, point.x < size.width, point.y >= 0, point.y < size.height else {
       return Effect()
@@ -68,7 +109,7 @@ enum TabListPress {
     let pillMaxX = size.width - Metrics.Row.inset
     // The close, − or × button at the pill's trailing end. In a pill with no
     // room for both, the icon moves over the button's end, and takes the
-    // press there (nest-tab-folders D5).
+    // press there.
     let buttonMinX = pillMaxX - Metrics.Row.closeTrailing - Metrics.Row.closeSize
     let iconMinX = { (isRecording: Bool) in
       min(
@@ -104,13 +145,13 @@ enum TabListPress {
       }
       return Effect(shrinks: true, selects: .row, drags: true)
     case .todaySplit, .pinnedSplit:
-      // The chips share the pill; each Today chip has its × at its trailing
-      // end, a pinned split's button is the row's.
+      // The chips share the pill; each chip of a selected Today split has its
+      // × at its trailing end, and any other split's button is the row's.
       let contentMinX = pillMinX + Metrics.Split.inset
       let contentMaxX = pillMaxX - Metrics.Split.inset
       let chipWidth = (contentMaxX - contentMinX - Metrics.Split.chipGap) / 2
       let chip = point.x < contentMinX + chipWidth + Metrics.Split.chipGap / 2 ? 0 : 1
-      if kind == .pinnedSplit {
+      if kind != .todaySplit(closesChips: true) {
         if point.x >= contentMaxX - Metrics.Row.closeSize { return Effect() }
       } else {
         let chipMaxX = contentMinX + chipWidth * CGFloat(chip + 1) + Metrics.Split.chipGap * CGFloat(chip)

@@ -7,12 +7,12 @@ import Observation
 
 /// Runs an effect of the model that isn't drawing or layout, and runs it
 /// again a turn after any value it read changes, once per turn however many
-/// changed, until it's stopped or released (adopt-idiomatic-appkit-window
-/// D9): showing a popover, giving a field the keyboard, starting an
-/// animation, collapsing a split view's item, telling the engine. Those
-/// mustn't happen inside a layout pass, so they don't belong in the methods
-/// AppKit tracks for a view (`layout()`, `updateConstraints()`,
-/// `updateLayer()`, `draw(_:)`), and a view reads the model there instead.
+/// changed, until it's stopped or released: showing a popover, giving a field
+/// the keyboard, starting an animation, collapsing a split view's item,
+/// telling the engine. Those mustn't happen inside a layout pass, so they
+/// don't belong in the methods AppKit tracks for a view (`layout()`,
+/// `updateConstraints()`, `updateLayer()`, `draw(_:)`), and a view reads the
+/// model there instead.
 ///
 /// The effect runs once as the `ModelEffect` is made. Keep it, and capture
 /// its owner weakly in the effect, as with any closure the owner keeps.

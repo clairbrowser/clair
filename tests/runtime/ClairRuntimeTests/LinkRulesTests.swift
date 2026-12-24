@@ -28,7 +28,14 @@ extension Browser {
   }
 
   func closeLinksPage() {
-    ui.windows["Links"].typeKey("w", modifierFlags: .command)
+    let links = ui.windows["Links"]
+    links.typeKey("w", modifierFlags: .command)
+    // Gone before the next step, which may be a quit. Looked for at once:
+    // XCTest's own wait makes its first check a second in.
+    let deadline = Date.now.addingTimeInterval(10)
+    while links.exists, Date.now < deadline {
+      usleep(100_000)
+    }
   }
 
   /// The dialog's rule rows, in order.
@@ -105,10 +112,9 @@ extension Browser {
   }
 }
 
-/// Link rules (add-link-rules task 3.5): the Link Rules dialog driven
-/// through its identifiers, and links sent from the test runner as another
-/// app sends them, through Launch Services, checked through the window's
-/// Space and tabs and over DevTools.
+/// Link rules: the Link Rules dialog driven through its identifiers, and
+/// links sent from the test runner as another app sends them, through Launch
+/// Services, checked through the window's Space and tabs and over DevTools.
 @MainActor
 final class LinkRulesTests: NativeWindowTestCase {
   override func setUp() async throws {
@@ -171,8 +177,7 @@ final class LinkRulesTests: NativeWindowTestCase {
   /// without a scheme", "First matching rule wins", "Where a matched link
   /// opens", "Links opened inside Clair are not routed"), with rules saved
   /// through the dialog; an unmatched link opens as a tab in the window
-  /// already open (add-profiles D8); and with no window open, a matched link
-  /// opens one.
+  /// already open; and with no window open, a matched link opens one.
   func testLinksFromOtherApps() async throws {
     let (browser, home) = try await start(withSpaces: ["Work", "Personal"])
     defer { home.close() }
@@ -249,8 +254,8 @@ final class LinkRulesTests: NativeWindowTestCase {
       browser.visibleNativeWindowCount == 1 && browser.spaceName == "Work" && browser.activeRow == "Counter meet-new"
     }
     XCTAssertTrue(reopened, "The link didn't open a window showing Work: \(browser.spaceName), \(browser.tabTitles)")
-    // keep-today-tabs-on-last-window-close D6: the Today tabs the last window
-    // kept come back in their Spaces behind the link's page.
+    // The Today tabs the last window kept come back in their Spaces behind
+    // the link's page.
     let workKept = await browser.waitForTabs(30) { $0.contains("Counter meet-abc") }
     XCTAssertTrue(workKept, "Work's kept tabs didn't come back behind the link: \(browser.tabTitles)")
     try await Task.sleep(for: .seconds(2))
@@ -263,7 +268,6 @@ final class LinkRulesTests: NativeWindowTestCase {
 
     // With restoring windows on, the link opens one window, not two.
     try Harness.setRestoreWindows(true)
-    try await Task.sleep(for: .seconds(3))
     try await browser.quit()
     try await browser.start()
     try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
@@ -296,7 +300,6 @@ final class LinkRulesTests: NativeWindowTestCase {
 
     // Kept across a relaunch; an "exact" rule from before goes.
     home.close()
-    try await Task.sleep(for: .seconds(2))
     try await browser.quit()
     try browser.editClairState { clair in
       var stored = clair["link_rules"] as? [String: Any] ?? [:]
@@ -356,7 +359,6 @@ final class LinkRulesTests: NativeWindowTestCase {
     try await browser.saveLinkRules()
     browser.closeLinksPage()
     [home, setter].forEach { $0.close() }
-    try await Task.sleep(for: .seconds(2))
     try await browser.quit()
 
     try? FileManager.default.removeItem(at: browser.dataDirectory.appending(path: "DevToolsActivePort"))

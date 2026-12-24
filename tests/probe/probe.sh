@@ -2,7 +2,7 @@
 # Starts, drives and stops the XCUITest probe (tests/probe/README.md).
 #
 #   probe.sh start [bundle id]   start the probe and attach it to an app
-#                                (default: Arc, company.thebrowser.Browser)
+#                                (default: Clair's test copy, com.clairbrowser.clair)
 #   probe.sh send <line>...      run probe commands, one per argument, and
 #                                print their output
 #   probe.sh status              whether it runs, and the end of its log
@@ -71,7 +71,7 @@ stop() {
 }
 
 start() {
-  local app="${1:-company.thebrowser.Browser}"
+  local app="${1:-$clair_id}"
   if [[ "$app" == "$clair_id" ]]; then
     test_clair_running || die "start the test copy of Clair with launch-clair.sh first"
     # With two copies running, XCUITest may drive the other, such as the

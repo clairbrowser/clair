@@ -7,8 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Where ClairUI's text comes from (add-localization-support D1 to D3) and the
-/// language the tests run in (D13).
+/// Where ClairUI's text comes from and the language the tests run in.
 struct LocalizationTests {
   let clairUI = Bundle(for: ClairUIMain.self)
 

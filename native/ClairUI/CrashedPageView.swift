@@ -5,11 +5,10 @@
 import AppKit
 import ClairHost
 
-/// The card when the active tab's page crashed (design D5): a warning, two
-/// lines of text and Reload, in a column in the middle of the pane, over the
-/// window's background (migrate-window-to-appkit D15,
-/// adopt-idiomatic-appkit-window D6). The controller sets the tab in place
-/// as the pane's tab changes.
+/// The card when the active tab's page crashed: a warning, two lines of text
+/// and Reload, in a column in the middle of the pane, over the window's
+/// background. The controller sets the tab in place as the pane's tab
+/// changes.
 ///
 /// In a pane too narrow for it, the message wraps and the title is cut
 /// short; nothing in it holds above `.overlayFit`, so it never widens its
@@ -55,8 +54,7 @@ final class CrashedPageView: ElementView {
     reloadButton.target = self
     reloadButton.action = #selector(reload)
     // The default button: drawn in the accent colour, and Return presses
-    // it, wherever the keyboard is in the window (migrate-window-to-appkit
-    // D15).
+    // it, wherever the keyboard is in the window.
     reloadButton.keyEquivalent = "\r"
     reloadButton.setAccessibilityIdentifier("clair.crashedReload")
     title.setContentCompressionResistancePriority(.overlayText, for: .horizontal)

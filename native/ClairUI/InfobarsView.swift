@@ -5,10 +5,9 @@
 import AppKit
 import ClairHost
 
-/// The tab's infobars at the top of the card (design D8), stacked with no
-/// gap in a column, as tall as they make it (adopt-idiomatic-appkit-window
-/// D6). Each updates in place as the tab's infobars change, so a press on
-/// one of its buttons outlasts an update (migrate-window-to-appkit D15).
+/// The tab's infobars at the top of the card, stacked with no gap in a
+/// column, as tall as they make it. Each updates in place as the tab's
+/// infobars change, so a press on one of its buttons outlasts an update.
 final class InfobarsView: NSView {
   private let column = NSStackView()
   private(set) var bars: [InfobarView] = []
@@ -70,7 +69,7 @@ final class InfobarsView: NSView {
 /// One infobar, as Chromium describes it: its icon, its message, its link,
 /// its two buttons and ×, in a row 10 pt apart and 12 pt from each end, over
 /// the window's background with a line along its bottom, 40 pt high or as
-/// its content needs (adopt-idiomatic-appkit-window D6).
+/// its content needs.
 ///
 /// In a pane too narrow for it, the message wraps and is cut short first,
 /// and then the row reaches past the bar's end: nothing in it holds above
@@ -123,7 +122,7 @@ final class InfobarView: ElementView {
       button.action = #selector(choose(_:))
       button.setContentCompressionResistancePriority(.control, for: .horizontal)
     }
-    // The default button: Return presses it (migrate-window-to-appkit D15).
+    // The default button: Return presses it.
     ok.keyEquivalent = "\r"
     dismiss.help = String(
       localized: "Dismiss", bundle: #bundle,
@@ -133,7 +132,7 @@ final class InfobarView: ElementView {
     dismiss.foreground = .labelColor
     dismiss.onClick = { [weak self] in self?.chose(.dismiss) }
     // Named after its symbol, which is the identifier the accessibility tree
-    // reads for it (migrate-window-to-appkit D10).
+    // reads for it.
     dismiss.setAccessibilityIdentifier("xmark")
     message.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
     gap.translatesAutoresizingMaskIntoConstraints = false

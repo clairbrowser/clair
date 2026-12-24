@@ -29,7 +29,7 @@ The sidebar's top row SHALL hold, after the window controls, a button that hides
 - **THEN** the sidebar's top row shows the window controls and the hide-sidebar button where they were, and back, forward and reload are in the pane headers
 
 ### Requirement: Tooltips in Arc's wording
-The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", "New" on the footer's plus, and a pinned extension's action title, or its name when that's empty.
+The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", and a pinned extension's action title, or its name when that's empty.
 
 #### Scenario: Tooltip on back
 - **WHEN** the pointer rests on the back button
@@ -118,6 +118,10 @@ The URL field SHALL have a site-controls button, with the `slider.horizontal.2.s
 - **WHEN** the active page is capturing the screen
 - **THEN** a screen-sharing indicator shows in the URL field, and clicking it shows the screen-sharing controls for the site
 
+#### Scenario: Page being shared
+- **WHEN** another page shares the active tab
+- **THEN** the URL field shows no screen-sharing indicator, and the tab's row shows the recording dot
+
 #### Scenario: Opening site controls
 - **WHEN** the user rests the pointer on the URL field of an HTTPS page and clicks the site-controls button
 - **THEN** the Site Control Center opens attached to the button
@@ -170,15 +174,15 @@ The sidebar SHALL show the actions of extensions the user has pinned as tiles wi
 - **THEN** the sidebar shows no row for it, and its tile is in the toolbar
 
 ### Requirement: Downloads indicator
-The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open, above the button, a list of recent downloads that can open, reveal in Finder, cancel or retry each one, and open `chrome://downloads`; with no downloads from this session, the list SHALL say so.
+The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open, above the button, a list of recent downloads that can open, reveal in Finder, cancel or retry each one; with no downloads from this session, the list SHALL say so. The list SHALL hold nothing else: no link to `chrome://downloads`.
 
 #### Scenario: Opening a finished download
 - **WHEN** the user opens the downloads list and clicks a finished download
 - **THEN** the file opens in its default app, and the button stops marking unseen downloads
 
 #### Scenario: No downloads yet
-- **WHEN** the user opens the downloads list before downloading anything in this session
-- **THEN** the list says there are no recent downloads and still offers to show all downloads
+- **WHEN** the user opens the downloads list before downloading anything in this session, in any window
+- **THEN** the list says there are no recent downloads, and shows nothing below that
 
 ### Requirement: Download progress
 While downloads run, the downloads button SHALL show the same progress as the Dock icon, in every window: the running downloads of every profile, paused ones included, and no progress while any of them has an unknown size.
@@ -192,11 +196,15 @@ While downloads run, the downloads button SHALL show the same progress as the Do
 - **THEN** both windows' downloads buttons show the same progress as the Dock, and clear it when the download ends
 
 ### Requirement: Sidebar footer
-The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu. While the tab list scrolls, a thin line SHALL separate it from the footer.
+The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu, and SHALL show no tooltip, as Arc's. While the tab list scrolls, a thin line SHALL separate it from the footer.
 
 #### Scenario: Plus menu
 - **WHEN** the user clicks the footer's plus button
-- **THEN** a menu shows New Space…, New Folder and New Tab with ⌘T, and choosing New Tab opens the command bar for a new tab
+- **THEN** a popover shows New Space, New Folder and New Tab with ⌘T, and choosing New Tab opens the command bar for a new tab
+
+#### Scenario: No tooltip on the plus button
+- **WHEN** the pointer rests on the footer's plus button
+- **THEN** no tooltip shows
 
 #### Scenario: Line above the footer
 - **WHEN** the window has more tabs than the list can show
@@ -544,7 +552,7 @@ While Chromium rates the active tab's page as not secure, the URL field SHALL sh
 - **THEN** the icon doesn't respond and nothing opens
 
 ### Requirement: A revealed sidebar waits for its popovers
-While the Site Control Center or the downloads list is open from a revealed sidebar, the sidebar SHALL stay revealed, wherever the pointer is. Once the popover closes, the sidebar SHALL conceal as usual if the pointer is outside it.
+While the Site Control Center, the downloads list, a folder's popover (`tab-folders`) or the plus menu is open from a revealed sidebar, the sidebar SHALL stay revealed, wherever the pointer is. Once the popover closes, the sidebar SHALL conceal as usual if the pointer is outside it.
 
 #### Scenario: Site Control Center open
 - **WHEN** the Site Control Center is open from a revealed sidebar and the pointer moves over the page
@@ -554,8 +562,20 @@ While the Site Control Center or the downloads list is open from a revealed side
 - **WHEN** the downloads list is open from a revealed sidebar and the pointer moves over the page
 - **THEN** the sidebar stays revealed
 
+#### Scenario: A folder's popover open
+- **WHEN** a folder's popover shows beside a revealed sidebar and the pointer moves into it
+- **THEN** the sidebar stays revealed
+
+#### Scenario: The plus menu open
+- **WHEN** the plus menu is open from a revealed sidebar and the pointer moves into it, over the page
+- **THEN** the sidebar stays revealed
+
 #### Scenario: The popover closes
 - **WHEN** a popover open from a revealed sidebar closes and the pointer is over the page
+- **THEN** the sidebar conceals
+
+#### Scenario: A folder's popover goes
+- **WHEN** the pointer leaves a folder's popover for the page, and the popover goes
 - **THEN** the sidebar conceals
 
 ### Requirement: A tab's row stands for its Peek
@@ -633,15 +653,157 @@ A Today tab's context menu SHALL offer, with a divider between each group: Copy 
 - **THEN** the Today tabs below it close, and the pinned tabs stay
 
 ### Requirement: Plus menu
-The footer's plus menu SHALL offer New Space…, New Folder (`tab-folders`), a divider and New Tab (⌘T), which opens the command bar as Cmd+T does, as in Arc but without its Easel, Boost and Split items. Incognito and guest windows SHALL offer New Tab only.
+The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line and New Tab (⌘T), which opens the command bar as Cmd+T does, as in Arc but without its Easel, Boost and Split rows. Each row SHALL show an icon before its title, and New Tab its shortcut at its trailing end. Incognito and guest windows SHALL offer New Tab only.
 
 #### Scenario: The items
 - **WHEN** the user clicks the footer's plus button
-- **THEN** the menu shows New Space…, New Folder, a divider and New Tab with ⌘T
+- **THEN** the popover shows New Space, New Folder, a line and New Tab with ⌘T, each with its icon
 
 #### Scenario: Incognito
 - **WHEN** the user clicks the plus button of an incognito window
-- **THEN** the menu shows New Tab only
+- **THEN** the popover shows New Tab only
+
+#### Scenario: New Space
+- **WHEN** the user chooses New Space in the popover
+- **THEN** the popover closes and the New Space form shows
+
+#### Scenario: New Folder
+- **WHEN** the user chooses New Folder in the popover
+- **THEN** the popover closes and a new folder shows among the pinned tabs with its name field open
+
+### Requirement: The plus menu's place and look
+The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, with an arrow on its bottom edge that points at the plus button, as in Arc. Its trailing edge SHALL line up with the button's where the window has room, and it SHALL otherwise start 6 pt inside the window's leading edge and reach over the page, the arrow still on the button. Its highlight and lines SHALL be tinted with the Mac's accent colour, where Arc's take the Space's colour, in Light and in Dark Mode.
+
+#### Scenario: A wide sidebar
+- **WHEN** the sidebar is 300 pt wide and the user clicks the plus button
+- **THEN** the popover is 210 pt wide, its trailing edge at the button's, its arrow pointing at the button
+
+#### Scenario: The narrowest sidebar
+- **WHEN** the sidebar is 164 pt wide and the user clicks the plus button
+- **THEN** the popover is 210 pt wide, starts 6 pt inside the window's leading edge and reaches over the page, and its arrow points at the middle of the button
+
+#### Scenario: Dark Mode
+- **WHEN** the Mac is in Dark Mode and the plus menu is open
+- **THEN** the popover's surface is dark, with white titles and icons
+
+#### Scenario: Another accent colour
+- **WHEN** the Mac's accent colour is green and the plus menu is open
+- **THEN** the highlighted row and the line are tinted green
+
+### Requirement: Opening the plus menu
+The plus menu SHALL open as the plus button is pressed, not as it's released, as in Arc. Holding the press, moving onto a row and releasing there SHALL choose that row, so one press and release makes a choice. A quick click on the button SHALL leave the popover open. Releasing a press that was held, on the button or anywhere else but a row, SHALL close it, choosing nothing.
+
+#### Scenario: The press
+- **WHEN** the user presses the plus button and holds
+- **THEN** the popover is open before the button is released
+
+#### Scenario: Press, move and release
+- **WHEN** the user presses the plus button, moves onto New Folder while holding, and releases
+- **THEN** the popover closes and a new folder shows with its name field open
+
+#### Scenario: A quick click
+- **WHEN** the user clicks the plus button, releasing at once
+- **THEN** the popover stays open
+
+#### Scenario: Held and released on the button
+- **WHEN** the user presses the plus button, holds for a second without moving, and releases
+- **THEN** the popover closes and nothing is made
+
+#### Scenario: Released away from the rows
+- **WHEN** the user presses the plus button, moves over the page while holding, and releases
+- **THEN** the popover closes and nothing is made
+
+### Requirement: Choosing in the plus menu
+New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under the pointer SHALL take the highlight, and when the pointer leaves the rows, no row SHALL be highlighted. A click on a row SHALL choose it and close the popover.
+
+#### Scenario: Opening
+- **WHEN** the user clicks the plus button
+- **THEN** New Tab is highlighted
+
+#### Scenario: The pointer
+- **WHEN** the pointer moves onto New Folder
+- **THEN** New Folder is highlighted, and New Tab isn't
+
+#### Scenario: The pointer leaves
+- **WHEN** the pointer moves from New Folder to the page outside the popover
+- **THEN** no row is highlighted
+
+#### Scenario: A click on a row
+- **WHEN** the user clicks New Tab in the popover
+- **THEN** the popover closes and the command bar opens for a new tab
+
+### Requirement: Keys in the plus menu
+The keyboard SHALL be the plus menu's while it's open, and go back where it was when it closes without a choice. While a row is highlighted, Up and Down SHALL move the highlight over the rows, going round the ends, and Return SHALL choose the highlighted row and close the popover. Once the pointer has left the rows and none is highlighted, Up, Down and Return SHALL do nothing, as in Arc; Esc SHALL still close the popover.
+
+#### Scenario: Return
+- **WHEN** the plus menu has just opened and the user presses Return
+- **THEN** the popover closes and the command bar opens for a new tab
+
+#### Scenario: Return with no row highlighted
+- **WHEN** no row is highlighted and the user presses Return
+- **THEN** the popover stays open and nothing is made
+
+#### Scenario: Down with no row highlighted
+- **WHEN** no row is highlighted and the user presses Down
+- **THEN** no row is highlighted
+
+#### Scenario: Esc with no row highlighted
+- **WHEN** no row is highlighted and the user presses Esc
+- **THEN** the popover closes
+
+#### Scenario: Down from New Space
+- **WHEN** the plus menu has just opened and the user presses Down
+- **THEN** New Space is highlighted
+
+#### Scenario: Up past the first row
+- **WHEN** New Space is highlighted and the user presses Up
+- **THEN** New Tab is highlighted
+
+#### Scenario: One row
+- **WHEN** the plus menu of an incognito window is open and the user presses Down
+- **THEN** New Tab stays highlighted
+
+### Requirement: Closing the plus menu
+The plus menu SHALL close on Esc, on a click outside it, on a click on the plus button, when a row is chosen, and when its window stops being the one the user works in. A click that closes it SHALL do nothing else, as in Arc: a click on a tab's row SHALL NOT show that tab. It SHALL fade in and out, as Arc's, and with Reduce Motion show and go at once.
+
+#### Scenario: Esc
+- **WHEN** the user types in a page, opens the plus menu and presses Esc
+- **THEN** the popover closes, nothing is made, and the next key pressed goes to the page
+
+#### Scenario: A click on a tab
+- **WHEN** the plus menu is open and the user clicks a tab's row
+- **THEN** the popover closes and the tab shown doesn't change
+
+#### Scenario: A click on the button
+- **WHEN** the plus menu is open and the user clicks the plus button
+- **THEN** the popover closes and doesn't open again
+
+#### Scenario: Another app
+- **WHEN** the plus menu is open and the user switches to another app
+- **THEN** the popover closes
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the user clicks the plus button
+- **THEN** the popover shows without a fade
+
+### Requirement: The plus button while its menu is open
+While the plus menu is open, the plus button's glyph SHALL be a ×, as in Arc: the plus SHALL turn into it as the popover opens, and back as it closes. The button SHALL show no hover fill meanwhile. With Reduce Motion, the glyph SHALL change without turning. VoiceOver SHALL read the button as a menu button named "New" either way, and the popover's rows as a menu's items.
+
+#### Scenario: Opening
+- **WHEN** the user clicks the plus button
+- **THEN** the plus turns an eighth of a turn into a ×, and the button's hover fill goes though the pointer is on it
+
+#### Scenario: Closing
+- **WHEN** the plus menu closes
+- **THEN** the × turns back into a plus
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the plus menu opens
+- **THEN** the button shows a × at once
+
+#### Scenario: VoiceOver
+- **WHEN** VoiceOver's cursor is on the plus button and the user presses it
+- **THEN** the popover opens, and VoiceOver reads New Tab as a menu item
 
 ### Requirement: The sidebar's own menu
 Right-clicking the sidebar between the Space header and the footer where there is no row or control, or right-clicking the "New Tab" row, SHALL open the Space header's menu (`spaces`) at the pointer, as in Arc. The "New Tab" row SHALL show its hover pill while the menu is open. Incognito and guest windows SHALL open no menu there.
@@ -697,7 +859,7 @@ A Today tab or pinned tab dropped in the list's empty space below the last Today
 - **THEN** "Docs" stays where it was
 
 ### Requirement: Selecting on the press
-A Today tab's or pinned tab's row SHALL select its tab when the primary mouse button goes down on it, as in Arc, not when the button is released. A folder's row and the "New Tab" row SHALL act when the button is released. A press on one of the row's buttons, or with Control held, SHALL NOT select.
+A Today tab's or pinned tab's row SHALL select its tab when the primary mouse button goes down on it, as in Arc, not when the button is released. A folder's row and the "New Tab" row SHALL act when the button is released. A press on one of the row's buttons, or with Control held, SHALL NOT select. A press with Command or Shift held, or on a row selected with others, SHALL follow `tab-selection` instead.
 
 #### Scenario: Pressing a tab's row
 - **WHEN** the user presses the mouse button on the row of the Today tab "News" and holds it
@@ -718,6 +880,10 @@ A Today tab's or pinned tab's row SHALL select its tab when the primary mouse bu
 #### Scenario: The close button
 - **WHEN** the user presses the mouse button on the close button of a tab that isn't active
 - **THEN** the tab isn't selected
+
+#### Scenario: With Command held
+- **WHEN** "Mail" is the active tab and the user presses the row of "News" with Command held
+- **THEN** "Mail" is still the active tab, and "News" is selected with it
 
 ### Requirement: Pressing a row
 While the primary mouse button is down on a Today tab's row, a pinned tab's row, the "New Tab" row or a favorite's tile, it SHALL be drawn slightly smaller about its centre, at 0.99 of its size, as in Arc, until the button is released or a drag of it starts. A folder's row, a row whose button is pressed, and the divider and Clear above "New Tab" SHALL keep their size.
@@ -849,7 +1015,7 @@ When a tab opens in the Space shown, its row SHALL fade in where it goes while t
 - **THEN** the rows change at once
 
 ### Requirement: Space switcher follows the sidebar's width
-As in Arc, the footer's Space switcher SHALL follow the sidebar's width. Its items SHALL narrow evenly when the room between the buttons runs out. Once they are 24 points wide or narrower, every Space's item but the current one's SHALL be a small dot, icons too, while the current one's SHALL keep 24 points and show its icon or its dot.
+As in Arc, the footer's Space switcher SHALL follow the sidebar's width. Its items SHALL narrow evenly when the room between the buttons runs out. Once they would be narrower than 22 points, the strip SHALL be compact: every Space's item but the current one's SHALL be a small dot, icons too, while the current one's SHALL keep 22.5 points and show its icon or its dot. The strip SHALL turn compact, and whole again, without an animation.
 
 #### Scenario: Switcher in a narrow sidebar
 - **WHEN** there are nine Spaces, the second with an icon, the window shows the first, and the user narrows the sidebar from 400 to 228 points
@@ -859,8 +1025,12 @@ As in Arc, the footer's Space switcher SHALL follow the sidebar's width. Its ite
 - **WHEN** there are three Spaces, or nine in a sidebar of 300 points or wider
 - **THEN** each item shows its Space's icon, or a dot for a Space without one
 
+#### Scenario: Items of exactly 22 points
+- **WHEN** the sidebar is narrowed until the switcher's items are exactly 22 points wide, then by one more point
+- **THEN** every item shows its icon or its dot at 22 points, and the strip is compact one point narrower
+
 ### Requirement: Recording dot on a tab's row
-While a tab's page uses the camera, the microphone or both, its row SHALL show a recording dot left of its favicon, as in Arc: an 8-point white disc holding a 6-point red core, the same in Light and Dark Mode. This SHALL apply to Today tabs, pinned tabs and tabs in folders, selected or not, in every window that lists the tab. Screen capture and location SHALL show no dot.
+While a tab's page uses the camera, the microphone or both, or another page or an extension shares the tab, its row SHALL show a recording dot left of its favicon, as in Arc: an 8-point white disc holding a 6-point red core, the same in Light and Dark Mode. This SHALL apply to Today tabs, pinned tabs and tabs in folders, selected or not, in every window that lists the tab. A page's own screen capture and location SHALL show no dot.
 
 #### Scenario: A background tab starts a call
 - **WHEN** a Today tab that isn't selected starts using the camera and the microphone
@@ -877,6 +1047,10 @@ While a tab's page uses the camera, the microphone or both, its row SHALL show a
 #### Scenario: Screen sharing only
 - **WHEN** a tab's page shares the screen without the camera or the microphone
 - **THEN** its row shows no dot
+
+#### Scenario: Being shared
+- **WHEN** "Meeting" shares the tab "Slides"
+- **THEN** the row of "Slides" shows the recording dot until the sharing stops
 
 ### Requirement: The recording dot makes room on the row
 While a row shows the recording dot, its favicon, speaker and title SHALL sit 14 points further from the row's leading edge, with the dot where the favicon was and centred on the row's height, as in Arc. They SHALL take their places at once, without sliding, when the dot comes or goes. The title SHALL truncate to make the room.
@@ -905,11 +1079,15 @@ The dot's red core SHALL fade to about a third of its opacity and back every 1.5
 - **THEN** the core stays at full red
 
 ### Requirement: The recording dot explains itself
-The recording dot SHALL have the tooltip "This tab is using your camera or microphone", in Clair's language, and VoiceOver SHALL read the same text for it, before the tab's title. Clicking the dot SHALL do what clicking its row or tile there does.
+The recording dot SHALL have the tooltip "This tab is using your camera or microphone", or "This tab is being shared" while the tab is shared, whatever else it uses, in Clair's language, and VoiceOver SHALL read the same text for it, before the tab's title. Clicking the dot SHALL do what clicking its row or tile there does.
 
 #### Scenario: Tooltip
 - **WHEN** the user rests the pointer on a row's recording dot
 - **THEN** the tooltip "This tab is using your camera or microphone" shows
+
+#### Scenario: Tooltip of a shared tab
+- **WHEN** the user rests the pointer on the recording dot of a tab that's shared
+- **THEN** the tooltip "This tab is being shared" shows
 
 #### Scenario: Clicking the dot
 - **WHEN** the user clicks the recording dot of a row that isn't selected
@@ -932,3 +1110,227 @@ While a tab's or a pinned tab's row shows its close button, its title SHALL run 
 #### Scenario: A long title under the pointer
 - **WHEN** the pointer comes over a Today tab whose title is longer than its row
 - **THEN** the title is cut short with an ellipsis that ends within a letter's width of the ×, 7 points before it at the nearest
+
+### Requirement: Space switcher with room to spare
+Where the footer has more room than the switcher's items need, as in Arc, the items SHALL be 34 points apart and no further, however wide the sidebar, and the strip SHALL be centred between the footer's buttons.
+
+#### Scenario: Switcher with room to spare
+- **WHEN** there are seven Spaces in a sidebar of 400 points, and the user widens it to 500
+- **THEN** at both widths the items are 34 points apart, and the strip is as far from the downloads button as from the plus button
+
+### Requirement: Space switcher tooltip
+Resting the pointer on a switcher item SHALL show Clair's tooltip after its usual delay, as Arc's: the Space's name, then a chip with the name of the Space's profile, then the keys of the Space's shortcut, in one line. The chip SHALL show only while there is more than one profile, and the keys only for the first nine Spaces. The tooltip SHALL sit above the switcher, centred over the item the pointer is on, and moved sideways only as far as keeps it on the screen.
+
+#### Scenario: Second Space of two profiles
+- **WHEN** there are two profiles, the second Space is "Work" and uses the profile "Office", and the pointer rests on its item
+- **THEN** a tooltip above the switcher shows "Work", a chip with "Office", and the keys ⌃ and 2
+
+#### Scenario: One profile
+- **WHEN** there is one profile and the pointer rests on the first Space's item
+- **THEN** the tooltip shows the Space's name and the keys ⌃ and 1, and no chip
+
+#### Scenario: Tenth Space
+- **WHEN** there are ten Spaces and the pointer rests on the tenth's item
+- **THEN** the tooltip shows no keys
+
+#### Scenario: Centred over its item
+- **WHEN** the window is away from the screen's edges and the pointer rests on the first Space's item, then on the last's
+- **THEN** each tooltip is centred over its own item, and both have the same bottom edge, above the switcher
+
+#### Scenario: Window at the screen's edge
+- **WHEN** the window's leading edge is the screen's and the pointer rests on the first Space's item, whose tooltip is wider than the room before the item's middle
+- **THEN** the tooltip starts at the screen's edge, whole, and is no longer centred over the item
+
+### Requirement: Space switcher tooltip follows the pointer
+While a switcher item's tooltip shows, moving the pointer onto another item SHALL show that item's tooltip at once, as Arc's, in its own place and without hiding in between or waiting for the delay. Moving the pointer off the switcher SHALL hide the tooltip within 0.1 seconds, and coming back once it has hidden SHALL wait for the delay again. A click SHALL hide it until the pointer leaves the item, as for Clair's other tooltips.
+
+#### Scenario: From one item to the next
+- **WHEN** the first Space's tooltip shows and the pointer moves onto the second Space's item
+- **THEN** the tooltip shows the second Space's name, profile and keys at once, centred over the second item
+
+#### Scenario: Before the tooltip shows
+- **WHEN** the pointer crosses the first item and comes to rest on the second before any tooltip has shown
+- **THEN** the second Space's tooltip shows after the usual delay
+
+#### Scenario: Leaving and coming back
+- **WHEN** a tooltip shows, the pointer moves up onto the tab list, and then back onto an item
+- **THEN** the tooltip hides within 0.1 seconds of the pointer leaving, and, once hidden, shows again only after the delay
+
+### Requirement: Switcher item's size and fill
+As in Arc, a switcher item SHALL be 34 points wide where the footer has room and 32 points high, and the items SHALL touch without overlapping. The fill an item shows under the pointer SHALL be the item's size, with rounded corners as the footer's buttons have. A press anywhere in an item's box SHALL be that item's.
+#### Scenario: The fill's size
+- **WHEN** the pointer is on an item in a sidebar wide enough for the items' widest, then in one where they have narrowed to 27 points
+- **THEN** the fill is 34 points wide and 32 high in the first and 27 wide and 32 high in the second, and it covers no part of a neighbouring item
+
+### Requirement: Switcher item under the pointer
+In a whole strip, the item under the pointer SHALL show a fill, and its icon in full colour or its dot darker, with no item moving. In a compact strip, as in Arc, the item under the pointer SHALL be the wide one, showing its Space's icon in full colour or the large dot, while the current Space's item is a small dot like the others, and no fill SHALL show. The strip's width SHALL stay the same. When the pointer leaves the strip, the current Space's item SHALL be the wide one again.
+
+#### Scenario: Hovering in a whole strip
+- **WHEN** the strip is whole and the pointer is on the item of a Space that isn't current and has an icon
+- **THEN** the item shows the hover fill and its icon in full colour, and every item keeps its frame
+
+#### Scenario: Hovering another Space in a compact strip
+- **WHEN** the strip is compact, the window shows the first Space, and the pointer is on the item of the fourth, which has an icon
+- **THEN** the fourth's item is 22.5 points wide and shows its icon in full colour without a fill, the first's is a small dot, and the strip is as wide as before
+
+#### Scenario: Leaving a compact strip
+- **WHEN** the pointer then leaves the switcher
+- **THEN** the first Space's item is the wide one again, and the fourth's is a small dot
+
+#### Scenario: Hovering the current Space in a compact strip
+- **WHEN** the strip is compact and the pointer is on the current Space's item
+- **THEN** the strip looks as it does without the pointer
+
+### Requirement: Space switcher motion
+As in Arc, the switcher SHALL animate what changes in it in under 0.2 seconds: an icon's colour fades when its Space becomes or stops being current or hovered; a dot grows or shrinks between its sizes; the hover fill fades in and out; and in a compact strip the items slide as the wide item changes. With Reduce Motion on, each of these SHALL change at once.
+
+#### Scenario: Switching Spaces in a whole strip
+- **WHEN** the strip is whole, the window shows the third Space and the user presses Ctrl+4
+- **THEN** the third Space's icon fades to grey as the fourth's takes its colour, and no item moves
+
+#### Scenario: Switching Spaces in a compact strip
+- **WHEN** the strip is compact, the window shows the fourth Space and the user presses Ctrl+1
+- **THEN** the first Space's item widens as the fourth's narrows to a small dot, and the items between them slide to their new places
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on, the strip is compact and the pointer moves onto another Space's item
+- **THEN** the items are in their new places and sizes at once
+
+### Requirement: Space switcher scrolls when it doesn't fit
+With more Spaces than the switcher's room holds at its items' narrowest, the strip SHALL keep its room between the footer's buttons, be clipped at its ends and scroll sideways, as Arc's, without a visible scroller. The downloads button and the plus button SHALL keep their places. When the current Space changes, the strip SHALL scroll just far enough to show that Space's item whole. Hovering an item and its tooltip SHALL work as in a strip that fits.
+
+#### Scenario: More Spaces than fit
+- **WHEN** there are fourteen Spaces in a sidebar of 164 points
+- **THEN** the plus button is where it is with two Spaces, the strip ends before it, the last Spaces' items are out of sight, and no scroller shows
+
+#### Scenario: Scrolling the strip
+- **WHEN** the user then scrolls sideways over the switcher
+- **THEN** the items move under the pointer until the last Space's item shows, and clicking it shows that Space
+
+#### Scenario: Switching to a Space out of sight
+- **WHEN** the strip shows its first items, the window shows the first Space, and the user chooses the fourteenth from the Spaces menu
+- **THEN** the strip scrolls until the fourteenth Space's item shows whole, as the wide item
+
+#### Scenario: Spaces that fit
+- **WHEN** there are nine Spaces in a sidebar of 164 points
+- **THEN** every item shows and the strip doesn't scroll
+
+### Requirement: Space switcher tooltip shows the chosen keys
+The keys in a switcher item's tooltip SHALL be those the "Shortcut for Spaces" preference gives Spaces (`settings-window`): ⌃ and the Space's number unless the user chose ⌘. They SHALL follow a change of the preference in every open window without a relaunch.
+
+#### Scenario: The default
+- **WHEN** no value is stored for the preference and the pointer rests on the second Space's item
+- **THEN** the tooltip shows the keys ⌃ and 2
+
+#### Scenario: Cmd chosen for Spaces
+- **WHEN** the user chooses "⌘1, ⌘2, ⌘3…" in Settings while a window is open, and then rests the pointer on the second Space's item
+- **THEN** the tooltip shows the keys ⌘ and 2
+
+#### Scenario: Tenth Space
+- **WHEN** the preference is Cmd, there are ten Spaces, and the pointer rests on the tenth's item
+- **THEN** the tooltip shows no keys
+
+### Requirement: Space switcher items make room during a reorder drag
+While a Space's item is dragged along the switcher (`spaces`, "Reordering Spaces"), each item it has passed SHALL slide toward the place it left, so that a gap shows where the Space would land if dropped now. On the drop the dragged item SHALL settle into the gap, and no other item SHALL move. Esc SHALL slide every item back. The slides SHALL take the switcher's usual time, and with Reduce Motion on the items SHALL move at once.
+
+#### Scenario: Dragging past one item
+- **WHEN** the Spaces are "Home", "Work" and "Travel", and the user drags "Travel"'s item to the left past the middle of "Work"'s
+- **THEN** "Work"'s item slides right into the place "Travel"'s had, leaving a gap between "Home" and "Work", and "Home"'s item stays where it is
+
+#### Scenario: Dragging past two items
+- **WHEN** the user goes on dragging "Travel"'s item to the left past the middle of "Home"'s
+- **THEN** "Home"'s item slides right too, and the gap is at the strip's start
+
+#### Scenario: Dragging back
+- **WHEN** "Work" has made room for "Travel" and the user drags "Travel"'s item back to the right, to where it started
+- **THEN** "Work"'s item slides back to its own place, and no gap shows but the one under the dragged item
+
+#### Scenario: Dropping
+- **WHEN** "Home" and "Work" have made room for "Travel" at the strip's start and the user lets go
+- **THEN** "Travel"'s item settles into the gap, the order is "Travel", "Home", "Work", and neither "Home"'s nor "Work"'s item moves or flickers
+
+#### Scenario: Esc during the drag
+- **WHEN** "Work" has made room for "Travel" and the user presses Esc
+- **THEN** "Work"'s and "Travel"'s items slide back to their places, and the order doesn't change
+
+#### Scenario: A compact strip
+- **WHEN** the strip is compact, the dragged item is the wide one, and it passes a narrow item
+- **THEN** the narrow item moves by the wide item's width, so the gap is as wide as the dragged item
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and a dragged item passes another
+- **THEN** the other item is in its new place at once, without a slide
+
+### Requirement: Downloads of the whole app
+The downloads list SHALL show the same downloads in every window, newest first: this session's downloads of every Space and profile, and of open incognito and guest windows. Each row's actions SHALL work from any window.
+
+#### Scenario: Download in another profile
+- **WHEN** the user downloads a file in a Space using "Work", switches to a Space using another profile and opens the downloads list
+- **THEN** the list shows that file, and clicking its row opens it
+
+#### Scenario: Download in an incognito window
+- **WHEN** a file is downloading in an incognito window and the user opens the downloads list in a regular window
+- **THEN** the list shows that download, and its cancel button cancels it
+
+#### Scenario: Regular download seen from an incognito window
+- **WHEN** a file was downloaded in a regular window and the user opens the downloads list in an incognito window
+- **THEN** the list shows that file
+
+### Requirement: Unseen downloads of the whole app
+The mark for unseen downloads SHALL show in every window when any download in the downloads list finishes. Opening the list, or a finished download, in one window SHALL count as seeing it in every window.
+
+#### Scenario: Seen in another window
+- **WHEN** a download finishes in one window's profile, every window's downloads button is marked, and the user opens the downloads list in a window of another profile
+- **THEN** no window's downloads button is marked
+
+### Requirement: Downloads whose window closed
+Downloads of an incognito or guest session SHALL leave every window's list, and its mark, when that session ends. A regular profile's finished downloads MAY leave them once no window of that profile is open, and MAY come back when one opens again. A running download SHALL stay in the list.
+
+#### Scenario: The incognito session ends
+- **WHEN** the downloads list has a finished download from an incognito window and the user closes the last incognito window
+- **THEN** no window's downloads list shows it, and no button is marked for it
+
+#### Scenario: Still downloading with its window closed
+- **WHEN** a file is downloading in a Space using "Work", its only tab closes and the window shows a Space using another profile
+- **THEN** the downloads list shows the download while it runs, and its cancel button cancels it
+
+### Requirement: Where a downloaded file opens
+A finished download that Clair itself shows, such as a PDF, SHALL open in a tab of the profile it was downloaded in.
+
+#### Scenario: PDF from another profile
+- **WHEN** a PDF was downloaded in a Space using "Work" that still has a tab open, the window shows a Space using another profile, and the user clicks the PDF in the downloads list
+- **THEN** the window shows a Space using "Work" with the PDF in a tab
+
+### Requirement: Resizing the revealed sidebar
+While the hidden sidebar is revealed over the page, the user SHALL be able to resize it by dragging its trailing edge, within the docked sidebar's limits and never wider than leaves the page its minimum. A double-click on that edge SHALL set the default width. The width chosen there SHALL be the sidebar's from then on: revealed, docked and in new windows. No drag of the edge SHALL hide the sidebar.
+
+#### Scenario: Dragging the revealed edge
+- **WHEN** the sidebar is hidden, revealed over the page at 228 points, and the user drags its trailing edge 72 points outwards
+- **THEN** the revealed sidebar is 300 points wide, the page keeps its size under it, and the pointer over the edge is the resize pointer
+
+#### Scenario: The same limits
+- **WHEN** the user drags the revealed sidebar's edge as far inwards, then as far outwards, as it goes in a wide window
+- **THEN** it stops at 164 points, still revealed, then at 500 points
+
+#### Scenario: A narrow window
+- **WHEN** the window is at its smallest size and the user drags the revealed sidebar's edge outwards
+- **THEN** the edge stops where the page beside it would get narrower than its minimum, and the chosen width stays what it was
+
+#### Scenario: The width is kept
+- **WHEN** the user drags the revealed sidebar to 300 points, moves the pointer away, reveals it again, shows it with Cmd+S, and opens a new window
+- **THEN** the sidebar is 300 points wide revealed, docked and in the new window
+
+#### Scenario: Double-click resets the width
+- **WHEN** the revealed sidebar is 400 points wide and the user double-clicks its trailing edge
+- **THEN** it is 228 points wide, and so is a new window's sidebar
+
+### Requirement: A revealed sidebar stays while its edge is dragged
+While the user drags a revealed sidebar's trailing edge, the sidebar SHALL stay revealed wherever the pointer goes, even more than 75 points past it, where a pointer that only moves would hide it (`Revealing the hidden sidebar`). When the drag ends, it SHALL stay or slide out by where the pointer then is, as after any move.
+
+#### Scenario: Dragging the edge past the sidebar
+- **WHEN** the sidebar is revealed and the user drags its trailing edge outwards until the pointer is 200 points past the sidebar at its widest, then lets go
+- **THEN** the sidebar stays revealed for as long as the button is down, and slides out when it's let go
+
+#### Scenario: Letting go on the edge
+- **WHEN** the sidebar is revealed and the user drags its trailing edge 50 points inwards and lets go
+- **THEN** the sidebar stays revealed at its new width

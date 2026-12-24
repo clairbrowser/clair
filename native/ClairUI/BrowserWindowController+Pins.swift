@@ -5,8 +5,7 @@
 import AppKit
 import ClairHost
 
-/// The window's pinned tabs, favorites and tab names
-/// (add-pinned-tabs-and-favorites design D4 to D6, D8, D11).
+/// The window's pinned tabs, favorites and tab names.
 extension BrowserWindowController {
   // MARK: Keeping the model up to date
 
@@ -18,10 +17,41 @@ extension BrowserWindowController {
       model.renaming = nil
     }
     beginNamingNewFolder()
+    focusPendingSplitPage()
   }
 
-  /// add-tab-folders D6: a folder New Folder added gets its name field once
-  /// it's listed, which may be with a later update than the call's.
+  // MARK: A split's page from a folder's popover
+
+  func openSplitPage(_ pinID: PinID) {
+    pendingSplitPage = pinID
+    openPin(pinID)
+    focusPendingSplitPage()
+  }
+
+  /// The split of the page chosen is open: that page takes the keyboard.
+  private func focusPendingSplitPage() {
+    guard let pinID = pendingSplitPage, let pin = model.spaces.pin(pinID), pin.tabID != ClairTabIDNone,
+      model.tab(ofPin: pin)?.splitPartnerID != ClairTabIDNone
+    else { return }
+    pendingSplitPage = nil
+    if model.activeTabID != pin.tabID { activate(tab: pin.tabID) }
+  }
+
+  /// Another tab than the split's came to the front: the page chosen no
+  /// longer waits for it.
+  func forgetPendingSplitPage(unlessShowing tabID: TabID) {
+    guard let pinID = pendingSplitPage else { return }
+    guard let splitID = model.spaces.pin(pinID)?.pinnedSplitID else {
+      pendingSplitPage = nil
+      return
+    }
+    // A tab not listed yet may be the split's, just opened.
+    guard let tab = model.allTabs.first(where: { $0.tabID == tabID }) else { return }
+    if tab.pinID.flatMap({ model.spaces.pin($0)?.pinnedSplitID }) != splitID { pendingSplitPage = nil }
+  }
+
+  /// A folder New Folder added gets its name field once it's listed, which
+  /// may be with a later update than the call's.
   private func beginNamingNewFolder() {
     guard let folderID = pendingNewFolder, isListed(.folder(folderID)) else { return }
     pendingNewFolder = nil
@@ -113,7 +143,7 @@ extension BrowserWindowController {
       browser?.openPin(pinID)
       return
     }
-    // A pinned tab with a Peek shows with its Peek (add-peek D4).
+    // A pinned tab with a Peek shows with its Peek.
     if let tab = model.tab(ofPin: pin), tab.peekID != ClairTabIDNone {
       browser?.activate(tab: tab.peekID)
       return
@@ -145,6 +175,14 @@ extension BrowserWindowController {
     model.spaces.removePin(pinID)
   }
 
+  func folderRowHoverChanged(_ folderID: FolderID, isHovered: Bool, row: NSView) {
+    folderPopover.rowHoverChanged(folderID, isHovered: isHovered, row: row)
+  }
+
+  func folderRowClicked(_ folderID: FolderID) {
+    folderPopover.rowClicked(folderID)
+  }
+
   func closeKeepingPin(_ pinID: PinID) {
     guard let pin = model.spaces.pin(pinID), pin.tabID != ClairTabIDNone else { return }
     browser?.close(tab: pin.tabID)
@@ -165,7 +203,7 @@ extension BrowserWindowController {
 
   func copyLink(ofPin pinID: PinID) {
     guard let pin = model.spaces.pin(pinID) else { return }
-    copyLinkToPasteboard(PinsLogic.link(of: pin))
+    copyLinkToPasteboard(model.link(of: pin))
   }
 
   func duplicate(pin pinID: PinID) {
@@ -204,7 +242,7 @@ extension BrowserWindowController {
     if model.renaming?.row == row {
       model.renaming = nil
     }
-    // migrate-window-to-appkit D19: Return, Esc or a click outside.
+    // Return, Esc or a click outside.
     returnKeyboardToPage()
     let name: String?
     switch change {
@@ -218,7 +256,7 @@ extension BrowserWindowController {
     case .split(let tabID): model.spaces.setSplitName(name, forTab: tabID)
     case .pinnedSplit(let splitID): model.spaces.setName(name, forPinnedSplit: splitID)
     case .folder(let folderID):
-      // An empty name keeps the folder's (add-tab-folders D6).
+      // An empty name keeps the folder's.
       if let name { model.spaces.renameFolder(folderID, to: name) }
     }
   }
@@ -226,6 +264,13 @@ extension BrowserWindowController {
   func renameFavorite(_ pinID: PinID) {
     guard let pin = model.spaces.pin(pinID) else { return }
     PinDialogs.showRename(of: pin, on: dialogs, spaces: model.spaces)
+  }
+
+  func renameFavoritedSplit(_ splitID: PinnedSplitID) {
+    guard let split = model.favoriteItems.lazy.compactMap(\.split).first(where: { $0.pinnedSplitID == splitID }) else {
+      return
+    }
+    PinDialogs.showRename(ofSplit: split, on: dialogs, spaces: model.spaces)
   }
 
   func clearToday() {
@@ -245,6 +290,13 @@ extension BrowserWindowController {
   }
 
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget) {
+    // A drop leaves nothing selected but the active tab (tab-selection spec,
+    // "Ending the selection").
+    defer { model.endSelection() }
+    if case .rows(let rows) = item {
+      drop(rows: rows, on: target)
+      return
+    }
     if case .split(let onto, let side) = target {
       split(dropping: item, onto: onto, side: side)
       return
@@ -280,18 +332,18 @@ extension BrowserWindowController {
         index -= 1
       }
       model.spaces.movePin(pinID, toFavoritesAt: index)
-    // add-tab-folders D4: a folder moves only within the pinned section;
-    // dropped anywhere else, it stays where it was.
+    // A folder moves only within the pinned section; dropped anywhere else,
+    // it stays where it was.
     case (.folder(let folderID), .pinned(let index)):
       model.spaces.moveFolder(folderID, toSpace: model.shownSpaceID, at: index)
     case (.folder(let folderID), .folder(let outerID, let index)):
       model.spaces.moveFolder(folderID, toSpace: model.shownSpaceID, folder: outerID, at: index)
-    case (.folder, _), (_, .split):
+    case (.folder, _), (_, .split), (.rows, _):
       break
     }
   }
 
-  // MARK: Folders (add-tab-folders design D4, D6 to D8, D11)
+  // MARK: Folders
 
   /// New Folder in the plus menu, the header's menu and the sidebar's: an
   /// open folder named "Untitled" at the end of the pinned section, whose
@@ -305,13 +357,17 @@ extension BrowserWindowController {
       let folderID = model.spaces.createFolder(
         named: PinsLogic.newFolderName, inSpace: model.shownSpaceID, at: model.pinnedItems.count)
     else { return }
+    nameNewFolder(folderID)
+  }
+
+  /// Shows a new folder's name field, once it's listed.
+  func nameNewFolder(_ folderID: FolderID) {
     pendingNewFolder = folderID
     beginNamingNewFolder()
   }
 
-  /// nest-tab-folders D8, New Nested Folder…: an open folder named "Untitled"
-  /// at the end of `folderID`, which opens, with its name field once it's
-  /// listed.
+  /// New Nested Folder…: an open folder named "Untitled" at the end of
+  /// `folderID`, which opens, with its name field once it's listed.
   func newNestedFolder(in folderID: FolderID) {
     guard model.showsPins, let outer = model.spaces.folder(folderID) else { return }
     if !outer.isOpen {
@@ -349,7 +405,7 @@ extension BrowserWindowController {
     model.spaces.closeTabs(inFolder: folderID)
   }
 
-  /// D8: the window shows the new Space, with the switching animation.
+  /// The window shows the new Space, with the switching animation.
   func turnFolderIntoSpace(_ folderID: FolderID) {
     guard let spaceID = model.spaces.turnFolderIntoSpace(folderID) else { return }
     showSpace(spaceID)
@@ -359,7 +415,7 @@ extension BrowserWindowController {
     model.spaces.duplicateFolder(folderID)
   }
 
-  /// D11: at the end of the other Space's pinned section. A window whose
+  /// At the end of the other Space's pinned section. A window whose
   /// active tab was in it follows it; otherwise a notice says where it went.
   func moveFolder(_ folderID: FolderID, toSpace spaceID: SpaceID) {
     guard let space = model.spaces.space(spaceID), let folder = model.spaces.folder(folderID) else { return }
@@ -372,7 +428,7 @@ extension BrowserWindowController {
     }
   }
 
-  /// D7: a folder without tabs goes at once; one with tabs, at any depth,
+  /// A folder without tabs goes at once; one with tabs, at any depth,
   /// asks first.
   func deleteFolder(_ folderID: FolderID) {
     guard let folder = model.spaces.folder(folderID) else { return }

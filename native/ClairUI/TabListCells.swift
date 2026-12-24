@@ -5,15 +5,14 @@
 import AppKit
 import ClairHost
 
-// The rows of the tab list (migrate-sidebar-to-appkit D17): a Today tab, a
-// pinned tab, and the divider with "New Tab". A folder's is in
-// `FolderCell.swift`, a split's in `SplitCell.swift`. Each is a row inside
-// its pill, placed by constraints (adopt-idiomatic-appkit-window D6): an
+// The rows of the tab list: a Today tab, a pinned tab, and the divider with
+// "New Tab". A folder's is in `FolderCell.swift`, a split's in
+// `SplitCell.swift`. Each is a row inside its pill, placed by constraints: an
 // icon, the title, which takes the room the others leave and is cut short
 // first, and what stands at the trailing end. Not a stack view: a table adds
 // and takes away its rows' views as the list scrolls, which moves all their
 // constraints in and out of the window's, and a stack's own made scrolling
-// half again as slow (D6, as built (phase 6)).
+// half again as slow.
 
 /// A row with a title, which a rename turns into a field, and what stands at
 /// its trailing end: a button while the pointer is over it, and for a tab, its
@@ -93,7 +92,7 @@ class TabListTitleCell: TabListCell {
     titleEnds[.edge] = column.trailingAnchor.constraint(
       equalTo: pill.trailingAnchor, constant: -(Metrics.Row.horizontalPadding + Metrics.Row.titleGap))
     // A pill with no room for the title has none, and its icon keeps its
-    // place (nest-tab-folders D5).
+    // place.
     titleEnds.values.forEach { $0.priority = .defaultHigh }
     NSLayoutConstraint.activate([
       column.topAnchor.constraint(equalTo: pill.topAnchor), column.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
@@ -115,8 +114,7 @@ class TabListTitleCell: TabListCell {
   /// Places the row's leading view, its icon, `inset` from the pill's
   /// leading edge, in its middle, and the title `gap` after it. In a pill
   /// too narrow for it and what's at the trailing end, the icon moves towards
-  /// the leading edge, past the pill's if need be, whole (nest-tab-folders
-  /// D5).
+  /// the leading edge, past the pill's if need be, whole.
   final func placeLeading(_ view: NSView, inset: CGFloat = Metrics.Row.horizontalPadding, gap: CGFloat) {
     box.addSubview(constrained: view, positioned: .below, relativeTo: column)
     titleStart = column.leadingAnchor.constraint(equalTo: view.trailingAnchor, constant: gap)
@@ -139,11 +137,13 @@ class TabListTitleCell: TabListCell {
 
   /// Shows the recording dot where the leading view starts, and the leading
   /// view and all after it 14 points further in, at once, without sliding,
-  /// as in Arc (add-tab-recording-indicator D4); or hides it. Called from the
-  /// row's layout, which reads whether its tab records.
-  final func showRecording(_ shows: Bool) {
+  /// as in Arc; or hides it. Called from the row's layout, which reads
+  /// whether its tab records.
+  final func showRecording(_ indicators: TabIndicators) {
+    let shows = indicators.isRecording
     guard shows || recordingDot != nil else { return }
     let dot = recordingDot ?? makeRecordingDot()
+    dot.isShared = indicators.contains(.shared)
     if dot.isHidden == shows { dot.isHidden = !shows }
     let start = Metrics.Row.iconStart(isRecording: shows)
     if leadingStart.constant != start { leadingStart.constant = start }
@@ -205,8 +205,8 @@ class TabListTitleCell: TabListCell {
   }
 
   /// Shows or hides the speaker, the title sliding to make room or take it
-  /// back while the speaker fades, in an animation group (D10).
-  /// Without animation it ends one under way too, as for a reused cell.
+  /// back while the speaker fades, in an animation group. Without animation
+  /// it ends one under way too, as for a reused cell.
   private func setShowsSpeaker(_ shows: Bool, animated: Bool) {
     guard shows != showsSpeaker || !animated else { return }
     showsSpeaker = shows
@@ -246,8 +246,7 @@ class TabListTitleCell: TabListCell {
   }
 
   /// Hides the speaker and the badge in a pill with no room for them beside
-  /// the icon and the button, as deep in folders in a narrow sidebar
-  /// (nest-tab-folders D5).
+  /// the icon and the button, as deep in folders in a narrow sidebar.
   private func hideWithoutRoom() {
     // A box not laid out yet has no width.
     let width = box.bounds.width
@@ -444,7 +443,7 @@ struct TooltipKey: Equatable {
 final class RowButton: IconButton {
   static let glyphSize: CGFloat = 12
   /// The row's icon, beside the button: where the two overlap, in a pill with
-  /// no room for both, a press is the icon's (nest-tab-folders D5).
+  /// no room for both, a press is the icon's.
   weak var coveredBy: NSView?
 
   /// Leaves the part the icon covers to it, once the row is laid out.
@@ -492,19 +491,18 @@ final class TabCell: TabListTitleCell {
     let isWindowKey: Bool
     var isIncognito = false
     /// Whether it can be renamed and its menu offers the pin items: not in
-    /// incognito and guest windows (add-pinned-tabs-and-favorites).
+    /// incognito and guest windows.
     var canPin = false
-    /// The tab's Peek, whose favicon the row shows as a badge (add-peek D4).
+    /// The tab's Peek, whose favicon the row shows as a badge.
     var peek: (any ClairTab)?
     /// The Spaces "Move to Space" lists: every other one, or none with one
-    /// Space (add-spaces D7).
+    /// Space.
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any (tab-names spec).
     var rename: RowRename?
     weak var actions: (any WindowActions)?
     /// The tab and its Peek as they change, which the row reads as it lays
-    /// out (adopt-idiomatic-appkit-window D9); without them, `tab` and
-    /// `peek` as given.
+    /// out; without them, `tab` and `peek` as given.
     var state: TabRowState?
     var peekState: TabRowState?
 
@@ -519,6 +517,7 @@ final class TabCell: TabListTitleCell {
   }
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   /// What the row's tooltip was last worded from.
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
@@ -587,12 +586,12 @@ final class TabCell: TabListTitleCell {
       updateTrailing()
     }
     button.onClick = { [weak actions] in actions?.close(tab: tabID) }
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = { [weak actions] in actions?.activate(tab: tabID) }
     hoverChanged()
   }
 
-  /// Reads the tab as it is now (D9).
+  /// Reads the tab as it is now.
   override func layoutRow() {
     guard let content else { return }
     let tab = content.currentTab
@@ -607,12 +606,12 @@ final class TabCell: TabListTitleCell {
       } else {
         .globe(size: PageIconView.symbolSize)
       }
-    showRecording(tab.indicators.isRecording)
+    showRecording(tab.indicators)
     let title = Content.shownTitle(of: tab)
     showTitle(title)
-    // The name, or the full title and the hint (design D18, tab-names spec),
-    // worded again only when they change: a lookup in the catalog costs
-    // more than the rest of the row's layout.
+    // The name, or the full title and the hint (tab-names spec), worded again
+    // only when they change: a lookup in the catalog costs more than the rest
+    // of the row's layout.
     let tooltipKey = TooltipKey(title: tab.title, name: tab.name, canPin: content.canPin)
     if tooltipKey != self.tooltipKey {
       self.tooltipKey = tooltipKey
@@ -629,7 +628,8 @@ final class TabCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey)
+    pill.showRow(
+      isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!box.isHovered || content.rename?.selectsAll == true)
@@ -694,18 +694,28 @@ final class SpeakerButtonView: FadingIconButton {
     setAccessibilityIdentifier("clair.tabSpeaker")
   }
 
+  /// The speaker's tooltip, on a row and on a media player's card.
+  static func help(muted: Bool) -> String {
+    muted
+      ? String(
+        localized: "Unmute this tab", bundle: #bundle,
+        comment: """
+          Tooltip of the crossed-out speaker on a muted tab's row in the sidebar, and on the tab's media player \
+          card at the bottom of the sidebar.
+          """)
+      : String(
+        localized: "Mute this tab", bundle: #bundle,
+        comment: """
+          Tooltip of the speaker on the row of a tab playing sound, in the sidebar, and on the tab's media player \
+          card at the bottom of the sidebar.
+          """)
+  }
+
   func setMuted(_ muted: Bool, animated: Bool) {
     guard muted != isMuted else { return }
     let isFirst = isMuted == nil
     isMuted = muted
-    help =
-      muted
-      ? String(
-        localized: "Unmute this tab", bundle: #bundle,
-        comment: "Tooltip of the crossed-out speaker on a muted tab's row in the sidebar.")
-      : String(
-        localized: "Mute this tab", bundle: #bundle,
-        comment: "Tooltip of the speaker on the row of a tab playing sound, in the sidebar.")
+    help = Self.help(muted: muted)
     let symbol = NSImage(systemSymbolName: muted ? "speaker.slash" : "speaker.wave.3", accessibilityDescription: nil)?
       .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13.5, weight: .medium))
     guard let symbol else { return }
@@ -717,8 +727,8 @@ final class SpeakerButtonView: FadingIconButton {
   }
 }
 
-/// The favicon of a tab's Peek, at the trailing end of the tab's row
-/// (add-peek design D4): the page's favicon on a small rounded tile.
+/// The favicon of a tab's Peek, at the trailing end of the tab's row: the
+/// page's favicon on a small rounded tile.
 final class PeekBadgeView: ElementView {
   private let tile = PillView()
   private let icon = PageIconView()
@@ -788,7 +798,7 @@ final class PinCell: TabListTitleCell {
     var rename: RowRename?
     weak var actions: (any WindowActions)?
     /// The pin's tab and its Peek as they change, which the row reads as it
-    /// lays out (adopt-idiomatic-appkit-window D9).
+    /// lays out.
     var tabState: TabRowState?
     var peekState: TabRowState?
 
@@ -797,6 +807,7 @@ final class PinCell: TabListTitleCell {
   }
 
   private var content: Content?
+  override var isActiveRow: Bool { content?.isActive ?? false }
   /// What the row's tooltips were last worded from.
   private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
@@ -914,7 +925,7 @@ final class PinCell: TabListTitleCell {
         actions?.removePin(pinID)
       }
     }
-    box.setAccessibilitySelected(content.isActive)
+    updateAccessibilitySelected()
     box.onAccessibilityPress = { [weak actions] in actions?.openPin(pinID) }
     isShowingAnotherRow = !isSameRow
     hoverChanged()
@@ -924,15 +935,15 @@ final class PinCell: TabListTitleCell {
   /// While `show` gives the cell another row's content.
   private var isShowingAnotherRow = false
 
-  /// Reads the pin's tab as it is now (D9).
+  /// Reads the pin's tab as it is now.
   override func layoutRow() {
     guard let content else { return }
     let pin = content.pin, tab = content.currentTab
     let title = PinsLogic.title(of: pin, tab: tab)
     icon.icon = .pin(PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
-    let isRecording = tab?.indicators.isRecording == true
-    showRecording(isRecording)
-    let back = Metrics.PinnedRow.backButton(isRecording: isRecording)
+    let indicators = tab?.indicators ?? []
+    showRecording(indicators)
+    let back = Metrics.PinnedRow.backButton(isRecording: indicators.isRecording)
     if backLeading.constant != -back.leading { backLeading.constant = -back.leading }
     for constraint in backSize where constraint.constant != back.size { constraint.constant = back.size }
     shapeBackFill()
@@ -971,12 +982,14 @@ final class PinCell: TabListTitleCell {
     guard let content else { return }
     let look = HoverLook(
       isActive: content.isActive, isAway: !backButton.isHidden, isHovered: box.isHovered, isBackHovered: isBackHovered)
-    pill.showRow(isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey)
-    awayFill.fill = look.fillsAfterIcon ? SidebarFill.hoverColor : nil
+    pill.showRow(
+      isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey, isSelected: isSelected)
+    // A selected row keeps the selection's fill under the pointer, whole.
+    awayFill.fill = look.fillsAfterIcon && !isSelected ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!look.showsButton || content.rename?.selectsAll == true, keepingIconPlace: isBackHovered)
-    // D6: the icon turns into Back to Pinned URL under the pointer, covering
+    // The icon turns into Back to Pinned URL under the pointer, covering
     // the "/", and the title moves up for a line under it. The button is the
     // pill's leading end, in the same tint on any row, darker while the mouse
     // is down.
@@ -991,11 +1004,10 @@ final class PinCell: TabListTitleCell {
       animated: !isShowingAnotherRow && window?.isVisible == true && !reducesMotion())
   }
 
-  /// What a pinned tab's row shows under the pointer
-  /// (match-arc-pinned-split-hover). Away
-  /// from its pinned URL and not selected, the row fills only after its
-  /// icon, which stays outside the fill, without its "/"; under Back to
-  /// Pinned URL nothing fills but the button, and the row's − or × goes.
+  /// What a pinned tab's row shows under the pointer. Away from its pinned
+  /// URL and not selected, the row fills only after its icon, which stays
+  /// outside the fill, without its "/"; under Back to Pinned URL nothing
+  /// fills but the button, and the row's − or × goes.
   struct HoverLook: Equatable {
     /// The whole pill takes the hovered row's fill.
     let fillsPill: Bool
@@ -1137,7 +1149,7 @@ final class BoundaryCell: TabListCell {
     let showsClear: Bool
     /// Whether the command bar is open for a new tab.
     let isHighlighted: Bool
-    /// The Space header's menu, as in Arc (add-tab-folders D10), or nil.
+    /// The Space header's menu, as in Arc, or nil.
     let menuItems: [MenuBuilder.Entry]?
     weak var actions: (any WindowActions)?
   }
@@ -1248,8 +1260,8 @@ final class TodayDividerView: ElementView {
     ])
   }
 
-  /// Shows Clear, fading, with the line making room, in an animation group
-  /// (D10); at once when not `animated`.
+  /// Shows Clear, fading, with the line making room, in an animation group;
+  /// at once when not `animated`.
   func setShowsClear(_ shows: Bool, animated: Bool) {
     guard shows != showsClear || !animated else { return }
     showsClear = shows
@@ -1357,8 +1369,7 @@ final class NewTabRowView: ElementView {
   var isPressed = false {
     didSet { if isPressed != oldValue { alphaValue = isPressed ? IconButton.pressedOpacity : 1 } }
   }
-  /// Whether it draws smaller about its middle, as a pressed row does
-  /// (migrate-sidebar-to-appkit D8).
+  /// Whether it draws smaller about its middle, as a pressed row does.
   var isShrunk = false {
     didSet { if isShrunk != oldValue { updateScale() } }
   }
@@ -1403,7 +1414,7 @@ final class NewTabRowView: ElementView {
   func updateHover() { hover.update() }
 
   /// The press's scale is a transform of its layer about its middle, in its
-  /// own bounds (D6, rule 7).
+  /// own bounds.
   override func layout() {
     super.layout()
     updateScale()

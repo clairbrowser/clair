@@ -6,15 +6,17 @@ import AppKit
 import ClairHost
 import SwiftUI
 
-/// The favorite's "Rename Tab…" dialog and Edit Pinned URL
-/// (add-pinned-tabs-and-favorites design D6, D11), as `ClairDialog`s worded
-/// as Arc's sheets.
+/// The favorite's "Rename Tab…" dialog and Edit Pinned URL, as `ClairDialog`s
+/// worded as Arc's sheets.
 @MainActor
 enum PinDialogs {
   // MARK: Wording
 
   static let renameTitle = String(
     localized: "Rename Tab…", bundle: #bundle, comment: "Title of the dialog that names a favorite.")
+  static let renameSplitTitle = String(
+    localized: "Rename Split View…", bundle: #bundle,
+    comment: "Title of the dialog that names a favorited split view, two favorites shown side by side.")
   static let renamePlaceholder = String(
     localized: "Keep it short and sweet!", bundle: #bundle,
     comment: "Placeholder of the name field in the dialog that names a favorite.")
@@ -37,9 +39,9 @@ enum PinDialogs {
 
   // MARK: Pages
 
-  static func renamePage(state: ProfileNameState) -> ClairDialogPage {
+  static func renamePage(state: ProfileNameState, title: String = renameTitle) -> ClairDialogPage {
     ClairDialogPage(
-      title: renameTitle,
+      title: title,
       content: AnyView(
         PinTextField(state: state, placeholder: renamePlaceholder, identifier: "clair.renameFavoriteField")),
       buttons: [
@@ -58,7 +60,7 @@ enum PinDialogs {
       ])
   }
 
-  /// Tabs › New Folder…'s dialog (add-tab-folders D6), worded as Arc's.
+  /// Tabs › New Folder…'s dialog, worded as Arc's.
   static func newFolderPage(state: ProfileNameState) -> ClairDialogPage {
     ClairDialogPage(
       title: PinsLogic.newFolderDialogTitle,
@@ -72,7 +74,7 @@ enum PinDialogs {
       ])
   }
 
-  /// Delete on a folder with tabs (add-tab-folders D7).
+  /// Delete on a folder with tabs.
   static func deleteFolderPage(name: String) -> ClairDialogPage {
     ClairDialogPage(
       title: PinsLogic.folderDeletionTitle(name), message: PinsLogic.folderDeletionMessage,
@@ -105,6 +107,27 @@ enum PinDialogs {
       case .unchanged: break
       case .rename(let name): spaces.setName(name, forPin: pinID)
       case .clear: spaces.setName(nil, forPin: pinID)
+      }
+    }
+    return dialog
+  }
+
+  /// Asks for a favorited split's name; an empty one clears it.
+  @discardableResult
+  static func showRename(
+    ofSplit split: any ClairPinnedSplit, on presenter: ClairDialogPresenter, spaces: SpacesModel
+  ) -> ClairDialog {
+    let state = ProfileNameState(text: split.name ?? "")
+    let dialog = ClairDialog(renamePage(state: state, title: renameSplitTitle))
+    bind(state, to: dialog, enabled: { _ in true })
+    let splitID = split.pinnedSplitID
+    let current = split.name
+    presenter.show(dialog) { answer in
+      guard answer == .accepted else { return }
+      switch PinsLogic.nameChange(draft: state.text, current: current) {
+      case .unchanged: break
+      case .rename(let name): spaces.setName(name, forPinnedSplit: splitID)
+      case .clear: spaces.setName(nil, forPinnedSplit: splitID)
       }
     }
     return dialog

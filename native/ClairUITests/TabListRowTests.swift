@@ -8,10 +8,9 @@ import Testing
 
 @testable import ClairUI
 
-/// The tab list's rows on constraints (adopt-idiomatic-appkit-window D6):
-/// each kind of row sound at the sidebar's limits, its title cut short
-/// before its icon and buttons, and a reused cell keeping nothing of the row
-/// it showed before.
+/// The tab list's rows on constraints: each kind of row sound at the
+/// sidebar's limits, its title cut short before its icon and buttons, and a
+/// reused cell keeping nothing of the row it showed before.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct TabListRowLayoutTests {
@@ -64,21 +63,23 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: renaming, sizes: sizes())
   }
 
+  /// A Today split that isn't selected, hovered: its row's × narrows the
+  /// trailing chip.
   @Test func aSplitsRowIsSound() {
     let cell = SplitCell(frame: .zero)
     cell.show(
       .split(
         SplitCell.Content(
           pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, onChipClose: { _ in },
-          menuItems: { _ in [] })), id: "split", indent: 0)
+          isWindowKey: true, button: .closeSplit, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
+      indent: 0)
     cell.showHover(true)
     expectSoundLayout(of: cell, sizes: sizes())
     cell.setSplitPreview(SplitChipPage(title: "A", icon: nil, tab: nil, pin: nil), side: .trailing)
     expectSoundLayout(of: cell, sizes: sizes())
   }
 
-  /// nest-tab-folders D5: each kind of pinned row, seven folders deep.
+  /// Each kind of pinned row, seven folders deep.
   @Test func theDeepestRowsAreSound() {
     let deepest = 7 * Metrics.Folder.indent
     let song = FakeTab(id: 1, title: Self.long, isAudible: true, indicators: .microphone, peekID: 2)
@@ -107,7 +108,7 @@ struct TabListRowLayoutTests {
       .split(
         SplitCell.Content(
           pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })), id: "split",
+          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
       indent: deepest)
     expectSoundLayout(of: split, sizes: sizes())
     split.showHover(true)
@@ -183,8 +184,8 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: cell, sizes: sizes(height: Metrics.Row.pitch + Metrics.Divider.height))
   }
 
-  /// add-tab-recording-indicator: a row that records is sound at the
-  /// sidebar's limits, with the speaker and without, and a pinned tab's too.
+  /// A row that records is sound at the sidebar's limits, with the speaker
+  /// and without, and a pinned tab's too.
   @Test func aRecordingRowIsSound() {
     for isAudible in [true, false] {
       expectSoundLayout(of: fullTabCell(indicators: [.camera, .microphone], isAudible: isAudible), sizes: sizes())
@@ -289,7 +290,7 @@ struct TabListRowLayoutTests {
       .split(
         SplitCell.Content(
           pages: pages, isActive: false, isWindowKey: true, button: .removePin, onActivate: {}, onButton: {},
-          onChipClose: { _ in }, menuItems: { _ in [] })), id: "split", indent: 0)
+          onChipClose: { _ in }, menuItems: { [] })), id: "split", indent: 0)
     cell.showHover(true)
     return cell
   }
@@ -349,7 +350,7 @@ struct TabListRowLayoutTests {
       .split(
         SplitCell.Content(
           pages: pages, isActive: true, isWindowKey: true, button: .closeKeepingPins, onActivate: {}, onButton: {},
-          menuItems: { _ in [] })), id: "split", indent: 0)
+          menuItems: { [] })), id: "split", indent: 0)
     return cell
   }
 
@@ -480,7 +481,7 @@ struct TabListRowLayoutTests {
   /// A line under the title, as a pinned tab's "Back to Pinned URL", comes
   /// and goes without the two ends of the title's block ever holding at
   /// once.
-  @Test func aLineUnderTheTitleComesAndGoesSoundly() throws {
+  @Test func aLineUnderTheTitleComesAndGoesSoundly() async throws {
     let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
@@ -491,8 +492,7 @@ struct TabListRowLayoutTests {
     line.isHidden = true
     let end = cell.addLine(line)
     cell.layoutSubtreeIfNeeded()
-    let start = Date().addingTimeInterval(-0.05)
-    let before = try appKitLayoutErrors(since: start)
+    let start = LayoutLogMark()
     for shows in [true, false, true, false] {
       cell.showLine(line, endingBlock: end, shows)
       cell.layoutSubtreeIfNeeded()
@@ -510,7 +510,8 @@ struct TabListRowLayoutTests {
     cell.showLine(line, endingBlock: end, false)
     #expect(line.isHidden && line.alphaValue == 1)
     cell.layoutSubtreeIfNeeded()
-    #expect(try appKitLayoutErrors(since: start).count == before.count)
+    let errors = try await appKitLayoutErrors(since: start)
+    #expect(errors.isEmpty, "\(errors.map { $0.message.prefix(400) })")
   }
 
   /// A reused cell shows its new row at once, and keeps nothing of the one
@@ -662,7 +663,7 @@ struct TabListRowLayoutTests {
         .split(
           SplitCell.Content(
             pages: titles.map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-            isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { _ in [] })),
+            isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })),
         id: "split", indent: 0)
       cell.layoutSubtreeIfNeeded()
     }
@@ -705,10 +706,9 @@ func isMarked(_ view: NSView) -> Bool {
   view.needsLayout || view.needsUpdateConstraints || view.subviews.contains(where: isMarked)
 }
 
-/// The rows follow their own tabs, read where AppKit tracks it
-/// (adopt-idiomatic-appkit-window D9): what a row shows changes with its tab,
-/// laid out again with nothing telling it, and a change of one tab lays out
-/// its row and no other.
+/// The rows follow their own tabs, read where AppKit tracks it: what a row
+/// shows changes with its tab, laid out again with nothing telling it, and a
+/// change of one tab lays out its row and no other.
 @MainActor
 @Suite(.serialized)
 struct TabListObservationTests {
@@ -729,7 +729,7 @@ struct TabListObservationTests {
 
   func settle() {
     for _ in 0..<3 {
-      RunLoop.main.run(until: .now + 0.02)
+      runLoopTurn()
       root.layoutSubtreeIfNeeded()
     }
   }
@@ -787,9 +787,9 @@ struct TabListObservationTests {
     #expect(!cell.showsSpeaker && cell.speakerRoom == TabCell.roomWithoutSpeaker)
   }
 
-  /// add-tab-recording-indicator: the row shows the recording dot while its
-  /// tab uses the camera or the microphone, laid out again with nothing
-  /// telling it, its favicon at its new place in that pass, without a slide.
+  /// The row shows the recording dot while its tab uses the camera or the
+  /// microphone, laid out again with nothing telling it, its favicon at its
+  /// new place in that pass, without a slide.
   @Test func aRowFollowsItsTabsRecording() throws {
     let cell = try cell(mail)
     let icon = try #require(try icon(of: cell))
@@ -809,6 +809,12 @@ struct TabListObservationTests {
     w.browser.change(mail.with(indicators: [.camera, .screenCapture]))
     settle()
     #expect(!dot.isHidden && icon.frame.minX == start + 14)
+    #expect(dot.tooltip.text == "This tab is using your camera or microphone")
+    // Shared by another page, it says that instead.
+    w.browser.change(mail.with(indicators: [.camera, .shared]))
+    settle()
+    #expect(!dot.isHidden && dot.tooltip.text == "This tab is being shared")
+    #expect(dot.accessibilityLabel() == "This tab is being shared")
     w.browser.change(mail.with(indicators: []))
     settle()
     #expect(dot.isHidden && icon.frame.minX == start)
@@ -879,8 +885,7 @@ struct TabListObservationTests {
 }
 
 /// A page's icon: drawn in its own bounds, with the spinner centred by
-/// constraints, and as big as what it shows (adopt-idiomatic-appkit-window
-/// D6, as built (phase 9)). What a row shows of its tab is
+/// constraints, and as big as what it shows. What a row shows of its tab is
 /// `TabListObservationTests`'.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)

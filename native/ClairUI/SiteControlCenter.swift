@@ -5,7 +5,7 @@
 import AppKit
 import ClairHost
 
-/// The Site Control Center's rules (arc-site-control-center design D4, D5).
+/// The Site Control Center's rules.
 enum SiteControlCenterLogic {
   nonisolated static let columns = 4
   nonisolated static let tileWidth: CGFloat = 48
@@ -42,18 +42,17 @@ enum SiteControlCenterLogic {
   }
 }
 
-/// Where the Site Control Center's links go (design D6).
+/// Where the Site Control Center's links go.
 enum SiteControlCenterLink {
   static let webStore = URL(string: "https://chromewebstore.google.com/")!
   static let extensions = URL(string: "chrome://extensions")!
   static let siteSettings = URL(string: "chrome://settings/content")!
 }
 
-/// The Site Control Center's sizes, Arc's (arc-site-control-center): 236
-/// pt wide with 10 pt all round; the heading; the grid of 48 × 32 pt tiles,
-/// four to a row, 8 pt apart, which scrolls past eight rows; a line; and the
-/// footer, with the Site Info pill at its leading end and "…" at its
-/// trailing end, each 10 pt apart.
+/// The Site Control Center's sizes, Arc's: 236 pt wide with 10 pt all round;
+/// the heading; the grid of 48 × 32 pt tiles, four to a row, 8 pt apart,
+/// which scrolls past eight rows; a line; and the footer, with the Site Info
+/// pill at its leading end and "…" at its trailing end, each 10 pt apart.
 enum SiteControlCenterMetrics {
   static let width: CGFloat = 236
   static let padding: CGFloat = 10
@@ -70,11 +69,10 @@ enum SiteControlCenterMetrics {
   static var columnWidth: CGFloat { width - 2 * padding }
 }
 
-/// The popover the site-controls button opens (arc-site-control-center): every
-/// extension as a tile, and a footer with Chromium's page info and a menu.
-/// A new one each time it opens, which also starts the grid at its top. Its
-/// size is its content's fitting size, set before the popover shows and
-/// again as the tiles change (adopt-idiomatic-appkit-window D6).
+/// The popover the site-controls button opens: every extension as a tile, and
+/// a footer with Chromium's page info and a menu. A new one each time it
+/// opens, which also starts the grid at its top. Its size is its content's
+/// fitting size, set before the popover shows and again as the tiles change.
 final class SiteControlCenterViewController: NSViewController {
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
@@ -98,7 +96,7 @@ final class SiteControlCenterViewController: NSViewController {
     self.view = view
     // Before the popover reads it: a size set later shows as a jump. Then
     // again as the tiles change, a turn after the model does, outside the
-    // view's layout (D9).
+    // view's layout.
     sizeEffect = ModelEffect { [weak self, weak view] in
       guard let view else { return }
       _ = view.tileCount
@@ -129,15 +127,13 @@ final class SiteControlCenterViewController: NSViewController {
 
 /// The Site Control Center's content: a column of the heading, the grid in a
 /// scroll view and the line, and the footer below it, 10 pt from the top and
-/// the bottom,
-/// in the middle of the popover's 236 pt (adopt-idiomatic-appkit-window D6).
-/// The scroll view lies over the grid's place in the column and 3 pt beyond
-/// it each side, for the pin badges, and is as tall as the rows, eight at
-/// most. A scroller that takes room, as the system's do while they always
-/// show, widens the column by its width, still centred (migrate-window-to-appkit
-/// D5). It reads the model as it updates its constraints; tiles are kept by
-/// extension, so one under the pointer keeps its hover and its press as the
-/// actions change.
+/// the bottom, in the middle of the popover's 236 pt. The scroll view lies
+/// over the grid's place in the column and 3 pt beyond it each side, for the
+/// pin badges, and is as tall as the rows, eight at most. A scroller that
+/// takes room, as the system's do while they always show, widens the column
+/// by its width, still centred. It reads the model as it updates its
+/// constraints; tiles are kept by extension, so one under the pointer keeps
+/// its hover and its press as the actions change.
 final class SiteControlCenterView: NSView {
   static let heading = String(
     localized: "Extensions", bundle: #bundle,
@@ -261,7 +257,7 @@ final class SiteControlCenterView: NSView {
   var tileCount: Int { model.extensionActions.count + 1 }
 
   /// The model's extensions and the active tab's Site Info, read where
-  /// AppKit follows them (D9): what the grid holds changes its rows.
+  /// AppKit follows them: what the grid holds changes its rows.
   override func updateConstraints() {
     let actions = SiteControlCenterLogic.ordered(model.extensionActions)
     grid.show(actions)
@@ -315,12 +311,13 @@ final class SiteControlCenterView: NSView {
 }
 
 /// The grid's tiles, in what scrolls: one for each extension, in order, then
-/// the + tile, four to a row (adopt-idiomatic-appkit-window D6, rule 1). Each
-/// cell is a tile and its badge's overhang, 51 × 35 pt, 5 pt apart, so the
-/// tiles are 8 pt apart, 3 pt in from the edges; the rows are built again
-/// only when the tiles change. A tile stays in the grid, and in its window,
-/// as its place changes, which would otherwise end its hover, its press and
-/// its keyboard focus.
+/// the + tile, four to a row. Each cell is a tile and its badge's overhang,
+/// 51 × 35 pt, 5 pt apart, so the tiles are 8 pt apart, 3 pt in from the
+/// edges; the rows are built again only when the tiles change. A tile stays
+/// in the grid, and in its window, as its place changes, which would
+/// otherwise end its hover, its press and its keyboard focus. A cell's
+/// `contentView` is never set to a view another cell still holds, which
+/// throws.
 final class SiteControlCenterGridView: NSView {
   /// A cell: a tile and its badge's overhang.
   static let cellSize = NSSize(
@@ -414,9 +411,9 @@ final class SiteControlCenterGridView: NSView {
 /// its action is off for the tab, and its pin badge at the bottom-trailing
 /// corner, solid when pinned and faint under the pointer otherwise. The
 /// pointer over the tile or the badge's overhang darkens the tile and shows
-/// the badge, fading over 0.15 s but under Reduce Motion
-/// (migrate-window-to-appkit D3). The tile at its top-leading corner and the
-/// badge over its corner, by constraints; the view is as big as both.
+/// the badge, fading over 0.15 s but under Reduce Motion. The tile at its
+/// top-leading corner and the badge over its corner, by constraints; the view
+/// is as big as both.
 final class SiteControlCenterTileView: NSView {
   /// Measured in Arc: the badge's corner from the tile's.
   static let badgeOrigin = CGPoint(x: 37, y: 21)
@@ -490,7 +487,7 @@ final class SiteControlCenterTileView: NSView {
   /// Fades the badge in or out as the pointer comes and goes. Once it's out,
   /// it's hidden, which takes it out of VoiceOver's way, unless it came back
   /// meanwhile. The fade's end is a timer's, not the animation's: a window
-  /// out of sight may never run it to its end (D6).
+  /// out of sight may never run it to its end.
   private func updateBadge() {
     let shows = isPinned || hover.isHovered
     guard shows != showsBadge else { return }
@@ -519,8 +516,8 @@ final class SiteControlCenterTileView: NSView {
 
 /// A tile's pin badge: a 14 pt circle with a leaning pin, the accent's with a
 /// white pin while pinned, else faint with a grey one. Its click pins or
-/// unpins the extension and leaves the popover open. On `IconButton`
-/// (adopt-idiomatic-appkit-window D8), drawing its own circle and pin.
+/// unpins the extension and leaves the popover open. On `IconButton`,
+/// drawing its own circle and pin.
 final class PinBadgeButton: IconButton {
   static let size = NSSize(width: 14, height: 14)
   static let pin = String(
@@ -580,9 +577,8 @@ private final class PinBadgeGlyph: NSView {
   /// popover's other semantic greys are; the accent and white aren't.
   override var allowsVibrancy: Bool { !isPinned }
 
-  /// A drawing in the view's own bounds (adopt-idiomatic-appkit-window D6,
-  /// rule 7): the circle, and the pin centred on it by its alignment
-  /// rectangle, then turned about its middle.
+  /// A drawing in the view's own bounds: the circle, and the pin centred on
+  /// it by its alignment rectangle, then turned about its middle.
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
     let opacity = isPressed ? IconButton.pressedOpacity : 1
@@ -614,8 +610,7 @@ private final class PinBadgeGlyph: NSView {
 }
 
 /// The tile that ends the grid, which opens the Chrome Web Store: the tiles'
-/// fill, darker under the pointer, with a grey +. On `IconButton`
-/// (adopt-idiomatic-appkit-window D8).
+/// fill, darker under the pointer, with a grey +. On `IconButton`.
 final class AddExtensionTileView: IconButton {
   static let title = String(
     localized: "Add Extension", bundle: #bundle,
@@ -660,8 +655,7 @@ final class AddExtensionTileView: IconButton {
 
 /// The footer's pill, which opens Chromium's page info: its text on the
 /// tiles' fill, darker under the pointer, 12 pt each side of the text, as
-/// high as the footer. On `IconButton` (adopt-idiomatic-appkit-window D8),
-/// as big as its content.
+/// high as the footer. On `IconButton`, as big as its content.
 final class SiteInfoPillView: IconButton {
   static let title = String(
     localized: "Site Info", bundle: #bundle,
@@ -845,7 +839,7 @@ private final class FocusRingRedraw {
 /// An SF Symbol in one colour, at its own size, drawn with the vibrancy of
 /// the popover it's in, as a semantic grey is: over a page that shows
 /// through the popover, it darkens what's behind it rather than covering it. A colour of its own, such as the warning's
-/// orange, isn't vibrant. An image view (adopt-idiomatic-appkit-window D8).
+/// orange, isn't vibrant. An image view.
 final class VibrantSymbolView: NSImageView {
   /// Whether it's drawn with vibrancy.
   var isVibrant = true {

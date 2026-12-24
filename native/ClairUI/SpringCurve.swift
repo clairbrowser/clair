@@ -7,9 +7,8 @@ import Foundation
 
 /// A damped spring of mass 1, given by its response (the period it would
 /// swing with undamped) and its damping ratio, with the closed forms of its
-/// motion when it's under-, critically or over-damped
-/// (migrate-window-to-appkit D8): its `value` and `velocity` at a time, and
-/// its `settlingDuration`.
+/// motion when it's under-, critically or over-damped: its `value` and
+/// `velocity` at a time, and its `settlingDuration`.
 ///
 /// The motion starts at 0 and goes to `target`, at `initialVelocity`.
 struct SpringCurve: Equatable {

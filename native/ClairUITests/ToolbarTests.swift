@@ -9,8 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The toolbar preference and where the controls show (add-page-toolbar D1,
-/// D8).
+/// The toolbar preference and where the controls show.
 @MainActor
 struct ToolbarPreferenceTests {
   private let defaults: UserDefaults = {
@@ -77,7 +76,7 @@ struct ToolbarPreferenceTests {
     let news = browser.addTab(title: "News")
     let model = controller.model
     #expect(!model.showsPageHeader && model.sidebarShowsControls)
-    // A split shows both panes' headers (add-split-view D9).
+    // A split shows both panes' headers.
     browser.makeSplit(mail.tabID, with: news.tabID)
     #expect(model.paneCount == 2)
     #expect(model.showsPageHeader && model.sidebarShowsControls && !model.sidebarShowsNavigation)
@@ -88,7 +87,7 @@ struct ToolbarPreferenceTests {
   }
 }
 
-/// What each page header holds (add-page-toolbar D3, D4).
+/// What each page header holds.
 struct PageHeaderContentTests {
   @Test func aPeekHasExtensionsAndSiteControlsButNoToggleIndicatorsOrSplitButton() {
     let peek = PageHeaderContent.peek
@@ -101,7 +100,7 @@ struct PageHeaderContentTests {
   }
 }
 
-/// Where bubbles attach while the toolbar shows (add-page-toolbar D6).
+/// Where bubbles attach while the toolbar shows.
 @MainActor
 struct ToolbarAnchorTests {
   let sidebarSite = CGRect(x: 20, y: 700, width: 24, height: 24)
@@ -195,7 +194,7 @@ struct ToolbarAnchorTests {
   }
 }
 
-/// Extension popups over the toolbar (add-page-toolbar D6).
+/// Extension popups over the toolbar.
 @MainActor
 struct ToolbarPopupPlacementTests {
   let size = NSSize(width: 273, height: 406)
@@ -229,7 +228,7 @@ struct ToolbarPopupPlacementTests {
   }
 }
 
-/// View › Hide Toolbar (add-page-toolbar D8).
+/// View › Hide Toolbar.
 @MainActor
 struct ToolbarMenuTests {
   private let defaults: UserDefaults = {
@@ -288,8 +287,7 @@ struct ToolbarMenuTests {
   }
 }
 
-/// View › Hide Sidebar, which ClairUI makes and titles
-/// (add-localization-support D14).
+/// View › Hide Sidebar, which ClairUI makes and titles.
 @MainActor
 struct SidebarMenuTests {
   private final class Window: SidebarToggling {
@@ -329,7 +327,7 @@ struct SidebarMenuTests {
     #expect(view.items.count == 3)
   }
 
-  /// An engine from before D14 has added its own item: it stays as it is.
+  /// An older engine has added its own item: it stays as it is.
   @Test func theEnginesItemIsLeftAlone() throws {
     let engineTarget = NSObject()
     let engineItem = NSMenuItem(title: "Hide Sidebar", action: NSSelectorFromString("toggleSidebar:"), keyEquivalent: "s")
@@ -380,7 +378,7 @@ struct SidebarMenuTests {
   }
 }
 
-/// Settings › General's "Location bar" row (add-page-toolbar D9).
+/// Settings › General's "Location bar" row.
 @MainActor
 struct LocationBarPickerTests {
   private let defaults: UserDefaults = {
@@ -402,8 +400,8 @@ struct LocationBarPickerTests {
   }
 }
 
-/// Every toolbar button but the link is Arc's 32 × 24 (add-page-toolbar), and
-/// the sidebar's stay square: the buttons as the window shows them.
+/// Every toolbar button but the link is Arc's 32 × 24, and the sidebar's stay
+/// square: the buttons as the window shows them.
 @MainActor struct ToolbarButtonSizeTests {
   private func window(showsToolbar: Bool) -> BrowserWindowController {
     let name = "ClairUITests.ToolbarButtonSize.\(UUID().uuidString)"
@@ -417,7 +415,7 @@ struct LocationBarPickerTests {
       browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
       toolbarPreference: preference)
     browser.clairWindow = controller
-    RunLoop.main.run(until: .now + 0.05)
+    runLoopTurn()
     controller.rootViewController.view.layoutSubtreeIfNeeded()
     return controller
   }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the runtime suite (change 1 design D12) against a packaged Clair.
+# Runs the runtime suite against a packaged Clair.
 #
 #   run.sh prepare <engine.zip> <engine.json> <dir> [test selection]
 #   run.sh test <dir> [xcodebuild options, such as -only-testing:AppTests]
@@ -10,7 +10,11 @@
 # UpdateMenuTests, IdleInstallTests), it also packages a newer Clair to update
 # to, as a DMG, which needs dmgbuild, and makes the test appcasts.
 # test starts the local web server and runs the tests, retrying a failed test
-# once. It writes the failing tests to <dir>/failures.txt, and the logs to
+# once. The server also answers over HTTPS, with a certificate for
+# www.google.com made for the run, whose key's hash goes to <dir>/tls/spki.txt:
+# SearchTests starts Clair so that it trusts that key and reaches the server
+# for that host, and gets its search suggestions there, not from Google. test
+# writes the failing tests to <dir>/failures.txt, and the logs to
 # <dir>/logs, with the crash reports macOS wrote for Clair meanwhile. It runs Clair with its layout check on (CLAIR_LAYOUT_CHECK), and
 # fails the run when Clair logged a layout fault while the tests drove it:
 # AppKit's report of constraints that can't all hold, or another of its layout
@@ -32,6 +36,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 port=8123
+# The server's HTTPS port, which SearchTests.swift names too.
+tls_port=8124
 base_url="http://localhost:$port"
 project="$root/tests/runtime/ClairRuntimeTests.xcodeproj"
 public_key="$root/tests/runtime/update-key/public-ed-key.txt"
@@ -156,6 +162,27 @@ prepare() {
     -quiet build-for-testing
 }
 
+# make_certificate <folder>: makes a key and a self-signed certificate for
+# www.google.com there, for this run only, and writes the SHA-256 of the
+# certificate's public key, in Base64, to spki.txt, as Chromium's
+# --ignore-certificate-errors-spki-list takes it. Nothing trusts the
+# certificate but a Clair started with that hash.
+make_certificate() {
+  local tls="$1"
+  rm -rf "$tls"
+  mkdir -p "$tls"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=www.google.com" \
+    -addext "subjectAltName=DNS:www.google.com" \
+    -keyout "$tls/key.pem" -out "$tls/certificate.pem" 2>/dev/null ||
+    die "couldn't make the test server's certificate"
+  openssl x509 -in "$tls/certificate.pem" -pubkey -noout |
+    openssl pkey -pubin -outform der |
+    openssl dgst -sha256 -binary |
+    base64 >"$tls/spki.txt"
+  [[ "$(cat "$tls/spki.txt")" =~ ^[A-Za-z0-9+/]{43}=$ ]] ||
+    die "couldn't hash the test server's public key"
+}
+
 run_tests() {
   local dir="$1"
   shift
@@ -166,8 +193,12 @@ run_tests() {
   fi
   mkdir -p "$dir/logs"
   : >"$dir/failures.txt"
+  # An earlier run's results, which xcodebuild refuses to write over.
+  rm -rf "$dir/results.xcresult"
 
-  python3 -I "$root/tests/runtime/server.py" "$dir/www" "$port" >"$dir/logs/server.log" 2>&1 &
+  make_certificate "$dir/tls"
+  python3 -I "$root/tests/runtime/server.py" "$dir/www" "$port" \
+    "$tls_port" "$dir/tls/certificate.pem" "$dir/tls/key.pem" >"$dir/logs/server.log" 2>&1 &
   local server=$!
   # shellcheck disable=SC2064 # The PID is known now.
   trap "kill $server 2>/dev/null || true" EXIT
@@ -224,12 +255,12 @@ run_tests() {
 
 # check_layout <since> <file>: writes the layout faults Clair logged since the
 # time <since> (as `log show --start` takes it) to <file>, and fails when there
-# is any (adopt-idiomatic-appkit-window D12): AppKit's layout errors, such as
-# "Unable to simultaneously satisfy constraints", and the reports of Clair's
-# layout check (LayoutCheck.swift), which start with "Layout check:". An empty
-# read proves nothing, so it also fails, saying why in <file>, when `log show`
-# fails, or when the log has no "The layout check is on" from Clair: the check
-# didn't run, or the log wasn't read.
+# is any: AppKit's layout errors, such as "Unable to simultaneously satisfy
+# constraints", and the reports of Clair's layout check (LayoutCheck.swift),
+# which start with "Layout check:". An empty read proves nothing, so it also
+# fails, saying why in <file>, when `log show` fails, or when the log has no
+# "The layout check is on" from Clair: the check didn't run, or the log wasn't
+# read.
 check_layout() {
   local since="$1" file="$2" read
   read="$(mktemp)"

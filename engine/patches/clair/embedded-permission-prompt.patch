@@ -1,0 +1,73 @@
+# A site's own permission button, such as Google Meet's for the camera and the
+# microphone (<usermedia>, <geolocation>), opens a prompt over a scrim that
+# dims the page. The scrim needs a Views widget to belong to, which Clair's
+# native window doesn't have, so neither ever showed, the button did nothing,
+# and Clair crashed as the page navigated or its tab closed.
+# - embedded_permission_prompt_content_scrim_view.cc: in the native window, the
+#   scrim belongs to the page's view, and has the card's rounded corners. The
+#   prompts for keyboard and pointer lock use it too.
+# - embedded_permission_prompt.cc: closing a prompt that was never shown, as in
+#   a tab whose view is in no window, doesn't crash, as in Chromium's own
+#   exclusive_access_permission_prompt.cc.
+# - exclusive_access_permission_prompt.cc: the prompt for keyboard and pointer
+#   lock, which now shows, skips the location bar's chip, which Clair's has not.
+
+--- a/chrome/browser/ui/views/permissions/embedded_permission_prompt.cc
++++ b/chrome/browser/ui/views/permissions/embedded_permission_prompt.cc
+@@ -339,7 +339,10 @@
+   if (auto* prompt_view = static_cast<EmbeddedPermissionPromptBaseView*>(
+           prompt_view_tracker_.view())) {
+     prompt_view->PrepareToClose();
+-    prompt_view->GetWidget()->Close();
++    // Clair: a prompt that was never shown has no widget.
++    if (views::Widget* widget = prompt_view->GetWidget()) {
++      widget->Close();
++    }
+     prompt_view_tracker_.SetView(nullptr);
+   }
+ }
+--- a/chrome/browser/ui/views/permissions/embedded_permission_prompt_content_scrim_view.cc
++++ b/chrome/browser/ui/views/permissions/embedded_permission_prompt_content_scrim_view.cc
+@@ -135,10 +135,15 @@
+   auto* web_contents = permission_prompt_delegate->GetAssociatedWebContents();
+   auto* top_level_widget = views::Widget::GetTopLevelWidgetForNativeView(
+       web_contents->GetContentNativeView());
+-  if (!top_level_widget) {
++  // Clair: no Views widget owns the native window, so the page's view is the
++  // parent, which keeps the scrim a child window of the native window.
++  const bool in_native_window =
++      !top_level_widget && web_contents->GetTopLevelNativeWindow();
++  if (!top_level_widget && !in_native_window) {
+     return nullptr;
+   }
+-  params.parent = top_level_widget->GetNativeView();
++  params.parent = in_native_window ? web_contents->GetNativeView()
++                                   : top_level_widget->GetNativeView();
+   params.bounds = GetScrimBounds(*web_contents);
+   params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+   params.accept_events = true;
+@@ -160,6 +165,10 @@
+   if (IsOmniboxEverywhere(*web_contents)) {
+     content_scrim_view->SetBackground(views::CreateRoundedRectBackground(
+         color, kOmniboxEverywhereCornerRadius));
++  } else if (in_native_window) {
++    // Clair: the corners of the native window's card (PageCardView).
++    content_scrim_view->SetBackground(
++        views::CreateRoundedRectBackground(color, 8));
+   } else {
+     content_scrim_view->SetBackground(views::CreateSolidBackground(color));
+   }
+--- a/chrome/browser/ui/views/permissions/exclusive_access_permission_prompt.cc
++++ b/chrome/browser/ui/views/permissions/exclusive_access_permission_prompt.cc
+@@ -22,7 +22,10 @@
+     // may be null for non-BrowserView windows (e.g., WebUIBrowserWindow).
+     if (lb) {
+       lb->InvalidateLayout();
+-      lb->GetChipController()->ShowPermissionChip(delegate->GetWeakPtr());
++      // Clair: the native window's location bar has no chip.
++      if (auto* chip_controller = lb->GetChipController()) {
++        chip_controller->ShowPermissionChip(delegate->GetWeakPtr());
++      }
+     }
+   }
+ }

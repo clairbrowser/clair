@@ -5,13 +5,13 @@
 import AppKit
 
 /// One line of text in a capsule over the page: the link status and the
-/// toast (migrate-window-to-appkit D15). VoiceOver reads it as a static text
-/// whose value is the text. The text is truncated in its middle, so a long
-/// address keeps its host and its end.
+/// toast. VoiceOver reads it as a static text whose value is the text. The
+/// text is truncated in its middle, so a long address keeps its host and its
+/// end.
 ///
-/// Laid out by constraints (adopt-idiomatic-appkit-window D6): its size is
-/// its text's and the padding around it, and in a room narrower than that,
-/// which the window gives it at `.overlayFit`, the text is cut short first.
+/// Laid out by constraints: its size is its text's and the padding around it,
+/// and in a room narrower than that, which the window gives it at
+/// `.overlayFit`, the text is cut short first.
 final class CapsuleLabelView: ElementView {
   enum Metrics {
     static let horizontalPadding: CGFloat = 12
@@ -76,11 +76,11 @@ final class CapsuleLabelView: ElementView {
   }
 
   /// How far above and below the capsule a click is still its: 20 pt for
-  /// the toast (migrate-window-to-appkit D15).
+  /// the toast.
   var clickOutset: CGFloat = 0
 
   /// The capsule takes the clicks on it, and does nothing with them, so the
-  /// page under it doesn't get them (migrate-window-to-appkit D15).
+  /// page under it doesn't get them.
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard !isHidden else { return nil }
     return frame.insetBy(dx: 0, dy: -clickOutset).contains(point) ? self : nil
@@ -104,7 +104,7 @@ final class CapsuleLabelView: ElementView {
     }
   }
 
-  /// The capsule's layers, in its own bounds (D6, rule 7).
+  /// The capsule's layers, in its own bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()

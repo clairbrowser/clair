@@ -43,7 +43,7 @@ extension Browser {
     await Harness.wait(for: seconds) { condition(self.favoriteTitles) }
   }
 
-  /// Clair's Tabs menu (add-tab-switcher-and-tabs-menu D5).
+  /// Clair's Tabs menu.
   var tabMenu: XCUIElement { ui.menuBars.menuBarItems["Tabs"] }
 
   /// A Tabs menu item, opened and read; Esc closes the menu again.
@@ -62,9 +62,9 @@ extension Browser {
   }
 }
 
-/// Pinned tabs, favorites and tab names (add-pinned-tabs-and-favorites task
-/// 3.12), driven through the sidebar, the menu bar and the keyboard, with a
-/// page that links within its site (localhost) and to another (127.0.0.1).
+/// Pinned tabs, favorites and tab names, driven through the sidebar, the menu
+/// bar and the keyboard, with a page that links within its site (localhost)
+/// and to another (127.0.0.1).
 @MainActor
 final class PinsTests: NativeWindowTestCase {
   let pinsTitle = "Clair pins page"
@@ -82,8 +82,13 @@ final class PinsTests: NativeWindowTestCase {
   /// A pin's life: pinning keeps the page; Cmd+1 counts the pin first and
   /// opens it when closed; Cmd+W closes its page and keeps it; Clear
   /// Unpinned Tabs leaves it; × removes it, open or closed, and Restore Last Closed Tab
-  /// brings it back as it was; a tab's name survives navigation and pinning;
-  /// and unpinning and Pin to Favorites keep the page.
+  /// brings it back as it was; a tab renamed with Return gives the page the
+  /// keyboard, so the next key reaches it (sidebar spec, "The keyboard after
+  /// a rename"); its name survives navigation and pinning; and unpinning and
+  /// Pin to Favorites keep the page.
+  ///
+  /// A runtime test for the engine, which keeps and closes the pins' pages,
+  /// and for the keyboard crossing from ClairUI's rename field to a page.
   func testPinLifecycle() async throws {
     let (browser, tab) = try await startPinned()
     tab.close()
@@ -164,16 +169,27 @@ final class PinsTests: NativeWindowTestCase {
     let stillClosed = try await browser.target(endingWith: "pins.html")
     XCTAssertNil(stillClosed, "The closed pin came back open")
 
-    // A tab's name survives navigation and pinning.
+    // A tab renamed with Return, from a page that had the keyboard: the next
+    // key reaches the page. Then its name survives navigation and pinning.
     let named = try await browser.open(url("counter.html?name"))
     defer { named.close() }
     _ = await browser.waitForActiveRow("Counter name")
+    _ = try await named.evaluate("window.keys = ''; addEventListener('keydown', e => { window.keys += e.key }); 1")
+    browser.cardPoint(0.5, 0.8).click()
+    let pageHasKeyboard = await Harness.wait(for: 10) {
+      try await named.evaluate("document.hasFocus()") as? Bool == true
+    }
+    try require(pageHasKeyboard, "A click in the page to rename didn't give it the keyboard")
     try browser.choose("Rename…", inMenuOf: try XCTUnwrap(browser.tabRow("Counter name")))
     let field = browser.element("clair.renameField")
     try require(field.waitForExistence(timeout: 5), "Rename… opened no field")
     field.typeText("Fruit Co\r")
     let renamed = await browser.waitForTabs { $0.contains("Fruit Co") }
     try require(renamed, "Return didn't name the row: \(browser.tabTitles)")
+    _ = try await named.evaluate("window.keys = ''; 1")
+    browser.ui.typeText("k")
+    let reached = await Harness.wait(for: 10) { try await named.evaluate("window.keys") as? String == "k" }
+    XCTAssertTrue(reached, "The key after the rename didn't reach the page")
     try await named.navigate(to: url("counter.html?other"))
     try await Task.sleep(for: .seconds(1))
     XCTAssertTrue(browser.tabTitles.contains("Fruit Co"), "Navigating lost the name")
@@ -268,8 +284,7 @@ final class PinsTests: NativeWindowTestCase {
     browser.ui.buttons["clair.dialogDefault"].click()
     let saved = await Harness.wait(for: 10) { !field.exists }
     try require(saved, "Save didn't close the dialog")
-    // Edit Pinned Page › Back to Pinned URL (add-tab-switcher-and-tabs-menu
-    // D6).
+    // Edit Pinned Page › Back to Pinned URL.
     browser.pinRow("Clair pins guide").rightClick()
     browser.ui.menuItems["Edit Pinned Page"].hover()
     let backItem = browser.ui.menuItems["Back to Pinned URL"]
@@ -392,13 +407,12 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertFalse(browser.peek.exists, "Cmd-click opened a Peek")
   }
 
-  /// The tab shown after a close among pinned tabs and favorites
-  /// (refine-tab-close-and-launch D1; spaces spec, "The next tab among
-  /// pinned tabs and favorites"): an open pinned tab before a new tab page,
-  /// a pinned tab whose page isn't open never opened; with only pinned tabs
-  /// that aren't open, one new tab page, first in the Space's list; with no
-  /// row, the most recently active open favorite; and after the last open
-  /// favorite, one new tab page.
+  /// The tab shown after a close among pinned tabs and favorites (spaces
+  /// spec, "The next tab among pinned tabs and favorites"): an open pinned
+  /// tab before a new tab page, a pinned tab whose page isn't open never
+  /// opened; with only pinned tabs that aren't open, one new tab page, first
+  /// in the Space's list; with no row, the most recently active open
+  /// favorite; and after the last open favorite, one new tab page.
   func testTheTabShownAfterACloseAmongPinsAndFavorites() async throws {
     executionTimeAllowance = 300
     let (browser, tab) = try await startPinned()
@@ -473,7 +487,7 @@ final class PinsTests: NativeWindowTestCase {
     try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
     let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
     try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
-    // Work's new tab page closes onto the favorite (D3).
+    // Work's new tab page closes onto the favorite.
     browser.tabRow("New Tab")?.click()
     _ = await browser.waitForActiveRow("New Tab")
     browser.ui.typeKey("w", modifierFlags: .command)
@@ -528,29 +542,5 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertEqual(pagesAfter, pagesBefore + 1, "Closing the last open favorite opened \(pagesAfter - pagesBefore) pages")
     XCTAssertEqual(browser.spaceName, "Work", "Closing the last open favorite left Work")
     XCTAssertEqual(browser.favoriteTitles, ["Counter fav", "Counter fav2"], "Closing favorites' pages removed them")
-  }
-
-  /// A tab renamed with Return gives the page the keyboard, so the next key
-  /// reaches it (sidebar spec, "The keyboard after a rename";
-  /// migrate-window-to-appkit 7.7).
-  func testTheKeyboardGoesToThePageAfterARename() async throws {
-    let (browser, tab) = try await startWithPage("counter.html?keys")
-    defer { tab.close() }
-    _ = await browser.waitForActiveRow("Counter keys")
-    _ = try await tab.evaluate("window.keys = ''; addEventListener('keydown', e => { window.keys += e.key }); 1")
-    browser.cardPoint(0.5, 0.8).click()
-    let pageHasKeyboard = await Harness.wait(for: 10) { try await tab.evaluate("document.hasFocus()") as? Bool == true }
-    try require(pageHasKeyboard, "A click in the page didn't give it the keyboard")
-
-    try browser.choose("Rename…", inMenuOf: try XCTUnwrap(browser.tabRow("Counter keys")))
-    let field = browser.element("clair.renameField")
-    try require(field.waitForExistence(timeout: 5), "Rename… opened no field")
-    field.typeText("Fruit Co\r")
-    let renamed = await browser.waitForTabs { $0.contains("Fruit Co") }
-    try require(renamed, "Return didn't name the row: \(browser.tabTitles)")
-    _ = try await tab.evaluate("window.keys = ''; 1")
-    browser.ui.typeText("k")
-    let reached = await Harness.wait(for: 10) { try await tab.evaluate("window.keys") as? String == "k" }
-    XCTAssertTrue(reached, "The key after the rename didn't reach the page")
   }
 }

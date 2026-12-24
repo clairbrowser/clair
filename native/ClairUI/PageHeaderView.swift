@@ -5,19 +5,17 @@
 import AppKit
 import ClairHost
 
-/// The toolbar above a page (add-page-toolbar D2, D4), a split's pane header
-/// (add-split-view D9) or the Peek's toolbar (add-peek D3), in AppKit
-/// (migrate-window-to-appkit D11): the sidebar's browser controls, moved.
-/// Its blank areas move the window and act as a title bar whatever the
-/// window dragging preference, and right-clicking them, or the host, offers
-/// Copy URL and Hide Toolbar. Its card pins it across its top; it's as tall
-/// as its controls and their insets.
+/// The toolbar above a page, a split's pane header or the Peek's toolbar, in
+/// AppKit: the sidebar's browser controls, moved. Its blank areas move the
+/// window and act as a title bar whatever the window dragging preference, and
+/// right-clicking them, or the host, offers Copy URL and Hide Toolbar. Its
+/// card pins it across its top; it's as tall as its controls and their
+/// insets.
 ///
-/// Three parts in a row (adopt-idiomatic-appkit-window D5): the leading
-/// group, the host centred on the card, and the trailing group. Each group
-/// is one stack view, which leaves out the controls it has no room for, by
-/// their visibility priorities, and takes them back as room comes. As the
-/// header narrows:
+/// Three parts in a row: the leading group, the host centred on the card, and
+/// the trailing group. Each group is one stack view, which leaves out the
+/// controls it has no room for, by their visibility priorities, and takes
+/// them back as room comes. As the header narrows:
 ///
 /// 1. the controls `page-toolbar` leaves out go first: the pinned
 ///    extensions, from the first, and reload with the link icon, which are
@@ -35,14 +33,14 @@ import ClairHost
 ///    back before it does.
 ///
 /// It reads the model in `updateConstraints()`, through `PageHeaderState`,
-/// which changes only when something it shows does (D9), and sets there what
+/// which changes only when something it shows does, and sets there what
 /// its groups hold.
 final class PageHeaderView: TitleBarAreaView {
   /// How long a pane header's controls take to fade in or out, and its host
   /// to slide, as the pane's focus or the pointer comes and goes.
   static let paneFade: CFTimeInterval = 0.15
 
-  /// What gives way as the header narrows (D5), all of it below the panes'
+  /// What gives way as the header narrows, all of it below the panes'
   /// holding priority (`defaultLow`), so a pane keeps its ratio whatever its
   /// header holds, and below `.pageContent`, so a header never widens the
   /// page area or pushes the sidebar. Auto Layout weighs a constraint it
@@ -115,7 +113,7 @@ final class PageHeaderView: TitleBarAreaView {
     glyph: .symbol("arrow.right", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
     size: PageHeaderView.buttonSize)
   let reload = ReloadButtonView(glyphSize: Metrics.IconButton.toolbarGlyph, size: PageHeaderView.buttonSize)
-  /// The lock before the link icon, while the page isn't secure.
+  /// The lock between the link icon and the host, while the page isn't secure.
   let notSecure = NotSecureMark(text: PageHeaderView.notSecureText, placement: .centred)
   /// The same lock beside the host, while reload and the link icon are
   /// left out: the lock stays (`page-toolbar`, "Host in the toolbar").
@@ -135,8 +133,8 @@ final class PageHeaderView: TitleBarAreaView {
     size: PageHeaderView.buttonSize)
   /// Where the Site Control Center hangs, over the site-controls button,
   /// while this header's button opened it and its pane is the focused one,
-  /// or its Peek shows (D12). It closes the popover when the button is left
-  /// out or the header is hidden or leaves its window.
+  /// or its Peek shows. It closes the popover when the button is left out or
+  /// the header is hidden or leaves its window.
   private(set) lazy var siteControlsAnchor = PopoverAnchorView(
     edge: .maxY,
     wants: { [weak self] in
@@ -163,7 +161,7 @@ final class PageHeaderView: TitleBarAreaView {
   /// The leading group: the sidebar toggle, back, forward, and reload with
   /// the link icon, which stretches to the host; or the lock beside the host.
   private let leadingGroup = HeaderStackView()
-  /// Reload at its leading end, the lock and the link icon at its trailing
+  /// Reload at its leading end, the link icon and the lock at its trailing
   /// end, beside the host: one arranged view, so the two leave together.
   private let reloadAndLink = HeaderStackView()
   /// The trailing group: the indicators, the pinned extensions, the site
@@ -303,7 +301,7 @@ final class PageHeaderView: TitleBarAreaView {
       guard let self else { return }
       self.onPane { _ in
         // This button presents it, from the turn it's clicked: the header
-        // focused a moment ago never shows it (D12).
+        // focused a moment ago never shows it.
         self.model.siteControlCenterPlace = Self.siteControlCenterPlace(for: self.slot)
         self.model.isSiteControlCenterOpen = true
       }
@@ -355,7 +353,7 @@ final class PageHeaderView: TitleBarAreaView {
   }
 
   /// The split button's menu, made as it opens: Split with Tab on a single
-  /// page, the pane's moves in a split (add-split-view D9).
+  /// page, the pane's moves in a split.
   private func splitMenu() -> NSMenu {
     let pane = self.pane
     let paneTabID = pane.tabID
@@ -433,7 +431,7 @@ final class PageHeaderView: TitleBarAreaView {
     reloadAndLink.setHuggingPriority(Priority.reloadAndLinkHugging, for: .horizontal)
     reloadAndLink.onLayout = { [weak self] in self?.controlsDidLayout() }
     reloadAndLink.setViews([reload], in: .leading)
-    reloadAndLink.setViews([notSecure, link], in: .trailing)
+    reloadAndLink.setViews([link, notSecure], in: .trailing)
     reloadAndLink.setCustomSpacing(Metrics.PageHeader.spacing, after: reload)
     siteControlsSlot.addSubview(constrained: siteControls)
     siteControlsSlot.addSubview(constrained: siteControlsAnchor)
@@ -646,7 +644,7 @@ final class PageHeaderView: TitleBarAreaView {
   }
 
   /// Reads what the header shows from the model, which AppKit runs again
-  /// when what it read changes (D9), and sets what its groups hold: here
+  /// when what it read changes, and sets what its groups hold: here
   /// rather than in `layout()`, since a group whose views change during a
   /// layout pass can be left holding views it hasn't placed. Also runs as
   /// the groups leave a control out or take one back.
@@ -694,7 +692,7 @@ final class PageHeaderView: TitleBarAreaView {
       setAccessibilityIdentifier(state.content.identifier)
       setAccessibilityLabel(state.content.label)
       // Clair keeps the toggle first, with the sidebar shown or hidden, as
-      // Dia does (dia-reference/).
+      // Dia does (docs/reference/dia.md).
       sidebarToggle.help =
         state.isSidebarHidden
         ? String(
@@ -716,8 +714,7 @@ final class PageHeaderView: TitleBarAreaView {
       reload.shortcut = state.isLoading ? ["esc"] : ["⌘", "R"]
       siteControls.isEnabled = state.hasTab
       // A click while the popover is open only closes it: the transient
-      // popover takes the press, and no button may open it again
-      // (arc-site-control-center design D2).
+      // popover takes the press, and no button may open it again.
       siteControls.ignoresClicks = state.isSiteControlCenterOpen
       for button in [sidebarToggle, back, forward, reload, link, siteControls, split, close] as [IconButton] {
         button.isWindowKey = state.isWindowKey
@@ -767,9 +764,9 @@ final class PageHeaderView: TitleBarAreaView {
   }
 
   /// The pane's focus and the pointer, as `PageHeaderContent` reads them: a
-  /// change fades the pane header's controls in and out (add-split-view
-  /// D9). Also closes the Site Control Center when its pane stops being the
-  /// focused one, or its Peek goes; nothing hands it over (D12).
+  /// change fades the pane header's controls in and out. Also closes the Site
+  /// Control Center when its pane stops being the focused one, or its Peek
+  /// goes; nothing hands it over.
   private func followContent() {
     let content = PageHeaderState.content(model: model, slot: slot)
     let paneIDs = model.shownSplit?.paneIDs
@@ -847,9 +844,8 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// Called as each group lays its controls out. A control that moved while
   /// it showed, as the host does when its text changes, takes the press
-  /// where it is now, not the window server's drag of the title bar
-  /// (migrate-sidebar-to-appkit D22), once AppKit works out again where the
-  /// title bar's controls are.
+  /// where it is now, not the window server's drag of the title bar, once
+  /// AppKit works out again where the title bar's controls are.
   private func controlsDidLayout() {
     let controls: [NSView] =
       [sidebarToggle, back, forward, reload, notSecure, link, hostNotSecure, host] + indicators.map(\.1) + extensions
@@ -865,7 +861,7 @@ final class PageHeaderView: TitleBarAreaView {
   /// The frames of the controls Chromium's bubbles hang from, in the
   /// window's coordinates: the site controls, each indicator and each
   /// extension shown. The window asks the focused pane's header, or the
-  /// Peek's, when it needs an anchor (D11), so the header lays itself out
+  /// Peek's, when it needs an anchor, so the header lays itself out
   /// first, which reads the model as it is.
   func controlFrames() -> [AnchorControl: CGRect] {
     if let window { window.layoutIfNeeded() } else { layoutSubtreeIfNeeded() }
@@ -893,8 +889,8 @@ final class PageHeaderView: TitleBarAreaView {
   }
 
   /// A press on a blank part of the other pane's header focuses the pane,
-  /// then moves the window as any (split-view, D3). A Control-click opens
-  /// the header's menu.
+  /// then moves the window as any (split-view). A Control-click opens the
+  /// header's menu.
   override func mouseDown(with event: NSEvent) {
     if event.modifierFlags.contains(.control) {
       if let menu = menu(for: event) { NSMenu.popUpContextMenu(menu, with: event, for: self) }
@@ -911,7 +907,7 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// Copy URL and Hide Toolbar, over a blank part, a disabled button or the
   /// host. A right click on an enabled button, which passes it on, and on
-  /// the not-secure lock does nothing (migrate-window-to-appkit D7, D11).
+  /// the not-secure lock does nothing.
   override func menu(for event: NSEvent) -> NSMenu? {
     let point = convert(event.locationInWindow, from: nil)
     for mark in [notSecure, hostNotSecure] where isShown(mark) && mark.convert(mark.bounds, to: self).contains(point) {
@@ -990,10 +986,9 @@ final class PageHeaderView: TitleBarAreaView {
   }
 }
 
-/// One of a page header's groups (adopt-idiomatic-appkit-window D5): a row
-/// of controls that leaves out those it has no room for. A press on its
-/// blank part is the header's, which moves the window, focuses its pane
-/// and offers its menu.
+/// One of a page header's groups: a row of controls that leaves out those it
+/// has no room for. A press on its blank part is the header's, which moves
+/// the window, focuses its pane and offers its menu.
 final class HeaderStackView: NSStackView {
   /// Called after it lays its controls out.
   var onLayout: () -> Void = {}
@@ -1034,12 +1029,10 @@ final class HeaderSlotView: NSView {
 }
 
 /// The toolbar's host: the page's host as the URL field shows it, centred,
-/// with Arc's rounded background under the pointer (add-page-toolbar D4). A
-/// click opens the command bar; a press that moves or lasts doesn't, and
-/// doesn't move the window either (migrate-window-to-appkit D11). It's a
-/// control, with no cell: in the title bar, only an enabled control keeps
-/// the window server from dragging the window on a press
-/// (migrate-sidebar-to-appkit D22).
+/// with Arc's rounded background under the pointer. A click opens the command
+/// bar; a press that moves or lasts doesn't, and doesn't move the window
+/// either. It's a control, with no cell: in the title bar, only an enabled
+/// control keeps the window server from dragging the window on a press.
 ///
 /// It's as wide as its text and the background's padding, and its text is
 /// cut short with an ellipsis before the controls beside it leave
@@ -1047,7 +1040,7 @@ final class HeaderSlotView: NSView {
 final class PageHeaderHostView: NSControl {
   /// How far a press may move, and how long it may last, and still click:
   /// a press that moves 4 pt or lasts 0.7 s clicks, one that moves 5 pt or
-  /// lasts 0.8 s doesn't (migrate-window-to-appkit D11).
+  /// lasts 0.8 s doesn't.
   static let clickSlop: CGFloat = 4.5
   static let clickDuration: TimeInterval = 0.75
   static let cornerRadius: CGFloat = 6
@@ -1207,6 +1200,6 @@ final class PageHeaderHostView: NSControl {
   }
 
   /// None of its own: a right click goes on to the header, whose menu it
-  /// is, and which VoiceOver lists it in (migrate-window-to-appkit D11).
+  /// is, and which VoiceOver lists it in.
   override func menu(for event: NSEvent) -> NSMenu? { nil }
 }

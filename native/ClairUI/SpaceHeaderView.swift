@@ -5,7 +5,7 @@
 import AppKit
 import ClairHost
 
-/// What the Space views ask the window to do (add-spaces design D10).
+/// What the Space views ask the window to do.
 @MainActor
 protocol SpaceActions: AnyObject {
   func showSpace(_ spaceID: SpaceID)
@@ -27,7 +27,7 @@ protocol SpaceActions: AnyObject {
   func beginChangingSpaceIcon()
   func endEditingSpaceHeader()
   /// The page takes the keyboard if nothing else has, as after Tab in the
-  /// Space's name field (migrate-window-to-appkit D19).
+  /// Space's name field.
   func returnKeyboardToPage()
   func renameSpace(_ spaceID: SpaceID, to name: String)
   func setIcon(_ icon: String?, forSpace spaceID: SpaceID)
@@ -37,7 +37,7 @@ protocol SpaceActions: AnyObject {
   func moveTab(_ tab: TabID, toSpace spaceID: SpaceID)
   func manageSpaces()
   /// New Folder: adds an open folder named "Untitled" at the end of the
-  /// pinned section, with its name in a field (add-tab-folders D6).
+  /// pinned section, with its name in a field.
   func newFolder()
 }
 
@@ -47,21 +47,20 @@ enum SpaceHeaderEdit: Equatable {
   case icon
 }
 
-/// The current Space's icon and name above the tab list, as in Arc
-/// (migrate-sidebar-to-appkit D18): the icon 26 pt across from 16 pt in, then
-/// the name, or the name alone. Under the pointer, while the Space has pinned
-/// tabs or folders, a pill shows, the name slides aside for the chevron, and
-/// a click anywhere on it collapses or expands the pinned section; the More
+/// The current Space's icon and name above the tab list: the icon, an emoji
+/// 16.5 pt across from 18 pt in, then the name 44 pt in, or the name alone
+/// from 16 pt in. Under the pointer, while the Space has pinned tabs or
+/// folders, a pill shows, the name slides aside for the chevron, and a click
+/// anywhere on it collapses or expands the pinned section; the More
 /// button opens its menu, as a right-click does. Rename Space… turns the name
 /// into a field, with "Done" where the More button is. A row or tile dropped
-/// on it is pinned last, under Arc's band (D7).
+/// on it is pinned last, under Arc's band.
 ///
-/// Laid out by constraints (adopt-idiomatic-appkit-window D6): the icon and
-/// the name, or its field, in a row whose start slides aside for the
-/// chevron, the name cut short before the More button. It reads what it
-/// shows in `layout()` (D9); what changes with an animation, or takes the
-/// keyboard, follows the model in a `ModelEffect` and the pointer as it
-/// moves.
+/// Laid out by constraints: the icon and the name, or its field, in a row
+/// whose start slides aside for the chevron, the name cut short before the
+/// More button. It reads what it shows in `layout()`; what changes with an
+/// animation, or takes the keyboard, follows the model in a `ModelEffect` and
+/// the pointer as it moves.
 final class SpaceHeaderView: ElementView {
   /// Arc's, recorded at 60 fps: the pill shows and goes at once, while the
   /// name slides aside, and back, in about 85 ms as the chevron fades. The
@@ -156,16 +155,22 @@ final class SpaceHeaderView: ElementView {
     titleRow.spacing = Metrics.SpaceHeader.nameGap
     titleRow.detachesHiddenViews = true
     iconBox.isHidden = true
-    for view in [icon, iconFrame] as [NSView] {
+    // The icon and its dashed square are wider than the icon's room in the
+    // row, and centred on it. The emoji sits 1 pt above the square's middle,
+    // which puts its middle half a point under the name's.
+    icon.size = Metrics.SpaceHeader.iconFontSize
+    for (view, lift) in [(icon, Metrics.SpaceHeader.iconLift), (iconFrame, 0)] as [(NSView, CGFloat)] {
       iconBox.addSubview(constrained: view)
       NSLayoutConstraint.activate([
-        view.leadingAnchor.constraint(equalTo: iconBox.leadingAnchor),
-        view.trailingAnchor.constraint(equalTo: iconBox.trailingAnchor),
-        view.topAnchor.constraint(equalTo: iconBox.topAnchor), view.bottomAnchor.constraint(equalTo: iconBox.bottomAnchor),
+        view.centerXAnchor.constraint(equalTo: iconBox.centerXAnchor),
+        view.widthAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
+        view.topAnchor.constraint(equalTo: iconBox.topAnchor, constant: -lift),
+        view.bottomAnchor.constraint(equalTo: iconBox.bottomAnchor, constant: -lift),
       ])
     }
     titleRow.addArrangedSubview(iconBox)
     titleRow.addArrangedSubview(nameLabel)
+    titleRow.setCustomSpacing(Metrics.SpaceHeader.iconGap, after: iconBox)
     // The strip reads the name: a label's cell is an element of its own
     // even when the label isn't one.
     nameLabel.cell?.setAccessibilityElement(false)
@@ -194,7 +199,7 @@ final class SpaceHeaderView: ElementView {
       chevron.topAnchor.constraint(equalTo: topAnchor),
       more.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.SpaceHeader.moreTrailing),
       more.centerYAnchor.constraint(equalTo: strip.centerYAnchor),
-      iconBox.widthAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
+      iconBox.widthAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconWidth),
       iconBox.heightAnchor.constraint(equalToConstant: Metrics.SpaceHeader.iconSize),
       rowStart, rowEnd, titleRow.centerYAnchor.constraint(equalTo: strip.centerYAnchor),
     ])
@@ -403,7 +408,7 @@ final class SpaceHeaderView: ElementView {
     layer.add(animation, forKey: "fade")
     guard !shows else { return }
     // Hidden once it's out, by the clock: a window out of sight may never
-    // finish the animation (D10).
+    // finish the animation.
     let timer = Timer(timeInterval: duration, repeats: false) { [weak self, weak view] _ in
       MainActor.assumeIsolated {
         guard let self, let view else { return }
@@ -471,7 +476,7 @@ final class SpaceHeaderView: ElementView {
   /// Focused, for VoiceOver, while the name's field has the keyboard.
   override func isAccessibilityFocused() -> Bool { field?.holdsKeyboard ?? false }
 
-  // MARK: Drops (D7)
+  // MARK: Drops
 
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
     dragOperation(sender)
@@ -482,7 +487,9 @@ final class SpaceHeaderView: ElementView {
   }
 
   private func dragOperation(_ sender: any NSDraggingInfo) -> NSDragOperation {
-    guard acceptsDrops, let item = SidebarDragItem(sender.draggingPasteboard), !item.isFolder else {
+    guard acceptsDrops, let item = SidebarDragItem(sender.draggingPasteboard), !item.holdsFolder,
+      model.takesDrop(of: item)
+    else {
       isDropTarget = false
       return []
     }
@@ -502,13 +509,15 @@ final class SpaceHeaderView: ElementView {
   /// Pinned last, as Pin Tab pins, whether the section is empty or collapsed.
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     isDropTarget = false
-    guard acceptsDrops, let item = SidebarDragItem(sender.draggingPasteboard), !item.isFolder else { return false }
+    guard acceptsDrops, let item = SidebarDragItem(sender.draggingPasteboard), !item.holdsFolder,
+      model.takesDrop(of: item)
+    else { return false }
     actions?.drop(item, on: .pinned(itemCount))
     return true
   }
 
   /// The header's menu for `space`, which its More button and the sidebar's
-  /// own menu offer too (add-tab-folders D10).
+  /// own menu offer too.
   static func menuItems(for space: any ClairSpace, model: BrowserWindowModel, actions: (any SpaceActions)?)
     -> [MenuBuilder.Entry]
   {
@@ -532,7 +541,7 @@ final class SpaceHeaderView: ElementView {
     }
   }
 
-  /// Set Profile's items for `space` (add-profiles D10).
+  /// Set Profile's items for `space`.
   static func profileItems(for space: any ClairSpace, in spaces: SpacesModel, actions: (any SpaceActions)?)
     -> [MenuBuilder.Entry]
   {
@@ -621,120 +630,6 @@ private final class ChevronButton: IconButton {
   }
 }
 
-/// An SF Symbol in the secondary grey that turns about its middle: its shape
-/// is turned, then drawn, so it stays as sharp at every angle. The turn
-/// itself is animated in a layer of its own.
-private final class RotatingGlyphView: NSView {
-  private let image: NSImage?
-  private let glyph = CALayer()
-  private var angle: CGFloat = 0
-
-  init(symbol: String, size: CGFloat, weight: NSFont.Weight) {
-    image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: weight))
-    super.init(frame: .zero)
-    wantsLayer = true
-    layer?.addSublayer(glyph)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override var isFlipped: Bool { true }
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  /// Turns the glyph to `angle`, anticlockwise as it's seen when negative,
-  /// over `duration` or at once.
-  func setAngle(_ angle: CGFloat, duration: CFTimeInterval?) {
-    let from = self.angle
-    self.angle = angle
-    guard let duration, window != nil else {
-      redraw()
-      return
-    }
-    // The drawing it starts from turns, frame by frame, and gives way to the
-    // one it ends at: from one matrix to the other, it would shrink on the
-    // way.
-    let steps = 12
-    CATransaction.begin()
-    CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { self?.redraw() } }
-    let animation = CAKeyframeAnimation(keyPath: "transform")
-    animation.values = (0...steps).map { step in
-      NSValue(caTransform3D: turn((angle - from) * CGFloat(step) / CGFloat(steps)))
-    }
-    animation.duration = duration
-    animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-    animation.fillMode = .forwards
-    animation.isRemovedOnCompletion = false
-    glyph.add(animation, forKey: "turn")
-    CATransaction.commit()
-  }
-
-  /// The layer's turn by `angle` about its middle. In the view's flipped
-  /// layers, Core Animation's angles run clockwise as they're seen.
-  private func turn(_ angle: CGFloat) -> CATransform3D {
-    CATransform3DMakeRotation(angle, 0, 0, 1)
-  }
-
-  override func layout() {
-    super.layout()
-    redraw()
-  }
-
-  override func viewDidChangeBackingProperties() {
-    super.viewDidChangeBackingProperties()
-    redraw()
-  }
-
-  override func viewDidChangeEffectiveAppearance() {
-    super.viewDidChangeEffectiveAppearance()
-    redraw()
-  }
-
-  /// Draws the glyph at its angle: in the middle, as `SymbolDrawing` places a
-  /// symbol, turned.
-  private func redraw() {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    glyph.removeAnimation(forKey: "turn")
-    glyph.transform = CATransform3DIdentity
-    glyph.frame = bounds
-    let scale = window?.backingScaleFactor ?? 2
-    glyph.contentsScale = scale
-    glyph.contents = drawing(scale: scale)
-    CATransaction.commit()
-  }
-
-  /// The view's bitmap, with the glyph turned about its middle.
-  private func drawing(scale: CGFloat) -> CGImage? {
-    guard let image, bounds.width > 0, bounds.height > 0 else { return nil }
-    let width = Int((bounds.width * scale).rounded(.up)), height = Int((bounds.height * scale).rounded(.up))
-    guard
-      let context = CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-    else { return nil }
-    // Down from the top, as the view runs.
-    context.translateBy(x: 0, y: CGFloat(height))
-    context.scaleBy(x: scale, y: -scale)
-    let frame = SymbolDrawing.rect(of: image, centredIn: bounds, scale: scale)
-    let previous = NSGraphicsContext.current
-    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      context.translateBy(x: frame.midX, y: frame.midY)
-      context.rotate(by: angle)
-      let rect = CGRect(x: -frame.width / 2, y: -frame.height / 2, width: frame.width, height: frame.height)
-      context.beginTransparencyLayer(auxiliaryInfo: nil)
-      image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-      NSColor.secondaryLabelColor.setFill()
-      rect.insetBy(dx: -frame.width, dy: -frame.height).fill(using: .sourceIn)
-      context.endTransparencyLayer()
-    }
-    NSGraphicsContext.current = previous
-    return context.makeImage()
-  }
-}
-
 /// The Space's name as a field. It takes the keyboard itself once it's in
 /// the window, as a row's rename field does. Return keeps the name, Esc
 /// doesn't, and the field stays open while the keyboard is elsewhere.
@@ -778,7 +673,7 @@ private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
     case #selector(NSResponder.insertTab(_:)):
       // The keyboard goes on to the window's first control, and the field
       // stays open. With none, which is how the window is, it goes to the
-      // page (migrate-window-to-appkit D19).
+      // page.
       guard let window else { return false }
       window.makeFirstResponder(nil)
       window.selectNextKeyView(nil)

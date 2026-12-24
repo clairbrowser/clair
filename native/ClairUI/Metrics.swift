@@ -4,8 +4,7 @@
 
 import AppKit
 
-/// The sizes, gaps and fonts that views share, as measured in Arc, in points
-/// (migrate-sidebar-to-appkit D16).
+/// The sizes, gaps and fonts that views share, as measured in Arc, in points.
 enum Metrics {
   /// A row of tabs: 40 pt rows on a 41 pt pitch, an 18 pt favicon frame 9 pt
   /// into the pill with the favicon drawn at 16 pt, the title 8 pt after it,
@@ -21,7 +20,7 @@ enum Metrics {
     static let closeSize = IconButton.tab
     static let closeTrailing: CGFloat = 5
     /// How far a row's icon reaches over its button's leading end, where the
-    /// glyph isn't, in a pill with no room for both (nest-tab-folders D5).
+    /// glyph isn't, in a pill with no room for both.
     static let iconOverButton: CGFloat = 9
     /// The least room from the icon to the pill's trailing end.
     static let iconTrailing: CGFloat = 2
@@ -29,8 +28,7 @@ enum Metrics {
     static let speakerTrailing: CGFloat = 5.5
     static let titleGap: CGFloat = 8
     /// The recording dot, where the favicon's frame starts without it, and
-    /// from it to the favicon's frame, which moves 14 pt in as in Arc
-    /// (add-tab-recording-indicator D4).
+    /// from it to the favicon's frame, which moves 14 pt in as in Arc.
     static let recordingDotSize = RecordingDotView.size
     static let recordingDotGap: CGFloat = 6
 
@@ -50,8 +48,7 @@ enum Metrics {
   /// A pinned tab's row.
   enum PinnedRow {
     /// The Back to Pinned URL button: the pill's leading end, as wide as
-    /// the pill is high, from the pill's edge 9 pt before the icon
-    /// (match-arc-pinned-split-hover).
+    /// the pill is high, from the pill's edge 9 pt before the icon.
     static let backButtonSize = Row.pillHeight
     static let backButtonLeading = Row.horizontalPadding
     /// Its corners where it isn't the pill's end, beside the recording dot.
@@ -61,7 +58,7 @@ enum Metrics {
     static let hoverFillLeading: CGFloat = 3.5
     /// While the row's recording dot shows, the button starts where the dot
     /// ends, 6 pt before the icon, and is as far past the icon: it never
-    /// covers the dot (add-tab-recording-indicator).
+    /// covers the dot.
     static let recordingBackButtonSize: CGFloat = 30
     static let recordingBackButtonLeading: CGFloat = 6
 
@@ -80,6 +77,187 @@ enum Metrics {
     static let nameFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
     /// How far a folder's tabs are indented, as Arc's.
     static let indent: CGFloat = 16
+    /// How far the icon sits before a favicon's middle, towards the leading
+    /// edge, which puts it as far from the name as Arc's.
+    static let iconLead: CGFloat = 1
+  }
+
+  /// A closed folder's popover: its width, gap and field, with the sidebar's
+  /// rows, six at most before it scrolls.
+  enum FolderPopover {
+    static let width: CGFloat = 239
+    /// From the sidebar's trailing edge.
+    static let gap: CGFloat = 5
+    /// The field's part, at the top.
+    static let fieldHeight: CGFloat = 48
+    /// Between the field's part and the rows, so that the first row's pill is
+    /// as far from the line, 5 pt, as every pill is from the sides.
+    static let listGap: CGFloat = 3
+    /// Below the last row, so that its pill is as far from the bottom, 5 pt,
+    /// as from the sides, `rowInset`. Rows scroll through it.
+    static let listBottom: CGFloat = 2
+    static let maxRows = 6
+    /// The least room between the popover and the window's top or bottom.
+    static let windowMargin: CGFloat = 8
+    static let cornerRadius: CGFloat = 10
+    /// The field's text; the room before the magnifying glass, its size and
+    /// the field's place after it.
+    static let fieldFont = NSFont.systemFont(ofSize: 14)
+    static let fieldInset: CGFloat = 14
+    static let glyphSize: CGFloat = 13
+    static let fieldLeading: CGFloat = 36
+    static let rowInset: CGFloat = 5
+    /// How long the pointer rests on the row before it shows, and how long
+    /// it stays once the pointer has left, as in Arc.
+    static let delay: Duration = .milliseconds(400)
+    static let grace: Duration = .milliseconds(100)
+    /// Its growing in from the folder's row as it shows, and shrinking back
+    /// as it goes, as in Arc: from three quarters of its size and
+    /// transparent, easing out over 0.15 s, and back easing in over 0.1 s.
+    static let showDuration: TimeInterval = 0.15
+    static let hideDuration: TimeInterval = 0.1
+    static let startScale: CGFloat = 0.75
+    /// White over its material in Light Mode, and the window's background
+    /// in Dark Mode, so that the page shows through it as little as through
+    /// Arc's. Arc was probed in Light Mode only: Dark Mode's is Clair's own.
+    static let tintOpacity: CGFloat = 0.7
+
+    /// How far its animation has gone `t` of its way through its time, 0 to
+    /// 1: easing out as it shows, in as it goes.
+    static func eased(_ t: Double, showing: Bool) -> CGFloat {
+      let t = CGFloat(min(max(t, 0), 1))
+      return showing ? 1 - pow(1 - t, 3) : t * t
+    }
+
+    /// Its scale when it has shown `shown` of the way.
+    static func scale(shown: CGFloat) -> CGFloat {
+      startScale + (1 - startScale) * shown
+    }
+
+    /// Its height for a folder of `tabCount` tabs, before the window has its
+    /// say.
+    static func height(tabCount: Int) -> CGFloat {
+      fieldHeight + listGap + Row.pitch * CGFloat(min(max(tabCount, 1), maxRows)) + listBottom
+    }
+
+    /// Its frame, in screen coordinates: beside the sidebar's trailing edge
+    /// `sidebarTrailing`, centred on the folder's row `row`, moved to stay
+    /// 8 pt inside `window`'s top and bottom, no taller than that allows, and
+    /// kept on `screen`, its visible frame.
+    static func frame(
+      row: NSRect, sidebarTrailing: CGFloat, window: NSRect, screen: NSRect, tabCount: Int
+    ) -> NSRect {
+      // The part of the window on the screen: a window partly off it keeps
+      // the popover inside both.
+      let visible = window.intersection(screen)
+      let area = visible.isEmpty ? window : visible
+      let room = max(0, area.height - 2 * windowMargin)
+      let height = min(height(tabCount: tabCount), room)
+      var y = row.midY - height / 2
+      y = min(max(y, area.minY + windowMargin), area.maxY - windowMargin - height)
+      y = min(max(y, screen.minY), screen.maxY - height)
+      var x = sidebarTrailing + gap
+      x = min(max(x, screen.minX), screen.maxX - width)
+      return NSRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// The room between the folder's row `row` and its popover `popover`,
+    /// in which the pointer keeps the popover: as wide as the gap between
+    /// them, and as tall as both together, so a slanting way across counts.
+    static func between(row: NSRect, popover: NSRect) -> NSRect {
+      let minX = min(row.maxX, popover.minX), maxX = max(row.maxX, popover.minX)
+      let minY = min(row.minY, popover.minY), maxY = max(row.maxY, popover.maxY)
+      return NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+  }
+
+  /// The footer's plus menu, as Arc's
+  /// (docs/reference/arc-spaces-and-profiles.md).
+  enum PlusMenu {
+    static let width: CGFloat = 210
+    /// From the body's bottom down to the button's top, which the arrow
+    /// hangs into.
+    static let gap: CGFloat = 16
+    static let arrowWidth: CGFloat = 10
+    static let arrowHeight: CGFloat = 5
+    /// The curve where each of the arrow's sides leaves the body's edge.
+    static let arrowJoin: CGFloat = 2
+    /// The arrow's tip, at most this far before the body's trailing edge.
+    static let arrowTipInset: CGFloat = 19
+    /// The least room between the body and the window's leading edge.
+    static let windowMargin: CGFloat = 6
+    static let cornerRadius: CGFloat = 12
+    /// Above the first row and below the last.
+    static let padding: CGFloat = 8
+    static let rowHeight: CGFloat = 40
+    /// Between two groups: 8, a line of 1, and 8.
+    static let lineHeight: CGFloat = 17
+    static let lineInset: CGFloat = 12
+    static let highlightInset: CGFloat = 8
+    static let highlightRadius: CGFloat = 8
+    /// The icon's middle, the title's start and the shortcut's end, from
+    /// the popover's edges.
+    static let iconCentre: CGFloat = 27.5
+    static let iconSize: CGFloat = 16
+    static let iconWeight = NSFont.Weight.semibold
+    static let titleLeading: CGFloat = 50
+    static let shortcutTrailing: CGFloat = 20
+    static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    static let shortcutFont = NSFont.systemFont(ofSize: 13)
+    /// The shadow, drawn around the shape in a transparent room this wide
+    /// all round the popover's panel.
+    static let shadowMargin: CGFloat = 24
+    static let shadowBlur: CGFloat = 16
+    static let shadowOffset: CGFloat = -3
+    static let shadowOpacity: CGFloat = 0.14
+    static let darkShadowOpacity: CGFloat = 0.5
+
+    /// The content's size for `items`: the popover and the shadow's room.
+    static func contentSize(_ items: [SpacesLogic.PlusMenuItem]) -> NSSize {
+      NSSize(width: width + 2 * shadowMargin, height: bodyHeight(items) + arrowHeight + 2 * shadowMargin)
+    }
+
+    /// The fade in and out, and the scale it grows from at the arrow's tip.
+    static let fade: TimeInterval = 0.05
+    static let growFrom: CGFloat = 0.96
+    /// The plus's turn into a ×: after the popover starts to show, and
+    /// after it starts to fade.
+    static let turn: CGFloat = .pi / 4
+    static let openTurnDelay: TimeInterval = 0.1
+    static let openTurn: TimeInterval = 0.07
+    static let closeTurnDelay: TimeInterval = 0.06
+    static let closeTurn: TimeInterval = 0.05
+    /// A release this soon after the press, still on the button, leaves
+    /// the popover open, as a system pull-down does.
+    static let clickTime: TimeInterval = 0.3
+
+    /// The body's height for `items`: the rows, a line between groups and
+    /// the padding.
+    static func bodyHeight(_ items: [SpacesLogic.PlusMenuItem]) -> CGFloat {
+      items.reduce(2 * padding) { $0 + ($1 == .divider ? lineHeight : rowHeight) }
+    }
+
+    /// Where the popover goes, in screen coordinates: its panel's frame,
+    /// the body and the arrow under it, and the arrow tip's x. The body's
+    /// trailing edge is the button's, moved to start `windowMargin` inside
+    /// `window` where that's before its leading edge; the tip is at the
+    /// button's middle or `arrowTipInset` before the body's trailing edge,
+    /// whichever comes first. Mirrored right to left.
+    static func place(
+      button: NSRect, window: NSRect, bodyHeight: CGFloat, rightToLeft: Bool = false
+    ) -> (frame: NSRect, tipX: CGFloat) {
+      let x: CGFloat
+      let tipX: CGFloat
+      if rightToLeft {
+        x = min(button.minX, window.maxX - windowMargin - width)
+        tipX = max(button.midX, x + arrowTipInset)
+      } else {
+        x = max(button.maxX - width, window.minX + windowMargin)
+        tipX = min(button.midX, x + width - arrowTipInset)
+      }
+      let bodyBottom = button.maxY + gap
+      return (NSRect(x: x, y: bodyBottom - arrowHeight, width: width, height: bodyHeight + arrowHeight), tipX)
+    }
   }
 
   /// A split's row.
@@ -89,7 +267,7 @@ enum Metrics {
     /// The row's inset around its chips.
     static let inset: CGFloat = 4
     /// The recording dot's place in a chip, as in Arc; the icon starts the
-    /// chip's spacing after it (add-tab-recording-indicator D4).
+    /// chip's spacing after it.
     static let recordingDotInset: CGFloat = 5
   }
 
@@ -116,7 +294,14 @@ enum Metrics {
     /// Tab" row's, as in Arc.
     static let bottomGap: CGFloat = 4.5
     static let leading: CGFloat = 16
+    /// The dashed square that shows while the icon is picked.
     static let iconSize: CGFloat = 26
+    /// The emoji is 16.5 pt across, from 18 pt in, with the name 44 pt in.
+    /// The icon's room in the row; its square is centred on it.
+    static let iconWidth: CGFloat = 20
+    static let iconFontSize: CGFloat = 14
+    static let iconLift: CGFloat = 1
+    static let iconGap: CGFloat = 8
     static let nameGap: CGFloat = 2
     /// Arc's name: 13 pt semibold, in the sidebar's secondary grey.
     static let nameFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
@@ -152,6 +337,60 @@ enum Metrics {
     static let glyphWeight = NSFont.Weight.medium
   }
 
+  /// The sidebar's media player, as measured in Arc
+  /// (docs/reference/arc-media-player.md).
+  enum MediaPlayer {
+    /// A card's room from the sidebar's sides, as the update banner's.
+    static let inset: CGFloat = 8
+    /// The row of controls, which is the card at rest, and the title row
+    /// that shows above it under the pointer.
+    static let rowHeight: CGFloat = 33
+    static let titleRowHeight: CGFloat = 33
+    static let cornerRadius: CGFloat = 7
+    /// The first and last controls' centres, from the card's sides; the
+    /// others are spread evenly between them.
+    static let controlInset: CGFloat = 22
+    /// The most that previous and next stand from play or pause, which a card
+    /// wider than 276 pt, in a sidebar wider than 292 pt, reaches.
+    static let widestGap: CGFloat = 58
+    /// A control's size, which its hover fill takes: five fit the card of a
+    /// 164 pt sidebar exactly.
+    static let buttonSize: CGFloat = 26
+    static let buttonCornerRadius: CGFloat = 6
+    static let glyphSize: CGFloat = 15
+    static let glyphWeight = NSFont.Weight.semibold
+    static let closeGlyphSize: CGFloat = 12
+    static let faviconSize: CGFloat = 16
+    static let titleFontSize: CGFloat = 13
+    /// Between the title and the close button.
+    static let titleGap: CGFloat = 4
+    /// Between the tab list's end, where its line shows, and the topmost
+    /// card.
+    static let topRoom: CGFloat = 8
+    /// How much of the card behind shows above the front card at rest, and
+    /// how much narrower it is on each side.
+    static let behindEdge: CGFloat = 5
+    static let behindInset: CGFloat = 4
+    /// Between the cards of a fanned stack.
+    static let fanGap: CGFloat = 5
+    /// How much of the card behind shows through it.
+    static let behindOpacity: CGFloat = 0.72
+    /// How fast one card's title row opens and closes, and a stack of
+    /// several fans out and back, on `hoverCurve`. A card comes and goes at
+    /// once.
+    static let hoverDuration: TimeInterval = 0.225
+    static let fanDuration: TimeInterval = 0.25
+    /// The curve of both, which fits Arc's (a spring with a response of
+    /// 0.25 s and a damping fraction of 0.9, which never visibly overshoots)
+    /// within about a quarter of a point: fast at first, with a long tail.
+    static let hoverCurve: (Float, Float, Float, Float) = (0.25, 0.1, 0.25, 1)
+
+    /// A card's height: its controls, with its title row while expanded.
+    static func cardHeight(expanded: Bool) -> CGFloat {
+      expanded ? rowHeight + titleRowHeight : rowHeight
+    }
+  }
+
   /// Icon buttons.
   enum IconButton {
     /// The top row's buttons and the downloads button.
@@ -163,11 +402,11 @@ enum Metrics {
     static let cornerRadius: CGFloat = 6
     static let glyphSize: CGFloat = 16
     /// The page toolbar's buttons' height, at `regular`'s width: Arc's toolbar
-    /// buttons and their hover highlight are 32 × 24 (add-page-toolbar).
+    /// buttons and their hover highlight are 32 × 24.
     static let toolbarHeight: CGFloat = 24
     /// The page toolbar's glyphs, smaller than the sidebar's 16: Arc's toolbar
     /// toggle, back, forward and reload ink match SF Symbols at 14 pt, and its
-    /// link icon at 12 (add-page-toolbar arc-reference, measured 2026-11-22).
+    /// link icon at 12 (docs/reference/arc-toolbar.md, measured 2026-11-22).
     static let toolbarGlyph: CGFloat = 14
     static let toolbarLinkGlyph: CGFloat = 12
     /// Arc's toolbar extension icons are 16 × 16, and its site-controls glyph's
@@ -178,10 +417,9 @@ enum Metrics {
     static let toolbarIndicatorGlyph: CGFloat = 12
   }
 
-  /// A page header: the toolbar, a split's pane header or the Peek's
-  /// (add-page-toolbar D4, adopt-idiomatic-appkit-window D5). Its height is
-  /// its controls' (`IconButton.toolbarHeight`) and `verticalInset` above
-  /// and below them, Arc's 32 pt.
+  /// A page header: the toolbar, a split's pane header or the Peek's. Its
+  /// height is its controls' (`IconButton.toolbarHeight`) and `verticalInset`
+  /// above and below them, Arc's 32 pt.
   enum PageHeader {
     /// Between a group's outermost control and the card's edge: Arc's
     /// buttons are centred 21 pt from it.
@@ -189,8 +427,14 @@ enum Metrics {
     /// Between two controls of a group: Arc's are 36 pt apart.
     static let spacing: CGFloat = 4
     static let verticalInset: CGFloat = 4
+    /// The header's height, Arc's 32 pt.
+    static let height = IconButton.toolbarHeight + 2 * verticalInset
+    /// How far below a split's unfocused pane's header the pointer still
+    /// shows that header's controls: Arc's reach from the window's top to
+    /// 28 pt below the header (measured 2026-12-20).
+    static let otherPaneReach: CGFloat = 28
     /// The link icon's button, which ends where the host's background
-    /// starts, and the gap between it and the not-secure lock.
+    /// starts, or before the not-secure lock, and the gap between the two.
     static let linkWidth: CGFloat = 22
     static let notSecureGap: CGFloat = 2
     /// The host's text, and the rounded background it shows under the
@@ -199,7 +443,7 @@ enum Metrics {
     static let hostPadding: CGFloat = 6.5
   }
 
-  /// The window's own margins, as in Arc (design D12).
+  /// The window's own margins, as in Arc.
   enum Window {
     /// The card's inset at the top, trailing and bottom edges with the
     /// sidebar shown; it touches the sidebar.

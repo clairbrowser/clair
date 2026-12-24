@@ -5,24 +5,16 @@
 #include "chrome/browser/clair/window/clair_downloads.h"
 
 #include <algorithm>
-#include <map>
-#include <vector>
 
-#include "base/no_destructor.h"
 #include "base/process/process.h"
-#include "base/scoped_multi_source_observation.h"
-#include "base/scoped_observation.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/download/download_status_updater.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/profiles/profile_manager_observer.h"
-#include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/browser.h"
 #include "components/download/public/common/download_item.h"
-#include "components/sessions/core/session_id.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
 
@@ -59,10 +51,6 @@ ClairDownloadState StateOf(download::DownloadItem* item) {
   }
 }
 
-}  // namespace
-
-namespace {
-
 // When this session's downloads start: the process's start, or failing that
 // when the first native window opened.
 base::Time SessionStart() {
@@ -73,166 +61,69 @@ base::Time SessionStart() {
   return start;
 }
 
-}  // namespace
-
-namespace {
-
-// Every window's downloads, which hear about the app-wide progress.
-std::set<ClairDownloads*>& Instances() {
-  static base::NoDestructor<std::set<ClairDownloads*>> instances;
-  return *instances;
+// The window whose browser has this session ID, if it's still open.
+ClairBrowserWindow* WindowWithID(SessionID id) {
+  for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
+    if (window->browser()->GetSessionID() == id) {
+      return window;
+    }
+  }
+  return nullptr;
 }
-
-// The downloads a window has reported starting, shared by every window so
-// one is reported once, whichever window holds its tab then or later
-// (add-download-animation D1).
-std::set<std::string>& Started() {
-  static base::NoDestructor<std::set<std::string>> started;
-  return *started;
-}
-
-// The window whose page each download not yet reported was last seen in, by
-// its browser's session ID. A link with target="_blank" to a file opens a tab
-// that Chromium closes once the download starts, which can be before where
-// it's saved is decided; the download is then reported to the window that
-// held its page (add-download-animation D2).
-std::map<std::string, SessionID>& Origins() {
-  static base::NoDestructor<std::map<std::string, SessionID>> origins;
-  return *origins;
-}
-
-bool SameProgress(const ClairDownloadProgress& a,
-                  const ClairDownloadProgress& b) {
-  return a.count == b.count && a.isIndeterminate == b.isIndeterminate &&
-         a.fraction == b.fraction;
-}
-
-// Watches the downloads of every loaded profile, off-the-record ones
-// included, as the DownloadStatusUpdater behind the Dock does, and tells
-// every window when the app-wide progress changes. A download in a profile
-// with no window counts too, and nothing runs while no download changes,
-// such as while one is paused.
-class ProgressWatcher : public ProfileManagerObserver,
-                        public ProfileObserver,
-                        public download::AllDownloadItemNotifier::Observer {
- public:
-  static ProgressWatcher& Get() {
-    static base::NoDestructor<ProgressWatcher> watcher;
-    return *watcher;
-  }
-
-  ProgressWatcher() {
-    if (ProfileManager* profile_manager =
-            g_browser_process->profile_manager()) {
-      profile_manager_observation_.Observe(profile_manager);
-      for (Profile* profile : profile_manager->GetLoadedProfiles()) {
-        Watch(profile);
-      }
-    }
-  }
-
-  // Guest and incognito profiles don't reach OnProfileAdded, so each window
-  // also adds its own.
-  void Watch(Profile* profile) {
-    // Once per profile: an off-the-record profile's own list of
-    // off-the-record profiles can include itself.
-    if (profile_observations_.IsObservingSource(profile)) {
-      return;
-    }
-    profile_observations_.AddObservation(profile);
-    if (content::DownloadManager* manager = profile->GetDownloadManager()) {
-      notifiers_[profile] =
-          std::make_unique<download::AllDownloadItemNotifier>(manager, this);
-    }
-    if (!profile->IsOffTheRecord()) {
-      for (Profile* off_the_record : profile->GetAllOffTheRecordProfiles()) {
-        Watch(off_the_record);
-      }
-    }
-  }
-
-  // ProfileManagerObserver:
-  void OnProfileAdded(Profile* profile) override { Watch(profile); }
-  void OnProfileManagerDestroying() override {
-    profile_manager_observation_.Reset();
-  }
-
-  // ProfileObserver:
-  void OnOffTheRecordProfileCreated(Profile* off_the_record) override {
-    Watch(off_the_record);
-  }
-  void OnProfileWillBeDestroyed(Profile* profile) override {
-    notifiers_.erase(profile);
-    profile_observations_.RemoveObservation(profile);
-    Changed();
-  }
-
-  // download::AllDownloadItemNotifier::Observer:
-  void OnDownloadCreated(content::DownloadManager* manager,
-                         download::DownloadItem* item) override {
-    Changed();
-  }
-  void OnDownloadUpdated(content::DownloadManager* manager,
-                         download::DownloadItem* item) override {
-    Changed();
-  }
-  void OnDownloadRemoved(content::DownloadManager* manager,
-                         download::DownloadItem* item) override {
-    Changed();
-  }
-
- private:
-  // A running download updates many times a second; windows hear at most
-  // once per run-loop turn, and only when the progress changed.
-  void Changed() {
-    if (flush_posted_) {
-      return;
-    }
-    flush_posted_ = true;
-    dispatch_async(dispatch_get_main_queue(), ^{
-      ProgressWatcher::Get().Flush();
-    });
-  }
-
-  void Flush() {
-    flush_posted_ = false;
-    ClairDownloadProgress progress = ClairDownloads::Progress();
-    if (has_sent_ && SameProgress(progress, sent_)) {
-      return;
-    }
-    has_sent_ = true;
-    sent_ = progress;
-    for (ClairDownloads* downloads : Instances()) {
-      downloads->ProgressChanged(progress);
-    }
-  }
-
-  std::map<Profile*, std::unique_ptr<download::AllDownloadItemNotifier>>
-      notifiers_;
-  base::ScopedObservation<ProfileManager, ProfileManagerObserver>
-      profile_manager_observation_{this};
-  base::ScopedMultiSourceObservation<Profile, ProfileObserver>
-      profile_observations_{this};
-  bool flush_posted_ = false;
-  bool has_sent_ = false;
-  ClairDownloadProgress sent_ = {0, false, 0};
-};
 
 }  // namespace
 
-ClairDownloads::ClairDownloads(ClairBrowserWindow* window)
-    : window_(window), session_start_(SessionStart()) {
-  Profile* profile = window_->browser()->GetProfile();
+// static
+ClairDownloads& ClairDownloads::Get() {
+  static base::NoDestructor<ClairDownloads> downloads;
+  return *downloads;
+}
+
+ClairDownloads::ClairDownloads() : session_start_(SessionStart()) {
+  if (ProfileManager* profile_manager = g_browser_process->profile_manager()) {
+    profile_manager_observation_.Observe(profile_manager);
+    for (Profile* profile : profile_manager->GetLoadedProfiles()) {
+      Watch(profile);
+    }
+  }
+}
+
+ClairDownloads::~ClairDownloads() = default;
+
+void ClairDownloads::Watch(Profile* profile) {
+  // Once per profile: an off-the-record profile's own list of
+  // off-the-record profiles can include itself.
+  if (profile_observations_.IsObservingSource(profile)) {
+    return;
+  }
+  profile_observations_.AddObservation(profile);
   if (content::DownloadManager* manager = profile->GetDownloadManager()) {
-    notifier_ =
+    notifiers_[profile] =
         std::make_unique<download::AllDownloadItemNotifier>(manager, this);
   }
-  Instances().insert(this);
-  ProgressWatcher::Get().Watch(profile);
+  if (!profile->IsOffTheRecord()) {
+    for (Profile* off_the_record : profile->GetAllOffTheRecordProfiles()) {
+      Watch(off_the_record);
+    }
+  }
 }
 
-ClairDownloads::~ClairDownloads() {
-  Instances().erase(this);
+void ClairDownloads::OnProfileAdded(Profile* profile) {
+  Watch(profile);
+}
+
+void ClairDownloads::OnProfileManagerDestroying() {
+  profile_manager_observation_.Reset();
+}
+
+void ClairDownloads::OnOffTheRecordProfileCreated(Profile* off_the_record) {
+  Watch(off_the_record);
+}
+
+void ClairDownloads::OnProfileWillBeDestroyed(Profile* profile) {
+  notifiers_.erase(profile);
+  profile_observations_.RemoveObservation(profile);
+  Changed();
 }
 
 // static
@@ -250,34 +141,34 @@ ClairDownloadProgress ClairDownloads::Progress() {
   return progress;
 }
 
-void ClairDownloads::ProgressChanged(const ClairDownloadProgress& progress) {
-  if (id<ClairWindow> window = window_->clair_window()) {
-    [window downloadProgressDidChange:progress];
-  }
-}
-
 bool ClairDownloads::IsFromThisSession(download::DownloadItem* item) const {
-  // A store install's download isn't one the user asked for (D8 of
-  // arc-extension-experience).
+  // A store install's download isn't one the user asked for.
   return !item->IsTransient() &&
          item->GetDownloadSource() !=
              download::DownloadSource::EXTENSION_INSTALLER &&
          (session_start_.is_null() || item->GetStartTime() >= session_start_);
 }
 
-NSArray<id<ClairDownload>>* ClairDownloads::Snapshot() {
-  content::DownloadManager* manager = notifier_ ? notifier_->GetManager() : nullptr;
-  if (!manager) {
-    return @[];
-  }
-  content::DownloadManager::DownloadVector items;
-  manager->GetAllDownloads(&items);
+std::vector<download::DownloadItem*> ClairDownloads::SessionItems() {
   std::vector<download::DownloadItem*> session;
-  for (download::DownloadItem* item : items) {
-    if (IsFromThisSession(item)) {
-      session.push_back(item);
+  for (const auto& [profile, notifier] : notifiers_) {
+    content::DownloadManager* manager = notifier->GetManager();
+    if (!manager) {
+      continue;
+    }
+    content::DownloadManager::DownloadVector items;
+    manager->GetAllDownloads(&items);
+    for (download::DownloadItem* item : items) {
+      if (IsFromThisSession(item)) {
+        session.push_back(item);
+      }
     }
   }
+  return session;
+}
+
+NSArray<id<ClairDownload>>* ClairDownloads::Snapshot() {
+  std::vector<download::DownloadItem*> session = SessionItems();
   std::ranges::sort(session, [](download::DownloadItem* a,
                                 download::DownloadItem* b) {
     return a->GetStartTime() > b->GetStartTime();
@@ -300,8 +191,14 @@ NSArray<id<ClairDownload>>* ClairDownloads::Snapshot() {
 }
 
 download::DownloadItem* ClairDownloads::Find(const std::string& guid) {
-  content::DownloadManager* manager = notifier_ ? notifier_->GetManager() : nullptr;
-  return manager ? manager->GetDownloadByGuid(guid) : nullptr;
+  for (const auto& [profile, notifier] : notifiers_) {
+    content::DownloadManager* manager = notifier->GetManager();
+    if (download::DownloadItem* item =
+            manager ? manager->GetDownloadByGuid(guid) : nullptr) {
+      return item;
+    }
+  }
+  return nullptr;
 }
 
 void ClairDownloads::Open(const std::string& guid) {
@@ -344,29 +241,22 @@ void ClairDownloads::Discard(const std::string& guid) {
 }
 
 void ClairDownloads::MarkSeen() {
-  content::DownloadManager* manager = notifier_ ? notifier_->GetManager() : nullptr;
-  if (!manager) {
-    return;
-  }
-  content::DownloadManager::DownloadVector items;
-  manager->GetAllDownloads(&items);
-  for (download::DownloadItem* item : items) {
-    if (IsFromThisSession(item) &&
-        item->GetState() == download::DownloadItem::COMPLETE) {
+  for (download::DownloadItem* item : SessionItems()) {
+    if (item->GetState() == download::DownloadItem::COMPLETE) {
       seen_.insert(item->GetGuid());
     }
   }
   Changed();
 }
 
-// add-download-animation D1 and D2: a download starts once where it's
-// saved is decided, after the save dialog when the profile asks; a cancelled
-// dialog leaves the path empty. Only the window whose tab, split pane or Peek
-// holds the download's page reports it, directly rather than through Flush,
-// so the flight starts on this turn, before the snapshot that lists it.
+// A download starts once where it's saved is decided, after the save dialog
+// when the profile asks; a cancelled dialog leaves the path empty. Only the
+// window whose tab, split pane or Peek holds the download's page is told,
+// directly rather than through Flush, so the flight starts on this turn, before
+// the snapshot that lists it.
 void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
   const std::string& guid = item->GetGuid();
-  if (Started().contains(guid)) {
+  if (started_.contains(guid)) {
     return;
   }
   content::WebContents* contents =
@@ -374,11 +264,11 @@ void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
   ClairBrowserWindow* holder =
       contents ? ClairBrowserWindow::FromWebContents(contents) : nullptr;
   if (holder) {
-    Origins().insert_or_assign(guid, holder->browser()->GetSessionID());
+    origins_.insert_or_assign(guid, holder->browser()->GetSessionID());
   }
   download::DownloadItem::DownloadState state = item->GetState();
   if (state == download::DownloadItem::CANCELLED) {
-    Origins().erase(guid);
+    origins_.erase(guid);
     return;
   }
   if ((state != download::DownloadItem::IN_PROGRESS &&
@@ -388,16 +278,16 @@ void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
   }
   // The window holding the page now, or, with the page gone, the one that
   // last held it. A download no page of a window started has neither.
-  auto origin = Origins().find(guid);
-  bool here = holder ? holder == window_
-                     : origin != Origins().end() &&
-                           origin->second == window_->browser()->GetSessionID();
-  if (!here) {
+  if (!holder) {
+    auto origin = origins_.find(guid);
+    holder = origin == origins_.end() ? nullptr : WindowWithID(origin->second);
+  }
+  if (!holder) {
     return;
   }
-  Started().insert(guid);
-  Origins().erase(guid);
-  if (id<ClairWindow> window = window_->clair_window()) {
+  started_.insert(guid);
+  origins_.erase(guid);
+  if (id<ClairWindow> window = holder->clair_window()) {
     [window downloadDidStart:base::SysUTF8ToNSString(guid)];
   }
 }
@@ -406,16 +296,14 @@ void ClairDownloads::OnDownloadCreated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   if (IsFromThisSession(item)) {
     ReportIfStarted(item);
-    Changed();
   }
+  // Also for a download the list leaves out: the progress may count it.
+  Changed();
 }
 
 void ClairDownloads::OnDownloadUpdated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
-  if (IsFromThisSession(item)) {
-    ReportIfStarted(item);
-    Changed();
-  }
+  OnDownloadCreated(manager, item);
 }
 
 void ClairDownloads::OnDownloadOpened(content::DownloadManager* manager,
@@ -427,29 +315,29 @@ void ClairDownloads::OnDownloadOpened(content::DownloadManager* manager,
 void ClairDownloads::OnDownloadRemoved(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   seen_.erase(item->GetGuid());
-  Started().erase(item->GetGuid());
-  Origins().erase(item->GetGuid());
+  started_.erase(item->GetGuid());
+  origins_.erase(item->GetGuid());
   Changed();
 }
 
-// A running download updates many times a second; the sidebar hears at most
-// once per run-loop turn.
+// A running download updates many times a second; the windows hear at most
+// once per run-loop turn, and nothing runs while no download changes, such as
+// while one is paused.
 void ClairDownloads::Changed() {
   if (flush_posted_) {
     return;
   }
   flush_posted_ = true;
-  base::WeakPtr<ClairDownloads> weak = weak_factory_.GetWeakPtr();
   dispatch_async(dispatch_get_main_queue(), ^{
-    if (weak) {
-      weak->Flush();
-    }
+    ClairDownloads::Get().Flush();
   });
 }
 
 void ClairDownloads::Flush() {
   flush_posted_ = false;
-  if (id<ClairWindow> window = window_->clair_window()) {
-    [window downloadsDidChange:Snapshot() progress:Progress()];
+  NSArray<id<ClairDownload>>* snapshot = Snapshot();
+  const ClairDownloadProgress progress = Progress();
+  for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
+    [window->clair_window() downloadsDidChange:snapshot progress:progress];
   }
 }

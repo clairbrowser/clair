@@ -7,17 +7,18 @@ import ClairHost
 
 /// The sidebar's footer, as in Arc: a band at the bottom of the sidebar, with
 /// the downloads button leading, where Arc has its library button, the plus
-/// menu trailing and the Space switcher between them, in one row
-/// (adopt-idiomatic-appkit-window D6). The switcher has Arc's room, from
-/// 1 pt after the downloads button up to the plus, and its items narrow so
-/// that nine Spaces fit in the narrowest sidebar, the plus moving a few
-/// points towards the edge; more than fit at their narrowest push it out past
-/// the sidebar's edge. The
-/// line above the footer shows while the list scrolls, unless the update
-/// banner, which has its own, shows.
+/// menu trailing and the Space switcher between them, in one row. The
+/// switcher has Arc's room, from 1 pt after the downloads button up to the
+/// plus, and its items narrow so that nine Spaces fit in the narrowest
+/// sidebar; more than fit at their narrowest scroll in that room, and the
+/// buttons keep their places. The line above the footer shows while the list
+/// scrolls, unless the update banner, which has its own, shows.
+///
+/// It reads the Spaces and the profiles, whose names the switcher's tooltips
+/// show.
 ///
 /// It reads the model in `updateConstraints()`, which AppKit runs again when
-/// what it read changes (D9): the switcher's items change its row's
+/// what it read changes: the switcher's items change its row's
 /// arrangement, which a layout pass mustn't. The sidebar's root places it by
 /// constraints.
 final class SidebarFooterView: NSView {
@@ -28,9 +29,9 @@ final class SidebarFooterView: NSView {
   /// The downloads button with its anchor over it.
   private let downloadsSlot = DownloadsSlot()
   private let switcher: SpaceSwitcherView
-  private let plus = IconButton(
-    glyph: .symbol("plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight),
-    size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
+  /// The plus's glyph, which turns into a × while its menu is open.
+  let plusGlyph = RotatingGlyphView(symbol: "plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
+  let plus: IconButton
   /// Where the downloads list hangs, over the button, which can't hold it:
   /// while it shows, it's an accessibility element, so that AppKit lists the
   /// popover in it, after the button and before the switcher.
@@ -38,11 +39,21 @@ final class SidebarFooterView: NSView {
   private let line = CALayer()
   /// The downloads list, while it shows.
   var popover: NSPopover? { anchor.popover }
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  /// Turns the plus as its menu opens and closes.
+  private var plusEffect: ModelEffect?
+  /// Whether the plus shows the menu open.
+  private var plusShowsOpen = false
 
-  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
+  /// `tooltips` is where the switcher's items show theirs: the app's, but in
+  /// tests.
+  init(model: BrowserWindowModel, actions: (any WindowActions)?, tooltips: TooltipCenter = .shared) {
     self.model = model
     self.actions = actions
-    switcher = SpaceSwitcherView(actions: actions)
+    plus = IconButton(
+      glyph: .view(plusGlyph), size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
+    switcher = SpaceSwitcherView(actions: actions, tooltips: tooltips)
     anchor = PopoverAnchorView(
       // Above the button: the anchor is flipped, so its top is minY.
       edge: .minY, wants: { [weak model] in model?.isDownloadsListOpen ?? false },
@@ -56,13 +67,20 @@ final class SidebarFooterView: NSView {
       self.model.isDownloadsListOpen.toggle()
       if self.model.isDownloadsListOpen { self.actions?.downloadsListOpened() }
     }
-    // The plus menu (sidebar spec, "Plus menu"): Arc's also offers Easels,
-    // Boosts and Split View, which Clair hasn't.
+    // The plus menu (sidebar spec, "Plus menu"): Clair's own popover, which
+    // opens on the press. Arc's also offers Easels, Boosts and Split View,
+    // which Clair hasn't. No tooltip, as Arc's: "New" is what VoiceOver
+    // reads.
     plus.help = String(
       localized: "New", bundle: #bundle,
-      comment: "Tooltip of the + button at the bottom of the sidebar, which opens a menu of things to create.")
+      comment: "What VoiceOver reads for the + button at the bottom of the sidebar, which opens a menu of things to create.")
+    plus.showsTooltip = false
     plus.setAccessibilityIdentifier("clair.footerNew")
-    plus.makeMenu = { [weak self] in self?.plusMenu() }
+    plus.isMenuButton = true
+    plus.onPress = { [weak self] press in
+      guard let self else { return }
+      self.actions?.plusMenuPress(press, on: self.plus)
+    }
     switcher.isHidden = true
 
     // The button and its anchor are one place in the row, in the order
@@ -88,18 +106,14 @@ final class SidebarFooterView: NSView {
     row.setCustomSpacing(Metrics.Footer.switcherLeadingGap, after: downloadsSlot)
     row.setCustomSpacing(Metrics.Footer.switcherTrailingGap, after: switcher)
     addSubview(constrained: row)
-    // A strip too long for the sidebar, even at its narrowest items, makes
-    // the row longer than the footer, which pushes the plus button out past
-    // the sidebar's edge: the row's end gives way before its margins or its
-    // controls, and before the sidebar's chosen width, which it would
-    // otherwise widen.
-    let end = row.trailingAnchor.constraint(equalTo: trailingAnchor)
-    end.priority = .sidebarWidth - 10
+    // The row ends at the footer's edge, whatever the strip holds: a strip
+    // too long for its room scrolls there.
     NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: leadingAnchor), end, row.topAnchor.constraint(equalTo: topAnchor),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
     ])
     updateLine()
+    plusEffect = ModelEffect { [weak self] in self?.followPlusMenu() }
   }
 
   @available(*, unavailable)
@@ -121,7 +135,10 @@ final class SidebarFooterView: NSView {
     // The form's dot follows every Space's, even the only one's.
     let items =
       model.showsSpaces
-      ? SpacesLogic.switcherItems(model.spaces.spaces, shown: model.shownSpaceID, includingOne: creating) : []
+      ? SpacesLogic.switcherItems(
+        model.spaces.spaces, profiles: model.spaces.profiles, shown: model.shownSpaceID, includingOne: creating,
+        modifier: model.spaceShortcutModifier)
+      : []
     switcher.show(creating ? items.map(\.notCurrent) : items, newSpaceDot: creating)
     switcher.isHidden = items.isEmpty && !(creating && model.showsSpaces)
     let isWindowKey = model.isWindowKey
@@ -136,9 +153,10 @@ final class SidebarFooterView: NSView {
     // takes the press, and the button must not then open it again.
     downloads.ignoresClicks = model.isDownloadsListOpen
     switcher.isWindowKey = isWindowKey
-    // The line shows while the list scrolls, here unless the banner shows
-    // it above itself.
-    let showsLine = model.tabListOverflows && model.updateBanner.banner == .none
+    // The line shows while the list scrolls, here unless the banner or a
+    // media player's card shows it above itself.
+    let showsLine =
+      model.tabListOverflows && model.updateBanner.banner == .none && model.mediaPlayers.cards.isEmpty
     if showsLine != !line.isHidden {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
@@ -147,37 +165,17 @@ final class SidebarFooterView: NSView {
     }
   }
 
-  private func plusMenu() -> NSMenu {
-    var entries: [MenuBuilder.Entry] = []
-    for item in SpacesLogic.plusMenu(showsSpaces: model.showsSpaces) {
-      switch item {
-      case .newSpace:
-        entries.append(
-          .action(
-            String(
-              localized: "New Space…", bundle: #bundle,
-              comment: "Item in the sidebar's + menu. Starts making a new Space.")
-          ) { [weak actions] in actions?.beginNewSpace() })
-      case .newFolder:
-        entries.append(
-          .action(
-            String(
-              localized: "New Folder", bundle: #bundle,
-              comment: "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.")
-          ) { [weak actions] in actions?.newFolder() })
-      case .divider:
-        entries.append(.separator)
-      case .newTab:
-        entries.append(.action(NewTabRowView.title) { [weak actions] in actions?.newTab() })
-      }
-    }
-    let menu = MenuBuilder.menu(entries)
-    // ⌘T beside New Tab, as the menu bar's.
-    if let newTab = menu.items.last {
-      newTab.keyEquivalent = "t"
-      newTab.keyEquivalentModifierMask = .command
-    }
-    return menu
+  /// The plus turns into a × as its menu opens, after the popover starts
+  /// to show, and back as it closes, after its fade starts; with Reduce
+  /// Motion, at once. Its hover fill and tooltip go meanwhile.
+  private func followPlusMenu() {
+    let isOpen = model.isPlusMenuOpen
+    guard isOpen != plusShowsOpen else { return }
+    plusShowsOpen = isOpen
+    plus.isOpen = isOpen
+    typealias M = Metrics.PlusMenu
+    let duration = reducesMotion() ? nil : isOpen ? M.openTurn : M.closeTurn
+    plusGlyph.setAngle(isOpen ? M.turn : 0, duration: duration, delay: isOpen ? M.openTurnDelay : M.closeTurnDelay)
   }
 
   // MARK: Layout
@@ -201,8 +199,7 @@ final class SidebarFooterView: NSView {
     [.downloads: downloads.convert(downloads.bounds, to: self)]
   }
 
-  /// A download's glyph lands on the downloads button, which catches it
-  /// (add-download-animation D8).
+  /// A download's glyph lands on the downloads button, which catches it.
   func catchDownloadLanding() {
     downloads.catchLanding()
   }
@@ -266,11 +263,10 @@ final class DownloadsButtonView: IconButton {
   /// The glyph's layer, which the catch moves.
   var glyphLayer: CALayer? { glyphView.layer }
 
-  /// Catches a download's glyph (add-download-animation D8): the glyph dips
-  /// `catchDip` over `catchDown`, eased out, then springs back with a little
-  /// overshoot. A transform on its layer, so the button's frame, its fill
-  /// and the footer's layout stay as they are. A second catch dips again
-  /// from where the glyph is.
+  /// Catches a download's glyph: the glyph dips `catchDip` over `catchDown`,
+  /// eased out, then springs back with a little overshoot. A transform on its
+  /// layer, so the button's frame, its fill and the footer's layout stay as
+  /// they are. A second catch dips again from where the glyph is.
   func catchLanding() {
     guard let layer = glyphView.layer else { return }
     typealias M = Metrics.DownloadFlight

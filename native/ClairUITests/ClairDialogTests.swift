@@ -35,7 +35,7 @@ final class ClairDialogTests {
 
   // MARK: Buttons
 
-  /// add-data-reset D7: red, with no key to show or press, but it accepts.
+  /// Red, with no key to show or press, but it accepts.
   @Test func clickOnlyDestructiveTakesNoKey() {
     let delete = ClairDialogButton(title: "Delete and Quit", role: .destructiveClickOnly)
     #expect(delete.isDestructive)
@@ -88,8 +88,7 @@ final class ClairDialogTests {
     #expect(!answers.contains("A accepted"))
   }
 
-  /// add-link-rules D6: a page's leading button takes neither Esc nor
-  /// Return, whatever its role.
+  /// A page's leading button takes neither Esc nor Return, whatever its role.
   @Test func leadingButtonTakesNeitherKey() {
     var pressed = 0
     let leading = ClairDialogButton(title: "Add Rule", role: .default, action: { _ in pressed += 1 })
@@ -103,8 +102,8 @@ final class ClairDialogTests {
     #expect(answers == [])
   }
 
-  /// add-link-rules D6: Cancel turned into "Discard Changes" is red, keeps
-  /// Esc and its place, and answers `.cancelled`.
+  /// Cancel turned into "Discard Changes" is red, keeps Esc and its place,
+  /// and answers `.cancelled`.
   @Test func destructiveCancelKeepsEsc() {
     let discard = ClairDialogButton(title: "Discard Changes", role: .cancel, isDestructive: true)
     #expect(discard.isDestructive)
@@ -199,7 +198,7 @@ final class ClairDialogTests {
     #expect(ClairDialogWindow(dialog: shown).frame.width == 520)
   }
 
-  // MARK: Quit confirmation (native-quit-confirmation)
+  // MARK: Quit confirmation
 
   @Test func quitDialogIsWordedAndLaidOutAsDias() {
     let page = QuitConfirmation.page(icon: nil)
@@ -360,7 +359,7 @@ final class ClairDialogTests {
     #expect(ClairDialogWindow.defaultKeyView(in: card, page: page) === keyViews[2])
   }
 
-  /// add-data-reset D7: Cancel, the one before it, takes the focus.
+  /// Cancel, the one before it, takes the focus.
   @Test func theFocusStartsOnCancelBesideAClickOnlyButton() {
     let (card, keyViews) = card(keyViews: 2)
     let page = dialog("A", buttons: clickOnlyButtons).page

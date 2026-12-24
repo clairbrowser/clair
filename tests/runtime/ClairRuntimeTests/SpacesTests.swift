@@ -64,12 +64,7 @@ extension NativeWindowTestCase {
   /// Creates a Space from the Spaces menu or the footer's plus menu.
   func createSpace(_ name: String, in browser: Browser, fromPlusMenu: Bool = false) async throws {
     if fromPlusMenu {
-      let plus = browser.element("clair.footerNew")
-      plus.click()
-      // The plus menu's own item: the Spaces menu has one of the same title.
-      let item = plus.menuItems["New Space…"]
-      try require(item.waitForExistence(timeout: 5), "The plus menu has no New Space…")
-      item.click()
+      try browser.choosePlusMenuRow("newSpace")
     } else {
       try browser.chooseSpacesItem("New Space…")
     }
@@ -87,9 +82,8 @@ extension NativeWindowTestCase {
   }
 }
 
-/// Spaces (add-spaces task 3.11), driven through the sidebar, the menu bar
-/// and the keyboard, with a counter page whose state shows that a tab kept
-/// its page.
+/// Spaces, driven through the sidebar, the menu bar and the keyboard, with a
+/// counter page whose state shows that a tab kept its page.
 @MainActor
 final class SpacesTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -224,8 +218,9 @@ final class SpacesTests: NativeWindowTestCase {
     browser.element("clair.spaceHeader").rightClick()
     XCTAssertFalse(browser.ui.menuItems["Delete Space"].isEnabled, "The only Space can be deleted")
     browser.ui.typeKey(.escape, modifierFlags: [])
+    try require(
+      browser.ui.menuItems["Delete Space"].waitForNonExistence(timeout: 10), "Esc didn't close the header's menu")
 
-    try await Task.sleep(for: .seconds(3))
     try await browser.quit()
     try await browser.start()
     try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
@@ -233,8 +228,8 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertTrue(browser.pinTitles.isEmpty, "The deleted Space's pin came back")
   }
 
-  /// `arc-reference.md`'s close sequences: the tab the user came from, then
-  /// the row above, then the row below.
+  /// Arc's close sequences (docs/reference/arc-spaces-and-profiles.md): the
+  /// tab the user came from, then the row above, then the row below.
   func testTheTabShownAfterAClose() async throws {
     let (browser, tab) = try await startWithPage("counter.html?I")
     defer { tab.close() }
@@ -262,8 +257,7 @@ final class SpacesTests: NativeWindowTestCase {
     await close(expecting: "Counter E", "Closing D didn't show the row above")
     await close(expecting: "Counter I", "Closing the top row didn't show the row below")
 
-    // Closing a Space's last page keeps the window on it, on a new tab page
-    // (add-profiles D13).
+    // Closing a Space's last page keeps the window on it, on a new tab page.
     try await createSpace("Work", in: browser)
     let page = try await browser.open(counter("page"))
     defer { page.close() }
@@ -278,7 +272,7 @@ final class SpacesTests: NativeWindowTestCase {
 
   /// A page that asks before it closes: Chromium's confirmation makes its
   /// tab active again, so the tab shown after the close is chosen once the
-  /// page agrees (add-spaces D4).
+  /// page agrees.
   func testClosingATabThatAsks() async throws {
     let (browser, tab) = try await startWithPage("counter.html?I")
     defer { tab.close() }
@@ -319,10 +313,10 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertEqual(browser.spaceName, "Home", "The close left the Space")
   }
 
-  /// keep-today-tabs-on-last-window-close D1: closing the window, whose tabs
-  /// close one by one as their unload listeners answer, shows no other Space
-  /// while it closes, and leaves the Space it showed as the one a relaunch
-  /// opens on: the middle of three, not the one whose tab closed last.
+  /// Closing the window, whose tabs close one by one as their unload
+  /// listeners answer, shows no other Space while it closes, and leaves the
+  /// Space it showed as the one a relaunch opens on: the middle of three, not
+  /// the one whose tab closed last.
   func testClosingTheWindowKeepsTheSpaceLastShown() async throws {
     try Harness.setRestoreWindows(false)
     let (browser, home) = try await startWithPage("unload.html?home")

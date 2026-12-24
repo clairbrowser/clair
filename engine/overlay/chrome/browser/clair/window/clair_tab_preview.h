@@ -13,10 +13,9 @@ namespace content {
 class WebContents;
 }  // namespace content
 
-// The tab switcher's preview of a tab's page (add-tab-switcher-and-tabs-menu
-// design D4): the page as it was when a window last hid it, kept on its
-// WebContents, so it goes with the tab between windows and is freed with it.
-// One per tab, replaced on each hide.
+// The tab switcher's preview of a tab's page: the page as it was when a window
+// last hid it, kept on its WebContents, so it goes with the tab between windows
+// and is freed with it. One per tab, replaced on each hide.
 class ClairTabPreview : public content::WebContentsUserData<ClairTabPreview> {
  public:
   // The card's shape and the width a preview is kept at: 2× the card's

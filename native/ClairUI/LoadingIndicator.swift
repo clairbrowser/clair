@@ -5,11 +5,11 @@
 import AppKit
 import QuartzCore
 
-/// Arc's loading indicator (arc-navigation-feedback design D4): a capsule in
-/// the inset above the card that runs on time, not on the load's progress.
-/// From the start of a visible load it pulses twice, then widens into a track
-/// with a fill sweeping along it until the load ends, when it flashes and
-/// shrinks away. Free of AppKit: the caller passes the time.
+/// Arc's loading indicator: a capsule in the inset above the card that runs
+/// on time, not on the load's progress. From the start of a visible load it
+/// pulses twice, then widens into a track with a fill sweeping along it until
+/// the load ends, when it flashes and shrinks away. Free of AppKit: the
+/// caller passes the time.
 struct LoadingIndicatorModel: Equatable {
   /// What to draw at one moment. Widths are in points; the fill spans
   /// `fillStart` to `fillEnd`, as fractions of the capsule's width.
@@ -21,7 +21,7 @@ struct LoadingIndicatorModel: Equatable {
     var fillOpacity: CGFloat
   }
 
-  // Arc's measurements (design.md, Measurements).
+  // Arc's measurements (docs/reference/arc-page.md).
   static let height: CGFloat = 4
   /// From the window's top edge to the capsule's.
   static let topOffset: CGFloat = 3
@@ -143,8 +143,8 @@ struct LoadingIndicatorModel: Equatable {
 /// Draws `LoadingIndicatorModel` in the inset above the card, centred in
 /// its own bounds, as wide as the track and a little more. It takes no
 /// mouse events, so the page-top window drag keeps working under it. It
-/// draws a frame at a time and lays nothing out (adopt-idiomatic-appkit-window
-/// D10); the page area places it by constraints.
+/// draws a frame at a time and lays nothing out; the page area places it by
+/// constraints.
 final class LoadingIndicatorView: NSView {
   private(set) var model = LoadingIndicatorModel()
   private let track = CALayer()

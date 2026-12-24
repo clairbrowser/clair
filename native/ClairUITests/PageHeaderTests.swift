@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The page toolbar, a split's pane headers and the Peek's toolbar in AppKit
-/// (migrate-window-to-appkit D11, D12, adopt-idiomatic-appkit-window D5):
+/// The page toolbar, a split's pane headers and the Peek's toolbar in AppKit:
 /// what each shows, in what order and alignment, what it leaves out as it
 /// narrows, what its clicks and menus do, the frames bubbles hang from, and
 /// the Site Control Center closing when its button goes away.
@@ -41,8 +40,8 @@ struct PageHeaderTests {
   private var model: BrowserWindowModel { controller.model }
 
   /// Lets observation updates run, and lays the window out.
-  private func settle(_ seconds: TimeInterval = 0.05) {
-    RunLoop.main.run(until: .now + seconds)
+  private func settle() {
+    runLoopTurn()
     controller.rootViewController.view.layoutSubtreeIfNeeded()
   }
 
@@ -215,15 +214,16 @@ struct PageHeaderTests {
     #expect(962 - order[0].maxX == frames["toggle"]!.minX)
   }
 
-  /// A page that isn't secure: the lock before the link icon, and the host
+  /// A page that isn't secure: the link icon, the lock and then the host,
   /// still centred.
-  @Test func theLockGoesBeforeTheLinkIcon() {
+  @Test func theLockGoesBetweenTheLinkIconAndTheHost() {
     let tab = browser.addTab(title: "Example", url: "http://example.com/")
     browser.change(tab.with(isNotSecure: true))
     let test = header(width: 962)
     let frames = test.frames
     let lock = frames["notSecure"]!
-    #expect(abs(lock.maxX + Metrics.PageHeader.notSecureGap - frames["link"]!.minX) <= 1)
+    #expect(abs(frames["link"]!.maxX + Metrics.PageHeader.notSecureGap - lock.minX) <= 1)
+    #expect(abs(lock.maxX - frames["host"]!.minX) <= 1)
     #expect(abs(lock.midY - Self.height / 2) <= 1)
     #expect(abs(frames["host"]!.midX - 481) <= 1)
   }
@@ -301,7 +301,7 @@ struct PageHeaderTests {
   /// Sound from no room, and the narrowest pane, to a full window, in each
   /// of its places, holding everything it can: two pinned extensions, a
   /// page using the camera and the microphone that isn't secure, and a
-  /// pane's header expanded (D12).
+  /// pane's header expanded.
   @Test(arguments: Place.allCases)
   func eachPlaceLaysOutSoundly(place: Place) throws {
     controller.extensionActionsDidChange([
@@ -386,8 +386,7 @@ struct PageHeaderTests {
   /// cuts the host, and the trailing side keeps its pinned extension while
   /// it has room (`page-toolbar` delta, "Toolbar in a narrow window":
   /// controls leave on the side that's too close). With screen sharing the
-  /// only indicator (add-tab-recording-indicator D6), the trailing side is
-  /// never the heavier one.
+  /// only indicator, the trailing side is never the heavier one.
   @Test func theLeadingSideCutsTheHostAndTheTrailingKeepsItsExtension() throws {
     let tab = browser.addTab(title: "Example", url: "http://example.com/")
     browser.change(current(tab).with(isNotSecure: true))
@@ -505,12 +504,13 @@ struct PageHeaderTests {
     #expect(header.isShown(header.close) && header.isShown(header.link) && header.isShown(header.back))
     #expect(identifiers(header) == ["clair.hideSidebar", "clair.back", "clair.forward", "clair.urlField", "clair.copyURL", "clair.closePane"])
     model.hoveredPane = 0
-    settle(0.3)
+    runLoop(within: 2) { header.isShown(header.reload) && header.isShown(header.extensions[0]) }
+    settle()
     for view in [header.reload, header.split, header.siteControls] as [NSView] { #expect(header.isShown(view)) }
     #expect(header.isShown(header.indicators[0].1) && header.isShown(header.extensions[0]))
   }
 
-  // MARK: Following the model (D9)
+  // MARK: Following the model
 
   /// Lays the header's window out, as AppKit does before it draws, with
   /// nothing telling the header what changed.
@@ -551,9 +551,9 @@ struct PageHeaderTests {
     #expect(identifiers(header).filter { $0 == "clair.extensionAction" }.isEmpty)
   }
 
-  /// add-tab-recording-indicator D6: the camera, the microphone and location
-  /// have no indicator in the toolbar or a pane's header, and a bubble for
-  /// one of them hangs from the site controls.
+  /// The camera, the microphone and location have no indicator in the toolbar
+  /// or a pane's header, and a bubble for one of them hangs from the site
+  /// controls.
   @Test func theCameraMicrophoneAndLocationShowNoIndicator() {
     #expect(URLFieldView.indicatorSymbols.map(\.0) == [.screenCapture])
     let tab = browser.addTab(title: "Call", url: "https://call.example/")
@@ -740,7 +740,7 @@ struct PageHeaderTests {
   }
 
   /// A press on a blank part of the other pane's header focuses that pane
-  /// (split-view, D3), and a double-click there still acts as the title
+  /// (split-view), and a double-click there still acts as the title
   /// bar's.
   @Test func aBlankPressFocusesTheOtherPane() throws {
     let (mail, _) = split()
@@ -756,7 +756,7 @@ struct PageHeaderTests {
   }
 
   /// The host opens the command bar on a click; a press that moves 5 pt or
-  /// lasts 0.8 s doesn't (migrate-window-to-appkit D11).
+  /// lasts 0.8 s doesn't.
   @Test func theHostOpensTheCommandBar() throws {
     browser.addTab(title: "Example", url: "https://example.com/")
     settle()
@@ -890,7 +890,7 @@ struct PageHeaderTests {
     #expect(controller.anchorResolver.toolbarControls == controller.peekToolbar.controlFrames())
   }
 
-  // MARK: The Site Control Center (site-control-center, D12)
+  // MARK: The Site Control Center (site-control-center)
 
   /// Clicks the toolbar's site-controls button of `header`, and waits for
   /// the popover.
@@ -910,7 +910,9 @@ struct PageHeaderTests {
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     #expect(controller.toolbar.siteControls.ignoresClicks)
     controller.toolbar.siteControlsAnchor.popover?.close()
-    settle(0.8)
+    // After the popover's closing animation.
+    runLoop(within: 2) { !model.isSiteControlCenterOpen }
+    settle()
     #expect(!model.isSiteControlCenterOpen)
   }
 
@@ -1030,7 +1032,8 @@ struct PageHeaderTests {
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     // Chromium tells the window it's closing, then closes it.
     browser.closeWindow()
-    settle(0.8)
+    runLoop(within: 2) { controller.toolbar.siteControlsAnchor.popover == nil && !model.isSiteControlCenterOpen }
+    settle()
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
     #expect(!model.isSiteControlCenterOpen)
   }
@@ -1042,7 +1045,7 @@ struct PageHeaderTests {
   }
 }
 
-/// The not-secure lock, in the URL field and the toolbar (D11).
+/// The not-secure lock, in the URL field and the toolbar.
 @MainActor
 struct NotSecureMarkTests {
   @Test func itsSymbolIsAtTheLeadingEdgeOrInTheMiddle() {

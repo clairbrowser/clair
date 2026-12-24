@@ -7,7 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Arc's timed loading capsule (arc-navigation-feedback design D4).
+/// Arc's timed loading capsule.
 @MainActor
 struct LoadingIndicatorTests {
   typealias Model = LoadingIndicatorModel

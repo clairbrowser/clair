@@ -220,7 +220,7 @@ A pinned tab's context menu SHALL offer, with a divider between each group: Copy
 
 #### Scenario: Split with Tab
 - **WHEN** the user right-clicks the pinned tab "Mail" and chooses Split with Tab › "News"
-- **THEN** the window shows a split of "Mail" and "News", "News" focused
+- **THEN** the window shows a split of a copy of "Mail" and "News", "News" focused, as a split row where "News" was in Today, and "Mail" stays pinned with its page, not selected
 
 ### Requirement: Collapsing the pinned section
 While the Space has pinned tabs, hovering the Space header SHALL show a chevron at its leading edge, sliding the name aside as in Arc; without pinned tabs the header shows no chevron. Clicking it or anywhere else on the header, or View › Collapse Pinned Tabs, SHALL hide the pinned rows except the active one, and turn the chevron to point sideways, shown without hover. Clicking it again or View › Expand Pinned Tabs SHALL show them. Each Space SHALL remember the choice across windows and launches.

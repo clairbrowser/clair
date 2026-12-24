@@ -7,9 +7,8 @@ import ClairHost
 import Observation
 import SwiftUI
 
-/// What Manage Spaces holds (add-spaces design D10): the selected Space and
-/// the name being typed for it. Each change reaches the host at once, so it
-/// shows in every window.
+/// What Manage Spaces holds: the selected Space and the name being typed for
+/// it. Each change reaches the host at once, so it shows in every window.
 @MainActor
 @Observable
 final class ManageSpacesState {
@@ -108,8 +107,7 @@ enum ManageSpacesDialog {
   static let height: CGFloat = 260
 
   /// Opens the dialog on the window, with `state`'s selection when it comes
-  /// from another window of the group (add-profiles D12), or the window's
-  /// Space.
+  /// from another window of the group, or the window's Space.
   static func show(for controller: BrowserWindowController, state: ManageSpacesState? = nil) {
     let state = state ?? ManageSpacesState(spaces: controller.model.spaces, selecting: controller.model.shownSpaceID)
     let dialog = ClairDialog(page(state: state, remove: { _ in }, profile: { _ in }, newProfile: {}))
@@ -390,8 +388,7 @@ struct ManageSpacesRow: View {
     .accessibilityLabel(accessibilityText)
   }
 
-  /// What VoiceOver reads for the row: one sentence, worded for the count
-  /// (add-localization-support D6).
+  /// What VoiceOver reads for the row: one sentence, worded for the count.
   var accessibilityText: String {
     String(
       localized: "\(space.name), \(tabCount) tabs", bundle: #bundle,

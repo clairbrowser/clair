@@ -4,15 +4,14 @@
 
 import AppKit
 
-/// Looks for ambiguous layouts in the browser windows while Clair runs
-/// (adopt-idiomatic-appkit-window D12), on only when the environment has
-/// `CLAIR_LAYOUT_CHECK`, as the runtime suite and the probe's launcher set
-/// it; a shipped Clair never does. After the run loop has laid the windows
-/// out and drawn them, at most once a second, it walks each watched window's
-/// views, and its child windows', and logs an error naming each view whose
-/// layout is ambiguous, once. `tests/runtime/run.sh` and
-/// `tests/probe/resize-walk.sh` fail on the error, which starts with
-/// `LayoutCheck.marker`.
+/// Looks for ambiguous layouts in the browser windows while Clair runs,
+/// on only when the environment has `CLAIR_LAYOUT_CHECK`, as the runtime
+/// suite and the probe's launcher set it; a shipped Clair never does. At the
+/// end of a turn of the run loop, at most once a second, it lays out each
+/// watched window, and its child windows, walks their views, and logs an
+/// error naming each view whose layout is ambiguous, once.
+/// `tests/runtime/run.sh` and `tests/probe/resize-walk.sh` fail on the error,
+/// which starts with `LayoutCheck.marker`.
 ///
 /// AppKit reports constraints that can't all hold by itself, in its own log
 /// (`com.apple.AppKit`, category `Layout`), which those scripts read too.
@@ -67,8 +66,8 @@ final class LayoutCheck {
     windows.add(window)
   }
 
-  /// Checks after each turn of the run loop that drew, once AppKit's own
-  /// observers have laid the windows out and Core Animation has committed.
+  /// Checks at the end of each turn of the run loop, after AppKit's own
+  /// observers and Core Animation's commit.
   func startObserving() {
     guard observer == nil else { return }
     let observer = CFRunLoopObserverCreateWithHandler(
@@ -95,7 +94,10 @@ final class LayoutCheck {
   }
 
   /// Reports each view of the watched windows whose layout is ambiguous and
-  /// that wasn't reported yet.
+  /// that wasn't reported yet. It lays each window out first, as AppKit is
+  /// about to: AppKit doesn't always lay a window out in the turn a view was
+  /// added to it, and until its first pass a view has no size in the layout,
+  /// so a sound one reads as ambiguous, as a toast did at {{0, 0}, {0, 0}}.
   func check() {
     var seen = Set<ObjectIdentifier>()
     var queue = windows.allObjects
@@ -103,6 +105,7 @@ final class LayoutCheck {
       guard seen.insert(ObjectIdentifier(window)).inserted else { continue }
       queue += window.childWindows ?? []
       guard window.isVisible else { continue }
+      window.layoutIfNeeded()
       for view in Self.ambiguousViews(in: window) where !reported.contains(view) {
         reported.add(view)
         report(Self.message(for: view))

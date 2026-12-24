@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prints Clair's engine key: the first 16 hex characters of a SHA-256 over a
-# sorted manifest of "<path> <sha256>" lines, one per engine input (change 1
-# design D10). Files that don't reach the Chromium build don't change the key.
+# sorted manifest of "<path> <sha256>" lines, one per engine input. Files that
+# don't reach the Chromium build don't change the key.
 #
 #   engine-key.sh [--manifest] [repo-dir]
 #

@@ -2,11 +2,11 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import AppKit
 import ClairHost
-import Foundation
 
-/// The Spaces' logic that the sidebar, the menu bar and Manage Spaces share
-/// (add-spaces design D10), kept apart from the views so it can be tested.
+/// The Spaces' logic that the sidebar, the menu bar and Manage Spaces share,
+/// kept apart from the views so it can be tested.
 enum SpacesLogic {
   // MARK: Switching
 
@@ -19,7 +19,7 @@ enum SpacesLogic {
     return spaces[((index + step) % count + count) % count].spaceID
   }
 
-  /// The Space Ctrl+`number` shows: the first nine, counting from 1.
+  /// The Space its number shortcut shows: the first nine, counting from 1.
   static func space(number: Int, in spaces: [any ClairSpace]) -> SpaceID? {
     guard (1...9).contains(number), number <= spaces.count else { return nil }
     return spaces[number - 1].spaceID
@@ -41,28 +41,61 @@ enum SpacesLogic {
     let name: String
     /// The Space's emoji, or nil for a dot.
     let icon: String?
-    let isCurrent: Bool
+    private(set) var isCurrent: Bool
     /// For the runtime suite: "clair.space.1" for the first Space.
     let identifier: String
+    /// The name of the Space's profile, for its tooltip's chip: nil with one
+    /// profile, where it says nothing.
+    var profileName: String?
+    /// The keys that show the Space, such as ⌃ and 1, for its tooltip: none
+    /// from the tenth Space on.
+    var shortcut: [String] = []
 
     var id: SpaceID { spaceID }
 
     /// The same item, not marked current, as while the New Space form shows.
     var notCurrent: SwitcherItem {
-      SwitcherItem(spaceID: spaceID, name: name, icon: icon, isCurrent: false, identifier: identifier)
+      var item = self
+      item.isCurrent = false
+      return item
     }
   }
 
+  /// How many Spaces have a shortcut: the numbers 1 to 9.
+  static let shortcutCount = 9
+
+  /// The keys that show a Space.
+  struct Shortcut: Equatable {
+    /// The number's key, "1" to "9": a menu item's key equivalent.
+    let key: String
+    let modifier: SpaceShortcutModifier
+
+    /// The key caps, for the switcher's tooltip.
+    var keys: [String] { [modifier.symbol, key] }
+  }
+
+  /// The shortcut of the Space at `index` while Spaces take `modifier`, or
+  /// nil from the tenth Space on. The one place that says what a Space's
+  /// keys are.
+  static func shortcut(forSpaceAt index: Int, modifier: SpaceShortcutModifier) -> Shortcut? {
+    (0..<shortcutCount).contains(index) ? Shortcut(key: "\(index + 1)", modifier: modifier) : nil
+  }
+
   /// One item per Space, in order, or none with one Space unless
-  /// `includingOne`, as while the New Space form shows.
-  static func switcherItems(_ spaces: [any ClairSpace], shown: SpaceID, includingOne: Bool = false)
-    -> [SwitcherItem]
-  {
+  /// `includingOne`, as while the New Space form shows. Each has its
+  /// profile's name while there is more than one of `profiles`, and its
+  /// shortcut's keys with `modifier`.
+  static func switcherItems(
+    _ spaces: [any ClairSpace], profiles: [any ClairProfile] = [], shown: SpaceID, includingOne: Bool = false,
+    modifier: SpaceShortcutModifier = .control
+  ) -> [SwitcherItem] {
     guard spaces.count > 1 || (includingOne && !spaces.isEmpty) else { return [] }
     return spaces.enumerated().map { index, space in
       SwitcherItem(
         spaceID: space.spaceID, name: space.name, icon: space.icon, isCurrent: space.spaceID == shown,
-        identifier: "clair.space.\(index + 1)")
+        identifier: "clair.space.\(index + 1)",
+        profileName: profiles.count > 1 ? profiles.first { $0.profileID == space.profileID }?.name : nil,
+        shortcut: shortcut(forSpaceAt: index, modifier: modifier)?.keys ?? [])
     }
   }
 
@@ -96,6 +129,26 @@ enum SpacesLogic {
     return best
   }
 
+  /// How far each item's drawing moves along the strip while the item at
+  /// `index` is dragged and would land at `target`: every item it has passed
+  /// moves by the dragged item's width toward the place it left, which opens
+  /// a gap as wide as the dragged item where it would land; the others, and
+  /// the dragged item itself, don't move. The width is the dragged item's,
+  /// since a compact strip's wide item is wider than the rest, and the side
+  /// comes from the centres, so a strip laid out right to left moves them the
+  /// right way.
+  static func dragOffsets(from index: Int, to target: Int, widths: [CGFloat], centers: [CGFloat]) -> [CGFloat] {
+    let none = [CGFloat](repeating: 0, count: widths.count)
+    guard widths.count == centers.count, widths.indices.contains(index), widths.indices.contains(target),
+      index != target
+    else { return none }
+    let passed = target < index ? target..<index : (index + 1)..<(target + 1)
+    return widths.indices.map { slot in
+      guard passed.contains(slot) else { return 0 }
+      return centers[index] > centers[slot] ? widths[index] : -widths[index]
+    }
+  }
+
   // MARK: Menus
 
   /// An item of the Space header's menu (spaces spec, "Space header").
@@ -110,12 +163,43 @@ enum SpacesLogic {
     let isEnabled: Bool
   }
 
-  /// An item of the footer's plus menu (sidebar spec, "Plus menu").
+  /// An item of the footer's plus menu (sidebar spec, "Plus menu"), with its
+  /// icon, its title and its shortcut, as Arc's rows.
   enum PlusMenuItem: Equatable {
     case newSpace, newFolder, divider, newTab
+
+    /// The row's SF Symbol, or nil for the line.
+    var symbol: String? {
+      switch self {
+      case .newSpace: "plus.rectangle.portrait"
+      case .newFolder: "folder"
+      case .divider: nil
+      case .newTab: "plus.rectangle"
+      }
+    }
+
+    /// The row's title, or nil for the line. New Space has no ellipsis
+    /// here, as in Arc; the Spaces menu keeps its own.
+    var title: String? {
+      switch self {
+      case .newSpace:
+        String(
+          localized: "New Space", bundle: #bundle,
+          comment: "Row of the popover the sidebar's + button opens. Starts making a new Space.")
+      case .newFolder:
+        String(
+          localized: "New Folder", bundle: #bundle,
+          comment: "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.")
+      case .divider: nil
+      case .newTab: NewTabRowView.title
+      }
+    }
+
+    /// The keys shown at the row's trailing end, as the menu bar's.
+    var shortcut: [String] { self == .newTab ? ["⌘", "T"] : [] }
   }
 
-  /// The plus menu: New Space…, New Folder, a divider and New Tab, or New
+  /// The plus menu: New Space, New Folder, a divider and New Tab, or New
   /// Tab alone in incognito and guest windows.
   static func plusMenu(showsSpaces: Bool) -> [PlusMenuItem] {
     showsSpaces ? [.newSpace, .newFolder, .divider, .newTab] : [.newTab]
@@ -143,7 +227,6 @@ enum SpacesLogic {
             """),
         command: .setProfile, isEnabled: true),
       nil,
-      // add-tab-folders D6.
       MenuItem(
         title: String(
           localized: "New Folder", bundle: #bundle,
@@ -327,7 +410,7 @@ enum SpacesLogic {
   }
 }
 
-/// A Space's icon is one emoji (add-spaces design D10).
+/// A Space's icon is one emoji.
 enum SpaceIcon {
   /// What typing or picking `text` into the icon field does.
   enum Edit: Equatable {

@@ -319,7 +319,7 @@ A source profile's bookmarks SHALL come over as they are, with no folder added a
 
 #### Scenario: Arc bookmarks
 - **WHEN** Arc's "Work" has "Google" in its bookmarks bar and "Docs" in Other Bookmarks, and Clair has no profile "Work"
-- **THEN** the new profile "Work"'s Bookmarks menu lists "Google" then "Docs", and no Heads Up dialog shows
+- **THEN** the new profile "Work"'s Bookmarks menu lists "Google" then "Docs", and no Bookmarks Bar notice shows
 
 ### Requirement: History from an import
 A source profile's history SHALL come over into the destination profile's history, with each page's URL, title, visit count and last visit, so History and the command bar's suggestions offer it. Safari's history SHALL come from its export. A page SHALL gain no visit when the destination profile's history already has it visited at the source's last visit or later; otherwise its newer visit SHALL be added to the existing page.

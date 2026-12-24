@@ -5,16 +5,15 @@
 import AppKit
 import ClairHost
 
-/// The top of the sidebar, as in Arc (migrate-sidebar-to-appkit D20): the
-/// top row, then the URL field 6 pt below it, the pinned extensions 8 pt
-/// below that, and in an incognito window its badge, where a normal window
-/// shows its Space. While the toolbar shows, the field and the extensions are
-/// in it (add-page-toolbar D5); a split's pane headers leave them here, as in
-/// Arc. The New Space form takes the field's place too.
+/// The top of the sidebar, as in Arc: the top row, then the URL field 6 pt
+/// below it, the pinned extensions 8 pt below that, and in an incognito
+/// window its badge, where a normal window shows its Space. While the toolbar
+/// shows, the field and the extensions are in it; a split's pane headers
+/// leave them here, as in Arc. The New Space form takes the field's place
+/// too.
 ///
-/// One column (adopt-idiomatic-appkit-window D6), which leaves out what
-/// doesn't show; it reads the model in `updateConstraints()` and `layout()`
-/// (D9).
+/// One column, which leaves out what doesn't show; it reads the model in
+/// `updateConstraints()` and `layout()`.
 final class SidebarTopView: NSView {
   /// The gaps above the field, the extensions and the badge, and their side
   /// insets.

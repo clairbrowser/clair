@@ -14,12 +14,12 @@ enum AnchorControl: Hashable {
   case downloads
 }
 
-/// Where a Chromium bubble attaches (design D7): below its control in the
-/// toolbar while the toolbar shows (add-page-toolbar D6), unless the user
-/// last used the sidebar's while a split shows both; else to its control
-/// in the sidebar while the sidebar is shown in place, or else to the card's
-/// top-leading corner. A revealed sidebar slides away when the pointer
-/// leaves, which would orphan a bubble, so it never anchors one.
+/// Where a Chromium bubble attaches: below its control in the toolbar while
+/// the toolbar shows, unless the user last used the sidebar's while a split
+/// shows both; else to its control in the sidebar while the sidebar is shown
+/// in place, or else to the card's top-leading corner. A revealed sidebar
+/// slides away when the pointer leaves, which would orphan a bubble, so it
+/// never anchors one.
 struct AnchorResolver {
   /// Chromium's kNoToolbarLeftOffset, from the card's leading edge.
   static let fallbackInset: CGFloat = 40

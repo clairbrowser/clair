@@ -5,8 +5,8 @@
 import Foundation
 
 /// Whether the browser controls show in a toolbar above the page or in the
-/// sidebar (add-page-toolbar design D8). On unless the user turned it off;
-/// windows observe it, so a change reaches every open window at once.
+/// sidebar. On unless the user turned it off; windows observe it, so a change
+/// reaches every open window at once.
 struct ToolbarPreference {
   static let key = "ClairShowsToolbar"
 
@@ -34,9 +34,8 @@ struct ToolbarPreference {
   }
 }
 
-/// Where a window's browser controls show (add-page-toolbar design D1): the
-/// one rule every view follows, so split view only has to change the pane
-/// count.
+/// Where a window's browser controls show: the one rule every view follows,
+/// so split view only has to change the pane count.
 struct PageHeaderPolicy: Equatable {
   /// Whether each pane shows a header above its page.
   let panesShowHeader: Bool

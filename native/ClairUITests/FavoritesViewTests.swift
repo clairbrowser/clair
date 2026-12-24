@@ -9,8 +9,7 @@ import Testing
 @testable import ClairUI
 
 /// The favorites' AppKit view: what it shows, where its tiles go, the room
-/// they make for a drag, and the drop zone closing when a drag ends
-/// (migrate-sidebar-to-appkit D19; adopt-idiomatic-appkit-window D6, D9).
+/// they make for a drag, and the drop zone closing when a drag ends.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct FavoritesViewTests {
@@ -47,9 +46,22 @@ struct FavoritesViewTests {
   }
 
   /// Lets the view follow the model, and lays it out.
-  private func settle(for seconds: TimeInterval = 0.05) {
-    RunLoop.main.run(until: .now + seconds)
+  private func settle(for seconds: TimeInterval? = nil) {
+    if let seconds { RunLoop.main.run(until: .now + seconds) } else { runLoopTurn() }
     view.superview?.layoutSubtreeIfNeeded()
+  }
+
+  /// Runs the run loop, laying out after each turn, until `done` holds, for
+  /// at most two seconds.
+  private func settle(until done: () -> Bool) {
+    let deadline = Date.now + 2
+    var turns = 0
+    repeat {
+      // What's still missing after two turns takes time of its own.
+      if turns < 2 { runLoopTurn() } else { RunLoop.main.run(mode: .default, before: .now + 0.02) }
+      turns += 1
+      view.superview?.layoutSubtreeIfNeeded()
+    } while !done() && Date.now < deadline
   }
 
   private func addFavorites(_ count: Int) {
@@ -81,7 +93,7 @@ struct FavoritesViewTests {
   }
 
   /// A favorite added or removed in the model shows after the next layout
-  /// pass, with nothing telling the view (D9).
+  /// pass, with nothing telling the view.
   @Test func theTilesFollowTheModel() {
     addFavorites(1)
     w.host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
@@ -174,8 +186,8 @@ struct FavoritesViewTests {
   /// Favorites coming and going never leave the grid holding cells whose
   /// tiles are gone, whose empty columns AppKit would ask to be no width at
   /// all, against the grid's own.
-  @Test func favoritesComingAndGoingLogNoLayoutErrors() throws {
-    let start = Date()
+  @Test func favoritesComingAndGoingLogNoLayoutErrors() async throws {
+    let start = LayoutLogMark()
     let pins = (0..<3).map { w.host.addPin(url: "https://\($0).example/", title: "\($0)", inSpace: nil) }
     settle()
     w.host.removePin(pins[1])
@@ -188,13 +200,13 @@ struct FavoritesViewTests {
     settle()
     w.model.favoritesDropSlot = nil
     settle()
-    let errors = try appKitLayoutErrors(since: start)
+    let errors = try await appKitLayoutErrors(since: start)
     #expect(errors.isEmpty, "\(errors.map { $0.message.prefix(400) })")
   }
 
   /// The favorites wrap to the width as Arc's do: four square tiles across
   /// at 228 pt, two rows of two at 220, and back, with nothing but the width
-  /// telling the view (wrap-favorites-to-sidebar-width).
+  /// telling the view.
   @Test func fourFavoritesWrapAndUnwrapWithTheWidth() {
     addFavorites(4)
     func rows() -> Int { Set(view.tiles.map { frame(of: $0).minY }).count }
@@ -280,7 +292,7 @@ struct FavoritesViewTests {
     defer { window.orderOut(nil) }
     let superview = try #require(view.superview)
     w.model.favoritesDropSlot = 1
-    RunLoop.main.run(until: .now + 0.01)
+    runLoopTurn()
     view.removeFromSuperview()
     defer {
       superview.addSubview(constrained: view)
@@ -304,7 +316,10 @@ struct FavoritesViewTests {
     w.model.favoritesDropSlot = 0
     settle(for: 0.02)
     w.controller.removePin(w.model.favorites[0].pinID)
-    settle(for: 0.7)
+    settle {
+      view.tiles.isEmpty && w.model.favoritesDropSlot == nil && view.section == .dropZone(isOpen: false)
+        && view.frame.height == 0
+    }
     #expect(view.tiles.isEmpty)
     #expect(w.model.favoritesDropSlot == nil)
     #expect(view.section == .dropZone(isOpen: false))
@@ -381,7 +396,7 @@ struct FavoritesViewTests {
     }
   }
 
-  // MARK: Soundness (D12)
+  // MARK: Soundness
 
   /// At both sidebar limits and in a window too short for them, whatever
   /// the favorites show.
@@ -409,7 +424,7 @@ struct FavoritesViewTests {
       sizes: [NSSize(width: 164, height: 300), NSSize(width: 500, height: 30)])
   }
 
-  // MARK: The recording dot (add-tab-recording-indicator)
+  // MARK: The recording dot
 
   /// A favorite's tile showing `content`'s one page, recording or not.
   private func recordingTile(_ isRecording: Bool) -> FavoriteTileView {
@@ -417,7 +432,7 @@ struct FavoritesViewTests {
     tile.show(
       FavoriteTileView.Content(
         id: "mail", pages: [FavoriteTileView.Page(title: "Mail", icon: nil, menu: { [] })], isSelected: true,
-        isLoading: false, peek: nil, isRecording: isRecording, dragItem: .pin("mail"), open: {}))
+        isLoading: false, peek: nil, indicators: isRecording ? .camera : [], dragItem: .pin("mail"), open: {}))
     return tile
   }
 
@@ -493,6 +508,87 @@ struct FavoritesViewTests {
     #expect(tile.recordingDot.isHidden)
   }
 
+  // MARK: The music notes
+
+  /// A favorite's tile whose page plays on a music site, or not.
+  private func musicTile(_ playsMusic: Bool) -> FavoriteTileView {
+    let tile = FavoriteTileView()
+    tile.show(
+      FavoriteTileView.Content(
+        id: "music", pages: [FavoriteTileView.Page(title: "Music", icon: nil, menu: { [] })], isSelected: false,
+        isLoading: false, peek: nil, playsMusic: playsMusic, dragItem: .pin("music"), open: {}))
+    return tile
+  }
+
+  @Test func aTileWithNotesIsSound() {
+    expectSoundLayout(of: musicTile(true), sizes: Self.tileSizes)
+  }
+
+  /// The notes sit over the tile, above its icon, and the icon keeps its
+  /// place; VoiceOver doesn't find them and a press there is the tile's.
+  @Test func theNotesLeaveTheIconInItsPlace() throws {
+    let size = NSSize(width: 47, height: 47)
+    func laidOut(_ playsMusic: Bool) throws -> (tile: FavoriteTileView, icon: CGRect, window: NSWindow) {
+      let tile = musicTile(playsMusic)
+      let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: true)
+      window.isReleasedWhenClosed = false
+      let content = FlippedTestView(frame: NSRect(origin: .zero, size: size))
+      window.contentView = content
+      content.addSubview(constrained: tile)
+      NSLayoutConstraint.activate([
+        tile.leadingAnchor.constraint(equalTo: content.leadingAnchor), tile.topAnchor.constraint(equalTo: content.topAnchor),
+        tile.widthAnchor.constraint(equalToConstant: size.width),
+      ])
+      content.layoutSubtreeIfNeeded()
+      let icon = try #require(tile.subviews.first { $0 is PageIconView })
+      return (tile, icon.frame, window)
+    }
+    let plain = try laidOut(false), music = try laidOut(true)
+    defer {
+      plain.window.contentView = nil
+      music.window.contentView = nil
+    }
+    #expect(plain.tile.notes.isHidden && !music.tile.notes.isHidden)
+    #expect(music.icon == plain.icon)
+    let notes = music.tile.notes.frame
+    // They start at the icon's top, within the half point a 1x screen rounds.
+    #expect(abs(notes.maxY - (size.height / 2 - Metrics.FavoriteTile.iconSize / 2 + 2)) <= 0.5)
+    #expect((music.tile.accessibilityChildren() ?? []).isEmpty)
+    let middle = music.tile.convert(NSPoint(x: notes.midX, y: notes.midY), to: music.tile.superview)
+    #expect(music.tile.superview?.hitTest(middle) === music.tile)
+  }
+
+  /// favorites, "Music notes on a favorite's tile": the tile follows its
+  /// page's playback, laid out again with nothing telling it, selected or
+  /// not, and shows none once its page has left the music site.
+  @Test func aTileFollowsItsPagesMusic() throws {
+    view.reducesMotion = { false }
+    let pinID = w.host.addPin(url: "https://music.youtube.com/", title: "Music", inSpace: nil)
+    let other = w.browser.addTab(title: "Other", url: "https://other.example/")
+    settle { view.tiles.count == 1 }
+    w.controller.openPin(pinID)
+    settle { view.tiles.first?.isAccessibilitySelected() == true }
+    let tab = try #require(w.host.boundTab(of: pinID))
+    let tile = try #require(view.tiles.first)
+    #expect(tile.notes.isHidden)
+    w.browser.change(tab.with(mediaPlayback: .playing))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(tile.isAccessibilitySelected() && !tile.notes.isHidden && tile.notes.isPlaying)
+    // No longer selected, it still shows them.
+    w.browser.setActive(other.tabID)
+    settle { view.tiles.first?.isAccessibilitySelected() == false }
+    #expect(tile.isAccessibilitySelected() == false && !tile.notes.isHidden)
+    w.browser.change(try #require(w.host.boundTab(of: pinID)).with(mediaPlayback: .paused))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(tile.notes.isHidden && !tile.notes.isPlaying)
+    // Playing again, on a site that isn't a music site.
+    w.browser.change(
+      try #require(w.host.boundTab(of: pinID)).with(url: "https://www.youtube.com/", mediaPlayback: .playing))
+    view.superview?.layoutSubtreeIfNeeded()
+    #expect(tile.notes.isHidden)
+  }
+
   /// split-view, "Recording dot on a split": a favorited split's tile shows
   /// no dot while either of its pages records.
   @Test func aFavoritedSplitsTileShowsNoDot() throws {
@@ -513,13 +609,42 @@ struct FavoritesViewTests {
 
   /// A mouse event at `point` of `tile`, in the test's window.
   private func event(
-    _ type: NSEvent.EventType, at point: NSPoint, of tile: NSView, modifiers: NSEvent.ModifierFlags = []
+    _ type: NSEvent.EventType, at point: NSPoint, of tile: NSView, modifiers: NSEvent.ModifierFlags = [],
+    clickCount: Int = 1
   ) throws -> NSEvent {
     let window = try #require(tile.window)
     return try #require(
       NSEvent.mouseEvent(
         with: type, location: tile.convert(point, to: nil), modifierFlags: modifiers, timestamp: 0,
-        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1))
+  }
+
+  /// favorites, "Double-clicking a favorite goes back to its pinned URL": a
+  /// double-click sends a favorite navigated away back, once, and neither a
+  /// favorite at its pinned URL, which the host would reload, nor a
+  /// favorited split, which has no Back to Pinned URL.
+  @Test(arguments: [(false, true, 1), (false, false, 0), (true, true, 0)])
+  func aDoubleClickGoesBackToThePinnedURL(isSplit: Bool, isNavigatedAway: Bool, goesBack: Int) throws {
+    let pinID =
+      isSplit
+      ? w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)[0]
+      : w.host.addPin(url: "https://a.example/", title: "A", inSpace: nil)
+    settle()
+    w.controller.openPin(pinID)
+    settle()
+    if isNavigatedAway {
+      w.browser.change(try #require(w.host.boundTab(of: pinID)).with(url: "https://a.example/settings"))
+      // The engine posts the pins again once the navigation commits.
+      w.host.rebind(pinID, to: try #require(w.host.boundTab(of: pinID)))
+      settle()
+    }
+    let tile = try #require(view.tiles.first)
+    let middle = NSPoint(x: tile.bounds.midX, y: tile.bounds.midY)
+    for clickCount in 1...2 {
+      tile.mouseDown(with: try event(.leftMouseDown, at: middle, of: tile, clickCount: clickCount))
+      tile.mouseUp(with: try event(.leftMouseUp, at: middle, of: tile, clickCount: clickCount))
+    }
+    #expect(w.host.commands.filter { $0 == "returnToPinnedURL \(pinID)" }.count == goesBack)
   }
 
   /// A pressed tile draws smaller about its middle, as a pressed row does,

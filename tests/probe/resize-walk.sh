@@ -1,10 +1,11 @@
 #!/bin/bash
 # Resizes the test copy's window through its sizes in each of a list of
 # states, and fails when Clair logs a layout fault or an element of the
-# window leaves it (tests/probe/README.md, adopt-idiomatic-appkit-window D12).
+# window leaves it (tests/probe/README.md).
 #
 #   resize-walk.sh [--app <path>] [--states <state>[,<state>]...] [--steps <n>]
-#                  [--appearance light|dark] [--incognito] [--recording] [--list]
+#                  [--appearance light|dark] [--incognito] [--recording] [--selection]
+#                  [--media] [--list]
 #
 # It launches the checkout's Clair, or the one --app names, in
 # sidebar-state.sh's state with its layout check on, and in each state
@@ -24,8 +25,8 @@
 # default width), hidden, revealed (hidden, then shown over the page by the
 # pointer at the window's edge), toolbar, split, peek, command-bar, find,
 # page-full-screen (a page in full screen, which takes the screen and isn't
-# resized: it's checked once) and widest (the sidebar at 500 pt, which
-# relaunches Clair). --states runs some of them, in the order given.
+# resized: it's checked once), widest (the sidebar at 500 pt, which
+# relaunches Clair) and narrowest (the sidebar at 164 pt, which does too). --states runs some of them, in the order given.
 #
 # --appearance switches the Mac to Light or Dark Mode for the walk, and back
 # after; without it the walk runs in the Mac's. --incognito walks an
@@ -34,24 +35,33 @@
 #
 # --recording launches Clair with sidebar-state.sh's --camera and turns the
 # Today tab "Renamed tab" into pages/camera.html, which keeps the camera, so
-# its row shows the recording dot (add-tab-recording-indicator); a state
-# whose tree lacks clair.recordingDot while the sidebar shows fails. It
-# doesn't go with --incognito.
+# its row shows the recording dot; a state whose tree lacks clair.recordingDot
+# while the sidebar shows fails. It doesn't go with --incognito.
+#
+# --media turns the Today tab "Renamed tab" into pages/media.html, which
+# plays in the background, so the sidebar shows a media player's card; a state
+# whose tree lacks clair.mediaPlayer while the sidebar shows fails. It doesn't
+# go with --incognito or --recording, which uses the same tab.
+#
+# --selection Cmd+clicks the first two Today tabs after each launch, so they
+# are selected with the active one; a state whose tree has fewer than three
+# selected tab rows while the sidebar shows fails. It goes only with the states
+# that keep a selection (shown, hidden, revealed, widest and narrowest), named
+# with --states, and not with --incognito.
 #
 # Each fault is printed, and the exit status is 1 when there is any. A few
-# that main has too, and that a later phase of the change fixes, are printed
-# as known and fail nothing (`known`). It drives Clair through the probe and
-# resizes its window through System Events: leave the Mac alone while it
-# runs. It changes Clair's preferences, which it puts back, as compare.sh
-# does.
+# that main has too, and that a later change fixes, are printed as known and
+# fail nothing (`known`). It drives Clair through the probe and resizes its
+# window through System Events: leave the Mac alone while it runs. It changes
+# Clair's preferences, which it puts back, as compare.sh does.
 
 set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-all_states="shown hidden revealed toolbar split peek command-bar find page-full-screen widest"
+all_states="shown hidden revealed toolbar split peek command-bar find page-full-screen widest narrowest"
 arguments=("$@")
-app="" states="$all_states" steps=6 appearance="" incognito="" recording=""
+app="" states="$all_states" steps=6 appearance="" incognito="" recording="" selection="" media=""
 while (($# > 0)); do
   case "$1" in
     --app) app="${2-}"; shift 2 || die "--app needs a path" ;;
@@ -66,15 +76,29 @@ while (($# > 0)); do
       shift 2 ;;
     --incognito) incognito=1; shift ;;
     --recording) recording=1; shift ;;
+    --selection) selection=1; shift ;;
+    --media) media=1; shift ;;
     --list) tr ' ' '\n' <<<"$all_states"; exit 0 ;;
     *) sed -n '/^#   resize-walk.sh/p' "${BASH_SOURCE[0]}" | sed 's/^# *//' >&2; exit 2 ;;
   esac
 done
 [[ "$steps" =~ ^[1-9][0-9]?$ ]] || die "--steps needs a number from 1 to 99"
 [[ -z "$recording" || -z "$incognito" ]] || die "--recording doesn't go with --incognito"
+[[ -z "$media" || -z "$incognito$recording" ]] || die "--media doesn't go with --incognito or --recording"
 for state in $states; do
   [[ " $all_states " == *" $state "* ]] || die "no state named $state; see --list"
 done
+# An incognito window has no Today tabs to select, and the other states'
+# setup presses a row or changes the active tab, which ends the selection.
+[[ -z "$selection" || -z "$incognito" ]] || die "--selection doesn't go with --incognito"
+if [[ -n "$selection" ]]; then
+  for state in $states; do
+    case "$state" in
+      shown | hidden | revealed | widest | narrowest) ;;
+      *) die "--selection goes with the states shown, hidden, revealed, widest and narrowest: name them with --states" ;;
+    esac
+  done
+fi
 
 # One script at a time changes Clair's preferences: a second would save the
 # first's test settings as the owner's (lib.sh).
@@ -136,6 +160,14 @@ launch() {
     click clair.tabRow left 4
     probe "sleep 1" >/dev/null
   fi
+  if [[ -n "$media" ]]; then
+    # "Renamed tab", the first Today tab, which no state uses, plays in the
+    # background, and the last Today tab shows again.
+    click "Renamed tab"
+    probe "sleep 1" "key l cmd" "sleep 1" "type localhost:8765/media.html" "key return" "sleep 3" >/dev/null
+    click clair.tabRow left 4
+    probe "sleep 1" >/dev/null
+  fi
   if [[ -n "$incognito" ]]; then
     # In front of the window sidebar-state.sh set up: the probe's main
     # window, and System Events' first.
@@ -147,6 +179,21 @@ launch() {
     # Its new tab page keeps the keyboard from Cmd+L until it's clicked, so
     # every state starts with the keyboard in the page.
     probe "click 700 600" "sleep 0.5" >/dev/null
+  fi
+  if [[ -n "$selection" ]]; then
+    # The first two Today tabs, with the active one: three rows.
+    local window spot n
+    window="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $1, $2 }')"
+    for n in 1 2; do
+      spot="$(probe tree | awk -v nth="$n" -v origin="$window" '
+        BEGIN { split(origin, o, " ") }
+        /identifier: .clair\.tabRow./ && ++seen == nth && match($0, /\{\{[-0-9.]+, [-0-9.]+\}, \{[0-9.]+, [0-9.]+\}\}/) {
+          s = substr($0, RSTART, RLENGTH); gsub(/[{},]/, " ", s); split(s, f, " ")
+          printf "%d %d", f[1] + f[3] / 2 - o[1], f[2] + f[4] / 2 - o[2]; exit }')"
+      [[ -n "$spot" ]] || die "the sidebar has no Today tab number $n to select"
+      probe "click $spot cmd" "sleep 0.5" >/dev/null
+    done
+    probe "hover 700 600" "sleep 0.5" >/dev/null
   fi
 }
 
@@ -229,12 +276,11 @@ check_tree() {
 }
 
 # Whether the element on the tree's line `$1` is past the window's edge in a
-# way a later phase of adopt-idiomatic-appkit-window fixes, and `main` does
-# too: it's printed, and fails nothing. Take each out with its fix.
+# way a later change fixes, and `main` does too: it's printed, and fails
+# nothing. Take each out with its fix.
 known() {
   case "$state:$1" in
-    # None is left: the Peek's buttons, the last, stay in the window since
-    # task group 3. One a later phase fixes goes here, as
+    # None is left. One a later change fixes goes here, as
     # <state>:*"identifier: '<identifier>'"*) return 0 ;;
     *) return 1 ;;
   esac
@@ -278,6 +324,23 @@ check_recording() {
     fault "the tree has no clair.recordingDot, though a tab keeps the camera"
 }
 
+# With --media, a fault unless the tree has a media player's card, while the
+# sidebar shows.
+check_media() {
+  [[ -n "$media" && "$state" != hidden ]] || return 0
+  grep -q "identifier: 'clair.mediaPlayer'" <<<"$(probe tree)" ||
+    fault "the tree has no clair.mediaPlayer, though a tab plays in the background"
+}
+
+# With --selection, a fault unless three tab rows are selected, while the
+# sidebar shows.
+check_selection() {
+  [[ -n "$selection" && "$state" != hidden ]] || return 0
+  local count
+  count="$(probe tree | grep -c "identifier: 'clair.tabRow'.*, Selected" || true)"
+  ((count >= 3)) || fault "the tree has $count selected tab rows, not the three --selection selects"
+}
+
 # Resizes the window through its sizes, checking the tree at each, and gives
 # it back its size, which the states' clicks are placed in.
 walk() {
@@ -285,9 +348,12 @@ walk() {
   pid="$(clair_pid)"
   [[ -n "$pid" ]] || die "$state: the test copy doesn't run"
   check_recording
+  check_media
+  check_selection
   before="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $3, $4 }')"
   while read -r width height; do
     resize "$pid" "$width" "$height"
+    check_media
     sleep 0.8
     check_tree "$width × $height"
   done < <(sizes)
@@ -322,6 +388,7 @@ run_state() {
   case "$state" in
     shown) walk ;;
     widest) walk ;;
+    narrowest) walk ;;
     hidden)
       probe "key s cmd" "sleep 1.5" >/dev/null
       walk
@@ -387,6 +454,7 @@ rm -f "$out/seen.log"
 for state in $states; do
   wanted=228
   [[ "$state" == widest ]] && wanted=500
+  [[ "$state" == narrowest ]] && wanted=164
   [[ "$launched_width" == "$wanted" ]] || launch "$wanted"
   echo "$state"
   run_state

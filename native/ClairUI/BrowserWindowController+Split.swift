@@ -5,7 +5,7 @@
 import AppKit
 import ClairHost
 
-/// The window's split view (add-split-view design D2, D3, D8, D9, D13).
+/// The window's split view.
 extension BrowserWindowController: SplitActions {
   /// Wires the divider, the panes' hover, drops on the page and the
   /// modifier keys the link status reads.
@@ -14,8 +14,8 @@ extension BrowserWindowController: SplitActions {
     panes.onRatioChosen = { [weak self] ratio, split in
       self?.browser?.setSplitRatio(ratio, of: split.leadingID)
     }
-    for (index, card) in [pageArea.card, pageArea.secondCard].enumerated() {
-      card.onHover = { [weak model] inside in
+    for (index, band) in pageArea.paneHoverBands.enumerated() {
+      band.onHover = { [weak model] inside in
         guard let model else { return }
         if inside {
           model.hoveredPane = index
@@ -60,7 +60,7 @@ extension BrowserWindowController: SplitActions {
     drop.onLeave = { [weak self] in
       self?.endPageDragStandIn()
     }
-    // D13a: the link status follows Option and Shift as they're pressed.
+    // The link status follows Option and Shift as they're pressed.
     flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
       MainActor.assumeIsolated {
         guard let self, event.window === self.browserWindow, self.model.statusText != nil else { return }
@@ -88,11 +88,11 @@ extension BrowserWindowController: SplitActions {
     case .pin(let pinID):
       guard let pin = model.spaces.pin(pinID), pin.tabID != ClairTabIDNone else { return nil }
       return model.tab(ofPin: pin) ?? PinsLogic.tab(of: pin)
-    case .folder: return nil
+    case .folder, .rows: return nil
     }
   }
 
-  // MARK: The divider (D3)
+  // MARK: The divider
 
   /// The panes' split view, whose divider is the gap between them.
   var panes: PanesViewController { rootViewController.split.pageArea.panes }
@@ -112,7 +112,7 @@ extension BrowserWindowController: SplitActions {
     }
   }
 
-  // MARK: Drops on the page (D8)
+  // MARK: Drops on the page
 
   /// The tab the page shows for a drag of `tabID` over it: the shown row's,
   /// or, while that's the dragged tab itself, the tab shown before it, which
@@ -154,30 +154,33 @@ extension BrowserWindowController: SplitActions {
 
   private func dropped(_ item: SidebarDragItem, on zone: SplitLogic.DropZone) {
     model.pageDrop = nil
-    // What it lands on, before a closed pin's page opens and becomes active:
-    // the stand-in, while the dragged tab's own page had shown.
+    // What it lands on: the stand-in, while the dragged tab's own page had
+    // shown.
     let standIn = pageDragStandIn
     pageDragStandIn = nil
     let shown = standIn.flatMap { $0.dragged == tab(of: item)?.tabID ? $0.shown : nil } ?? shownRowTabID
     let pane: TabID? =
       if case .pane(let index) = zone, let split = model.shownSplit { split.paneIDs[index] } else { nil }
-    guard let tabID = tab(of: item)?.tabID else {
-      // A pinned tab or favorite whose page isn't open opens first.
-      if case .pin(let pinID) = item {
-        whenPinOpens(pinID) { [weak self] tabID in
-          self?.split(dropping: tabID, on: zone, shown: shown, pane: pane)
-        }
-      }
-      return
-    }
+    guard let tabID = splitTab(of: item) else { return }
     split(dropping: tabID, on: zone, shown: shown, pane: pane)
   }
 
-  /// Opens a pin whose page is closed, then runs `then` with its tab.
-  func whenPinOpens(_ pinID: PinID, then: @escaping (TabID) -> Void) {
-    pendingPinSplit = (pinID, then)
-    browser?.openPin(pinID)
-    finishPendingPinSplit()
+  /// The tab a dragged row or tile splits as: a tab itself, or a copy of a
+  /// pinned tab's or favorite's page, which stays with its pin, closed or
+  /// not.
+  private func splitTab(of item: SidebarDragItem) -> TabID? {
+    switch item {
+    case .tab(let tabID): return tabID
+    case .pin(let pinID): return copy(ofPin: pinID)
+    // A selection makes no split.
+    case .folder, .rows: return nil
+    }
+  }
+
+  /// A copy of the pin's page for a split, or nil when there's none.
+  private func copy(ofPin pinID: PinID) -> TabID? {
+    guard let copy = browser?.openCopy(ofPin: pinID), copy != ClairTabIDNone else { return nil }
+    return copy
   }
 
   private func split(dropping tabID: TabID, on zone: SplitLogic.DropZone, shown: TabID, pane: TabID?) {
@@ -190,53 +193,30 @@ extension BrowserWindowController: SplitActions {
     }
   }
 
-  // MARK: Drops on a tab's row (migrate-sidebar-to-appkit D9)
+  // MARK: Drops on a tab's row
 
   /// A tab, pinned tab or favorite dropped on the middle of a tab's row: a
   /// split of the row's page and the dropped one, which takes `side` and the
-  /// focus. A pin whose page is closed opens first; the list allows no pair
-  /// of two pins.
+  /// focus. A pinned tab's or favorite's page joins as a copy, its pin
+  /// keeping it, open or not; the list allows no pair of two pins.
   func split(dropping item: SidebarDragItem, onto target: SidebarDragItem, side: SplitSide) {
-    guard item != target, item.isTabOrPin, target.isTabOrPin else { return }
-    withTab(of: target) { [weak self] targetID in
-      self?.withTab(of: item) { [weak self] droppedID in
-        self?.browser?.split(tab: targetID, with: droppedID, side: side)
-      }
-    }
-  }
-
-  /// Runs `then` with a dragged tab's ID, or a pin's page's, opening it
-  /// first when it's closed.
-  private func withTab(of item: SidebarDragItem, then: @escaping (TabID) -> Void) {
-    switch item {
-    case .tab(let tabID):
-      then(tabID)
-    case .pin(let pinID):
-      guard let pin = model.spaces.pin(pinID) else { return }
-      if pin.tabID != ClairTabIDNone { then(pin.tabID) } else { whenPinOpens(pinID, then: then) }
-    case .folder:
-      break
-    }
-  }
-
-  /// A pin dropped on the page while closed has opened.
-  func finishPendingPinSplit() {
-    guard let pending = pendingPinSplit, let pin = model.spaces.pin(pending.pinID), pin.tabID != ClairTabIDNone
+    guard item != target, item.isTabOrPin, target.isTabOrPin,
+      let targetID = splitTab(of: target), let droppedID = splitTab(of: item)
     else { return }
-    pendingPinSplit = nil
-    pending.then(pin.tabID)
+    browser?.split(tab: targetID, with: droppedID, side: side)
   }
 
   func splitWithTabItems(tab tabID: TabID?, pin pinID: PinID?) -> [MenuBuilder.Entry] {
     let ownTab = tabID ?? pinID.flatMap { model.spaces.pin($0) }?.tabID ?? ClairTabIDNone
     let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0.favicon) }, uniquingKeysWith: { first, _ in first })
-    // Runs `action` on the menu's tab, opening a closed pin's page first.
+    // Runs `action` on the menu's tab, or on a copy of a pin's page, which
+    // stays with its pin, open or not.
     let onOwnTab: (@escaping (TabID) -> Void) -> Void = { [weak self] action in
       guard let self else { return }
       if let tabID {
         action(tabID)
-      } else if let pinID, let pin = self.model.spaces.pin(pinID) {
-        if pin.tabID != ClairTabIDNone { action(pin.tabID) } else { self.whenPinOpens(pinID, then: action) }
+      } else if let pinID, let copy = self.copy(ofPin: pinID) {
+        action(copy)
       }
     }
     return SplitLogic.splitWithTabSubmenu(for: ownTab, today: model.tabs).compactMap { entry in
@@ -255,7 +235,7 @@ extension BrowserWindowController: SplitActions {
     }
   }
 
-  // MARK: Menus (D9)
+  // MARK: Menus
 
   /// View › Add Split View, and the menus' New Tab: a new tab page as the
   /// trailing pane, with the command bar; "Cannot Add New Pane" while split.
@@ -288,7 +268,7 @@ extension BrowserWindowController: SplitActions {
   }
 
   func splitWithNewTab(_ tabID: TabID) {
-    // D13b: the command bar opens on the new pane once it's active.
+    // The command bar opens on the new pane once it's active.
     opensCommandBarOnNewPane = true
     browser?.splitWithNewTab(tabID)
   }
@@ -317,12 +297,20 @@ extension BrowserWindowController: SplitActions {
     model.spaces.separatePinnedSplit(splitID)
   }
 
+  func duplicateSplit(of tabID: TabID) {
+    browser?.duplicateSplit(of: tabID)
+  }
+
+  func duplicatePinnedSplit(_ splitID: PinnedSplitID) {
+    browser?.duplicatePinnedSplit(splitID)
+  }
+
   func focusPane(_ tabID: TabID) {
     guard tabID != model.activeTabID, model.shownPeek?.parentID != tabID else { return }
     browser?.activate(tab: tabID)
   }
 
-  /// Peek's Open in Split View (D11).
+  /// Peek's Open in Split View.
   func openPeekInSplit() {
     guard let peek = model.shownPeek else { return }
     browser?.openPeekInSplit(of: peek.parentID)
@@ -332,8 +320,10 @@ extension BrowserWindowController: SplitActions {
 extension SidebarDragItem {
   /// Whether it's a tab or a pin, which can join a split.
   var isTabOrPin: Bool {
-    if case .folder = self { return false }
-    return true
+    switch self {
+    case .tab, .pin: true
+    case .folder, .rows: false
+    }
   }
 
   var pinID: PinID? {

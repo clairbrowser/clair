@@ -5,8 +5,7 @@
 import ClairHost
 import Foundation
 
-/// The user's choices about pinned tabs and favorites, kept across launches
-/// (add-pinned-tabs-and-favorites design D11).
+/// The user's choices about pinned tabs and favorites, kept across launches.
 struct PinsPreferences {
   /// The Spaces whose pinned section is collapsed, in every window.
   static let collapsedKey = "ClairCollapsedPinnedSpaces"

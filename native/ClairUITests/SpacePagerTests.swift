@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The Space pager, its pages and the Space header (migrate-sidebar-to-appkit
-/// D18).
+/// The Space pager, its pages and the Space header.
 @MainActor
 @Suite(.serialized)
 struct SpacePagerTests {
@@ -36,8 +35,8 @@ struct SpacePagerTests {
   }
 
   /// Lets the views follow the model, and lays them out.
-  private func settle(for seconds: TimeInterval = 0.05) {
-    RunLoop.main.run(until: .now + seconds)
+  private func settle(for seconds: TimeInterval? = nil) {
+    if let seconds { RunLoop.main.run(until: .now + seconds) } else { runLoopTurn() }
     pager.layoutSubtreeIfNeeded()
   }
 
@@ -75,7 +74,7 @@ struct SpacePagerTests {
       settle()
     }
     #expect(pager.outgoing == nil)
-    settle(for: 0.6)
+    runLoop(within: 2) { w.model.spaceSlide == nil }
     #expect(w.model.spaceSlide == nil)
   }
 
@@ -115,7 +114,7 @@ struct SpacePagerTests {
     #expect(header.menu(for: strip) != nil)
   }
 
-  // MARK: Layout (adopt-idiomatic-appkit-window D6, D12)
+  // MARK: Layout
 
   private func find<View: NSView>(_ type: View.Type, _ identifier: String, in view: NSView? = nil) -> View? {
     for child in (view ?? pager).subviews {
@@ -132,8 +131,8 @@ struct SpacePagerTests {
   private func expectSound(
     _ controls: [String] = [], widths: [CGFloat] = [164, 500], height: CGFloat = 600,
     sourceLocation: SourceLocation = #_sourceLocation
-  ) {
-    let start = Date().addingTimeInterval(-0.05)
+  ) async {
+    let start = LayoutLogMark()
     for width in widths {
       pager.frame.size = NSSize(width: width, height: height)
       settle()
@@ -154,7 +153,7 @@ struct SpacePagerTests {
       }
     }
     do {
-      for entry in try appKitLayoutErrors(since: start) {
+      for entry in try await appKitLayoutErrors(since: start) {
         Issue.record("AppKit: \(entry.message.prefix(600))", sourceLocation: sourceLocation)
       }
     } catch {
@@ -164,13 +163,13 @@ struct SpacePagerTests {
 
   /// Under the pointer, with pinned tabs: the chevron, the name slid aside
   /// for it, and More, the name cut short before More in a narrow sidebar.
-  @Test func theHoveredHeaderLaysOutSoundly() throws {
+  @Test func theHoveredHeaderLaysOutSoundly() async throws {
     w.controller.renameSpace(try #require(w.model.shownSpace).spaceID, to: String(repeating: "Long name ", count: 6))
     settle()
     let strip = try #require(find(SpaceHeaderStrip.self, "clair.spaceName"))
     strip.hover.mouseEntered(with: try enterExit(.mouseEntered))
     settle(for: 0.3)
-    expectSound(["clair.pinnedChevron", "clair.spaceMore"])
+    await expectSound(["clair.pinnedChevron", "clair.spaceMore"])
     let chevron = try #require(find(NSView.self, "clair.pinnedChevron"))
     let more = try #require(find(NSView.self, "clair.spaceMore"))
     // The icon and the name's row, beside the strip.
@@ -183,10 +182,10 @@ struct SpacePagerTests {
   }
 
   /// Renaming: the field takes the room before Done, both in the sidebar.
-  @Test func theRenameFieldLaysOutSoundly() throws {
+  @Test func theRenameFieldLaysOutSoundly() async throws {
     w.controller.beginRenamingSpace()
     settle()
-    expectSound(["clair.spaceNameField", "clair.spaceRenameDone"])
+    await expectSound(["clair.spaceNameField", "clair.spaceRenameDone"])
     let field = try #require(find(NSView.self, "clair.spaceNameField"))
     let done = try #require(find(NSView.self, "clair.spaceRenameDone"))
     #expect(field.convert(field.bounds, to: pager).maxX <= done.convert(done.bounds, to: pager).minX)
@@ -195,28 +194,28 @@ struct SpacePagerTests {
   }
 
   /// Picking the icon: the picker and its dashed square where the icon goes.
-  @Test func theIconPickerLaysOutSoundly() throws {
+  @Test func theIconPickerLaysOutSoundly() async throws {
     let picker = try #require(find(IconPickerView.self, "clair.spaceIconField"))
     picker.openPicker = {}
     w.controller.beginChangingSpaceIcon()
     settle()
-    expectSound(["clair.spaceIconField"])
+    await expectSound(["clair.spaceIconField"])
     w.controller.endEditingSpaceHeader()
     settle()
   }
 
   /// The New Space form, in the narrowest sidebar and a short window too.
-  @Test func theFormLaysOutSoundly() {
+  @Test func theFormLaysOutSoundly() async {
     w.controller.beginNewSpace()
     settle()
     let controls = ["clair.newSpaceIcon", "clair.newSpaceName", "clair.profilePopup", "clair.createSpace", "clair.cancelNewSpace"]
-    expectSound(controls)
-    expectSound(controls, widths: [164], height: 250)
+    await expectSound(controls)
+    await expectSound(controls, widths: [164], height: 250)
     w.controller.cancelNewSpace()
     settle()
   }
 
-  // MARK: Following the model (D9)
+  // MARK: Following the model
 
   /// The Space's name and icon show as the model has them, after a layout
   /// pass, with nothing telling the header.

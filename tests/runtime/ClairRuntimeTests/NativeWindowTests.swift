@@ -6,8 +6,8 @@ import AppKit
 import Foundation
 import XCTest
 
-/// The native window's fundamentals (replace-browser-window design D14): the
-/// build-pipeline spec's native window coverage. XCUITest finds ClairUI's views by accessibility identifier, and
+/// The native window's fundamentals: the build-pipeline spec's native window
+/// coverage. XCUITest finds ClairUI's views by accessibility identifier, and
 /// DevTools reads the pages' state.
 @MainActor
 class NativeWindowTestCase: RuntimeTestCase {
@@ -65,7 +65,7 @@ class NativeWindowTestCase: RuntimeTestCase {
 extension XCUIApplication {
   /// Clair's native windows: those with a page's card, or a split's panes.
   /// The sidebar can't tell them, since it leaves the tree while it's
-  /// hidden (adopt-idiomatic-appkit-window D3).
+  /// hidden.
   var nativeWindowQuery: XCUIElementQuery {
     windows.containing(NSPredicate(format: "identifier IN %@", ["clair.card", "clair.pane.0"]))
   }
@@ -79,6 +79,23 @@ extension Browser {
 
   func element(_ identifier: String, in root: XCUIElement? = nil) -> XCUIElement {
     (root ?? nativeWindow).descendants(matching: .any).matching(identifier: identifier).firstMatch
+  }
+
+  /// The plus menu's row `name` (`newSpace`, `newFolder` or `newTab`), in
+  /// the popover's own panel.
+  func plusMenuRow(_ name: String) -> XCUIElement {
+    ui.descendants(matching: .any).matching(identifier: "clair.plusMenu.\(name)").firstMatch
+  }
+
+  /// Clicks the plus button of the window `root`, the first native window's
+  /// when nil, and then its popover's row `name`, by its place: XCUITest
+  /// clicks an element with a menu item's role only in a menu of the
+  /// system's, and waits for one to open.
+  func choosePlusMenuRow(_ name: String, in root: XCUIElement? = nil) throws {
+    element("clair.footerNew", in: root).click()
+    let row = plusMenuRow(name)
+    try require(row.waitForExistence(timeout: 5), "The plus menu has no \(name) row")
+    row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
   }
 
   var sidebar: XCUIElement { element("clair.sidebar") }
@@ -172,11 +189,52 @@ extension Browser {
     return session
   }
 
+  /// Has the default profile and a second one, named `profile`, which it
+  /// makes, save their downloads to `folder` without asking. Called before
+  /// the first launch: it writes the data folder's files, and a profile added
+  /// later starts with preferences of its own. DevTools' override,
+  /// allowDownloads(to:), reaches one profile, and a file it saves never opens
+  /// in Clair.
+  func addProfile(_ profile: String, savingDownloadsTo folder: URL) throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let preferences: [String: Any] = [
+      "search": ["suggest_enabled": false],
+      "download": [
+        "default_directory": folder.path, "prompt_for_download": false, "directory_upgrade": true,
+      ],
+    ]
+    let data = try JSONSerialization.data(withJSONObject: preferences)
+    for profile in ["Default", "Profile 1"] {
+      let file = dataDirectory.appending(path: "\(profile)/Preferences")
+      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try data.write(to: file)
+    }
+    let localState = ["profile": ["info_cache": ["Profile 1": ["name": profile]]]]
+    try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
+  }
+
+  /// The rows of the downloads list that's open.
+  var downloadRows: [XCUIElement] {
+    ui.descendants(matching: .any).matching(identifier: "clair.downloadRow").allElementsBoundByIndex
+  }
+
+  /// Opens the window's downloads list and waits for it to have `count` rows.
+  func openDownloads(count: Int, _ step: String) async throws {
+    element("clair.downloads").click()
+    let listed = await Harness.wait(for: 15) { self.downloadRows.count == count }
+    try require(listed, "\(step): the list has \(downloadRows.map(\.label)), not \(count) rows")
+  }
+
+  /// Clicks the button at a download row's trailing end: Cancel, Retry or
+  /// Show in Finder. The row is one accessibility element, so by its place.
+  func clickButton(ofDownload row: XCUIElement) {
+    row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -7, dy: 0)).click()
+  }
+
   /// Closes the native window that shows `tab` with its close button, as the
   /// user does: a page or DevTools closing the window's last tab leaves the
-  /// window open on another tab (refine-tab-close-and-launch D7). The window
-  /// first moves, over DevTools, to where no other window starts, so its
-  /// frame tells it apart.
+  /// window open on another tab. The window first moves, over DevTools, to
+  /// where no other window starts, so its frame tells it apart.
   func closeWindow(showing tab: DevToolsSession) async throws {
     let lefts = ui.nativeWindowQuery.allElementsBoundByIndex.map(\.frame.minX)
     let left = [300, 20, 500, 150].first { candidate in
@@ -226,15 +284,43 @@ extension DevToolsSession {
   }
 }
 
-/// Which windows are native, and how the window is laid out (task 4.1).
+/// Which windows are native, and how the window is laid out.
 @MainActor
 final class NativeWindowStructureTests: NativeWindowTestCase {
-  func testWhichWindowsAreNative() async throws {
-    let (browser, tab) = try await startWithPage()
+  /// Which windows the engine gives Clair's native frame: a regular and an
+  /// incognito window, and not a pop-up, which keeps Chromium's. And the menu
+  /// bar, which is the app's whatever window is open (tabs-menu, "Its place
+  /// in the menu bar": Tabs right after Spaces; help-menu: Clair's three
+  /// links, in order, without Chromium's Clair Help, and Send Feedback opens
+  /// the issue chooser in a new tab). The links' hosts resolve nowhere, so
+  /// the tab keeps its URL without the network.
+  ///
+  /// A runtime test for the engine: which of Chromium's windows get the
+  /// native frame, and Chromium's own menus.
+  func testWhichWindowsAreNativeAndTheMenuBar() async throws {
+    let (browser, tab) = try await startWithPage(arguments: [
+      "--host-resolver-rules=MAP clairbrowser.com ~NOTFOUND, MAP crowdin.com ~NOTFOUND, MAP github.com ~NOTFOUND"
+    ])
     defer { tab.close() }
     XCTAssertTrue(browser.sidebar.exists, "The window has no sidebar")
     XCTAssertTrue(browser.card.exists, "The window has no card")
     XCTAssertFalse(browser.ui.windows.toolbars.firstMatch.exists, "The window shows a toolbar")
+
+    // The menu bar, before any other window opens.
+    let menus = browser.ui.menuBars.menuBarItems.allElementsBoundByIndex.map(\.title)
+    let spaces = try XCTUnwrap(menus.firstIndex(of: "Spaces"), "The menu bar has no Spaces menu: \(menus)")
+    XCTAssertEqual(
+      Array(menus[spaces...].prefix(3)), ["Spaces", "Tabs", "History"], "Tabs isn't right after Spaces: \(menus)")
+
+    let help = browser.ui.menuBars.menuBarItems["Help"]
+    help.click()
+    let items = help.menus.firstMatch.children(matching: .menuItem).allElementsBoundByIndex.map(\.title)
+    XCTAssertEqual(
+      items.filter { !$0.isEmpty }, ["Visit Website", "Improve Translation", "Send Feedback"],
+      "The Help menu doesn't offer Clair's links alone")
+    help.menus.firstMatch.menuItems["Send Feedback"].click()
+    let opened = await browser.waitForTarget("github.com/clairbrowser/clair/issues/new/choose")
+    XCTAssertTrue(opened, "Help › Send Feedback didn't open the issue chooser")
 
     // An incognito window is native, says so, and lists only its own tab.
     let regular = browser.nativeWindows.first
@@ -255,8 +341,14 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
       XCTFail("Can't find the incognito window")
     }
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
+    let alone = await Harness.wait(for: 15) { browser.ui.nativeWindowQuery.count == 1 }
+    try require(alone, "Shift+Cmd+W didn't close the incognito window")
 
-    // A pop-up keeps Chromium's window.
+    // A pop-up keeps Chromium's window. The first tab opens it, shown again:
+    // Send Feedback's tab is in front of it.
+    try XCTUnwrap(browser.tabRow("Clair runtime test page"), "The first tab has no row: \(browser.tabTitles)").click()
+    let shown = await Harness.wait(for: 15) { try await browser.visibility(of: tab) == "visible" }
+    try require(shown, "Clicking the first tab's row didn't show it")
     let windowsBefore = browser.ui.windows.count
     _ = try await tab.evaluate("window.open('index.html?popup', 'popup', 'popup,width=420,height=320'); 1")
     let popup = await Harness.wait(for: 30) { browser.ui.windows.count > windowsBefore }
@@ -264,38 +356,11 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     let native = browser.ui.nativeWindowQuery.count
     XCTAssertEqual(native, 1, "The pop-up opened in a native window")
   }
-
-  /// tabs-menu, "Its place in the menu bar": Tabs right after Spaces. And
-  /// help-menu: Clair's three links, in order, without Chromium's Clair Help,
-  /// and Send Feedback opens the issue chooser in a new tab. The links' hosts
-  /// resolve nowhere, so the tab keeps its URL without the network.
-  func testMenuBarOrderAndTheHelpMenu() async throws {
-    let (browser, tab) = try await startWithPage(arguments: [
-      "--host-resolver-rules=MAP clairbrowser.com ~NOTFOUND, MAP crowdin.com ~NOTFOUND, MAP github.com ~NOTFOUND"
-    ])
-    defer { tab.close() }
-    let menus = browser.ui.menuBars.menuBarItems.allElementsBoundByIndex.map(\.title)
-    let spaces = try XCTUnwrap(menus.firstIndex(of: "Spaces"), "The menu bar has no Spaces menu: \(menus)")
-    XCTAssertEqual(
-      Array(menus[spaces...].prefix(3)), ["Spaces", "Tabs", "History"], "Tabs isn't right after Spaces: \(menus)")
-
-    let help = browser.ui.menuBars.menuBarItems["Help"]
-    help.click()
-    let items = help.menus.firstMatch.children(matching: .menuItem).allElementsBoundByIndex.map(\.title)
-    XCTAssertEqual(
-      items.filter { !$0.isEmpty }, ["Visit Website", "Improve Translation", "Send Feedback"],
-      "The Help menu doesn't offer Clair's links alone")
-    help.menus.firstMatch.menuItems["Send Feedback"].click()
-    let opened = await browser.waitForTarget("github.com/clairbrowser/clair/issues/new/choose")
-    XCTAssertTrue(opened, "Help › Send Feedback didn't open the issue chooser")
-  }
-
   /// The window's anatomy: the window controls at Arc's place, and the
-  /// toolbar across the card's top with its controls at Arc's places
-  /// (add-page-toolbar), before and after a title change
-  /// (place-traffic-lights-with-appkit); selecting a row shows its page in the
+  /// toolbar across the card's top with its controls at Arc's places,
+  /// before and after a title change; selecting a row shows its page in the
   /// card; the row's favicon, speaker and title sit where they were checked
-  /// against Arc (design D12, D18); and the page follows the card's size.
+  /// against Arc; and the page follows the card's size.
   ///
   /// Accessibility reports what's drawn, not the layout's frames: on the audio
   /// page, which has no favicon, the favicon is the 13 pt globe glyph centred
@@ -379,8 +444,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
   }
 
   /// With the toolbar off, the sidebar's top row holds the browser controls,
-  /// lined up with the window controls (place-traffic-lights-with-appkit),
-  /// and the page fills the card.
+  /// lined up with the window controls, and the page fills the card.
   func testBrowserWindowLayoutWithoutTheToolbar() async throws {
     try Harness.setShowsToolbar(false)
     let (browser, tab) = try await startWithPage()
@@ -470,7 +534,7 @@ extension Browser {
       XCTAssertEqual(gap, gaps[0], accuracy: 1, "The toolbar's leading controls aren't evenly spaced \(when)")
     }
     // The split button takes the trailing end, and site controls go before
-    // it (add-split-view D9), spaced as the leading controls.
+    // it, spaced as the leading controls.
     let site = frames["clair.siteControls"]!
     let split = frames["clair.splitButton"]!
     XCTAssertEqual(split.minX - site.maxX, gaps[0], accuracy: 1, "The trailing controls' spacing \(when)")
@@ -488,7 +552,7 @@ extension Browser {
   }
 }
 
-/// DevTools docked in the card (task 4.3).
+/// DevTools docked in the card.
 @MainActor
 final class DockedDevToolsTests: NativeWindowTestCase {
   func testDevToolsDocksInTheCardAndUndocks() async throws {
@@ -515,9 +579,8 @@ final class DockedDevToolsTests: NativeWindowTestCase {
   }
 }
 
-/// Page full screen (task 4.4), the window's, and their notices
-/// (browser-window spec, "Full screen", "Hidden cursor notice", "Window
-/// full-screen notice").
+/// Page full screen, the window's, and their notices (browser-window spec,
+/// "Full screen", "Hidden cursor notice", "Window full-screen notice").
 @MainActor
 final class FullscreenTests: NativeWindowTestCase {
   static let pageNotice = "To exit full screen, press esc"
@@ -686,8 +749,8 @@ final class ZoomTests: NativeWindowTestCase {
   }
 }
 
-/// The top row's back and forward buttons (task 5.1), and the back button's
-/// history menu (arc-navigation-feedback task 4.2).
+/// The top row's back and forward buttons, and the back button's history
+/// menu.
 @MainActor
 final class NavigationTests: NativeWindowTestCase {
   func testBackForwardAndTheBackMenu() async throws {
@@ -735,7 +798,7 @@ final class NavigationTests: NativeWindowTestCase {
   }
 }
 
-/// Permission prompts attached to the sidebar or the card's corner (task 5.2).
+/// Permission prompts attached to the sidebar or the card's corner.
 @MainActor
 final class PermissionPromptTests: NativeWindowTestCase {
   private func ask(_ browser: Browser, _ tab: DevToolsSession, choose button: String, expect result: String) async throws {
@@ -753,13 +816,49 @@ final class PermissionPromptTests: NativeWindowTestCase {
     XCTAssertTrue(answered, "Choosing \(button) didn't give \(result)")
   }
 
-  /// The prompt stays on screen with the sidebar shown and hidden (#93). The
-  /// second prompt comes from another origin, which hasn't been asked.
-  func testPromptWithTheSidebarShownAndHidden() async throws {
-    let (browser, tab) = try await startWithPage("notify.html")
+  /// Two prompts on one launch, each on its own tab and for its own
+  /// permission, so neither's answer reaches the other.
+  ///
+  /// A site's own permission button, as Google Meet has for the camera, opens
+  /// its prompt over the page. It never showed in the native window, and Clair
+  /// crashed as the page navigated with it open.
+  ///
+  /// Then the prompt a script asks for stays on screen with the sidebar shown
+  /// and hidden (#93); the second comes from another origin, which hasn't
+  /// been asked.
+  ///
+  /// A runtime test for the engine: Chromium's permission prompts, anchored
+  /// in the native window.
+  func testPromptsOverThePageAndWithTheSidebarShownAndHidden() async throws {
+    let (browser, element) = try await startWithPage("permission-element.html")
+    defer { element.close() }
+    guard let middle = try await element.evaluate("middle()") as? [Double], middle.count == 2, middle[0] > 60 else {
+      throw HarnessError("The page has no permission button")
+    }
+    // Chromium takes a press on the button only once it has been still a while.
+    try await Task.sleep(for: .seconds(1))
+    let card = browser.card.frame
+    browser.card.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: middle[0], dy: card.height - middle[1])).click()
+    // Where macOS has location turned off, as on a hosted runner, the prompt
+    // offers its settings instead.
+    let choice = browser.ui.buttons.matching(
+      NSPredicate(format: "label IN %@", ["Allow this time", "MacOS settings"])
+    ).firstMatch
+    try require(choice.waitForExistence(timeout: 20), "Pressing the site's button shows no prompt")
+    XCTAssertTrue(card.contains(choice.frame), "The site's button's prompt isn't over the page: \(choice.frame) in \(card)")
+
+    try await element.navigate(to: url("counter.html?after"))
+    let gone = await Harness.wait(for: 10) { !choice.exists }
+    XCTAssertTrue(gone, "The site's button's prompt stays after its page went")
+    XCTAssertNotNil(try browser.runningProcessID(), "Clair crashed as the page navigated")
+
+    // A script's prompt, in a new tab, with the sidebar shown.
+    let tab = try await browser.open(url("notify.html"))
     defer { tab.close() }
     try await ask(browser, tab, choose: "Allow", expect: "granted")
 
+    // And hidden, from another origin.
     let port = URL(string: fixture.baseURL)?.port ?? 80
     let other = try await browser.open("http://127.0.0.1:\(port)/pages/notify.html")
     defer { other.close() }
@@ -769,8 +868,59 @@ final class PermissionPromptTests: NativeWindowTestCase {
     try await ask(browser, other, choose: "Block", expect: "denied")
   }
 }
+/// Sharing a tab with a page, as in a video call. The picker is skipped: it's
+/// Chromium's.
+@MainActor
+final class TabSharingTests: NativeWindowTestCase {
+  /// Chromium stops sharing a tab whose sharing infobar goes, and Clair
+  /// dismissed it, so sharing ended as it started. The page now gets the
+  /// tab's picture, the tab in front and then behind, no bar shows, and the
+  /// tab's row has the recording dot until the page stops.
+  func testSharingATabUntilThePageStops() async throws {
+    let (browser, shared) = try await startWithPage(
+      "counter.html?shared", arguments: ["--auto-select-tab-capture-source-by-title=Counter shared"])
+    let call = try await browser.open(url("share.html"))
+    defer {
+      shared.close()
+      call.close()
+    }
+    let visible = await Harness.wait(for: 15) { try await browser.visibility(of: call) == "visible" }
+    try require(visible, "The sharing page isn't the active tab")
+    let dot = browser.element("clair.recordingDot")
+    XCTAssertFalse(dot.exists, "A row shows the recording dot before sharing")
+    _ = try await call.evaluate("share(); 1")
 
-/// An extension action's popup (task 5.3).
+    // Chromium shows the shared tab.
+    let shown = await Harness.wait(for: 20) {
+      let state = try await call.evaluate("window.state") as? String
+      let visibility = try await browser.visibility(of: shared)
+      return state == "live" && visibility == "visible"
+    }
+    let state = try await call.evaluate("window.state") as? String
+    try require(shown, "The tab isn't shared and shown: \(state ?? "no answer")")
+    XCTAssertTrue(dot.waitForExistence(timeout: 10), "The shared tab's row shows no dot")
+    XCTAssertEqual(dot.label, "This tab is being shared")
+    XCTAssertFalse(browser.element("clair.infobar").exists, "A bar shows over the shared tab")
+
+    // Behind the call's tab, the shared tab's changes still arrive.
+    guard let row = browser.tabRows.first(where: { $0.label == "Clair sharing page" }) else {
+      throw HarnessError("No row for the sharing page: \(browser.tabTitles)")
+    }
+    row.click()
+    let behind = await Harness.wait(for: 15) { try await browser.visibility(of: call) == "visible" }
+    try require(behind, "Clicking its row didn't show the sharing page")
+    let before = try await call.evaluate("window.frameCount") as? Double ?? 0
+    _ = try await shared.evaluate("setInterval(() => { document.body.append('.'); }, 100); 1")
+    let plays = await Harness.wait(for: 15) { (try await call.evaluate("window.frameCount") as? Double ?? 0) > before + 5 }
+    XCTAssertTrue(plays, "The page doesn't get the shared tab's picture while the tab is behind")
+
+    _ = try await call.evaluate("stop(); 1")
+    let gone = await Harness.wait(for: 10) { !dot.exists }
+    XCTAssertTrue(gone, "The dot stays after the sharing stopped")
+  }
+}
+
+/// An extension action's popup.
 @MainActor
 final class ExtensionActionTests: NativeWindowTestCase {
   /// The popup opens from the action's pinned button, from the Extensions menu,
@@ -787,8 +937,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
     let pinned = try browser.pinExtensionFromSiteControls()
     let badge = await Harness.wait(for: 15) { (pinned.value as? String) == "3" }
     XCTAssertTrue(badge, "The pinned action doesn't show its badge")
-    // The button keeps its action's title, not the extension's name
-    // (label-extensions-by-name task 3.1).
+    // The button keeps its action's title, not the extension's name.
     XCTAssertEqual(pinned.label, "3 badges for this page", "The pinned action's VoiceOver label isn't its title")
     pinned.click()
     let popup = browser.ui.dialogs["clair.extensionPopup"]
@@ -812,7 +961,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
     try require(menu.waitForExistence(timeout: 30), "The menu bar has no Extensions menu")
     // The menu lists what the window has when it opens, and the extension may
     // still be loading: open it again until it's there. It lists the extension
-    // by its name, not its action's title (label-extensions-by-name task 3.1).
+    // by its name, not its action's title.
     let item = browser.ui.menuItems["Clair Test Action"]
     var listed = false
     for _ in 0..<5 where !listed {
@@ -882,7 +1031,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
   }
 }
 
-/// The downloads button and list (task 5.4).
+/// The downloads button and list.
 @MainActor
 final class DownloadsTests: NativeWindowTestCase {
   func testDownloadsButtonShowsProgressAndUnseenDownloads() async throws {
@@ -899,8 +1048,8 @@ final class DownloadsTests: NativeWindowTestCase {
       browser.ui.nativeWindowQuery.count >= 2
     }
     try require(opened, "No incognito window opened")
-    // The one with the "Incognito" badge, found as testWhichWindowsAreNative
-    // finds it.
+    // The one with the "Incognito" badge, found as
+    // testWhichWindowsAreNativeAndTheMenuBar finds it.
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
     try require(incognito.waitForExistence(timeout: 10), "The new window has no incognito badge")
     _ = try await tab.evaluate("location.href = '/slow-download'; 1")
@@ -933,7 +1082,75 @@ final class DownloadsTests: NativeWindowTestCase {
   }
 }
 
-/// The tab list and where new tabs go (task 5.5).
+/// The sidebar's footer: its plus menu, Clair's own popover (sidebar spec,
+/// "Keys in the plus menu" and "Closing the plus menu").
+@MainActor
+final class SidebarFooterTests: NativeWindowTestCase {
+  func testThePlusMenusKeysAndClicks() async throws {
+    let (browser, first) = try await startWithPage("index.html?first")
+    defer { first.close() }
+    let listedFirst = await Harness.wait(for: 15) { !browser.tabRows.isEmpty }
+    try require(listedFirst, "The sidebar lists no tab")
+    let count = browser.tabRows.count
+    let second = try await browser.open(url("index.html?second"))
+    defer { second.close() }
+    let listed = await Harness.wait(for: 15) { browser.tabRows.count == count + 1 }
+    try require(listed, "The sidebar doesn't list the second tab")
+    let shown = await Harness.wait(for: 15) { try await browser.visibility(of: second) == "visible" }
+    try require(shown, "The second tab isn't shown")
+    let plus = browser.element("clair.footerNew")
+    let newTab = browser.plusMenuRow("newTab")
+    func openPopover() async throws {
+      plus.click()
+      try require(newTab.waitForExistence(timeout: 5), "The plus button opened no popover")
+    }
+    func popoverClosed() async -> Bool { await Harness.wait(for: 10) { !newTab.exists } }
+
+    // Esc gives the keyboard back to the page's field it was in.
+    browser.cardPoint(0.5, 0.8).click()
+    let pageHasKeyboard = await Harness.wait(for: 10) {
+      try await second.evaluate("document.hasFocus()") as? Bool == true
+    }
+    try require(pageHasKeyboard, "A click in the page didn't give it the keyboard")
+    _ = try await second.evaluate(
+      "document.body.insertAdjacentHTML('beforeend', '<input id=note>'); document.getElementById('note').focus()")
+    browser.ui.typeText("a")
+    let before = await Harness.wait(for: 10) {
+      try await second.evaluate("document.getElementById('note').value") as? String == "a"
+    }
+    try require(before, "Before the popover, typing didn't reach the page's field")
+    try await openPopover()
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let escaped = await popoverClosed()
+    XCTAssertTrue(escaped, "Esc didn't close the popover")
+    browser.ui.typeText("hi")
+    let typed = await Harness.wait(for: 10) {
+      try await second.evaluate("document.getElementById('note').value") as? String == "ahi"
+    }
+    let value = try await second.evaluate("document.getElementById('note').value") as? String
+    XCTAssertTrue(typed, "After Esc, typing didn't reach the page's field, which holds \(value ?? "nothing")")
+
+    // A click on another tab's row only closes the popover.
+    let active = browser.activeRow
+    try await openPopover()
+    let other = try XCTUnwrap(browser.tabRows.first { !$0.isSelected }, "No row of a tab that isn't shown")
+    other.click()
+    let closedByTheRow = await popoverClosed()
+    XCTAssertTrue(closedByTheRow, "A click on a tab's row didn't close the popover")
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.activeRow, active, "The click that closed the popover also showed the tab")
+
+    // New Tab is highlighted as it opens: Return opens the command bar.
+    try await openPopover()
+    browser.ui.typeKey(.return, modifierFlags: [])
+    let field = browser.element("clair.commandBarField")
+    XCTAssertTrue(field.waitForExistence(timeout: 10), "Return in the plus menu didn't open the command bar")
+    let closedByReturn = await popoverClosed()
+    XCTAssertTrue(closedByReturn, "Return didn't close the popover")
+  }
+}
+
+/// The tab list and where new tabs go.
 @MainActor
 final class TabListTests: NativeWindowTestCase {
   func testSelectingClosingNewTabsAndReordering() async throws {
@@ -977,11 +1194,24 @@ final class TabListTests: NativeWindowTestCase {
     XCTAssertTrue(movedShows, "Cmd+1 didn't show the tab dragged to the top")
   }
 
+  /// Where a link's new tab goes, in the background and in the foreground,
+  /// on one launch: the second half starts from a page of links of its own,
+  /// `links.html?F`, opened at the top, so the first half's tabs are only
+  /// rows below it. `links.html?<name>` is titled by its name and links to
+  /// its children: root to A, B and C, any other to <name>1, 2 and 3.
+  ///
   /// sidebar, "Links opened in the background": a link Cmd-clicked in a tab
   /// opens below it, after the tabs opened from it before and those opened
   /// from them, in the order they were clicked, and the tab stays active.
-  /// `links.html?<name>` is titled by its name and links to its children.
-  func testLinksOpenedInTheBackgroundFollowTheirTab() async throws {
+  ///
+  /// sidebar, "Links opened in a new foreground tab": a link that opens a
+  /// new active tab, as a `target="_blank"` one does, opens directly below
+  /// the tab it was clicked in, before the tabs opened from that one in the
+  /// background, and counts as one of them for its next links.
+  ///
+  /// A runtime test for the engine: only it opens a link's tab, in the
+  /// background or the foreground.
+  func testLinksOpenedInTheBackgroundAndTheForegroundFollowTheirTab() async throws {
     let browser = try await startBrowser()
     var tabs: [DevToolsSession] = []
     for index in 1...2 {
@@ -998,8 +1228,9 @@ final class TabListTests: NativeWindowTestCase {
     try await select("root", root, in: browser)
     let others = Array(browser.tabTitles.dropFirst())
 
-    // Real clicks, with CDP's modifier bits (4 is Meta, the Command key):
-    // Chromium opens a scripted click's background tab in the foreground.
+    // In the background. Real clicks, with CDP's modifier bits (4 is Meta,
+    // the Command key): Chromium opens a scripted click's background tab in
+    // the foreground.
     try await root.click("link-A", modifiers: 4)
     try await root.click("link-B", modifiers: 4)
     try await expectTabs(["root", "A", "B"] + others, in: browser, "Two links from root")
@@ -1017,51 +1248,36 @@ final class TabListTests: NativeWindowTestCase {
     try await select("root", root, in: browser)
     try await root.click("link-C", modifiers: 4)
     try await expectTabs(["root", "A", "A1", "B", "C"] + others, in: browser, "Another link from root")
-  }
 
-  /// sidebar, "Links opened in a new foreground tab": a link that opens a
-  /// new active tab, as a `target="_blank"` one does, opens directly below
-  /// the tab it was clicked in, before the tabs opened from that one in the
-  /// background, and counts as one of them for its next links.
-  func testLinksOpenedInTheForegroundFollowTheirTab() async throws {
-    let browser = try await startBrowser()
-    var tabs: [DevToolsSession] = []
-    for index in 1...2 {
-      tabs.append(try await browser.open(url("index.html?\(index)")))
-    }
-    let root = try await browser.open(url("links.html"))
-    defer {
-      tabs.forEach { $0.close() }
-      root.close()
-    }
-    browser.ui.activate()
-    let listed = await browser.waitForTabs { $0.first == "root" && $0.count >= 3 }
-    try require(listed, "The page of links isn't first: \(browser.tabTitles)")
-    try await select("root", root, in: browser)
-    let others = Array(browser.tabTitles.dropFirst())
+    // In the foreground, from F, a new page of links at the top.
+    let f = try await browser.open(url("links.html?F"))
+    defer { f.close() }
+    let atTop = await browser.waitForTabs { $0.first == "F" }
+    try require(atTop, "The second page of links isn't first: \(browser.tabTitles)")
+    try await select("F", f, in: browser)
+    let below = Array(browser.tabTitles.dropFirst())
 
-    try await root.click("link-A", modifiers: 4)
-    try await expectTabs(["root", "A"] + others, in: browser, "A link from root in the background")
+    try await f.click("link-1", modifiers: 4)
+    try await expectTabs(["F", "F1"] + below, in: browser, "A link from F in the background")
 
     // A plain click on a target="_blank" link: the new tab is active, right
-    // below root rather than at the top.
-    try await root.click("blank-B")
-    try await expectTabs(["root", "B", "A"] + others, in: browser, "A link from root in a new tab")
-    let b = try await browser.session(endingWith: "?B")
-    defer { b.close() }
-    let active = await Harness.wait(for: 15) { try await browser.visibility(of: b) == "visible" }
+    // below F rather than at the top.
+    try await f.click("blank-2")
+    try await expectTabs(["F", "F2", "F1"] + below, in: browser, "A link from F in a new tab")
+    let f2 = try await browser.session(endingWith: "?F2")
+    defer { f2.close() }
+    let active = await Harness.wait(for: 15) { try await browser.visibility(of: f2) == "visible" }
     XCTAssertTrue(active, "The link's new tab isn't active")
 
     // From that tab, its own goes right below it.
-    try await b.click("blank-1")
-    try await expectTabs(["root", "B", "B1", "A"] + others, in: browser, "A link from B in a new tab")
+    try await f2.click("blank-1")
+    try await expectTabs(["F", "F2", "F21", "F1"] + below, in: browser, "A link from F2 in a new tab")
 
-    // Root's next link in the background follows all of them.
-    try await select("root", root, in: browser)
-    try await root.click("link-C", modifiers: 4)
-    try await expectTabs(["root", "B", "B1", "A", "C"] + others, in: browser, "Another link from root")
+    // F's next link in the background follows all of them.
+    try await select("F", f, in: browser)
+    try await f.click("link-3", modifiers: 4)
+    try await expectTabs(["F", "F2", "F21", "F1", "F3"] + below, in: browser, "Another link from F")
   }
-
   /// Clicks the row titled `title` and waits for its page to show.
   private func select(_ title: String, _ page: DevToolsSession, in browser: Browser) async throws {
     let listed = await browser.waitForTabs { $0.contains(title) }
@@ -1079,7 +1295,7 @@ final class TabListTests: NativeWindowTestCase {
   }
 }
 
-/// Hiding, revealing and Save Page As (task 5.6).
+/// Hiding, revealing and Save Page As.
 @MainActor
 final class SidebarHidingTests: NativeWindowTestCase {
   /// Cmd+S hides the sidebar without saving the page, resting at the leading
@@ -1129,7 +1345,7 @@ final class SidebarHidingTests: NativeWindowTestCase {
   }
 }
 
-/// The command bar (task 6.2).
+/// The command bar.
 @MainActor
 final class CommandBarTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser, _ key: String) throws -> XCUIElement {
@@ -1140,8 +1356,14 @@ final class CommandBarTests: NativeWindowTestCase {
   }
 
   /// Cmd+T opens a typed URL as the first, active row; Cmd+L navigates the
-  /// current tab; a Switch to Tab suggestion activates the open tab.
-  func testOpeningURLsAndSwitchingTabs() async throws {
+  /// current tab; a Switch to Tab suggestion activates the open tab; and a
+  /// visited page's row shows its favicon (command-bar spec, "Favicon"). The
+  /// favicon page's is a magenta square, which no kind's icon or row
+  /// background is.
+  ///
+  /// A runtime test for the engine: Chromium's autocomplete, history and
+  /// favicon database feed the rows.
+  func testOpeningURLsSwitchingTabsAndFavicons() async throws {
     let (browser, first) = try await startWithPage("index.html?open")
     defer { first.close() }
     let count = browser.tabRows.count
@@ -1178,14 +1400,13 @@ final class CommandBarTests: NativeWindowTestCase {
     XCTAssertTrue(switched, "Choosing Switch to Tab didn't activate the open tab")
     let afterSwitch = try await browser.pageTargets().count
     XCTAssertEqual(afterSwitch, tabs, "Switch to Tab created a tab")
-  }
 
-  /// A visited page's row shows its favicon (command-bar spec, "Favicon").
-  /// The page's favicon is a magenta square, which no kind's icon or row
-  /// background is.
-  func testRowsShowFavicons() async throws {
-    let (browser, tab) = try await startWithPage("favicon.html")
-    defer { tab.close() }
+    // A visited page's row shows its favicon. The page is the active tab, so
+    // its row is a history row, not a Switch to Tab one.
+    let page = try await browser.open(url("favicon.html"))
+    defer { page.close() }
+    let pageShown = await Harness.wait(for: 15) { try await browser.visibility(of: page) == "visible" }
+    try require(pageShown, "The favicon page isn't the active tab")
     // The favicon reaches the database some time after the page loads, so
     // reopen the bar until the row shows it.
     let shown = await Harness.wait(for: 30) {
@@ -1199,9 +1420,8 @@ final class CommandBarTests: NativeWindowTestCase {
       guard row.waitForExistence(timeout: 10) else { return false }
       return await Harness.wait(for: 3) { Self.showsMagenta(row.screenshot().image, within: 40) }
     }
-    XCTAssertTrue(shown, "The row doesn't show the page's favicon")
+    XCTAssertTrue(shown, "The favicon page's row doesn't show its favicon")
   }
-
   /// Whether the leading `width` points of `image` have a patch of magenta.
   private static func showsMagenta(_ image: NSImage, within width: CGFloat) -> Bool {
     guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
@@ -1224,7 +1444,7 @@ final class CommandBarTests: NativeWindowTestCase {
   }
 }
 
-/// Turning the toolbar on and off (add-page-toolbar task 5.3).
+/// Turning the toolbar on and off.
 @MainActor
 final class ToolbarTests: NativeWindowTestCase {
   /// Every native window, by its frame (SharedTabsTests' `NativeWindow`).
@@ -1252,8 +1472,15 @@ final class ToolbarTests: NativeWindowTestCase {
   }
 
   /// Shift+Cmd+D hides the toolbar in both windows and opens no bookmark UI;
-  /// View's item then reads Show Toolbar, and the keys bring it back.
-  func testShiftCmdDTogglesTheToolbarInEveryWindow() async throws {
+  /// View's item then reads Show Toolbar, and the keys bring it back. Then,
+  /// with the toolbar back as the launch showed it, choosing Sidebar on
+  /// Settings › General moves the controls into the sidebar of every window,
+  /// and Toolbar brings them back.
+  ///
+  /// A runtime test for the engine: Chromium's Shift+Cmd+D, which Clair
+  /// takes from its bookmark command, and a preference reaching every window
+  /// of the running app.
+  func testTogglingTheToolbarWithTheKeysAndInSettings() async throws {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
     let other = try await browser.open(url("index.html?second"), newWindow: true)
@@ -1278,19 +1505,10 @@ final class ToolbarTests: NativeWindowTestCase {
 
     browser.ui.typeKey("d", modifierFlags: [.command, .shift])
     let shown = await waitForToolbar(true, in: browser)
-    XCTAssertTrue(shown, "Shift+Cmd+D again didn't bring the toolbar back")
-  }
+    // Settings starts from the toolbar shown.
+    try require(shown, "Shift+Cmd+D again didn't bring the toolbar back")
 
-  /// Choosing Sidebar on Settings › General moves the controls into the
-  /// sidebar of every window, and Toolbar brings them back.
-  func testTheLocationBarRowInSettings() async throws {
-    let (browser, tab) = try await startWithPage()
-    defer { tab.close() }
-    let other = try await browser.open(url("index.html?second"), newWindow: true)
-    defer { other.close() }
-    let both = await waitForToolbar(true, in: browser)
-    try require(both, "Two windows don't both show the toolbar")
-
+    // The Location bar row of Settings › General.
     browser.ui.typeKey(",", modifierFlags: .command)
     let general = browser.ui.windows["General"]
     try require(general.waitForExistence(timeout: 15), "Settings didn't open on General")
@@ -1299,8 +1517,8 @@ final class ToolbarTests: NativeWindowTestCase {
     XCTAssertEqual(row.label, "Location bar", "The row's group isn't labelled Location bar")
     let toolbar = general.descendants(matching: .any).matching(identifier: "clair.locationBar.toolbar").firstMatch
     let sidebar = general.descendants(matching: .any).matching(identifier: "clair.locationBar.sidebar").firstMatch
-    XCTAssertTrue(toolbar.isSelected, "Toolbar isn't the chosen layout at first")
-    XCTAssertFalse(sidebar.isSelected, "Sidebar is chosen at first")
+    XCTAssertTrue(toolbar.isSelected, "Toolbar isn't the chosen layout with the toolbar shown")
+    XCTAssertFalse(sidebar.isSelected, "Sidebar is chosen with the toolbar shown")
 
     _ = await Harness.wait(for: 5) { sidebar.isHittable }
     sidebar.click()

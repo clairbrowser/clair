@@ -1,8 +1,8 @@
 # Clair has one bookmark list, Chromium's Other Bookmarks, and keeps the
-# Bookmarks Bar empty (add-bookmarks-menu design D6, D7). The Bookmarks menu
-# lists Other Bookmarks' entries directly, where Chromium lists the bar's, with
-# no Bookmarks Bar entries and no Other Bookmarks submenu. The Managed and
-# Mobile submenus stay while they have content, all under one separator.
+# Bookmarks Bar empty. The Bookmarks menu lists Other Bookmarks' entries
+# directly, where Chromium lists the bar's, with no Bookmarks Bar entries and no
+# Other Bookmarks submenu. The Managed and Mobile submenus stay while they have
+# content, all under one separator.
 #
 # This isn't a hook in the overlay because the menu is built by the bridge's
 # private AddSubmenu() and AddNodeToMenu(), and the bridge keeps pointers to the
@@ -25,7 +25,7 @@
 -  // Add at most one separator for the bookmark bar and the managed bookmarks
 -  // folder.
 -  if (HasContent(bookmark_bar_folder) || HasContent(managed_folder)) {
-+  // Clair: one list (add-bookmarks-menu design D6, D7). Other Bookmarks'
++  // Clair: one list. Other Bookmarks'
 +  // entries go directly in the root menu, under one separator, and Clair
 +  // keeps the bookmark bar empty, so it isn't listed.
 +  if (HasContent(managed_folder) || HasContent(other_folder) ||

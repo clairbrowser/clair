@@ -8,8 +8,8 @@ import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The import dialog (add-browser-import design D9): `ImportFlow`'s steps on
-/// a stepped `ClairDialog`, its card the same width on every step.
+/// The import dialog: `ImportFlow`'s steps on a stepped `ClairDialog`, its
+/// card the same width on every step.
 @MainActor
 enum ImportDialog {
   /// Wide enough for the second step's two columns.
@@ -58,8 +58,8 @@ enum ImportDialog {
     page(for: ImportStepContent.current(of: flow, chooseFile: chooseFile))
   }
 
-  /// The card for a step (add-onboarding design D6): its content, with Cancel
-  /// before the import runs and Done on the summary.
+  /// The card for a step: its content, with Cancel before the import runs and
+  /// Done on the summary.
   static func page(for content: ImportStepContent) -> ClairDialogPage {
     var buttons: [ClairDialogButton] = []
     if let proceed = content.proceed {
@@ -86,8 +86,8 @@ enum ImportDialog {
       })
   }
 
-  /// Asks the user to allow access to a protected source's data folder (design
-  /// D15), with an open panel on `window` opened on the folder, as Dia does:
+  /// Asks the user to allow access to a protected source's data folder,
+  /// with an open panel on `window` opened on the folder, as Dia does:
   /// choosing it is what macOS takes as the user's consent.
   static func requestAccess(
     to folder: URL, of source: any ImportSource, on window: NSWindow?, done: @escaping @MainActor (Bool) -> Void
@@ -185,7 +185,7 @@ final class ImportMenu: NSObject {
 
   /// Chromium's IDC_IMPORT_SETTINGS and IDC_CLEAR_BROWSING_DATA. The items
   /// are found by their command tags, since their titles are in Chromium's
-  /// language (add-localization-support D9).
+  /// language.
   static let importSettingsTag = 40014
   static let clearBrowsingDataTag = 40013
 

@@ -7,7 +7,7 @@ import Foundation
 import XCTest
 
 extension Browser {
-  /// Onboarding's window (add-onboarding design D7).
+  /// Onboarding's window.
   var onboardingWindow: XCUIElement {
     ui.windows.matching(identifier: "clair.onboarding").firstMatch
   }
@@ -53,10 +53,9 @@ extension Browser {
   }
 }
 
-/// Onboarding on a first run (add-onboarding tasks 5.2 and 5.3): it shows
-/// instead of a browser window, holds windows back until Get Started, shows
-/// again after a quit until then, and keeps an import's Today tabs for the
-/// first window.
+/// Onboarding on a first run: it shows instead of a browser window, holds
+/// windows back until Get Started, shows again after a quit until then, and
+/// keeps an import's Today tabs for the first window.
 @MainActor
 final class OnboardingTests: NativeWindowTestCase {
   var home: ImportHome!
@@ -105,6 +104,21 @@ final class OnboardingTests: NativeWindowTestCase {
       let newWindow = browser.ui.menuBars.menuItems["New Window"]
       XCTAssertTrue(newWindow.waitForExistence(timeout: 10), "The File menu has no New Window")
       XCTAssertFalse(newWindow.isEnabled, "New Window is enabled during onboarding")
+      // The engine removes Chromium's item, which shows until a profile loads.
+      XCTAssertFalse(
+        browser.ui.menuBars.menuItems["New Isolated Window"].exists, "The File menu shows New Isolated Window")
+      browser.ui.typeKey(.escape, modifierFlags: [])
+    }
+
+    // View › Hide Toolbar disabled: onboarding's last screen makes its choice.
+    let view = browser.ui.menuBars.menuBarItems["View"]
+    if view.waitForExistence(timeout: 10) {
+      view.click()
+      let toolbar = browser.ui.menuBars.menuItems.matching(
+        NSPredicate(format: "title IN %@", ["Hide Toolbar", "Show Toolbar"])
+      ).firstMatch
+      XCTAssertTrue(toolbar.waitForExistence(timeout: 10), "The View menu has no Hide Toolbar")
+      XCTAssertFalse(toolbar.isEnabled, "Hide Toolbar is enabled during onboarding")
       browser.ui.typeKey(.escape, modifierFlags: [])
     }
 
@@ -114,26 +128,12 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertTrue(noReopenWindow, "Reopening the app opened a window during onboarding")
     XCTAssertTrue(browser.onboardingWindow.exists, "Reopening the app closed onboarding")
 
-    // A link from another app opens nothing, and onboarding stays (D4).
+    // A link from another app opens nothing, and onboarding stays.
     try await browser.openFromAnotherApp(page)
     let noLinkWindow = try await browser.opensNoPage()
     XCTAssertTrue(noLinkWindow, "A link from another app opened a window during onboarding")
     XCTAssertTrue(browser.onboardingWindow.exists, "A link from another app closed onboarding")
     XCTAssertTrue(try browser.runningProcessID() != nil, "Clair quit")
-  }
-
-  func testQuittingOnTheImportScreenShowsOnboardingAgain() async throws {
-    let browser = try await startFirstRun()
-    try browser.clickOnboarding("clair.onboarding.next")
-    let importShows = await Harness.wait(for: 15) { browser.onboardingTitle == "Import from your old browser" }
-    try require(importShows, "Next didn't show the import: \(browser.onboardingTitle ?? "no title")")
-
-    try await relaunch(browser, waitsForPage: false)
-    try browser.waitForOnboarding()
-    XCTAssertTrue(
-      browser.onboardingElement("clair.onboarding.welcome").exists, "Onboarding didn't start from the welcome screen")
-    let noPage = try await browser.opensNoPage()
-    XCTAssertTrue(noPage, "A browser window opened beside onboarding after the relaunch")
   }
 
   func testGetStartedWithSidebarOpensAWindowWithoutAToolbar() async throws {
@@ -148,7 +148,7 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding showed again after Get Started")
   }
 
-  // MARK: An import in onboarding (task 5.3)
+  // MARK: An import in onboarding
 
   private static let todayPages = ["wiki/Africa", "wiki/Asia", "wiki/Dog", "news.ycombinator.com", "weather.com"]
 
@@ -174,33 +174,14 @@ final class OnboardingTests: NativeWindowTestCase {
       .joined(separator: "\n")
   }
 
-  private func expectTodayTabs(_ browser: Browser) async throws {
+  /// Checks that the window has Arc's Today tabs, `when`.
+  private func expectTodayTabs(_ browser: Browser, _ when: String) async throws {
     let shown = await Harness.wait(for: 30) {
       let urls = try await browser.pageTargets().map(\.url)
       return Self.todayPages.allSatisfy { page in urls.contains { $0.contains(page) } }
     }
     let urls = try await browser.pageTargets().map(\.url)
-    XCTAssertTrue(shown, "The first window doesn't have Arc's Today tabs: \(urls)")
-  }
-
-  func testAnImportsTodayTabsOpenInTheFirstWindow() async throws {
-    try home.addArc()
-    let browser = try await startFirstRun()
-    let counts = try await importArc(browser)
-    XCTAssertTrue(counts.contains("8 Today tabs"), "The summary doesn't count Arc's Today tabs: \(counts)")
-    XCTAssertTrue(counts.contains("3 Spaces"), "The summary doesn't count Arc's Spaces: \(counts)")
-    try browser.clickOnboarding("clair.onboarding.continue")
-    try browser.clickOnboarding("clair.onboarding.getStarted")
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
-    try await expectTodayTabs(browser)
-
-    // Only what Arc brought (import-into-first-run-profile D1, D2): the first
-    // run's profile and Space became Arc's, with no "Home" beside them.
-    try await browser.quit()
-    let profiles = try browser.profileNames().values.sorted()
-    XCTAssertEqual(profiles, ["Work", "Your Arc"], "Profiles after an import in onboarding: \(profiles)")
-    let spaces = try browser.spaceRecords().values.compactMap { $0["name"] as? String }.sorted()
-    XCTAssertEqual(spaces, ["Space 1", "Space 2", "Space 3"], "Spaces after an import in onboarding: \(spaces)")
+    XCTAssertTrue(shown, "The window doesn't have Arc's Today tabs \(when): \(urls)")
   }
 
   /// The run that did onboarding keeps the last window's Today tabs as any
@@ -215,7 +196,6 @@ final class OnboardingTests: NativeWindowTestCase {
     }
     browser.tabRow("Counter docs")?.click()
     _ = await browser.waitForActiveRow("Counter docs")
-    try await Task.sleep(for: .seconds(3))
     for (way, reopen) in [
       ("from the Dock", { try browser.clickDockIcon() }),
       ("with Cmd+N", { browser.ui.typeKey("n", modifierFlags: .command) }),
@@ -228,43 +208,66 @@ final class OnboardingTests: NativeWindowTestCase {
     }
   }
 
-  /// An import's Today tabs the user hasn't opened come back too, of every
-  /// profile and on the Space the window showed, after the window closes and
-  /// after a relaunch: they have never loaded, so only the importer tells the
-  /// session their URLs.
-  func testAnImportsUnopenedTodayTabsSurviveAClose() async throws {
+  /// An import's Today tabs open in the first window, with only what Arc
+  /// brought saved as profiles and Spaces. The tabs the user hasn't opened
+  /// come back too, of every profile and on the Space the window showed,
+  /// after the window closes and after a relaunch: they have never loaded, so
+  /// only the importer tells the session their URLs.
+  ///
+  /// A runtime test for the first run and for what's written to disk and
+  /// read by another launch: the session, the profiles and the Spaces.
+  func testAnImportsTodayTabsOpenInTheFirstWindowAndSurviveAClose() async throws {
     try Harness.setRestoreWindows(false)
     try home.addArc()
     let browser = try await startFirstRun()
-    _ = try await importArc(browser)
+    let counts = try await importArc(browser)
+    XCTAssertTrue(counts.contains("8 Today tabs"), "The summary doesn't count Arc's Today tabs: \(counts)")
+    XCTAssertTrue(counts.contains("3 Spaces"), "The summary doesn't count Arc's Spaces: \(counts)")
     try browser.clickOnboarding("clair.onboarding.continue")
     try browser.clickOnboarding("clair.onboarding.getStarted")
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
-    try await expectTodayTabs(browser)
+    try await expectTodayTabs(browser, "after Get Started")
     let space = browser.spaceName
-    try await Task.sleep(for: .seconds(3))
 
     try await browser.closeLastWindow()
     try browser.clickDockIcon()
     let reopened = await browser.waitForSpace(space, seconds: 60)
     XCTAssertTrue(reopened, "The window reopened on \(browser.spaceName), not on \(space), where it was closed")
-    try await expectTodayTabs(browser)
+    try await expectTodayTabs(browser, "after the window closed and reopened")
 
-    try await Task.sleep(for: .seconds(3))
-    try await relaunch(browser, waitsForPage: true)
+    try await browser.quit()
+    // Read while Clair is quit, only what Arc brought: the first run's
+    // profile and Space became Arc's, with no "Home" beside them.
+    let profiles = try browser.profileNames().values.sorted()
+    XCTAssertEqual(profiles, ["Work", "Your Arc"], "Profiles after an import in onboarding: \(profiles)")
+    let spaces = try browser.spaceRecords().values.compactMap { $0["name"] as? String }.sorted()
+    XCTAssertEqual(spaces, ["Space 1", "Space 2", "Space 3"], "Spaces after an import in onboarding: \(spaces)")
+    try await browser.start(environment: home.environment, waitsForPage: true)
     let back = await browser.waitForSpace(space, seconds: 60)
     XCTAssertTrue(back, "Clair came back on \(browser.spaceName), not on \(space)")
-    try await expectTodayTabs(browser)
+    try await expectTodayTabs(browser, "after a relaunch")
   }
 
-  func testTodayTabsKeptAcrossAQuitBeforeGetStarted() async throws {
+  /// A quit before Get Started, here on the import's last screen: onboarding
+  /// shows again from its welcome screen, with no browser window, and the
+  /// import's Today tabs are kept for the first window it opens.
+  ///
+  /// A runtime test for the first run, and for an import's tabs read by
+  /// another launch.
+  func testAQuitBeforeGetStartedShowsOnboardingAgainAndKeepsTodayTabs() async throws {
     try home.addArc()
     let browser = try await startFirstRun()
     let counts = try await importArc(browser)
     XCTAssertTrue(counts.contains("8 Today tabs"), "The summary doesn't count Arc's Today tabs: \(counts)")
 
     try await relaunch(browser, waitsForPage: false)
+    try browser.waitForOnboarding()
+    XCTAssertTrue(
+      browser.onboardingElement("clair.onboarding.welcome").exists, "Onboarding didn't start from the welcome screen")
+    let noPage = try await browser.opensNoPage()
+    XCTAssertTrue(noPage, "A browser window opened beside onboarding after the relaunch")
+
     try await browser.finishOnboarding()
-    try await expectTodayTabs(browser)
+    try await expectTodayTabs(browser, "after a quit before Get Started")
   }
 }

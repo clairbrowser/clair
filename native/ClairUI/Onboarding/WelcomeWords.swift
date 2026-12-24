@@ -4,10 +4,10 @@
 
 import Foundation
 
-/// The welcome screen's round of words (add-onboarding design D9): "Welcome"
-/// in each language Clair ships that translates it, starting with the
-/// language ClairUI shows. Each comes from the catalog, never from a list in
-/// the source, so every word is a translator's.
+/// The welcome screen's round of words: "Welcome" in each language Clair
+/// ships that translates it, starting with the language ClairUI shows. Each
+/// comes from the catalog, never from a list in the source, so every word is
+/// a translator's.
 enum WelcomeWords {
   /// One word, and the language it's in, such as "fr".
   struct Word: Equatable {

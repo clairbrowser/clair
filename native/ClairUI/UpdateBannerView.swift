@@ -4,31 +4,31 @@
 
 import AppKit
 
-/// The update banner at the bottom of the sidebar, above the footer
-/// (add-update-banners D4, migrate-sidebar-to-appkit D21): a pill while an
-/// update waits, which grows into a card with Restart and Update on hover, or
-/// the "Update Complete!" card after an update.
+/// The update banner at the bottom of the sidebar, above the footer: a pill
+/// while an update waits, which grows into a card with Restart and Update on
+/// hover, or the "Update Complete!" card after an update.
 ///
 /// What it shows stands 8 pt above its bottom, inset 8 pt from each side as in
 /// Arc, and grows upward from there. The sidebar's slot for it is as tall as
-/// that (`room`), so the tab list ends above the pill or the card, never
-/// behind it (keep-update-cards-off-tabs D1). The view itself is taller, for
-/// the card's shadow; only the cards take clicks. The line above the slot
-/// shows while the list scrolls.
+/// that and 8 pt more above it (`room`), so the tab list ends 8 pt above the
+/// pill or the card, never behind it. The view itself is taller, for the
+/// card's shadow; only the cards take clicks. The line at the slot's top
+/// shows while the list scrolls, unless a media player's card above shows it.
 ///
-/// The cards are placed by constraints from the slot's bottom
-/// (adopt-idiomatic-appkit-window D6); the waiting card's own animation
-/// driver, which draws its opening a frame at a time, moves its layers and
-/// its title's constraint, outside any layout pass (D10).
+/// The cards are placed by constraints from the slot's bottom; the waiting
+/// card's own animation driver, which draws its opening a frame at a time,
+/// moves its layers and its title's constraint, outside any layout pass.
 final class UpdateBannerView: NSView {
   static let pillHeight: CGFloat = 24
   static let inset: CGFloat = 8
+  /// Between the tab list's end, where its line shows, and the pill or card.
+  static let topRoom: CGFloat = 8
   /// The slot's height in the sidebar's stack while it shows the pill.
-  static let slotHeight = pillHeight + inset
+  static let slotHeight = pillHeight + inset + topRoom
   /// The view's height: the tallest card's slot, and room for the card's
   /// shadow and the spring's overshoot.
   static let height: CGFloat = slotHeight + WaitingCardView.openHeight - pillHeight + 16
-  /// How fast one card gives way to another (D5).
+  /// How fast one card gives way to another.
   static let swapDuration: CFTimeInterval = 0.12
 
   weak var actions: (any WindowActions)?
@@ -40,8 +40,22 @@ final class UpdateBannerView: NSView {
   private var card: (any UpdateBannerCard)?
   private(set) var banner: UpdateBanner = .none
   /// The room what it shows takes above the footer: the pill's or the card's
-  /// height as it's drawn, and the inset below it.
-  var room: CGFloat { (card?.shownHeight ?? 0) + Self.inset }
+  /// height as it's drawn, the inset below it and the room above it. While
+  /// it `reservesOpenRoom`, an opening or closing card's is the open card's.
+  var room: CGFloat {
+    ((reservesOpenRoom ? card?.reservedHeight : card?.shownHeight) ?? 0) + Self.inset + Self.topRoom
+  }
+  /// Whether the slot is as tall as the open card from the moment the card
+  /// starts to open until it has closed, rather than growing with it: while
+  /// a media player's card sits above, which then takes its higher place at
+  /// once, as in Arc.
+  var reservesOpenRoom = false {
+    didSet {
+      guard reservesOpenRoom != oldValue else { return }
+      needsLayout = true
+      onRoomChange()
+    }
+  }
   /// Called as the waiting card opens or closes, a frame at a time, with
   /// `room` changed.
   var onRoomChange: () -> Void = {}
@@ -109,7 +123,7 @@ final class UpdateBannerView: NSView {
     }
     new?.alphaValue = 0
     // Ends with the group or at the window's motions' deadline, whichever
-    // comes first: a window out of sight may never end the group (D10).
+    // comes first: a window out of sight may never end the group.
     WindowMotion.run({ context in
       context.duration = Self.swapDuration
       context.timingFunction = CAMediaTimingFunction(name: .easeIn)
@@ -173,11 +187,18 @@ final class UpdateBannerView: NSView {
 protocol UpdateBannerCard: NSView {
   /// How tall it's drawn now, from its bottom.
   var shownHeight: CGFloat { get }
+  /// How tall it is, or will be once it has opened, while any of its open
+  /// state shows.
+  var reservedHeight: CGFloat { get }
+}
+
+extension UpdateBannerCard {
+  var reservedHeight: CGFloat { shownHeight }
 }
 
 // MARK: - The cards' parts
 
-/// The card's look (D4): a pill with a faint fill and border while closed, or
+/// The card's look: a pill with a faint fill and border while closed, or
 /// a raised card while open. Its corners and the two looks change with
 /// `openness`, from 0 for the pill to 1 for the card. Its layers lie in the
 /// card's own bounds.
@@ -233,7 +254,7 @@ private final class CardBackground {
 
 /// The cards' lines of text: the system font at 13 pt, centred in their
 /// room, made smaller down to 85% before they truncate with an ellipsis, so a
-/// translation fits: at the 164 pt minimum the pill is 148 pt wide (D4).
+/// translation fits: at the 164 pt minimum the pill is 148 pt wide.
 @MainActor
 private enum CardText {
   static let fontSize: CGFloat = 13
@@ -407,14 +428,14 @@ private class PlainButtonView: NSView {
 // MARK: - The waiting update
 
 /// "New Clair Version Available": a pill that opens into a card with Restart
-/// and Update while the pointer is over it (D4, D5). Whether it's open is the
+/// and Update while the pointer is over it. Whether it's open is the
 /// window's own. It grows upward, its bottom edge fixed; with Reduce Motion
 /// the pill and the card cross-fade in place.
 ///
 /// Its frame is the open card's; what's laid out in it is the pill or the
 /// open card (`region`). The opening, drawn a frame at a time by
 /// `BannerAnimation`, moves the background's layers and the title's row
-/// constraint from the driver, never from a layout pass (D10).
+/// constraint from the driver, never from a layout pass.
 final class WaitingCardView: ElementView, UpdateBannerCard {
   static let title = String(
     localized: "New Clair Version Available", bundle: #bundle,
@@ -465,6 +486,11 @@ final class WaitingCardView: ElementView, UpdateBannerCard {
     let pill = UpdateBannerView.pillHeight
     if reducesMotion { return isOpen || progress.value > 0 ? Self.openHeight : pill }
     return pill + (Self.openHeight - pill) * progress.value
+  }
+  /// The open card's height from the moment it starts to open until it has
+  /// closed.
+  var reservedHeight: CGFloat {
+    isOpen || progress.value > 0 ? Self.openHeight : UpdateBannerView.pillHeight
   }
   /// Called as it opens and closes, a frame at a time.
   var onHeightChange: () -> Void = {}
@@ -707,7 +733,7 @@ private final class RestartButton: PlainButtonView {
 // MARK: - The update that's complete
 
 /// "Update Complete!", open without hover, with a close button and See What's
-/// New (D4). Nothing on it animates while it sits open. It's as tall as what
+/// New. Nothing on it animates while it sits open. It's as tall as what
 /// it shows.
 final class CompleteCardView: ElementView, UpdateBannerCard {
   /// The close button's size.
@@ -803,8 +829,8 @@ final class CompleteCardView: ElementView, UpdateBannerCard {
 }
 
 /// "See What's New" with a heart, in plain accent colour, and a hover
-/// highlight (D4): the heart 8 pt from the card's leading edge, with the
-/// row's 4 pt inset, and the text 6 pt after it, cut short at the row's end.
+/// highlight: the heart 8 pt from the card's leading edge, with the row's 4
+/// pt inset, and the text 6 pt after it, cut short at the row's end.
 private final class WhatsNewButton: PlainButtonView {
   static let height: CGFloat = 22
 

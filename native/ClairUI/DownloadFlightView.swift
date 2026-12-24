@@ -4,17 +4,16 @@
 
 import AppKit
 
-/// A download's glyph on its way to the downloads button
-/// (add-download-animation D3): the circled arrow in the accent colour on a
-/// white disc with a soft accent glow, drawn once at its largest, then moved,
-/// scaled, squeezed, turned and faded by its layer's animations along a
-/// `DownloadFlight`, and taken out of the window as they end.
+/// A download's glyph on its way to the downloads button: the circled arrow
+/// in the accent colour on a white disc with a soft accent glow, drawn once
+/// at its largest, then moved, scaled, squeezed, turned and faded by its
+/// layer's animations along a `DownloadFlight`, and taken out of the window
+/// as they end.
 ///
 /// It sits in `WindowOverlaysView`, above the page and the sidebar, pinned to
 /// its top-left corner at its own size: where it shows is its animation's
-/// transform (adopt-idiomatic-appkit-window D6, rule 7). It takes no clicks
-/// and isn't an accessibility element: the downloads button says what it
-/// says.
+/// transform. It takes no clicks and isn't an accessibility element: the
+/// downloads button says what it says.
 final class DownloadFlightView: NSView {
   private typealias M = Metrics.DownloadFlight
 
@@ -104,7 +103,7 @@ final class DownloadFlightView: NSView {
       keyframes.calculationMode = .linear
     }
     // Linear in time: the toss's own shape slows it at the top and speeds it
-    // into the button (D4).
+    // into the button.
     group.timingFunction = CAMediaTimingFunction(name: .linear)
     CATransaction.begin()
     CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { self?.finish() } }

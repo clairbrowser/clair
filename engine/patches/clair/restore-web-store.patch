@@ -1,6 +1,5 @@
-# Restores what the Chrome Web Store needs to install and update extensions
-# (arc-extension-experience, design D2), and the update check flags that turn
-# off extensions the store has pulled (disable-flagged-store-extensions). The
+# Restores what the Chrome Web Store needs to install and update extensions,
+# and the update check flags that turn off extensions the store has pulled. The
 # update checker also lets the certificate data check through
 # (restore-certificate-revocation and keep-certificate-data-current, whose other
 # hunks are in their own patches). Each revert names the upstream patch and hunk
@@ -152,7 +151,7 @@
 +    // Chromium's certificate revocation list (CRLSet).
 +    "hfnkpimlhhgieaddgfemjhofmfblmnib",
 +    // Chromium's PKI metadata: the Certificate Transparency log list, static
-+    // key pins and Chrome Root Store (keep-certificate-data-current).
++    // key pins and Chrome Root Store.
 +    "efniojlnjndmcbiieegkicadnoecjjef",
 +};
 +
@@ -325,7 +324,7 @@
  #if defined(ARCH_CPU_X86_FAMILY)
    base::CPU cpu;
    request.hw.sse = cpu.has_sse();
-@@ -157,8 +157,8 @@
+@@ -157,10 +157,10 @@
  
    // OS version and platform information.
    request.os.platform = os_long_name;
@@ -336,6 +335,8 @@
    request.os.arch = GetArchitecture();
 -  request.os.device_form_factor = device_form_factor;
  
+   if (!updater_state_attributes.empty()) {
+     request.updater = std::make_optional<protocol_request::Updater>();
 @@ -236,21 +236,14 @@
    app.events = std::move(events);
    app.brand_code = FilterBrandCode(brand_code);

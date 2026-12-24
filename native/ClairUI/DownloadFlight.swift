@@ -6,8 +6,8 @@ import AppKit
 
 extension Metrics {
   /// The glyph that flies from the pointer to the downloads button as a
-  /// download starts, as Arc tosses its own (add-download-animation D4, D5
-  /// and D8; `arc-reference/`), at Clair's length.
+  /// download starts, as Arc tosses its own
+  /// (docs/reference/arc-downloads-and-updates.md), at Clair's length.
   enum DownloadFlight {
     /// The flight's length, from the pointer to the landing.
     static let duration: TimeInterval = 0.8
@@ -51,10 +51,9 @@ extension Metrics {
   }
 }
 
-/// The flight of a download's glyph (add-download-animation D4 and D5): pure
-/// functions of its start, its end and its progress, in window coordinates
-/// (origin at the bottom left, y up), so the path is tested without a
-/// window.
+/// The flight of a download's glyph: pure functions of its start, its end and
+/// its progress, in window coordinates (origin at the bottom left, y up), so
+/// the path is tested without a window.
 struct DownloadFlight: Equatable {
   typealias M = Metrics.DownloadFlight
 
@@ -142,8 +141,7 @@ struct DownloadFlight: Equatable {
   }
 }
 
-/// Where a download's glyph lands (add-download-animation D6), in window
-/// coordinates.
+/// Where a download's glyph lands, in window coordinates.
 enum DownloadFlightLanding: Equatable {
   /// The downloads button's centre: the sidebar is shown in place, or
   /// revealed. The button catches the glyph.

@@ -6,16 +6,15 @@ import AppKit
 import ClairHost
 
 /// The New Space form, in place of the Space header and the tab list, as in
-/// Arc (spaces spec, "Creating a Space"; migrate-sidebar-to-appkit D18):
-/// "Create a Space" and its line, the name field with the icon button at its
-/// leading end, focused, the profile pop-up, and at the bottom "Create
-/// Space", off until a name is typed, and "Cancel". Esc cancels; Return
-/// creates. Its empty room moves the window, as the sidebar's does.
+/// Arc (spaces spec, "Creating a Space"): "Create a Space" and its line, the
+/// name field with the icon button at its leading end, focused, the profile
+/// pop-up, and at the bottom "Create Space", off until a name is typed, and
+/// "Cancel". Esc cancels; Return creates. Its empty room moves the window, as
+/// the sidebar's does.
 ///
-/// Laid out by constraints (adopt-idiomatic-appkit-window D6): a column down
-/// from the top, the buttons at the bottom, or under the rows when the room
-/// is too short, where the pager cuts them off. It reads the model in
-/// `layout()` (D9).
+/// Laid out by constraints: a column down from the top, the buttons at the
+/// bottom, or under the rows when the room is too short, where the pager cuts
+/// them off. It reads the model in `layout()`.
 final class NewSpaceFormView: ElementView {
   static let rowHeight: CGFloat = 36
   static let buttonHeight: CGFloat = 36
@@ -139,7 +138,7 @@ final class NewSpaceFormView: ElementView {
 
   /// The glyph, "Profile", the pop-up in its capsule, and the info glyph at
   /// the end. A long profile name truncates first, then the label, before
-  /// anything widens the sidebar (adopt-idiomatic-appkit-window D3).
+  /// anything widens the sidebar.
   private func makeProfileRow() {
     profileStack.orientation = .horizontal
     profileStack.alignment = .centerY

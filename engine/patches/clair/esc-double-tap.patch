@@ -1,6 +1,6 @@
 # Clair leaves the window's own full screen on two quick taps of Esc, as Arc
-# does (arc-popup-notices design D3), not on Chromium's press and hold, so the
-# hold is off and the full-screen notice reads "To exit full screen, press
+# does, not on Chromium's press and hold, so the hold is off and the full-screen
+# notice reads "To exit full screen, press
 # |esc|".
 
 --- a/chrome/browser/ui/ui_features.cc

@@ -7,8 +7,7 @@ import Foundation
 import XCTest
 
 extension Browser {
-  /// Ctrl+Tab's panel, a window of its own over the browser window
-  /// (add-tab-switcher-and-tabs-menu D7).
+  /// Ctrl+Tab's panel, a window of its own over the browser window.
   var tabSwitcher: XCUIElement { ui.descendants(matching: .any)["clair.tabSwitcher"].firstMatch }
 
   /// The switcher's cards, left to right.
@@ -30,8 +29,8 @@ extension Browser {
   }
 }
 
-/// Ctrl+Tab's switcher and the tab menus (add-tab-switcher-and-tabs-menu
-/// tasks 5.2 to 5.4), driven with Ctrl held through XCUITest.
+/// Ctrl+Tab's switcher and the tab menus, driven with Ctrl held through
+/// XCUITest.
 @MainActor
 final class TabSwitcherTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }

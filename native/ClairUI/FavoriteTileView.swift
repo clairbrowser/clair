@@ -5,20 +5,19 @@
 import AppKit
 import ClairHost
 
-/// One favorite's tile (favorites spec, design D11; migrate-sidebar-to-appkit
-/// D19): its icon centred on a tinted tile, white with a ring in the icon's
-/// colour while the window shows it, and its Peek's favicon as a badge. A
-/// favorited split's tile has a segment per page, a thin line between them,
-/// and a ring blending from one page's colour to the other's
-/// (add-split-view, "The favorite split tile").
+/// One favorite's tile (favorites spec): its icon centred on a tinted tile,
+/// white with a ring in the icon's colour while the window shows it, and its
+/// Peek's favicon as a badge. A favorited split's tile has a segment per
+/// page, a thin line between them, and a ring blending from one page's colour
+/// to the other's (split-view spec, "The favorite split tile").
 ///
-/// A click opens it, a right-click opens its menu (a split's, the page's
+/// A click opens it, a double-click also takes a favorite back to its pinned
+/// URL, a right-click opens its menu (a split's, the page's
 /// under the pointer), and a drag moves it, which `FavoritesView` starts.
 ///
 /// Its pages' segments are layout guides side by side, a 1 pt line apart,
-/// each with its icon in the middle, by constraints
-/// (adopt-idiomatic-appkit-window D6); the grid makes it as wide as its
-/// column, and it's a favorite tile's height.
+/// each with its icon in the middle, by constraints; the grid makes it as
+/// wide as its column, and it's a favorite tile's height.
 final class FavoriteTileView: ElementView {
   /// One page of the tile: a favorite's, or a pane of a favorited split.
   struct Page {
@@ -35,12 +34,18 @@ final class FavoriteTileView: ElementView {
     /// Whether its page loads without an icon yet, which shows a spinner.
     let isLoading: Bool
     let peek: (any ClairTab)?
-    /// Whether its page uses the camera or the microphone, which shows the
-    /// recording dot; a favorited split's tile shows none, as in Arc.
-    var isRecording = false
+    /// What its page does, which shows the recording dot; a favorited split's
+    /// tile shows none, as in Arc.
+    var indicators: TabIndicators = []
+    /// Whether its page plays on a music site, which shows the notes above
+    /// its icon; a favorited split's tile shows none.
+    var playsMusic = false
     /// What a drag of it carries.
     let dragItem: SidebarDragItem
     let open: () -> Void
+    /// What the second click of a double-click does after `open`: Back to
+    /// Pinned URL, for a favorite; a favorited split has none.
+    var goBack: (() -> Void)? = nil
 
     var isSplit: Bool { pages.count > 1 }
   }
@@ -59,14 +64,17 @@ final class FavoriteTileView: ElementView {
   static let badgeScale: CGFloat = 0.75
   static let badgeInset: CGFloat = 6
   /// The recording dot's centre, this far in from the tile's trailing and
-  /// bottom edges, as in Arc (add-tab-recording-indicator D5).
+  /// bottom edges, as in Arc.
   static let recordingDotInset: CGFloat = 10
+  /// Where the notes start, from the tile's centre: at the icon's top, and
+  /// they drift towards the tile's leading corner, as in Arc.
+  static let notesOffset = CGPoint(x: -Metrics.FavoriteTile.iconSize / 2, y: -Metrics.FavoriteTile.iconSize / 2 + 2)
 
   private(set) var content: Content?
   /// Starts a drag of the tile from a press that moved.
   var onDrag: ((FavoriteTileView, NSEvent) -> Void)?
 
-  private let fill = CALayer()
+  private let fill = FadingFillView(cornerRadius: Metrics.FavoriteTile.cornerRadius)
   private let ring = RingView()
   private var icons: [PageIconView] = []
   private var dividers: [NSView] = []
@@ -78,13 +86,16 @@ final class FavoriteTileView: ElementView {
   private let badge = PeekBadgeView()
   /// Over the tile's content, clear of its icon, while its page records.
   let recordingDot = RecordingDotView()
+  /// Over the tile, above its icon, placed by anchors so the icon keeps its
+  /// place, while its page plays on a music site.
+  let notes = MusicNotesView(driftsToLeading: true)
   private lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateFill(animated: true) }
   /// Where the press that may click or drag began, in the window.
   private var pressStart: NSPoint? {
     didSet { isPressed = pressStart != nil }
   }
-  /// Whether a press draws the tile smaller, as a pressed row
-  /// (sidebar, "Pressing a row"; migrate-sidebar-to-appkit D8).
+  /// Whether a press draws the tile smaller, as a pressed row (sidebar,
+  /// "Pressing a row").
   private(set) var isPressed = false {
     didSet { if isPressed != oldValue { updateScale() } }
   }
@@ -93,9 +104,7 @@ final class FavoriteTileView: ElementView {
     super.init(.button, identifier: "clair.favoriteTile")
     wantsLayer = true
     layer?.masksToBounds = false
-    fill.cornerRadius = Metrics.FavoriteTile.cornerRadius
-    fill.cornerCurve = .continuous
-    layer?.addSublayer(fill)
+    addSubview(constrained: fill)
     ring.isHidden = true
     addSubview(constrained: ring)
     badge.isHidden = true
@@ -103,10 +112,14 @@ final class FavoriteTileView: ElementView {
     addSubview(constrained: badge)
     recordingDot.isHidden = true
     addSubview(constrained: recordingDot)
+    notes.isHidden = true
+    addSubview(constrained: notes)
     // A row's badge, drawn smaller about its middle, its middle 6 pt in from
     // the tile's top-trailing corner.
     let size = Metrics.PeekBadge.size
     NSLayoutConstraint.activate([
+      fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
+      fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
       ring.leadingAnchor.constraint(equalTo: leadingAnchor), ring.trailingAnchor.constraint(equalTo: trailingAnchor),
       ring.topAnchor.constraint(equalTo: topAnchor), ring.bottomAnchor.constraint(equalTo: bottomAnchor),
       badge.centerXAnchor.constraint(equalTo: trailingAnchor, constant: Self.badgeInset - size / 2),
@@ -114,6 +127,8 @@ final class FavoriteTileView: ElementView {
       badge.widthAnchor.constraint(equalToConstant: size), badge.heightAnchor.constraint(equalToConstant: size),
       recordingDot.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -Self.recordingDotInset),
       recordingDot.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -Self.recordingDotInset),
+      notes.centerXAnchor.constraint(equalTo: centerXAnchor, constant: Self.notesOffset.x),
+      notes.bottomAnchor.constraint(equalTo: centerYAnchor, constant: Self.notesOffset.y),
       // A favorite tile's height, whatever room its grid has; its width is
       // its column's.
       heightAnchor.constraint(equalToConstant: FavoritesLayout.tileHeight),
@@ -133,8 +148,12 @@ final class FavoriteTileView: ElementView {
     ring.isHidden = !content.isSelected
     badge.isHidden = content.peek == nil
     if let peek = content.peek { badge.show(peek) }
-    let showsDot = content.isRecording && !content.isSplit
+    let showsDot = content.indicators.isRecording && !content.isSplit
+    recordingDot.isShared = content.indicators.contains(.shared)
     if recordingDot.isHidden == showsDot { recordingDot.isHidden = !showsDot }
+    let showsNotes = content.playsMusic && !content.isSplit
+    if notes.isHidden == showsNotes { notes.isHidden = !showsNotes }
+    notes.isPlaying = showsNotes
     updateFill(animated: false)
   }
 
@@ -210,37 +229,18 @@ final class FavoriteTileView: ElementView {
 
   // MARK: Look
 
-  override func viewDidChangeEffectiveAppearance() {
-    super.viewDidChangeEffectiveAppearance()
-    updateFill(animated: false)
-  }
-
   /// The tile's tint, white while shown, darker under the pointer; the hover
   /// fades over `IconButton.hoverFade`, as the sidebar's other hovers do.
   private func updateFill(animated: Bool) {
-    let color = PinFill.tileColor(hovered: hover.isHovered, selected: content?.isSelected ?? false)
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      CATransaction.begin()
-      if animated {
-        CATransaction.setAnimationDuration(IconButton.hoverFade)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-      } else {
-        CATransaction.setDisableActions(true)
-      }
-      fill.backgroundColor = color.cgColor
-      CATransaction.commit()
-    }
+    fill.show(
+      PinFill.tileColor(hovered: hover.isHovered, selected: content?.isSelected ?? false), animated: animated)
   }
 
-  /// The fill in the tile's bounds, the press's scale about its middle,
-  /// and the badge drawn at a row's badge's three quarters.
+  /// The press's scale about the tile's middle, and the badge drawn at a
+  /// row's badge's three quarters.
   override func layout() {
     super.layout()
     updateScale()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    fill.frame = bounds
-    CATransaction.commit()
     let size = Metrics.PeekBadge.size
     if let layer = badge.layer {
       layer.sublayerTransform = layer.scaling(Self.badgeScale, about: NSPoint(x: size / 2, y: size / 2))
@@ -248,7 +248,7 @@ final class FavoriteTileView: ElementView {
   }
 
   /// Draws the tile smaller while pressed, about its middle: a transform of
-  /// its layer in its own bounds (adopt-idiomatic-appkit-window D6).
+  /// its layer in its own bounds.
   private func updateScale() {
     guard let layer else { return }
     layer.sublayerTransform = layer.scaling(
@@ -323,7 +323,11 @@ final class FavoriteTileView: ElementView {
   override func mouseUp(with event: NSEvent) {
     guard pressStart != nil else { return }
     pressStart = nil
-    if bounds.contains(convert(event.locationInWindow, from: nil)) { content?.open() }
+    guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+    content?.open()
+    // The second release of a double-click, as Arc's; a third does nothing
+    // more.
+    if event.clickCount == 2 { content?.goBack?() }
   }
 
   /// A middle click does nothing, here or behind the tile.

@@ -1,14 +1,14 @@
 #!/bin/bash
-# Follows the patch check on the engine update pull request
-# (automate-engine-updates D7). engine-update-status.yml runs it from main
-# after each CI run on the branch engine-update; it never checks out or runs
-# the pull request's code.
+# Follows the patch check on the engine update pull request.
+# engine-update-status.yml runs it from main after each CI run on the branch
+# engine-update; it never checks out or runs the pull request's code.
 #
 #   engine-update-status.sh
 #
 # For the run's head commit, if it is still the pull request's head: ready for
-# review when the Engine key job passed and the Patch check passed or was
-# skipped, a draft otherwise. One comment, found by its marker, says which
+# review when the Engine key and Changes jobs passed and the Patch check passed
+# or was skipped, a draft otherwise. The Patch check needs both jobs, so it is
+# also skipped when one of them fails; that skip says nothing about the patches. One comment, found by its marker, says which
 # Clair patches don't apply (from the Patch check's log) or how to build the
 # engine. A cancelled run, or one for an older commit, changes nothing.
 #
@@ -20,7 +20,7 @@
 #   RUN_HEAD_SHA    the commit the run checked
 #   RUN_CONCLUSION  the run's conclusion
 #   PATCH_CHECK_TIMEOUT_MINUTES  the Patch check job's timeout-minutes in
-#                   ci.yml (default 60). A job that times out is reported as
+#                   ci.yml (default 30). A job that times out is reported as
 #                   cancelled, so a cancelled one that ran this long timed out.
 #
 # Everything read from the log is data: only patch paths matching the pattern
@@ -43,7 +43,7 @@ die() {
 [[ "${RUN_HEAD_SHA-}" =~ ^[0-9a-f]{40}$ ]] || die "RUN_HEAD_SHA must be a commit"
 [[ "${RUN_CONCLUSION-}" =~ ^[a-z_]*$ ]] || die "RUN_CONCLUSION is not a conclusion"
 draft_token="${DRAFT_TOKEN:-$GH_TOKEN}"
-timeout_minutes="${PATCH_CHECK_TIMEOUT_MINUTES:-60}"
+timeout_minutes="${PATCH_CHECK_TIMEOUT_MINUTES:-30}"
 [[ "$timeout_minutes" =~ ^[1-9][0-9]*$ ]] || die "PATCH_CHECK_TIMEOUT_MINUTES must be a number of minutes"
 owner="${GH_REPO%%/*}"
 
@@ -77,6 +77,8 @@ job_field() {
 }
 key_result="$(job_field "Engine key" conclusion)"
 key_url="$(job_field "Engine key" html_url)"
+changes_result="$(job_field "Changes" conclusion)"
+changes_url="$(job_field "Changes" html_url)"
 patch_result="$(job_field "Patch check" conclusion)"
 patch_url="$(job_field "Patch check" html_url)"
 patch_id="$(job_field "Patch check" id)"
@@ -104,6 +106,8 @@ ready=false
   echo "$marker"
   if [[ "$key_result" != success ]]; then
     echo "**The engine key could not be worked out** for $short, so the patch check didn't run. See the [Engine key job]($key_url)."
+  elif [[ "$changes_result" != success ]]; then
+    echo "**What the commit changes could not be worked out** for $short, so the patch check didn't run. See the [Changes job]($changes_url)."
   elif [[ "$patch_result" == success || "$patch_result" == skipped ]]; then
     ready=true
     if [[ "$engine_check_result" == success ]]; then

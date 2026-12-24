@@ -31,7 +31,7 @@ namespace clair {
 
 namespace {
 
-// D2: a launch held back, with what StartupBrowserCreator::LaunchBrowser was
+// A launch held back, with what StartupBrowserCreator::LaunchBrowser was
 // given, to run again when onboarding is finished.
 struct HeldLaunch {
   base::CommandLine command_line;
@@ -46,7 +46,7 @@ std::vector<HeldLaunch>& HeldLaunches() {
   return *launches;
 }
 
-// D3: true from the first held launch until FinishOnboarding().
+// True from the first held launch until FinishOnboarding().
 bool g_holds_windows = false;
 
 PrefService* LocalState() {
@@ -59,7 +59,6 @@ void SetUnfinished(bool unfinished) {
   }
 }
 
-// import-into-first-run-profile D1.
 void SetFirstRunProfileUnclaimed(bool unclaimed) {
   if (PrefService* state = LocalState()) {
     state->SetBoolean(kFirstRunProfileUnclaimedPref, unclaimed);
@@ -116,8 +115,8 @@ void RegisterOnboardingPrefs(PrefRegistrySimple* registry) {
 void StartOnboarding() {
   CHECK(LocalState());
   if (!CanShowOnboarding()) {
-    // D2: a ClairUI without onboarding, or none: nothing is held, and the
-    // next ClairUI with it won't show it for this data folder.
+    // A ClairUI without onboarding, or none: nothing is held, and the next
+    // ClairUI with it won't show it for this data folder.
     if (IsOnboardingUnfinished()) {
       LOG(WARNING) << "Onboarding: ClairUI can't show it; marking it finished";
     }
@@ -125,12 +124,12 @@ void StartOnboarding() {
     SetFirstRunProfileUnclaimed(false);
     return;
   }
-  // D1: only Chromium's first run of the data folder makes it unfinished;
+  // Only Chromium's first run of the data folder makes it unfinished;
   // --force-first-run counts as one, --no-first-run never does.
   if (first_run::IsChromeFirstRun()) {
     SetUnfinished(true);
-    // import-into-first-run-profile D1: the profile and Space this run makes
-    // are placeholders until an import or Get Started claims them.
+    // The profile and Space this run makes are placeholders until an import or
+    // Get Started claims them.
     SetFirstRunProfileUnclaimed(true);
   }
 }
@@ -191,8 +190,8 @@ void FinishOnboarding() {
     return;
   }
   SetUnfinished(false);
-  // import-into-first-run-profile D1: without an import that took them over,
-  // the first run's profile and Space are the user's.
+  // Without an import that took them over, the first run's profile and Space
+  // are the user's.
   SetFirstRunProfileUnclaimed(false);
   // Written now, so a crash right after Get Started doesn't bring onboarding
   // back.

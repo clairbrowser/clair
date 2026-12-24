@@ -2,7 +2,7 @@
 // Replaces Chromium's file of the same path.
 
 CANVAS_DIMENSIONS, 24,
-PATH_COLOR_ARGB, 0xFF, 0xFF, 0x4A, 0x8D,
+PATH_COLOR_ARGB, 0xFF, 0xFF, 0x4D, 0x82,
 FILL_RULE_NONZERO,
 MOVE_TO, 5.928, 0.96,
 LINE_TO, 18.072, 0.96,

@@ -4,9 +4,8 @@
 
 import AppKit
 
-// The small helpers the window's views are laid out with
-// (adopt-idiomatic-appkit-window D6, D8): a view added to be placed by
-// constraints, a label and a symbol as system controls.
+// The small helpers the window's views are laid out with: a view added to be
+// placed by constraints, a label and a symbol as system controls.
 
 extension NSLayoutConstraint.Priority {
   /// How hard a control resists being made smaller than its intrinsic size:
@@ -16,25 +15,24 @@ extension NSLayoutConstraint.Priority {
   /// than squeezing one. At `defaultHigh` itself, the tie between a control
   /// and the stack's edges is an ambiguous layout.
   static let control = NSLayoutConstraint.Priority(rawValue: 760)
-  /// The sidebar's chosen width (adopt-idiomatic-appkit-window D3). Below
-  /// the window's own size, which AppKit holds at 500, so the window can be
-  /// made narrower than the sidebar and the page's minimum want, and the
-  /// sidebar gives way; above the split view's holding priorities. What in
-  /// the sidebar may give way, such as the end of the footer's row, does so
-  /// below it, or it would widen the sidebar instead.
+  /// The sidebar's chosen width. Below the window's own size, which AppKit
+  /// holds at 500, so the window can be made narrower than the sidebar and
+  /// the page's minimum want, and the sidebar gives way; above the split
+  /// view's holding priorities. What in the sidebar may give way, such as the
+  /// Space switcher's strip, does so below it, or it would widen the sidebar
+  /// instead.
   static let sidebarWidth = NSLayoutConstraint.Priority(rawValue: 400)
-  /// What in the page area may give way (adopt-idiomatic-appkit-window
-  /// D4): below `.sidebarWidth` and the window's size, or the page area
-  /// would rather grow than give way, and push the sidebar or the window;
-  /// above the split views' holding priorities.
+  /// What in the page area may give way: below `.sidebarWidth` and the
+  /// window's size, or the page area would rather grow than give way, and
+  /// push the sidebar or the window; above the split views' holding
+  /// priorities.
   static let pageContent = NSLayoutConstraint.Priority(rawValue: 300)
   /// How hard an overlay over the page or the window (the toast, the link
   /// status, find, the command bar) holds to the room it's given there, as
-  /// at most the pane's width less its margins (D6, rule 3). Below the
-  /// panes' holding priority (250) and everything else the page and the
-  /// window hold to, so an overlay never moves a split's divider, the
-  /// sidebar or the window's edge: one whose controls can't fit reaches
-  /// past its room instead.
+  /// at most the pane's width less its margins. Below the panes' holding
+  /// priority (250) and everything else the page and the window hold to, so
+  /// an overlay never moves a split's divider, the sidebar or the window's
+  /// edge: one whose controls can't fit reaches past its room instead.
   static let overlayFit = NSLayoutConstraint.Priority(rawValue: 200)
   /// How hard what an overlay cuts short to fit its room, such as its text,
   /// resists that: below `.overlayFit`, so it's cut before the overlay
@@ -45,7 +43,7 @@ extension NSLayoutConstraint.Priority {
 extension NSView {
   /// Adds `view` as a subview placed by constraints, turning off its
   /// autoresizing mask, which would otherwise add constraints of its own
-  /// that conflict with the ones the caller adds (D6, rule 8).
+  /// that conflict with the ones the caller adds.
   func addSubview(
     constrained view: NSView, positioned place: NSWindow.OrderingMode = .above, relativeTo other: NSView? = nil
   ) {
@@ -87,11 +85,11 @@ private final class SubviewRanks {
 
 extension NSStackView {
   /// Makes the stack as small across its direction as its views allow: a
-  /// row as tall as its tallest view, a column as wide as its widest
-  /// (adopt-idiomatic-appkit-window D6). `NSStackView` holds its views'
-  /// alignment, such as a row's centres, at 260 and sets nothing on its own
-  /// size across them, so a stack nothing else sizes that way has an
-  /// ambiguous layout. Call `holds(_:)` for each view it arranges.
+  /// row as tall as its tallest view, a column as wide as its widest.
+  /// `NSStackView` holds its views' alignment, such as a row's centres, at
+  /// 260 and sets nothing on its own size across them, so a stack nothing
+  /// else sizes that way has an ambiguous layout. Call `holds(_:)` for each
+  /// view it arranges.
   func hugsItsViewsAcross() {
     let across: NSLayoutConstraint.Orientation = orientation == .horizontal ? .vertical : .horizontal
     // Its own hugging, at 250 by default, would rather squeeze a view that
@@ -114,8 +112,8 @@ extension NSStackView {
 
 extension NSTextField {
   /// A label: one line of text, cut short at its end with an ellipsis when
-  /// its row has no room, before the controls beside it give way (D6, rule
-  /// 6). Its alignment rectangle and baseline line it up (D8).
+  /// its row has no room, before the controls beside it give way. Its
+  /// alignment rectangle and baseline line it up.
   ///
   /// - Parameters:
   ///   - text: what it shows; Clair's own wording is a lookup in the
@@ -151,10 +149,9 @@ final class PassiveLabel: NSTextField {
 }
 
 extension NSImageView {
-  /// An SF Symbol at a point size and weight, in `color`, at its own size
-  /// (D8). It doesn't shrink, as a control doesn't, and VoiceOver
-  /// doesn't read it unless `isElement`: the control it's part of says what
-  /// it is.
+  /// An SF Symbol at a point size and weight, in `color`, at its own size.
+  /// It doesn't shrink, as a control doesn't, and VoiceOver doesn't read it
+  /// unless `isElement`: the control it's part of says what it is.
   static func symbol(
     _ name: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor = .secondaryLabelColor,
     isElement: Bool = false

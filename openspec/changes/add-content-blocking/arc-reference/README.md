@@ -5,7 +5,9 @@ Captured on 2026-12-12 in Arc 1.177.0 with `screencapture -l` (window IDs from
 copies this dialog's **sections, rows and controls**. Its look is Clair's own
 dialogs' (`dialogs` spec).
 
-Keep the screenshot: it stays with the change when it's archived.
+Keep the screenshot while the change is open. Before the change's folder is
+deleted, what a later change would need of these notes moves to
+`docs/reference/`, with the picture if it's needed to read them.
 
 | File | Shows |
 |---|---|
@@ -18,7 +20,7 @@ Keep the screenshot: it stays with the change when it's archived.
 | Ad Blockers | EasyList; uBlock - Ads; uBlock - Unbreak | all |
 | Trackers | EasyPrivacy; uBlock - Privacy | all |
 | Cookie Banners | EasyList - Cookie Notices; uBlock – Cookie Notices | none |
-| Regional Ad Blockers | EasyList - Polska lista, then the rest (not captured: task 2.1 scrolls the dialog and records them here) | none |
+| Regional Ad Blockers | EasyList - Polska lista, then the rest (not captured, and Arc has shut down, so they can't be: task 2.1 takes them from the bundled catalog below) | none |
 
 Settings › General, behind the dialog, has a card titled "Arc's Ad Blocker"
 with a "Turn Off All" button, rows "Block Ads", "Block Trackers" and "Block
@@ -42,7 +44,8 @@ Cookie Banners" with a switch each, and "Advanced Ad Block Settings…".
 
 ## The regional lists in Arc's bundled catalog
 
-For task 2.1 to check against the dialog. Polska lista; RU AdList; Adblock
+Task 2.1's source for the regional rows, since the dialog's own can no
+longer be captured. Polska lista; RU AdList; Adblock
 List for Albania; Adblock List for Bulgaria; AdGuard Chinese; EasyList Czech
 and Slovak; EasyList Germany; Eesti saitidele kohandatud filter; Liste AR;
 AdGuard Spanish/Portuguese; EasyList Spanish; Adblock List for Finland;
