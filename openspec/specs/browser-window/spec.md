@@ -346,7 +346,7 @@ While the preference is on, a drag that starts in the top 59 points of the page 
 - **THEN** Clair becomes active, and the window comes forward and moves with the pointer
 
 ### Requirement: The page keeps drags under its own cursors
-A press in the strip SHALL reach the page first. If the pointer shows any cursor other than the arrow when the press starts or when the drag begins, such as the I-beam over selectable text, the pointing hand over a link, or a cursor the page sets itself, the drag SHALL stay with the page and the window SHALL NOT move. A drag that starts on a scrollbar that can scroll, the page's own or that of a frame or an element inside it, SHALL also stay with the page, although its cursor is the arrow. Anywhere else under the arrow cursor, the window SHALL move, whether or not the page handles the press.
+A press in the strip SHALL reach the page first. If the pointer shows any cursor other than the arrow when the press starts or when the drag begins, such as the I-beam over selectable text, the pointing hand over a link, or a cursor the page sets itself, the drag SHALL stay with the page and the window SHALL NOT move. So SHALL a drag that starts on a scrollbar that can scroll, whose cursor is the arrow. Elsewhere under the arrow cursor, the window SHALL move, whether or not the page handles the press.
 
 #### Scenario: Selecting text at the top of the page
 - **WHEN** the user drags across selectable text in the strip
@@ -363,6 +363,10 @@ A press in the strip SHALL reach the page first. If the pointer shows any cursor
 #### Scenario: Dragging a scrollbar from the top
 - **WHEN** the page is scrolled to its top, so its scrollbar's thumb is in the strip, and the user drags the thumb down
 - **THEN** the page scrolls and the window doesn't move
+
+#### Scenario: Scrollbar inside the page
+- **WHEN** a frame or an element that scrolls has its scrollbar's thumb in the strip and the user drags the thumb
+- **THEN** the frame or the element scrolls and the window doesn't move
 
 #### Scenario: Drag from a button
 - **WHEN** the user drags from a button in the strip that shows the arrow cursor
