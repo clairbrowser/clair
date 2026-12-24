@@ -55,6 +55,7 @@ Visual style:
 - **Today tab:** a light translucent pill appears behind the row, and a close **×** appears at the right. After a moment a tooltip shows the full page title and "Double-click to rename".
 - **Pinned tab** (inside a folder): the same pill, but the button at the right is **−** instead of ×. Closing a pinned tab keeps it pinned.
 - **Divider:** hovering the sidebar shows a small grey **Clear** button at the right end of the pinned/Today divider (Clear Today). It reads "↓ Clear" with an arrow while Today has tabs.
+- **Incognito badge's row:** hovering the sidebar of an incognito window shows **Clear** at the row's trailing end, about 14 pt from the sidebar's edge, in the badge's dim grey, with no arrow and no background. Under the pointer it gets a rounded dark background, about 48 × 28 pt, and light grey text; while pressed the text is white. Its tooltip reads "Clear Today tabs" with ⇧⌘K.
 - **Space header:** a collapse chevron (˅) appears to the left of the Space name (collapses the pinned section).
 - **URL field:** shows two icon buttons at its right end: copy link, and site controls. With the sidebar revealed over a hidden layout (see below), the second icon is share.
 
