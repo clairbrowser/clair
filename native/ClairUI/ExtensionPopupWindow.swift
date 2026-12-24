@@ -5,11 +5,11 @@
 import AppKit
 
 /// An extension's popup page, in a small titled window that first opens beside
-/// the sidebar button that opened it (arc-extension-experience D6), or, while
-/// the toolbar shows, at a fixed place over it (add-page-toolbar D6). It's a
-/// child window rather than an NSPopover, whose material tints the page it
-/// hosts (Crest found on macOS 27). A click elsewhere, Esc, its close button,
-/// or the browser window moving dismisses it.
+/// the sidebar button that opened it, or, while the toolbar shows, at a fixed
+/// place over it. It's a child window rather than an NSPopover, whose
+/// material tints the page it hosts (Crest found on macOS 27). A click
+/// elsewhere, Esc, its close button, or the browser window moving dismisses
+/// it.
 final class ExtensionPopupWindow: NSWindow {
   static let gap: CGFloat = 6
   static let screenMargin: CGFloat = 8

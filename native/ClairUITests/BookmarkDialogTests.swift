@@ -11,7 +11,7 @@ import Testing
 
 /// The bookmark dialog against the fake host, one case for each scenario of
 /// the `bookmarks` spec from "Bookmark dialog" to "New folder in the bookmark
-/// dialog" (add-bookmarks-menu design D4, D5).
+/// dialog".
 @MainActor
 final class BookmarkDialogTests {
   private let browser = FakeBrowser()
@@ -196,7 +196,7 @@ final class BookmarkDialogTests {
   }
 }
 
-/// The Bookmarks Bar notice (add-bookmarks-menu design D6).
+/// The Bookmarks Bar notice.
 @MainActor
 struct BookmarksBarNoticeTests {
   @Test func hasTheTitleMessageAndOneOK() {
@@ -235,7 +235,7 @@ struct BookmarksBarNoticeTests {
   }
 }
 
-/// The command bar's row icons (add-bookmarks-menu design D8).
+/// The command bar's row icons.
 @MainActor
 struct SuggestionSymbolTests {
   /// The bookmark icon has no text, so VoiceOver reads "Bookmark" last.

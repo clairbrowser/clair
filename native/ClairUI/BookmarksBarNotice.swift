@@ -4,10 +4,9 @@
 
 import AppKit
 
-/// The Bookmarks Bar notice (add-bookmarks-menu design D6): the dialog the
-/// engine asks for, once for the whole app, the first time it moves
-/// bookmarks out of a Bookmarks Bar. One OK button, which Return and Esc
-/// choose.
+/// The Bookmarks Bar notice: the dialog the engine asks for, once for the
+/// whole app, the first time it moves bookmarks out of a Bookmarks Bar. One
+/// OK button, which Return and Esc choose.
 @MainActor
 enum BookmarksBarNotice {
   static let title = String(

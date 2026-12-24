@@ -8,9 +8,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The one popover presenter (migrate-window-to-appkit D12): it shows while
-/// its condition holds, closes when it's hidden or leaves its window, and
-/// tells the model once.
+/// The one popover presenter: it shows while its condition holds, closes when
+/// it's hidden or leaves its window, and tells the model once.
 @MainActor
 @Suite(.serialized)
 struct PopoverAnchorViewTests {

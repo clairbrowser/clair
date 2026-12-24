@@ -5,22 +5,20 @@
 import AppKit
 import ClairHost
 
-/// What shows over the page and the window (adopt-idiomatic-appkit-window
-/// D2): find, the link status, the toast, the notice, and the command bar
-/// with its scrim, above the sidebar; and a download's glyph on its way to
-/// the downloads button.
+/// What shows over the page and the window: find, the link status, the toast,
+/// the notice, and the command bar with its scrim, above the sidebar; and a
+/// download's glyph on its way to the downloads button.
 ///
 /// Pinned to the window's edges, it places its overlays by constraints to
-/// the root's layout guides (D6, rule 3): find and the notice at the focused
-/// pane's top-trailing corner, below its header; the toast at the bottom of
-/// the page area; the link status at the bottom-leading corner of the page
-/// that holds the link, or its Peek; the command bar a third of the way down
-/// the window, centred on it, or on the focused pane while split. Each is as
-/// big as its content, and no bigger than its room, which it holds to at
-/// `.overlayFit`, so none moves the page or the window. Which pane or Peek
-/// the link status follows is read from the model as the constraints update
-/// (D9). It takes no clicks itself: a press where no overlay shows goes to
-/// the window below it.
+/// the root's layout guides: find and the notice at the focused pane's
+/// top-trailing corner, below its header; the toast at the bottom of the page
+/// area; the link status at the bottom-leading corner of the page that holds
+/// the link, or its Peek; the command bar a third of the way down the window,
+/// centred on it, or on the focused pane while split. Each is as big as its
+/// content, and no bigger than its room, which it holds to at `.overlayFit`,
+/// so none moves the page or the window. Which pane or Peek the link status
+/// follows is read from the model as the constraints update. It takes no
+/// clicks itself: a press where no overlay shows goes to the window below it.
 final class WindowOverlaysView: NSView {
   private let model: BrowserWindowModel
   private let pageArea: PageAreaView
@@ -34,7 +32,7 @@ final class WindowOverlaysView: NSView {
   /// The link status, while it shows or fades.
   var statusView: CapsuleLabelView? { didSet { replace(oldValue, with: statusView) } }
   /// The toast's message, while one shows: one capsule, updated in place and
-  /// out of the window without a toast (migrate-window-to-appkit D15).
+  /// out of the window without a toast.
   var toast: String? {
     didSet {
       guard toast != oldValue else { return }
@@ -85,7 +83,7 @@ final class WindowOverlaysView: NSView {
   private var commandBarCentres: (window: NSLayoutConstraint, pane: NSLayoutConstraint)?
 
   /// The toast's bottom edge above the page area's, and how far above and
-  /// below the toast its clicks reach (migrate-window-to-appkit D15).
+  /// below the toast its clicks reach.
   static let toastBottom: CGFloat = 36
   static let toastClickOutset: CGFloat = 20
   /// Find's and the notice's inset from the focused pane's top-trailing
@@ -213,7 +211,7 @@ final class WindowOverlaysView: NSView {
     }
   }
 
-  // MARK: Download flights (add-download-animation D3)
+  // MARK: Download flights
 
   /// The glyphs flying to the downloads button, each until it lands.
   var downloadFlights: [DownloadFlightView] { subviews.compactMap { $0 as? DownloadFlightView } }
@@ -228,7 +226,7 @@ final class WindowOverlaysView: NSView {
     ])
   }
 
-  // MARK: Following the model (D9)
+  // MARK: Following the model
 
   /// The link status's page: a pane's card, its Peek's card, or the page
   /// area.
@@ -238,9 +236,8 @@ final class WindowOverlaysView: NSView {
     case peek(Int)
   }
 
-  /// Where the link status goes: at the Peek's corner while a Peek shows
-  /// (add-peek design D11), or at the corner of the pane holding the link
-  /// (add-split-view D13a), or of the page area.
+  /// Where the link status goes: at the Peek's corner while a Peek shows,
+  /// or at the corner of the pane holding the link, or of the page area.
   private func readStatusPlace() -> StatusPlace {
     let shown = model.shownSplit
     let split = model.isPageFullscreen ? nil : shown
@@ -282,8 +279,7 @@ final class WindowOverlaysView: NSView {
   }
 
   /// Centres the command bar on the window, or on the focused pane while
-  /// split (add-split-view D13b): the one turned off first, so the two never
-  /// hold at once.
+  /// split: the one turned off first, so the two never hold at once.
   private func updateCommandBarCentre() {
     guard let centres = commandBarCentres else { return }
     let split = !model.isPageFullscreen && model.shownSplit != nil

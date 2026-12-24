@@ -50,9 +50,9 @@ extension PinWindow {
   }
 }
 
-/// The menu of rows selected together (add-sidebar-multi-select D6;
-/// tab-selection spec, "The menu of selected tabs", "The menu of a selection
-/// with a folder" and "Selections in incognito and guest windows").
+/// The menu of rows selected together (tab-selection spec, "The menu of
+/// selected tabs", "The menu of a selection with a folder" and "Selections in
+/// incognito and guest windows").
 struct SelectionMenuTests {
   private func commands(_ state: PinsLogic.SelectionMenuState) -> [PinsLogic.MenuCommand?] {
     PinsLogic.selectionMenu(state).map { $0?.command }
@@ -116,7 +116,7 @@ struct SelectionMenuTests {
 }
 
 /// Rows selected together in a window: dropping them, their menu's commands
-/// and closing them (add-sidebar-multi-select D3, D5 to D7).
+/// and closing them.
 @MainActor
 struct SelectionCommandTests {
   private func titles(_ items: [any ClairPinnedItem]) -> [String] {
@@ -391,7 +391,7 @@ struct SelectionCommandTests {
     #expect(second.model.selectedRows.isEmpty)
   }
 
-  /// D4: the pill of several rows has a second pill's edge and the count's
+  /// The pill of several rows has a second pill's edge and the count's
   /// red disc, which one row's has not.
   @Test func theDraggedPillShowsTheCount() throws {
     let size = NSSize(width: 212, height: Metrics.Row.pitch)
@@ -420,7 +420,7 @@ struct SelectionCommandTests {
 }
 
 /// Selecting in the window's own list: the press, the rows' look and what
-/// ends the selection (add-sidebar-multi-select D2, D3, D8).
+/// ends the selection.
 @MainActor
 @Suite(.serialized)
 struct SelectionListTests {
@@ -602,7 +602,7 @@ struct SelectionListTests {
     #expect(activeTitle == "Blog")
   }
 
-  /// D3: another active tab and another Space end the selection, a turn
+  /// Another active tab and another Space end the selection, a turn
   /// later; a menu doesn't, and a right click on a row outside the selection
   /// opens that row's own.
   @Test func anotherTabOrSpaceEndsTheSelectionAndAMenuDoesNot() throws {
@@ -654,7 +654,7 @@ struct SelectionListTests {
       }.first { $0.rowID == id })
   }
 
-  /// D8, each kind of row: a selected row shows the selection's fill, darker
+  /// Each kind of row: a selected row shows the selection's fill, darker
   /// than the hover's, after a layout pass, with nothing telling it, and
   /// loses it with the selection. The active tab's row keeps its own.
   @Test func selectedRowsShowTheSelectionsFill() throws {

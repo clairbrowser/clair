@@ -8,13 +8,13 @@ import Testing
 
 @testable import ClairUI
 
-// The footer's plus menu (match-arc-plus-menu; sidebar spec, "Plus menu" to
-// "Closing the plus menu").
+// The footer's plus menu (sidebar spec, "Plus menu" to "Closing the plus
+// menu").
 
 private let all = SpacesLogic.plusMenu(showsSpaces: true)
 private let incognito = SpacesLogic.plusMenu(showsSpaces: false)
 
-// MARK: The rows, the place and the highlight (D3, D4)
+// MARK: The rows, the place and the highlight
 
 @MainActor
 struct PlusMenuLogicTests {
@@ -118,7 +118,7 @@ struct PlusMenuLogicTests {
   }
 }
 
-// MARK: The content (D2, D3, D5)
+// MARK: The content
 
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
@@ -149,7 +149,7 @@ struct PlusMenuViewTests {
     }
   }
 
-  /// VoiceOver reads a menu of items (D5), and the runtime suite finds the
+  /// VoiceOver reads a menu of items, and the runtime suite finds the
   /// rows by these identifiers.
   @Test func theRowsRolesAndIdentifiers() {
     let view = view()
@@ -240,7 +240,7 @@ struct PlusMenuViewTests {
   }
 }
 
-// MARK: Showing and closing (D6)
+// MARK: Showing and closing
 
 /// What the rows asked the window to do, and whether the popover was still
 /// open as they did.

@@ -1,8 +1,7 @@
 # Builds Clair's engine, the patched Chromium, on the author's Mac and publishes
-# it to clairbrowser/engine as the prerelease chromium-engine-<key> (change 1
-# design D10, D11; move-engines-to-own-repo D2, D3). Started by hand:
-# gh workflow run engine.yml -f ref=<branch>, or by a release that has no engine
-# for its commit.
+# it to clairbrowser/engine as the prerelease chromium-engine-<key>. Started by
+# hand: gh workflow run engine.yml -f ref=<branch>, or by a release that has no
+# engine for its commit.
 #
 # The Mac only builds: it hands the packaged engine to hosted jobs as a
 # workflow artifact. One smoke-tests it on a hosted Mac, which has the login
@@ -14,8 +13,7 @@
 # prune.yml).
 name: Engine
 # Names the branch it builds: engine-update.yml looks for runs of engine-update
-# by this title (automate-engine-updates D1, D3), as the API doesn't give a
-# run's inputs.
+# by this title, as the API doesn't give a run's inputs.
 run-name: "Engine: ${{ inputs.ref }}"
 
 on:
@@ -54,7 +52,7 @@ env:
   ENGINE_REPO: clairbrowser/engine
   # A fresh tree, its build output and its downloads cache take about 38 GB
   # (measured, docs/building.md); 50 leaves a margin. The build warns when it
-  # expects to leave less than 30 GB of the internal disk free (D11), but only
+  # expects to leave less than 30 GB of the internal disk free, but only
   # FLOOR_GB stops it. .github/scripts/runner/runner-check.sh repeats these two
   # and the warning that uses them: keep it in step.
   FRESH_TREE_GB: 50
@@ -78,7 +76,7 @@ jobs:
           REF: ${{ inputs.ref }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Only branches of this repository, never pull request refs (D9).
+          # Only branches of this repository, never pull request refs.
           branch="${REF#refs/heads/}"
           if [[ "$REF" == refs/pull/* || "$branch" == pull/* || ! "$branch" =~ ^[A-Za-z0-9._/-]+$ ]]; then
             echo "::error::engine.yml builds only branches of this repository, not $REF"
@@ -96,7 +94,7 @@ jobs:
           ref: ${{ env.BRANCH }}
           submodules: true
           persist-credentials: false
-          # build/ is the persistent engine workspace (D11).
+          # build/ is the persistent engine workspace.
           clean: false
 
       # The scripts that pick the SDK and look for a published engine, from
@@ -115,7 +113,7 @@ jobs:
 
       - name: Use Homebrew's tools first
         # Python 3.13 comes last, so it goes first on PATH: gsutil, which
-        # gclient runs, supports only Python 3.9 to 3.14 (design Risks).
+        # gclient runs, supports only Python 3.9 to 3.14.
         run: |
           echo /opt/homebrew/bin >> "$GITHUB_PATH"
           echo /opt/homebrew/opt/python@3.13/libexec/bin >> "$GITHUB_PATH"
@@ -188,7 +186,7 @@ jobs:
             fi
           else
             # build.sh updates the tree in place when only Clair's patches
-            # changed (D11), and otherwise starts from fresh source.
+            # changed, and otherwise starts from fresh source.
             echo "Updating the workspace for $KEY"
             echo "stages=update configure compile" >> "$GITHUB_OUTPUT"
             clean="$CLEAN"
@@ -422,7 +420,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Holds the App's client ID and private key; open to every branch, so a run
-    # started with --ref <branch> can publish (move-engines-to-own-repo D3).
+    # started with --ref <branch> can publish.
     environment: engine-publish
     env:
       KEY: ${{ needs.engine.outputs.key }}
@@ -504,8 +502,8 @@ jobs:
 
   recheck:
     # Re-runs the engine check of each open pull request that is waiting for
-    # this engine (D12), so nobody has to re-run it by hand. Hosted, so the
-    # Mac's job never holds a token that can start pull request jobs.
+    # this engine, so nobody has to re-run it by hand. Hosted, so the Mac's job
+    # never holds a token that can start pull request jobs.
     name: Re-run the engine check on open pull requests
     needs: [engine, publish]
     if: ${{ always() && needs.engine.result == 'success' && (needs.publish.result == 'success' || needs.engine.outputs.published == 'true') }}

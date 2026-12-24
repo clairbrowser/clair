@@ -9,8 +9,8 @@ import XCTest
 extension Harness {
   static let spaceShortcutKey = "ClairSpaceShortcutModifier"
 
-  /// Settings › General's "Shortcut for Spaces", as stored
-  /// (add-space-shortcut-setting D1), or nil when nothing is.
+  /// Settings › General's "Shortcut for Spaces", as stored, or nil when
+  /// nothing is.
   static func spaceShortcut() throws -> String? {
     let result = try run("/usr/bin/defaults", ["read", bundleID, spaceShortcutKey])
     return result.status == 0 ? result.output.trimmingCharacters(in: .whitespacesAndNewlines) : nil
@@ -23,9 +23,8 @@ extension Harness {
   }
 }
 
-/// The Spaces' and the tabs' number shortcuts (add-space-shortcut-setting
-/// tasks 4.1 to 4.3), on a page that takes Ctrl and Cmd with a number for
-/// itself and keeps what it gets.
+/// The Spaces' and the tabs' number shortcuts, on a page that takes Ctrl and
+/// Cmd with a number for itself and keeps what it gets.
 @MainActor
 final class SpaceShortcutTests: NativeWindowTestCase {
   static let controlChoice = "⌃1, ⌃2, ⌃3…"

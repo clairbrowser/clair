@@ -1,8 +1,8 @@
 #!/bin/bash
-# Creates and removes the temporary signing keychain of a release job (change 1
-# design D11). The runner works as the owner's own macOS user, so the job leaves
-# the owner's keychains alone: it never changes the default keychain or writes to
-# the login keychain, and removing this one restores the search list as it was.
+# Creates and removes the temporary signing keychain of a release job. The
+# runner works as the owner's own macOS user, so the job leaves the owner's
+# keychains alone: it never changes the default keychain or writes to the login
+# keychain, and removing this one restores the search list as it was.
 #
 #   release-keychain.sh create <keychain> <saved-search-list>
 #   release-keychain.sh delete <keychain> <saved-search-list>

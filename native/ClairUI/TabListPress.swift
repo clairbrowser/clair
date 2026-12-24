@@ -4,9 +4,9 @@
 
 import Foundation
 
-/// What a press of the primary mouse button on a row of the tab list does
-/// (migrate-sidebar-to-appkit D8, D12), and to the rows selected with Cmd+click
-/// and Shift+click (add-sidebar-multi-select D2). The table takes the press.
+/// What a press of the primary mouse button on a row of the tab list does,
+/// and to the rows selected with Cmd+click and Shift+click. The table takes
+/// the press.
 enum TabListPress {
   /// How much smaller a pressed row draws, about its centre: Arc's, about
   /// 1 pt each side of a row.
@@ -15,7 +15,7 @@ enum TabListPress {
   /// A row of the list, as a press sees it.
   enum RowKind: Equatable {
     /// A Today tab's row; its speaker shows while the tab plays or is muted,
-    /// 14 pt further in while it records (add-tab-recording-indicator D4).
+    /// 14 pt further in while it records.
     case todayTab(showsSpeaker: Bool, isRecording: Bool = false)
     /// A pinned tab's row; navigated away from its pinned URL, its icon is
     /// the Back to Pinned URL button, which moves in with the icon while it
@@ -46,8 +46,7 @@ enum TabListPress {
     case chip(Int)
   }
 
-  /// What a press does to the rows selected with others
-  /// (add-sidebar-multi-select D2).
+  /// What a press does to the rows selected with others.
   enum Picks: Equatable {
     /// Nothing: a row's button, "New Tab", a rename field, a Control-click.
     case keeps
@@ -74,17 +73,16 @@ enum TabListPress {
   }
 
   /// What a press `point` from the top-leading corner of a row of `size`
-  /// does (D8, D12). The row's pill is inset `Metrics.Row.inset` each side,
-  /// and its content `indent` more on the leading side in a folder. The
-  /// row's buttons, at the places their metrics give, take the press
-  /// themselves; Control opens the row's menu, and a rename field takes its
-  /// own clicks.
+  /// does. The row's pill is inset `Metrics.Row.inset` each side, and its
+  /// content `indent` more on the leading side in a folder. The row's
+  /// buttons, at the places their metrics give, take the press themselves;
+  /// Control opens the row's menu, and a rename field takes its own clicks.
   ///
   /// With `command` or `shift` held, a row that can be selected is picked
   /// and nothing else: its tab stays as it is, and a folder stays open or
   /// closed. A press on a row selected with others
   /// (`isSelectedWithOthers`) waits for the release. Any other press on a
-  /// row ends the selection first (add-sidebar-multi-select D2).
+  /// row ends the selection first.
   static func effect(
     of kind: RowKind, at point: CGPoint, in size: CGSize, indent: CGFloat = 0, control: Bool = false,
     command: Bool = false, shift: Bool = false, isSelectedWithOthers: Bool = false, isRenaming: Bool = false
@@ -111,7 +109,7 @@ enum TabListPress {
     let pillMaxX = size.width - Metrics.Row.inset
     // The close, − or × button at the pill's trailing end. In a pill with no
     // room for both, the icon moves over the button's end, and takes the
-    // press there (nest-tab-folders D5).
+    // press there.
     let buttonMinX = pillMaxX - Metrics.Row.closeTrailing - Metrics.Row.closeSize
     let iconMinX = { (isRecording: Bool) in
       min(

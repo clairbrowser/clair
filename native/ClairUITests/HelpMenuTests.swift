@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The Help menu's links (add-help-menu-links D3, `help-menu`).
+/// The Help menu's links (`help-menu`).
 @MainActor
 struct HelpMenuTests {
   let host = FakeHost()

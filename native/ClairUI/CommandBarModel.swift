@@ -6,13 +6,13 @@ import AppKit
 import ClairHost
 import Observation
 
-/// The command bar's state and keyboard handling (design D11), on one
-/// autocomplete session of Chromium's per opening.
+/// The command bar's state and keyboard handling, on one autocomplete session
+/// of Chromium's per opening.
 @Observable
 final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
-  /// The most rows the bar lists, as Arc does (design D11): the empty
-  /// query's open tabs and most visited sites together, and a query's
-  /// results. The panel never scrolls.
+  /// The most rows the bar lists, as Arc does: the empty query's open tabs
+  /// and most visited sites together, and a query's results. The panel never
+  /// scrolls.
   static let maxRows = 5
 
   /// Why it's open.
@@ -31,8 +31,7 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
   /// Set once the bar closed; it does nothing more.
   private(set) var isClosed = false
   /// Set once the user typed, moved the selection or deleted a suggestion:
-  /// a launch no longer closes the bar to show a tab restored after it
-  /// (refine-tab-close-and-launch D10).
+  /// a launch no longer closes the bar to show a tab restored after it.
   @ObservationIgnored private(set) var isTouched = false
 
   @ObservationIgnored private var keyword: String?

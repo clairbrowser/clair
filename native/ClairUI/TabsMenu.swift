@@ -5,12 +5,11 @@
 import AppKit
 import ClairHost
 
-/// The menu bar's Tabs menu, just after Spaces (add-help-menu-links D1), in
-/// place of Chromium's Tab menu, which the engine deletes
-/// (add-tab-switcher-and-tabs-menu design D5): Pin Tab (⌘D),
-/// Pin to Favorites and New Folder…; Next Tab (⌥⌘↓) and Previous Tab (⌥⌘↑);
-/// Split with Tab › and Move to Space ›; Clear Unpinned Tabs (⇧⌘K). The items
-/// act on the main window and its shown tab, which enables them.
+/// The menu bar's Tabs menu, just after Spaces, in place of Chromium's Tab
+/// menu, which the engine deletes: Pin Tab (⌘D), Pin to Favorites and New
+/// Folder…; Next Tab (⌥⌘↓) and Previous Tab (⌥⌘↑); Split with Tab › and Move
+/// to Space ›; Clear Unpinned Tabs (⇧⌘K). The items act on the main window
+/// and its shown tab, which enables them.
 final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
   static let title = String(
     localized: "Tabs", bundle: #bundle, comment: "Title of the menu bar's Tabs menu, after Spaces.")
@@ -58,9 +57,9 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     build()
   }
 
-  /// Adds the menu just after the Spaces menu, once (add-help-menu-links D1).
-  /// Without it, the menu goes after View, found by Chromium's command tag,
-  /// and without View, before Window.
+  /// Adds the menu just after the Spaces menu, once. Without it, the menu
+  /// goes after View, found by Chromium's command tag, and without View,
+  /// before Window.
   @discardableResult
   func install(in mainMenu: NSMenu?, after spacesMenu: NSMenu?) -> Bool {
     guard let mainMenu, !mainMenu.items.contains(where: { $0.submenu === menu }) else { return false }
@@ -200,7 +199,7 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
   }
 
   /// Split with Tab ›: the main window's Today tabs as the split button's
-  /// menu lists them, with New Tab, for its shown tab (add-split-view D9).
+  /// menu lists them, with New Tab, for its shown tab.
   private func fillSplitWithTab(_ submenu: NSMenu, controller: BrowserWindowController) {
     guard controller.model.shownSplit == nil else { return }
     let entries = SplitLogic.splitWithTabSubmenu(for: controller.shownRowTabID, today: controller.model.tabs)

@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The menu bar's Tabs menu (add-tab-switcher-and-tabs-menu D5, `tabs-menu`).
+/// The menu bar's Tabs menu (`tabs-menu`).
 @MainActor
 struct TabsMenuTests {
   let window = PinWindow()

@@ -1,4 +1,4 @@
-# dmgbuild settings for Clair's DMG (style-release-dmg design D3).
+# dmgbuild settings for Clair's DMG.
 #
 # dmgbuild runs this file with `defines` holding package.sh's -D values, each an
 # absolute path:

@@ -5,8 +5,7 @@
 import AppKit
 import ClairHost
 
-/// What the switcher needs from its window (add-tab-switcher-and-tabs-menu
-/// D1, D2).
+/// What the switcher needs from its window.
 @MainActor
 protocol TabSwitcherHost: AnyObject {
   /// The browser window the switcher sits over.
@@ -28,8 +27,8 @@ protocol TabSwitcherHost: AnyObject {
 }
 
 /// Ctrl+Tab's switcher for one window: a local key monitor, a mouse monitor
-/// while the panel shows, and the panel (add-tab-switcher-and-tabs-menu D2,
-/// D3). The rules are `SwitcherState`'s; this is the glue.
+/// while the panel shows, and the panel. The rules are `SwitcherState`'s;
+/// this is the glue.
 @MainActor
 final class TabSwitcher {
   private static let tabKey: UInt16 = 48
@@ -208,8 +207,8 @@ final class TabSwitcher {
   // MARK: The panel
 
   /// Shows, updates or hides the panel as the state says, with no animation.
-  /// The panel is as big as its cards (adopt-idiomatic-appkit-window D6),
-  /// centred on the window and kept on its screen.
+  /// The panel is as big as its cards, centred on the window and kept on its
+  /// screen.
   private func render() {
     panelModel.selection = state.selection
     guard state.isPanelShown, let window = host?.switcherWindow else {
@@ -234,7 +233,7 @@ final class TabSwitcher {
   }
 
   /// A click on a card, Ctrl held, chooses it before AppKit can take the
-  /// Control-click for a secondary click (D2). No other mouse event.
+  /// Control-click for a secondary click. No other mouse event.
   private func startMouseMonitor() {
     guard mouseMonitor == nil else { return }
     mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
@@ -274,8 +273,8 @@ final class TabSwitcherPanelModel {
 }
 
 /// The switcher's panel: borderless and non-activating, a child of the
-/// browser window, showing the cards (D3). It never becomes key, so the
-/// window keeps its keys.
+/// browser window, showing the cards. It never becomes key, so the window
+/// keeps its keys.
 final class TabSwitcherPanel: NSPanel {
   let content: TabSwitcherContentView
 
@@ -299,11 +298,10 @@ final class TabSwitcherPanel: NSPanel {
 /// The cards in one row, left to right, the selected one highlighted in the
 /// accent colour, as in Arc (`tab-switcher` "Switcher panel", "Cards"), on
 /// the panel's rounded background: a stack of the cards, each as big as its
-/// preview and label, and the panel as big as the stack
-/// (adopt-idiomatic-appkit-window D6). It reads `TabSwitcherPanelModel` as it
-/// updates its constraints, and stays in the panel, so it keeps following
-/// it; the cards are kept from one update to the next. Clicks are the
-/// switcher's mouse monitor's, not the cards'.
+/// preview and label, and the panel as big as the stack. It reads
+/// `TabSwitcherPanelModel` as it updates its constraints, and stays in the
+/// panel, so it keeps following it; the cards are kept from one update to the
+/// next. Clicks are the switcher's mouse monitor's, not the cards'.
 final class TabSwitcherContentView: ElementView {
   private let model: TabSwitcherPanelModel
   private let background = CALayer()
@@ -347,7 +345,7 @@ final class TabSwitcherContentView: ElementView {
 
   /// The cards as the model has them, each kept from one update to the next,
   /// and each card's content: what the stack holds changes here, not in a
-  /// layout pass (D5, as built).
+  /// layout pass.
   override func updateConstraints() {
     let cards = model.cards
     let selection = model.selection
@@ -406,14 +404,13 @@ final class TabSwitcherContentView: ElementView {
 ///
 /// While its page records, the recording dot lies over the preview's
 /// top-leading corner, past its edges but inside the card, so nothing moves
-/// for it (add-switcher-recording-dot D4); it's a sibling of the preview,
-/// which would clip it, and VoiceOver reads it as the card's value (D6).
+/// for it; it's a sibling of the preview, which would clip it, and VoiceOver
+/// reads it as the card's value.
 ///
 /// The preview at the top, 12 pt in, and under it the favicons and the title
 /// in a row, centred in the room below the preview and cut short to it, the
-/// title first; the card is as big as that (adopt-idiomatic-appkit-window
-/// D6). The favicons are page icons, which still set their own subviews'
-/// frames, placed by constraints (D7).
+/// title first; the card is as big as that. The favicons are page icons,
+/// placed by constraints.
 final class TabSwitcherCardView: ElementView {
   /// The title's font: one weight for every card, so the selection doesn't
   /// shift the text; only its colour marks it.
@@ -591,8 +588,7 @@ final class TabSwitcherCardView: ElementView {
 /// The pages are a row centred on the preview, which it may overflow, each
 /// as wide as `pageFrames`' rule makes it for the previews' shapes: a rule
 /// no container has, so `layout()` sets the widths' constants from it before
-/// the pages are laid out, as a grid's count is (adopt-idiomatic-appkit-window
-/// D6, rule 1).
+/// the pages are laid out, as a grid's count is.
 final class SwitcherPreviewView: NSView {
   /// Between a split's two pages.
   static let gap: CGFloat = 1
@@ -674,15 +670,14 @@ final class SwitcherPreviewView: NSView {
     super.layout()
   }
 
-  /// The pages' frames (migrate-window-to-appkit D15): the page that needs
-  /// the most room first, each in turn is offered an even share of the room
-  /// left, none if there's none; a page with a preview takes the width its
-  /// preview has at the room's height if that's more. The row, `gap` apart,
-  /// sits in the middle of `bounds`, which it can overflow. A split's two
-  /// previews, each wider than half the card, so show their inner halves, and
-  /// a page with no preview beside one that takes all the room gets none.
-  /// `aspects` are the previews' widths over their heights, nil for a page
-  /// with none.
+  /// The pages' frames: the page that needs the most room first, each in turn
+  /// is offered an even share of the room left, none if there's none; a page
+  /// with a preview takes the width its preview has at the room's height if
+  /// that's more. The row, `gap` apart, sits in the middle of `bounds`, which
+  /// it can overflow. A split's two previews, each wider than half the card,
+  /// so show their inner halves, and a page with no preview beside one that
+  /// takes all the room gets none. `aspects` are the previews' widths over
+  /// their heights, nil for a page with none.
   static func pageFrames(aspects: [CGFloat?], in bounds: CGRect) -> [CGRect] {
     guard !aspects.isEmpty else { return [] }
     let needs = aspects.map { aspect in aspect.map { bounds.height * $0 } ?? 0 }
@@ -707,8 +702,7 @@ final class SwitcherPreviewView: NSView {
   final class Page: NSView {
     private let image = CALayer()
     /// The favicon while there's no preview: a layer scales it, which keeps
-    /// its edges sharper than drawing it would (migrate-sidebar-to-appkit
-    /// D20).
+    /// its edges sharper than drawing it would.
     private let favicon = CALayer()
     /// The globe, for a page without a favicon.
     let icon = PageIconView()
@@ -727,8 +721,7 @@ final class SwitcherPreviewView: NSView {
         layer?.addSublayer(shape)
       }
       icon.faviconSize = TabSwitcherCardView.placeholderIconSize
-      // A page icon still sets its own subviews' frames: placed by
-      // constraints over the page (adopt-idiomatic-appkit-window D7).
+      // Placed by constraints over the page.
       addSubview(constrained: icon)
       NSLayoutConstraint.activate([
         icon.leadingAnchor.constraint(equalTo: leadingAnchor), icon.trailingAnchor.constraint(equalTo: trailingAnchor),

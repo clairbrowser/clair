@@ -5,15 +5,15 @@
 import AppKit
 import ClairHost
 
-/// The page's panes (adopt-idiomatic-appkit-window D4): a split view of two
-/// pane items, the single page in the first and a split's trailing pane in
-/// the second, which is collapsed while no split shows, so a tab switch
-/// between a single page and a split neither makes nor frees views.
+/// The page's panes: a split view of two pane items, the single page in the
+/// first and a split's trailing pane in the second, which is collapsed while
+/// no split shows, so a tab switch between a single page and a split neither
+/// makes nor frees views.
 ///
 /// The model is the source. A `ModelEffect` collapses and expands the items
 /// as `model.shownSplit` and page full screen change, and moves the divider
 /// to the shown split's ratio, outside a layout pass and not while a drag
-/// moves it (D9). A drag writes the ratio back: `model.liveSplitRatio` as it
+/// moves it. A drag writes the ratio back: `model.liveSplitRatio` as it
 /// moves, and the engine through `onRatioChosen` as it ends. The delegate
 /// keeps each page at least 210 points wide and snaps to equal panes near
 /// the centre (`SplitLogic`), and the items' equal holding priorities keep
@@ -23,8 +23,7 @@ final class PanesViewController: NSSplitViewController {
   let panes: [PaneViewController]
   let items: [NSSplitViewItem]
   let panesView = PanesSplitView()
-  /// Slides the divider to the centre on a double-click, a frame at a time
-  /// (D4, as built).
+  /// Slides the divider to the centre on a double-click, a frame at a time.
   let ratioAnimator = SplitRatioAnimator()
   /// The panes of the split the divider slides to the centre in.
   private var centringPanes: [TabID]?
@@ -44,7 +43,7 @@ final class PanesViewController: NSSplitViewController {
   /// Whether a drag has moved the divider since its press.
   private var dragMoved = false
   /// How many times the divider was moved during the split view's layout,
-  /// which it never should be (D9). Read by tests.
+  /// which it never should be. Read by tests.
   private(set) var positionsSetDuringLayout = 0
 
   init(model: BrowserWindowModel) {
@@ -98,7 +97,7 @@ final class PanesViewController: NSSplitViewController {
     let peeks = model.shownPeek != nil
     ModelEffect.untracked { [weak self] in
       self?.place(split: split, fullScreen: fullScreen, ratio: ratio)
-      // A Peek covers the divider with the page area (add-split-view D11).
+      // A Peek covers the divider with the page area.
       self?.panesView.isCovered = peeks
     }
   }
@@ -106,7 +105,7 @@ final class PanesViewController: NSSplitViewController {
   /// Gives the panes the shape of what the model shows now, rather than a
   /// turn later: before the cards take other pages, which would otherwise
   /// go in at the last pages' sizes first, and Chromium draws a page at
-  /// each size it's given. Never in a layout pass (D9).
+  /// each size it's given. Never in a layout pass.
   func placeForModel() {
     guard isViewLoaded, !panesView.isInLayout else { return }
     let split = model.shownSplit
@@ -197,7 +196,7 @@ final class PanesViewController: NSSplitViewController {
     }
   }
 
-  // MARK: The divider (D4)
+  // MARK: The divider
 
   /// The divider takes no room: its grip is the gap, which the panes hold
   /// half each, for the resize pointer and the drag. None while one page
@@ -308,9 +307,9 @@ final class PanesViewController: NSSplitViewController {
 
 /// The split view of the panes: the gap between a split's panes, about 10
 /// points, is where its divider is, with a grabber that stays faint until
-/// the pointer is over it or drags it (add-split-view D3). The divider
-/// itself takes no room, as the window's does: each pane holds half the gap
-/// beside its card (`PaneViewController`), and the gap is the divider's grip.
+/// the pointer is over it or drags it. The divider itself takes no room, as
+/// the window's does: each pane holds half the gap beside its card
+/// (`PaneViewController`), and the gap is the divider's grip.
 final class PanesSplitView: NSSplitView {
   /// The grabber's colour; it rests at about the colour it always had, and
   /// darkens more under the pointer.
@@ -333,7 +332,7 @@ final class PanesSplitView: NSSplitView {
   }
   /// Whether a Peek covers the divider, which then neither shows, takes a
   /// press nor is in the accessibility tree, as the Peek covers the page
-  /// area (add-split-view D11).
+  /// area.
   var isCovered = false {
     didSet {
       guard isCovered != oldValue else { return }
@@ -479,7 +478,7 @@ final class PanesSplitView: NSSplitView {
     }
   }
 
-  // MARK: Accessibility (D11)
+  // MARK: Accessibility
 
   /// A split group with its splitter while a split shows; the single page
   /// alone otherwise, which a group of one would only wrap.
@@ -505,12 +504,11 @@ final class PanesSplitView: NSSplitView {
     comment: "VoiceOver label of the bar between the pages of a split view, which you drag to resize them.")
 }
 
-/// A pane of the page area (adopt-idiomatic-appkit-window D4): the card,
-/// and beside it, while a split shows, its half of the gap between the
-/// panes. It keeps the card up to date with the model, which it reads in
-/// `viewWillLayout()`, which AppKit runs again when what it read changes
-/// (D9): the focused pane's ring, the header, page full screen's bare card,
-/// the pane's identifier and the Peek's buttons.
+/// A pane of the page area: the card, and beside it, while a split shows, its
+/// half of the gap between the panes. It keeps the card up to date with the
+/// model, which it reads in `viewWillLayout()`, which AppKit runs again when
+/// what it read changes: the focused pane's ring, the header, page full
+/// screen's bare card, the pane's identifier and the Peek's buttons.
 final class PaneViewController: NSViewController {
   let index: Int
   let card = PageCardView()

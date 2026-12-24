@@ -5,8 +5,7 @@
 import AppKit
 import SwiftUI
 
-/// Where the browser controls show, as the "Location bar" row offers it
-/// (add-page-toolbar D9).
+/// Where the browser controls show, as the "Location bar" row offers it.
 enum LocationBarChoice: String, CaseIterable {
   case toolbar
   case sidebar
@@ -33,13 +32,13 @@ enum LocationBarChoice: String, CaseIterable {
   }
 }
 
-/// A close-up of a Clair window's top-left corner in one layout
-/// (add-page-toolbar D9): the window controls in their colours, the browser
-/// controls' own symbols where that layout puts them, and the start of the
-/// tab list and the page. It's drawn in the window's own points, at Clair's
-/// metrics (the sidebar's default width, the card's inset, the toolbar's
-/// height and slots), and scaled to fit, so it's sharp at any size. Its
-/// colours are semantic, so it follows the appearance and the accent colour.
+/// A close-up of a Clair window's top-left corner in one layout: the window
+/// controls in their colours, the browser controls' own symbols where that
+/// layout puts them, and the start of the tab list and the page. It's drawn
+/// in the window's own points, at Clair's metrics (the sidebar's default
+/// width, the card's inset, the toolbar's height and slots), and scaled to
+/// fit, so it's sharp at any size. Its colours are semantic, so it follows
+/// the appearance and the accent colour.
 struct LayoutThumbnail: View {
   let choice: LocationBarChoice
 
@@ -206,10 +205,10 @@ struct LayoutThumbnail: View {
   }
 }
 
-/// The "Location bar" row's choice (add-page-toolbar D9): the two drawings
-/// side by side, each with its name, the chosen one ringed in the accent
-/// colour with its name in bold. It takes its size from its container, so a
-/// first-run screen can show it larger.
+/// The "Location bar" row's choice: the two drawings side by side, each with
+/// its name, the chosen one ringed in the accent colour with its name in
+/// bold. It takes its size from its container, so a first-run screen can show
+/// it larger.
 struct LocationBarPicker: View {
   @Binding var showsToolbar: Bool
 

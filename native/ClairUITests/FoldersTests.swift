@@ -9,7 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-// MARK: The rows (add-tab-folders design D4)
+// MARK: The rows
 
 @MainActor
 struct FolderRowsTests {
@@ -71,7 +71,7 @@ struct FolderRowsTests {
     #expect(titles(PinsLogic.pinnedRows(idle, collapsed: false, highlighted: ClairTabIDNone)) == ["[Docs]"])
   }
 
-  // MARK: Nested folders (nest-tab-folders D4, D5)
+  // MARK: Nested folders
 
   private func rows(_ items: FakePinnedItem..., collapsed: Bool = false, highlighted: TabID = 5) -> [String] {
     titles(PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlighted))
@@ -169,7 +169,7 @@ struct FolderRowsTests {
     #expect(PinsLogic.closeFolderHelp == "Close This Folder")
   }
 
-  // MARK: Gaps (D4)
+  // MARK: Gaps
 
   /// P; F open with a, b; G closed with c and e open, d not; H open and
   /// empty; Q.
@@ -234,7 +234,7 @@ struct FolderRowsTests {
     #expect(drop(1, collapsed: true) == .pinned(5))
   }
 
-  // MARK: Gaps around nested folders (nest-tab-folders D6)
+  // MARK: Gaps around nested folders
 
   /// Where a drop at each gap of `items` goes, moving the row `moving`.
   private func drops(_ items: [FakePinnedItem], moving: String? = nil) -> [PinsLogic.ListDrop?] {
@@ -324,7 +324,7 @@ struct FolderRowsTests {
   }
 }
 
-// MARK: Menus and dialogs (add-tab-folders design D6, D7, D10)
+// MARK: Menus and dialogs
 
 @MainActor
 struct FolderMenuTests {
@@ -368,7 +368,7 @@ struct FolderMenuTests {
   }
 }
 
-// MARK: The window (add-tab-folders design D4, D6 to D8, D10, D11)
+// MARK: The window
 
 @MainActor
 struct FolderWindowTests {
@@ -389,7 +389,6 @@ struct FolderWindowTests {
     #expect(w.model.renaming == nil)
   }
 
-  /// nest-tab-folders D8.
   @Test func newNestedFolderOpensTheFolderAndAddsOneLast() {
     let w = PinWindow()
     let docs = w.host.addFolder("Docs")
@@ -502,7 +501,7 @@ struct FolderWindowTests {
     #expect(w.model.pinnedItems.map { $0.pin?.title ?? $0.folder?.name ?? "" } == ["Docs", "Other", "Spec"])
   }
 
-  /// nest-tab-folders: a tab at any depth asks, folders alone don't.
+  /// A tab at any depth asks, folders alone don't.
   @Test func deletingNestedFoldersAsksOnlyForTabs() throws {
     let w = PinWindow()
     let docs = w.host.addFolder("Docs")
@@ -518,8 +517,8 @@ struct FolderWindowTests {
     #expect(w.model.pinnedItems.isEmpty)
   }
 
-  /// nest-tab-folders D10: only what a window shows stays under a folder that
-  /// closes, and one shown since joins it.
+  /// Only what a window shows stays under a folder that closes, and one shown
+  /// since joins it.
   @Test func aFolderThatClosesListsTheShownTab() throws {
     let w = PinWindow()
     let docs = w.host.addFolder("Docs")
@@ -630,7 +629,7 @@ struct FolderWindowTests {
     #expect(w.model.pinnedItems[1].folder?.isOpen == false)
   }
 
-  /// nest-tab-folders: everything in the folder comes along.
+  /// Everything in the folder comes along.
   @Test func nestedFoldersComeAlong() {
     let w = PinWindow()
     let work = w.host.addSpaces("Work")[0]

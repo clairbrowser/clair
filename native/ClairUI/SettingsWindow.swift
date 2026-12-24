@@ -6,9 +6,8 @@ import AppKit
 import ClairHost
 import SwiftUI
 
-/// The Settings window's pages, in toolbar order (design D2). A later feature
-/// adds its page here. The window opens on General each time (add-profiles
-/// design D12).
+/// The Settings window's pages, in toolbar order. A later feature adds its
+/// page here. The window opens on General each time.
 enum SettingsPage: String, CaseIterable {
   case general
   case profiles
@@ -46,9 +45,8 @@ enum SettingsPage: String, CaseIterable {
   }
 }
 
-/// Whether Clair reopens the previous session's windows at launch
-/// (add-profiles design D6): off unless the user turns it on. The engine reads
-/// it once at launch.
+/// Whether Clair reopens the previous session's windows at launch: off unless
+/// the user turns it on. The engine reads it once at launch.
 enum RestoreWindowsPreference {
   static let key = "ClairRestoreWindows"
 
@@ -57,10 +55,9 @@ enum RestoreWindowsPreference {
   }
 }
 
-/// When Clair closes idle Today tabs (auto-close-unpinned-tabs design D2):
-/// hours, 0 for Off. A missing value, or one that isn't a choice, means 3
-/// days, as the engine reads it too. The engine reads it on every sweep, so a
-/// change applies within minutes.
+/// When Clair closes idle Today tabs: hours, 0 for Off. A missing value, or
+/// one that isn't a choice, means 3 days, as the engine reads it too. The
+/// engine reads it on every sweep, so a change applies within minutes.
 enum TabAutoClosePreference {
   static let key = "ClairCloseUnpinnedTabsAfterHours"
   static let label = String(
@@ -113,8 +110,7 @@ enum TabAutoClosePreference {
   }
 }
 
-/// Chromium's warn-before-quitting setting, through the host (add-profiles
-/// design D11).
+/// Chromium's warn-before-quitting setting, through the host.
 @MainActor
 @Observable
 final class WarnBeforeQuitting {
@@ -137,8 +133,7 @@ final class WarnBeforeQuitting {
   }
 }
 
-/// Whether Clair is the default web browser, and the request to make it so
-/// (design D4).
+/// Whether Clair is the default web browser, and the request to make it so.
 @Observable
 final class DefaultBrowser {
   static let bundleIdentifier = "com.clairbrowser.clair"
@@ -170,12 +165,11 @@ final class DefaultBrowser {
 
 struct GeneralSettingsView: View {
   let defaultBrowser: DefaultBrowser
-  /// Where the browser controls show (add-page-toolbar D9).
+  /// Where the browser controls show.
   @AppStorage(ToolbarPreference.key) private var showsToolbar = true
-  /// auto-close-unpinned-tabs D6.
+  /// When idle Today tabs close (tab-auto-close spec, "When tabs close").
   @AppStorage(TabAutoClosePreference.key) private var autoCloseHours = TabAutoClosePreference.defaultHours
-  /// Which modifier shows a Space with its number (add-space-shortcut-setting
-  /// D5).
+  /// Which modifier shows a Space with its number.
   @AppStorage(SpaceShortcutPreference.key) private var spaceShortcut = SpaceShortcutModifier.control.rawValue
 
   /// A thumbnail's width in the row.
@@ -279,8 +273,7 @@ struct GeneralSettingsView: View {
   }
 }
 
-/// How links open (add-peek design D10), and the link rules
-/// (add-link-rules design D7).
+/// How links open, and the link rules.
 struct LinksSettingsView: View {
   /// Opens the Link Rules dialog on the Settings window.
   let showLinkRules: () -> Void
@@ -324,7 +317,7 @@ struct LinksSettingsView: View {
           isOn: $peekOnShiftClick)
           // Accessibility reads the switch and its label as separate elements.
           .accessibilityIdentifier("clair.peekToggle")
-        // add-pinned-tabs-and-favorites D10.
+        // `peek` spec, "Links to other sites from pinned tabs and favorites".
         Toggle(isOn: $peekForOtherSites) {
           Text(Self.otherSitesLabel)
           Text(Self.otherSitesNote).italic()
@@ -372,9 +365,9 @@ struct CenteredButtonRowStyle: LabeledContentStyle {
 
 struct AdvancedSettingsView: View {
   let warnBeforeQuitting: WarnBeforeQuitting
-  /// Opens chrome://settings in a browser tab (design D6).
+  /// Opens chrome://settings in a browser tab.
   let openMoreSettings: () -> Void
-  /// Asks before deleting everything Clair keeps (add-data-reset design D7).
+  /// Asks before deleting everything Clair keeps.
   let showDataReset: () -> Void
 
   static let resetLabel = String(
@@ -444,7 +437,7 @@ struct AdvancedSettingsView: View {
 final class SettingsTabViewController: NSTabViewController {}
 
 /// The Settings window, which Settings… in the application menu opens instead
-/// of Chromium's chrome://settings tab (design D1, D7).
+/// of Chromium's chrome://settings tab.
 final class SettingsWindowController: NSObject {
   /// Chromium's IDC_OPTIONS, the application menu's Settings item.
   static let menuTag = 40015
@@ -495,7 +488,7 @@ final class SettingsWindowController: NSObject {
   /// Brings the Settings window to the front, opening it the first time.
   func show() {
     let window = self.window ?? makeWindow()
-    // It opens on General each time (add-profiles D12).
+    // It opens on General each time.
     if !window.isVisible, let tabs = window.contentViewController as? NSTabViewController {
       tabs.selectedTabViewItemIndex = 0
     }
@@ -517,7 +510,7 @@ final class SettingsWindowController: NSObject {
   }
 
   /// "Link Rules…": the rules and Spaces as they are now, in a dialog on the
-  /// Settings window (add-link-rules D7). Ignored while it's already open.
+  /// Settings window. Ignored while it's already open.
   @discardableResult
   func showLinkRules() -> ClairDialog? {
     guard let dialogs,
@@ -528,8 +521,7 @@ final class SettingsWindowController: NSObject {
 
   /// "Delete All Data & Reset…": asks in a dialog on the Settings window, and
   /// resets Clair once confirmed. Ignored while it's already open. The window
-  /// closes first: Chromium closes only its own as it quits (add-data-reset
-  /// design D2).
+  /// closes first: Chromium closes only its own as it quits.
   @discardableResult
   func showDataReset() -> ClairDialog? {
     guard let dialogs else { return nil }
@@ -586,7 +578,7 @@ final class SettingsWindowController: NSObject {
   }
 }
 
-// MARK: The Profiles page's actions (add-profiles design D12)
+// MARK: The Profiles page's actions
 
 extension SettingsWindowController: ProfilesPageActions {
   func addProfile() {

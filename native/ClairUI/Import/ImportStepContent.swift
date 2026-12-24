@@ -4,10 +4,9 @@
 
 import SwiftUI
 
-/// What `ImportFlow`'s current step shows, with nothing of a dialog in it
-/// (add-onboarding design D6): the import dialog draws it on a stepped card
-/// with Cancel and Done, and onboarding in its own window with Skip and
-/// Continue.
+/// What `ImportFlow`'s current step shows, with nothing of a dialog in it:
+/// the import dialog draws it on a stepped card with Cancel and Done, and
+/// onboarding in its own window with Skip and Continue.
 @MainActor
 struct ImportStepContent {
   /// The step's button that goes on, at the bottom trailing corner.

@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// What each key does in the find field (migrate-window-to-appkit D13).
+/// What each key does in the find field.
 @MainActor
 struct FindKeyTests {
   @Test func returnFindsAndEscCloses() {
@@ -20,7 +20,7 @@ struct FindKeyTests {
   }
 }
 
-/// The find field's view (D13, D14).
+/// The find field's view.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct FindBarTests {
@@ -214,7 +214,7 @@ struct FindBarTests {
 
   /// A focus request, Cmd+F with the field open, makes the field first
   /// responder with all its text selected, from the page and while the field
-  /// is being edited, and keeps what the user typed (D14).
+  /// is being edited, and keeps what the user typed.
   @Test func aFocusRequestSelectsAllTheText() throws {
     let bar = try open("clair")
     window.makeFirstResponder(page)
@@ -240,7 +240,7 @@ struct FindBarTests {
   }
 
   /// A text the engine gives an open field replaces its text, all selected,
-  /// and isn't searched (D14): from the page, and while the field is edited.
+  /// and isn't searched: from the page, and while the field is edited.
   @Test func aTextFromTheEngineReplacesTheFieldsText() throws {
     let bar = try open("clair")
     log.calls.removeAll()
@@ -288,7 +288,7 @@ struct FindBarTests {
   }
 
   /// Whether the field has the keyboard, which the engine asks as the tab is
-  /// left (D14).
+  /// left.
   @Test func itSaysWhetherTheFieldHasTheKeyboard() throws {
     let bar = try open("clair")
     window.makeFirstResponder(page)
@@ -301,7 +301,7 @@ struct FindBarTests {
 }
 
 /// What the engine tells the window about find, through the controller
-/// (migrate-window-to-appkit D14, browser-window spec).
+/// (browser-window spec).
 @MainActor
 @Suite(.serialized)
 struct FindFromTheEngineTests {

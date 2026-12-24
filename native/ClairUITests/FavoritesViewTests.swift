@@ -9,8 +9,7 @@ import Testing
 @testable import ClairUI
 
 /// The favorites' AppKit view: what it shows, where its tiles go, the room
-/// they make for a drag, and the drop zone closing when a drag ends
-/// (migrate-sidebar-to-appkit D19; adopt-idiomatic-appkit-window D6, D9).
+/// they make for a drag, and the drop zone closing when a drag ends.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct FavoritesViewTests {
@@ -94,7 +93,7 @@ struct FavoritesViewTests {
   }
 
   /// A favorite added or removed in the model shows after the next layout
-  /// pass, with nothing telling the view (D9).
+  /// pass, with nothing telling the view.
   @Test func theTilesFollowTheModel() {
     addFavorites(1)
     w.host.addPin(url: "https://mail.example/", title: "Mail", inSpace: nil)
@@ -207,7 +206,7 @@ struct FavoritesViewTests {
 
   /// The favorites wrap to the width as Arc's do: four square tiles across
   /// at 228 pt, two rows of two at 220, and back, with nothing but the width
-  /// telling the view (wrap-favorites-to-sidebar-width).
+  /// telling the view.
   @Test func fourFavoritesWrapAndUnwrapWithTheWidth() {
     addFavorites(4)
     func rows() -> Int { Set(view.tiles.map { frame(of: $0).minY }).count }
@@ -397,7 +396,7 @@ struct FavoritesViewTests {
     }
   }
 
-  // MARK: Soundness (D12)
+  // MARK: Soundness
 
   /// At both sidebar limits and in a window too short for them, whatever
   /// the favorites show.
@@ -425,7 +424,7 @@ struct FavoritesViewTests {
       sizes: [NSSize(width: 164, height: 300), NSSize(width: 500, height: 30)])
   }
 
-  // MARK: The recording dot (add-tab-recording-indicator)
+  // MARK: The recording dot
 
   /// A favorite's tile showing `content`'s one page, recording or not.
   private func recordingTile(_ isRecording: Bool) -> FavoriteTileView {
@@ -509,7 +508,7 @@ struct FavoritesViewTests {
     #expect(tile.recordingDot.isHidden)
   }
 
-  // MARK: The music notes (add-sidebar-media-player D7)
+  // MARK: The music notes
 
   /// A favorite's tile whose page plays on a music site, or not.
   private func musicTile(_ playsMusic: Bool) -> FavoriteTileView {

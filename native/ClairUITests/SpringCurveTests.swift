@@ -8,8 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// Clair's spring arithmetic gives SwiftUI's `Spring`'s numbers
-/// (migrate-window-to-appkit D8, `brief-overlays-animation.md` h).
+/// Clair's spring arithmetic gives SwiftUI's `Spring`'s numbers.
 struct SpringCurveTests {
   /// Clair's springs, the notice's and a few others agree with SwiftUI's
   /// over a second in 4 ms steps, for targets and initial velocities either

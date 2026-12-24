@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for the engine's sort keys (add-tab-folders design D1, D12), in
+# Tests for the engine's sort keys, in
 # engine/overlay/chrome/browser/clair/clair_order_key.mm. Run directly:
 # ./scripts/engine/order-key.test.sh
 #

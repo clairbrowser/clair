@@ -73,11 +73,10 @@ enum DownloadsLogic {
 }
 
 /// Recent downloads, with their actions, in the popover that hangs from the
-/// sidebar's downloads button: system controls in stack views
-/// (adopt-idiomatic-appkit-window D6), whose sizes differ between macOS versions, so the
-/// popover's size is the content's fitting size, set before the popover
-/// shows and again as the downloads change (adopt-idiomatic-appkit-window
-/// D6). A new one each time it opens.
+/// sidebar's downloads button: system controls in stack views, whose sizes
+/// differ between macOS versions, so the popover's size is the content's
+/// fitting size, set before the popover shows and again as the downloads
+/// change. A new one each time it opens.
 final class DownloadsListViewController: NSViewController {
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
@@ -100,7 +99,7 @@ final class DownloadsListViewController: NSViewController {
     self.view = view
     // Before the popover reads it: a size set later shows as a jump. Then
     // again as the downloads change, a turn after the model does, outside
-    // the view's layout (D9).
+    // the view's layout.
     sizeEffect = ModelEffect { [weak self, weak model] in
       _ = model?.downloads
       ModelEffect.untracked { self?.followContentSize() }
@@ -135,7 +134,7 @@ final class DownloadsListViewController: NSViewController {
 /// from each side of a content 240 pt wide, or wider when a translation of a
 /// row's "Keep" and "Delete" needs more.
 /// It reads the model's downloads as it updates its constraints, keeping
-/// each row by its download (adopt-idiomatic-appkit-window D9).
+/// each row by its download.
 final class DownloadsListView: NSView {
   static let minimumWidth: CGFloat = 240
   static let padding: CGFloat = 12
@@ -541,9 +540,9 @@ final class DownloadRowView: NSView {
 }
 
 /// A row's Cancel, Retry or Show in Finder: its symbol alone, in the label's
-/// colour, as large as its image, on `IconButton`
-/// (adopt-idiomatic-appkit-window D8). It remembers which of them it was
-/// when a press began, which its row compares with what it is at the click.
+/// colour, as large as its image, on `IconButton`. It remembers which of them
+/// it was when a press began, which its row compares with what it is at the
+/// click.
 final class RowSymbolButton: IconButton {
   /// What the row's control was as the press under way began.
   var pressedFor: DownloadsLogic.Control?

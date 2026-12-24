@@ -8,10 +8,9 @@ import Testing
 
 @testable import ClairUI
 
-/// The tab list's rows on constraints (adopt-idiomatic-appkit-window D6):
-/// each kind of row sound at the sidebar's limits, its title cut short
-/// before its icon and buttons, and a reused cell keeping nothing of the row
-/// it showed before.
+/// The tab list's rows on constraints: each kind of row sound at the
+/// sidebar's limits, its title cut short before its icon and buttons, and a
+/// reused cell keeping nothing of the row it showed before.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct TabListRowLayoutTests {
@@ -65,7 +64,7 @@ struct TabListRowLayoutTests {
   }
 
   /// A Today split that isn't selected, hovered: its row's × narrows the
-  /// trailing chip (split-pins-by-copy D7).
+  /// trailing chip.
   @Test func aSplitsRowIsSound() {
     let cell = SplitCell(frame: .zero)
     cell.show(
@@ -80,7 +79,7 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: cell, sizes: sizes())
   }
 
-  /// nest-tab-folders D5: each kind of pinned row, seven folders deep.
+  /// Each kind of pinned row, seven folders deep.
   @Test func theDeepestRowsAreSound() {
     let deepest = 7 * Metrics.Folder.indent
     let song = FakeTab(id: 1, title: Self.long, isAudible: true, indicators: .microphone, peekID: 2)
@@ -185,8 +184,8 @@ struct TabListRowLayoutTests {
     expectSoundLayout(of: cell, sizes: sizes(height: Metrics.Row.pitch + Metrics.Divider.height))
   }
 
-  /// add-tab-recording-indicator: a row that records is sound at the
-  /// sidebar's limits, with the speaker and without, and a pinned tab's too.
+  /// A row that records is sound at the sidebar's limits, with the speaker
+  /// and without, and a pinned tab's too.
   @Test func aRecordingRowIsSound() {
     for isAudible in [true, false] {
       expectSoundLayout(of: fullTabCell(indicators: [.camera, .microphone], isAudible: isAudible), sizes: sizes())
@@ -707,10 +706,9 @@ func isMarked(_ view: NSView) -> Bool {
   view.needsLayout || view.needsUpdateConstraints || view.subviews.contains(where: isMarked)
 }
 
-/// The rows follow their own tabs, read where AppKit tracks it
-/// (adopt-idiomatic-appkit-window D9): what a row shows changes with its tab,
-/// laid out again with nothing telling it, and a change of one tab lays out
-/// its row and no other.
+/// The rows follow their own tabs, read where AppKit tracks it: what a row
+/// shows changes with its tab, laid out again with nothing telling it, and a
+/// change of one tab lays out its row and no other.
 @MainActor
 @Suite(.serialized)
 struct TabListObservationTests {
@@ -789,9 +787,9 @@ struct TabListObservationTests {
     #expect(!cell.showsSpeaker && cell.speakerRoom == TabCell.roomWithoutSpeaker)
   }
 
-  /// add-tab-recording-indicator: the row shows the recording dot while its
-  /// tab uses the camera or the microphone, laid out again with nothing
-  /// telling it, its favicon at its new place in that pass, without a slide.
+  /// The row shows the recording dot while its tab uses the camera or the
+  /// microphone, laid out again with nothing telling it, its favicon at its
+  /// new place in that pass, without a slide.
   @Test func aRowFollowsItsTabsRecording() throws {
     let cell = try cell(mail)
     let icon = try #require(try icon(of: cell))
@@ -887,8 +885,7 @@ struct TabListObservationTests {
 }
 
 /// A page's icon: drawn in its own bounds, with the spinner centred by
-/// constraints, and as big as what it shows (adopt-idiomatic-appkit-window
-/// D6, as built (phase 9)). What a row shows of its tab is
+/// constraints, and as big as what it shows. What a row shows of its tab is
 /// `TabListObservationTests`'.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)

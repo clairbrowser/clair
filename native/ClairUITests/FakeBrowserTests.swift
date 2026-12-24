@@ -10,10 +10,10 @@ import Testing
 @testable import ClairUI
 
 /// The fake host reaches a window through the calls Chromium makes, so the
-/// window's logic can be tested without an engine (design D14).
+/// window's logic can be tested without an engine.
 @MainActor
 struct FakeBrowserTests {
-  // MARK: Spaces (add-spaces design D3, D4)
+  // MARK: Spaces
 
   /// A browser with rows E, D, C, B, A from the top, A active.
   func rows(_ titles: [String] = ["E", "D", "C", "B", "A"]) -> (FakeBrowser, [String: TabID]) {
@@ -52,8 +52,8 @@ struct FakeBrowserTests {
     #expect(activeTitle(browser) == "Y")
   }
 
-  /// add-profiles D13: the window stays on the emptied Space, on a new tab
-  /// page with the command bar, and no tab of another Space shows.
+  /// The window stays on the emptied Space, on a new tab page with the
+  /// command bar, and no tab of another Space shows.
   @Test func closingASpacesLastTabKeepsTheWindowOnIt() {
     let host = FakeHost()
     let work = host.addSpaces("Work")[0]
@@ -74,7 +74,7 @@ struct FakeBrowserTests {
     #expect(host.tab(homeTab.tabID)?.browserID == browser.browserID)
   }
 
-  /// D13: closing the new tab page an emptied Space shows closes the window.
+  /// Closing the new tab page an emptied Space shows closes the window.
   @Test func closingAnEmptySpacesNewTabPageClosesTheWindow() {
     let host = FakeHost()
     let work = host.addSpaces("Work")[0]
@@ -90,7 +90,7 @@ struct FakeBrowserTests {
     #expect(host.list(work).isEmpty)
   }
 
-  /// D13: with another window open, its tabs go there, and the page closes.
+  /// With another window open, its tabs go there, and the page closes.
   @Test func closingAnEmptySpacesNewTabPageHandsTheOtherTabsOn() {
     let host = FakeHost()
     let work = host.addSpaces("Work")[0]
@@ -122,7 +122,7 @@ struct FakeBrowserTests {
     #expect(activeTitle(browser) == "Home tab")
   }
 
-  // MARK: Tabs shared across windows (share-tabs-across-windows D1 to D4)
+  // MARK: Tabs shared across windows
 
   /// Windows A and B on one host. A holds Notes and Docs, Docs on top and
   /// active; B holds "B tab", on top of the list and active there.
@@ -372,7 +372,7 @@ struct FakeBrowserTests {
     #expect(delegate.received == [["Wikipedia", "wiki"]])
   }
 
-  // MARK: Bookmarks (add-bookmarks-menu design D3)
+  // MARK: Bookmarks
 
   @Test func bookmarkFoldersStartWithOtherBookmarksDepthFirst() {
     let browser = FakeBrowser()
@@ -453,7 +453,7 @@ struct FakeBrowserTests {
   }
 }
 
-// MARK: Folders (add-tab-folders design D1 to D3, D7 to D9)
+// MARK: Folders
 
 @MainActor
 struct FakeFolderTests {
@@ -524,7 +524,7 @@ struct FakeFolderTests {
   }
 }
 
-/// The tab switcher's calls (add-tab-switcher-and-tabs-menu D1, D4).
+/// The tab switcher's calls.
 @MainActor
 struct FakeSwitcherCallTests {
   @Test func showingATabOfAnotherSpaceShowsTheSpaceFirst() {

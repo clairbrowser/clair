@@ -10,7 +10,7 @@ import Testing
 @testable import ClairUI
 
 /// The overlays' colours, each against the same colour built with SwiftUI's
-/// `Color` (migrate-window-to-appkit D9).
+/// `Color`.
 @MainActor
 struct OverlayColorTests {
   struct Mode: CustomTestStringConvertible {
@@ -87,13 +87,12 @@ struct OverlayColorTests {
   }
 }
 
-/// The key caps and capsules' sizes (migrate-window-to-appkit D15).
+/// The key caps and capsules' sizes.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct OverlaySizeTests {
   /// A key cap is its name and 4 pt each side, at least 18 pt wide, and its
-  /// 18 pt face and 1.5 pt depth high, its name in the middle of its face
-  /// (adopt-idiomatic-appkit-window D6).
+  /// 18 pt face and 1.5 pt depth high, its name in the middle of its face.
   @Test func aKeyCapIsAtLeast18PointsWideAnd19AndAHalfHigh() {
     #expect(KeyCapView(key: "⌘").intrinsicContentSize == CGSize(width: 18, height: 19.5))
     let text = TextSize.of("esc", font: KeyCapView.font)
@@ -173,7 +172,7 @@ struct OverlaySizeTests {
   /// The tooltip's capsule is its text and 10 pt each side, 28 pt high for
   /// a line, with the keys 6 pt after the text and 3 pt apart; two lines are
   /// 6 pt above and below and 1 pt apart; the view is 14 pt larger each
-  /// side, for the shadow (adopt-idiomatic-appkit-window D6).
+  /// side, for the shadow.
   @Test func tooltipSizes() {
     let margin = TooltipContentView.margin
     let content = TooltipContentView()
@@ -195,8 +194,7 @@ struct OverlaySizeTests {
     #expect(content.show(Tooltip(text: "Downloads")) == plain)
   }
 
-  /// Its layout holds for a line, keys and two lines
-  /// (adopt-idiomatic-appkit-window D12).
+  /// Its layout holds for a line, keys and two lines.
   @Test(arguments: [
     Tooltip(text: "Go back"), Tooltip(text: "Close tab", shortcut: ["⌘", "W"]),
     Tooltip(text: "Counter\nDouble-click to rename"), Tooltip(text: "Work", shortcut: ["⌃", "2"], chip: "Office"),
@@ -208,8 +206,7 @@ struct OverlaySizeTests {
   }
 
   /// The chip, as a Space's profile, sits between the text and the keys,
-  /// 6 pt from each, 22 pt high; a tooltip without one shows none
-  /// (match-arc-space-indicators D2).
+  /// 6 pt from each, 22 pt high; a tooltip without one shows none.
   @Test func tooltipChipSitsBetweenTheTextAndTheKeys() throws {
     let content = TooltipContentView()
     let plain = content.show(Tooltip(text: "Work", shortcut: ["⌃", "2"]))
@@ -236,8 +233,7 @@ struct OverlaySizeTests {
 
   /// A tooltip placed above a rectangle has its capsule centred over it,
   /// 3 pt above its top, and moves sideways only as far as keeps it on the
-  /// screen; the pointer's placement is below and after the pointer
-  /// (match-arc-space-indicators D1).
+  /// screen; the pointer's placement is below and after the pointer.
   @Test func tooltipSitsAboveARectangleOrByThePointer() {
     let margin = TooltipContentView.margin
     let size = CGSize(width: 120 + 2 * margin, height: 28 + 2 * margin)
@@ -275,7 +271,7 @@ struct OverlaySizeTests {
   }
 }
 
-/// The dragged page card's image (migrate-window-to-appkit D15).
+/// The dragged page card's image.
 @MainActor
 struct DraggedPageCardTests {
   /// The pixel at `x`, `y` from the image's top-leading corner, in sRGB.

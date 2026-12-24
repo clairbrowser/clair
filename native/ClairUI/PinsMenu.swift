@@ -5,9 +5,8 @@
 import AppKit
 import ClairHost
 
-/// View › Collapse Pinned Tabs (add-pinned-tabs-and-favorites design D11),
-/// which acts on the main window, which titles and enables it. The pin
-/// items are the Tabs menu's (`TabsMenu`).
+/// View › Collapse Pinned Tabs, which acts on the main window, which titles
+/// and enables it. The pin items are the Tabs menu's (`TabsMenu`).
 final class PinsMenu: NSObject, NSMenuItemValidation {
   /// Chromium's IDC_VIEW_MENU.
   static let viewMenuTag = 57327

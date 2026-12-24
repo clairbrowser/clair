@@ -9,7 +9,7 @@ import Testing
 @testable import ClairUI
 
 /// The fills' `NSColor`s, each against the same colour built with SwiftUI's
-/// `Color` (migrate-sidebar-to-appkit D16).
+/// `Color`.
 @MainActor
 struct FillsTests {
   struct Mode: CustomTestStringConvertible {

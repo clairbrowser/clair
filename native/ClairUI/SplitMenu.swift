@@ -5,10 +5,9 @@
 import AppKit
 import ClairHost
 
-/// Split view's items in the View menu (add-split-view design D9): Add Split
-/// View (⌃⇧=), Close Split Pane (⌃⇧−) and Separate Tabs. They act on the main
-/// window, which enables them. Split with Tab › is the Tabs menu's
-/// (`TabsMenu`).
+/// Split view's items in the View menu: Add Split View (⌃⇧=), Close Split
+/// Pane (⌃⇧−) and Separate Tabs. They act on the main window, which enables
+/// them. Split with Tab › is the Tabs menu's (`TabsMenu`).
 final class SplitMenu: NSObject, NSMenuItemValidation {
   enum Command: Int, CaseIterable {
     case addSplitView = 2

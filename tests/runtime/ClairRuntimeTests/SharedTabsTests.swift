@@ -46,8 +46,7 @@ struct NativeWindow {
     let name = element("clair.spaceName")
     return name.exists ? name.value as? String ?? "" : ""
   }
-  /// The faded still of a tab another window took (share-tabs-across-windows
-  /// D2).
+  /// The faded still of a tab another window took.
   var still: XCUIElement { element("clair.still") }
 
   /// Whether the window shows a still: one of the app's stills lies in the
@@ -97,8 +96,8 @@ extension Browser {
   }
 }
 
-/// Tabs shared across windows (share-tabs-across-windows task 3.4), with the
-/// counter page, whose state shows that a tab kept its page.
+/// Tabs shared across windows, with the counter page, whose state shows that
+/// a tab kept its page.
 @MainActor
 final class SharedTabsTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -164,7 +163,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertEqual(windowA.activeRow, "Counter a", "A doesn't keep the tab's row highlighted")
     XCTAssertEqual(windowA.urlField.label, "Search or Enter URL…", "A's URL field isn't empty")
     XCTAssertFalse(windowA.element("clair.back").isEnabled, "A's back button is on")
-    // A narrow window's toolbar leaves reload out (add-page-toolbar D4).
+    // A narrow window's toolbar leaves reload out.
     let reload = windowA.element("clair.reload")
     XCTAssertFalse(reload.exists && reload.isEnabled, "A's reload button is on")
     XCTAssertFalse(windowA.element("clair.forward").isEnabled, "A's forward button is on")
@@ -318,7 +317,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertTrue(still, "A shows no still of the row B took")
 
     // A Space's last page: B stays on the Space, on a new tab page, and no
-    // tab of Home is shown or moved (add-profiles D13).
+    // tab of Home is shown or moved.
     try await createSpace("Work", in: windowB)
     let page = try await browser.open(counter("page"))
     defer { page.close() }
@@ -400,7 +399,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     try await browser.quit()
     // With windows restored, A, which held only the placeholder under its
     // still, doesn't come back: a window holding nothing but a new tab page
-    // doesn't (add-profiles D6).
+    // doesn't.
     try Harness.setRestoreWindows(true)
     try await browser.start()
     let windows = try await browser.waitForNativeWindows(1, seconds: 60)

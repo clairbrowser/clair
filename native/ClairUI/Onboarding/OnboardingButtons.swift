@@ -4,9 +4,8 @@
 
 import Foundation
 
-/// A screen's button row (add-onboarding design D7): the buttons a stepped
-/// dialog's row has, drawn by `ClairDialogButtonView`, with what each does in
-/// onboarding.
+/// A screen's button row: the buttons a stepped dialog's row has, drawn by
+/// `ClairDialogButtonView`, with what each does in onboarding.
 @MainActor
 struct OnboardingButtons {
   struct Item {

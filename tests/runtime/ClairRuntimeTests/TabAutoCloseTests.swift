@@ -8,8 +8,8 @@ import XCTest
 
 extension Harness {
   /// Settings › General's "Automatically close unpinned tabs", in hours, 0
-  /// for Off (auto-close-unpinned-tabs D2). Clair reads it on every sweep, so
-  /// it may be written while Clair runs.
+  /// for Off. Clair reads it on every sweep, so it may be written while Clair
+  /// runs.
   static func setAutoCloseHours(_ hours: Int) throws {
     let result = try run(
       "/usr/bin/defaults", ["write", bundleID, "ClairCloseUnpinnedTabsAfterHours", "-int", String(hours)])
@@ -23,9 +23,8 @@ extension Harness {
   }
 }
 
-/// Closing idle unpinned tabs (auto-close-unpinned-tabs task 3.2), with one
-/// hour of the setting made one second (D7), so "12 hours" is 12 seconds and
-/// the sweep runs every second.
+/// Closing idle unpinned tabs, with one hour of the setting made one second,
+/// so "12 hours" is 12 seconds and the sweep runs every second.
 @MainActor
 final class TabAutoCloseTests: NativeWindowTestCase {
   static let hourSeconds = ["CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS": "1"]
@@ -236,8 +235,8 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     try await browser.quit()
     try await relaunch(browser)
 
-    // design D3: hidden just now, it counts from when it was hidden, not
-    // from when it was first shown.
+    // Hidden just now, it counts from when it was hidden, not from when it
+    // was first shown.
     let restored = await browser.waitForTarget("counter.html?long", seconds: 30)
     try require(restored, "Counter long wasn't restored")
     try await Task.sleep(for: .seconds(3))

@@ -8,12 +8,12 @@ import Testing
 
 @testable import ClairUI
 
-/// The tab list with 300 tabs while pages load (adopt-idiomatic-appkit-window
-/// task 6.4): how long scrolling its length takes, and how many views are
-/// laid out each second while ten pages load. It prints its numbers, to
-/// compare a build with `main`'s, and runs only when asked, with
-/// `TEST_RUNNER_CLAIR_TAB_LIST_PERFORMANCE=1` in xcodebuild's environment:
-/// it takes a minute, and its numbers depend on the Mac.
+/// The tab list with 300 tabs while pages load: how long scrolling its length
+/// takes, and how many views are laid out each second while ten pages load.
+/// It prints its numbers, to compare a build with `main`'s, and runs only
+/// when asked, with `TEST_RUNNER_CLAIR_TAB_LIST_PERFORMANCE=1` in
+/// xcodebuild's environment: it takes a minute, and its numbers depend on the
+/// Mac.
 @MainActor
 @Suite(
   .serialized,

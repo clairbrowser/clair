@@ -1,7 +1,7 @@
 #!/bin/bash
 # Adds a release to a local test appcast, signed with the test-only key in
-# tests/runtime/update-key (docs/updates.md, design D6). Only packages made
-# with that key as --public-key accept it; shipped builds don't.
+# tests/runtime/update-key (docs/updates.md). Only packages made with that key
+# as --public-key accept it; shipped builds don't.
 #
 #   make-test-appcast.sh --appcast <file> --dmg <file> --version <x.y.z>
 #                        --build <n> --base-url <url> [options]

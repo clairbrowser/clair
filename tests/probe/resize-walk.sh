@@ -1,7 +1,7 @@
 #!/bin/bash
 # Resizes the test copy's window through its sizes in each of a list of
 # states, and fails when Clair logs a layout fault or an element of the
-# window leaves it (tests/probe/README.md, adopt-idiomatic-appkit-window D12).
+# window leaves it (tests/probe/README.md).
 #
 #   resize-walk.sh [--app <path>] [--states <state>[,<state>]...] [--steps <n>]
 #                  [--appearance light|dark] [--incognito] [--recording] [--selection]
@@ -35,29 +35,25 @@
 #
 # --recording launches Clair with sidebar-state.sh's --camera and turns the
 # Today tab "Renamed tab" into pages/camera.html, which keeps the camera, so
-# its row shows the recording dot (add-tab-recording-indicator); a state
-# whose tree lacks clair.recordingDot while the sidebar shows fails. It
-# doesn't go with --incognito.
+# its row shows the recording dot; a state whose tree lacks clair.recordingDot
+# while the sidebar shows fails. It doesn't go with --incognito.
 #
 # --media turns the Today tab "Renamed tab" into pages/media.html, which
-# plays in the background, so the sidebar shows a media player's card
-# (add-sidebar-media-player); a state whose tree lacks clair.mediaPlayer
-# while the sidebar shows fails. It doesn't go with --incognito or
-# --recording, which uses the same tab.
+# plays in the background, so the sidebar shows a media player's card; a state
+# whose tree lacks clair.mediaPlayer while the sidebar shows fails. It doesn't
+# go with --incognito or --recording, which uses the same tab.
 #
 # --selection Cmd+clicks the first two Today tabs after each launch, so they
-# are selected with the active one (add-sidebar-multi-select); a state whose
-# tree has fewer than three selected tab rows while the sidebar shows fails.
-# It goes only with the states that keep a selection (shown, hidden,
-# revealed, widest and narrowest), named with --states, and not with
-# --incognito.
+# are selected with the active one; a state whose tree has fewer than three
+# selected tab rows while the sidebar shows fails. It goes only with the states
+# that keep a selection (shown, hidden, revealed, widest and narrowest), named
+# with --states, and not with --incognito.
 #
 # Each fault is printed, and the exit status is 1 when there is any. A few
-# that main has too, and that a later phase of the change fixes, are printed
-# as known and fail nothing (`known`). It drives Clair through the probe and
-# resizes its window through System Events: leave the Mac alone while it
-# runs. It changes Clair's preferences, which it puts back, as compare.sh
-# does.
+# that main has too, and that a later change fixes, are printed as known and
+# fail nothing (`known`). It drives Clair through the probe and resizes its
+# window through System Events: leave the Mac alone while it runs. It changes
+# Clair's preferences, which it puts back, as compare.sh does.
 
 set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
@@ -280,12 +276,11 @@ check_tree() {
 }
 
 # Whether the element on the tree's line `$1` is past the window's edge in a
-# way a later phase of adopt-idiomatic-appkit-window fixes, and `main` does
-# too: it's printed, and fails nothing. Take each out with its fix.
+# way a later change fixes, and `main` does too: it's printed, and fails
+# nothing. Take each out with its fix.
 known() {
   case "$state:$1" in
-    # None is left: the Peek's buttons, the last, stay in the window since
-    # task group 3. One a later phase fixes goes here, as
+    # None is left. One a later change fixes goes here, as
     # <state>:*"identifier: '<identifier>'"*) return 0 ;;
     *) return 1 ;;
   esac

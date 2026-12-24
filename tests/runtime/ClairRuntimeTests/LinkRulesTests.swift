@@ -112,10 +112,9 @@ extension Browser {
   }
 }
 
-/// Link rules (add-link-rules task 3.5): the Link Rules dialog driven
-/// through its identifiers, and links sent from the test runner as another
-/// app sends them, through Launch Services, checked through the window's
-/// Space and tabs and over DevTools.
+/// Link rules: the Link Rules dialog driven through its identifiers, and
+/// links sent from the test runner as another app sends them, through Launch
+/// Services, checked through the window's Space and tabs and over DevTools.
 @MainActor
 final class LinkRulesTests: NativeWindowTestCase {
   override func setUp() async throws {
@@ -178,8 +177,7 @@ final class LinkRulesTests: NativeWindowTestCase {
   /// without a scheme", "First matching rule wins", "Where a matched link
   /// opens", "Links opened inside Clair are not routed"), with rules saved
   /// through the dialog; an unmatched link opens as a tab in the window
-  /// already open (add-profiles D8); and with no window open, a matched link
-  /// opens one.
+  /// already open; and with no window open, a matched link opens one.
   func testLinksFromOtherApps() async throws {
     let (browser, home) = try await start(withSpaces: ["Work", "Personal"])
     defer { home.close() }
@@ -256,8 +254,8 @@ final class LinkRulesTests: NativeWindowTestCase {
       browser.visibleNativeWindowCount == 1 && browser.spaceName == "Work" && browser.activeRow == "Counter meet-new"
     }
     XCTAssertTrue(reopened, "The link didn't open a window showing Work: \(browser.spaceName), \(browser.tabTitles)")
-    // keep-today-tabs-on-last-window-close D6: the Today tabs the last window
-    // kept come back in their Spaces behind the link's page.
+    // The Today tabs the last window kept come back in their Spaces behind
+    // the link's page.
     let workKept = await browser.waitForTabs(30) { $0.contains("Counter meet-abc") }
     XCTAssertTrue(workKept, "Work's kept tabs didn't come back behind the link: \(browser.tabTitles)")
     try await Task.sleep(for: .seconds(2))

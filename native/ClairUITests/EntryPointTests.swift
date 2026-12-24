@@ -58,9 +58,8 @@ struct EntryPointTests {
     #expect(controller.model.activeTabID == browser.activeTabID)
   }
 
-  /// The engine's English for each text is the same wording
-  /// (close-localization-gaps D1), so these are what `clair::EngineText`
-  /// falls back to.
+  /// The engine's English for each text is the same wording, so these are
+  /// what `clair::EngineText` falls back to.
   @Test func engineTextInEnglish() {
     #expect(ClairUIMain.text(for: .bookmarkThisPage, name: nil) == "Bookmark This Page…")
     #expect(ClairUIMain.text(for: .editBookmark, name: nil) == "Edit Bookmark…")

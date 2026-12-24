@@ -16,8 +16,8 @@ enum URLDisplay {
       there.
       """)
 
-  /// Whether the URL field shows the not-secure icon (arc-site-control-center
-  /// design D9). Chromium decides; ClairUI has no rules of its own.
+  /// Whether the URL field shows the not-secure icon. Chromium decides;
+  /// ClairUI has no rules of its own.
   static func showsNotSecure(for tab: (any ClairTab)?) -> Bool {
     tab?.isNotSecure == true
   }

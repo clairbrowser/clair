@@ -8,9 +8,9 @@ import Foundation
 import SQLite3
 
 /// A fake home folder holding other browsers' data, which Clair's sources read
-/// through `CLAIR_TEST_IMPORT_ROOT` (add-browser-import design D12). Arc's comes
-/// from ClairUI's unit test fixtures; the rest is made here, with pages of the
-/// suite's server so a test can tell whether they loaded.
+/// through `CLAIR_TEST_IMPORT_ROOT`. Arc's comes from ClairUI's unit test
+/// fixtures; the rest is made here, with pages of the suite's server so a
+/// test can tell whether they loaded.
 struct ImportHome {
   /// ClairUI's fixtures, beside this suite in the repository.
   static let unitFixtures = URL(fileURLWithPath: #filePath)
@@ -46,10 +46,9 @@ struct ImportHome {
   // MARK: Arc
 
   /// Arc's probed sidebar, with "Work" holding a bookmark bar, Other
-  /// Bookmarks and a history page, and its routes (import-link-rules D1):
-  /// pages containing "arc-routed" to Space 2 and "arc-work" to Work's
-  /// Space 3, a text Clair doesn't accept, and a route to the most recent
-  /// Space.
+  /// Bookmarks and a history page, and its routes: pages containing
+  /// "arc-routed" to Space 2 and "arc-work" to Work's Space 3, a text Clair
+  /// doesn't accept, and a route to the most recent Space.
   func addArc() throws {
     try FileManager.default.copyItem(
       at: Self.unitFixtures.appending(path: "home/Library/Application Support/Arc"), to: support.appending(path: "Arc"))
@@ -153,9 +152,9 @@ struct ImportHome {
 
   /// Dia's "Profile 2" and "Profile 3", sharing "Profile 4": a favorite, a
   /// pinned group nest seven deep, and a window with a split and a tab; and its link
-  /// rules (import-link-rules D2): pages containing "dia-routed" and those
-  /// starting with https://d2.example/start to Profile 3, and the domain
-  /// d3.example to Profile 2.
+  /// rules: pages containing "dia-routed" and those starting with
+  /// https://d2.example/start to Profile 3, and the domain d3.example to
+  /// Profile 2.
   func addDia() throws {
     let userData = support.appending(path: "Dia/User Data")
     try FileManager.default.createDirectory(at: userData, withIntermediateDirectories: true)
@@ -404,7 +403,7 @@ private func le<T: FixedWidthInteger>(_ value: T) -> Data {
 // MARK: Dia's tabs.db
 
 /// Dia's `tabs.db`: a SQLCipher 4 database, its key derived from the "Dia
-/// Safe Storage" secret as Dia does (design D5).
+/// Safe Storage" secret as Dia does.
 enum DiaDatabase {
   static func space(_ id: String, _ title: String) -> String {
     "INSERT INTO spaces VALUES ('\(id)', '\(title)', 'blue', '2026-11-01 10:00:00')"
@@ -452,7 +451,7 @@ enum DiaDatabase {
     CREATE TABLE web_contents (id TEXT PRIMARY KEY, content_pane_id TEXT, url TEXT, title TEXT);
     """
 
-  /// Dia 1.58.2's `external_link_rules.db` (import-link-rules design D2).
+  /// Dia 1.58.2's `external_link_rules.db`.
   static let linkRulesSchema = """
     CREATE TABLE external_link_destination_rules (
       host TEXT NOT NULL, match_scope TEXT NOT NULL, space_id TEXT NOT NULL, PRIMARY KEY (host, match_scope));

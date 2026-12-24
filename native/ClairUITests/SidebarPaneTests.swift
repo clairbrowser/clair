@@ -8,10 +8,10 @@ import Testing
 
 @testable import ClairUI
 
-/// The window and the sidebar's pane (adopt-idiomatic-appkit-window D2, D3):
-/// the window controller around the engine's window, the content view
-/// controller, the split view's sidebar item, its width, its collapse, the
-/// revealed sidebar and the window controls.
+/// The window and the sidebar's pane: the window controller around the
+/// engine's window, the content view controller, the split view's sidebar
+/// item, its width, its collapse, the revealed sidebar and the window
+/// controls.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarPaneTests {
@@ -71,7 +71,7 @@ struct SidebarPaneTests {
     frame(of: controller.pageArea, in: controller)
   }
 
-  // MARK: The window controller (D2)
+  // MARK: The window controller
 
   @Test func theWindowKeepsItsDelegateItsFrameAndItsMinimum() {
     final class Delegate: NSObject, NSWindowDelegate {
@@ -104,7 +104,7 @@ struct SidebarPaneTests {
     #expect(browser.window.minSize == NSSize(width: 500, height: 300))
   }
 
-  // MARK: The layout's soundness (D12)
+  // MARK: The layout's soundness
 
   @Test(arguments: [500] as [CGFloat])
   func theWindowLaysOutSoundlyFromItsSmallestSize(width: CGFloat) {
@@ -124,7 +124,7 @@ struct SidebarPaneTests {
       of: revealed.rootViewController.view, sizes: [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)])
   }
 
-  // MARK: The sidebar's width (D3)
+  // MARK: The sidebar's width
 
   @Test func theSidebarKeepsItsWidthAsTheWindowResizes() {
     let (_, controller) = makeWindow()
@@ -335,7 +335,7 @@ struct SidebarPaneTests {
     #expect(sidebarItemWidth(controller) == 300)
   }
 
-  // MARK: Hiding and showing (D3, D9)
+  // MARK: Hiding and showing
 
   @Test func theItemCollapsesATurnAfterTheModelAndNeverInALayoutPass() {
     let (_, controller) = makeWindow()
@@ -395,7 +395,7 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.pageArea.card, in: controller).minX == 228)
   }
 
-  // MARK: The revealed sidebar (D3)
+  // MARK: The revealed sidebar
 
   @Test func revealingAndDockingKeepTheSplitViewsArrangedSubviews() {
     let (_, controller) = makeWindow(hidden: true)
@@ -465,7 +465,7 @@ struct SidebarPaneTests {
     #expect(panel.width >= SidebarState.widthRange.lowerBound)
   }
 
-  // MARK: The revealed sidebar's edge (resize-revealed-sidebar)
+  // MARK: The revealed sidebar's edge
 
   /// A point `x` from the window's leading edge, halfway down, in the
   /// window's coordinates.

@@ -8,7 +8,7 @@ decision-makers: itsjoshpark
 
 ## Context and Problem Statement
 
-The browser window moved from SwiftUI to AppKit in two changes, `migrate-sidebar-to-appkit` and `migrate-window-to-appkit`, whose bar was "the same pixels as `main`". Two rules held that in place:
+The browser window moved from SwiftUI to AppKit in two changes, whose bar was "the same pixels as `main`". Two rules held that in place:
 
 * **No Auto Layout constraint in the window.** Each view set its subviews' frames in `layout()`, stated its own size with a pure function, and put frames on whole pixels by hand. One constraint turns Auto Layout on for a whole window, and with it a view whose frame was set twice in one pass looped until AppKit threw.
 * **Never rely on AppKit's own observation tracking.** Each view read the model in one `update()` that `ViewObservation` ran again a turn after anything it read changed. AppKit's tracking of what `layout()` reads was on by default only on macOS 27, and on macOS 15 rests on the `NSObservationTrackingEnabled` key.
@@ -37,7 +37,7 @@ How should the browser window be laid out, and how should its views follow the m
 
 Chosen option: "Auto Layout through containers, and AppKit's observation tracking", because it is how AppKit means a window to be built, it removes Clair's own layout and observation code rather than adding to it, and the checks below make its two risks visible.
 
-The change `adopt-idiomatic-appkit-window` carried it out in nine phases, one pull request each. [`docs/native-window.md`](../native-window.md) has the rules, the traps and the frames still set by hand; in short:
+It was carried out in nine phases, one pull request each. [`docs/native-window.md`](../native-window.md) has the rules, the traps and the frames still set by hand; in short:
 
 * **Containers first.** A row or a column is an `NSStackView`, a table of aligned cells an `NSGridView`. A view writes its own constraints, with layout anchors, only for what a container can't say: an overlap, a centre, a ratio. A view's size is its intrinsic content size. What gives way first is said by priority: text truncates before a control shrinks, and a control (`NSLayoutConstraint.Priority.control`) holds above a stack view's edge insets.
 * **No frame is set by hand,** but for a view the engine made, a layer or a drawing inside a view's own bounds, and an animation's transform.

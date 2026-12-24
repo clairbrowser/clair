@@ -7,7 +7,7 @@ import Foundation
 import XCTest
 
 /// Clair's wording that the engine shows or stores comes from ClairUI's
-/// string catalog (close-localization-gaps D1, D2, D5).
+/// string catalog.
 final class EngineTextTests: NativeWindowTestCase {
   /// No translation ships, so English can't tell the catalog's text from the
   /// engine's own. With doubled strings every catalog lookup reads twice, and

@@ -7,7 +7,7 @@ import Testing
 
 @testable import ClairUI
 
-/// An extension's popup window (arc-extension-experience D6).
+/// An extension's popup window.
 @MainActor
 struct ExtensionPopupWindowTests {
   func popup(onDismiss: @escaping () -> Void) -> ExtensionPopupWindow {

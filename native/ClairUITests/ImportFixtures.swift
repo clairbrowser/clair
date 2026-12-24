@@ -8,8 +8,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The import fixtures (add-browser-import design D12), copied into a
-/// temporary folder per test so tests can add and remove files.
+/// The import fixtures, copied into a temporary folder per test so tests can
+/// add and remove files.
 nonisolated struct ImportFixture {
   /// Fixtures/Import in the test bundle.
   static let directory = Bundle(for: FakeHost.self).resourceURL!.appending(path: "Fixtures/Import")
@@ -88,7 +88,7 @@ nonisolated final class RecordingKeychain: ImportKeychain, @unchecked Sendable {
 
 /// Builds a Dia `tabs.db` as Dia writes it: SQLCipher 4 pages encrypted with a
 /// key derived from a known secret, and a `-wal` whose last transaction isn't
-/// checkpointed (design D5, D12).
+/// checkpointed.
 nonisolated struct DiaDatabaseBuilder {
   static let secret = Data("clair-test-dia-secret".utf8)
 
@@ -101,8 +101,8 @@ nonisolated struct DiaDatabaseBuilder {
   }
 
   /// Writes `external_link_rules.db` and its `-wal` under `userData`, as Dia
-  /// 1.58.2 keeps its link rules (import-link-rules design D2): each row a
-  /// `host`, `match_scope` and `space_id`, the last in the log.
+  /// 1.58.2 keeps its link rules: each row a `host`, `match_scope` and
+  /// `space_id`, the last in the log.
   static func writeLinkRules(
     userData: URL, secret: Data = secret, rules: [(host: String, scope: String, space: String)]
   ) throws {

@@ -67,7 +67,7 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
   }
 }
 
-/// What a source needs before it can import (design D2).
+/// What a source needs before it can import.
 nonisolated enum ImportRequirement: Equatable, Sendable {
   case none
   /// Safari: the file its File › Export Browsing Data to File… writes.
@@ -87,7 +87,7 @@ nonisolated struct ImportSourceProfile: Equatable, Sendable {
   var profileName: String
 }
 
-/// Reads a keychain item's password; a fake in tests (D5).
+/// Reads a keychain item's password; a fake in tests.
 nonisolated protocol ImportKeychain: Sendable {
   /// The password of the generic password item `service`, or nil when it's
   /// missing or the user denied access.
@@ -111,13 +111,13 @@ nonisolated struct SystemKeychain: ImportKeychain {
 }
 
 /// The keychain with a fixed secret, for the runtime suite's
-/// `CLAIR_TEST_DIA_SECRET` (D12).
+/// `CLAIR_TEST_DIA_SECRET`.
 nonisolated struct FixedKeychain: ImportKeychain {
   let secret: Data
   func password(service: String) -> Data? { secret }
 }
 
-/// Where sources look, and the test switches that move them (design D12):
+/// Where sources look, and the test switches that move them:
 /// `CLAIR_TEST_IMPORT_ROOT` stands for the home folder, whose fixtures stand
 /// for installed browsers, and `CLAIR_TEST_DIA_SECRET` for the keychain,
 /// honoured only in packages package.sh marks as non-official, as the
@@ -132,8 +132,8 @@ nonisolated struct ImportEnvironment: Sendable {
   /// Where the import's private folder goes.
   var temporaryDirectory: URL
   /// Whether sources whose data macOS protects ask for access through an
-  /// open panel first (design D15). Off under `CLAIR_TEST_IMPORT_ROOT`, whose
-  /// fixtures nothing protects.
+  /// open panel first. Off under `CLAIR_TEST_IMPORT_ROOT`, whose fixtures
+  /// nothing protects.
   var asksForAccess: Bool
   /// Whether the app with this bundle ID is installed: a source shows only
   /// when it is, with its icon. Every app is under `CLAIR_TEST_IMPORT_ROOT`.
@@ -205,7 +205,7 @@ nonisolated struct ImportContext: Sendable {
   }
 }
 
-/// A browser Clair imports from (design D2).
+/// A browser Clair imports from.
 nonisolated protocol ImportSource: Sendable {
   /// A stable ID, such as "arc", which the plan names.
   var id: String { get }
@@ -216,13 +216,13 @@ nonisolated protocol ImportSource: Sendable {
   var items: [ImportItemKind] { get }
   var requirement: ImportRequirement { get }
   /// Whether its app is installed and it has something to import on this
-  /// Mac. Reads only what finding it needs (D10).
+  /// Mac. Reads only what finding it needs.
   var isPresent: Bool { get }
   /// The folder macOS protects, which the user allows Clair to read through
-  /// an open panel before anything in it is read (design D15); nil when
-  /// nothing needs allowing.
+  /// an open panel before anything in it is read; nil when nothing needs
+  /// allowing.
   var accessFolder: URL? { get }
-  /// Its profiles, the second step's rows. Reads only their names (D10).
+  /// Its profiles, the second step's rows. Reads only their names.
   func profiles() -> [ImportSourceProfile]
   /// The store extensions of the profiles with these keys, each once, in
   /// order, for the extensions step (browser-import "Choosing extensions").
@@ -243,10 +243,9 @@ extension ImportSource {
   }
 }
 
-/// The import's private folder (design D10): mode 0700 in the user's
-/// temporary directory, holding copies readable by the user alone. The engine
-/// removes it when the import ends, and any left by a crash at launch, by its
-/// prefix.
+/// The import's private folder: mode 0700 in the user's temporary directory,
+/// holding copies readable by the user alone. The engine removes it when the
+/// import ends, and any left by a crash at launch, by its prefix.
 nonisolated struct ImportWorkFolder: Sendable {
   static let prefix = "clair-import-"
 
@@ -280,7 +279,7 @@ nonisolated struct ImportWorkFolder: Sendable {
   }
 
   /// Copies a SQLite database with its `-wal` and `-journal`, so nothing
-  /// reads or locks the source's own files (D7). Nil when it doesn't exist.
+  /// reads or locks the source's own files. Nil when it doesn't exist.
   static func copyDatabase(_ source: URL, into directory: URL) throws -> URL? {
     guard let copy = try copy(source, into: directory) else { return nil }
     for suffix in ["-wal", "-journal"] {

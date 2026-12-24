@@ -6,11 +6,11 @@ import ClairHost
 import Foundation
 
 /// The rows of the tab list a window's user picked with Cmd+click and
-/// Shift+click (add-sidebar-multi-select D1). A row is named as a drag names
-/// it: a Today tab, a pinned tab or a folder, and a split's row by its first
-/// tab or pin. What's selected is derived from it, with the active tab's row
-/// (`TabSelectionLogic.selected`), so a row that leaves the list leaves the
-/// selection without anyone telling it.
+/// Shift+click. A row is named as a drag names it: a Today tab, a pinned tab
+/// or a folder, and a split's row by its first tab or pin. What's selected is
+/// derived from it, with the active tab's row (`TabSelectionLogic.selected`),
+/// so a row that leaves the list leaves the selection without anyone telling
+/// it.
 struct TabSelection: Equatable {
   /// The picked rows, in the order they were picked.
   private(set) var picked: [SidebarDragItem] = []
@@ -66,7 +66,7 @@ struct TabSelection: Equatable {
   }
 }
 
-/// The selection's rules that need no window (add-sidebar-multi-select D1).
+/// The selection's rules that need no window.
 enum TabSelectionLogic {
   /// The rows of the tab list that can be selected, in the list's order, and
   /// the active tab's among them.
@@ -115,7 +115,7 @@ enum TabSelectionLogic {
   }
 
   /// The rows a drag of `selected` carries: a row listed under a selected
-  /// folder moves with its folder, so it's left out (D4). `under` gives the
+  /// folder moves with its folder, so it's left out. `under` gives the
   /// folders a row is listed under.
   static func dragged(_ selected: [SidebarDragItem], under: (SidebarDragItem) -> [FolderID]) -> [SidebarDragItem] {
     let folders = Set(

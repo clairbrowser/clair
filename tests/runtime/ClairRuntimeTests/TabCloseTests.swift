@@ -36,7 +36,7 @@ extension Browser {
 }
 
 /// The tab a window shows after a close, by the user, a page or an extension,
-/// and the emptied Space's new tab page (refine-tab-close-and-launch).
+/// and the emptied Space's new tab page.
 @MainActor
 final class TabCloseTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -115,8 +115,8 @@ final class TabCloseTests: NativeWindowTestCase {
     let closed = await Harness.wait(for: 15) { browser.visibleNativeWindowCount == 0 }
     try require(closed, "Closing the emptied Space's clean new tab page didn't close the window")
 
-    // keep-today-tabs-on-last-window-close: reopened, the window shows Work
-    // on one new tab page, and Home lists the tab it kept.
+    // Reopened, the window shows Work on one new tab page, and Home lists the
+    // tab it kept.
     try browser.clickDockIcon()
     let reopened = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
     try require(reopened, "The Dock icon didn't reopen the window")
@@ -136,7 +136,7 @@ final class TabCloseTests: NativeWindowTestCase {
   /// A new tab page that isn't clean closes as any tab does, and leaves one
   /// fresh new tab page in an open window: a tab that went back to its new
   /// tab page, one loading a page entered in the command bar, and a pinned
-  /// tab on the new tab page (refine-tab-close-and-launch D2).
+  /// tab on the new tab page.
   func testClosingANewTabPageThatIsntClean() async throws {
     executionTimeAllowance = 240
     let (browser, home) = try await startInHome()
@@ -210,11 +210,10 @@ final class TabCloseTests: NativeWindowTestCase {
   /// tab a close by the user would, in the same Space, and never another
   /// Space's tab (spaces spec, "A tab closed by its page or an extension").
   /// On the way, with the Space the first close emptied: switching back to
-  /// it shows its new tab page, not a second one
-  /// (refine-tab-close-and-launch D4). And at the end, a page that asks
-  /// before leaving, the Space's only Today tab: Cmd+W, then staying, keeps
-  /// it active and the only tab, though an open favorite could show instead
-  /// (spaces spec, "Staying on a page that asks").
+  /// it shows its new tab page, not a second one. And at the end, a page that
+  /// asks before leaving, the Space's only Today tab: Cmd+W, then staying,
+  /// keeps it active and the only tab, though an open favorite could show
+  /// instead (spaces spec, "Staying on a page that asks").
   ///
   /// A runtime test for the engine: it closes the tab, asks about the page
   /// and chooses the tab shown next.
@@ -331,7 +330,7 @@ final class TabCloseTests: NativeWindowTestCase {
   /// An extension that removes the active tab (chrome.tabs.remove): the
   /// emptied Space's new tab page leaves the window open on one new tab page;
   /// a page that asks stays active when the user stays, and its next row
-  /// shows, with no new tab page, when the user leaves (D7).
+  /// shows, with no new tab page, when the user leaves.
   func testATabRemovedByAnExtension() async throws {
     executionTimeAllowance = 240
     let extensionPath = Fixture.directory.appending(path: "extensions/tab-remover").path

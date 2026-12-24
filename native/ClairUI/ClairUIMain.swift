@@ -17,14 +17,14 @@ final class ClairUIMain: NSObject, ClairUIEntryPoint {
     BrowserWindowController(browser: browser)
   }
 
-  /// Shows onboarding's window, or brings it forward (add-onboarding design D2).
+  /// Shows onboarding's window, or brings it forward.
   static func showOnboarding() {
     NativeLayer.current?.showOnboarding()
   }
 
   /// Clair's wording that the engine shows or stores, from the catalog like
-  /// every other string (close-localization-gaps D1). The engine has the same
-  /// English, which it uses when this answers with an empty string.
+  /// every other string. The engine has the same English, which it uses when
+  /// this answers with an empty string.
   static func text(for text: EngineText, name: String?) -> String {
     switch text {
     case .bookmarkThisPage:

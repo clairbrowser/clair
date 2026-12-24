@@ -4,11 +4,10 @@
 
 import Foundation
 
-/// Reads Arc's Air Traffic Control routes from `StorableLinkRouting.json`
-/// (import-link-rules design D1): those that open links containing a text in
-/// a specific Space, in the file's order, each with Arc's Space ID. Routes to
-/// the most recent Space or to Little Arc, other conditions and Arc's default
-/// destination are left out.
+/// Reads Arc's Air Traffic Control routes from `StorableLinkRouting.json`:
+/// those that open links containing a text in a specific Space, in the file's
+/// order, each with Arc's Space ID. Routes to the most recent Space or to
+/// Little Arc, other conditions and Arc's default destination are left out.
 nonisolated enum ArcLinkRoutingReader {
   struct Route: Equatable, Sendable {
     /// What the URL contains.

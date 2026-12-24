@@ -4,12 +4,12 @@
 
 import AppKit
 
-/// The revealed sidebar's trailing edge (resize-revealed-sidebar design D1,
-/// D3, D5): the grip that resizes the hidden sidebar while it floats over the
-/// page, as the split view's divider resizes the docked one. It draws
-/// nothing. The root view controller places it across the panel's edge,
-/// shows it while the panel rests, and takes its drag, its double-click and
-/// VoiceOver's steps through the same placement as the docked divider's.
+/// The revealed sidebar's trailing edge: the grip that resizes the hidden
+/// sidebar while it floats over the page, as the split view's divider resizes
+/// the docked one. It draws nothing. The root view controller places it
+/// across the panel's edge, shows it while the panel rests, and takes its
+/// drag, its double-click and VoiceOver's steps through the same placement as
+/// the docked divider's.
 ///
 /// A sibling of the panel, not a subview: half of it lies outside the
 /// panel's bounds, where a subview takes no press.
@@ -87,7 +87,7 @@ final class RevealedSidebarEdge: NSView {
     addCursorRect(bounds, cursor: resizeCursor)
   }
 
-  // MARK: The drag (D3)
+  // MARK: The drag
 
   /// As `BrowserSplitView` does: the second press of a double-click is
   /// reported instead of tracked, and any other is tracked here until its
@@ -106,7 +106,7 @@ final class RevealedSidebarEdge: NSView {
     }
   }
 
-  // MARK: VoiceOver's splitter (D5)
+  // MARK: VoiceOver's splitter
 
   override func accessibilityValue() -> Any? {
     width()

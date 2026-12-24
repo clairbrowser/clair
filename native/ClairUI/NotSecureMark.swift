@@ -5,10 +5,9 @@
 import AppKit
 
 /// The red crossed-out lock of a page without HTTPS, with its tooltip: at
-/// the start of the sidebar's URL field, and before the toolbar's host
-/// (migrate-window-to-appkit D11). Its size is the symbol's box, its
-/// alignment rectangle's width by the image's height, and the symbol is an
-/// image view placed by constraints (adopt-idiomatic-appkit-window D8).
+/// the start of the sidebar's URL field, and before the toolbar's host.
+/// Its size is the symbol's box, its alignment rectangle's width by the
+/// image's height, and the symbol is an image view placed by constraints.
 final class NotSecureMark: ElementView {
   /// Where the symbol goes in the mark.
   enum Placement {

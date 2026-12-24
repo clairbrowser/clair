@@ -4,8 +4,8 @@
 
 import AppKit
 
-/// Where a Peek and its parent sit in the page card (add-peek design D4), as
-/// measured in Arc at a 1723×1030 pt card.
+/// Where a Peek and its parent sit in the page card, as measured in Arc at a
+/// 1723×1030 pt card.
 enum PeekLayout {
   /// The Peek's width over the card's: Arc's 1386 pt at a 1723 pt card.
   static let widthFraction: CGFloat = 1386.0 / 1723.0
@@ -88,7 +88,7 @@ enum PeekLayout {
     return CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), CATransform3DMakeTranslation(dx, dy, 0))
   }
 
-  // The animations, from 60 fps recordings of Arc (add-peek design D5).
+  // The animations, from 60 fps recordings of Arc.
   /// How long the Peek takes to grow: it covers two thirds of the way in the
   /// first quarter, then settles.
   static let openDuration: TimeInterval = 0.19
@@ -117,11 +117,10 @@ enum PeekLayout {
   }
 }
 
-/// The Peek's card and its buttons (add-peek design D4), over the page
-/// area (adopt-idiomatic-appkit-window D4): the page area pins it to the
-/// panes' edges, above both, so a Peek covers a split's whole page area
-/// (add-split-view D11) and a single page's card. Only the card and the
-/// buttons take clicks; a press anywhere else goes to the panes below.
+/// The Peek's card and its buttons, over the page area: the page area pins it
+/// to the panes' edges, above both, so a Peek covers a split's whole page
+/// area and a single page's card. Only the card and the buttons take clicks;
+/// a press anywhere else goes to the panes below.
 ///
 /// The card is centred, `PeekLayout.widthFraction` of the area wide and 2
 /// points from its top and bottom, and narrower where that would leave its
@@ -161,8 +160,7 @@ final class PeekView: NSView {
   }
 
   /// Whether another page shares the Peek's tab, which draws the yellow
-  /// border around its card (show-shared-tab-as-arc D3); false in page full
-  /// screen, which has none.
+  /// border around its card; false in page full screen, which has none.
   var isShared = false {
     didSet {
       guard isShared != oldValue else { return }
@@ -172,8 +170,8 @@ final class PeekView: NSView {
   }
   private(set) var sharedBorder: SharedTabBorderView?
 
-  /// The Peek's toolbar, across the top of its card (add-page-toolbar D3),
-  /// as tall as its controls make it (adopt-idiomatic-appkit-window D5).
+  /// The Peek's toolbar, across the top of its card, as tall as its controls
+  /// make it.
   var toolbar: NSView? {
     didSet {
       guard toolbar !== oldValue else { return }
@@ -380,20 +378,18 @@ final class PeekCardView: NSView {
 protocol PeekActions: AnyObject {
   func closePeek()
   func expandPeek()
-  /// The Peek as a tab in a split with its parent (add-split-view D11).
+  /// The Peek as a tab in a split with its parent.
   func openPeekInSplit()
 }
 
-/// The column of round buttons beside the Peek (add-peek design D4, D6):
-/// Close, which turns into a red Confirm pill while an Esc the page kept
-/// arms the next one, Expand, and, outside a split, Open in Split View
-/// (add-split-view D11). A vertical stack of the buttons, one pitch apart,
-/// at its leading edge, or at its trailing one while Confirm grows toward
-/// the Peek, which the Peek's view places by constraints; the card
-/// animates its layer as the Peek opens (migrate-window-to-appkit D15).
-/// It reads the window's split as it updates its constraints, and follows
-/// Confirm from a `ModelEffect`, since Close's shapes move to their new
-/// place over 0.1 s (adopt-idiomatic-appkit-window D9).
+/// The column of round buttons beside the Peek: Close, which turns into a red
+/// Confirm pill while an Esc the page kept arms the next one, Expand, and,
+/// outside a split, Open in Split View. A vertical stack of the buttons, one
+/// pitch apart, at its leading edge, or at its trailing one while Confirm
+/// grows toward the Peek, which the Peek's view places by constraints; the
+/// card animates its layer as the Peek opens. It reads the window's split as
+/// it updates its constraints, and follows Confirm from a `ModelEffect`,
+/// since Close's shapes move to their new place over 0.1 s.
 final class PeekControlsView: NSView {
   let close = PeekCloseButtonView()
   let expand = PeekButtonView(
@@ -520,8 +516,8 @@ final class PeekControlsView: NSView {
 
   // MARK: Accessibility
 
-  /// A group, which the runtime tests and `compare.sh` read here
-  /// (migrate-window-to-appkit D10), holding its buttons.
+  /// A group, which the runtime tests and `compare.sh` read here, holding its
+  /// buttons.
   override func isAccessibilityElement() -> Bool { true }
   override func accessibilityRole() -> NSAccessibility.Role? { .group }
   override func accessibilityChildren() -> [Any]? { buttons.filter { !$0.isHidden } }
@@ -612,9 +608,9 @@ final class PeekCloseButtonView: PeekButtonView {
 /// What a Peek button draws, under the pointer's clicks: the disc with its
 /// shadow, hover and hairline, the glyph, and for Close the red pill with
 /// "Confirm". The shapes are layers of its own, so Close's can move and fade
-/// together (migrate-window-to-appkit D15): the pill and "Confirm" fade in where they end and out
-/// where they were, the disc fades the other way where it is, and the ×
-/// moves and changes colour.
+/// together: the pill and "Confirm" fade in where they end and out where they
+/// were, the disc fades the other way where it is, and the × moves and
+/// changes colour.
 final class PeekButtonFace: NSView {
   /// "Confirm" in the pill.
   static let confirmFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
@@ -670,8 +666,8 @@ final class PeekButtonFace: NSView {
       shape.cornerCurve = .continuous
     }
     // Each part of the disc casts its own shadow: the hover's and the
-    // hairline's shade the disc under them (migrate-window-to-appkit D15).
-    // Theirs follow what they draw, so they have no path.
+    // hairline's shade the disc under them. Theirs follow what they draw, so
+    // they have no path.
     for shape in [disc, hover, hairline, pill] {
       shape.shadowColor = NSColor.black.cgColor
       shape.shadowRadius = Self.discShadow.radius
@@ -755,7 +751,7 @@ final class PeekButtonFace: NSView {
     appearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      // A grey in sRGB, as the window's greys are (migrate-window-to-appkit D9).
+      // A grey in sRGB, as the window's greys are.
       disc.backgroundColor =
         (appearance.isDark ? NSColor(srgbRed: 0.22, green: 0.22, blue: 0.22, alpha: 1) : NSColor.white).cgColor
       hover.backgroundColor = NSColor.primary(opacity: IconButton.hoverOpacity).cgColor
@@ -770,8 +766,7 @@ final class PeekButtonFace: NSView {
     updateFills()
   }
 
-  /// The glyph's colour: the accent on the disc (migrate-window-to-appkit
-  /// D9), white on the pill.
+  /// The glyph's colour: the accent on the disc, white on the pill.
   private var glyphColor: NSColor { isConfirming ? .white : .controlAccentColor }
 
   /// The hover's fills, which change at once.
@@ -791,12 +786,11 @@ final class PeekButtonFace: NSView {
     settle(movingFrom: nil)
   }
 
-  /// Where the glyph goes to be in the middle of `rect`
-  /// (migrate-window-to-appkit D15): across by its alignment rectangle's
-  /// width, as `SymbolDrawing` places a symbol, and up and down by its
-  /// alignment rectangle too, on whole pixels, half a pixel going down.
-  /// Rectangle-split's sits a pixel higher than its image's middle would put
-  /// it.
+  /// Where the glyph goes to be in the middle of `rect`: across by its
+  /// alignment rectangle's width, as `SymbolDrawing` places a symbol, and up
+  /// and down by its alignment rectangle too, on whole pixels, half a pixel
+  /// going down. Rectangle-split's sits a pixel higher than its image's
+  /// middle would put it.
   private func glyphRect(in rect: CGRect) -> CGRect {
     guard let image else { return .zero }
     let scale = window?.backingScaleFactor ?? 2

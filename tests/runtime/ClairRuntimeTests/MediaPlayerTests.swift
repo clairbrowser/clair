@@ -5,9 +5,9 @@
 import Foundation
 import XCTest
 
-/// The sidebar's media player against the engine (add-sidebar-media-player
-/// task 2.3): what Chromium's media session reports for a tab reaches the
-/// sidebar as a card, and the card's pause reaches the page.
+/// The sidebar's media player against the engine: what Chromium's media
+/// session reports for a tab reaches the sidebar as a card, and the card's
+/// pause reaches the page.
 @MainActor
 final class MediaPlayerTests: NativeWindowTestCase {
   /// A background tab that plays gets a card with Pause; pausing from the

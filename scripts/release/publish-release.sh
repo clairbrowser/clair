@@ -1,7 +1,7 @@
 #!/bin/bash
-# Publishes a packaged release (change 1 design D5): makes the release commit, tags
-# it, creates the GitHub Release, and pushes to main last, so the appcast never
-# points at a file that doesn't exist yet.
+# Publishes a packaged release: makes the release commit, tags it, creates the
+# GitHub Release, and pushes to main last, so the appcast never points at a file
+# that doesn't exist yet.
 #
 #   publish-release.sh --version <x.y.z> --build <n> --base <sha> --dist <dir>
 #                      --ungoogled <tag> --engine-key <key> [--repo <owner/name>]

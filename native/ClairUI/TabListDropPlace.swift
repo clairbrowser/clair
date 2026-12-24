@@ -6,8 +6,7 @@ import ClairHost
 import Foundation
 
 /// Where a row or tile dragged over the tab list would land, from the row
-/// under the pointer and how far down it the pointer is, with Arc's zones
-/// (migrate-sidebar-to-appkit D6, D9).
+/// under the pointer and how far down it the pointer is, with Arc's zones.
 enum TabListDropPlace: Equatable {
   /// Between rows: above row `gap`, or after the last row when it's the
   /// row count.
@@ -16,7 +15,7 @@ enum TabListDropPlace: Equatable {
   /// the band.
   case intoFolder(row: Int)
   /// Nowhere, with neither band nor line: the middle of the row of a folder
-  /// the dragged folder doesn't fit in, as in Arc (nest-tab-folders D6).
+  /// the dragged folder doesn't fit in, as in Arc.
   case nowhere
   /// A split of the dragged tab and row `row`'s, the dragged tab on `side`.
   case split(row: Int, side: SplitSide)
@@ -45,9 +44,9 @@ enum TabListDropPlace: Equatable {
     case favorite(inSplit: Bool)
     /// A folder `height` folders deep, counting itself.
     case folder(height: Int)
-    /// Several rows selected together, the rows at `rows` of the list
-    /// (add-sidebar-multi-select D5). `folderHeight` is how deep the tallest
-    /// folder among them is, counting itself, or 0 without a folder.
+    /// Several rows selected together, the rows at `rows` of the list.
+    /// `folderHeight` is how deep the tallest folder among them is, counting
+    /// itself, or 0 without a folder.
     case several(folderHeight: Int, rows: Set<Int>)
   }
 
@@ -93,10 +92,10 @@ enum TabListDropPlace: Equatable {
     }
   }
 
-  /// Whether a drop on `target`'s middle makes a split (D9): a Today tab on
-  /// a Today tab or a pinned tab, a pinned tab or favorite on a Today tab,
-  /// as Split with Tab › makes them, with neither page already in a split.
-  /// A split's own row takes no such drop, and several rows make none
+  /// Whether a drop on `target`'s middle makes a split: a Today tab on a
+  /// Today tab or a pinned tab, a pinned tab or favorite on a Today tab, as
+  /// Split with Tab › makes them, with neither page already in a split. A
+  /// split's own row takes no such drop, and several rows make none
   /// (tab-selection spec, "A selection makes no split").
   static func splits(_ dragged: Dragged, onto target: Row) -> Bool {
     switch (dragged, target.kind) {
@@ -107,8 +106,8 @@ enum TabListDropPlace: Equatable {
   }
 
   /// The row whose content the line at `gap` starts as far in as: the row
-  /// above, or the one below where the folder above lists it
-  /// (nest-tab-folders D6). Nil above the first row.
+  /// above, or the one below where the folder above lists it. Nil above the
+  /// first row.
   static func lineRow(at gap: Int, in rows: [Row]) -> Int? {
     guard gap > 0, rows.indices.contains(gap - 1) else { return nil }
     if case .folder(listsItems: true, _) = rows[gap - 1].kind, rows.indices.contains(gap) { return gap }

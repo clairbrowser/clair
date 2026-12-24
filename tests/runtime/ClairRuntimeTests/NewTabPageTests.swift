@@ -6,9 +6,9 @@ import AppKit
 import Foundation
 import XCTest
 
-/// The new tab page (add-new-tab-page-shortcuts tasks 1.3 and 2.7): an empty
-/// web page with no most-visited tiles, under ClairUI's logo and shortcuts,
-/// which show only in regular windows and only while the tab is on it.
+/// The new tab page: an empty web page with no most-visited tiles, under
+/// ClairUI's logo and shortcuts, which show only in regular windows and only
+/// while the tab is on it.
 @MainActor
 final class NewTabPageTests: NativeWindowTestCase {
   /// The windows with a sidebar.
@@ -64,7 +64,7 @@ final class NewTabPageTests: NativeWindowTestCase {
   }
 
   /// A page visited many times gets no tile or link on the new tab page,
-  /// which keeps its title (task 1.3).
+  /// which keeps its title.
   func testNoMostVisitedSites() async throws {
     let (browser, tab) = try await startWithPage("index.html?visited")
     defer { tab.close() }
@@ -106,8 +106,8 @@ final class NewTabPageTests: NativeWindowTestCase {
 
   /// A new window shows the view, behind the command bar and with it closed;
   /// choosing a page removes it, and going back brings it back; and an
-  /// incognito window, opened beside it, keeps Chromium's own new tab page
-  /// (task 2.7). The rows' labels and keys are
+  /// incognito window, opened beside it, keeps Chromium's own new tab page.
+  /// The rows' labels and keys are
   /// `NewTabPageViewTests.theFourRowsInOrder`'s to check.
   ///
   /// A runtime test for the engine: it says which tab is on a new tab page,
@@ -153,9 +153,9 @@ final class NewTabPageTests: NativeWindowTestCase {
     let appeared = await waitForNewTabPage(true, in: incognito, seconds: 3)
     XCTAssertFalse(appeared, "The incognito window shows the new tab page view")
   }
-  /// View › Add Split View shows the view in the trailing pane only (task
-  /// 2.7). A launch of its own: the other test's new window is found as the
-  /// only one showing the view, which a split's pane here would also be.
+  /// View › Add Split View shows the view in the trailing pane only. A launch
+  /// of its own: the other test's new window is found as the only one showing
+  /// the view, which a split's pane here would also be.
   func testAddSplitViewShowsItInTheTrailingPane() async throws {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }

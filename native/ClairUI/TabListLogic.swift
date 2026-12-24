@@ -5,8 +5,8 @@
 import ClairHost
 import Foundation
 
-/// The tab list's logic (design D12). The list mirrors Chromium's tab strip,
-/// which keeps the order; this only translates the sidebar's gestures.
+/// The tab list's logic. The list mirrors Chromium's tab strip, which keeps
+/// the order; this only translates the sidebar's gestures.
 enum TabListLogic {
   /// The tab strip index a tab dragged from `source` ends up at when dropped
   /// before row `destination`, counted in the list as it was before the drag
@@ -20,8 +20,7 @@ enum TabListLogic {
   }
 
   /// The tabs Close Tabs Below closes: every tab after `tabID`'s row, its
-  /// Peek and a split's other pane, which stay (add-peek design D8,
-  /// add-split-view D2).
+  /// Peek and a split's other pane, which stay.
   static func tabsBelow(_ tabID: TabID, in tabs: [any ClairTab]) -> [TabID] {
     let family = Set(rowFamily(tabID, in: tabs))
     guard let index = tabs.lastIndex(where: { family.contains($0.tabID) }) else {
@@ -30,7 +29,7 @@ enum TabListLogic {
     return tabs[(index + 1)...].map(\.tabID)
   }
 
-  // MARK: Splits (add-split-view design D2)
+  // MARK: Splits
 
   /// Whether `tab` is a split's trailing pane whose leading pane is also in
   /// `ids`: the leading pane's row stands for both.
@@ -62,7 +61,7 @@ enum TabListLogic {
     return tab.isLeadingPane ? (tab, partner) : (partner, tab)
   }
 
-  // MARK: Peeks (add-peek design D4)
+  // MARK: Peeks
 
   /// Whether `tab` is a Peek, which has no row of its own.
   static func isPeek(_ tab: any ClairTab) -> Bool {
@@ -70,8 +69,8 @@ enum TabListLogic {
   }
 
   /// The tabs with a row in the sidebar: every tab but the Peeks and a
-  /// split's trailing pane, whose leading pane's row stands for both
-  /// (add-split-view D2), in order.
+  /// split's trailing pane, whose leading pane's row stands for both, in
+  /// order.
   static func rows(_ tabs: [any ClairTab]) -> [any ClairTab] {
     let ids = Set(tabs.map(\.tabID))
     return tabs.filter { !isPeek($0) && !isFoldedPane($0, ids: ids) }
@@ -165,8 +164,8 @@ enum TabListLogic {
   /// The index in its Space's list that a tab of the window, dragged to
   /// `index` among the window's tabs (as `stripIndex` gives it), asks for:
   /// before the window's tab it lands on, or after the window's last. Other
-  /// windows' tabs of the Space keep their places (add-spaces D2). Nil when
-  /// the tab isn't listed.
+  /// windows' tabs of the Space keep their places. Nil when the tab isn't
+  /// listed.
   static func spaceIndex(
     movingTab tabID: TabID, toWindowIndex index: Int, windowTabs: [any ClairTab], spaceTabs: [any ClairTab]
   ) -> Int? {

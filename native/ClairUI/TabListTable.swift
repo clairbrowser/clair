@@ -6,14 +6,12 @@ import AppKit
 import ClairHost
 
 /// What the tab list's AppKit table shows, which `TabList` works out and a
-/// Space's page hands to the table's coordinator (migrate-sidebar-to-appkit
-/// D1 to D8, D17, D18): one column as wide as the sidebar, a cell per row, in
-/// a scroll view that fills the room down to the footer. The table slides a
-/// folder's tabs and the pinned section in and out from under the row above
-/// them (animate-folder-open-and-close), fades a tab's row in and
-/// out as the tab opens and closes (D3), takes the mouse (D8,
-/// D12), and is the source and the destination of drags, with Arc's places,
-/// line and band (D5 to D7).
+/// Space's page hands to the table's coordinator: one column as wide as the
+/// sidebar, a cell per row, in a scroll view that fills the room down to the
+/// footer. The table slides a folder's tabs and the pinned section in and out
+/// from under the row above them, fades a tab's row in and out as the tab
+/// opens and closes, takes the mouse, and is the source and the destination
+/// of drags, with Arc's places, line and band.
 struct TabListTable {
   /// Room below the last row, so a list that fits never scrolls.
   static let slack: CGFloat = 8
@@ -52,12 +50,12 @@ struct TabListTable {
     let splitPage: SplitChipPage?
     let content: TabListContent
     /// Whether it's selected, which it shows, and whether with other rows,
-    /// which a press on it waits for (add-sidebar-multi-select D2, D8).
+    /// which a press on it waits for.
     var isSelected = false
     var isSelectedWithOthers = false
   }
 
-  /// What a press does to the selected rows (add-sidebar-multi-select D2).
+  /// What a press does to the selected rows.
   enum SelectionChange: Equatable {
     /// Cmd+click on the row at this index.
     case toggle(Int)
@@ -92,7 +90,7 @@ struct TabListTable {
   /// The menu of the rows selected together, while there are several.
   var selectionMenu: (() -> [MenuBuilder.Entry])?
   /// How many rows are selected, which the dragged pill's badge reads, and
-  /// the row whose pill it is: the active tab's, while it's selected (D4).
+  /// the row whose pill it is: the active tab's, while it's selected.
   var selectionCount = 0
   var selectionLead: Int?
 
@@ -170,8 +168,8 @@ struct TabListTable {
       /// Whether moving the pointer lifts the row.
       var drags: Bool
       let isNewTab: Bool
-      /// What it makes active on release, for a row selected with others
-      /// (add-sidebar-multi-select D2); nil for any other press.
+      /// What it makes active on release, for a row selected with others;
+      /// nil for any other press.
       var onRelease: TabListPress.Selection?
       /// Whether the release is the row's click: not with Command or Shift.
       var clicks = true
@@ -184,8 +182,7 @@ struct TabListTable {
       let image: NSImage
     }
 
-    /// A folder's or the pinned section's slide
-    /// (animate-folder-open-and-close D2, D3).
+    /// A folder's or the pinned section's slide.
     private enum PendingSlide {
       /// The rows that came slide down from under the row before them.
       case opening(TabListChange.Slide)
@@ -220,7 +217,7 @@ struct TabListTable {
       table.addTableColumn(column)
       table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
       table.registerForDraggedTypes([SidebarDragItem.pasteboardType])
-      // The line and the band are Clair's own (D6, D7).
+      // The line and the band are Clair's own.
       table.draggingDestinationFeedbackStyle = .none
       table.setAccessibilityIdentifier("clair.tabList")
       let scroll = TabListScrollView()
@@ -265,7 +262,7 @@ struct TabListTable {
       ids.firstIndex(of: id).flatMap { cell(at: $0) }
     }
 
-    // MARK: Updates (D3)
+    // MARK: Updates
 
     func update(_ new: TabListTable) {
       parent = new
@@ -283,7 +280,7 @@ struct TabListTable {
       let change = TabListChange.between(
         old ?? TabListChange.State(rows: []), state,
         animates: new.isLive && table.window != nil && !reduceMotion)
-      // A slide under way ends where it was going (D5) once the rows change
+      // A slide under way ends where it was going once the rows change
       // again. It goes on through an update that only changes what they
       // show, such as a title or the row under the pointer.
       if old == nil || !change.isEmpty || heights != previousHeights { endSlide() }
@@ -455,7 +452,7 @@ struct TabListTable {
       CATransaction.commit()
     }
 
-    // MARK: The slide (animate-folder-open-and-close D2, D3, D5)
+    // MARK: The slide
 
     /// The key of every animation a slide adds.
     static let slideKey = "clair.slide"
@@ -582,7 +579,7 @@ struct TabListTable {
       }
     }
 
-    /// Ends a slide where it was going: its timer, or another change (D5).
+    /// Ends a slide where it was going: its timer, or another change.
     private func endSlide() {
       pendingSlide = nil
       guard isSliding else { return }
@@ -637,7 +634,7 @@ struct TabListTable {
       return cell
     }
 
-    // MARK: Drops (D6, D7, D9)
+    // MARK: Drops
 
     func tableView(
       _ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int,
@@ -748,7 +745,7 @@ struct TabListTable {
       bandView = view
     }
 
-    // MARK: The mouse (D8, D12, D17)
+    // MARK: The mouse
 
     /// The row at a point of the table, as the mouse sees it.
     private func row(at point: NSPoint) -> Int? {
@@ -781,7 +778,7 @@ struct TabListTable {
       endPress()
       guard let table, let row = row(at: point(of: event)) else {
         // The list's empty space ends the selection, before the press drags
-        // the window (add-sidebar-multi-select D2).
+        // the window.
         if parent.isLive { parent.onSelect(.end) }
         return false
       }
@@ -836,7 +833,7 @@ struct TabListTable {
       // Cmd+click and Shift+click pick the row and nothing else.
       guard press.clicks else { return }
       // A row selected with others, released without a drag: the selection
-      // ends, then the press does what it would have (D2).
+      // ends, then the press does what it would have.
       if let selects = press.onRelease {
         parent.onSelect(.end)
         if let index, selects != .none { parent.onPress(index, selects) }
@@ -866,7 +863,7 @@ struct TabListTable {
       middlePress = nil
     }
 
-    /// The row's menu, or the sidebar's own where no row has one (D4).
+    /// The row's menu, or the sidebar's own where no row has one.
     func menu(for event: NSEvent) -> NSMenu? {
       guard parent.isLive else { return nil }
       // A row selected with others opens the selection's menu; any other
@@ -883,13 +880,13 @@ struct TabListTable {
       return parent.menuItems.map { MenuBuilder.menu($0) }
     }
 
-    // MARK: Drags (D5)
+    // MARK: Drags
 
     /// Lifts row `row`: the table is the drag source, the row stays where it
     /// is until the drop, and the image is the row as a pill with a shadow.
     private func beginDrag(of row: Int, with event: NSEvent, in table: NSTableView) {
       guard parent.rows.indices.contains(row), let own = parent.rows[row].dragItem else { return }
-      // A row selected with others carries them all (D4).
+      // A row selected with others carries them all.
       let selection = parent.rows[row].isSelectedWithOthers ? parent.selectionDrag : nil
       let item = selection ?? own
       let pasteboardItem = NSPasteboardItem()
@@ -902,7 +899,7 @@ struct TabListTable {
         width: rect.width - 2 * Metrics.Row.inset - indent, height: rect.height)
       let padding = TabListTable.dragImagePadding
       // Several rows are one pill, the active tab's or else this row's, with
-      // their count (D4). It lifts from the pressed row's place.
+      // their count. It lifts from the pressed row's place.
       let count = selection == nil ? nil : parent.selectionCount
       var shown = row
       if count != nil, let lead = parent.selectionLead, parent.rows.indices.contains(lead),
@@ -956,8 +953,7 @@ extension TabListTable {
   /// A lifted row's image: `row`, the row as it's drawn, `size` across, on
   /// its pill with a shadow, and room around it for the shadow. With `count`,
   /// several rows dragged together: a second pill's edge under the first and
-  /// the count on a red disc at the pill's top-leading corner
-  /// (add-sidebar-multi-select D4).
+  /// the count on a red disc at the pill's top-leading corner.
   static func liftedImage(of row: NSBitmapImageRep?, size pill: NSSize, isDark: Bool, count: Int? = nil) -> NSImage {
     let padding = dragImagePadding
     let fill =
@@ -1048,8 +1044,8 @@ final class TabListScrollView: NSScrollView {
   }
 }
 
-/// The table: it takes the mouse for its rows (D17), its empty area moves the
-/// window and opens the sidebar's menu (D4), and a drag leaving it takes its
+/// The table: it takes the mouse for its rows, its empty area moves the
+/// window and opens the sidebar's menu, and a drag leaving it takes its
 /// feedback away.
 final class TabListTableView: NSTableView {
   weak var coordinator: TabListTable.Coordinator?
@@ -1147,7 +1143,7 @@ final class TabListTableView: NSTableView {
 }
 
 /// A row: no selection, and the accent band while a drop on a folder's row
-/// would land in it (D7).
+/// would land in it.
 final class TabListRowView: NSTableRowView {
   var showsBand = false {
     didSet { if showsBand != oldValue { needsDisplay = true } }
@@ -1165,10 +1161,9 @@ final class TabListRowView: NSTableRowView {
   }
 }
 
-/// What holds the pictures of the rows that slide away as a folder closes
-/// (animate-folder-open-and-close D3): in the table over the rows, placed by
-/// its frame where the rows were, and gone when the slide ends. It takes no
-/// clicks and VoiceOver doesn't see it.
+/// What holds the pictures of the rows that slide away as a folder closes:
+/// in the table over the rows, placed by its frame where the rows were, and
+/// gone when the slide ends. It takes no clicks and VoiceOver doesn't see it.
 final class TabListSlideOverlay: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -1185,7 +1180,7 @@ final class TabListSlideOverlay: NSView {
   override func accessibilityChildren() -> [Any]? { [] }
 }
 
-/// Where a drop between rows lands (D6): Arc's line, which is AppKit's, 2 pt
+/// Where a drop between rows lands: Arc's line, which is AppKit's, 2 pt
 /// in the accent color with a hollow ring about 7 pt across at its leading
 /// end, from 23 pt to 11 pt before the trailing edge, and as much further in as
 /// the rows of the folder the place is in. It joins the table the first time it

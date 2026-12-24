@@ -5,8 +5,7 @@
 import AppKit
 import ClairHost
 
-/// A row selected with others, as its commands see it
-/// (add-sidebar-multi-select D6).
+/// A row selected with others, as its commands see it.
 enum SelectedRow {
   /// A Today tab.
   case tab(any ClairTab)

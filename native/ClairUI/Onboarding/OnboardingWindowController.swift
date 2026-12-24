@@ -6,10 +6,10 @@ import AppKit
 import ClairHost
 import SwiftUI
 
-/// Onboarding's window (add-onboarding design D7): titled for VoiceOver, with
-/// its title bar transparent and no close, minimise or zoom button, not
-/// resizable, centred and movable by its background. It isn't a browser
-/// window, so `BrowserWindowController.main` and the window list ignore it.
+/// Onboarding's window: titled for VoiceOver, with its title bar transparent
+/// and no close, minimise or zoom button, not resizable, centred and movable
+/// by its background. It isn't a browser window, so
+/// `BrowserWindowController.main` and the window list ignore it.
 final class OnboardingWindow: NSWindow {
   /// What Esc does on the screen showing, if anything.
   var escape: (@MainActor () -> Void)?
@@ -41,7 +41,7 @@ final class OnboardingWindow: NSWindow {
 
 /// Shows onboarding when the engine asks (`+showOnboarding`), brings it
 /// forward when it asks again, and closes it on Get Started, before the
-/// engine opens the first browser window (add-onboarding design D2, D7).
+/// engine opens the first browser window.
 @MainActor
 final class OnboardingWindowController {
   static let windowTitle = String(
@@ -62,7 +62,7 @@ final class OnboardingWindowController {
   }
 
   /// Whether onboarding shows: from the engine's first call until Get
-  /// Started. Menus and the update controller hold back while it does (D8).
+  /// Started. Menus and the update controller hold back while it does.
   var isShowing: Bool { model.map { !$0.isFinished } ?? false }
 
   /// Shows the window, or brings it forward.

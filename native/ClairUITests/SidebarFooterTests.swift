@@ -9,8 +9,7 @@ import Testing
 @testable import ClairUI
 
 /// The footer's views in a window, with the window's model, laid out by
-/// constraints as the sidebar lays it out (sidebar spec, "Sidebar footer";
-/// adopt-idiomatic-appkit-window D7).
+/// constraints as the sidebar lays it out (sidebar spec, "Sidebar footer").
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct SidebarFooterTests {
@@ -231,7 +230,7 @@ struct SidebarFooterTests {
     #expect(views[0].frame.width < SpaceSwitcherView.compactItemWidth)
   }
 
-  // MARK: More Spaces than fit (match-arc-space-indicators D6)
+  // MARK: More Spaces than fit
 
   private var switcherView: SpaceSwitcherView {
     get throws { try #require(view("clair.spaceSwitcher") as? SpaceSwitcherView) }
@@ -386,7 +385,7 @@ struct SidebarFooterTests {
     expectSoundLayout(of: footer, sizes: sizes)
   }
 
-  // MARK: Under the pointer (match-arc-space-indicators D3a, D4, D5)
+  // MARK: Under the pointer
 
   /// Puts the test's pointer on `view`, or takes it off, and lets the
   /// switcher settle.
@@ -534,7 +533,7 @@ struct SidebarFooterTests {
     hover(views[3], false)
   }
 
-  // MARK: The tooltip (match-arc-space-indicators D1, D2)
+  // MARK: The tooltip
 
   /// Each item's tooltip is above the item's own frame on the screen, in
   /// the switcher's group, also once the item has widened under the pointer
@@ -576,8 +575,7 @@ struct SidebarFooterTests {
   }
 
   /// The tooltip's keys follow the modifier the window read from Settings,
-  /// after a layout pass, with nothing telling the footer
-  /// (add-space-shortcut-setting D4).
+  /// after a layout pass, with nothing telling the footer.
   @Test func theTooltipsKeysFollowTheSpacesShortcut() throws {
     w.host.addSpaces("2")
     #expect(settle { itemViews.count == 2 && itemViews[1].tooltip?.shortcut == ["⌃", "2"] })
@@ -585,7 +583,7 @@ struct SidebarFooterTests {
     #expect(settle { itemViews[1].tooltip?.shortcut == ["⌘", "2"] })
   }
 
-  // MARK: Making room during a reorder drag (add-space-shortcut-setting D8)
+  // MARK: Making room during a reorder drag
 
   /// A mouse event at `dx` points from the middle of `item`.
   private func mouse(_ type: NSEvent.EventType, _ item: NSView, dx: CGFloat = 0) throws -> NSEvent {
@@ -677,7 +675,7 @@ struct SidebarFooterTests {
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -pitch))
   }
 
-  // MARK: The plus menu (match-arc-plus-menu D5)
+  // MARK: The plus menu
 
   /// VoiceOver reads the plus as a menu button named "New", which it no
   /// longer gets from a pull-down's menu; and "No tooltip on the plus
@@ -955,7 +953,7 @@ struct SpaceSwitcherPressTests {
 
   /// In a compact strip the wide item stays where it is during a press and
   /// its drag, though the pointer is on the pressed item, and the drop moves
-  /// the Space (match-arc-space-indicators D4).
+  /// the Space.
   @Test func aDropMovesTheSpaceInACompactStrip() throws {
     host.addSpaces(["4", "5", "6", "7", "8", "9"])
     settle()

@@ -6,7 +6,7 @@ import ClairHost
 import Foundation
 import Observation
 
-/// What a window hears from `SpacesModel` (add-spaces design D10).
+/// What a window hears from `SpacesModel`.
 @MainActor
 protocol SpacesModelListener: AnyObject {
   /// A Space's tab list changed.
@@ -18,8 +18,7 @@ protocol SpacesModelListener: AnyObject {
   func spacesDidChange()
   /// Profiles were created, renamed or deleted.
   func profilesDidChange()
-  /// A Space's pinned tabs or folders changed (add-pinned-tabs-and-favorites
-  /// D11, add-tab-folders D2).
+  /// A Space's pinned tabs or folders changed.
   func spacePinsDidChange(_ spaceID: SpaceID)
   /// A profile's favorites changed.
   func favoritesDidChange(_ profileID: ProfileID)
@@ -32,10 +31,10 @@ extension SpacesModelListener {
 }
 
 /// Every Space and each Space's tabs, as the host's `ClairSpacesObserver`
-/// reports them (add-spaces design D10). One per host, app-wide. Views observe
-/// `spaces`; windows hear about tab lists as listeners and copy their own rows
-/// into their `BrowserWindowModel`, so a tab loading in one window doesn't
-/// redraw every sidebar.
+/// reports them. One per host, app-wide. Views observe `spaces`; windows hear
+/// about tab lists as listeners and copy their own rows into their
+/// `BrowserWindowModel`, so a tab loading in one window doesn't redraw every
+/// sidebar.
 @Observable
 final class SpacesModel: NSObject, ClairSpacesObserver {
   /// The host it reports and changes, or nil for a model that never changes.
@@ -44,18 +43,17 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
   /// Every Space, in the user's order.
   private(set) var spaces: [any ClairSpace] = []
 
-  /// Every profile, in Chromium's order (add-profiles design D1).
+  /// Every profile, in Chromium's order.
   private(set) var profiles: [any ClairProfile] = []
 
   /// Each Space's tabs, in its order, as last reported.
   @ObservationIgnored private var tabsBySpace: [SpaceID: [any ClairTab]] = [:]
   /// Each Space's pinned items and each profile's favorites, in order, as
-  /// last reported (add-pinned-tabs-and-favorites D11, add-tab-folders D2).
+  /// last reported.
   @ObservationIgnored private var itemsBySpace: [SpaceID: [any ClairPinnedItem]] = [:]
   @ObservationIgnored private var favoritesByProfile: [ProfileID: [any ClairPinnedItem]] = [:]
   @ObservationIgnored private let listeners = NSHashTable<AnyObject>.weakObjects()
-  /// The tabs the regular windows have media player cards for
-  /// (show-media-player-in-every-window D1).
+  /// The tabs the regular windows have media player cards for.
   @ObservationIgnored let mediaTabs = MediaTabs()
 
   init(host: (any ClairHost)?) {
@@ -110,14 +108,13 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     return items
   }
 
-  // The media of a tab in any window (add-sidebar-media-player D1).
+  // The media of a tab in any window.
   func playMedia(tab tabID: TabID) { host?.playMedia(tab: tabID) }
   func pauseMedia(tab tabID: TabID) { host?.pauseMedia(tab: tabID) }
   func previousMediaTrack(tab tabID: TabID) { host?.previousMediaTrack(tab: tabID) }
   func nextMediaTrack(tab tabID: TabID) { host?.nextMediaTrack(tab: tabID) }
 
-  /// Separate Tabs on a pinned or favorited split whose pages are closed
-  /// (add-split-view D10).
+  /// Separate Tabs on a pinned or favorited split whose pages are closed.
   func separatePinnedSplit(_ splitID: PinnedSplitID) {
     host?.separatePinnedSplit(splitID)
   }
@@ -141,8 +138,7 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     return nil
   }
 
-  /// A profile's favorites and favorited splits, in its order
-  /// (add-split-view D10).
+  /// A profile's favorites and favorited splits, in its order.
   func favoriteItems(ofProfile profileID: ProfileID) -> [any ClairPinnedItem] {
     if let favorites = favoritesByProfile[profileID] {
       return favorites
@@ -231,7 +227,7 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     host?.move(tab: tab, toSpace: spaceID)
   }
 
-  // MARK: Pins (add-pinned-tabs-and-favorites design D5, D6, D8)
+  // MARK: Pins
 
   /// Pins a Today tab at `index` in its Space's pinned section, or in
   /// `folderID`.
@@ -289,7 +285,7 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     host?.clearToday(inSpace: spaceID)
   }
 
-  // MARK: Folders (add-tab-folders design D2, D6 to D8, D11)
+  // MARK: Folders
 
   /// Adds a folder named `name` at `index` among a Space's pinned items, or
   /// in `folderID`, and returns its ID.
@@ -347,7 +343,7 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     return nil
   }
 
-  // MARK: Profiles (add-profiles design D1, D7, D9)
+  // MARK: Profiles
 
   /// Creates a profile named `name` without the spaces around it, and calls
   /// `completion` with its ID once it exists, or with nil.
@@ -368,7 +364,7 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
   }
 
   /// Whether a profile can be removed: only one no Space uses, which is never
-  /// the last (D7).
+  /// the last.
   func canDeleteProfile(_ profileID: ProfileID) -> Bool {
     profile(profileID) != nil && spaceCount(ofProfile: profileID) == 0
   }
@@ -385,7 +381,7 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     let space: any ClairSpace
     let profile: any ClairProfile
     /// Its open rows, in every window: the Today rows and the pinned tabs
-    /// whose page is open (add-pinned-tabs-and-favorites D5).
+    /// whose page is open.
     let tabCount: Int
     /// Whether to ask first: only when it has tabs (profiles spec, "Changing
     /// a Space's profile").
@@ -410,10 +406,9 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
   /// What deleting a Space takes.
   struct Deletion {
     let space: any ClairSpace
-    /// Its rows, in every window, and its pinned tabs, which go with it
-    /// (add-pinned-tabs-and-favorites D9).
+    /// Its rows, in every window, and its pinned tabs, which go with it.
     let tabCount: Int
-    /// Its folders, which go with it too (add-tab-folders).
+    /// Its folders, which go with it too.
     var folderCount = 0
     /// Whether to ask first (spaces spec, "Deleting a Space").
     var needsConfirmation: Bool {

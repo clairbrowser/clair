@@ -5,8 +5,7 @@
 import Foundation
 
 /// Safari's data, from the .zip its File › Export Browsing Data to File…
-/// writes, or the folder it unpacks to (add-browser-import design D6). Clair
-/// asks for no Full Disk Access.
+/// writes, or the folder it unpacks to. Clair asks for no Full Disk Access.
 nonisolated struct SafariExportSource: ImportSource {
   /// The file the user chose, once it checked out.
   var export: SafariExport?
@@ -54,7 +53,7 @@ nonisolated struct SafariExportSource: ImportSource {
   }
 }
 
-/// A chosen Safari export, checked without unpacking it (D10).
+/// A chosen Safari export, checked without unpacking it.
 nonisolated struct SafariExport: Equatable, Sendable {
   enum Kind: Sendable { case zip, folder }
 
@@ -167,7 +166,7 @@ nonisolated struct SafariExport: Equatable, Sendable {
   }
 }
 
-/// Safari's `Bookmarks.html`, in Netscape's format (D6): the Favorites bar's
+/// Safari's `Bookmarks.html`, in Netscape's format: the Favorites bar's
 /// contents first, then the file's other top-level items, with no folder
 /// added around them; the Reading List is dropped.
 nonisolated enum SafariBookmarks {

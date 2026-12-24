@@ -4,8 +4,8 @@
 
 import Foundation
 
-/// What sets one Chromium-based browser apart (design D2): another one, such
-/// as Brave, Edge or Vivaldi, is a descriptor like Chrome's.
+/// What sets one Chromium-based browser apart: another one, such as Brave,
+/// Edge or Vivaldi, is a descriptor like Chrome's.
 nonisolated struct ChromiumFamilyDescriptor: Sendable {
   enum Sidebar: Sendable {
     /// Arc's `StorableSidebar.json`, at this path under Application Support,
@@ -14,7 +14,7 @@ nonisolated struct ChromiumFamilyDescriptor: Sendable {
     /// Dia's encrypted `tabs.db` in each profile, whose key is this keychain
     /// item's.
     case dia(keychainService: String)
-    /// Chromium's own last session, which the engine reads (D13).
+    /// Chromium's own last session, which the engine reads.
     case session
   }
 
@@ -25,7 +25,7 @@ nonisolated struct ChromiumFamilyDescriptor: Sendable {
   var userDataPath: String
   var sidebar: Sidebar
   /// Whether macOS protects the browser's data from other apps, so the user
-  /// allows Clair to read it through an open panel first (design D15).
+  /// allows Clair to read it through an open panel first.
   var isProtected = false
   /// Names of profiles the browser keeps for itself, which hold nothing of
   /// the user's and don't show.
@@ -44,9 +44,9 @@ nonisolated struct ChromiumFamilyDescriptor: Sendable {
     isProtected: true)
 }
 
-/// A Chromium-based browser's data (design D2, D7): `Local State`'s profiles
-/// and, per profile, bookmarks, history, favicons and extensions, with Arc's
-/// or Dia's sidebar or Chrome's session.
+/// A Chromium-based browser's data: `Local State`'s profiles and, per
+/// profile, bookmarks, history, favicons and extensions, with Arc's or Dia's
+/// sidebar or Chrome's session.
 nonisolated struct ChromiumFamilySource: ImportSource {
   let descriptor: ChromiumFamilyDescriptor
   let environment: ImportEnvironment
@@ -78,9 +78,9 @@ nonisolated struct ChromiumFamilySource: ImportSource {
 
   /// Never when the app isn't installed, whatever data it left behind. Then
   /// Arc when its sidebar exists, Dia when a profile has its `tabs.db`,
-  /// Chrome when `Local State` lists a profile (D2). A protected browser
-  /// shows when its user data folder exists: nothing inside it is read before
-  /// the user allows it (D15).
+  /// Chrome when `Local State` lists a profile. A protected browser shows
+  /// when its user data folder exists: nothing inside it is read before the
+  /// user allows it.
   var isPresent: Bool {
     guard environment.isInstalled(descriptor.bundleID) else { return false }
     if accessFolder != nil {
@@ -199,8 +199,8 @@ nonisolated struct ChromiumFamilySource: ImportSource {
   }
 
   /// Arc's routes and Dia's rules whose Space comes over from a ticked
-  /// profile, by that profile's key and the Space's name (import-link-rules
-  /// design D3). The engine leaves out a text Clair doesn't accept.
+  /// profile, by that profile's key and the Space's name. The engine leaves
+  /// out a text Clair doesn't accept.
   private func linkRules(sidebar: ImportSidebar, profiles: [String], secret: Data?) -> [ImportPlan.LinkRule] {
     var spaces: [String: (profile: String, name: String)] = [:]
     for key in profiles {
@@ -281,9 +281,9 @@ nonisolated struct ChromiumLocalState {
   }
 }
 
-/// A profile's bookmarks (D7): `Bookmarks`, and `AccountBookmarks` when
-/// signed in, as one list: the bar's contents, then the other bookmarks',
-/// then the mobile ones', as Clair's own bar drain orders them.
+/// A profile's bookmarks: `Bookmarks`, and `AccountBookmarks` when signed in,
+/// as one list: the bar's contents, then the other bookmarks', then the
+/// mobile ones', as Clair's own bar drain orders them.
 nonisolated enum ChromiumBookmarks {
   static func read(profile: URL) -> [ImportBookmark]? {
     let roots = ["Bookmarks", "AccountBookmarks"].compactMap { file -> [String: Any]? in
@@ -318,7 +318,7 @@ nonisolated enum ChromiumBookmarks {
   }
 }
 
-/// A profile's extensions (D7): the union of `extensions.settings` in
+/// A profile's extensions: the union of `extensions.settings` in
 /// `Preferences` and `Secure Preferences`. Kept: those installed from the
 /// Chrome Web Store that aren't themes or apps.
 nonisolated enum ChromiumExtensions {

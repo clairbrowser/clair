@@ -4,11 +4,11 @@
 
 import Foundation
 
-/// Reads Dia's link rules (import-link-rules design D2) from
-/// `User Data/external_link_rules.db`, a SQLCipher 4 database like `tabs.db`,
-/// decrypted in memory by `DiaSidebarReader` with the "Dia Safe Storage" key
-/// and this database's label. Rules come in the order Dia lists them, each
-/// with the `spaces.id` of the Space it opens links in.
+/// Reads Dia's link rules from `User Data/external_link_rules.db`, a
+/// SQLCipher 4 database like `tabs.db`, decrypted in memory by
+/// `DiaSidebarReader` with the "Dia Safe Storage" key and this database's
+/// label. Rules come in the order Dia lists them, each with the `spaces.id`
+/// of the Space it opens links in.
 nonisolated enum DiaLinkRulesReader {
   struct Rule: Equatable, Sendable {
     var match: ImportPlan.LinkRule.Match

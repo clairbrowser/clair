@@ -13,8 +13,8 @@ struct SplitChipPage {
   let tab: (any ClairTab)?
   /// The pin, for a pinned or favorited split's page.
   let pin: (any ClairPin)?
-  /// The page's tab as it changes, which a chip reads as it lays out
-  /// (adopt-idiomatic-appkit-window D9), and what the chip shows for it.
+  /// The page's tab as it changes, which a chip reads as it lays out, and
+  /// what the chip shows for it.
   var state: TabRowState? = nil
   var describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
 
@@ -30,19 +30,17 @@ struct SplitChipPage {
     return (title, icon, tab?.isLoading == true)
   }
 
-  /// What the page does now, which shows the recording dot in its chip
-  /// (add-tab-recording-indicator).
+  /// What the page does now, which shows the recording dot in its chip.
   @MainActor
   var indicators: TabIndicators { (state?.tab ?? tab)?.indicators ?? [] }
 }
 
-/// A split as one row in the sidebar, as in Arc (add-split-view design D13):
-/// a chip per page with its favicon and title, a thin line between them while
-/// not selected, a grey pill each while selected. Hovering a selected Today
-/// split shows a × on each chip, which closes that page, and one that isn't
-/// selected a × at the row's end, which closes both (split-pins-by-copy D7);
-/// in the pinned section, the row shows − or ×. The row's button takes its
-/// room from the trailing chip alone (match-arc-pinned-split-hover). A
+/// A split as one row in the sidebar, as in Arc: a chip per page with its
+/// favicon and title, a thin line between them while not selected, a grey
+/// pill each while selected. Hovering a selected Today split shows a × on
+/// each chip, which closes that page, and one that isn't selected a × at the
+/// row's end, which closes both; in the pinned section, the row shows − or ×.
+/// The row's button takes its room from the trailing chip alone. A
 /// middle-click anywhere on the row closes the split, and it has one menu,
 /// the split's. A split the user named shows as a `NamedSplitCell`.
 final class SplitCell: TabListCell {
@@ -163,7 +161,7 @@ final class SplitCell: TabListCell {
     hoverChanged()
   }
 
-  /// Reads the chips' tabs as they are now (D9).
+  /// Reads the chips' tabs as they are now.
   override func layoutRow() {
     guard let content else { return }
     let label = content.pages.map(\.shown.title).joined(separator: ", ")
@@ -200,7 +198,7 @@ final class SplitCell: TabListCell {
     // An equal share of the pill, less the row's insets and the gaps, for
     // every chip but the last, with the row's button or without. It gives way
     // below a control's size and a stack view's insets, so that in a pill too
-    // narrow for it the last chip keeps its icon (nest-tab-folders D5).
+    // narrow for it the last chip keeps its icon.
     let share = 1 / CGFloat(max(count, 1))
     let taken = (2 * Metrics.Split.inset + CGFloat(max(0, count - 1)) * Metrics.Split.chipGap) * share
     NSLayoutConstraint.activate(
@@ -316,7 +314,7 @@ final class SplitChipView: ElementView {
       ])
     }
     // Deep in folders in a narrow sidebar, the chips shrink to what's left,
-    // and their icons with them (nest-tab-folders D5).
+    // and their icons with them.
     let iconWidth = icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize)
     iconWidth.priority = .control
     NSLayoutConstraint.activate([
@@ -361,7 +359,7 @@ final class SplitChipView: ElementView {
   }
 
   /// Shows the recording dot, and starts the icon after it, while the page
-  /// records, reading its tab as it is now (D9): in the constraints pass,
+  /// records, reading its tab as it is now: in the constraints pass,
   /// where a stack view's insets change.
   override func updateConstraints() {
     let indicators = page?.indicators ?? []
@@ -373,7 +371,7 @@ final class SplitChipView: ElementView {
     super.updateConstraints()
   }
 
-  /// Reads the page's tab as it is now (D9).
+  /// Reads the page's tab as it is now.
   override func layout() {
     if let page {
       let shown = page.shown
@@ -390,9 +388,9 @@ final class SplitChipView: ElementView {
   }
 }
 
-/// The split a tab dropped on a row would make (migrate-sidebar-to-appkit
-/// D9): two chips, the one on the dragged tab's side filled with the accent
-/// color, the other the row's own page, faint.
+/// The split a tab dropped on a row would make: two chips, the one on the
+/// dragged tab's side filled with the accent color, the other the row's own
+/// page, faint.
 final class TabListSplitPreview: ElementView {
   /// Arc's accent chip, the band's color, and its faint page.
   static let accentOpacity: CGFloat = 0.5

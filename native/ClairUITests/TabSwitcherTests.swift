@@ -9,7 +9,7 @@ import Testing
 
 @testable import ClairUI
 
-// MARK: Recent tabs (tab-switcher, "Recent tabs"; design D1)
+// MARK: Recent tabs (tab-switcher, "Recent tabs")
 
 /// A window's recents, read through its controller as Chromium drives it.
 @MainActor
@@ -162,7 +162,7 @@ struct RecentTabsTests {
   }
 }
 
-// MARK: The switcher's state (design D2, D3)
+// MARK: The switcher's state
 
 struct SwitcherStateTests {
   let t0 = ContinuousClock.now
@@ -251,7 +251,7 @@ struct SwitcherStateTests {
   }
 }
 
-// MARK: The keys and the pointer (design D2)
+// MARK: The keys and the pointer
 
 /// A window the switcher sits over, standing in for the controller.
 @MainActor
@@ -466,7 +466,7 @@ struct TabSwitcherKeyTests {
   }
 }
 
-// MARK: The panel's place (design D3)
+// MARK: The panel's place
 
 struct SwitcherLayoutTests {
   /// tab-switcher, "Five cards": about 938 by 189 points.
@@ -549,7 +549,7 @@ struct SwitcherCardTests {
   }
 }
 
-// MARK: The panel's content (adopt-idiomatic-appkit-window D6)
+// MARK: The panel's content
 
 /// The cards the panel draws from `TabSwitcherPanelModel`.
 @MainActor
@@ -655,7 +655,7 @@ struct TabSwitcherContentTests {
   }
 
   /// A view laid out by constraints with one card to the most the switcher
-  /// shows (adopt-idiomatic-appkit-window D12).
+  /// shows.
   @Test(arguments: [1, 5])
   func itsLayoutIsSound(cards: Int) {
     #expect(SwitcherState.maxCards == 5)
@@ -668,7 +668,7 @@ struct TabSwitcherContentTests {
     expectSoundLayout(of: content, sizes: [size])
   }
 
-  // MARK: The recording dot (add-switcher-recording-dot D4, D6)
+  // MARK: The recording dot
 
   /// tab-switcher, "Recording dot on a card": its centre is 4 pt in from the
   /// preview's leading and top edges, over the preview and its border, on a
@@ -740,7 +740,7 @@ struct TabSwitcherContentTests {
   }
 
   /// The cards follow the model with nothing telling them, in the next
-  /// layout pass (adopt-idiomatic-appkit-window D9).
+  /// layout pass.
   @Test func theCardsFollowTheModel() {
     let content = show([card(1, "One"), card(2, "Two")], selection: 1)
     let views = content.cardViews

@@ -5,10 +5,9 @@
 import AppKit
 import ClairHost
 
-/// A folder's row in the pinned section (add-tab-folders design D4, D5): its
-/// icon and name, the hover pill, a click that opens or closes it, and the −
-/// button, "Close This Folder", while it's closed and lists a tab. The table takes
-/// drops on it (migrate-sidebar-to-appkit D6).
+/// A folder's row in the pinned section: its icon and name, the hover pill, a
+/// click that opens or closes it, and the − button, "Close This Folder",
+/// while it's closed and lists a tab. The table takes drops on it.
 final class FolderCell: TabListTitleCell {
   struct Content {
     let folder: any ClairFolder
@@ -31,8 +30,7 @@ final class FolderCell: TabListTitleCell {
     // Arc's icon is wider than a favicon, about centred where favicons are,
     // and the name lines up with the tabs' titles. The icon sits a point
     // further towards the leading edge, so its ink ends 9.5 pt before the
-    // name while closed and 6.5 pt while open, as Arc's (match-arc-plus-menu
-    // D7).
+    // name while closed and 6.5 pt while open, as Arc's.
     let overhang = (FolderIconView.size.width - Metrics.Row.iconSize) / 2
     let lead = Metrics.Folder.iconLead
     placeLeading(
@@ -49,7 +47,7 @@ final class FolderCell: TabListTitleCell {
     let folder = content.folder, folderID = folder.folderID
     let actions = content.actions
     // Only as its own folder opens or closes, not for another row's folder
-    // or one that comes into view (animate-folder-open-and-close D4).
+    // or one that comes into view.
     icon.setState(
       PinsLogic.folderIcon(folder),
       animated: isSameRow && window != nil && !reducesMotion())
@@ -71,7 +69,7 @@ final class FolderCell: TabListTitleCell {
   }
 
   /// Whether the folder's popover shows, which keeps the row lit as the
-  /// pointer goes over to it, as in Arc (match-arc-folder-popover-motion D8).
+  /// pointer goes over to it, as in Arc.
   private var showsPopover = false
 
   /// Reads whether the folder's popover shows: AppKit lays the box out again
@@ -96,9 +94,8 @@ final class FolderCell: TabListTitleCell {
   private var reportedHover: FolderID?
 
   /// Tells the window when the pointer comes over the row or leaves it, as
-  /// not over it while it's renamed, for the folder's popover
-  /// (add-folder-hover-list D2). A cell given another folder's row reports
-  /// the first left.
+  /// not over it while it's renamed, for the folder's popover. A cell given
+  /// another folder's row reports the first left.
   private func reportHover() {
     guard let content else { return }
     let folderID = content.folder.folderID
@@ -130,11 +127,10 @@ final class FolderCell: TabListTitleCell {
 
 /// A folder's icon, as Arc's: open while the folder is open, closed while it's
 /// closed, with "•••" on it while it's closed and lists a tab. SF Symbols has
-/// no open folder, so it's drawn (animate-folder-open-and-close D4): a back
-/// with its tab and, over it, a front that leans out as the folder opens,
-/// each a shape layer whose closed and open paths have the same elements, so
-/// one tweens into the other. Both are filled and tinted with the accent
-/// colour, where Arc's takes its Space's.
+/// no open folder, so it's drawn: a back with its tab and, over it, a front
+/// that leans out as the folder opens, each a shape layer whose closed and
+/// open paths have the same elements, so one tweens into the other. Both are
+/// filled and tinted with the accent colour, where Arc's takes its Space's.
 final class FolderIconView: ElementView {
   /// The box the paths are drawn in, which is Arc's icon's size in points.
   static let size = NSSize(width: 20, height: 18)

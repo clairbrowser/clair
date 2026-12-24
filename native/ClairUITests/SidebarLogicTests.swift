@@ -38,7 +38,7 @@ struct URLDisplayTests {
   }
 }
 
-/// Where Chromium's bubbles attach (design D7).
+/// Where Chromium's bubbles attach.
 @MainActor
 struct AnchorResolverTests {
   let siteControls = CGRect(x: 20, y: 700, width: 24, height: 24)
@@ -68,8 +68,7 @@ struct AnchorResolverTests {
 
   @Test func missingControlsFallBackToTheirNeighbours() {
     let resolver = resolver(inPlace: true)
-    // The camera, the microphone and location have no indicator to show
-    // (add-tab-recording-indicator D6).
+    // The camera, the microphone and location have no indicator to show.
     for indicator in [TabIndicators.camera, .microphone, .location] {
       #expect(resolver.anchor(for: .indicator, indicator: indicator, extensionID: nil).rect == siteControls)
     }
@@ -89,7 +88,7 @@ struct AnchorResolverTests {
   }
 }
 
-/// The tab list's ordering, insertion and Close Tabs Below (design D12).
+/// The tab list's ordering, insertion and Close Tabs Below.
 @MainActor
 struct TabListTests {
   @Test func dragDownLandsAboveTheDropRow() {
@@ -121,7 +120,7 @@ struct TabListTests {
   }
 }
 
-/// The command bar's keys and modes (design D11).
+/// The command bar's keys and modes.
 @MainActor
 struct CommandBarTests {
   let suggestions = [
@@ -148,8 +147,7 @@ struct CommandBarTests {
   }
 
   /// Suggestions arriving leave the bar untouched; typing or moving the
-  /// selection touches it, and a launch then leaves it open
-  /// (refine-tab-close-and-launch D10).
+  /// selection touches it, and a launch then leaves it open.
   @Test func typingOrMovingTouchesTheBar() {
     let (browser, model, _) = open(.currentTab)
     browser.autocomplete?.post(suggestions)
@@ -320,7 +318,7 @@ struct CommandBarTests {
 }
 
 /// Deleting suggestions with the × and Option+Command+Delete (command-bar
-/// spec, "Deleting a suggestion"; design D3).
+/// spec, "Deleting a suggestion").
 @MainActor
 struct CommandBarDeletionTests {
   let rows = [
@@ -398,8 +396,7 @@ struct CommandBarDeletionTests {
 }
 
 /// The line between a scrolling tab list and the footer shows while the
-/// rows overflow the list, which reaches down to the footer
-/// (migrate-sidebar-to-appkit D4).
+/// rows overflow the list, which reaches down to the footer.
 struct TabListOverflowTests {
   @Test func overflowsOnceTheRowsAndTheSlackDontFit() {
     let rows = Metrics.Row.pitch * 10

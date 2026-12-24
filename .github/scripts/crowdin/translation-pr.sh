@@ -1,7 +1,7 @@
 #!/bin/bash
 # Keeps the one translation pull request in step with the latest Crowdin
-# download (sync-translations-with-crowdin D3, D4). crowdin.yml runs it as the
-# GitHub App, in a checkout of the run's main, right after the download.
+# download. crowdin.yml runs it as the GitHub App, in a checkout of the run's
+# main, right after the download.
 #
 #   translation-pr.sh
 #

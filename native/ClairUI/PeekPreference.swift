@@ -5,14 +5,13 @@
 import Foundation
 import Observation
 
-/// Whether Shift+clicking a link opens a Peek (add-peek design D10). On
-/// unless the user turned it off on Settings' Links page; Chromium reads it
-/// each time a link opens, so a change applies to open windows at once.
+/// Whether Shift+clicking a link opens a Peek. On unless the user turned it
+/// off on Settings' Links page; Chromium reads it each time a link opens, so
+/// a change applies to open windows at once.
 struct PeekPreference {
   static let key = "ClairPeekOnShiftClick"
   /// Whether a link to another site from a pinned tab or favorite opens a
-  /// Peek (add-pinned-tabs-and-favorites design D7, D10). On unless the user
-  /// turned it off.
+  /// Peek. On unless the user turned it off.
   static let otherSitesKey = "ClairPeekForOtherSites"
 
   let defaults: UserDefaults
@@ -31,8 +30,8 @@ struct PeekPreference {
   }
 }
 
-/// When the Peek's Close button shows Confirm (add-peek design D6): for as
-/// long as Chromium says another Esc closes the Peek, after the page kept one.
+/// When the Peek's Close button shows Confirm: for as long as Chromium says
+/// another Esc closes the Peek, after the page kept one.
 @Observable
 final class PeekConfirmState {
   private(set) var isShowing = false

@@ -5,14 +5,14 @@
 import ClairHost
 import Foundation
 
-/// Where several rows dropped together go (add-sidebar-multi-select D5): the
-/// calls one row's drop makes, one per row in the list's order, each with the
-/// index it needs once the ones before it have run. The window runs them in
-/// one turn. The engine tells of its tabs a turn later, so the plan is worked
-/// out whole from the list as it is before the first call, and the table
-/// shows one change, from that list to the last. A batch call in the
-/// contract was rejected as a second copy of each move: three moves made in
-/// one turn each land on the result of the one before.
+/// Where several rows dropped together go: the calls one row's drop makes,
+/// one per row in the list's order, each with the index it needs once the
+/// ones before it have run. The window runs them in one turn. The engine
+/// tells of its tabs a turn later, so the plan is worked out whole from the
+/// list as it is before the first call, and the table shows one change, from
+/// that list to the last. A batch call in the contract was rejected as a
+/// second copy of each move: three moves made in one turn each land on the
+/// result of the one before.
 enum SelectionDrop {
   /// One call to the engine.
   enum Call: Equatable {

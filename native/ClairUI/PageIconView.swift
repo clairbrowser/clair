@@ -5,11 +5,10 @@
 import AppKit
 
 /// A page's icon, centred in its frame: its favicon, a spinner while it loads
-/// without one, or a symbol that stands for it (migrate-sidebar-to-appkit
-/// D17). It draws the favicon and the symbol in its own bounds and centres
-/// the spinner by constraints (adopt-idiomatic-appkit-window D6, rule 7);
-/// its intrinsic size is what it shows, and its container gives it the room
-/// it's centred in.
+/// without one, or a symbol that stands for it. It draws the favicon and the
+/// symbol in its own bounds and centres the spinner by constraints; its
+/// intrinsic size is what it shows, and its container gives it the room it's
+/// centred in.
 final class PageIconView: ElementView {
   enum Icon: Equatable {
     case favicon(NSImage)

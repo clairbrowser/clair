@@ -5,10 +5,10 @@
 import Foundation
 import XCTest
 
-/// Google search and its suggestions on a new profile (restore-google-search
-/// task 3.2). Both search from Cmd+L, and read the results page's request as
-/// the tab's DevTools session sees it sent. The suggestion requests
-/// themselves are the browser's, which DevTools doesn't show.
+/// Google search and its suggestions on a new profile. Both search from
+/// Cmd+L, and read the results page's request as the tab's DevTools session
+/// sees it sent. The suggestion requests themselves are the browser's, which
+/// DevTools doesn't show.
 ///
 /// Nothing here reaches Google: Clair's requests for www.google.com go to
 /// run.sh's server (server.py), which answers the suggest request Clair

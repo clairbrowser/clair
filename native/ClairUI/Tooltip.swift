@@ -4,13 +4,12 @@
 
 import AppKit
 
-/// Clair's tooltip (design D18): the label, a chip and the
-/// shortcut's keys in a capsule, below and after the pointer or above a
-/// rectangle the control gives. AppKit's tooltips never show in Chromium's
-/// window, so Clair draws its own, in a small window of its own above the
-/// one under the pointer.
+/// Clair's tooltip: the label, a chip and the shortcut's keys in a capsule,
+/// below and after the pointer or above a rectangle the control gives.
+/// AppKit's tooltips never show in Chromium's window, so Clair draws its own,
+/// in a small window of its own above the one under the pointer.
 struct Tooltip: Equatable {
-  /// Where the capsule goes (match-arc-space-indicators D1).
+  /// Where the capsule goes.
   enum Placement: Equatable {
     /// Below and after the pointer, where it rests as the tooltip shows.
     case pointer
@@ -25,12 +24,11 @@ struct Tooltip: Equatable {
   var text: String
   var shortcut: [String] = []
   /// Shown between the text and the keys, as it comes: a name of the
-  /// user's, as a Space's profile (match-arc-space-indicators D2).
+  /// user's, as a Space's profile.
   var chip: String?
   var placement = Placement.pointer
   /// Controls whose tooltips share a group pass a showing tooltip on: from
-  /// one to another, it changes at once, without the delay
-  /// (match-arc-space-indicators D1a).
+  /// one to another, it changes at once, without the delay.
   var group: String?
 }
 
@@ -77,7 +75,7 @@ final class TooltipCenter {
   private var grace: Task<Void, Never>?
   /// Made on first show, and touched only while it shows: ordering even a
   /// hidden panel out, in full screen, makes the window server redraw the
-  /// material behind the browser window for about a second (design D18).
+  /// material behind the browser window for about a second.
   private var window: TooltipWindow?
 
   /// The pointer is over `view`.
@@ -108,7 +106,7 @@ final class TooltipCenter {
 
   /// The pointer is over a control, or isn't: the view calls this as its
   /// hover changes and, while hovered, as its tooltip does. A nil tooltip is
-  /// none (migrate-sidebar-to-appkit D16).
+  /// none.
   func pointer(
     isOver: Bool, _ view: NSView, tooltip: Tooltip?, delay: Duration = TooltipCenter.delay
   ) {
@@ -327,7 +325,7 @@ final class TooltipWindow: NSPanel {
 /// A row of its text, one or two lines in a column, its chip and its key
 /// caps, in the middle of the capsule, which is as big as the row and its padding, at
 /// least 28 pt high; the view is the capsule and a margin around it for its
-/// shadow, and its window takes its size (adopt-idiomatic-appkit-window D6).
+/// shadow, and its window takes its size.
 final class TooltipContentView: NSView {
   /// Room around the capsule for its shadow.
   static let margin: CGFloat = 14
@@ -512,8 +510,8 @@ final class TooltipContentView: NSView {
 
 /// The tooltip's chip, as the profile's in the Space switcher's: a 22 pt
 /// capsule a step darker than the tooltip's, with a name in the tooltip's
-/// ink, 8 pt in from each end (match-arc-space-indicators D2). The name is
-/// whole: the tooltip is as wide as it needs.
+/// ink, 8 pt in from each end. The name is whole: the tooltip is as wide as
+/// it needs.
 final class TooltipChipView: NSView {
   static let height: CGFloat = 22
   static let padding: CGFloat = 8

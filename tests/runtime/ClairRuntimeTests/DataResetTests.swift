@@ -33,10 +33,9 @@ extension Browser {
   }
 }
 
-/// Settings › Advanced › Delete All Data & Reset… (add-data-reset design D8):
-/// what a reset deletes and keeps, and the first run that follows. It deletes
-/// Clair's real data folder, preferences and keychain item, as the rest of the
-/// suite does.
+/// Settings › Advanced › Delete All Data & Reset…: what a reset deletes and
+/// keeps, and the first run that follows. It deletes Clair's real data
+/// folder, preferences and keychain item, as the rest of the suite does.
 @MainActor
 final class DataResetTests: NativeWindowTestCase {
   private let library = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library")
@@ -225,7 +224,7 @@ final class DataResetTests: NativeWindowTestCase {
 
     // Gone from where a launch looks as soon as Clair has quit.
     // Chromium's helper that deletes the app's code-sign clone, which outlives
-    // Clair, may have made the data folder again, empty (design F11).
+    // Clair, may have made the data folder again, empty.
     XCTAssertEqual(contents(of: dataFolder), [], "The data folder still has data")
     XCTAssertFalse(exists(caches.appending(path: "Clair")), "The cache folder is still there")
     XCTAssertEqual(try preferenceKeys(), [], "Clair's preferences are still there")
@@ -253,7 +252,7 @@ final class DataResetTests: NativeWindowTestCase {
   }
 
   /// A copy with a data folder of its own, reset with no browser window open,
-  /// leaves everything the default folder has or shares (design D6, F10).
+  /// leaves everything the default folder has or shares.
   func testResettingAnotherDataFolderKeepsTheDefaultOne() async throws {
     // What an ordinary Clair would have, without launching one.
     let kept = dataFolder.appending(path: "Default/kept.txt")
@@ -299,7 +298,7 @@ final class DataResetTests: NativeWindowTestCase {
   }
 
   /// What an interrupted reset left is deleted by the next launch, once, and
-  /// nothing of a data folder in use (design D3).
+  /// nothing of a data folder in use.
   func testALaunchDeletesWhatAResetLeft() async throws {
     for folder in [support, caches] {
       for name in ["Clair.CHROME_DELETE", "Clair (1).CHROME_DELETE"] {
@@ -324,7 +323,7 @@ final class DataResetTests: NativeWindowTestCase {
     let item = try Harness.run("/usr/bin/security", ["find-generic-password", "-s", "Clair Safe Storage"])
     XCTAssertFalse(item.output.contains("left by a reset"), "The launch kept the keychain item")
     // Chromium sweeps once start-up is over: when a visible page has loaded,
-    // or after 3 minutes at most (F4).
+    // or after 3 minutes at most.
     let tab = try await browser.open(page)
     defer { tab.close() }
     let deleted = await Harness.wait(for: 240) {

@@ -112,7 +112,7 @@ enum ProfileSettingsLink: CaseIterable {
 }
 
 /// What the Profiles page holds: the selected profile and its download
-/// settings (add-profiles design D12). The list itself follows `SpacesModel`.
+/// settings. The list itself follows `SpacesModel`.
 @MainActor
 @Observable
 final class ProfilesPageState {
@@ -155,7 +155,7 @@ final class ProfilesPageState {
     readDownloadSettings()
   }
 
-  /// Remove is on only for a profile no Space uses (D7).
+  /// Remove is on only for a profile no Space uses.
   var canRemove: Bool {
     selection.map(spaces.canDeleteProfile) ?? false
   }

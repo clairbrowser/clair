@@ -8,9 +8,9 @@ import Testing
 
 @testable import ClairUI
 
-/// A pane's card on its own (adopt-idiomatic-appkit-window D4): the page's
-/// surface, the header, the infobars and DevTools, by constraints, with the
-/// engine's views placed by hand and never constrained.
+/// A pane's card on its own: the page's surface, the header, the infobars and
+/// DevTools, by constraints, with the engine's views placed by hand and never
+/// constrained.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct PaneCardTests {
@@ -84,7 +84,7 @@ struct PaneCardTests {
   }
 
   /// Sound from the narrowest pane a split keeps to a full window, with and
-  /// without a header, infobars and DevTools (D12).
+  /// without a header, infobars and DevTools.
   @Test(arguments: [false, true])
   func aPaneLaysOutSoundly(withEverything: Bool) {
     let card = PageCardView()
@@ -107,9 +107,9 @@ struct PaneCardTests {
   }
 }
 
-/// The page area in a window (adopt-idiomatic-appkit-window D4): the panes'
-/// split view, its divider, the half-page slide under a dragged tab, the
-/// drop zone, page full screen, and what follows the model.
+/// The page area in a window: the panes' split view, its divider, the
+/// half-page slide under a dragged tab, the drop zone, page full screen, and
+/// what follows the model.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct PageAreaTests {
@@ -174,7 +174,7 @@ struct PageAreaTests {
     settle()
   }
 
-  // MARK: The panes (3.2)
+  // MARK: The panes
 
   @Test func aSplitShowsBothPanesWithTheGapBetweenThem() {
     #expect(panes.items[1].isCollapsed)
@@ -294,8 +294,7 @@ struct PageAreaTests {
     }
   }
 
-  /// No position is set during a layout pass (D9), however the split
-  /// changes.
+  /// No position is set during a layout pass, however the split changes.
   @Test func noPositionIsSetDuringALayoutPass() {
     makeSplit(ratio: 0.3)
     browser.setSplitRatio(0.6, of: mail.tabID)
@@ -312,7 +311,7 @@ struct PageAreaTests {
   }
 
   /// The second press of a double-click slides the divider to the centre and
-  /// keeps it there; out of sight, at once (3.3).
+  /// keeps it there; out of sight, at once.
   @Test func aDoubleClickCentresTheDividerAndStoresIt() throws {
     makeSplit(ratio: 0.3)
     let divider = panes.panesView
@@ -411,7 +410,7 @@ struct PageAreaTests {
     #expect(await wait { area.card.crashedView == nil && !area.dragStrip.isHidden })
   }
 
-  // MARK: Dragging a tab onto the page (3.5)
+  // MARK: Dragging a tab onto the page
 
   /// The panes' frame in the page area.
   var panesFrame: CGRect { area.convert(panes.view.bounds, from: panes.view) }
@@ -514,7 +513,7 @@ struct PageAreaTests {
     #expect(frame(of: area.card) == area.bounds, "\(frame(of: area.card)) in \(area.bounds), panes \(panesFrame)")
   }
 
-  // MARK: Page full screen (3.7)
+  // MARK: Page full screen
 
   /// The page's holder, the surface, is the window's content in page full
   /// screen, from either pane, with no header, margin or corner.
@@ -541,7 +540,7 @@ struct PageAreaTests {
     #expect(frame(of: area.card).minY == Metrics.Window.shownInset)
   }
 
-  // MARK: Soundness (D12)
+  // MARK: Soundness
 
   @Test func thePageAreaLaysOutSoundlyInEachState() {
     let sizes = [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)]
@@ -565,7 +564,7 @@ struct PageAreaTests {
     expectSoundLayout(of: root, sizes: sizes)
   }
 
-  // MARK: Observation (3.8)
+  // MARK: Observation
 
   /// Each follows the model a turn after it changes, with nothing telling
   /// the views.

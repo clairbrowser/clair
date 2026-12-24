@@ -32,7 +32,7 @@ private func mode(_ url: URL) -> Int? {
   (try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int
 }
 
-// MARK: Which sources show (design D2, browser-import "Which sources show")
+// MARK: Which sources show (browser-import "Which sources show")
 
 struct ImportPresenceTests {
   @Test func onlySafariShowsWithoutBrowserData() throws {
@@ -86,7 +86,7 @@ struct ImportPresenceTests {
     #expect(!ChromiumFamilySource(.chrome, environment: environment).isPresent)
   }
 
-  // MARK: Access to protected data (design D15)
+  // MARK: Access to protected data
 
   @Test func protectedChromeShowsFromItsFolderAlone() throws {
     let fixture = try ImportFixture(empty: true)
@@ -124,7 +124,7 @@ struct ImportPresenceTests {
   }
 }
 
-// MARK: Chromium-family profiles (design D7, D10, D13)
+// MARK: Chromium-family profiles
 
 struct ChromiumFamilyTests {
   /// The fixture's `Local State` also lists Arc's own "Profile 7",
@@ -324,7 +324,7 @@ struct ChromiumFamilyTests {
   }
 }
 
-// MARK: Arc's sidebar (design D4)
+// MARK: Arc's sidebar
 
 struct ArcSidebarTests {
   @Test func aFolderListingItselfEndsThere() {
@@ -367,7 +367,7 @@ struct ArcSidebarTests {
     #expect(plan.profiles[1].destination == .named("Work"))
   }
 
-  /// nest-tab-folders D9: seven deep, as deep as Arc nests them.
+  /// Seven deep, as deep as Arc nests them.
   @Test func pinnedFoldersKeepTheirNestingAndCustomNames() throws {
     let space = try plan().profiles[0].spaces[0]
     #expect(
@@ -426,7 +426,7 @@ struct ArcSidebarTests {
   }
 }
 
-// MARK: Arc's routes (import-link-rules design D1, D3)
+// MARK: Arc's routes
 
 struct ArcLinkRoutingTests {
   static let space1 = "EB92A980-8142-4538-8833-D0E799987CE9"
@@ -482,7 +482,7 @@ struct ArcLinkRoutingTests {
   }
 }
 
-// MARK: Dia's sidebar (design D5)
+// MARK: Dia's sidebar
 
 @Suite(.serialized)
 struct DiaSidebarTests {
@@ -604,7 +604,7 @@ struct DiaSidebarTests {
     #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.temporary.path).isEmpty)
   }
 
-  // MARK: Dia's link rules (import-link-rules design D2, D3)
+  // MARK: Dia's link rules
 
   /// Every scope, the shared folder's two Spaces, a scope Clair doesn't know,
   /// a Space in no ticked profile, and a rule committed only to the log.
@@ -680,7 +680,7 @@ struct DiaSidebarTests {
   }
 }
 
-// MARK: Safari's export (design D6)
+// MARK: Safari's export
 
 struct SafariExportTests {
   private func zip(_ folder: URL, in fixture: ImportFixture, name: String = "Safari Export.zip") throws -> URL {

@@ -5,8 +5,8 @@
 import Foundation
 import XCTest
 
-/// Find in page, from the keyboard (browser-window spec, "Find in page";
-/// migrate-window-to-appkit task 6.4). find.html holds "clair" three times.
+/// Find in page, from the keyboard (browser-window spec, "Find in page").
+/// find.html holds "clair" three times.
 @MainActor
 final class FindTests: NativeWindowTestCase {
   private func field(_ browser: Browser) -> XCUIElement { browser.element("clair.findField") }
@@ -98,12 +98,12 @@ final class FindTests: NativeWindowTestCase {
   /// Cmd+F with a word selected in the page shows it in the field, all
   /// selected, with its count, without scrolling the page: with find closed,
   /// and with it open after the user emptied it (browser-window spec, "Find
-  /// takes text from the page and the system"; migrate-window-to-appkit 7.5).
+  /// takes text from the page and the system").
   ///
   /// Then, with find open in two tabs, a tab left with the keyboard in its
   /// page gets it back there, and one left with the keyboard in find gets it
   /// back in find (browser-window spec, "Find keeps the keyboard's place
-  /// across tabs"; migrate-window-to-appkit 7.5).
+  /// across tabs").
   ///
   /// A runtime test for the keyboard crossing between ClairUI's field and
   /// the page, and for the selection Chromium reads from the page's view.

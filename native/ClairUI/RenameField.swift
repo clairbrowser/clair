@@ -17,12 +17,12 @@ class FocusingField: NSTextField {
   }
 }
 
-/// A row's title as a field (tab-names spec, design D11): the same font, no
-/// border, on the row's pill. Return keeps the text; Esc discards it, and
-/// clicking elsewhere keeps it.
+/// A row's title as a field (tab-names spec): the same font, no border, on
+/// the row's pill. Return keeps the text; Esc discards it, and clicking
+/// elsewhere keeps it.
 final class RenameField: FocusingField, NSTextFieldDelegate {
   /// What a draft does to the current name: a row's name clears when emptied,
-  /// a folder's stays (add-tab-folders D6).
+  /// a folder's stays.
   typealias Change = (_ draft: String, _ current: String?) -> PinsLogic.NameChange
 
   /// What the field edits.
@@ -33,7 +33,7 @@ final class RenameField: FocusingField, NSTextFieldDelegate {
     let placeholder: String
     /// The custom name now, which an unchanged draft keeps.
     var current: String?
-    /// A folder's name is semibold (add-tab-folders D4).
+    /// A folder's name is semibold.
     var font = Metrics.Row.titleFont
     var change: Change = { PinsLogic.nameChange(draft: $0, current: $1) }
     let onEnd: (PinsLogic.NameChange) -> Void

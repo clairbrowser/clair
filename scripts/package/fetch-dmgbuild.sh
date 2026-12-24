@@ -1,7 +1,7 @@
 #!/bin/bash
 # Provides dmgbuild, for package.sh's DMG, in a virtual environment installed
-# from resources/dmg/requirements.txt (style-release-dmg design D2): hash-pinned
-# wheels only, with no dependency resolution.
+# from resources/dmg/requirements.txt: hash-pinned wheels only, with no
+# dependency resolution.
 #
 #   fetch-dmgbuild.sh <dest-dir>
 #

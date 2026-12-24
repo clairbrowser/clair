@@ -4,8 +4,7 @@
 
 import AppKit
 
-/// Builds the menus views open, from `menu(for:)` or a button
-/// (migrate-sidebar-to-appkit D16).
+/// Builds the menus views open, from `menu(for:)` or a button.
 @MainActor
 enum MenuBuilder {
   /// An item.
@@ -16,7 +15,7 @@ enum MenuBuilder {
     /// Shown, but can't be chosen.
     case disabled(String)
     case submenu(String, [Entry])
-    /// An action with an icon, as a tab with its favicon (add-split-view D9).
+    /// An action with an icon, as a tab with its favicon.
     case icon(String, NSImage?, () -> Void)
     case separator
 

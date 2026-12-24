@@ -24,11 +24,10 @@ final class ProfileNameState {
   }
 }
 
-/// The New, Rename and Delete profile dialogs (add-profiles design D12), as
-/// `ClairDialog`s worded after Arc's sheets
-/// (docs/reference/arc-spaces-and-profiles.md, "Profile sheets"). Each can
-/// show on its own or swap into a dialog already on the window, as in Manage
-/// Spaces.
+/// The New, Rename and Delete profile dialogs, as `ClairDialog`s worded after
+/// Arc's sheets (docs/reference/arc-spaces-and-profiles.md, "Profile
+/// sheets"). Each can show on its own or swap into a dialog already on the
+/// window, as in Manage Spaces.
 @MainActor
 enum ProfileDialogs {
   // MARK: Wording

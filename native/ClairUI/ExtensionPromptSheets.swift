@@ -6,9 +6,8 @@ import AppKit
 import ClairHost
 import SwiftUI
 
-/// The dialog for an extension confirmation (arc-extension-experience D4,
-/// add-clair-dialogs D3). Install and remove use Clair's wording; other
-/// prompts use Chromium's.
+/// The dialog for an extension confirmation. Install and remove use Clair's
+/// wording; other prompts use Chromium's.
 @MainActor
 enum ExtensionPromptDialog {
   /// The tallest the permission list gets before it scrolls, so a long list
@@ -53,8 +52,8 @@ enum ExtensionPromptDialog {
     }
   }
 
-  /// The line naming the extension that asked for a removal
-  /// (name-extension-requesting-removal D3), or nil when none did.
+  /// The line naming the extension that asked for a removal, or nil when none
+  /// did.
   private static func requesterLine(_ name: String?) -> String? {
     guard let name, !name.isEmpty else { return nil }
     return String(

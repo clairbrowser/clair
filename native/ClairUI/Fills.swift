@@ -4,9 +4,9 @@
 
 import AppKit
 
-// Each fill is an `NSColor` (migrate-sidebar-to-appkit D16), which resolves
-// for the appearance it's drawn in, so a view that keeps one's `cgColor`
-// takes it again in `viewDidChangeEffectiveAppearance`.
+// Each fill is an `NSColor`, which resolves for the appearance it's drawn in,
+// so a view that keeps one's `cgColor` takes it again in
+// `viewDidChangeEffectiveAppearance`.
 
 extension NSColor {
   /// `Color.primary.opacity(_:)`: the label colour with its own alpha scaled.
@@ -48,7 +48,7 @@ extension NSColor {
   }
 }
 
-/// The sidebar's fills, from Arc in Light and Dark Mode (design D18).
+/// The sidebar's fills, from Arc in Light and Dark Mode.
 enum SidebarFill {
   /// The URL field, and the Site Control Center's tiles: a flat fill, no
   /// border.
@@ -71,11 +71,11 @@ enum SidebarFill {
   static let hoverColor = NSColor(light: .primary(opacity: 0.06), dark: NSColor(white: 1, alpha: 0.09))
 
   /// A row selected with Cmd+click or Shift+click: Arc's, about twice its
-  /// hover's, so a row under the pointer and a selected one can be told apart
-  /// (add-sidebar-multi-select D8). Arc's measures 11% in Light Mode against
-  /// its hover's 6%. In Dark Mode it sits halfway between the hover's 9% and
-  /// the active tab's 24%: at twice the hover's, it measured too close to the
-  /// active tab's row to tell them apart.
+  /// hover's, so a row under the pointer and a selected one can be told apart.
+  /// Arc's measures 11% in Light Mode against its hover's 6%. In Dark Mode it
+  /// sits halfway between the hover's 9% and the active tab's 24%: at twice
+  /// the hover's, it measured too close to the active tab's row to tell them
+  /// apart.
   static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.14))
 
   /// A chip of the split that shows.
@@ -89,8 +89,9 @@ enum SidebarFill {
   static let overflowLineColor = NSColor(light: .primary(opacity: 0.04), dark: .primary(opacity: 0.08))
 }
 
-/// The pinned section's fills, as contrasts against the sidebar (design
-/// D11, "Arc reference"): black overlays in Light Mode, white in Dark Mode.
+/// The pinned section's fills, as contrasts against the sidebar
+/// (docs/reference/arc-sidebar-rows.md): black overlays in Light Mode, white
+/// in Dark Mode.
 enum PinFill {
   /// A favorite's tile: the URL field's fill, hovered or not, as the pinned
   /// extensions' tiles have. Arc's are a little darker in Light Mode.

@@ -5,10 +5,9 @@
 import AppKit
 
 /// One key of a shortcut, drawn as a key cap with a deeper bottom edge, in the
-/// tooltip and the notice popup (migrate-window-to-appkit D15). In Dark Mode
-/// the key stays light, with a deep glyph, as Arc's does. Its size is its
-/// key's name's, at least a square face, and the name is centred on the face
-/// by constraints (adopt-idiomatic-appkit-window D6).
+/// tooltip and the notice popup. In Dark Mode the key stays light, with a
+/// deep glyph, as Arc's does. Its size is its key's name's, at least a square
+/// face, and the name is centred on the face by constraints.
 final class KeyCapView: NSView {
   /// The key's face: at least 18 pt square, 4 pt each side of a key's name
   /// longer than one character.

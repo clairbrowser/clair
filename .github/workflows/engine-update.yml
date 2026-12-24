@@ -1,8 +1,8 @@
 # Keeps one engine update pull request open, from the branch engine-update,
-# for the newest ungoogled-chromium tag (automate-engine-updates D1 to D6). The
-# logic is in scripts/engine/engine-update.sh. It acts as the engine update GitHub
-# App, because a pull request opened with a workflow's own token starts no
-# checks. It never starts an engine build or merges: the author does.
+# for the newest ungoogled-chromium tag. The logic is in
+# scripts/engine/engine-update.sh. It acts as the engine update GitHub App,
+# because a pull request opened with a workflow's own token starts no checks. It
+# never starts an engine build or merges: the author does.
 #
 # Started every 6 hours, or by hand: gh workflow run engine-update.yml, with
 # -f take-newest=true to move a held pull request's pin anyway.
@@ -19,8 +19,8 @@ on:
         default: false
         type: boolean
 
-# The job's own token only reads engine.yml's runs (D3). Everything else uses
-# the App's token, which only the engine-update environment can make.
+# The job's own token only reads engine.yml's runs. Everything else uses the
+# App's token, which only the engine-update environment can make.
 permissions:
   actions: read
 

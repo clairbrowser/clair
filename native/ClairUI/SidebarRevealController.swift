@@ -4,8 +4,7 @@
 
 import AppKit
 
-/// When the hidden sidebar is revealed over the page, and hidden again
-/// (design D12; adopt-idiomatic-appkit-window D3; reveal-sidebar-on-arrival):
+/// When the hidden sidebar is revealed over the page, and hidden again:
 /// the pointer resting in the strip at the window's leading edge, or staying
 /// beside the window, reveals it; leaving it hides it. The delays match Arc's, as measured in
 /// the `sidebar` spec's "The hidden sidebar's timing, as measured in Arc". It
@@ -82,11 +81,11 @@ final class SidebarRevealController: NSResponder {
   private var lastPointBesideWindow: NSPoint?
   private var sidebarPopoverWasOpen = false
   /// Whether the revealed sidebar is held where it is, as while its edge is
-  /// dragged (resize-revealed-sidebar design D4): nothing conceals it
-  /// meanwhile, wherever the pointer goes. Letting go looks where the pointer
-  /// is, and conceals the sidebar if it's outside the tracking area: the
-  /// area only reports a pointer as it enters or leaves, so a sidebar left
-  /// revealed with the pointer already outside would stay.
+  /// dragged: nothing conceals it meanwhile, wherever the pointer goes.
+  /// Letting go looks where the pointer is, and conceals the sidebar if it's
+  /// outside the tracking area: the area only reports a pointer as it enters
+  /// or leaves, so a sidebar left revealed with the pointer already outside
+  /// would stay.
   var isHeld = false {
     didSet {
       if oldValue, !isHeld { checkPointer() }
@@ -98,7 +97,7 @@ final class SidebarRevealController: NSResponder {
   /// replace: theirs is wherever the machine's happens to be.
   var pointerInWindow: (NSWindow) -> NSPoint = { $0.mouseLocationOutsideOfEventStream }
   /// Looks again where the pointer is when a popover that held a revealed
-  /// sidebar closes (arc-site-control-center design D8).
+  /// sidebar closes.
   private var popoverEffect: ModelEffect?
 
   init(model: BrowserWindowModel, view: NSView, restingFrame: @escaping () -> CGRect) {

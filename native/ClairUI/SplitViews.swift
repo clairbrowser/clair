@@ -5,13 +5,13 @@
 import AppKit
 import ClairHost
 
-// MARK: The divider (add-split-view design D3)
+// MARK: The divider
 
 /// Moves a split's divider to a ratio with the sidebar's spring, a frame at
 /// a time. `onStep` takes each ratio, `done` with the last, and returns
 /// whether to go on. The panes' split view doesn't animate its divider in
-/// an animation group (adopt-idiomatic-appkit-window D4, as built), so this
-/// steps `setPosition` instead, and the pages resize in step.
+/// an animation group, so this steps `setPosition` instead, and the pages
+/// resize in step.
 final class SplitRatioAnimator: NSObject {
   private var spring = SpringValue(0.5)
   private var link: CADisplayLink?
@@ -56,7 +56,7 @@ final class SplitRatioAnimator: NSObject {
   }
 }
 
-// MARK: Dragging a tab onto the page (D8)
+// MARK: Dragging a tab onto the page
 
 /// Takes a sidebar row or tile dragged over the page: the half or pane under
 /// it becomes a drop zone, which `onTarget` reports and the page area shows,
@@ -96,8 +96,7 @@ final class PageDropView: NSView {
     let payload = sender.draggingPasteboard.string(
       forType: NSPasteboard.PasteboardType(SidebarDragItem.type.identifier))
     item = payload.flatMap(SidebarDragItem.init(payload:))
-    // Several rows make no split: the zones stay shut and the pill a pill
-    // (add-sidebar-multi-select D4).
+    // Several rows make no split: the zones stay shut and the pill a pill.
     if case .rows = item { item = nil }
     originals = [:]
     card = nil
@@ -193,7 +192,7 @@ final class PageDropView: NSView {
 
 /// The drop zone: the accent colour at low opacity with a 2 pt accent
 /// border, as Arc's (docs/reference/arc-page.md, "Split view"). The page area
-/// places it by constraints (adopt-idiomatic-appkit-window D4).
+/// places it by constraints.
 final class DropZoneView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -226,8 +225,7 @@ final class DropZoneView: NSView {
 }
 
 /// A tab dragged over the page, as Arc draws it: a white portrait card with
-/// the favicon above the title in bold, drawn into an image for the drag
-/// (migrate-window-to-appkit D15).
+/// the favicon above the title in bold, drawn into an image for the drag.
 enum DraggedPageCard {
   static let cornerRadius: CGFloat = 14
   static let padding: CGFloat = 16
@@ -324,7 +322,7 @@ enum DraggedPageCard {
   }
 }
 
-// MARK: The sidebar's split rows (add-split-view design D2, D10)
+// MARK: The sidebar's split rows
 
 /// What a split's row in Today or the pinned section shows.
 @MainActor
@@ -332,7 +330,7 @@ enum SplitRows {
   /// A Today split's row, its chips in pane order, or its name once named
   /// (split-view spec, "Naming a split"), with the split's menu. Hovered, it
   /// shows a × on each chip while selected, and one × that closes both its
-  /// pages otherwise, as Arc's (split-pins-by-copy D7).
+  /// pages otherwise, as Arc's.
   static func today(
     _ tab: any ClairTab, model: BrowserWindowModel, highlighted: TabID, moveTargets: [any ClairSpace],
     actions: (any WindowActions)?
@@ -478,7 +476,7 @@ extension NSMenuItem {
   }
 }
 
-// MARK: A split's menu (split-pins-by-copy design D8)
+// MARK: A split's menu
 
 /// The one menu of a split's row or a favorited split's tile, as Arc's,
 /// wherever it's right-clicked.
@@ -536,7 +534,7 @@ enum SplitMenus {
           }
         }
       case .moveToSpace:
-        // add-spaces D7: every other Space.
+        // Every other Space.
         return .submenu(
           item.title,
           moveTargets.map { space in

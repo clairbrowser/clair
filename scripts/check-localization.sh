@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks that the native layer's text stays translatable (build-pipeline spec,
-# "Merge gate keeps the native layer's text translatable";
-# add-localization-support design D12). Run it after building ClairUI:
+# "Merge gate keeps the native layer's text translatable"). Run it after
+# building ClairUI:
 #
 #   check-localization.sh --derived-data <dir> [--source <dir>] [--catalog <file>] [--project <file>] [--write]
 #
@@ -18,14 +18,14 @@
 #    with or without a receiver; see appkit_patterns below) take text of any
 #    kind. In both, a literal fails
 #    when its own characters include a letter, so a value, a sign such as "/"
-#    and a number pass (close-localization-gaps design D4).
+#    and a number pass.
 # 3. Sync: the catalog lists exactly the strings the source looks up. A copy
 #    is synced with the build's .stringsdata (xcstringstool sync) and compared
 #    entry by entry with the committed catalog.
 # 4. Comments: every entry in the catalog has a comment for translators.
 # 5. Languages: every language in the catalog is the project's development
 #    language or one of its "supported" languages, since Xcode compiles every
-#    language the catalog holds (sync-translations-with-crowdin design D8).
+#    language the catalog holds.
 #
 # A missing translation fails none of them. Checks 1 and 2 name the file and
 # line; checks 3 and 4 name the string; check 5 names the language and the

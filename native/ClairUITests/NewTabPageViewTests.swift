@@ -8,9 +8,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The detailed one-colour logos, bundled from resources/icon/
-/// (add-new-tab-page-shortcuts D8): the cabbit alone for Dark Mode, cut out
-/// of its tile for Light Mode.
+/// The detailed one-colour logos, bundled from resources/icon/: the cabbit
+/// alone for Dark Mode, cut out of its tile for Light Mode.
 @MainActor
 struct NewTabPageLogoTests {
   @Test func theViewFollowsItsAppearance() {
@@ -70,7 +69,7 @@ struct NewTabPageLogoTests {
   }
 }
 
-/// The key caps (D5): one size for every key, a symbol for each modifier, Tab
+/// The key caps: one size for every key, a symbol for each modifier, Tab
 /// and the click, and the letter itself for L and C.
 @MainActor
 struct NewTabKeyCapTests {
@@ -97,7 +96,7 @@ struct NewTabKeyCapTests {
   }
 }
 
-/// What fits in a page of a given size, and where (D4).
+/// What fits in a page of a given size, and where.
 struct NewTabPageLayoutTests {
   let rows = 4
 
@@ -129,7 +128,7 @@ struct NewTabPageLayoutTests {
   }
 }
 
-/// When the view shows (D3).
+/// When the view shows.
 @MainActor
 struct NewTabPageVisibilityTests {
   let newTab = FakeTab(id: 1, title: "New Tab", url: "chrome://newtab/")
@@ -158,7 +157,7 @@ struct NewTabPageVisibilityTests {
   }
 }
 
-/// The view itself (D2, D4, D5, D7).
+/// The view itself.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct NewTabPageViewTests {
@@ -290,8 +289,7 @@ struct NewTabPageViewTests {
     }
   }
 
-  /// Laid out soundly from a page too small for anything to a full window
-  /// (adopt-idiomatic-appkit-window D12).
+  /// Laid out soundly from a page too small for anything to a full window.
   @Test func laysOutSoundly() {
     expectSoundLayout(
       of: NewTabPageView(),
@@ -305,7 +303,7 @@ struct NewTabPageViewTests {
   }
 }
 
-/// Where the card puts the view (D2).
+/// Where the card puts the view.
 @MainActor
 struct NewTabPageCardTests {
   let card = PageCardView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
@@ -374,7 +372,7 @@ struct NewTabPageCardTests {
   }
 }
 
-/// The window sets the view for each card from its tab (D3).
+/// The window sets the view for each card from its tab.
 @MainActor
 struct NewTabPageWindowTests {
   func makeWindow(profileKind: ProfileKind = .regular) -> (FakeBrowser, BrowserWindowController) {

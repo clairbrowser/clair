@@ -8,7 +8,7 @@ import Testing
 
 @testable import ClairUI
 
-/// The tab list's rules for Peeks (add-peek design D4).
+/// The tab list's rules for Peeks.
 @MainActor
 struct PeekTabListTests {
   /// Three tabs, the second with a Peek right after it, as Chromium orders
@@ -65,7 +65,7 @@ struct PeekTabListTests {
   }
 }
 
-/// The Peek's geometry (add-peek design D4).
+/// The Peek's geometry.
 struct PeekLayoutTests {
   let card = CGRect(x: 0, y: 0, width: 1723, height: 1030)
 
@@ -127,7 +127,7 @@ struct PeekLayoutTests {
   }
 }
 
-/// A window with a Peek, through the calls Chromium makes (add-peek design D4).
+/// A window with a Peek, through the calls Chromium makes.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct PeekWindowTests {
@@ -180,7 +180,7 @@ struct PeekWindowTests {
   /// from its top and bottom, and the buttons sit 13 points after its
   /// trailing edge, 7.5 points below its top and 43.5 apart, in a window with
   /// room for Confirm beside them and in one without, where the column grows
-  /// toward the Peek and keeps its place (migrate-window-to-appkit D15).
+  /// toward the Peek and keeps its place.
   @Test func theButtonsSitBesideThePeeksCornerOnEitherSide() async throws {
     _ = openPeek()
     let root = controller.pageArea
@@ -236,9 +236,9 @@ struct PeekWindowTests {
   }
 
   /// A press between or beside the buttons goes to the parent page's click
-  /// catcher, which closes the Peek, and one on the Peek to its page, as
-  /// migrate-window-to-appkit D15 measured; in a split the Peek covers the
-  /// other pane, and a press beside it goes to that pane.
+  /// catcher, which closes the Peek, and one on the Peek to its page; in a
+  /// split the Peek covers the other pane, and a press beside it goes to that
+  /// pane.
   @Test func pressesBesideThePeekGoWhereTheyDid() async throws {
     let (parent, _) = openPeek()
     controller.resize(to: NSSize(width: 1600, height: 900))
@@ -278,8 +278,8 @@ struct PeekWindowTests {
     #expect(below?.isDescendant(of: pane) == true)
   }
 
-  /// A hidden view leaves the accessibility tree (migrate-window-to-appkit
-  /// D10), as the runtime suite needs `clair.peekSplit` to.
+  /// A hidden view leaves the accessibility tree, as the runtime suite needs
+  /// `clair.peekSplit` to.
   @Test func openInSplitViewIsGoneInASplit() async throws {
     let docs = browser.addTab(title: "Docs", url: "https://docs.example/")
     let mail = browser.addTab(title: "Mail", url: "https://mail.example/")
@@ -429,7 +429,7 @@ struct PeekWindowTests {
   }
 }
 
-/// Peek's buttons on their own (migrate-window-to-appkit D15).
+/// Peek's buttons on their own.
 @MainActor
 @Suite(.readsTheLayoutLogAfterEachTest)
 struct PeekControlsViewTests {
@@ -519,7 +519,7 @@ struct PeekControlsViewTests {
   }
 
   /// Only the discs take clicks: one between or beside them, or in a disc's
-  /// corner, goes to what's under the column (migrate-window-to-appkit D15).
+  /// corner, goes to what's under the column.
   @Test func onlyTheDiscsTakeClicks() {
     func hit(_ x: CGFloat, _ y: CGFloat) -> NSView? {
       controls.hitTest(controls.convert(CGPoint(x: x, y: y), to: controls.superview))

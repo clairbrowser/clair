@@ -4,9 +4,9 @@
 
 import Foundation
 
-/// When the link status capsule shows and hides (design D18): it shows once
-/// the pointer has rested on links for `showDelay`, and hides `hideDelay`
-/// after it leaves them. While it shows, a new link replaces its text at once.
+/// When the link status capsule shows and hides: it shows once the pointer
+/// has rested on links for `showDelay`, and hides `hideDelay` after it leaves
+/// them. While it shows, a new link replaces its text at once.
 struct StatusCapsuleState: Equatable {
   static let showDelay: TimeInterval = 0.5
   static let hideDelay: TimeInterval = 0.5

@@ -110,10 +110,9 @@ extension Browser {
   }
 }
 
-/// Profiles (add-profiles task 3.9), driven through Settings, the Space
-/// menus and the New Space form, with the counter page, whose state shows
-/// that a tab kept its page, and the cookie page, whose cookie shows which
-/// profile a page uses.
+/// Profiles, driven through Settings, the Space menus and the New Space form,
+/// with the counter page, whose state shows that a tab kept its page, and the
+/// cookie page, whose cookie shows which profile a page uses.
 @MainActor
 final class ProfilesTests: NativeWindowTestCase {
   /// Chromium's name for the first profile.
@@ -136,8 +135,8 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// Work's downloads, listed while the window shows Home, on the default
-  /// profile (show-all-downloads-in-sidebar): a PDF, which opens in Work, and
-  /// a download still running once Work has no tab, which can be cancelled.
+  /// profile: a PDF, which opens in Work, and a download still running once
+  /// Work has no tab, which can be cancelled.
   ///
   /// A runtime test for the engine: it follows each profile's downloads,
   /// opens a file in the profile it's from, and keeps a profile loaded while
@@ -255,7 +254,7 @@ final class ProfilesTests: NativeWindowTestCase {
   /// the same frame, and a third Space on the first profile does. Then,
   /// with those three Spaces: Move to Space within a profile keeps the page;
   /// across profiles it reopens it. Moving the active tab takes the window
-  /// with it (design D9); moving another leaves a notice.
+  /// with it; moving another leaves a notice.
   ///
   /// A runtime test for the engine: its profiles keep the cookies apart, and
   /// it moves or reopens the tab's page.
@@ -358,7 +357,7 @@ final class ProfilesTests: NativeWindowTestCase {
 
   /// Setting a Space's profile asks when the Space has tabs and reopens them
   /// in order; then closing the new tab page of an emptied Space closes the
-  /// window (design D13).
+  /// window.
   func testSettingASpacesProfileAndEmptyingIt() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -405,8 +404,8 @@ final class ProfilesTests: NativeWindowTestCase {
     let closed = await Harness.wait(for: 30) { try await browser.windowCount() < windowsBefore }
     XCTAssertTrue(closed, "Closing an emptied Space's new tab page didn't close the window")
 
-    // keep-today-tabs-on-last-window-close: the window reopens on the
-    // emptied Space's one new tab page, and Home's tabs were kept.
+    // The window reopens on the emptied Space's one new tab page, and Home's
+    // tabs were kept.
     let gone = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 0 }
     try require(gone, "The window is still on screen")
     try browser.clickDockIcon()
@@ -440,7 +439,7 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// Changing the profile of a Space two windows show swaps both, including
-  /// the one that only shows a still of its tab (design D9).
+  /// the one that only shows a still of its tab.
   func testSettingTheProfileOfASpaceTwoWindowsShow() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -466,7 +465,7 @@ final class ProfilesTests: NativeWindowTestCase {
     browser.dialogElement("clair.dialogDefault").click()
     // Both windows show Home in Work's profile and list its rows alike: the
     // reopened ones, and one new tab page for the window that showed the
-    // still (D9). A window left on the old profile would list a new tab page
+    // still. A window left on the old profile would list a new tab page
     // of its own as well.
     let after = try await browser.waitForNativeWindows(2)
     let same = await Harness.wait(for: 30) {
@@ -480,7 +479,7 @@ final class ProfilesTests: NativeWindowTestCase {
 
   /// In full screen, Work covers Home's full-screen window. When Home's
   /// window closes under it, as its only tab closes from outside Clair,
-  /// Work's window stays, as a window of its own (design D4).
+  /// Work's window stays, as a window of its own.
   func testTheCoverStaysWhenTheFullScreenWindowCloses() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -621,10 +620,9 @@ final class ProfilesTests: NativeWindowTestCase {
   }
   /// Taking a tab of another profile between windows keeps its page and
   /// leaves a still; closing a window with tabs of two profiles keeps them
-  /// all, without a reload or a page asking (design D5). Closing the last
-  /// window keeps both profiles' Today tabs, which come back when it reopens,
-  /// and after a quit with no window open, without their Spaces being shown
-  /// (keep-today-tabs-on-last-window-close D6).
+  /// all, without a reload or a page asking. Closing the last window keeps
+  /// both profiles' Today tabs, which come back when it reopens, and after a
+  /// quit with no window open, without their Spaces being shown.
   func testSharedTabsAndClosingWindowsAcrossProfiles() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -717,7 +715,7 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// A data folder from before profiles, whose Spaces name no profile, loads
-  /// with every Space on the default profile (design D2).
+  /// with every Space on the default profile.
   func testAnOldDataFolderLoadsOnTheDefaultProfile() async throws {
     let (browser, home) = try await startWithWorkProfile()
     home.close()
@@ -750,8 +748,8 @@ final class ProfilesTests: NativeWindowTestCase {
   /// Settings act for a profile, with no window open and with one.
   ///
   /// A Settings link for a profile opens with no window open: a new window,
-  /// on a Space of that profile (design D7), behind which the Today tabs the
-  /// last window kept come back (keep-today-tabs-on-last-window-close D6).
+  /// on a Space of that profile, behind which the Today tabs the last window
+  /// kept come back.
   ///
   /// Then, in that window: Work's download location applies to Work only,
   /// Search Engine opens Chromium's page in a Space of Work, and Manage
@@ -854,11 +852,10 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertEqual(pages.count, 2, "The two Spaces' profiles share an extensions page")
   }
   /// Staying on a page that asks stops the window's close, and every member
-  /// stays; closing again, and leaving, closes all of it (design D5, #147).
-  /// keep-today-tabs-on-last-window-close: the page asks in its own Space,
-  /// which staying leaves shown and a new window opens on (D1); a hidden
-  /// member's pages stay as they were while the shown one's page asks (D2);
-  /// and the window reopens on the Space it was closed on.
+  /// stays; closing again, and leaving, closes all of it (#147). The page
+  /// asks in its own Space, which staying leaves shown and a new window opens
+  /// on; a hidden member's pages stay as they were while the shown one's page
+  /// asks; and the window reopens on the Space it was closed on.
   func testStayingOnAPageStopsTheWindowsClose() async throws {
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
@@ -966,10 +963,10 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertEqual(profile?["last_used"] as? String, "Default", "Closing the window made Work the profile last used")
   }
 
-  /// native-quit-confirmation: Cmd+Q and Clair › Quit Clair ask in Dia's
-  /// dialog; Cancel keeps Clair running, and "Always quit" quits and turns
-  /// the warning off, so after a relaunch Cmd+Q quits at once. The dialog's
-  /// sentence and buttons are `ClairDialogTests`' to check.
+  /// Cmd+Q and Clair › Quit Clair ask in Dia's dialog; Cancel keeps Clair
+  /// running, and "Always quit" quits and turns the warning off, so after a
+  /// relaunch Cmd+Q quits at once. The dialog's sentence and buttons are
+  /// `ClairDialogTests`' to check.
   ///
   /// A runtime test for the engine's quit and for a preference written to
   /// Local State and read by the next launch.

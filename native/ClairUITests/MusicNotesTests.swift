@@ -7,8 +7,8 @@ import Testing
 
 @testable import ClairUI
 
-/// The music notes (add-sidebar-media-player D7): what they do in a period,
-/// when they show, and that they're nothing to the mouse or to VoiceOver.
+/// The music notes: what they do in a period, when they show, and that
+/// they're nothing to the mouse or to VoiceOver.
 @MainActor
 struct MusicNotesTests {
   /// A notes view in a window, playing.

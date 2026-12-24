@@ -71,7 +71,7 @@ struct ImportFlowTests {
     #expect(flow.source.id == "arc")
   }
 
-  // MARK: Access to protected data (design D15)
+  // MARK: Access to protected data
 
   @Test func chromeAsksForAccessBeforeReadingAnything() throws {
     let fixture = try ImportFixture()
@@ -381,7 +381,7 @@ struct ImportFlowTests {
 
   /// Each count is one sentence, chosen for its number, with the number in
   /// the region's format, and the counts Clair had already are joined as
-  /// the language joins a list (add-localization-support D6).
+  /// the language joins a list.
   @Test func theSummaryWordsEachCountForItsNumber() async throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
@@ -466,7 +466,7 @@ struct ImportFlowTests {
   }
 }
 
-// MARK: The dialog (design D9) and the menu item
+// MARK: The dialog and the menu item
 
 @MainActor
 struct ImportDialogTests {
@@ -474,7 +474,7 @@ struct ImportDialogTests {
   let apps = FakeAppWatcher()
 
   /// A page as `ImportDialog.page(for:)` gave it before it was built from
-  /// `ImportStepContent` (add-onboarding design D6).
+  /// `ImportStepContent`.
   private struct PageShape: Equatable {
     var title: String
     var message: String?
@@ -592,7 +592,7 @@ struct ImportDialogTests {
       "Import Bookmarks and Settings…", "",
     ])
     #expect(ImportMenu.insertionIndex(in: menu) == 7)
-    // With Chromium's item hidden (design D11).
+    // With Chromium's item hidden.
     menu.removeItem(at: 6)
     #expect(ImportMenu.insertionIndex(in: menu) == 6)
     let main = NSMenu()
@@ -607,7 +607,7 @@ struct ImportDialogTests {
   }
 
   /// The items are found by their tags, not their titles, which are in
-  /// Chromium's language (add-localization-support D9).
+  /// Chromium's language.
   @Test func theItemGoesAfterClearBrowsingDataInAnotherLanguage() {
     let menu = appMenu(["À propos de Clair", "", "Réglages…", "", "Effacer les données de navigation…", ""])
     #expect(ImportMenu.insertionIndex(in: menu) == 5)

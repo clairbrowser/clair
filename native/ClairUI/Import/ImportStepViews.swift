@@ -6,13 +6,12 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-// The import's step views (add-browser-import design D9), which the import
-// dialog and onboarding both draw (add-onboarding design D6).
+// The import's step views, which the import dialog and onboarding both draw.
 
 // MARK: Step 1: choosing a browser
 
-/// The browser cards, two per row (design D9): the app icon at 40 pt, its name
-/// and a trailing radio; the selected card's border in the accent colour.
+/// The browser cards, two per row: the app icon at 40 pt, its name and a
+/// trailing radio; the selected card's border in the accent colour.
 struct SourceCards: View {
   @Bindable var flow: ImportFlow
   @Environment(\.colorScheme) private var colorScheme
@@ -196,8 +195,8 @@ struct ExtensionsList: View {
   }
 }
 
-/// Safari's export steps and the area that takes the file (design D6; Dia's
-/// steps, in Clair's words).
+/// Safari's export steps and the area that takes the file (Dia's steps, in
+/// Clair's words).
 struct SafariInstructions: View {
   @Bindable var flow: ImportFlow
   let chooseFile: @MainActor () -> Void

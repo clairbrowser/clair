@@ -6,9 +6,8 @@ import ClairHost
 import Foundation
 import Observation
 
-/// The music sites, whose tabs show the notes while they play
-/// (add-sidebar-media-player D4): the seven in Arc 1.174.1's binary and
-/// YouTube Music.
+/// The music sites, whose tabs show the notes while they play: the seven in
+/// Arc 1.174.1's binary and YouTube Music.
 enum MusicSites {
   static let domains = [
     "bandcamp.com", "music.apple.com", "nts.live", "pandora.com", "soundcloud.com", "spotify.com", "tidal.com",
@@ -30,10 +29,9 @@ enum MusicSites {
   }
 }
 
-/// Which tabs have a player card in a window, and in what order
-/// (add-sidebar-media-player D3): each tab with media the browser can
-/// control that the window doesn't show and whose card wasn't dismissed, the
-/// one that started playing last first.
+/// Which tabs have a player card in a window, and in what order: each tab
+/// with media the browser can control that the window doesn't show and whose
+/// card wasn't dismissed, the one that started playing last first.
 struct MediaPlayers: Equatable {
   /// What's kept for a tab with media.
   struct Entry: Equatable {
@@ -101,8 +99,7 @@ struct MediaPlayers: Equatable {
 /// The tabs with media that windows have cards for, and which cards were
 /// dismissed. The regular windows share one, `SpacesModel.mediaTabs`, so they
 /// show the same cards in the same order and a card dismissed in one goes from
-/// all (show-media-player-in-every-window D1). An incognito or guest window
-/// has its own.
+/// all. An incognito or guest window has its own.
 final class MediaTabs {
   fileprivate(set) var players = MediaPlayers()
   /// Each tab as its own change last reported it. A pin's list holds its tab
@@ -131,14 +128,12 @@ final class MediaTabs {
   }
 }
 
-/// A window's player cards (add-sidebar-media-player D3), kept from the tab
-/// changes the window hears: every regular window's tabs in a regular window,
-/// its own in an incognito or guest one (show-media-player-in-every-window
-/// D1), but for the tabs it shows.
+/// A window's player cards, kept from the tab changes the window hears: every
+/// regular window's tabs in a regular window, its own in an incognito or
+/// guest one, but for the tabs it shows.
 ///
 /// The stack reads `cards`, which is set only when it changes, and each card
-/// its tab's `TabRowState`, so a card follows its own tab alone
-/// (adopt-idiomatic-appkit-window D9).
+/// its tab's `TabRowState`, so a card follows its own tab alone.
 @Observable
 final class MediaPlayerState {
   /// The tabs with a card, the one that started playing last first.
@@ -216,8 +211,8 @@ final class MediaPlayerState {
     refresh()
   }
 
-  /// The window the user sees is one browser per profile (add-profiles D3):
-  /// `other` is swapped in for this one, which leaves the tabs it showed.
+  /// The window the user sees is one browser per profile: `other` is swapped
+  /// in for this one, which leaves the tabs it showed.
   func swappedOut(for other: MediaPlayerState) {
     media.leave(shown.subtracting(other.shown))
     isSwappedOut = true

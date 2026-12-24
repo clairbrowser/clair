@@ -9,9 +9,8 @@ import Testing
 @testable import ClairUI
 
 /// Fails the test when `view`, laid out at each of `sizes`, has a view with
-/// an ambiguous layout or constraints AppKit can't all satisfy
-/// (adopt-idiomatic-appkit-window D12). Call it at the smallest and the
-/// largest size the view can take.
+/// an ambiguous layout or constraints AppKit can't all satisfy. Call it at
+/// the smallest and the largest size the view can take.
 ///
 /// The view, which has no superview yet, is pinned to the edges of an
 /// off-screen window's content at each size, and taken out again after.

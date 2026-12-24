@@ -5,8 +5,8 @@
 import AppKit
 
 /// The modifier that, with a number, shows a Space; the other one selects a
-/// tab (add-space-shortcut-setting design D1). The raw values are what the
-/// preferences hold, and the engine reads them too.
+/// tab. The raw values are what the preferences hold, and the engine reads
+/// them too.
 enum SpaceShortcutModifier: String, CaseIterable {
   case control
   case command
@@ -20,7 +20,7 @@ enum SpaceShortcutModifier: String, CaseIterable {
   /// Its flag, for a menu item's key equivalent.
   var flags: NSEvent.ModifierFlags { self == .control ? .control : .command }
 
-  /// The keys it gives, as Settings lists them (D6).
+  /// The keys it gives, as Settings lists them.
   var title: String {
     switch self {
     case .control:
@@ -41,10 +41,10 @@ enum SpaceShortcutModifier: String, CaseIterable {
   }
 }
 
-/// Which modifier the Spaces' number shortcut takes (add-space-shortcut-setting
-/// design D1): Ctrl unless the user chose Cmd. A missing value, or one that is
-/// neither, means Ctrl, as the engine reads it too. Windows and the Spaces
-/// menu observe it, so a change reaches them at once.
+/// Which modifier the Spaces' number shortcut takes: Ctrl unless the user
+/// chose Cmd. A missing value, or one that is neither, means Ctrl, as the
+/// engine reads it too. Windows and the Spaces menu observe it, so a change
+/// reaches them at once.
 struct SpaceShortcutPreference {
   static let key = "ClairSpaceShortcutModifier"
   static let label = String(
