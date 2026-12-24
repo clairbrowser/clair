@@ -773,21 +773,35 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   }
 
   /// A press outside the popover closes it, and goes on to what it pressed.
+  /// One in the browser window gives it the keyboard back first, also while
+  /// the popover shrinks away: AppKit would take the press for the click that
+  /// brings the window forward, which a sidebar row doesn't act on.
   private func watchClicks() {
     guard monitor == nil else { return }
     monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
       [weak self] event in
       MainActor.assumeIsolated {
-        guard let self, let panel = self.panel, event.window !== panel else { return }
-        self.controller?.dismiss()
+        guard let self else { return }
+        if let panel = self.panel {
+          guard event.window !== panel else { return }
+          self.controller?.dismiss()
+        }
+        guard event.type == .leftMouseDown, let parent = self.parentWindow, event.window === parent else { return }
+        self.leaving.forEach { Self.giveKeyboardBack(from: $0.panel, to: parent) }
       }
       return event
     }
   }
 
-  func hidePopover() {
+  /// Stops watching once no popover shows or shrinks away.
+  private func stopWatchingClicks() {
+    guard panel == nil, leaving.isEmpty else { return }
     if let monitor { NSEvent.removeMonitor(monitor) }
     monitor = nil
+  }
+
+  func hidePopover() {
+    defer { stopWatchingClicks() }
     stopPassingKeys()
     model.folderPopoverFolder = nil
     guard let panel else { return }
@@ -814,6 +828,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
       guard let self else { return }
       self.spare = panel
       self.leaving.removeAll { $0 === animation }
+      self.stopWatchingClicks()
       // Its own keys, not another popover's, shown or gone since.
       if self.keysPassedFrom === panel { self.stopPassingKeys() }
     }
