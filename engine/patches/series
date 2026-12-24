@@ -58,6 +58,7 @@ clair/hide-name-window-menu-item.patch
 clair/hide-isolated-window-menu-item.patch
 clair/close-skipping-unload.patch
 clair/restore-download-without-asking.patch
+clair/restore-third-party-cookies.patch
 clair/no-web-store-top-site.patch
 clair/onboarding.patch
 clair/single-notification-entry.patch

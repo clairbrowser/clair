@@ -22,11 +22,11 @@ Each Clair build SHALL come from exactly one tagged ungoogled-chromium release, 
 - **THEN** every file on it names the Chrome Web Store's addresses, the XML namespace of its update responses, or the update service's address and nothing else, and a file on it that no longer exists in ungoogled-chromium's substitution list stops the build with an error naming it
 
 ### Requirement: ungoogled-chromium privacy defaults preserved
-Clair SHALL ship ungoogled-chromium's default settings and Google-service removals unchanged, except for the password and autofill settings that Clair turns off, the default search engine and search suggestions that `search-engine` specifies, and the Google services that "Google services Clair turns back on" allows. Clair MUST NOT re-enable any other Google service integration that ungoogled-chromium removes or disables.
+Clair SHALL ship ungoogled-chromium's default settings and Google-service removals unchanged, except for the password and autofill settings that Clair turns off, the default search engine and search suggestions that `search-engine` specifies, third-party cookies, and the Google services that "Google services Clair turns back on" allows. Clair MUST NOT re-enable any other Google service integration that ungoogled-chromium removes or disables.
 
 #### Scenario: Default settings match ungoogled-chromium
 - **WHEN** a fresh Clair profile is compared with a fresh profile of the same ungoogled-chromium release
-- **THEN** the defaults documented by ungoogled-chromium match, for example third-party cookies blocked and preload pages disabled, except that Clair's default search engine is Google and its search suggestions are on
+- **THEN** the defaults documented by ungoogled-chromium match, for example preload pages disabled, except that Clair's default search engine is Google, its search suggestions are on and third-party cookies are blocked only in incognito windows
 
 #### Scenario: No Google service traffic on an idle first launch
 - **WHEN** Clair is launched for the first time with default settings and left on its new tab page with no user navigation
@@ -126,6 +126,17 @@ Clair SHALL NOT offer to save passwords and SHALL NOT fill saved passwords, addr
 #### Scenario: Settings page
 - **WHEN** the user opens `chrome://settings`
 - **THEN** it has no "Autofill and passwords" section
+
+### Requirement: Third-party cookies
+By default Clair SHALL allow third-party cookies in regular windows and block them in incognito windows, as Chromium does, since sites such as Microsoft Teams can't sign in without them. This SHALL also hold for a profile made by an earlier version whose setting was never changed. A profile's own choice SHALL be kept.
+
+#### Scenario: A site that signs in through third-party cookies
+- **WHEN** a page in a regular window, in a profile whose third-party cookie setting was never changed, embeds a frame from another site that sets and reads a `SameSite=None; Secure` cookie, as Microsoft Teams' sign-in does
+- **THEN** the frame's cookie is saved and sent, and the same page in an incognito window has it blocked
+
+#### Scenario: Third-party cookies blocked by choice
+- **WHEN** the user has chosen to block third-party cookies in a profile's settings
+- **THEN** they stay blocked in that profile's regular windows too
 
 ### Requirement: Google services Clair turns back on
 Clair SHALL turn back on a Google service that ungoogled-chromium removes or disables only if it is the Chrome Web Store, a feed that protects users from harm, or Google Search with its suggestions, and only through a change that adds it to this requirement's list. Each service SHALL send Google only what it needs to work, with no usage, activity, device or identifying data beyond the cookies `search-engine` allows.
