@@ -693,20 +693,26 @@ struct FindState: Equatable {
       && lhs.result.matchCount == rhs.result.matchCount && lhs.result.finished == rhs.result.finished
   }
 
-  /// "1 of 3", or nothing before there's a result.
+  /// "1/3", or nothing before there's a result.
   var resultText: String {
+    if text.isEmpty || (result.matchCount == 0 && !result.finished) { return "" }
+    return "\(result.activeMatch.formatted())/\(result.matchCount.formatted())"
+  }
+
+  /// "1 of 3", as VoiceOver reads the result, or nothing before there's one.
+  var spokenResultText: String {
     if text.isEmpty { return "" }
     if result.matchCount == 0 {
       return result.finished
         ? String(
           localized: "0 of 0", bundle: #bundle,
-          comment: "Find field, beside the text to find, when the page has no matches: none selected of none found.")
+          comment: "Find field, read by VoiceOver when the page has no matches: none selected of none found.")
         : ""
     }
     return String(
       localized: "\(result.activeMatch) of \(result.matchCount)", bundle: #bundle,
       comment: """
-        Find field, beside the text to find. The placeholders are the number of the selected match and the number \
+        Find field, read by VoiceOver for the "2/5" it shows. The placeholders are the number of the selected match and the number \
         of matches on the page, as in "2 of 5".
         """)
   }
