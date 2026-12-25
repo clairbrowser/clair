@@ -441,9 +441,7 @@ struct TooltipKey: Equatable {
 /// The × or − at a row's trailing end: 26 pt with a small bold glyph, as in
 /// Arc.
 final class RowButton: IconButton {
-  let strokes = RowButtonStrokes()
-  /// Whether animations are left out, as under Reduce Motion; tests say.
-  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  private let strokes = RowButtonStrokes()
   /// The row's icon, beside the button: where the two overlap, in a pill with
   /// no room for both, a press is the icon's.
   weak var coveredBy: NSView?
@@ -470,7 +468,9 @@ final class RowButton: IconButton {
   func show(
     _ systemImage: String, help: String, shortcut: [String] = [], identifier: String, animated: Bool = false
   ) {
-    strokes.show(minus: systemImage == "minus", animated: animated && !isHidden && window != nil && !reducesMotion())
+    let animates =
+      animated && !isHidden && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    strokes.show(minus: systemImage == "minus", animated: animates)
     self.help = help
     self.shortcut = shortcut
     if accessibilityIdentifier() != identifier { setAccessibilityIdentifier(identifier) }

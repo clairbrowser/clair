@@ -26,9 +26,6 @@ final class RowButtonStrokes: NSView, TintedGlyph {
   var tint = NSColor.secondaryLabelColor {
     didSet { if tint != oldValue { updateColor() } }
   }
-  /// Whether it shows the −, or is turning into it.
-  var isMinus: Bool { angle.target == 0 }
-  var isSwinging: Bool { shape.animation(forKey: Self.swingKey) != nil }
 
   init() {
     super.init(frame: .zero)
