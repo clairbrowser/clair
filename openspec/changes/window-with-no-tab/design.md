@@ -33,6 +33,8 @@ See `proposal.md` for the motivation. What shapes the approach:
 
 `ClairBrowserWindow` gets one entry point, `ShowNoTab(bool command_bar)`, which makes the placeholder if the window has none, activates it, and asks `ClairUI` for the command bar. `BeginStill()` shares the part that makes and activates it. The window shows no tab exactly when its placeholder is active and it has no still. Leaving is what `EndStill()` does today: another tab becomes active, and the placeholder closes in a posted task.
 
+That task closes by the mark, not by the handle. Today `EndStill()` clears `placeholder_` at once and closes the page it named later, unless it is active again by then; a page skipped that way, one Chromium opened and the window never adopted (Decision 3), or one an extension's cancelled close left behind (Decision 2) would stay in the strip with no row to show it. So whenever a tab that isn't a placeholder becomes active, the task closes every tab in the strip that carries the placeholder mark and isn't active. A window then holds at most one placeholder, and none while it shows a tab, whichever path made it.
+
 Every `OpenNewTabPage()` call becomes `ShowNoTab()`, and `OpenNewTabPage()` goes. `StillTabClosed()` drops the still and stays on the placeholder; `ListPlaceholder()` survives only as the safety net of Decision 4.
 
 *Alternatives.* A placeholder every window keeps for its whole life, as Cra's hidden browser does: the state never has to be entered, but Clair relies on a `Browser` closing with its last tab (hidden members, the group's close, `HandTabsTo`), and each of those would need to learn to ignore it. A `Browser` with no tab at all: Chromium closes it, and `GetActiveWebContents()` is assumed non-null throughout.
@@ -100,6 +102,8 @@ A window Clair opened at launch, or by reopening the last window, has no `last_a
 *Alternative.* A pane `ClairUI` draws with no tab behind it until a page is chosen: nothing would be listed while the command bar is open, but the page area, the pane headers and the divider would each need a second, tab-less kind of pane.
 
 ## Risks / Trade-offs
+
+- **A placeholder that is never closed leaks, unseen, until its window closes** → closing by the mark (Decision 1) makes one placeholder a rule of the strip, not of each path.
 
 - **A command missing from the refused list reaches the placeholder** → with no page loaded most are no-ops; the list is checked against Chromium's `browser_command_controller.cc` tab-state commands, and a runtime test presses each shortcut in a window with no tab.
 - **The first-page rule marks a page it shouldn't** (Decision 3) → the conditions are narrow (empty strip, new tab URL, no tags, no pin, native window), and Decision 4's net lists it the moment it navigates.
