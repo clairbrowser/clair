@@ -181,6 +181,57 @@ struct SpacePagerTests {
     #expect(more.isHidden)
   }
 
+  /// A Space with an icon: the chevron takes the icon's place at once, and
+  /// gives it back at once, while the name stays where it is.
+  @Test func theChevronTakesTheIconsPlace() throws {
+    let header = try #require(header)
+    header.reducesMotion = { false }
+    let spaceID = try #require(w.model.shownSpace).spaceID
+    w.controller.setIcon("🌴", forSpace: spaceID)
+    settle()
+    let strip = try #require(find(SpaceHeaderStrip.self, "clair.spaceName"))
+    let icon = try #require(find(IconPickerView.self, "clair.spaceIconField"))
+    let chevron = try #require(find(NSView.self, "clair.pinnedChevron"))
+    let row = try #require(header.subviews.compactMap { $0 as? NSStackView }.first)
+    let name = try #require(row.arrangedSubviews.last)
+    func nameStart() -> CGFloat { name.convert(name.bounds, to: header).minX }
+    let start = nameStart()
+    #expect(chevron.isHidden)
+
+    // Read with no wait: nothing fades or slides.
+    strip.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    pager.layoutSubtreeIfNeeded()
+    #expect(icon.isHiddenOrHasHiddenAncestor)
+    #expect(!chevron.isHidden)
+    #expect(chevron.layer?.animation(forKey: "fade") == nil)
+    #expect(nameStart() == start)
+
+    // The icon removed under the pointer: the name keeps clear of the chevron.
+    w.controller.setIcon(nil, forSpace: spaceID)
+    settle()
+    #expect(nameStart() == start)
+    w.controller.setIcon("🌴", forSpace: spaceID)
+    settle()
+    #expect(nameStart() == start)
+    #expect(icon.isHiddenOrHasHiddenAncestor)
+
+    // Picking another shows the icon, which the picker points at.
+    icon.openPicker = {}
+    w.controller.beginChangingSpaceIcon()
+    settle()
+    #expect(!icon.isHiddenOrHasHiddenAncestor)
+    #expect(chevron.isHidden)
+    w.controller.endEditingSpaceHeader()
+    settle()
+    #expect(icon.isHiddenOrHasHiddenAncestor)
+
+    strip.hover.mouseExited(with: try enterExit(.mouseExited))
+    pager.layoutSubtreeIfNeeded()
+    #expect(!icon.isHiddenOrHasHiddenAncestor)
+    #expect(chevron.isHidden)
+    #expect(nameStart() == start)
+  }
+
   /// Renaming: the field takes the room before Done, both in the sidebar.
   @Test func theRenameFieldLaysOutSoundly() async throws {
     w.controller.beginRenamingSpace()
