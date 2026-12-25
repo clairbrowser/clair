@@ -63,11 +63,11 @@ enum SpaceHeaderEdit: Equatable {
 /// changes with an animation, or takes the keyboard, follows the model in a
 /// `ModelEffect` and the pointer as it moves.
 final class SpaceHeaderView: ElementView {
-  /// Arc's, recorded at 60 fps: the pill shows and goes at once, while a name
-  /// without an icon slides aside, and back, in about 85 ms as the chevron
-  /// fades. With an icon, the chevron and the icon swap within a frame and the
-  /// name stays still. The chevron turns as fast when the pinned section
-  /// collapses or expands.
+  /// Arc's, recorded at 60 fps: the pill and More show and go at once, while a
+  /// name without an icon slides aside, and back, in about 85 ms as the
+  /// chevron fades. With an icon, the chevron and the icon swap within a frame
+  /// and the name stays still. The chevron turns as fast when the pinned
+  /// section collapses or expands.
   static let chevronSlide: CFTimeInterval = 0.085
 
   private let model: BrowserWindowModel
@@ -112,7 +112,6 @@ final class SpaceHeaderView: ElementView {
   private var offersCollapse = false
   private var pinsCollapsed = false
   private var showsChevron = false
-  private var showsMore = false
   private var acceptsDrops = false
   private var isDropTarget = false {
     didSet { if isDropTarget != oldValue { updateFills() } }
@@ -367,20 +366,14 @@ final class SpaceHeaderView: ElementView {
     let showsChevron = wantsChevron
     let showsMore = isHovered && edit == nil && space != nil
     updateFills()
-    if showsMore != self.showsMore {
-      self.showsMore = showsMore
-      fade(more, in: showsMore, duration: IconButton.hoverFade, timing: .easeOut)
-      // Out of VoiceOver's way while it isn't showing; right-clicking the
-      // header offers the same menu.
-      more.setAccessibilityElement(showsMore)
-    }
+    more.isHidden = !showsMore
     let end = showsMore ? Metrics.SpaceHeader.trailingWithMore : Metrics.SpaceHeader.trailing
     rowEnd.constant = -(end + Metrics.SpaceHeader.nameGap)
     let changesChevron = showsChevron != self.showsChevron
     updateIcon()
     if changesChevron {
       self.showsChevron = showsChevron
-      fade(chevron, in: showsChevron, duration: Self.chevronSlide, timing: .easeInEaseOut, animated: !hasIcon)
+      showChevron(showsChevron, animated: !hasIcon)
     }
     // The name alone makes room for the chevron as it fades in. An icon set
     // or removed while the chevron shows moves the row's start at once, which
@@ -409,27 +402,24 @@ final class SpaceHeaderView: ElementView {
     band.isHidden = !isDropTarget
   }
 
-  /// Fades `view` in or out, and hides it once it's out, unless it came back;
-  /// or shows or hides it at once when not `animated`.
+  /// Fades the chevron in or out, and hides it once it's out, unless it came
+  /// back; or shows or hides it at once when not `animated`.
   /// The layer's opacity is animated, and the view's alpha left alone:
   /// AppKit's animator doesn't fade in a view it has just shown, and sets
   /// the layer's opacity again when its alpha changes.
-  private func fade(
-    _ view: NSView, in shows: Bool, duration: CFTimeInterval, timing: CAMediaTimingFunctionName,
-    animated: Bool = true
-  ) {
-    let from = view.isHidden ? 0 : view.layer?.presentation()?.opacity ?? 1
-    view.isHidden = false
-    guard animated, animates, let layer = view.layer else {
-      view.layer?.removeAnimation(forKey: "fade")
-      view.isHidden = !shows
+  private func showChevron(_ shows: Bool, animated: Bool) {
+    let from = chevron.isHidden ? 0 : chevron.layer?.presentation()?.opacity ?? 1
+    chevron.isHidden = false
+    guard animated, animates, let layer = chevron.layer else {
+      chevron.layer?.removeAnimation(forKey: "fade")
+      chevron.isHidden = !shows
       return
     }
     let animation = CABasicAnimation(keyPath: "opacity")
     animation.fromValue = from
     animation.toValue = shows ? 1 : 0
-    animation.duration = duration
-    animation.timingFunction = CAMediaTimingFunction(name: timing)
+    animation.duration = Self.chevronSlide
+    animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
     // Out, it stays out until it's hidden.
     animation.fillMode = .forwards
     animation.isRemovedOnCompletion = shows
@@ -437,13 +427,11 @@ final class SpaceHeaderView: ElementView {
     guard !shows else { return }
     // Hidden once it's out, by the clock: a window out of sight may never
     // finish the animation.
-    let timer = Timer(timeInterval: duration, repeats: false) { [weak self, weak view] _ in
+    let timer = Timer(timeInterval: Self.chevronSlide, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, let view else { return }
-        let isShown = view === self.more ? self.showsMore : self.showsChevron
-        guard !isShown else { return }
-        view.isHidden = true
-        view.layer?.removeAnimation(forKey: "fade")
+        guard let self, !self.showsChevron else { return }
+        self.chevron.isHidden = true
+        self.chevron.layer?.removeAnimation(forKey: "fade")
       }
     }
     RunLoop.main.add(timer, forMode: .common)

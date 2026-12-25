@@ -176,9 +176,10 @@ struct SpacePagerTests {
     let name = try #require(strip.superview?.subviews.first { $0 is NSStackView }).frame
     #expect(name.minX > chevron.frame.maxX)
     #expect(name.maxX <= more.frame.minX)
+    // At once, as in Arc: More doesn't fade.
     strip.hover.mouseExited(with: try enterExit(.mouseExited))
-    settle(for: 0.3)
     #expect(more.isHidden)
+    settle(for: 0.3)
   }
 
   /// A Space with an icon: the chevron takes the icon's place at once, and
