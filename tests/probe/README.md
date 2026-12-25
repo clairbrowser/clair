@@ -131,7 +131,8 @@ build/probe/bin/measure track build/probe/rec/peek/frames white 0 0 2400 2012 80
 - `tools/` holds small Swift tools, compiled into `build/probe/bin/` on first
   use (or by `tools/build.sh`); each describes its arguments at the top:
   `windows` (window IDs and frames), `drag`, `mouse` and `keys` (real mouse
-  and key events, which an input method and a drag see), `reveal` (times the
+  and key events, which an input method and a drag see; `keys` also times a
+  window's close), `reveal` (times the
   hidden sidebar's reveal), `cdp` (DevTools protocol commands for the test
   copy), `frames`, `sheet` and `crop` (a movie's frames, a contact sheet, a
   pixel rectangle), and `measure`:
@@ -189,6 +190,14 @@ What each page in `pages/` and each tool is for:
 - **A site's permission buttons.** `permission-element.html` has the buttons
   that Chromium draws for a site, as Google Meet uses for the camera and the
   microphone; a press on one opens a prompt over the dimmed page.
+- **A window's close.** `build/probe/bin/keys cmddown shiftdown letters:w
+  shiftup cmdup gone:<pid>` presses Cmd+Shift+W and prints the milliseconds
+  until the window is off the screen. `unload.html` listens for
+  `beforeunload`, `pagehide` and `unload`, as many sites do, and with `?ms=N`
+  each listener is busy for N ms: a window stays on screen until its pages'
+  `beforeunload` and `unload` listeners have run, one tab after another. Stop
+  the probe first: a probe line's accessibility snapshot holds Clair's main
+  thread for about half a second.
 - **Find.** `find.html` has "needle" three times, twice far down the page,
   and titles itself with how far it's scrolled (`find y=<points>`), so a
   probe can tell whether a search moved to a match.

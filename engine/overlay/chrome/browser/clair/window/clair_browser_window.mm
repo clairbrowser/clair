@@ -1011,7 +1011,7 @@ ClairBrowserWindow::~ClairBrowserWindow() {
   zoom_subscription_ = {};
   extensions_.reset();
   [ns_window_ detachBrowserWindow];
-  [ns_window_ orderOut:nil];
+  OrderOutForClose();
   [ns_window_ close];
   NativeWindows().erase(browser_);
 }
@@ -3242,7 +3242,7 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target,
   // the window goes now, so it can't become key meanwhile.
   if (!HasRealTabs() ||
       (except && strip->count() == 1 && strip->GetTabAtIndex(0) == except)) {
-    [ns_window_ orderOut:nil];
+    OrderOutForClose();
   }
   if (!HasRealTabs() && !strip->empty()) {
     // Only the placeholder is left: it closes, and the browser with it.
@@ -3549,8 +3549,17 @@ void ClairBrowserWindow::Close() {
       group->OwnerClosing(this);
     }
     DetachFromClairUI();
-    [ns_window_ orderOut:nil];
+    OrderOutForClose();
   }
+}
+
+void ClairBrowserWindow::OrderOutForClose() {
+  // At once: AppKit's fade of a window that's ordered out takes about 200 ms,
+  // most of the time a close took.
+  const NSWindowAnimationBehavior behavior = ns_window_.animationBehavior;
+  ns_window_.animationBehavior = NSWindowAnimationBehaviorNone;
+  [ns_window_ orderOut:nil];
+  ns_window_.animationBehavior = behavior;
 }
 
 void ClairBrowserWindow::Activate() {
