@@ -14,7 +14,7 @@ import ClairHost
 /// top-trailing corner, below its header; the toast at the bottom of the page
 /// area; the link status at the bottom-leading corner of the page that holds
 /// the link, or its Peek; the command bar a third of the way down the window,
-/// centred on it, or on the focused pane while split. Each is as big as its
+/// centred on it, or on the focused pane for its URL. Each is as big as its
 /// content, and no bigger than its room, which it holds to at `.overlayFit`,
 /// so none moves the page or the window. Which pane or Peek the link status
 /// follows is read from the model as the constraints update. It takes no
@@ -77,9 +77,9 @@ final class WindowOverlaysView: NSView {
   private var statusPlace: StatusPlace?
   /// The command bar's top, a third of the way down the window.
   private let commandBarTopGuide = NSLayoutGuide()
-  /// The command bar's centre: the window's, or the focused pane's while
-  /// split. Made once a command bar shows, and switched as the split comes
-  /// and goes.
+  /// The command bar's centre: the window's, or the focused pane's for its
+  /// URL while split. Made once a command bar shows, and switched as the
+  /// split comes and goes.
   private var commandBarCentres: (window: NSLayoutConstraint, pane: NSLayoutConstraint)?
 
   /// The toast's bottom edge above the page area's, and how far above and
@@ -278,12 +278,14 @@ final class WindowOverlaysView: NSView {
     super.updateConstraints()
   }
 
-  /// Centres the command bar on the window, or on the focused pane while
-  /// split: the one turned off first, so the two never hold at once.
+  /// Centres the command bar on the window, or, while split, on the focused
+  /// pane when the page chosen loads there, which New Tab's doesn't: the one
+  /// turned off first, so the two never hold at once.
   private func updateCommandBarCentre() {
     guard let centres = commandBarCentres else { return }
     let split = !model.isPageFullscreen && model.shownSplit != nil
-    let (off, on) = split ? (centres.window, centres.pane) : (centres.pane, centres.window)
+    let onPane = split && commandBarView?.model.mode == .currentTab
+    let (off, on) = onPane ? (centres.window, centres.pane) : (centres.pane, centres.window)
     off.isActive = false
     on.isActive = true
   }

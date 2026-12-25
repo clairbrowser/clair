@@ -40,11 +40,15 @@ The URL field, back, forward, reload and stop, Copy URL, find in page, DevTools,
 - **THEN** the leading pane loads the URL, and the trailing pane doesn't change
 
 ### Requirement: The command bar over the focused pane
-While the page is split, the command bar SHALL open centred on the focused pane rather than on the window, however it's opened (Cmd+L, Cmd+T, a pane's host, or New Tab in a split menu), and SHALL stay inside the window when the pane is narrower than it.
+While the page is split, a command bar whose page loads in the focused pane (Cmd+L, a pane's host, or a split's new pane) SHALL open centred on that pane rather than on the window, and SHALL stay inside the window when the pane is narrower than it. One opened for a new tab (Cmd+T, File > New Tab or the sidebar's "New Tab" row) SHALL open centred on the window, as it does outside a split.
 
 #### Scenario: Cmd+L in the trailing pane
 - **WHEN** a split's trailing pane is focused and the user presses Cmd+L
 - **THEN** the command bar opens centred on the trailing pane, with its URL selected
+
+#### Scenario: New Tab in a split
+- **WHEN** a split's trailing pane is focused and the user clicks the sidebar's "New Tab" row or presses Cmd+T
+- **THEN** the command bar opens empty, centred on the window
 
 #### Scenario: A narrow pane
 - **WHEN** the focused pane is narrower than the command bar
