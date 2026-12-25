@@ -83,6 +83,23 @@ struct SettingsWindowTests {
     window.close()
   }
 
+  /// With keyboard navigation on in System Settings, AppKit gave the focus to
+  /// the page's first control as the window opened, so General opened with a
+  /// focus ring around "Toolbar".
+  @Test func opensWithNoControlFocused() throws {
+    let settings = SettingsWindowController(host: FakeHost(), defaults: defaults)
+    settings.show()
+    let window = try #require(settings.window)
+    #expect(window.firstResponder === window)
+
+    // Nor does it keep the focus it had when it closed.
+    window.selectNextKeyView(nil)
+    window.close()
+    settings.show()
+    #expect(window.firstResponder === window)
+    window.close()
+  }
+
   @Test func autoCloseIsThreeDaysUntilChosen() {
     #expect(TabAutoClosePreference.hours(in: defaults) == 72)
     defaults.set(12, forKey: TabAutoClosePreference.key)
