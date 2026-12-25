@@ -81,6 +81,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/navigation_entry_restore_context.h"
 #include "content/public/browser/restore_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/referrer.h"
@@ -91,6 +92,7 @@
 #include "extensions/browser/webstore_installer.h"
 #include "sql/database.h"
 #include "sql/statement.h"
+#include "third_party/blink/public/common/page_state/page_state.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -791,6 +793,13 @@ tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
           ui::PAGE_TRANSITION_AUTO_BOOKMARK,
           /*is_renderer_initiated=*/false, std::string(), profile,
           /*blob_url_loader_factory=*/nullptr);
+  // As ContentSerializedNavigationBuilder does for a page with no saved state:
+  // without one, the session saves -1 for the sequence number the page doesn't
+  // have yet, and Chromium kills the page that restores it.
+  std::unique_ptr<content::NavigationEntryRestoreContext> context =
+      content::NavigationEntryRestoreContext::Create();
+  entry->SetPageState(blink::PageState::CreateFromURL(entry->GetURL()),
+                      context.get());
   entry->SetTitle(base::UTF8ToUTF16(tab.title));
   std::vector<std::unique_ptr<content::NavigationEntry>> entries;
   entries.push_back(std::move(entry));
