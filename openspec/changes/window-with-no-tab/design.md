@@ -22,7 +22,7 @@ See `proposal.md` for the motivation. What shapes the approach:
 
 **Non-Goals:**
 
-- **Hiding the placeholder from extensions.** `chrome.tabs` lists it today under a still, as a "New Tab", and will list it the same way for a window with no tab, where it lists a new tab page today. Hiding it takes patches to the tabs and windows APIs and to the tab indexes extensions count (Cra carries three for this). It joins the list in `docs/native-window.md`, "What extensions see, and the user doesn't", and can be a change of its own.
+- **Hiding the placeholder from extensions.** `chrome.tabs` lists it today under a still, as a "New Tab", and will list it the same way for a window with no tab, where it lists a new tab page today. Hiding it takes patches to the tabs and windows APIs and to the tab indexes extensions count. It joins the list in `docs/native-window.md`, "What extensions see, and the user doesn't", and can be a change of its own.
 - **A permanent placeholder in every window.** See Decision 1.
 - **A placeholder that never loads.** It would save a renderer process for each blank window and still, but extensions would see a tab with no URL, and Chromium running on an active tab with no page is unproven here. Left as a possible improvement (Decision 2).
 - **A split's new pane with no tab behind it.** Chromium's split needs two tabs (`AddToNewSplit` `CHECK`s), so the pane is a real tab on the new tab page while its command bar is open (Decision 10).
@@ -37,7 +37,7 @@ That task closes by the mark, not by the handle. Today `EndStill()` clears `plac
 
 Every `OpenNewTabPage()` call becomes `ShowNoTab()`, and `OpenNewTabPage()` goes. `StillTabClosed()` drops the still and stays on the placeholder; `ListPlaceholder()` survives only as the safety net of Decision 4.
 
-*Alternatives.* A placeholder every window keeps for its whole life, as Cra's hidden browser does: the state never has to be entered, but Clair relies on a `Browser` closing with its last tab (hidden members, the group's close, `HandTabsTo`), and each of those would need to learn to ignore it. A `Browser` with no tab at all: Chromium closes it, and `GetActiveWebContents()` is assumed non-null throughout.
+*Alternatives.* A placeholder every window keeps for its whole life: the state never has to be entered, but Clair relies on a `Browser` closing with its last tab (hidden members, the group's close, `HandTabsTo`), and each of those would need to learn to ignore it. A `Browser` with no tab at all: Chromium closes it, and `GetActiveWebContents()` is assumed non-null throughout.
 
 ### 2. The placeholder stays a loaded new tab page, and survives an extension
 
@@ -45,7 +45,7 @@ The placeholder loads `chrome://newtab`, as it does under a still today, so to C
 
 An extension can close the placeholder (`chrome.tabs.remove`), and Chromium would then pick the strip's next tab or close the window. `clair::WillCloseContents`, which already runs before a page or an extension closes a tab, makes a new placeholder active first when the one closing is the window's and the window shows no tab or a still. One an extension navigates becomes a tab (Decision 4).
 
-*Alternative.* A page created with `kNoRendererProcess` and never navigated, as Cra's host page: no renderer for a blank window, but a tab with no URL in `chrome.tabs`, and an active tab with no page for every Chromium feature that reads one. It can replace this later without changing the specs.
+*Alternative.* A page created with `kNoRendererProcess` and never navigated: no renderer for a blank window, but a tab with no URL in `chrome.tabs`, and an active tab with no page for every Chromium feature that reads one. It can replace this later without changing the specs.
 
 ### 3. A window's first page from Chromium becomes the placeholder
 
