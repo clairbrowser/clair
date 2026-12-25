@@ -3554,8 +3554,8 @@ void ClairBrowserWindow::Close() {
 }
 
 void ClairBrowserWindow::OrderOutForClose() {
-  // At once, as Safari's windows close: AppKit's fade of a window that's
-  // ordered out takes about 200 ms, most of the time a close took.
+  // At once: AppKit's fade of a window that's ordered out takes about 200 ms,
+  // most of the time a close took.
   const NSWindowAnimationBehavior behavior = ns_window_.animationBehavior;
   ns_window_.animationBehavior = NSWindowAnimationBehaviorNone;
   [ns_window_ orderOut:nil];
