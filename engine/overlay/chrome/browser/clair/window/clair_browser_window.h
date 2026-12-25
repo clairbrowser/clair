@@ -782,6 +782,8 @@ class ClairBrowserWindow : public BrowserWindow {
   void ZoomChanged(bool can_show_bubble);
   // Tells ClairUI the browser closed and lets go of it, once.
   void DetachFromClairUI();
+  // Orders the closing window out without AppKit's fade.
+  void OrderOutForClose();
   // The window now shows `space`; ClairUI hears of it with the next push.
   void SetShownSpace(const std::string& space);
   // The tab `space` shows when the window switches to it, or null when it has

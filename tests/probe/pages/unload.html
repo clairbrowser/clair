@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>unload</title>
+<!-- A page that listens for its own leaving, as many sites do, so the browser
+     waits for it before a close. With ?ms=N each listener is busy for N ms. -->
+<body style="background:#7ab8ef">
+<p>Listens for beforeunload, pagehide and unload.</p>
+<script>
+const ms = Number(new URLSearchParams(location.search).get("ms") || 0);
+function busy() { const end = performance.now() + ms; while (performance.now() < end) {} }
+addEventListener("beforeunload", busy);
+addEventListener("pagehide", busy);
+addEventListener("unload", busy);
+</script>
