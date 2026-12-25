@@ -12,7 +12,7 @@ import Testing
 /// guides: find and the notice at the focused pane's top-trailing corner
 /// below its header, the toast at the page area's bottom, the link status at
 /// its page's bottom-leading corner, the command bar a third of the way down,
-/// centred on the window or the focused pane. Each follows the model with
+/// centred on the window, or on the focused pane for its URL. Each follows the model with
 /// nothing telling it.
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
@@ -181,9 +181,10 @@ struct OverlayPlacementTests {
 
   // MARK: The command bar
 
-  /// A third of the way down the window, 764 pt wide and centred on it, or
-  /// on the focused pane while split, but inside the window; no wider than
-  /// the window less 20 pt each side.
+  /// A third of the way down the window, 764 pt wide and centred on it, or,
+  /// for the focused pane's URL while split, on that pane, but inside the
+  /// window; no wider than the window less 20 pt each side. New Tab's opened
+  /// over the focused pane, as if to load the page there.
   @Test func theCommandBarIsCentredOnTheWindowOrTheFocusedPane() throws {
     controller.showCommandBar(mode: .newTab)
     settle()
@@ -198,6 +199,10 @@ struct OverlayPlacementTests {
     browser.setActive(docs.tabID)
     settle()
     controller.showCommandBar(mode: .newTab)
+    settle()
+    let newTab = try #require(overlays.commandBarView)
+    #expect(near(frame(of: newTab).midX, root.bounds.midX), "New Tab's isn't centred on the window")
+    controller.showCommandBar(mode: .currentTab)
     settle()
     let split = try #require(overlays.commandBarView)
     let focused = controller.model.shownSplit?.focusedIndex == 1 ? area.secondCard : area.card
@@ -252,7 +257,7 @@ struct OverlayPlacementTests {
     expectSoundLayout(of: root, sizes: sizes)
     makeSplit()
     expectSoundLayout(of: root, sizes: sizes)
-    controller.showCommandBar(mode: .newTab)
+    controller.showCommandBar(mode: .currentTab)
     settle()
     #expect(overlays.commandBarView != nil)
     expectSoundLayout(of: root, sizes: sizes)
