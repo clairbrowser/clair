@@ -1,0 +1,3 @@
+kind: Fixed
+body: A tab opened in the background, such as with ⌘-click, shows in the tab switcher (⌃Tab) right away, next to the current tab, instead of only once you've opened it.
+time: 2026-12-25T13:54:38.497751-05:00

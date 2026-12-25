@@ -248,6 +248,21 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertTrue(rowsBack, "Work's tabs didn't come back in order: \(browser.tabTitles) vs \(workRows)")
     let active = await browser.waitForActiveRow("Counter w2", seconds: 30)
     XCTAssertTrue(active, "The window came back on \(browser.activeRow ?? "none"), not Counter w2")
+    // The tabs restored behind it aren't recent tabs (tab-switcher, "Tabs
+    // opened in the background"): only the engine tells them from new ones.
+    // Counter w3 may be one: the restore shows the window's first tab for a
+    // moment.
+    var cards: [String] = []
+    XCUIElement.perform(withKeyModifiers: .control) {
+      browser.ui.typeKey(.tab, modifierFlags: .control)
+      if browser.tabSwitcher.waitForExistence(timeout: 2) {
+        cards = browser.switcherCards.map(\.label)
+      }
+      browser.ui.typeKey(.escape, modifierFlags: .control)
+    }
+    XCTAssertTrue(
+      Set(cards).isDisjoint(with: ["Counter w1", "Counter h1", "Counter h2"]),
+      "The switcher lists restored tabs the window hasn't shown: \(cards)")
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
     let homeBack = await browser.waitForTabs { $0 == homeRows }
