@@ -225,7 +225,7 @@ On a page that isn't split, the split button's menu SHALL offer the heading "Spl
 - **THEN** a split shows "Mail" leading and "Docs" trailing and focused, and the sidebar shows one row for both
 
 ### Requirement: Splitting with a new tab
-New Tab in a Split with Tab menu, View › Add Split View (⌃⇧=) and New Split in the sidebar's plus menu (`sidebar`) SHALL make a split of its target tab (see "The tab a new-tab split splits") and a new tab on the new tab page, trailing and focused, and open the command bar centred on the new pane, as Arc does with its empty pane. Choosing a page SHALL load it in the new tab. Esc SHALL close the command bar and leave the new tab page in its pane. While the page is split, Add Split View and New Split SHALL show the toast "Cannot Add New Pane".
+New Tab in a Split with Tab menu, View › Add Split View (⌃⇧=) and the plus menu's New Split SHALL make a split of its target tab (see "The tab a new-tab split splits") and a new tab on the new tab page, trailing and focused, and open the command bar centred on the new pane, as in Arc. Choosing a page SHALL load it in the new tab. Esc SHALL close the command bar and leave the new tab page. While the page is split, Add Split View and New Split SHALL show the toast "Cannot Add New Pane".
 
 #### Scenario: Add Split View
 - **WHEN** the window shows "News" alone and the user presses ⌃⇧=

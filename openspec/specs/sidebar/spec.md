@@ -653,7 +653,7 @@ A Today tab's context menu SHALL offer, with a divider between each group: Copy 
 - **THEN** the Today tabs below it close, and the pinned tabs stay
 
 ### Requirement: Plus menu
-The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line, New Split (⌃⇧=), which does what View › Add Split View does (`split-view`), and New Tab (⌘T), which opens the command bar as Cmd+T does, as in Arc but without its Easel and Boost rows. Each row SHALL show an icon before its title, and New Split and New Tab their shortcuts at their trailing ends. Incognito and guest windows SHALL offer New Tab only.
+The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line, New Split (⌃⇧=, `split-view`) and New Tab (⌘T), which opens the command bar as Cmd+T does: Arc's rows but Easel and Boost. Each row SHALL show an icon before its title, and its shortcut, if any, at its trailing end. Incognito and guest windows SHALL offer New Tab only.
 
 #### Scenario: The items
 - **WHEN** the user clicks the footer's plus button
