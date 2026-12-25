@@ -81,7 +81,7 @@ extension Browser {
     (root ?? nativeWindow).descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
 
-  /// The plus menu's row `name` (`newSpace`, `newFolder` or `newTab`), in
+  /// The plus menu's row `name` (`newSpace`, `newFolder`, `newSplit` or `newTab`), in
   /// the popover's own panel.
   func plusMenuRow(_ name: String) -> XCUIElement {
     ui.descendants(matching: .any).matching(identifier: "clair.plusMenu.\(name)").firstMatch

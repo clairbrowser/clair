@@ -12,6 +12,7 @@ import AppKit
 protocol PlusMenuActions: AnyObject {
   func beginNewSpace()
   func newFolder()
+  func addSplitView()
   func newTab()
 }
 
@@ -421,8 +422,8 @@ final class PlusMenuLineView: NSView {
   }
 }
 
-/// A row: its icon, its semibold title and, for New Tab, its shortcut at the
-/// trailing end, 40 pt tall. VoiceOver reads it as a menu item.
+/// A row: its icon, its semibold title and, for New Split and New Tab, its
+/// shortcut at the trailing end, 40 pt tall. VoiceOver reads it as a menu item.
 final class PlusMenuRowView: ElementView {
   let item: SpacesLogic.PlusMenuItem
   let icon: NSImageView
@@ -476,6 +477,7 @@ final class PlusMenuRowView: ElementView {
     case .newSpace: "clair.plusMenu.newSpace"
     case .newFolder: "clair.plusMenu.newFolder"
     case .divider: "clair.plusMenu.line"
+    case .newSplit: "clair.plusMenu.newSplit"
     case .newTab: "clair.plusMenu.newTab"
     }
   }
@@ -663,6 +665,7 @@ final class PlusMenuPresenter {
     switch item {
     case .newSpace: actions?.beginNewSpace()
     case .newFolder: actions?.newFolder()
+    case .newSplit: actions?.addSplitView()
     case .newTab: actions?.newTab()
     case .divider: break
     }

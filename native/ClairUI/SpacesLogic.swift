@@ -166,7 +166,7 @@ enum SpacesLogic {
   /// An item of the footer's plus menu (sidebar spec, "Plus menu"), with its
   /// icon, its title and its shortcut, as Arc's rows.
   enum PlusMenuItem: Equatable {
-    case newSpace, newFolder, divider, newTab
+    case newSpace, newFolder, divider, newSplit, newTab
 
     /// The row's SF Symbol, or nil for the line.
     var symbol: String? {
@@ -174,6 +174,8 @@ enum SpacesLogic {
       case .newSpace: "plus.rectangle.portrait"
       case .newFolder: "folder"
       case .divider: nil
+      // SF Symbols has no split with a plus, as Arc's icon.
+      case .newSplit: "square.split.2x1"
       case .newTab: "plus.rectangle"
       }
     }
@@ -191,18 +193,28 @@ enum SpacesLogic {
           localized: "New Folder", bundle: #bundle,
           comment: "Item in the sidebar's + menu. Makes a new folder among the pinned tabs.")
       case .divider: nil
+      case .newSplit:
+        String(
+          localized: "New Split", bundle: #bundle,
+          comment: "Row of the popover the sidebar's + button opens. Splits the window's tab with a new tab.")
       case .newTab: NewTabRowView.title
       }
     }
 
     /// The keys shown at the row's trailing end, as the menu bar's.
-    var shortcut: [String] { self == .newTab ? ["⌘", "T"] : [] }
+    var shortcut: [String] {
+      switch self {
+      case .newSpace, .newFolder, .divider: []
+      case .newSplit: ["⌃", "⇧", "="]
+      case .newTab: ["⌘", "T"]
+      }
+    }
   }
 
-  /// The plus menu: New Space, New Folder, a divider and New Tab, or New
-  /// Tab alone in incognito and guest windows.
+  /// The plus menu: New Space, New Folder, a divider, New Split and New Tab,
+  /// or New Tab alone in incognito and guest windows.
   static func plusMenu(showsSpaces: Bool) -> [PlusMenuItem] {
-    showsSpaces ? [.newSpace, .newFolder, .divider, .newTab] : [.newTab]
+    showsSpaces ? [.newSpace, .newFolder, .divider, .newSplit, .newTab] : [.newTab]
   }
 
   /// The header's menu, a nil for each separator: Remove Space Icon only for

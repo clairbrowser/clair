@@ -237,8 +237,9 @@ extension BrowserWindowController: SplitActions {
 
   // MARK: Menus
 
-  /// View › Add Split View, and the menus' New Tab: a new tab page as the
-  /// trailing pane, with the command bar; "Cannot Add New Pane" while split.
+  /// View › Add Split View, the plus menu's New Split and the menus' New Tab:
+  /// a new tab page as the trailing pane, with the command bar; "Cannot Add
+  /// New Pane" while split.
   func addSplitView() {
     guard model.shownSplit == nil else {
       showToast(Self.cannotAddPane)

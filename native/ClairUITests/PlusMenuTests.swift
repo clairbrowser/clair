@@ -60,9 +60,9 @@ struct PlusMenuLogicTests {
     #expect(place.tipX == button.midX)
   }
 
-  /// The heights for three rows in two groups and for one row: Arc's
+  /// The heights for four rows in two groups and for one row: Arc's
   /// padding, rows and line between groups.
-  @Test(arguments: [(true, 153), (false, 56)] as [(Bool, CGFloat)])
+  @Test(arguments: [(true, 193), (false, 56)] as [(Bool, CGFloat)])
   func theBodysHeight(showsSpaces: Bool, height: CGFloat) {
     #expect(Metrics.PlusMenu.bodyHeight(SpacesLogic.plusMenu(showsSpaces: showsSpaces)) == height)
   }
@@ -155,14 +155,14 @@ struct PlusMenuViewTests {
     let view = view()
     #expect(view.accessibilityRole() == .menu)
     #expect(view.accessibilityIdentifier() == "clair.plusMenu")
-    #expect(view.rows.map { $0.accessibilityRole() } == [.menuItem, .menuItem, .menuItem])
+    #expect(view.rows.map { $0.accessibilityRole() } == [.menuItem, .menuItem, .menuItem, .menuItem])
     #expect(
       view.rows.map { $0.accessibilityIdentifier() } == [
-        "clair.plusMenu.newSpace", "clair.plusMenu.newFolder", "clair.plusMenu.newTab",
+        "clair.plusMenu.newSpace", "clair.plusMenu.newFolder", "clair.plusMenu.newSplit", "clair.plusMenu.newTab",
       ])
-    #expect(view.rows.map { $0.accessibilityLabel() } == ["New Space", "New Folder", "New Tab"])
-    #expect(view.rows[2].isAccessibilitySelected())
-    #expect((view.accessibilityChildren() as? [NSView])?.count == 3)
+    #expect(view.rows.map { $0.accessibilityLabel() } == ["New Space", "New Folder", "New Split", "New Tab"])
+    #expect(view.rows[3].isAccessibilitySelected())
+    #expect((view.accessibilityChildren() as? [NSView])?.count == 4)
   }
 
   /// The rows' places, as Arc's, inside the shadow's room: below 8 pt of
@@ -173,9 +173,9 @@ struct PlusMenuViewTests {
     let view = view()
     let margin = Metrics.PlusMenu.shadowMargin
     let frames = view.rows.map { $0.convert($0.bounds, to: view).offsetBy(dx: -margin, dy: -margin) }
-    #expect(frames.map(\.minY) == [8, 48, 105])
+    #expect(frames.map(\.minY) == [8, 48, 105, 145])
     #expect(frames.allSatisfy { $0.minX == 0 && $0.height == 40 && $0.width == 210 })
-    #expect(view.surface.highlightRect == NSRect(x: margin + 8, y: margin + 105, width: 194, height: 40))
+    #expect(view.surface.highlightRect == NSRect(x: margin + 8, y: margin + 145, width: 194, height: 40))
   }
 
   /// "The pointer" and "The pointer leaves".
@@ -251,6 +251,7 @@ final class RecordingPlusMenuActions: PlusMenuActions {
 
   func beginNewSpace() { calls.append("newSpace\(isOpen() ? " open" : "")") }
   func newFolder() { calls.append("newFolder\(isOpen() ? " open" : "")") }
+  func addSplitView() { calls.append("addSplitView\(isOpen() ? " open" : "")") }
   func newTab() { calls.append("newTab\(isOpen() ? " open" : "")") }
 }
 
@@ -305,6 +306,10 @@ struct PlusMenuPresenterTests {
     view.insertNewline(nil)
     #expect(actions.calls == ["newTab"])
     #expect(!w.model.isPlusMenuOpen)
+    // "New Split" (split-view spec, "Splitting with a new tab").
+    presenter.press(.began, on: button)
+    presenter.choose(.newSplit)
+    #expect(actions.calls == ["newTab", "addSplitView"])
   }
 
   /// "A click on a tab" and "A click on the button": a press elsewhere in
