@@ -211,6 +211,32 @@ struct OverlayPlacementTests {
     #expect(frame(of: split).minX >= 0 && frame(of: split).maxX <= 500)
   }
 
+  /// A press in the sidebar level with a new pane's command bar reaches the
+  /// sidebar. The press closes the pane, and the closed command bar, left in the
+  /// window until the next turn, was centred on the other pane, over the row,
+  /// which lost the press.
+  @Test func aPressThatClosesANewPaneReachesTheSidebar() throws {
+    // On screen, so the press finds its window.
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    controller.resize(to: NSSize(width: 984, height: 630))
+    controller.addSplitView()
+    settle()
+    let bar = frame(of: try #require(overlays.commandBarView))
+    let sidebar = controller.sidebar.view
+    let place = NSPoint(x: frame(of: sidebar).midX, y: bar.midY)
+    #expect(!bar.contains(place))
+    let press = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: root.convert(place, to: nil), modifierFlags: [], timestamp: 0,
+        windowNumber: controller.browserWindow.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    overlays.pressBegan(press)
+    #expect(controller.model.shownSplit == nil)
+    root.layoutSubtreeIfNeeded()
+    let hit = root.hitTest(root.convert(place, to: root.superview))
+    #expect(hit?.isDescendant(of: sidebar) == true, "\(String(describing: hit)) takes the press")
+  }
+
   // MARK: Soundness
 
   /// The root with every overlay, at the window's minimum size and a large
