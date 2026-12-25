@@ -874,6 +874,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     guard let open = model.commandBar else { return }
     commandBarClosedByPress = (open.mode, model.activeTabID, model.shownSpaceID, event.eventNumber)
     open.cancel()
+    // Out of the window now, not with the next turn's effects: AppKit looks for
+    // the press's view after this, and closing a split's new pane moves the
+    // command bar over the sidebar.
+    if model.commandBar == nil { overlays.commandBarView = nil }
   }
 
   /// Whether this is "New Tab" or the URL field, clicked while their own
