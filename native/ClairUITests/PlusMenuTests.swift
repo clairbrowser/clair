@@ -116,6 +116,9 @@ struct PlusMenuLogicTests {
     #expect(highlight.row == 3)
     highlight.pointer(over: 2)
     #expect(highlight.row == 3)
+    // The highlighted row turns off.
+    highlight.disabled = [2, 3]
+    #expect(highlight.row == 0)
   }
 
   /// "Opening the plus menu": what the release does.
@@ -219,7 +222,7 @@ struct PlusMenuViewTests {
   /// New Split with no tab to split (split-view spec, "The tab a new-tab split
   /// splits").
   @Test func aDisabledRowChoosesNothing() {
-    let view = PlusMenuView(items: all, disabled: [.newSplit])
+    let view = PlusMenuView(items: all, disabled: { [.newSplit] })
     var chosen: [SpacesLogic.PlusMenuItem] = []
     view.onChoose = { chosen.append($0) }
     view.choose(2)
@@ -393,6 +396,49 @@ struct PlusMenuPresenterTests {
     let deadline = Date.now + 2
     while presenter.isOpen, Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
     #expect(!presenter.isOpen)
+  }
+
+  /// A regression: New Split was off or on as the popover opened, whatever tab
+  /// the window showed next. The row follows the model in the panel's layout,
+  /// with nothing telling it, and a highlight on it moves on as it turns off.
+  @Test func newSplitFollowsWhetherTheWindowShowsATab() throws {
+    defer { finish() }
+    w.browser.addTab(title: "Docs", url: "https://docs.example/")
+    presenter.press(.began, on: button)
+    let view = try #require(presenter.view)
+    let row = view.rows[2]
+    func settle(until enabled: Bool) {
+      let deadline = Date.now + 2
+      while row.isAccessibilityEnabled() != enabled, Date.now < deadline {
+        RunLoop.main.run(until: .now + 0.01)
+        presenter.panel?.layoutIfNeeded()
+      }
+    }
+    view.moveHighlight(by: -1)
+    #expect(view.highlight.row == 2 && row.isAccessibilityEnabled())
+
+    // Without the command bar, which would close the popover.
+    w.browser.showNoTab(commandBar: false)
+    settle(until: false)
+    #expect(!row.isAccessibilityEnabled())
+    #expect(row.titleLabel.textColor == .disabledControlTextColor)
+    #expect(row.icon.contentTintColor == .disabledControlTextColor)
+    #expect(view.highlight.row == 3)
+    #expect(!row.isAccessibilitySelected() && view.rows[3].isAccessibilitySelected())
+    view.moveHighlight(by: -1)
+    #expect(view.highlight.row == 1)
+    view.choose(2)
+    #expect(presenter.isOpen && actions.calls.isEmpty)
+
+    w.browser.addTab(title: "News", url: "https://news.example/")
+    settle(until: true)
+    #expect(row.isAccessibilityEnabled())
+    #expect(row.titleLabel.textColor == PlusMenuFill.title)
+    #expect(row.icon.contentTintColor == PlusMenuFill.title)
+    #expect(presenter.isOpen && view.highlight.row == 1)
+    view.moveHighlight(by: 1)
+    view.insertNewline(nil)
+    #expect(actions.calls == ["addSplitView"])
   }
 
   /// A popover fading out chooses nothing: a row's press as it goes, from
