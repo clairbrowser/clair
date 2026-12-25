@@ -84,7 +84,7 @@ The New Space form SHALL have a profile popup listing every profile, with the pr
 
 #### Scenario: Creating a Space on another profile
 - **WHEN** the user opens the form, types "Work", chooses the profile "Work" and clicks "Create Space"
-- **THEN** a Space "Work" using that profile is last in the switcher, and the window shows it with a new tab page
+- **THEN** a Space "Work" using that profile is last in the switcher, and the window shows it with no tab and the command bar open
 
 #### Scenario: New profile from the form
 - **WHEN** the user chooses "New Profile…" in the form's profile popup and creates the profile "Client"
@@ -106,7 +106,7 @@ The Space header's menu SHALL offer Set Profile and the Spaces menu Change Profi
 - **THEN** the Space keeps its profile and its tabs are untouched
 
 ### Requirement: Windows follow a Space whose profile changes
-When a Space's tabs reopen in a new profile, no page SHALL ask before leaving, since the user has confirmed, and a tab's Peek SHALL close. A window showing one of the Space's tabs SHALL show the tab reopened in its place, and a window showing a still of one SHALL show a new tab page, as when a still's tab closes. The Manage Spaces dialog SHALL stay open when the profile changed is that of the Space its window shows.
+When a Space's tabs reopen in a new profile, no page SHALL ask before leaving, since the user has confirmed, and a tab's Peek SHALL close. A window showing one of the Space's tabs SHALL show the tab reopened in its place, and a window showing a still of one SHALL show no tab, as when a still's tab closes (`spaces`, "A window that loses its tab shows no tab"). The Manage Spaces dialog SHALL stay open when the profile changed is that of the Space its window shows.
 
 #### Scenario: A page that asks before leaving
 - **WHEN** one of the Space's tabs has a page that asks whether to leave, and the user sets the Space's profile to "Work" and confirms
@@ -115,6 +115,10 @@ When a Space's tabs reopen in a new profile, no page SHALL ask before leaving, s
 #### Scenario: The shown Space, from Manage Spaces
 - **WHEN** a window shows "Home" on the tab "Docs", and the user sets the profile of "Home" to "Work" in Manage Spaces and confirms
 - **THEN** the dialog stays open, showing "Work" in the popup, and the window shows "Docs" loaded in "Work"
+
+#### Scenario: A window showing a still
+- **WHEN** window A shows a still of "Docs", which window B shows, and the user sets the profile of their Space to "Work" and confirms
+- **THEN** B shows "Docs" loaded in "Work", and A shows no tab
 
 ### Requirement: Moving a tab to a Space of another profile
 "Move to Space" SHALL list Spaces of every profile. A tab moved to a Space of another profile SHALL be opened there at its URL, at the top of that Space's list, and removed from this one, since a page can't change profile. Its page SHALL NOT ask before leaving, and its Peek SHALL close. As for any move (`spaces`), moving the active tab SHALL switch the window to that Space, showing the reopened tab, and moving any other tab SHALL show the notice.

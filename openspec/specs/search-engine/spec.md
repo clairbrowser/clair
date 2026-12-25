@@ -7,7 +7,7 @@ Defines a profile's default search engine and search suggestions: what a new pro
 ## Requirements
 
 ### Requirement: Google is the default search engine
-A new profile's default search engine SHALL be Google, in every country, and Clair SHALL NOT show Chromium's search engine choice screen. A search SHALL open `https://www.google.com/search` with the query in its `q` parameter, without Chromium's tracking, experiment or client parameters. In a regular window, the New Tab page SHALL be Clair's own (`new-tab-page`), whatever the default search engine, with no Google logo, search box, Lens or voice search.
+A new profile's default search engine SHALL be Google, in every country, and Clair SHALL NOT show Chromium's search engine choice screen. A search SHALL open `https://www.google.com/search` with the query in its `q` parameter, without Chromium's tracking, experiment or client parameters. The New Tab page and a window with no tab (`spaces`) SHALL show Clair's own logo and shortcuts (`new-tab-page`), whatever the default search engine, with no Google logo, search box, Lens or voice search.
 
 #### Scenario: Searching from the command bar
 - **WHEN** a new profile's user types `clair browser` in the command bar and presses Return
@@ -22,12 +22,12 @@ A new profile's default search engine SHALL be Google, in every country, and Cla
 - **THEN** Google's results page for "Arc" opens
 
 #### Scenario: New Tab page
-- **WHEN** a new profile opens a new tab
-- **THEN** it shows Clair's New Tab page, with no Google logo or search box
+- **WHEN** a new profile's window shows no tab, or a tab opened on `chrome://newtab`
+- **THEN** it shows Clair's logo and shortcuts, with no Google logo or search box
 
 #### Scenario: New Tab page with another search engine
 - **WHEN** the user makes DuckDuckGo the default search engine and opens a new window
-- **THEN** it shows the same New Tab page as with Google
+- **THEN** it shows the same logo and shortcuts as with Google
 
 ### Requirement: Search suggestions on by default
 A new profile SHALL have search suggestions turned on. While the user types a query, the command bar SHALL include the default engine's suggestions among its rows. No suggestion request SHALL be sent before the user types, including when the command bar opens holding the current page's address.

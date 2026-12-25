@@ -35,7 +35,7 @@ struct NoTabTests {
     #expect(model.commandBar?.mode == .newTab)
   }
 
-  /// The three sidebar scenarios named "No tab".
+  /// (sidebar spec, "The sidebar's controls with no tab")
   @Test func theURLFieldAndTheNavigationButtons() throws {
     w.browser.addTab(title: "Docs", url: "https://docs.example/")
     let field = URLFieldView(model: model, actions: controller)

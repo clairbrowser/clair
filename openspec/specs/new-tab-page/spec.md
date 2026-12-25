@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Defines what a new tab page shows in a native browser window: Clair's logo and a short list of keyboard shortcuts, in place of Chromium's most-visited sites. When a new tab page opens is defined by `command-bar`, `spaces`, `split-view` and `browser-window`.
+Defines what a new tab page, and a window with no tab, show in a native browser window: Clair's logo and a short list of keyboard shortcuts, in place of Chromium's most-visited sites. When a window shows no tab is defined by `spaces` and `browser-window`, and when a new tab page opens by `split-view`.
 
 ## Requirements
 
 ### Requirement: A new tab page shows the logo and shortcuts
-In a regular profile's native window, a new tab page SHALL show Clair's logo, the cabbit's most detailed drawing in one colour, grey, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
+In a native window, incognito and guest windows included, a new tab page SHALL show Clair's logo, the cabbit's most detailed drawing in one colour, grey, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
 
 #### Scenario: A new window
 - **WHEN** the user opens a new window and presses Esc to close the command bar
@@ -15,7 +15,7 @@ In a regular profile's native window, a new tab page SHALL show Clair's logo, th
 
 #### Scenario: A profile with history
 - **WHEN** the user has visited `https://example.com/` many times and opens a new window
-- **THEN** the new tab page shows no tile or link for `example.com`
+- **THEN** the new window's page area shows no tile or link for `example.com`
 
 #### Scenario: Dark Mode
 - **WHEN** the system is in Dark Mode and the window shows a new tab page
@@ -70,7 +70,7 @@ The logo and the rows SHALL NOT react to the pointer or take the keyboard: a cli
 The logo and the shortcuts SHALL stay as they are while the command bar is open: they SHALL NOT hide, move or fade when it opens, shows suggestions or closes. The command bar SHALL draw over them.
 
 #### Scenario: A launch
-- **WHEN** Clair launches on a new tab page with the command bar open
+- **WHEN** Clair launches with no tab to show, with the command bar open
 - **THEN** the logo and the shortcuts show behind the command bar, where they show with it closed
 
 #### Scenario: Typing
@@ -81,7 +81,7 @@ The logo and the shortcuts SHALL stay as they are while the command bar is open:
 When the page is too narrow or too short for the logo and the list with a margin around them, the page SHALL show the logo alone, centred. When it is too small for the logo with its margin, it SHALL show neither. The logo and the rows SHALL never be clipped, squeezed or wrapped, and SHALL come back as soon as the page has room.
 
 #### Scenario: A narrow split pane
-- **WHEN** a split's trailing pane shows a new tab page and the user drags the divider until the pane is about 250 points wide
+- **WHEN** a split's trailing pane shows a tab opened on `chrome://newtab`, and the user drags the divider until the pane is about 250 points wide
 - **THEN** the pane shows the logo alone, centred
 
 #### Scenario: A page too small for the logo
@@ -96,7 +96,7 @@ When the page is too narrow or too short for the logo and the list with a margin
 The logo and the shortcuts SHALL show only while the page shown is a new tab page. They SHALL go as soon as a navigation away starts, and SHALL show again when the tab goes back to its new tab page. Each pane of a split SHALL follow its own page.
 
 #### Scenario: Opening a page
-- **WHEN** a window shows a new tab page and the user types `example.com` in the command bar and presses Return
+- **WHEN** a window shows a tab opened on `chrome://newtab`, and the user presses Cmd+L, types `example.com` and presses Return
 - **THEN** the logo and the shortcuts go, and `example.com` loads in the tab
 
 #### Scenario: Going back
@@ -107,13 +107,21 @@ The logo and the shortcuts SHALL show only while the page shown is a new tab pag
 - **WHEN** the window shows "News" and the user chooses View › Add Split View
 - **THEN** the trailing pane shows the logo and the shortcuts, and the leading pane shows "News" without them
 
-### Requirement: Incognito and guest windows keep their own new tab pages
-An incognito window's and a guest window's new tab page SHALL show Chromium's page for that mode, without Clair's logo or shortcuts.
+### Requirement: A window with no tab shows the logo and shortcuts
+A window with no tab (`spaces`, "A window with no tab") SHALL show in its page area the logo and shortcuts a new tab page shows, by the same rules: the same rows, the same key caps, the same sizes at which the list and then the logo give way, and neither a control.
+
+#### Scenario: A new window
+- **WHEN** the user presses Cmd+N and then Esc
+- **THEN** the new window's page area shows the grey logo with the four shortcut rows below it, centred, and nothing else
+
+#### Scenario: After the last tab closes
+- **WHEN** the user closes the only tab a window could show and presses Esc
+- **THEN** the page area shows the logo and the shortcuts where a new tab page shows them
+
+#### Scenario: A tab shows
+- **WHEN** a window shows no tab and the user selects the tab "Docs"
+- **THEN** the logo and the shortcuts go, and "Docs" shows
 
 #### Scenario: An incognito window
-- **WHEN** the user opens an incognito window
-- **THEN** its new tab page shows Chromium's incognito explanation, and no Clair logo or shortcut list
-
-#### Scenario: A guest window
-- **WHEN** the user opens a guest window
-- **THEN** its new tab page shows Chromium's guest explanation, and no Clair logo or shortcut list
+- **WHEN** the user opens an incognito window and presses Esc
+- **THEN** its page area shows the logo and the shortcuts, as a regular window's does

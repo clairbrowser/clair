@@ -74,7 +74,7 @@ Resting the pointer on a tab row for about 2 seconds SHALL show a tooltip as `ta
 - **THEN** no tooltip shows the tab's title
 
 ### Requirement: URL field
-Below the top row, the sidebar SHALL show the active tab's host without a leading `www.`, or its full URL for pages without a host such as `chrome://` pages and files, with a search icon and "Search or Enter URL…" for a new tab page. Clicking the field SHALL open the command bar on the current URL, and its context menu SHALL offer Copy URL. While the pointer is over the field, its background SHALL darken. While the toolbar shows, the field SHALL be its host instead.
+Below the top row, the sidebar SHALL show the active tab's host without a leading `www.`, or its full URL for pages without a host such as `chrome://` pages and files, with a search icon and "Search or Enter URL…" for a new tab page. Clicking the field SHALL open the command bar on the current URL, and its context menu SHALL offer Copy URL while there is a URL to copy. While the pointer is over the field, its background SHALL darken. While the toolbar shows, the field SHALL be its host instead.
 
 #### Scenario: Web page
 - **WHEN** the active tab shows `https://news.ycombinator.com/item?id=1`
@@ -101,11 +101,15 @@ Below the top row, the sidebar SHALL show the active tab's host without a leadin
 - **THEN** the sidebar's URL field shows "Docs"'s host where it was, and each pane's header shows its own host
 
 ### Requirement: URL field buttons
-While the toolbar is off and the pointer is anywhere over the key window's sidebar, the URL field's trailing end SHALL show a copy button and the site-controls button, fading in and out. While the toolbar shows, its buttons SHALL always show (`page-toolbar`).
+While the toolbar is off and the pointer is anywhere over the key window's sidebar, the URL field's trailing end SHALL show a copy button and the site-controls button, fading in and out. While the toolbar shows, its buttons SHALL always show (`page-toolbar`). In a window with no tab, the URL field SHALL show neither button.
 
 #### Scenario: Pointer over the tab list
 - **WHEN** the toolbar is off and the pointer moves over the tab list of the key window
 - **THEN** the URL field shows its copy and site-controls buttons
+
+#### Scenario: No tab
+- **WHEN** the toolbar is off, the window shows no tab, and the pointer moves over the sidebar
+- **THEN** the URL field shows no copy button and no site-controls button
 
 ### Requirement: Site controls and indicators
 The URL field SHALL have a site-controls button, with the `slider.horizontal.2.square` symbol, on every tab including the new tab page, shown as `URL field buttons` defines, that opens the Site Control Center. While the active tab uses screen capture, the URL field SHALL show an indicator for it, which opens the matching controls. The camera, the microphone, location and a blocked permission SHALL show no indicator there; page info lists them.
@@ -1342,3 +1346,14 @@ While the user drags a revealed sidebar's trailing edge, the sidebar SHALL stay 
 #### Scenario: Letting go on the edge
 - **WHEN** the sidebar is revealed and the user drags its trailing edge 50 points inwards and lets go
 - **THEN** the sidebar stays revealed at its new width
+
+### Requirement: The sidebar's controls with no tab
+In a window with no tab (`spaces`, "A window with no tab"), the URL field SHALL show the search icon and "Search or Enter URL…", and clicking it SHALL open the command bar empty, for a new tab (`command-bar`). Back, forward and reload SHALL be dimmed and inert.
+
+#### Scenario: The URL field
+- **WHEN** a window shows no tab
+- **THEN** the URL field shows the search icon and "Search or Enter URL…", and clicking it opens the command bar empty
+
+#### Scenario: The navigation buttons
+- **WHEN** a window shows no tab
+- **THEN** back, forward and reload are dimmed, and clicking them does nothing
