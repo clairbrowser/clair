@@ -140,6 +140,20 @@ class ClairExtensions::Popup : public extensions::ExtensionView,
 
   const std::string& extension_id() const { return extension_id_; }
 
+  // Closes the popup once the current task is over, for callers that may run
+  // inside a call from its page, which must not destroy it.
+  void CloseSoon() {
+    closing_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](base::WeakPtr<Popup> popup) {
+                         if (popup) {
+                           popup->owner_->ClosePopup();
+                         }
+                       },
+                       weak_factory_.GetWeakPtr()));
+  }
+
   // extensions::ExtensionView:
   gfx::NativeView GetNativeView() override {
     return host_ ? host_->host_contents()->GetNativeView() : gfx::NativeView();
@@ -173,7 +187,7 @@ class ClairExtensions::Popup : public extensions::ExtensionView,
   }
 
   void OnLoaded() override {
-    if (shown_ || !host_) {
+    if (shown_ || closing_ || !host_) {
       return;
     }
     id<ClairWindow> window = owner_->window_->clair_window();
@@ -181,14 +195,7 @@ class ClairExtensions::Popup : public extensions::ExtensionView,
     if (!window || !view) {
       // This runs while the page's WebContents notifies its observers, which
       // must not destroy it: close the popup once the notification is over.
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, base::BindOnce(
-                         [](base::WeakPtr<Popup> popup) {
-                           if (popup) {
-                             popup->owner_->ClosePopup();
-                           }
-                         },
-                         weak_factory_.GetWeakPtr()));
+      CloseSoon();
       return;
     }
     shown_ = true;
@@ -219,6 +226,7 @@ class ClairExtensions::Popup : public extensions::ExtensionView,
   ShowPopupCallback callback_;
   NSSize size_ = NSMakeSize(320, 240);
   bool shown_ = false;
+  bool closing_ = false;
   base::WeakPtrFactory<Popup> weak_factory_{this};
 };
 
@@ -412,7 +420,15 @@ void ClairExtensions::PopupClosedByUser() {
 }
 
 void ClairExtensions::ActiveTabChanged() {
-  ClosePopup();
+  // The popup was opened for the tab that was active. Its own page may have
+  // changed the tab, with window.open(), and is still waiting for the answer:
+  // destroying it here would leave the new tab blank. So, as Chromium's popup
+  // does, the window goes now, which gives the browser window the keyboard
+  // back, and the page once the call is over.
+  if (popup_) {
+    [window_->clair_window() closeExtensionPopup];
+    popup_->CloseSoon();
+  }
   Changed();
 }
 
