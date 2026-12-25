@@ -178,8 +178,8 @@ extension Browser {
   /// plus menu"). The popover isn't there before the press, so the row's
   /// place is worked out from the button's: its middle is 157 pt above the
   /// button's, past the 16 pt gap, the padding, New Tab, New Split and the
-  /// line, and 60 pt towards the sidebar's leading edge is inside the popover at any
-  /// sidebar width.
+  /// line, and 60 pt towards the sidebar's leading edge is inside the
+  /// popover at any sidebar width.
   func newFolderFromPlusMenu(_ name: String) throws {
     let plus = element("clair.footerNew")
     let start = plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
