@@ -173,7 +173,6 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     scrollView.hasVerticalScroller = true
     scrollView.hasHorizontalScroller = false
     scrollView.autohidesScrollers = true
-    // As thin as the sidebar's tab list's.
     scrollView.verticalScroller?.controlSize = .small
     scrollView.horizontalScrollElasticity = .none
     scrollView.automaticallyAdjustsContentInsets = false
