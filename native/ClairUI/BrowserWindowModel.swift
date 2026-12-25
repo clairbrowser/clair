@@ -352,7 +352,7 @@ final class BrowserWindowModel {
   // --- the window's own state ---
   /// What the Space header is editing.
   var spaceHeaderEdit: SpaceHeaderEdit?
-  /// The row whose title is a field, and where its caret goes.
+  /// The row whose title is a field.
   var renaming: RowRename?
   /// Whether the shown Space's pinned section is collapsed.
   var isPinnedSectionCollapsed = false
@@ -604,10 +604,9 @@ struct RowRename: Equatable {
   }
 
   let row: Row
-  /// Rename… selects the whole name; a double-click puts the caret where it
-  /// clicked, at this offset in the title.
-  var selectsAll: Bool
-  var caret: Int?
+  /// Whether the row's button stays beside the field, as a double-click
+  /// leaves it; Rename…'s field takes its room.
+  var keepsButton = false
   let id = UUID()
 }
 

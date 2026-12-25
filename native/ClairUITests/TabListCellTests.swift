@@ -96,7 +96,7 @@ struct TabListCellTests {
   }
 
   @Test func aRenameTurnsTheTitleIntoAField() throws {
-    let rename = RowRename(row: .tab(1), selectsAll: true, caret: nil)
+    let rename = RowRename(row: .tab(1))
     let cell = cell(TabCell.self, tab(FakeTab(id: 1, title: "News"), rename: rename))
     let field = try #require(element("clair.renameField", in: cell) as? RenameField)
     #expect(field.stringValue == "News")
@@ -112,7 +112,7 @@ struct TabListCellTests {
     #expect(field.stringValue == "Draft")
     #expect(field.placeholderString == "News 2")
     cell.show(
-      tab(FakeTab(id: 1, title: "News"), rename: RowRename(row: .tab(1), selectsAll: true, caret: nil)), id: "row",
+      tab(FakeTab(id: 1, title: "News"), rename: RowRename(row: .tab(1))), id: "row",
       indent: 0)
     #expect(element("clair.renameField", in: cell) !== field)
     cell.show(tab(FakeTab(id: 1, title: "News")), id: "row", indent: 0)
@@ -120,7 +120,7 @@ struct TabListCellTests {
     #expect(element("clair.tabTitle", in: cell) != nil)
   }
 
-  @Test func aDoubleClickRenamesWhereItClicked() {
+  @Test func aDoubleClickRenames() {
     let w = PinWindow()
     let news = w.browser.addTab(title: "News")
     func cell(canPin: Bool) -> TabCell {
@@ -132,26 +132,12 @@ struct TabListCellTests {
     #expect(w.model.renaming == nil)
     cell(canPin: true).doubleClick(at: NSPoint(x: 43, y: 20))
     #expect(w.model.renaming?.row == .tab(news.tabID))
-    #expect(w.model.renaming?.selectsAll == false)
-    #expect(w.model.renaming?.caret == 0)
-    cell(canPin: true).doubleClick(at: NSPoint(x: 150, y: 20))
-    #expect(w.model.renaming?.caret == 4)
-  }
-
-  @Test func theCaretCountsFromTheTitleInEveryRow() throws {
-    let w = PinWindow()
-    let song = FakeTab(id: 1, title: "Song", isAudible: true)
-    let audible = cell(
-      TabCell.self, .tab(TabCell.Content(tab: song, isActive: true, isWindowKey: true, canPin: true, actions: w.controller)))
-    audible.doubleClick(at: NSPoint(x: 8 + 63, y: 20))
-    #expect(w.model.renaming?.caret == 0)
     let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail")
-    let pinned = cell(
+    let pinned = self.cell(
       PinCell.self,
       .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: false, isWindowKey: true, actions: w.controller)))
-    pinned.doubleClick(at: NSPoint(x: 8 + 35, y: 20))
+    pinned.doubleClick(at: NSPoint(x: 43, y: 20))
     #expect(w.model.renaming?.row == .pin("mail"))
-    #expect(w.model.renaming?.caret == 0)
   }
 
   @Test func menusAndMiddleClicksAreInTheRowsBox() {
@@ -206,7 +192,7 @@ struct TabListCellTests {
     #expect(element("clair.folderClose", in: cell) == nil)
     #expect(cell.menuEntries(at: NSPoint(x: 60, y: 20))?.isEmpty == false)
     #expect(cell.box.accessibilityPerformPress())
-    let rename = RowRename(row: .folder("docs"), selectsAll: true, caret: nil)
+    let rename = RowRename(row: .folder("docs"))
     cell.show(
       .folder(FolderCell.Content(folder: folder, rename: rename, actions: w.controller)), id: "row", indent: 0)
     #expect(!cell.box.accessibilityPerformPress())
@@ -421,14 +407,6 @@ struct TabListCellTests {
     cell.setSplitPreview(SplitChipPage(title: "News", icon: nil, tab: nil, pin: nil), side: .leading)
     cell.show(tab(FakeTab(id: 2, title: "Docs")), id: "other", indent: 0)
     #expect(!cell.box.isHidden)
-  }
-
-  @Test func theCaretGoesWhereTheClickWas() {
-    #expect(RenameField.caret(in: "News", at: -5) == 0)
-    #expect(RenameField.caret(in: "News", at: 500) == 4)
-    #expect(RenameField.caret(in: "", at: 10) == 0)
-    // As `NSRange` counts.
-    #expect(RenameField.caret(in: "😀News", at: 500) == 6)
   }
 }
 

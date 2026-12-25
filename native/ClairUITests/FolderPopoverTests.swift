@@ -342,7 +342,7 @@ struct FolderPopoverControllerTests {
 
   /// "Renaming".
   @Test func aFolderBeingRenamedShowsNothing() {
-    w.controller.beginRenaming(RowRename(row: .folder(docs), selectsAll: true, caret: nil))
+    w.controller.beginRenaming(RowRename(row: .folder(docs)))
     rest(on: docs)
     #expect(presenter.events.isEmpty)
   }
@@ -491,7 +491,7 @@ struct FolderRowHoverTests {
     cell.box.hover.pointerIsOverForTests = { true }
     cell.box.hover.update()
     #expect(w.controller.folderPopover.restingOn == docs)
-    let rename = RowRename(row: .folder(docs), selectsAll: true, caret: nil)
+    let rename = RowRename(row: .folder(docs))
     cell.show(
       .folder(FolderCell.Content(folder: folder, rename: rename, actions: w.controller)), id: "folder-\(docs)",
       indent: 0)

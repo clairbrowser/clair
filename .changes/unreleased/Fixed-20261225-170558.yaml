@@ -1,0 +1,3 @@
+kind: Fixed
+body: Double-clicking a tab to rename it now selects its whole name, as Rename… does.
+time: 2026-12-25T17:05:58.690212-05:00

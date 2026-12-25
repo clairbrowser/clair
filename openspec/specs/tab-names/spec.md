@@ -6,7 +6,7 @@ Users can give a tab, pinned tab or favorite a name of their own, as in Arc, whi
 ## Requirements
 
 ### Requirement: Renaming a row in place
-Double-clicking a Today or pinned tab's row, or choosing Rename… in its menu, SHALL turn its title into a field in place, in the same font, with no border, on the row's highlight. A double-click SHALL put the caret where it clicked; Rename… SHALL select the whole name. Return, or clicking elsewhere, SHALL keep the name, as in Arc, and Esc SHALL discard the edit.
+Double-clicking a Today or pinned tab's row, or choosing Rename… in its menu, SHALL turn its title into a field in place, in the same font, with no border, on the row's highlight. Either way the whole name SHALL be selected. Return, or clicking elsewhere, SHALL keep the name, as in Arc, and Esc SHALL discard the edit.
 
 #### Scenario: Rename…
 - **WHEN** the user chooses Rename… on the tab "Example Domain", types "Fruit Co" and presses Return
@@ -14,7 +14,7 @@ Double-clicking a Today or pinned tab's row, or choosing Rename… in its menu, 
 
 #### Scenario: Double-click
 - **WHEN** the user double-clicks the title of a tab's row
-- **THEN** the row's tab is active, its title is a field with the caret where the user clicked, and nothing is selected
+- **THEN** the row's tab is active, and its title is a field with the whole name selected
 
 #### Scenario: Esc
 - **WHEN** the user types in the field and presses Esc

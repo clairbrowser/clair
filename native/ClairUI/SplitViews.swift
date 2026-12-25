@@ -348,7 +348,7 @@ enum SplitRows {
       return rename
     }
     let renameSplit: () -> Void = { [weak actions] in
-      actions?.beginRenaming(RowRename(row: renameRow, selectsAll: true, caret: nil))
+      actions?.beginRenaming(RowRename(row: renameRow))
     }
     let focusedIndex = model.shownSplit.flatMap { split in
       panes.contains { $0.tabID == split.paneIDs[split.focusedIndex] } ? split.focusedIndex : nil
@@ -406,7 +406,7 @@ enum SplitRows {
     let renameRow = RowRename.Row.pinnedSplit(split.pinnedSplitID)
     let rename = model.renaming?.row == renameRow ? model.renaming : nil
     let renameSplit: () -> Void = { [weak actions] in
-      actions?.beginRenaming(RowRename(row: renameRow, selectsAll: true, caret: nil))
+      actions?.beginRenaming(RowRename(row: renameRow))
     }
     let button: SplitCell.Button = isActive ? .closeKeepingPins : .removePin
     let onButton: () -> Void = { [weak actions] in

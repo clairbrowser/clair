@@ -213,7 +213,7 @@ enum PinMenus {
       if pin.isFavorite {
         actions?.renameFavorite(pinID)
       } else {
-        actions?.beginRenaming(RowRename(row: .pin(pinID), selectsAll: true, caret: nil))
+        actions?.beginRenaming(RowRename(row: .pin(pinID)))
       }
     case .duplicate: actions?.duplicate(pin: pinID)
     case .mute: actions?.setMuted(true, pin: pinID)

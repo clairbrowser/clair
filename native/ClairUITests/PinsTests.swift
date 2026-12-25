@@ -717,7 +717,7 @@ struct FakePinsTests {
   @Test func renamingCommitsCancelsAndClears() {
     let w = PinWindow()
     let tab = w.browser.addTab(title: "Example Domain")
-    w.controller.beginRenaming(RowRename(row: .tab(tab.tabID), selectsAll: true, caret: nil))
+    w.controller.beginRenaming(RowRename(row: .tab(tab.tabID)))
     #expect(w.model.renaming?.row == .tab(tab.tabID))
     w.controller.endRenaming(.tab(tab.tabID), change: .rename("Fruit Co"))
     #expect(w.model.renaming == nil)

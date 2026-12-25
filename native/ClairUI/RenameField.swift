@@ -68,30 +68,8 @@ final class RenameField: FocusingField, NSTextFieldDelegate {
 
   private func takeKeyboard() {
     guard let window, window.makeFirstResponder(self), let editor = currentEditor() else { return }
-    let length = (stringValue as NSString).length
-    if content.rename.selectsAll {
-      editor.selectedRange = NSRange(location: 0, length: length)
-    } else {
-      editor.selectedRange = NSRange(location: min(content.rename.caret ?? length, length), length: 0)
-    }
+    editor.selectedRange = NSRange(location: 0, length: (stringValue as NSString).length)
     isEditing = true
-  }
-
-  /// The caret's offset in `title`, as `NSRange` counts, for a click `x`
-  /// points from its start.
-  static func caret(in title: String, at x: CGFloat) -> Int {
-    let attributes: [NSAttributedString.Key: Any] = [.font: Metrics.Row.titleFont]
-    var offset = 0
-    for index in title.indices {
-      let prefix = String(title[..<title.index(after: index)])
-      let width = (prefix as NSString).size(withAttributes: attributes).width
-      let previous = (String(title[..<index]) as NSString).size(withAttributes: attributes).width
-      if x < (previous + width) / 2 {
-        return offset
-      }
-      offset += title[index].utf16.count
-    }
-    return title.utf16.count
   }
 
   // MARK: NSTextFieldDelegate

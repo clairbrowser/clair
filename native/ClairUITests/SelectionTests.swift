@@ -341,7 +341,6 @@ struct SelectionCommandTests {
     #expect(folder.items.first?.folder.map { PinsLogic.pins(of: $0).map(\.title) } == ["Map"])
     #expect(w.todayTitles == ["F"])
     #expect(w.model.renaming?.row == .folder(folder.folderID))
-    #expect(w.model.renaming?.selectsAll == true)
     #expect(w.model.selectedRows.isEmpty)
   }
 

@@ -19,6 +19,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **Clair's shortcuts come before the page.** A page never receives a Space's or a tab's number shortcut while there is something for it to act on, nor Shift+Cmd+C while there is a URL to copy.
 - **One wording for Clear.** The Clear button's tooltip reads "Clear unpinned tabs" in an incognito window as in a regular one, where Arc's incognito tooltip reads "Clear Today tabs". Guest windows have no Clear.
 - **One weight for the tab switcher's titles.** Every card's title is medium, where Arc's selected one is semibold, so no text shifts as Ctrl+Tab moves the selection.
+- **A double-click selects the name.** Renaming a tab by double-clicking its row selects the whole name, as Rename… does, where Arc puts the caret where you clicked.
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
 
 ## Left out

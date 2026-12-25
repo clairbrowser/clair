@@ -55,7 +55,7 @@ extension BrowserWindowController {
   private func beginNamingNewFolder() {
     guard let folderID = pendingNewFolder, isListed(.folder(folderID)) else { return }
     pendingNewFolder = nil
-    model.renaming = RowRename(row: .folder(folderID), selectsAll: true, caret: nil)
+    model.renaming = RowRename(row: .folder(folderID))
   }
 
   /// The collapse of the shown Space's pinned section and the favorites box,
