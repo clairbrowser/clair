@@ -413,8 +413,8 @@ final class TabSwitcherContentView: ElementView {
 /// preview's width, the title first; the card is as big as that. The favicons
 /// are page icons, placed by constraints.
 final class TabSwitcherCardView: ElementView {
-  /// The title's font, the same on every card, unlike Arc's, which is bolder
-  /// on the selected one: the text would shift as the selection moves.
+  /// The title's font: one weight for every card, so the selection doesn't
+  /// shift the text; only its color marks it.
   static let titleFont = NSFont.systemFont(ofSize: 14, weight: .medium)
   /// The selected card's title, and the others', as Arc's: black, and black
   /// at 72 %, in Light Mode.
