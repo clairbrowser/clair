@@ -7,7 +7,7 @@ The New Space form SHALL have a profile popup listing every profile, with the pr
 
 #### Scenario: Creating a Space on another profile
 - **WHEN** the user opens the form, types "Work", chooses the profile "Work" and clicks "Create Space"
-- **THEN** a Space "Work" using that profile is last in the switcher, and the window shows it with no tab and the command bar open
+- **THEN** a Space "Work" using that profile is last in the switcher, and the window shows it with no tab
 
 #### Scenario: New profile from the form
 - **WHEN** the user chooses "New Profile…" in the form's profile popup and creates the profile "Client"

@@ -18,46 +18,54 @@ A window SHALL show one Space at a time. The user SHALL be able to switch with t
 - **THEN** the window shows the first Space
 
 #### Scenario: Switching while the command bar shows
-- **WHEN** a window has switched to "Work", which has no tabs, so the command bar is open, and the user clicks "Home", which has a tab to show, in the footer's switcher once
-- **THEN** the command bar closes and the window shows "Home" and its tab
+- **WHEN** a window shows "Work" with no tab and the command bar open, as a new window does, and the user clicks "Home", where the window last showed "News", in the footer's switcher once
+- **THEN** the command bar closes and the window shows "Home" on "News"
 
 #### Scenario: Switching to another empty Space while the command bar shows
-- **WHEN** a window has switched to "Work", which has no tabs, so the command bar is open, and the user clicks "Travel", which has no tabs either, in the footer's switcher once
-- **THEN** the window shows "Travel" with no tab, with its own command bar open
+- **WHEN** a window shows "Work" with no tab and the command bar open, as a new window does, and the user clicks "Travel", which has no tabs, in the footer's switcher once
+- **THEN** the command bar closes, and the window shows "Travel" with no tab
 
 ### Requirement: Showing a Space that has no tab here
-A window SHALL show a tab of its Space or no tab ("A window with no tab"), never a tab made only to fill it. When it switches to a Space, it SHALL show the tab last active in that Space in this window; otherwise the Space's most recently active tab, whichever window it was opened in; otherwise no tab. A tab another window is showing SHALL be chosen as any other and taken from that window, which keeps a still of it ("A tab shows in one window at a time"). A new window SHALL show the Space of the window it was opened from, or the Space last shown when no window is open, with no tab.
+A window SHALL show a tab of its Space or no tab ("A window with no tab"), never a tab made only to fill it. When it switches to a Space, it SHALL show the tab it last showed in that Space, taking it from a window that shows it now, which keeps a still ("A tab shows in one window at a time"). With no such tab, a window Clair opened at launch or by reopening the last window (`browser-window`) SHALL show the Space's most recently active tab, taken the same way, and any other window SHALL show no tab. A switch SHALL close the command bar and SHALL NOT open it. A new window SHALL show the Space of the window it was opened from, or the Space last shown when no window is open, with no tab and the command bar open.
 
 #### Scenario: Empty Space
 - **WHEN** the user switches to a Space that has no tabs
-- **THEN** the window shows that Space with no tab and the command bar open, and the Space lists no tab
+- **THEN** the window shows that Space with no tab and the command bar closed, and the Space lists no tab
 
 #### Scenario: New window
 - **WHEN** the user presses Cmd+N in a window showing "Work"
 - **THEN** a new window shows "Work" with no tab and the command bar open, "Work" lists the tabs it had and no other, and the first window still shows its tab
 
 #### Scenario: The Space's tabs are elsewhere
-- **WHEN** "Work" has two tabs, both opened in window A and neither showing there, and the user switches window B to "Work"
+- **WHEN** "Work" has two tabs, both opened in window A and neither showing there, and the user switches window B, which Clair opened at launch and which never showed "Work", to "Work"
 - **THEN** B shows the more recently active of the two
 
 #### Scenario: Every tab is showing elsewhere
-- **WHEN** the only tab of "Work" is showing in window A, and the user switches window B to "Work"
+- **WHEN** the only tab of "Work" is showing in window A, and the user switches window B, which Clair opened at launch and which never showed "Work", to "Work"
 - **THEN** B shows the tab's live page, and A shows a faded still of it
 
 #### Scenario: The most recent tab is showing elsewhere
-- **WHEN** "Work" lists "Docs", its most recently active tab, which window A shows, and "Mail", which no window shows, and the user switches window B, which never showed "Work", to "Work"
+- **WHEN** "Work" lists "Docs", its most recently active tab, which window A shows, and "Mail", which no window shows, and the user switches window B, which Clair opened at launch and which never showed "Work", to "Work"
 - **THEN** B shows "Docs" and A a still of it, and "Mail" stays as it was
 
 #### Scenario: Coming back to a Space
 - **WHEN** window B showed "Mail" in "Work" and switched to "Home", window A then selected "Mail", and the user switches B back to "Work"
 - **THEN** B shows "Mail" and A a still of it
 
+#### Scenario: A new window switching Spaces
+- **WHEN** the user presses Cmd+N in a window showing "Home", and switches the new window to "Work", which lists "Docs"
+- **THEN** the command bar closes, the new window shows "Work" with no tab, and the first window is unchanged
+
+#### Scenario: A new window coming back to a Space
+- **WHEN** the user selects "Docs" in a new window showing "Work", switches it to "Home", where it never showed a tab, and back to "Work"
+- **THEN** the new window shows "Home" with no tab, and then "Work" on "Docs"
+
 ### Requirement: Creating a Space
 Spaces › New Space… and the footer's plus menu SHALL replace the sidebar's content with a form, as in Arc: a name field with an icon button, a profile popup (`profiles`), "Create Space" and "Cancel". "Create Space" SHALL be disabled until a name is typed. Creating SHALL add the Space after the last one and show it in the window. Cancel or Esc SHALL return to the Space shown before, creating nothing.
 
 #### Scenario: Creating a Space
 - **WHEN** the user opens the form, types "Work" and clicks "Create Space"
-- **THEN** a Space "Work" is last in the switcher, and the window shows it with no tab and the command bar open
+- **THEN** a Space "Work" is last in the switcher, and the window shows it with no tab
 
 #### Scenario: No name
 - **WHEN** the form's name field is empty
@@ -248,7 +256,7 @@ When a page closes its own tab, as with `window.close()`, or an extension closes
 ## ADDED Requirements
 
 ### Requirement: A window with no tab
-A window with no tab to show SHALL show none: no row highlighted, the logo and shortcuts in the page area (`new-tab-page`), and the command bar open for a new tab (`command-bar`). The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito and guest windows SHALL do the same with their own tabs.
+A window with no tab to show SHALL show none: no row highlighted, and the logo and shortcuts in the page area (`new-tab-page`). The command bar SHALL open by itself, for a new tab (`command-bar`), when a window opens with no tab or a close leaves it with none, and not after a Space switch. The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito and guest windows SHALL do the same with their own tabs.
 
 #### Scenario: Opening a page
 - **WHEN** a window shows "Work" with no tab, and the user types `example.com` in its command bar and presses Return

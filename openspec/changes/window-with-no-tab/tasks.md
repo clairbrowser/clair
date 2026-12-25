@@ -16,9 +16,10 @@
 - [ ] 2.4 Replace `launch_page_`, `NoteLaunchPage` and `CloseLaunchPage` with the launch's no-tab flag, keeping `ShowTabRestoredAfterLaunch`'s test; verify with every scenario of "Windows restored at launch", "A launch that opens a page", "New tab pages aren't restored" and "Reopening with no window open" in `RestoreTests`
 - [ ] 2.5 Delete `OpenNewTabPage()` and what only it used, and verify nothing in `engine/overlay` adds a new tab page but `ClairSplits::MakeWithNewTab` (`grep -rn "kChromeUINewTabURL\|AddTabAt" engine/overlay`)
 
-## 3. A window that needs a tab takes it
+## 3. A Space switch shows the window's own tab, or none
 
-- [ ] 3.1 Remove the shown-elsewhere tests from `TabToShowIn()`, keeping them in `TabToShowAtLaunch()`; verify with the `spaces` scenarios "Every tab is showing elsewhere", "The most recent tab is showing elsewhere", "Coming back to a Space" and "New window" in `SharedTabsTests`, and "Relaunch with a still showing" in `RestoreTests`
+- [ ] 3.1 Make `TabToShowIn()` return only the window's own last tab of the Space, whoever shows it, and have `ShowSpace()` enter no tab without the command bar otherwise; verify with the `spaces` scenarios "Empty Space", "Coming back to a Space", "A new window switching Spaces" and "A new window coming back to a Space", and both command bar scenarios of "Switching Spaces"
+- [ ] 3.2 Give the group a flag for a window opened at launch or by reopening the last window, and let `TabToShowIn()` fall back to the Space's most recently active row for it; verify with the `spaces` scenarios "The Space's tabs are elsewhere", "Every tab is showing elsewhere" and "The most recent tab is showing elsewhere" in `SharedTabsTests`, and that `RestoreTests` still pass
 
 ## 4. Incognito and guest windows
 
