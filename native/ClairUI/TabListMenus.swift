@@ -23,7 +23,7 @@ enum TabMenus {
       case .copyLink: return .action(item.title) { actions?.copyLink(of: tabID) }
       case .rename:
         return .action(item.title) {
-          actions?.beginRenaming(RowRename(row: .tab(tabID), selectsAll: true, caret: nil))
+          actions?.beginRenaming(RowRename(row: .tab(tabID)))
         }
       case .duplicate: return .action(item.title) { actions?.duplicate(tab: tabID) }
       case .mute, .unmute: return .action(item.title) { actions?.setMuted(!isMuted, tab: tabID) }
@@ -74,7 +74,7 @@ enum FolderMenus {
           switch item.command {
           case .newNestedFolder: actions?.newNestedFolder(in: folderID)
           case .turnIntoSpace: actions?.turnFolderIntoSpace(folderID)
-          case .rename: actions?.beginRenaming(RowRename(row: .folder(folderID), selectsAll: true, caret: nil))
+          case .rename: actions?.beginRenaming(RowRename(row: .folder(folderID)))
           case .duplicate: actions?.duplicateFolder(folderID)
           case .deleteFolder: actions?.deleteFolder(folderID)
           default: break

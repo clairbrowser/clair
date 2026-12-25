@@ -382,7 +382,6 @@ struct FolderWindowTests {
     #expect(folder?.isOpen == true)
     #expect(w.model.pinnedItems.count == 3)
     #expect(w.model.renaming?.row == .folder(folder?.folderID ?? ""))
-    #expect(w.model.renaming?.selectsAll == true)
     // Return keeps the name.
     w.controller.endRenaming(.folder(folder?.folderID ?? ""), change: .rename("Trip"))
     #expect(w.model.pinnedItems.last?.folder?.name == "Trip")
@@ -401,7 +400,7 @@ struct FolderWindowTests {
     let nested = outer?.items.last?.folder
     #expect(nested?.isOpen == true)
     #expect(nested?.parentFolderID == docs)
-    #expect(w.model.renaming == RowRename(row: .folder(nested?.folderID ?? ""), selectsAll: true, caret: nil)
+    #expect(w.model.renaming == RowRename(row: .folder(nested?.folderID ?? ""))
       || w.model.renaming?.row == .folder(nested?.folderID ?? ""))
     w.controller.endRenaming(.folder(nested?.folderID ?? ""), change: .rename("Drafts"))
     #expect(w.model.pinnedItems.first?.folder?.items.last?.folder?.name == "Drafts")

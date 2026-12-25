@@ -606,10 +606,10 @@ struct TabListRenameRowsTests {
   @Test func aTodaySplitsRowIsRenamedByEitherPane() {
     let news = FakeTab(id: 1, splitPartnerID: 2, isLeadingPane: true)
     let splitRow = TabList.Item.tab(news)
-    #expect(splitRow.isRenamed(by: RowRename(row: .split(1), selectsAll: true, caret: nil), panes: [1, 2]))
-    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2), selectsAll: true, caret: nil), panes: [1, 2]))
+    #expect(splitRow.isRenamed(by: RowRename(row: .split(1)), panes: [1, 2]))
+    #expect(splitRow.isRenamed(by: RowRename(row: .tab(2)), panes: [1, 2]))
     // A pin's rename, or none.
-    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("mail"), selectsAll: true, caret: nil), panes: [1, 2]))
+    #expect(!splitRow.isRenamed(by: RowRename(row: .pin("mail")), panes: [1, 2]))
     #expect(!splitRow.isRenamed(by: nil, panes: [1, 2]))
     // Each protected row takes no press.
     #expect(

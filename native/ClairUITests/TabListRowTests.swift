@@ -59,7 +59,7 @@ struct TabListRowLayoutTests {
       .tab(
         TabCell.Content(
           tab: FakeTab(id: 1, title: Self.long), isActive: false, isWindowKey: true, canPin: true,
-          rename: RowRename(row: .tab(1), selectsAll: false, caret: 0))), id: "tab", indent: 0)
+          rename: RowRename(row: .tab(1), keepsButton: true))), id: "tab", indent: 0)
     expectSoundLayout(of: renaming, sizes: sizes())
   }
 
@@ -172,7 +172,7 @@ struct TabListRowLayoutTests {
     cell.show(content(rename: nil), id: "split", indent: 0)
     cell.box.onHover?(true)
     expectSoundLayout(of: cell, sizes: sizes())
-    cell.show(content(rename: RowRename(row: .split(1), selectsAll: true, caret: nil)), id: "split", indent: 0)
+    cell.show(content(rename: RowRename(row: .split(1))), id: "split", indent: 0)
     expectSoundLayout(of: cell, sizes: sizes())
   }
 
@@ -530,7 +530,7 @@ struct TabListRowLayoutTests {
       .tab(
         TabCell.Content(
           tab: song, isActive: true, isWindowKey: true, canPin: true,
-          rename: RowRename(row: .tab(1), selectsAll: true, caret: nil), state: songState)), id: "a", indent: 0)
+          rename: RowRename(row: .tab(1)), state: songState)), id: "a", indent: 0)
     cell.isPressed = true
     cell.setSplitPreview(SplitChipPage(title: "Song", icon: nil, tab: nil, pin: nil), side: .leading)
     cell.layoutSubtreeIfNeeded()

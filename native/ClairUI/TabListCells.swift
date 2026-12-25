@@ -422,13 +422,6 @@ class TabListTitleCell: TabListCell {
     super.layout()
     hideWithoutRoom()
   }
-
-  /// How far a point of the cell is from the title's start.
-  final func titleOffset(of point: NSPoint) -> CGFloat {
-    // The title's text, which starts inside the label's frame.
-    let text = titleLabel.alignmentRect(forFrame: titleLabel.frame)
-    return convert(point, to: titleLabel.superview).x - text.minX
-  }
 }
 
 /// What a row's tooltip is worded from.
@@ -629,18 +622,15 @@ final class TabCell: TabListTitleCell {
       isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
-    setButtonHidden(!box.isHovered || content.rename?.selectsAll == true)
+    setButtonHidden(!box.isHovered || content.rename?.keepsButton == false)
   }
 
   // MARK: Clicks
 
-  /// tab-names: a double-click renames, with the caret where it clicked.
+  /// tab-names: a double-click renames.
   override func doubleClick(at point: NSPoint) {
     guard let content, content.canPin, box.frame.contains(point) else { return }
-    content.actions?.beginRenaming(
-      RowRename(
-        row: .tab(content.tab.tabID), selectsAll: false,
-        caret: RenameField.caret(in: Content.shownTitle(of: content.currentTab), at: titleOffset(of: point))))
+    content.actions?.beginRenaming(RowRename(row: .tab(content.tab.tabID), keepsButton: true))
   }
 
   override func middleClickAction(at point: NSPoint) -> (() -> Void)? {
@@ -985,7 +975,7 @@ final class PinCell: TabListTitleCell {
     awayFill.fill = look.fillsAfterIcon && !isSelected ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
-    setButtonHidden(!look.showsButton || content.rename?.selectsAll == true, keepingIconPlace: isBackHovered)
+    setButtonHidden(!look.showsButton || content.rename?.keepsButton == false, keepingIconPlace: isBackHovered)
     // The icon turns into Back to Pinned URL under the pointer, covering
     // the "/", and the title moves up for a line under it. The button is the
     // pill's leading end, in the same tint on any row, darker while the mouse
@@ -1037,11 +1027,7 @@ final class PinCell: TabListTitleCell {
 
   override func doubleClick(at point: NSPoint) {
     guard let content, box.frame.contains(point) else { return }
-    let title = PinsLogic.title(of: content.pin, tab: content.currentTab)
-    content.actions?.beginRenaming(
-      RowRename(
-        row: .pin(content.pin.pinID), selectsAll: false,
-        caret: RenameField.caret(in: title, at: titleOffset(of: point))))
+    content.actions?.beginRenaming(RowRename(row: .pin(content.pin.pinID), keepsButton: true))
   }
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {

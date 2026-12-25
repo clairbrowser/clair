@@ -63,7 +63,7 @@ struct KeyboardAfterRenameTests {
 
   /// Starts renaming the tab, and returns its field, with the keyboard.
   private func renameTab() async throws -> (RenameField, NSTextView) {
-    w.controller.beginRenaming(RowRename(row: .tab(tab.tabID), selectsAll: true, caret: nil))
+    w.controller.beginRenaming(RowRename(row: .tab(tab.tabID)))
     return try await editing(RenameField.self, "clair.renameField")
   }
 
@@ -85,6 +85,16 @@ struct KeyboardAfterRenameTests {
     try await settle()
     #expect(pageFocuses == before + 1)
     #expect(w.model.renaming == nil)
+  }
+
+  /// A double-click put a caret where it clicked and selected nothing, where
+  /// Rename… selected the name (tab-names spec, "Double-click").
+  @Test func aDoubleClickSelectsTheWholeName() async throws {
+    try await settle()
+    let cell = try #require(find(TabListRowBox.self, "clair.tabRow")?.superview as? TabCell)
+    cell.doubleClick(at: NSPoint(x: cell.box.frame.midX, y: cell.box.frame.midY))
+    let (_, editor) = try await editing(RenameField.self, "clair.renameField")
+    #expect(editor.selectedRange == NSRange(location: 0, length: 4))
   }
 
   /// A click outside, which leaves the keyboard with the window.

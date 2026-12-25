@@ -1616,7 +1616,7 @@ launch_state() {
   away
   tree
 }
-# A double-click's field, with the caret where it clicked.
+# A double-click's field, which leaves the row's button.
 rename_double() {
   find_spot "$@"
   "$bin/mouse" doubleclick "$((wx + x - 30))" "$((wy + y))"
