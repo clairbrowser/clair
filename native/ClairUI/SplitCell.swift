@@ -153,7 +153,8 @@ final class SplitCell: TabListCell {
     for divider in dividers { divider.setHidden(content.isActive) }
     if let button = content.button {
       self.button.show(
-        button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier)
+        button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier,
+        animated: isSameRow)
       self.button.onClick = content.onButton
     }
     updateAccessibilitySelected()

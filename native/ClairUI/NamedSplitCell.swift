@@ -94,7 +94,9 @@ final class NamedSplitCell: TabListTitleCell {
       box.setTooltip { name.isEmpty ? nil : name }
     }
     let button = content.button
-    self.button.show(button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier)
+    self.button.show(
+      button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier,
+      animated: isSameRow)
     self.button.onClick = content.onButton
     updateAccessibilitySelected()
     box.onAccessibilityPress = content.onActivate

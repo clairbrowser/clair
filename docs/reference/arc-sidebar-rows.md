@@ -156,6 +156,8 @@ The button doesn't change size and the favicon doesn't move. With Cmd held, the 
 
 **The × and the −.** On a hovered Today tab ([tab-hover-close.png](pictures/tab-hover-close.png)): the × is 10 pt across and high, its strokes 2.5 pt across, centred 18.25 pt from the pill's end, and the title could run to 7 pt before it. The − in the recording is 13 pt across and 2 pt thick.
 
+**× into −, and back** (the owner's recording, sent on 2026-12-24, 442 × 82 px at 2 px per point and about 60 fps, Light Mode). The two strokes of the × keep their length and turn about its middle, from 45° to flat, and back when − closes the page under the pointer. Nothing fades. They lie flat after about 0.1 s, swing some 6° past, and rest after about 0.3 s: a spring with a response of 0.29 s and a damping ratio of 0.57 fits both ways to within about 1°. The row's fill changes in one frame, as the swing starts.
+
 **The row's button.** Under the pointer the row that isn't selected shows −, though Arc 1.177.0 showed × there on 2026-12-15.
 
 Not observed: Dark Mode, a pinned split that isn't selected under the pointer (its ×), and how much room Arc's chip needs before it shows a title.

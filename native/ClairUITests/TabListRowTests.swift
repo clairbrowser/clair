@@ -160,6 +160,37 @@ struct TabListRowLayoutTests {
     #expect(try icon() == free)
   }
 
+  /// pinned-tabs spec, "Selecting it under the pointer", and Reduce Motion;
+  /// a cell given another row's content, and a button that isn't showing,
+  /// change at once too.
+  @Test(arguments: [false, true])
+  func thePinsXSwingsIntoAMinusUnderThePointer(reducesMotion: Bool) {
+    let cell = PinCell(frame: .zero)
+    cell.button.reducesMotion = { reducesMotion }
+    func show(isActive: Bool, id: String = "mail", isButtonHidden: Bool = false) {
+      cell.setButtonHidden(isButtonHidden)
+      cell.show(
+        .pin(
+          PinCell.Content(
+            pin: FakePin(id: id, url: "https://mail.example/", title: "Mail", tab: nil), tab: nil, peek: nil,
+            isActive: isActive, isWindowKey: true)), id: id, indent: 0)
+    }
+    let glyph = cell.button.strokes
+    show(isActive: false)
+    let window = laidOut(cell, width: 300)
+    defer { window.contentView = nil }
+    #expect(!glyph.isMinus && !glyph.isSwinging)
+    show(isActive: true)
+    #expect(glyph.isMinus && glyph.isSwinging == !reducesMotion)
+    // Closed under the pointer, before the swing is over.
+    show(isActive: false)
+    #expect(!glyph.isMinus && glyph.isSwinging == !reducesMotion)
+    show(isActive: true, id: "news")
+    #expect(glyph.isMinus && !glyph.isSwinging)
+    show(isActive: false, id: "news", isButtonHidden: true)
+    #expect(!glyph.isMinus && !glyph.isSwinging)
+  }
+
   /// split-view spec, "Naming a split".
   @Test func aNamedSplitsRowIsSound() {
     let cell = NamedSplitCell(frame: .zero)
