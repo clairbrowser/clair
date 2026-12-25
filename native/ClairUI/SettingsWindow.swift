@@ -488,14 +488,21 @@ final class SettingsWindowController: NSObject {
   /// Brings the Settings window to the front, opening it the first time.
   func show() {
     let window = self.window ?? makeWindow()
+    let opens = !window.isVisible
     // It opens on General each time.
-    if !window.isVisible, let tabs = window.contentViewController as? NSTabViewController {
+    if opens, let tabs = window.contentViewController as? NSTabViewController {
       tabs.selectedTabViewItemIndex = 0
     }
     defaultBrowser.refresh()
     warnBeforeQuitting.refresh()
     NSApplication.shared.activate()
     window.makeKeyAndOrderFront(nil)
+    // With keyboard navigation on, AppKit gives the page's first control the
+    // focus as the window orders in, which draws a ring around it. The window
+    // opens with nothing focused; Tab still goes to the first control.
+    if opens {
+      window.makeFirstResponder(nil)
+    }
   }
 
   /// Opens chrome://settings in a browser tab and closes the Settings window,
