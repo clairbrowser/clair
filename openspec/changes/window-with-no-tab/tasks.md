@@ -29,6 +29,7 @@
 ## 5. A split's new pane
 
 - [ ] 5.1 Close the new pane's tab when its command bar is cancelled with nothing chosen; verify with the `split-view` scenarios "Esc", "Selecting another tab instead" and "Choosing a page" in `SplitViewTests`, and a unit test of the decision
+- [ ] 5.2 Load the page chosen for a new pane in place of its new tab page (`should_replace_current_entry`), for that command bar only; verify with the `split-view` scenario "Choosing a page", that Back is disabled afterwards, and that Cmd+L on an ordinary tab still adds to its history
 
 ## 6. Commands in a window with no tab
 

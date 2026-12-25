@@ -92,7 +92,7 @@ A window Clair opened at launch, or by reopening the last window, has no `last_a
 
 ### 10. A split's new pane closes with its command bar
 
-`MakeWithNewTab()` is unchanged: the pane is a real tab on the new tab page, in the split's row. `ClairUI` already knows the command bar it opened for a new pane (`opensCommandBarOnNewPane`); it keeps that command bar's model and, when it is cancelled with nothing chosen, closes the pane's tab, which ends the split. Choosing a page navigates that tab, as today.
+`MakeWithNewTab()` is unchanged: the pane is a real tab on the new tab page, in the split's row. `ClairUI` already knows the command bar it opened for a new pane (`opensCommandBarOnNewPane`); it keeps that command bar's model and, when it is cancelled with nothing chosen, closes the pane's tab, which ends the split. Choosing a page navigates that tab with `should_replace_current_entry`, so its history starts at the page and Back can't show the new tab page again. `ClairUI` passes this for the new pane's command bar only; Cmd+L on any other tab keeps its history.
 
 *Alternative.* A pane `ClairUI` draws with no tab behind it until a page is chosen: nothing would be listed while the command bar is open, but the page area, the pane headers and the divider would each need a second, tab-less kind of pane.
 

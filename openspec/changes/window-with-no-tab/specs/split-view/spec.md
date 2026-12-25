@@ -18,7 +18,7 @@ New Tab in a tab's Split with Tab › context menu SHALL split that tab, whichev
 - **THEN** View › Add Split View and the plus menu's New Split are disabled, and ⌃⇧= makes no tab and no split
 
 ### Requirement: Splitting with a new tab
-New Tab in a Split with Tab menu, View › Add Split View (⌃⇧=) and the plus menu's New Split SHALL make a split of its target tab (see "The tab a new-tab split splits") and a new tab on the new tab page, trailing and focused, and open the command bar centred on the new pane, as in Arc. Choosing a page SHALL load it in the new tab. Closing the command bar without choosing a page, as with Esc, SHALL close the new pane and its tab, as in Arc, leaving the target tab alone. While the page is split, Add Split View and New Split SHALL show the toast "Cannot Add New Pane".
+New Tab in a Split with Tab menu, View › Add Split View (⌃⇧=) and the plus menu's New Split SHALL make a split of its target tab (see "The tab a new-tab split splits") and a new tab on the new tab page, trailing and focused, and open the command bar centred on the new pane, as in Arc. Choosing a page SHALL load it in the new tab in place of its new tab page, so Back from that page has nowhere to go. Closing the command bar without choosing a page, as with Esc, SHALL close the new pane and its tab, as in Arc, leaving the target tab alone. While the page is split, Add Split View and New Split SHALL show the toast "Cannot Add New Pane".
 
 #### Scenario: Add Split View
 - **WHEN** the window shows "News" alone and the user presses ⌃⇧=
@@ -26,7 +26,7 @@ New Tab in a Split with Tab menu, View › Add Split View (⌃⇧=) and the plus
 
 #### Scenario: Choosing a page
 - **WHEN** the user then types `example.com` and presses Return
-- **THEN** the trailing pane loads `example.com`
+- **THEN** the trailing pane loads `example.com`, and its back button is disabled
 
 #### Scenario: Esc
 - **WHEN** the user presses ⌃⇧= and then Esc
