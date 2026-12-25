@@ -25,8 +25,11 @@ extension BrowserWindowController: PlusMenuActions {}
 /// round, but doing nothing while none is highlighted, as in Arc.
 struct PlusMenuHighlight: Equatable {
   let rowCount: Int
-  /// The rows that can't be chosen, which it passes over.
-  let disabled: Set<Int>
+  /// The rows that can't be chosen, which it passes over: from a highlighted
+  /// row that joins them it moves on, as Down does.
+  var disabled: Set<Int> {
+    didSet { if let row, disabled.contains(row) { move(by: 1) } }
+  }
   private(set) var row: Int?
   /// Whether the pointer has been over a row: until then, leaving keeps the
   /// first highlight, as the pointer starts on the button.
@@ -50,7 +53,7 @@ struct PlusMenuHighlight: Equatable {
 
   /// Up (-1) or Down (1).
   mutating func move(by delta: Int) {
-    guard let row, rowCount > 0 else { return }
+    guard let row, rowCount > disabled.count else { return }
     var next = row
     repeat {
       next = ((next + delta) % rowCount + rowCount) % rowCount
@@ -131,7 +134,7 @@ final class PlusMenuPanel: NSPanel, StandsForParentWhileKey {
 /// in a column, with a line between groups. It takes the pointer, the keys
 /// and the clicks, and VoiceOver reads it as a menu of items. Its items are
 /// the window's for its whole life, as a window's profile is, so it's given
-/// them as it's made rather than reading them from the model.
+/// them as it's made; which of them are off follows the model.
 final class PlusMenuView: ElementView {
   /// A row was chosen.
   var onChoose: ((SpacesLogic.PlusMenuItem) -> Void)?
@@ -153,10 +156,13 @@ final class PlusMenuView: ElementView {
   /// The row the press began on, which its release over it chooses.
   private var pressedRow: Int?
   private var trackingArea: NSTrackingArea?
+  private let disabled: () -> [SpacesLogic.PlusMenuItem]
 
-  /// `disabled` are the items that can't be chosen now, drawn dimmed.
-  init(items: [SpacesLogic.PlusMenuItem], disabled: [SpacesLogic.PlusMenuItem] = []) {
+  /// `disabled` gives the items that can't be chosen now, drawn dimmed. It
+  /// reads them from the model, and `layout()` follows what it reads.
+  init(items: [SpacesLogic.PlusMenuItem], disabled: @escaping () -> [SpacesLogic.PlusMenuItem] = { [] }) {
     self.items = items
+    self.disabled = disabled
     super.init(.menu, identifier: "clair.plusMenu")
     wantsLayer = true
     addSubview(constrained: surface)
@@ -175,13 +181,14 @@ final class PlusMenuView: ElementView {
       column.bottomAnchor.constraint(
         lessThanOrEqualTo: bottomAnchor, constant: -margin - pad - Metrics.PlusMenu.arrowHeight),
     ])
+    let off = disabled()
     for item in items {
       if item == .divider {
         column.addArrangedSubview(PlusMenuLineView())
         continue
       }
       let index = rows.count
-      let row = PlusMenuRowView(item: item, isEnabled: !disabled.contains(item))
+      let row = PlusMenuRowView(item: item, isEnabled: !off.contains(item))
       row.onAccessibilityPress = { [weak self] in self?.choose(index) }
       rows.append(row)
       column.addArrangedSubview(row)
@@ -189,6 +196,13 @@ final class PlusMenuView: ElementView {
     highlight = PlusMenuHighlight(
       rowCount: rows.count, disabled: Set(rows.indices.filter { !rows[$0].isEnabled }))
     highlightChanged()
+  }
+
+  override func layout() {
+    let off = disabled()
+    for row in rows { row.isEnabled = !off.contains(row.item) }
+    highlight.disabled = Set(rows.indices.filter { !rows[$0].isEnabled })
+    super.layout()
   }
 
   override var mouseDownCanMoveWindow: Bool { false }
@@ -436,7 +450,9 @@ final class PlusMenuLineView: NSView {
 /// shortcut at the trailing end, 40 pt tall. VoiceOver reads it as a menu item.
 final class PlusMenuRowView: ElementView {
   let item: SpacesLogic.PlusMenuItem
-  let isEnabled: Bool
+  var isEnabled: Bool {
+    didSet { if isEnabled != oldValue { enabledChanged() } }
+  }
   let icon: NSImageView
   let titleLabel: NSTextField
   let shortcutLabel: NSTextField?
@@ -445,10 +461,8 @@ final class PlusMenuRowView: ElementView {
     typealias M = Metrics.PlusMenu
     self.item = item
     self.isEnabled = isEnabled
-    let color = isEnabled ? PlusMenuFill.title : .disabledControlTextColor
-    icon = NSImageView.symbol(item.symbol ?? "", size: M.iconSize, weight: M.iconWeight, color: color)
-    titleLabel = NSTextField.label(
-      item.title ?? "", font: M.titleFont, color: color, isElement: false, takesClicks: false)
+    icon = NSImageView.symbol(item.symbol ?? "", size: M.iconSize, weight: M.iconWeight)
+    titleLabel = NSTextField.label(item.title ?? "", font: M.titleFont, isElement: false, takesClicks: false)
     shortcutLabel =
       item.shortcut.isEmpty
       ? nil
@@ -457,7 +471,7 @@ final class PlusMenuRowView: ElementView {
         takesClicks: false)
     super.init(.menuItem, identifier: Self.identifier(item))
     setAccessibilityLabel(item.title)
-    setAccessibilityEnabled(isEnabled)
+    enabledChanged()
     addSubview(constrained: icon)
     addSubview(constrained: titleLabel)
     var constraints = [
@@ -479,6 +493,13 @@ final class PlusMenuRowView: ElementView {
         titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -M.shortcutTrailing))
     }
     NSLayoutConstraint.activate(constraints)
+  }
+
+  private func enabledChanged() {
+    let color = isEnabled ? PlusMenuFill.title : .disabledControlTextColor
+    icon.contentTintColor = color
+    titleLabel.textColor = color
+    setAccessibilityEnabled(isEnabled)
   }
 
   override var intrinsicContentSize: NSSize {
@@ -563,7 +584,7 @@ final class PlusMenuPresenter {
     // splits").
     let view = PlusMenuView(
       items: SpacesLogic.plusMenu(showsSpaces: model.showsSpaces),
-      disabled: model.activeTabID == ClairTabIDNone ? [.newSplit] : [])
+      disabled: { [model] in model.activeTabID == ClairTabIDNone ? [.newSplit] : [] })
     view.onChoose = { [weak self] in self?.choose($0) }
     view.onEscape = { [weak self] in self?.close() }
     let panel = PlusMenuPanel()
