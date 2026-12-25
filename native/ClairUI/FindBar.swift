@@ -68,6 +68,9 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     /// With digits of one width.
     static let resultFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
     static let symbolSize: CGFloat = 13
+    /// The buttons' symbols, sized so the arrows' lines and the ×'s are as
+    /// thick, about 1.5 pt, as Arc's are: one size would draw the × thicker.
+    static let arrowSymbolSize: CGFloat = 12.5
     static let closeSymbolSize: CGFloat = 12
     /// The buttons' symbols and the result, a little lighter than the text.
     static let foreground = NSColor.primary(opacity: 0.9)
@@ -107,13 +110,13 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     self.actions = actions
     committedText = text
     previousButton = FindButton(
-      symbol: "arrow.up",
+      symbol: "arrow.up", symbolSize: Metrics.arrowSymbolSize,
       help: String(
         localized: "Previous match", bundle: #bundle,
         comment: "Find field's up-arrow button. Selects the previous place the text is found on the page."),
       shortcut: ["⇧", "↩"])
     nextButton = FindButton(
-      symbol: "arrow.down",
+      symbol: "arrow.down", symbolSize: Metrics.arrowSymbolSize,
       help: String(
         localized: "Next match", bundle: #bundle,
         comment: "Find field's down-arrow button. Selects the next place the text is found on the page."),
@@ -372,11 +375,9 @@ final class FindResultView: NSView {
 /// (Return, Shift+Return, Esc), so only the field takes the keyboard, even
 /// with keyboard navigation on. VoiceOver finds it by its symbol's name.
 final class FindButton: IconButton {
-  init(
-    symbol: String, symbolSize: CGFloat = FindBarView.Metrics.symbolSize, help: String, shortcut: [String]
-  ) {
+  init(symbol: String, symbolSize: CGFloat, help: String, shortcut: [String]) {
     super.init(
-      glyph: .symbol(symbol, size: symbolSize, weight: .medium),
+      glyph: .symbol(symbol, size: symbolSize, weight: .semibold),
       size: NSSize(width: FindBarView.Metrics.buttonSize, height: FindBarView.Metrics.buttonSize))
     cornerRadius = FindBarView.Metrics.buttonCornerRadius
     fadesHoverBackground = false
