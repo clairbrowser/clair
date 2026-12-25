@@ -95,7 +95,7 @@ When the user closes the active tab, the window SHALL show the tab it was select
 - **THEN** the window keeps showing "Work", with no tab and the command bar open, "Work" lists no tab, and no tab of "Home" is shown or moved
 
 #### Scenario: Closing an empty Space's new tab page
-- **WHEN** the only tab of "Work" is on its new tab page, as a split's new pane left alone, no favorite's page is open, "Home" has tabs, and the user closes it
+- **WHEN** the only tab of "Work" is on its new tab page, as one opened on `chrome://newtab`, no favorite's page is open, "Home" has tabs, and the user closes it
 - **THEN** the window keeps showing "Work", with no tab and the command bar open
 
 #### Scenario: A tab that went back to its new tab page

@@ -7,7 +7,7 @@ See `proposal.md` for the motivation. What shapes the approach:
 - **Chromium needs an active tab.** A `Browser` with an empty tab strip closes, and every page must be a tab in a real `Browser` (`docs/native-window.md`, "Every page is a tab in a real `Browser`"). So "no tab" can only mean "no tab the user can see".
 - **Clair already has such a tab.** While a window shows a still, its active tab is a *placeholder* (`ClairBrowserWindow::BeginStill`): a page marked before it joins the strip, so it is in no Space, has no row and no session tags (`ClairSpaceTabs::MarkPlaceholder`). `HighlightedRow()` returns none for it, `HandTabsTo()` leaves it behind when a window closes, and `EndStill()` closes it once another tab becomes active. A group member that is swapped out already sits on its placeholder with no still (`Conceal`).
 - **The placeholder loads `chrome://newtab`,** as any new tab does, and `ClairUI` never shows its page: the card shows the still.
-- **A listed new tab page is opened from eight places:** `OpenNewTabPage()` from `KeepEmptiedSpace`, the two close paths beside it, `OpenInShownSpace`, `ShowRestoredSpace`, `ShowSpaceOnNewTab` and `ShowSpace`; `StillTabClosed` through `ListPlaceholder`; and Chromium itself, for the first page of a window (`chrome::OpenEmptyWindow`, and session restore and startup with nothing to restore). Around them sit `IsEmptiedSpacePage`, `KeepEmptiedSpace`, `CloseLaunchPage`, `launch_page_`, `NoteLaunchPage` and `ShowTabRestoredAfterLaunch`, which exist to tell such a page from a real tab and remove it later.
+- **A listed new tab page is opened from these places:** `OpenNewTabPage()` from `KeepEmptiedSpace`, the two close paths beside it, `OpenInShownSpace`, `ShowRestoredSpace`, `ShowSpaceOnNewTab` and `ShowSpace`; `StillTabClosed` through `ListPlaceholder`; and Chromium itself, for the first page of a window (`chrome::OpenEmptyWindow`, and session restore and startup with nothing to restore). Around them sit `IsEmptiedSpacePage`, `KeepEmptiedSpace`, `CloseLaunchPage`, `launch_page_`, `NoteLaunchPage` and `ShowTabRestoredAfterLaunch`, which exist to tell such a page from a real tab and remove it later.
 - **Commands go through one place.** `ExecuteCommand()` and `validateUserInterfaceItem:` in `clair_native_window.mm` run and validate every Chromium command for a native window.
 - **Cmd+T already creates nothing.** It opens the command bar, and the tab is made when an entry is chosen (`clair_autocomplete.mm`, new foreground tab). This change leaves that path alone and reuses it.
 
@@ -65,7 +65,7 @@ As a net for paths Clair doesn't own (a URL dropped on the window, AppleScript, 
 
 ### 5. `ClairUI` learns the state from `activeTabID`
 
-`-[ClairBrowser activeTabID]` returns `ClairTabIDNone` while the placeholder is active, where it returns the placeholder's ID today. The model's `activeTab` is already nil then. `BrowserWindowModel` gains `showsNoTab` (no active tab and no still), which the page area, `URLDisplay`, the URL field's buttons and the navigation buttons read. No member is added to `ClairHost.h`; its comment on `activeTabID` changes, which makes it an engine input change.
+`-[ClairBrowser activeTabID]` returns `ClairTabIDNone` while the placeholder is active, where it returns the placeholder's ID today. The model's `activeTab` is already nil then. `BrowserWindowModel` gains `showsNoTab` (no active tab and no still), which the page area, `URLDisplay`, the URL field's buttons and the navigation buttons read. The comment on `activeTabID` in `ClairHost.h` changes; the header's only addition is Decision 10's.
 
 `offerCommandBarIfNew()` and its `tabs.count == 1` test go: the engine asks for the command bar when it enters the state from a new window, a launch, a close or a switch to a Space that lists no row (`ShowNoTab(true)`), and not from a switch to a Space that lists tabs, and `ClairUI` opens it once the window is key, as it does for a launch today (`OpenCommandBarWhenShown`).
 
@@ -97,15 +97,15 @@ A window Clair opened at launch, or by reopening the last window, has no `last_a
 
 ### 10. A split's new pane closes with its command bar
 
-`MakeWithNewTab()` is unchanged: the pane is a real tab on the new tab page, in the split's row. `ClairUI` already knows the command bar it opened for a new pane (`opensCommandBarOnNewPane`); it keeps that command bar's model and, when it is cancelled with nothing chosen, closes the pane's tab, which ends the split. Choosing a page navigates that tab with `should_replace_current_entry`, so its history starts at the page and Back can't show the new tab page again. `ClairUI` passes this for the new pane's command bar only; Cmd+L on any other tab keeps its history.
+`MakeWithNewTab()` is unchanged: the pane is a real tab on the new tab page, in the split's row. `ClairUI` already knows the command bar it opened for a new pane (`opensCommandBarOnNewPane`); it keeps that command bar's model and, when it is cancelled with nothing chosen, closes the pane's tab, which ends the split. Choosing a page navigates that tab with `should_replace_current_entry`, so its history starts at the page and Back can't show the new tab page again. `ClairUI` asks for this through a new `ClairOpenDisposition` in `ClairHost.h`, for the new pane's command bar only; Cmd+L on any other tab keeps its history.
 
 *Alternative.* A pane `ClairUI` draws with no tab behind it until a page is chosen: nothing would be listed while the command bar is open, but the page area, the pane headers and the divider would each need a second, tab-less kind of pane.
 
 ## Risks / Trade-offs
 
 - **A placeholder that is never closed leaks, unseen, until its window closes** → closing by the mark (Decision 1) makes one placeholder a rule of the strip, not of each path.
-
-- **A command missing from the refused list reaches the placeholder** → with no page loaded most are no-ops; the list is checked against Chromium's `browser_command_controller.cc` tab-state commands, and a runtime test presses each shortcut in a window with no tab.
+- **Going no tab during a close happens too late, and Chromium closes the window or shows the strip's next tab** → `ShowNoTab()` runs where `OpenNewTabPage()` runs today, under the same ordering, and each close path has its scenario as a runtime test.
+- **A command missing from the refused list reaches the placeholder** → it acts on a hidden new tab page, as it can under a still today; the list is checked against Chromium's `browser_command_controller.cc` tab-state commands, and a runtime test presses each shortcut in a window with no tab.
 - **The first-page rule marks a page it shouldn't** (Decision 3) → the conditions are narrow (empty strip, new tab URL, no tags, no pin, native window), and Decision 4's net lists it the moment it navigates.
 - **An extension sees a "New Tab" in a blank window and acts on it** → closing it is caught (Decision 2) and navigating it makes it a tab (Decision 4); moving or grouping it is covered by a runtime test with a test extension, and documented where it can't be helped.
 - **Many existing runtime tests expect a listed new tab page** → they change with their scenarios in the same pull request; the suite's helpers that wait for "one new tab page" become waits for the no-tab state.

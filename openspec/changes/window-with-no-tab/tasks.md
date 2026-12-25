@@ -2,11 +2,11 @@
 
 ## 1. The no-tab state in the engine
 
-- [ ] 1.1 Share the code `BeginStill()` uses to make and activate the placeholder with a new `ShowNoTab(bool command_bar)`, reusing a placeholder whose close is still pending; verify with a runtime test that opens and closes a tab at once in a blank window and finds one placeholder and no listed tab
+- [ ] 1.1 Share the code `BeginStill()` uses to make and activate the placeholder with a new `ShowNoTab(bool command_bar)`, reusing a placeholder whose close is still pending; verify with the `spaces` scenarios "Opening a page", "Dismissing the command bar" and "Selecting a tab" as runtime tests in `SpacesTests`
 - [ ] 1.2 Close placeholders by their mark: when a tab that isn't one becomes active, close every marked tab in the strip that isn't active, where `EndStill()` closes the one `placeholder_` names; verify by reading each path that makes a placeholder (`BeginStill`, `ShowNoTab`, the first-page rule, the extension guard) against it, and that `SharedTabsTests` still pass
-- [ ] 1.3 Add `ShowNoTab()` and `shows_no_tab()` to `ClairBrowserWindow`, and return `ClairTabIDNone` from `-[ClairBrowser activeTabID]` while the placeholder is active, updating the comment in `native/ClairHost.h`; verify with a runtime test that a window put in the state reports no active tab and no highlighted row
+- [ ] 1.3 Add `shows_no_tab()` to `ClairBrowserWindow`, and return `ClairTabIDNone` from `-[ClairBrowser activeTabID]` while the placeholder is active, updating the comment in `native/ClairHost.h`; verify with a runtime test that a window put in the state reports no active tab and no highlighted row
 - [ ] 1.4 Mark the first page Chromium adds to a native window's empty strip as the placeholder in `clair::NewTabIndex` (new tab URL, no session tags, no pin), which is the window's placeholder from then on; verify with the `spaces` scenarios "New window" and "Other windows" as runtime tests in `SpacesTests`
-- [ ] 1.5 List a placeholder that starts a navigation while the window shows no tab at the top of the shown Space; verify with a runtime test that loads a URL into the active tab of a window with no tab through the test hook and finds one listed tab
+- [ ] 1.5 List a placeholder that starts a navigation while the window shows no tab at the top of the shown Space; verify with a runtime test in which a test extension calls `chrome.tabs.update` with a URL on the active tab of a window with no tab, and the Space lists one tab
 - [ ] 1.6 Make a new placeholder active in `clair::WillCloseContents` when an extension closes the window's own; verify with a runtime test in which a test extension removes the active tab of a blank window and of a window on a still, and each window stays open as it was
 - [ ] 1.7 Update `docs/native-window.md`: the hidden page under "Every page is a tab in a real `Browser`", and the placeholder's "New Tab" under "What extensions see, and the user doesn't"
 
@@ -31,7 +31,7 @@
 ## 5. A split's new pane
 
 - [ ] 5.1 Close the new pane's tab when its command bar is cancelled with nothing chosen; verify with the `split-view` scenarios "Esc", "Selecting another tab instead" and "Choosing a page" in `SplitViewTests`, and a unit test of the decision
-- [ ] 5.2 Load the page chosen for a new pane in place of its new tab page (`should_replace_current_entry`), for that command bar only; verify with the `split-view` scenario "Choosing a page", that Back is disabled afterwards, and that Cmd+L on an ordinary tab still adds to its history
+- [ ] 5.2 Add a `ClairOpenDisposition` to `native/ClairHost.h` that loads in the current tab in place of its history entry (`should_replace_current_entry`), and use it for a new pane's command bar only; verify with the `split-view` scenario "Choosing a page", that Back is disabled afterwards, and that Cmd+L on an ordinary tab still adds to its history
 
 ## 6. Commands in a window with no tab
 
@@ -42,7 +42,7 @@
 
 - [ ] 7.1 Add `showsNoTab` to `BrowserWindowModel` and have `NewTabPageVisibility` show the logo and shortcuts for it; verify with unit tests in `NewTabPageViewTests` and an observation test that the card gains and loses the view as the model changes, and `expectSoundLayout` at the smallest and largest window sizes
 - [ ] 7.2 Open the command bar in new-tab mode whenever the window shows no tab, in `showCommandBar(mode:)`, and remove `offerCommandBarIfNew()`; verify with the `command-bar` scenarios "With no tab", "New window" and "Esc in a new window", and a unit test of the mode chosen
-- [ ] 7.3 Show the URL field's placeholder and neither of its buttons, and disable the navigation buttons, with no tab; verify with the `sidebar` scenarios "No tab" as unit tests, then `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh --states` for the new state
+- [ ] 7.3 Show the URL field's placeholder and neither of its buttons, and disable the navigation buttons, with no tab; verify with the three `sidebar` scenarios named "No tab" as unit tests, then `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh --states` for the new state
 - [ ] 7.4 Validate `ClairUI`'s own tab commands (pin, rename, copy URL, split) against the missing active tab; verify with unit tests of each menu's items with no tab
 - [ ] 7.5 Check the toolbar (`page-toolbar`) with no tab against the sidebar's URL field, and add a requirement to this change only if it behaves differently; verify by reading the probe's screenshot of the state with the toolbar shown
 - [ ] 7.6 Run `scripts/check-localization.sh` after syncing the string catalog, and verify it passes with no new string, since the state reuses the new tab page's text
@@ -50,9 +50,9 @@
 ## 8. The rest of the change
 
 - [ ] 8.1 Remove "A window always shows a tab" from `docs/product.md`, and verify no other document says a window always shows a tab (`grep -rn "always shows a tab" docs`)
-- [ ] 8.2 Add a Changie fragment (`changie new`) saying a new window and an empty Space no longer add a "New Tab", and that switching to a Space takes a tab another window shows
-- [ ] 8.3 Run the runtime suites this change touches locally, under the UI lock, once the branch's engine is published (`SpacesTests`, `SharedTabsTests`, `TabCloseTests`, `RestoreTests`, `NewTabPageTests`, `PinsTests`, `ProfilesTests`, `SplitViewTests`, `NativeWindowTests`), and verify each passes
-- [ ] 8.4 Sync the delta specs into `openspec/specs/` and verify `openspec validate --specs` passes
+- [ ] 8.2 Add a Changie fragment (`changie new`) saying a window with nothing to show is empty and no longer adds a "New Tab", incognito windows included; that switching Spaces shows the tab the window last showed there, or none; and that a split's new pane closes with its command bar
+- [ ] 8.3 Run the runtime suites this change touches locally, under the UI lock, once the branch's engine is published (`SpacesTests`, `SharedTabsTests`, `TabCloseTests`, `RestoreTests`, `NewTabPageTests`, `PinsTests`, `ProfilesTests`, `SplitViewTests`, `SearchTests`, `NativeWindowTests`), and verify each passes
+- [ ] 8.4 Sync the delta specs into `openspec/specs/`, add the window with no tab to the Purpose of `new-tab-page`, and verify `openspec validate --specs` passes
 
 ## Workflow follow-up
 

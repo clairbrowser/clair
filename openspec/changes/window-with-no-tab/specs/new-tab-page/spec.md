@@ -22,7 +22,7 @@ In a native window, incognito and guest windows included, a new tab page SHALL s
 
 #### Scenario: A profile with history
 - **WHEN** the user has visited `https://example.com/` many times and opens a new window
-- **THEN** the new tab page shows no tile or link for `example.com`
+- **THEN** the new window's page area shows no tile or link for `example.com`
 
 #### Scenario: Dark Mode
 - **WHEN** the system is in Dark Mode and the window shows a new tab page
@@ -50,6 +50,21 @@ When the page is too narrow or too short for the logo and the list with a margin
 #### Scenario: Room again
 - **WHEN** the user drags the divider back to the middle of a 1,400-point window
 - **THEN** the pane shows the logo and the four rows
+
+### Requirement: Only while the page is a new tab page
+The logo and the shortcuts SHALL show only while the page shown is a new tab page. They SHALL go as soon as a navigation away starts, and SHALL show again when the tab goes back to its new tab page. Each pane of a split SHALL follow its own page.
+
+#### Scenario: Opening a page
+- **WHEN** a window shows a tab opened on `chrome://newtab`, and the user presses Cmd+L, types `example.com` and presses Return
+- **THEN** the logo and the shortcuts go, and `example.com` loads in the tab
+
+#### Scenario: Going back
+- **WHEN** the user then goes back
+- **THEN** the tab shows its new tab page with the logo and the shortcuts
+
+#### Scenario: A split with a new tab
+- **WHEN** the window shows "News" and the user chooses View › Add Split View
+- **THEN** the trailing pane shows the logo and the shortcuts, and the leading pane shows "News" without them
 
 ## ADDED Requirements
 

@@ -2,7 +2,7 @@
 
 ## Why
 
-Whenever a window has nothing to show, Clair opens a real new tab page and lists it in the Space: for every File › New Window, an empty Space, a Space's last tab closing, a still whose tab closed in another window, and a launch with nothing to restore. A window that finds every tab of a Space showing elsewhere opens one too. Those "New Tab" rows are tabs nobody asked for. They stay in the Space after their window closes or moves on, show in every other window on that Space, and each flow has its own code to tidy them up afterwards. Arc has no such tab: a window with nothing to show is simply empty, with the command bar open, and a tab exists only once it has somewhere to go.
+Whenever a window has nothing to show, Clair opens a real new tab page and lists it in the Space: for every File › New Window, an empty Space, a Space's last tab closing, a still whose tab closed in another window, and a launch with nothing to restore. A window that finds every tab of a Space showing elsewhere opens one too. Those "New Tab" rows are tabs nobody asked for. They stay in the Space after their window closes or moves on, show in every other window on that Space, and each flow has its own code to tidy them up afterwards. Arc has no such tab: a window with nothing to show is simply empty, and a tab exists only once it has somewhere to go.
 
 ## What Changes
 
@@ -35,16 +35,17 @@ None.
 - `browser-window`: what a launch, a restored window and a reopened last window show when their Space has no tab to show.
 - `command-bar`: the command bar of a window with no tab opens a new tab; Cmd+L and the URL field there.
 - `new-tab-page`: a window with no tab shows the same logo and shortcuts, in incognito and guest windows too.
-- `sidebar`: the URL field and its buttons in a window with no tab.
+- `sidebar`: the URL field, its buttons and the navigation buttons in a window with no tab.
 - `profiles`: a new Space on another profile, and a still whose tab reopens in another profile, leave the window with no tab.
-- `pinned-tabs`: Clear closing the only Today tab, or an incognito window's only tab, leaves the window with no tab.
+- `pinned-tabs`: Clear closing the only Today tab, or an incognito window's only tab, leaves the window with no tab; Clear from a window with no tab closes every Today tab.
+- `search-engine`: Clair's own logo and shortcuts show in every window, with or without a tab, whatever the search engine.
 - `split-view`: a new pane closes with its command bar; the commands that split the shown tab are disabled in a window with no tab.
 
 ## Impact
 
-- **Engine (`engine/overlay/chrome/browser/clair/`):** `window/clair_browser_window.*`, `window/clair_window_group.mm`, `window/clair_window_hooks.mm`, `window/clair_space_session.mm`, `clair_space_tabs.*`. The placeholder a still uses today becomes the one hidden page for both states. `OpenNewTabPage` and the clean-up written around it (`IsEmptiedSpacePage`, `KeepEmptiedSpace`, `CloseLaunchPage`, the launch page tracking, `ListPlaceholder`) go or shrink.
+- **Engine (`engine/overlay/chrome/browser/clair/`):** `window/clair_browser_window.*`, `window/clair_window_group.mm`, `window/clair_window_hooks.mm`, `window/clair_native_window.mm`, `window/clair_autocomplete.mm`, `window/clair_space_session.mm`, `clair_space_tabs.*`. The placeholder a still uses today becomes the one hidden page for both states. `OpenNewTabPage` and the clean-up written around it (`IsEmptiedSpacePage`, `KeepEmptiedSpace`, `CloseLaunchPage`, the launch page tracking, `ListPlaceholder`) go or shrink.
 - **Engine key:** no new Chromium patch is planned, but the overlay and `ClairHost.h` are engine inputs, so the pull request needs an engine build.
-- **`native/ClairHost.h`:** `activeTabID` is `ClairTabIDNone` while the window shows no tab or a still; no member is added.
+- **`native/ClairHost.h`:** `activeTabID` is `ClairTabIDNone` while the window shows no tab or a still, and `ClairUI` gains a way to open a page in place of the current history entry, for a split's new pane.
 - **`ClairUI`:** `BrowserWindowController`, `BrowserWindowModel`, `URLDisplay`, the new tab page view's visibility, menu validation for the tab commands.
 - **Tests:** runtime tests for each flow above; unit tests for the model and the page's visibility. Existing runtime tests that expect a listed new tab page change with their scenarios.
 - **Docs:** `docs/product.md` loses "A window always shows a tab"; `docs/native-window.md` gains the hidden page under "Every page is a tab in a real `Browser`" and under "What extensions see, and the user doesn't".
