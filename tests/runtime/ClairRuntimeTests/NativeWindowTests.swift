@@ -935,7 +935,7 @@ final class TabSharingTests: NativeWindowTestCase {
 @MainActor
 final class ExtensionActionTests: NativeWindowTestCase {
   /// The popup opens from the action's pinned button, from the Extensions menu,
-  /// and from the background script.
+  /// and from the background script, and its page can open a tab.
   func testOpeningAPopup() async throws {
     let extensionPath = Fixture.directory.appending(path: "extensions/popup-badge").path
     let (browser, tab) = try await startWithPage(arguments: ["--load-extension=\(extensionPath)"])
@@ -995,6 +995,22 @@ final class ExtensionActionTests: NativeWindowTestCase {
     // The background script.
     _ = try await worker.evaluate("chrome.action.openPopup()")
     XCTAssertTrue(popup.waitForExistence(timeout: 15), "chrome.action.openPopup() didn't open the popup")
+
+    // 1Password's Add an account: the tab the page opens closes the popup,
+    // which once took the page away before the tab had its URL.
+    let open = try await session.send("Target.getTargets")["targetInfos"] as? [[String: Any]] ?? []
+    let page = try XCTUnwrap(
+      open.first { ($0["url"] as? String)?.hasSuffix("/popup.html") == true }?["targetId"] as? String,
+      "The reopened popup has no page")
+    let popupPage = try await browser.session(onTarget: page)
+    defer { popupPage.close() }
+    // From a timer, since the popup goes before it could answer.
+    _ = try await popupPage.evaluate("setTimeout(() => window.open('\(url("link.html"))'), 0); 1")
+    // The page's title, since the URL already shows while the page loads.
+    let loaded = await browser.waitForTabs { $0.contains("Clair link page") }
+    XCTAssertTrue(loaded, "The tab the popup opened with window.open() didn't load its page")
+    let gone = await Harness.wait(for: 15) { !popup.exists }
+    XCTAssertTrue(gone, "The popup stayed open over the tab it opened")
   }
 
   /// A popup that closes its own window while it loads goes with the window,
