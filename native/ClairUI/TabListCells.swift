@@ -441,7 +441,7 @@ struct TooltipKey: Equatable {
 /// The × or − at a row's trailing end: 26 pt with a small bold glyph, as in
 /// Arc.
 final class RowButton: IconButton {
-  static let glyphSize: CGFloat = 12
+  private let strokes = RowButtonStrokes()
   /// The row's icon, beside the button: where the two overlap, in a pill with
   /// no room for both, a press is the icon's.
   weak var coveredBy: NSView?
@@ -458,26 +458,23 @@ final class RowButton: IconButton {
 
   init() {
     super.init(
-      glyph: RowButton.glyph("xmark"), size: NSSize(width: Metrics.Row.closeSize, height: Metrics.Row.closeSize))
+      glyph: .view(strokes), size: NSSize(width: Metrics.Row.closeSize, height: Metrics.Row.closeSize))
     // The row has its own look in a window that isn't key.
     dimsWhenInactive = false
   }
 
-  func show(_ systemImage: String, help: String, shortcut: [String] = [], identifier: String) {
-    glyph = Self.glyph(systemImage)
+  /// Shows `systemImage`, "xmark" or "minus". `animated`, for the same row as
+  /// before, turns one into the other while the button shows.
+  func show(
+    _ systemImage: String, help: String, shortcut: [String] = [], identifier: String, animated: Bool = false
+  ) {
+    let animates =
+      animated && !isHidden && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    strokes.show(minus: systemImage == "minus", animated: animates)
     self.help = help
     self.shortcut = shortcut
     if accessibilityIdentifier() != identifier { setAccessibilityIdentifier(identifier) }
   }
-
-  private static func glyph(_ systemImage: String) -> Glyph {
-    // The − is drawn larger than the ×: 13 points across and 2 thick, as
-    // measured, where the symbol at the ×'s size is 10 across.
-    systemImage == "minus"
-      ? .symbol(systemImage, size: minusSize, weight: .semibold)
-      : .symbol(systemImage, size: glyphSize, weight: .bold)
-  }
-  static let minusSize: CGFloat = 15.5
 }
 
 // MARK: A Today tab
@@ -917,7 +914,7 @@ final class PinCell: TabListTitleCell {
     let button = PinsLogic.rowButton(isSelected: content.isActive)
     self.button.show(
       button.systemImage, help: button.help, shortcut: button.shortcut,
-      identifier: button == .closeKeepingPin ? "clair.pinClose" : "clair.pinRemove")
+      identifier: button == .closeKeepingPin ? "clair.pinClose" : "clair.pinRemove", animated: isSameRow)
     self.button.onClick = { [weak actions] in
       if button == .closeKeepingPin {
         actions?.closeKeepingPin(pinID)

@@ -111,6 +111,13 @@ On the selected pinned tab, the one the window shows, hovering its row SHALL sho
 - **WHEN** the user right-clicks the open pinned tab "Docs", which isn't shown, and chooses Close Tab
 - **THEN** its page closes, its row stays, and the window keeps its tab
 
+### Requirement: × and − turn into each other
+While a pinned row's button shows, × and − SHALL turn into each other by swinging the ×'s two strokes, with a small bounce, as in Arc, and at once under Reduce Motion.
+
+#### Scenario: Selecting it under the pointer
+- **WHEN** the pointer is on the row of the pinned tab "Mail", which shows ×, and the user clicks the row
+- **THEN** the ×'s strokes swing flat into −; and when the user then clicks −, they swing back into ×
+
 ### Requirement: Removing a pin
 On a pinned tab that isn't selected, whether its page is open or not, hovering its row SHALL show an × button with the tooltip "Remove Pin", as in Arc, which removes the pinned tab and closes its page if open. Restore Last Closed Tab SHALL bring a removed pinned tab back pinned, at its place, in its folder if it was in one that still exists, and otherwise at the end of the pinned section.
 
