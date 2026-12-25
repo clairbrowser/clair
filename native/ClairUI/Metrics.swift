@@ -305,7 +305,7 @@ enum Metrics {
     static let nameGap: CGFloat = 2
     /// Arc's name: 13 pt semibold, in the sidebar's secondary grey.
     static let nameFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
-    /// Where the name starts while the chevron shows.
+    /// Where the name starts while the chevron shows, with or without an icon.
     static let chevronLeading: CGFloat = 44
     /// The More button: 24 pt, 6 pt in from the pill's trailing edge, as in
     /// Arc, with the name kept clear of it.
