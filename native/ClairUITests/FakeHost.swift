@@ -700,6 +700,7 @@ final class FakeHost: NSObject, ClairHost {
     if let splitID = record.splitID, let split = splitRecords.removeValue(forKey: splitID) {
       let spaceID = split.spaceID ?? browser.shownSpaceID
       let pins = pinRecords(ofSplit: splitID)
+      let closed = pins.map { bound[$0.id] == nil }
       let tabs = pins.map { pin in
         bound[pin.id]?.with(spaceID: spaceID, pinID: .some(nil), name: .some(pin.name))
           ?? FakeTab(
@@ -723,9 +724,13 @@ final class FakeHost: NSObject, ClairHost {
         setSplit(tabs[0].tabID, tabs[1].tabID, ratio: split.ratio)
       }
       containerChanged(spaceID: split.spaceID, profileID: split.profileID)
+      for (tab, isNew) in zip(tabs, closed) where isNew {
+        browser.clairWindow?.tabDidOpen(tab.tabID)
+      }
       return
     }
     let spaceID = record.spaceID ?? browser.shownSpaceID
+    let isNew = bound[pinID] == nil
     let tab =
       bound[pinID]?.with(spaceID: spaceID, pinID: .some(nil), name: .some(record.name))
       ?? FakeTab(
@@ -740,6 +745,9 @@ final class FakeHost: NSObject, ClairHost {
     tabs.insert(tab, at: max(0, min(index, tabs.count)))
     setList(tabs, inSpace: spaceID)
     containerChanged(spaceID: record.spaceID, profileID: record.profileID)
+    if isNew {
+      browser.clairWindow?.tabDidOpen(tab.tabID)
+    }
   }
 
   /// Takes the record out of the store; returns its index in its folder or

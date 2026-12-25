@@ -1535,10 +1535,11 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
   if (IsPlaceholder(contents)) {
     return;
   }
-  // A restored, imported or moved tab has a place already. One restored from a
-  // session without Clair's tags has none.
+  // A restored, imported or moved tab has a place already, as a new one that
+  // unpinning a closed pin opens does (Unpin). One restored from a session
+  // without Clair's tags has none.
   if (!HasPlace(contents) && !SessionRestore::IsRestoring(profile_)) {
-    opened_tabs_.push_back(tab->GetHandle());
+    TabOpened(tab);
   }
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
   SpaceTag* tag = GetTag(contents);
@@ -2316,6 +2317,13 @@ void ClairSpaceTabs::KeepSplitsTogether(std::vector<tabs::TabHandle>& list) {
         break;
       }
     }
+  }
+}
+
+void ClairSpaceTabs::TabOpened(tabs::TabInterface* tab) {
+  if (tab) {
+    opened_tabs_.push_back(tab->GetHandle());
+    PostFlush();
   }
 }
 
@@ -3836,6 +3844,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
       } else {
         tab = OpenTabInSpace(home, pins[i]->url, space, at, std::string(),
                              pins[i]->name);
+        lists->TabOpened(tab);
       }
       if (tab) {
         lists->KeepSplitName(tab, split_name);
@@ -3875,7 +3884,8 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   const GURL url = record->url;
   const std::string name = record->name;
   store->Remove(pin, /*remember=*/false);
-  OpenTabInSpace(window, url, space, index, std::string(), name);
+  lists->TabOpened(
+      OpenTabInSpace(window, url, space, index, std::string(), name));
 }
 
 bool RestoreRemovedPin(ClairBrowserWindow* window) {

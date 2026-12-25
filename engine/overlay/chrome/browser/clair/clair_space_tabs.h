@@ -197,6 +197,9 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
                      int index);
   // Whether `tab`'s page is at its pin's pinned URL.
   bool IsAtPinnedURL(const tabs::TabInterface* tab) const;
+  // `tab` is new, not restored, imported or moved: its window is told once the
+  // list that adds it has gone out (-[ClairWindow tabDidOpen:]).
+  void TabOpened(tabs::TabInterface* tab);
   // A window shows `tab`, with its split's other pane and its Peek's parent: a
   // closed folder holding one of their pins lists it.
   void TabShown(tabs::TabInterface* tab);

@@ -249,17 +249,23 @@ final class RestoreTests: NativeWindowTestCase {
     let active = await browser.waitForActiveRow("Counter w2", seconds: 30)
     XCTAssertTrue(active, "The window came back on \(browser.activeRow ?? "none"), not Counter w2")
     // The tabs restored behind it aren't recent tabs (tab-switcher, "Tabs
-    // opened in the background"): only the engine tells them from new ones.
-    // Counter w3 may be one: the restore shows the window's first tab for a
-    // moment.
+    // opened in the background"): only the engine tells them from new ones. A
+    // new tab gives the switcher the two it needs to open. Counter w3 may be
+    // one: the restore shows the window's first tab for a moment.
+    let new = try await browser.open(counter("new"))
+    defer { new.close() }
+    let onNew = await browser.waitForActiveRow("Counter new")
+    try require(onNew, "The new tab isn't active: \(browser.activeRow ?? "none")")
     var cards: [String] = []
     XCUIElement.perform(withKeyModifiers: .control) {
       browser.ui.typeKey(.tab, modifierFlags: .control)
-      if browser.tabSwitcher.waitForExistence(timeout: 2) {
+      if browser.tabSwitcher.waitForExistence(timeout: 5) {
         cards = browser.switcherCards.map(\.label)
       }
       browser.ui.typeKey(.escape, modifierFlags: .control)
     }
+    XCTAssertEqual(
+      Array(cards.prefix(2)), ["Counter new", "Counter w2"], "The switcher doesn't list the tabs the window has shown")
     XCTAssertTrue(
       Set(cards).isDisjoint(with: ["Counter w1", "Counter h1", "Counter h2"]),
       "The switcher lists restored tabs the window hasn't shown: \(cards)")

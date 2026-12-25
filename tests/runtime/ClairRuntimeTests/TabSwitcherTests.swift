@@ -172,7 +172,8 @@ final class TabSwitcherTests: NativeWindowTestCase {
   }
 
   /// sidebar, "Today tab's menu", and pinned-tabs, "From its menu": the
-  /// menus' groups in order, and a pinned tab's Close Tab keeps its row.
+  /// menus' groups in order, a pinned tab's Close Tab keeps its row, and
+  /// unpinning it then lists its new page in the switcher.
   func testTabMenusAndClosingAPinnedTab() async throws {
     let (browser, a) = try await startWithPage("counter.html?a")
     let b = try await browser.open(counter("b"))
@@ -210,5 +211,16 @@ final class TabSwitcherTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Close Tab didn't close the pinned tab's page")
     XCTAssertEqual(browser.pinTitles, ["Counter a"], "Close Tab removed the pin")
     XCTAssertEqual(browser.activeRow, "Counter b", "Closing a pinned tab that isn't shown changed the tab")
+
+    // Unpinned while closed, it opens its page in the background: a new tab,
+    // so the switcher's second card (tab-switcher, "Tabs opened in the
+    // background").
+    try browser.chooseOnScreen("Unpin Tab", inMenuOf: browser.pinRow("Counter a"))
+    let unpinned = await browser.waitForTabs { $0 == ["Counter a", "Counter b"] }
+    try require(unpinned, "Unpin Tab didn't open Counter a in Today: \(browser.tabTitles)")
+    let reopened = await browser.waitForTarget("counter.html?a", open: true)
+    try require(reopened, "Unpin Tab didn't open the page")
+    let held = holdingCtrl(browser) { $0.ui.typeKey(.escape, modifierFlags: .control) }
+    XCTAssertEqual(held.labels, ["Counter b", "Counter a"], "The unpinned tab isn't the second card")
   }
 }
