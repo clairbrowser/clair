@@ -41,8 +41,9 @@ out="$work/compare"
 # strip, with its tooltip or scrolling; before 7, none of rows selected
 # together; before 8, `menu-new`, the system's menu, in place of
 # `panel-menu-new`, the plus menu's popover; before 9, none of the media
-# player's states.
-capture_format=9
+# player's states; before 10, none of a window with no tab's page or toolbar,
+# or of an incognito window's page.
+capture_format=10
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -205,7 +206,6 @@ insecure          LDN relaunched --insecure-host in_new_tab http://insecure.test
 insecure-hover    LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover clair.notSecure
 insecure-buttons  LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover_in_sidebar clair.copyURL
 [toolbar]
-top-no-tab        LDN new_window rest
 top-split         LDN with_split rest
 top-split-pane    LD  with_split hover clair.paneToolbar.1
 top-split-reload  LD  with_split hover clair.reload
@@ -326,6 +326,7 @@ toolbar-inactive  LD  inactive
 toolbar-history   LD  in_new_tab counter.html?first loaded counter.html?second rest
 toolbar-loading   LD  in_new_tab counter.html?first loading rest
 toolbar-insecure  LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html rest
+toolbar-no-tab    LD  new_window rest
 toolbar-split-shown LD with_split rest
 toolbar-split-reload LD with_split hover clair.reload
 toolbar-split-menu L  with_split click_open clair.splitButton
