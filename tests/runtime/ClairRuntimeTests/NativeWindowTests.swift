@@ -177,6 +177,14 @@ extension Browser {
     await Harness.wait(for: seconds) { self.tabTitles == titles && self.showsNoTab() }
   }
 
+  /// Waits for the open command bar in the window `root` to offer no tab to
+  /// switch to.
+  func waitForNoSwitchToTab(in root: XCUIElement) async -> Bool {
+    let rows = root.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS 'Switch to Tab'"))
+    return await Harness.wait(for: 5) { rows.count == 0 }
+  }
+
   /// The page's `document.visibilityState`.
   func visibility(of tab: DevToolsSession) async throws -> String {
     try await tab.evaluate("document.visibilityState") as? String ?? ""

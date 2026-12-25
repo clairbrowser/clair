@@ -37,6 +37,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
@@ -127,6 +128,7 @@ struct Destination {
 
 @interface ClairChromiumAutocomplete ()
 - (void)resultChanged;
+- (void)tabLeftWindow:(content::WebContents*)contents;
 @end
 
 namespace {
@@ -139,6 +141,30 @@ class ControllerObserver : public AutocompleteController::Observer {
   void OnResultChanged(AutocompleteController* controller,
                        bool default_match_changed) override {
     [session_ resultChanged];
+  }
+
+ private:
+  ClairChromiumAutocomplete* __weak session_;
+};
+
+// Tells the session of each tab that leaves the window's strip, which no longer
+// holds it by then.
+class TabObserver : public TabStripModelObserver {
+ public:
+  explicit TabObserver(ClairChromiumAutocomplete* session)
+      : session_(session) {}
+
+  void OnTabStripModelChanged(
+      TabStripModel* tab_strip_model,
+      const TabStripModelChange& change,
+      const TabStripSelectionChange& selection) override {
+    if (change.type() != TabStripModelChange::kRemoved) {
+      return;
+    }
+    for (const TabStripModelChange::RemovedTab& removed :
+         change.GetRemove()->contents) {
+      [session_ tabLeftWindow:removed.contents];
+    }
   }
 
  private:
@@ -178,10 +204,13 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
   id<ClairAutocompleteDelegate> __weak _delegate;
   std::unique_ptr<AutocompleteController> _controller;
   std::unique_ptr<ControllerObserver> _observer;
+  std::unique_ptr<TabObserver> _tabObserver;
   std::vector<std::pair<NSInteger, Destination>> _destinations;
   NSInteger _nextSuggestionID;
   NSInteger _generation;
   BOOL _stopped;
+  // Whether the query is empty, outside keyword mode.
+  BOOL _showsEmptyQueryList;
   NSString* _keyword;
   NSString* _keywordName;
   NSImage* _keywordIcon;
@@ -225,6 +254,9 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
           std::make_unique<ChromeAutocompleteProviderClient>(profile), config);
       _observer = std::make_unique<ControllerObserver>(self);
       _controller->AddObserver(_observer.get());
+      _tabObserver = std::make_unique<TabObserver>(self);
+      browserWindow->browser()->tab_strip_model()->AddObserver(
+          _tabObserver.get());
       // Read-only, so an incognito window shows the favicons its regular
       // profile has, as the omnibox does, and records nothing.
       _faviconService = FaviconServiceFactory::GetForProfile(
@@ -439,6 +471,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
   if (_stopped || !_controller || !profile) {
     return;
   }
+  _showsEmptyQueryList = NO;
   ++_generation;
   _controller->Stop(AutocompleteStopReason::kClobbered);
   const metrics::OmniboxEventProto::PageClassification classification =
@@ -518,6 +551,7 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
 // most visited sites. ungoogled-chromium's zero-suggest has no remote source,
 // so this list is built here.
 - (void)showEmptyQueryList {
+  _showsEmptyQueryList = YES;
   ++_generation;
   if (_controller) {
     _controller->Stop(AutocompleteStopReason::kClobbered);
@@ -574,6 +608,20 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
                    toSuggestions:tabSuggestions
                       generation:generation];
       }));
+}
+
+// A tab the empty query's list offers to switch to closed or moved to another
+// window: the list goes on without it. The bar a last tab's close opens is there
+// before that tab has gone, and a page's unload handler can keep it longer.
+- (void)tabLeftWindow:(content::WebContents*)contents {
+  if (_stopped || !_showsEmptyQueryList) {
+    return;
+  }
+  if (std::ranges::any_of(_destinations, [&](const auto& entry) {
+        return entry.second.tab.get() == contents;
+      })) {
+    [self showEmptyQueryList];
+  }
 }
 
 - (void)addMostVisited:(const history::MostVisitedURLList&)sites
@@ -811,6 +859,8 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
     _controller->RemoveObserver(_observer.get());
   }
   _observer.reset();
+  // Takes itself off the strip, if that's still there.
+  _tabObserver.reset();
   _controller.reset();
   _favicons.reset();
   _arrivedFavicons.clear();

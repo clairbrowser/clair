@@ -408,6 +408,9 @@ final class SpacesTests: NativeWindowTestCase {
     browser.ui.typeKey("w", modifierFlags: .command)
     let none = await Harness.wait(for: 15) { second.tabTitles.isEmpty && browser.showsNoTab(in: second.element) }
     XCTAssertTrue(none, "Closing the only tab didn't leave the window with no tab")
+    try require(second.element("clair.commandBarField").waitForExistence(timeout: 10), "The close opened no command bar")
+    let forgotten = await browser.waitForNoSwitchToTab(in: second.element)
+    XCTAssertTrue(forgotten, "The command bar lists the tab that closed")
     browser.ui.typeKey("w", modifierFlags: .command)
     let closed = await Harness.wait(for: 15) { browser.nativeWindows.count == 1 }
     XCTAssertTrue(closed, "Cmd+W with no tab didn't close the window")
