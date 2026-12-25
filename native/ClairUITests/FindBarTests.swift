@@ -79,20 +79,20 @@ struct FindBarTests {
     try #require(bar.field.currentEditor() as? NSTextView)
   }
 
-  /// The bar is a row of its magnifier, the 180 pt field, the result's
-  /// 44 pt and its three buttons, 6 pt apart and 10 pt from its ends, 36 pt
-  /// high; a result longer than 44 pt widens it, the room the window gives it
+  /// The bar is a row of its magnifier, the 130 pt field, the result's
+  /// 38 pt and its three buttons, the last 3 pt from its end, 32 pt high; a
+  /// result longer than 38 pt widens it, the room the window gives it
   /// read from the model as it lays out.
   @Test func itsWidthGrowsWithALongResult() throws {
     let bar = try open()
-    #expect(bar.frame.height == 36)
+    #expect(bar.frame.height == 32)
     let parts: [NSView] = [bar.field, bar.result, bar.previousButton, bar.nextButton, bar.closeButton]
     let frames = parts.map { frame(of: $0, in: bar) }
-    #expect(nearly(frames[0].width, 180 + 2 * 2, in: bar), "The field's frame: \(frames[0])")
-    #expect(nearly(frames[1].width, 44, in: bar))
+    #expect(nearly(frames[0].width, 130 + 2 * 2, in: bar), "The field's frame: \(frames[0])")
+    #expect(nearly(frames[1].width, 38, in: bar))
     #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.maxX <= $1.minX })
-    #expect(nearly(frames[4].maxX, bar.bounds.width - 10, in: bar))
-    #expect(frames.allSatisfy { $0.midY == 18 })
+    #expect(nearly(frames[4].maxX, bar.bounds.width - 3, in: bar))
+    #expect(frames.allSatisfy { $0.midY == 16 })
     let base = bar.frame.width
     model.find = FindState(text: "clair", result: FindResult(activeMatch: 123, matchCount: 4567, finished: true))
     layOut(bar)
@@ -100,10 +100,10 @@ struct FindBarTests {
     #expect(bar.result.text == long)
     #expect(bar.frame.width > base)
     let text = TextSize.of(long, font: FindBarView.Metrics.resultFont).width
-    #expect(abs(bar.frame.width - (base - 44 + text)) <= 1, "\(bar.frame.width), from \(base)")
+    #expect(abs(bar.frame.width - (base - 38 + text)) <= 1, "\(bar.frame.width), from \(base)")
     expectSoundLayout(
       of: FindBarView(text: "clair", model: model, actions: nil),
-      sizes: [NSSize(width: 200, height: 36), NSSize(width: 1200, height: 36)])
+      sizes: [NSSize(width: 200, height: 32), NSSize(width: 1200, height: 32)])
   }
 
   /// In a pane too narrow for the bar, the field gives up its width first,
@@ -117,9 +117,9 @@ struct FindBarTests {
     layOut(bar)
     #expect(nearly(bar.frame.width, full - 32, in: bar))
     #expect(bar.frame.maxX == trailing)
-    // 32 pt too narrow: the field is 148 pt, its frame 2 pt wider each side.
-    #expect(nearly(bar.field.frame.width, 152, in: bar))
-    #expect(nearly(frame(of: bar.closeButton, in: bar).maxX, full - 32 - 10, in: bar))
+    // 32 pt too narrow: the field is 98 pt, its frame 2 pt wider each side.
+    #expect(nearly(bar.field.frame.width, 102, in: bar))
+    #expect(nearly(frame(of: bar.closeButton, in: bar).maxX, full - 32 - 3, in: bar))
     roomWidth?.constant = 60
     layOut(bar)
     #expect(bar.field.frame.width <= 2 * 2 + 0.5)
@@ -190,7 +190,7 @@ struct FindBarTests {
     #expect(!bar.previousButton.acceptsFirstResponder)
     #expect(
       [bar.previousButton, bar.nextButton, bar.closeButton].map { $0.accessibilityIdentifier() }
-        == ["chevron.up", "chevron.down", "xmark"])
+        == ["arrow.up", "arrow.down", "xmark"])
     #expect(
       [bar.previousButton, bar.nextButton, bar.closeButton].map { $0.accessibilityLabel() }
         == ["Previous match", "Next match", "Close"])
@@ -206,7 +206,7 @@ struct FindBarTests {
       try await Task.sleep(for: .milliseconds(10))
       layOut(bar)
     }
-    #expect(bar.result.text == "2 of 3")
+    #expect(bar.result.text == "2/3")
     #expect(bar.result.isAccessibilityElement())
     #expect(bar.result.accessibilityIdentifier() == "clair.findResult")
     #expect(bar.result.accessibilityValue() as? String == "2 of 3")

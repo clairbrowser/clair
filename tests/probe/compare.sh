@@ -386,6 +386,7 @@ bar-keyword       LD  bar_typed duckduckgo.com keyword clair
 page-find-empty   LD  in_new_tab find.html find_typed -
 page-find-count   LD  in_new_tab find.html find_typed needle
 page-find-none    LD  in_new_tab find.html find_typed zzzz
+page-find-hover   LD  in_new_tab find.html find_hovered needl xmark
 page-find-split   LD  with_split find_typed Counter
 [sidebar]
 header-rename     LDN header_edit rest
@@ -1269,6 +1270,13 @@ find_typed() {
   probe "key f cmd" "sleep 1" >/dev/null
   if [[ "$1" == - ]]; then probe "key delete" "sleep 1" >/dev/null; else probe "type $1" "sleep 1.5" >/dev/null; fi
   shoot
+  probe "key escape" "sleep 0.8" >/dev/null
+  away
+}
+# The same, with the pointer over the bar's button `$2`.
+find_hovered() {
+  probe "key f cmd" "sleep 1" "type $1" "sleep 1.5" tree >"$tree_file"
+  hover "$2"
   probe "key escape" "sleep 0.8" >/dev/null
   away
 }

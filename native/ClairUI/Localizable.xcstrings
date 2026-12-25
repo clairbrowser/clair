@@ -2520,7 +2520,7 @@
       }
     },
     "%lld of %lld" : {
-      "comment" : "Find field, beside the text to find. The placeholders are the number of the selected match and the number of matches on the page, as in \"2 of 5\".",
+      "comment" : "Find field, read by VoiceOver for the \"2/5\" it shows. The placeholders are the number of the selected match and the number of matches on the page, as in \"2 of 5\".",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2996,7 +2996,7 @@
       }
     },
     "0 of 0" : {
-      "comment" : "Find field, beside the text to find, when the page has no matches: none selected of none found.",
+      "comment" : "Find field, read by VoiceOver when the page has no matches: none selected of none found.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

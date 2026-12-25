@@ -34,32 +34,47 @@ enum FindKey: Equatable {
 }
 
 /// The find field at the focused pane's top-trailing corner: a magnifier, the
-/// field, the result and three buttons, in a row. The field holds what the
-/// user typed; the model gives it only the result, which the bar reads as it
-/// lays out.
+/// field, the result, the arrows, a line and the close button, in a row, as in
+/// Arc. The field holds what the user typed; the model gives it only the
+/// result, which the bar reads as it lays out.
 ///
 /// Its size is its content's. In a pane too narrow for it, which the window
 /// says at `.overlayFit`, the field gives up its width first; past that the
 /// bar reaches beyond its room rather than squeeze a button.
 final class FindBarView: ElementView, NSTextFieldDelegate {
   enum Metrics {
-    static let height: CGFloat = 36
-    static let padding: CGFloat = 10
-    static let spacing: CGFloat = 6
-    static let fieldWidth: CGFloat = 180
+    static let height: CGFloat = 32
+    static let leadingPadding: CGFloat = 9
+    static let magnifierSpacing: CGFloat = 8
+    static let fieldWidth: CGFloat = 130
     /// The field's height. Its frame is 2 pt beyond its room each side,
     /// where its alignment rectangle, which the row places, ends; VoiceOver
     /// reads it a point larger each way.
     static let fieldHeight: CGFloat = 16
-    static let resultMinimumWidth: CGFloat = 44
-    static let cornerRadius: CGFloat = 10
+    static let fieldSpacing: CGFloat = 6
+    static let resultMinimumWidth: CGFloat = 38
+    static let resultSpacing: CGFloat = 7
+    /// A button's side, which its hover fill takes, and its gap to the bar's
+    /// top, bottom and trailing end.
+    static let buttonSize: CGFloat = 26
+    static let buttonInset: CGFloat = 3
+    static let buttonCornerRadius: CGFloat = 5
+    static let dividerSize = NSSize(width: 1, height: 18)
+    static let dividerSpacing: CGFloat = 5
+    static let cornerRadius: CGFloat = 5
     static let borderWidth: CGFloat = 1
-    static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.15, 8, 3)
+    static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.25, 5, 3)
     static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
-    /// `.caption`, with digits of one width.
-    static let resultFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
-    /// The symbols, at the body font's size.
+    /// With digits of one width.
+    static let resultFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium)
     static let symbolSize: CGFloat = 13
+    static let closeSymbolSize: CGFloat = 12
+    /// The buttons' symbols and the result, a little lighter than the text.
+    static let foreground = NSColor.primary(opacity: 0.9)
+    static let backgroundColor = NSColor(name: nil) { $0.isDark ? OverlayStyle.backgroundColor : .white }
+    /// Only Dark Mode has a border: the shadow alone doesn't set the bar off
+    /// from a dark page.
+    static let borderColor = NSColor(name: nil) { $0.isDark ? NSColor(white: 1, alpha: 0.1) : .clear }
   }
 
   private let model: BrowserWindowModel
@@ -67,11 +82,12 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   private let fill = CALayer()
   private let border = CALayer()
   private let row = NSStackView()
-  private let magnifier = SymbolElementView("magnifyingglass", size: Metrics.symbolSize)
+  private let magnifier = SymbolElementView("magnifyingglass", size: Metrics.symbolSize, weight: .medium)
   let field = OverlayTextField()
   let result = FindResultView()
   let previousButton: FindButton
   let nextButton: FindButton
+  private let divider = DynamicFillView(color: .separatorColor)
   let closeButton: FindButton
   /// The text find opened with, searched once as the view joins its window,
   /// which steps to its next match.
@@ -91,19 +107,19 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     self.actions = actions
     committedText = text
     previousButton = FindButton(
-      symbol: "chevron.up",
+      symbol: "arrow.up",
       help: String(
         localized: "Previous match", bundle: #bundle,
         comment: "Find field's up-arrow button. Selects the previous place the text is found on the page."),
       shortcut: ["⇧", "↩"])
     nextButton = FindButton(
-      symbol: "chevron.down",
+      symbol: "arrow.down",
       help: String(
         localized: "Next match", bundle: #bundle,
         comment: "Find field's down-arrow button. Selects the next place the text is found on the page."),
       shortcut: ["↩"])
     closeButton = FindButton(
-      symbol: "xmark",
+      symbol: "xmark", symbolSize: Metrics.closeSymbolSize,
       help: String(localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on."),
       shortcut: ["esc"])
     super.init(.group, identifier: "clair.find")
@@ -126,7 +142,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     field.stringValue = text
     field.delegate = self
     field.setAccessibilityIdentifier("clair.findField")
-    // The field's room is 180 pt, which it gives up first in a narrow pane.
+    // The field's room is 130 pt, which it gives up first in a narrow pane.
     let fieldWidth = field.widthAnchor.constraint(equalToConstant: Metrics.fieldWidth)
     fieldWidth.priority = .overlayText
     previousButton.onClick = { [weak self] in self?.find(forward: false) }
@@ -135,12 +151,16 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     row.orientation = .horizontal
     row.alignment = .centerY
     row.distribution = .fill
-    row.spacing = Metrics.spacing
-    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.padding, bottom: 0, right: Metrics.padding)
+    row.spacing = 0
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.leadingPadding, bottom: 0, right: Metrics.buttonInset)
     row.setHuggingPriority(.defaultHigh, for: .horizontal)
-    for view in [magnifier, field, result, previousButton, nextButton, closeButton] as [NSView] {
+    for view in [magnifier, field, result, previousButton, nextButton, divider, closeButton] as [NSView] {
       row.addArrangedSubview(view)
     }
+    row.setCustomSpacing(Metrics.magnifierSpacing, after: magnifier)
+    row.setCustomSpacing(Metrics.fieldSpacing, after: field)
+    row.setCustomSpacing(Metrics.resultSpacing, after: result)
+    row.setCustomSpacing(Metrics.dividerSpacing, after: nextButton)
     addSubview(constrained: row)
     NSLayoutConstraint.activate([
       row.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -151,7 +171,9 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
       fieldWidth,
       field.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
       field.heightAnchor.constraint(equalToConstant: Metrics.fieldHeight),
-    ] + [magnifier, result, previousButton, nextButton, closeButton].map {
+      divider.widthAnchor.constraint(equalToConstant: Metrics.dividerSize.width),
+      divider.heightAnchor.constraint(equalToConstant: Metrics.dividerSize.height),
+    ] + [magnifier, result].map {
       $0.heightAnchor.constraint(equalTo: row.heightAnchor)
     })
     // Above the views: the border over the field's room.
@@ -178,12 +200,6 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
       openingText = nil
       actions?.find(text, forward: true)
     }
-  }
-
-  /// A symbol at the body font's size.
-  static func symbolImage(_ name: String) -> NSImage? {
-    NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: Metrics.symbolSize, weight: .regular))
   }
 
   // MARK: The model
@@ -270,8 +286,8 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      fill.backgroundColor = OverlayStyle.backgroundColor.cgColor
-      border.borderColor = NSColor.labelColor.faded(by: 0.1).cgColor
+      fill.backgroundColor = Metrics.backgroundColor.cgColor
+      border.borderColor = Metrics.borderColor.cgColor
       CATransaction.commit()
     }
   }
@@ -283,7 +299,7 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
     let find = model.find
     if find != shownFind {
       shownFind = find
-      result.text = find?.resultText ?? ""
+      result.show(find?.resultText ?? "", spoken: find?.spokenResultText ?? "")
     }
     super.layout()
     CATransaction.begin()
@@ -295,18 +311,21 @@ final class FindBarView: ElementView, NSTextFieldDelegate {
   }
 }
 
-/// The find field's result, "1 of 3", at the trailing end of its room, at
-/// least 44 pt wide. VoiceOver reads it as a static text, and doesn't find it
-/// while it's empty.
+/// The find field's result, "1/3", at the trailing end of its room, at least
+/// 38 pt wide. VoiceOver reads it as a static text, "1 of 3", and doesn't find
+/// it while it's empty.
 final class FindResultView: NSView {
   private let label = NSTextField.label(
-    font: FindBarView.Metrics.resultFont, color: OverlayStyle.secondaryColor, isElement: false, takesClicks: false)
+    font: FindBarView.Metrics.resultFont, color: FindBarView.Metrics.foreground, isElement: false, takesClicks: false)
 
-  var text = "" {
-    didSet {
-      guard text != oldValue else { return }
-      label.stringValue = text
-    }
+  /// What it shows, and what VoiceOver reads.
+  private(set) var text = ""
+  private(set) var spokenText = ""
+
+  func show(_ text: String, spoken: String) {
+    self.text = text
+    spokenText = spoken
+    if label.stringValue != text { label.stringValue = text }
   }
 
   override init(frame: NSRect) {
@@ -337,7 +356,7 @@ final class FindResultView: NSView {
   override func isAccessibilityElement() -> Bool { !text.isEmpty }
   override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
   override func accessibilityIdentifier() -> String { "clair.findResult" }
-  override func accessibilityValue() -> Any? { text }
+  override func accessibilityValue() -> Any? { spokenText }
   override func isAccessibilityEnabled() -> Bool { true }
   override func accessibilityChildren() -> [Any]? { [] }
 
@@ -348,19 +367,20 @@ final class FindResultView: NSView {
   }
 }
 
-/// One of find's three buttons: only its glyph, in the label colour, with no
-/// hover fill, dimmed while disabled, as wide as its symbol and as tall as the
-/// bar. The keys do what they do (Return, Shift+Return, Esc), so only the
-/// field takes the keyboard, even with keyboard navigation on. VoiceOver finds
-/// it by its symbol's name.
+/// One of find's three buttons: a square with the usual hover fill, which
+/// comes and goes at once, dimmed while disabled. The keys do what they do
+/// (Return, Shift+Return, Esc), so only the field takes the keyboard, even
+/// with keyboard navigation on. VoiceOver finds it by its symbol's name.
 final class FindButton: IconButton {
-  init(symbol: String, help: String, shortcut: [String]) {
-    let width = FindBarView.symbolImage(symbol)?.size.width ?? FindBarView.Metrics.symbolSize
+  init(
+    symbol: String, symbolSize: CGFloat = FindBarView.Metrics.symbolSize, help: String, shortcut: [String]
+  ) {
     super.init(
-      glyph: .symbol(symbol, size: FindBarView.Metrics.symbolSize, weight: .regular),
-      size: NSSize(width: width, height: FindBarView.Metrics.height))
-    hasHoverBackground = false
-    foreground = .labelColor
+      glyph: .symbol(symbol, size: symbolSize, weight: .medium),
+      size: NSSize(width: FindBarView.Metrics.buttonSize, height: FindBarView.Metrics.buttonSize))
+    cornerRadius = FindBarView.Metrics.buttonCornerRadius
+    fadesHoverBackground = false
+    foreground = FindBarView.Metrics.foreground
     self.help = help
     self.shortcut = shortcut
     setAccessibilityIdentifier(symbol)
