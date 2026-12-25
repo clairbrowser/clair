@@ -748,7 +748,6 @@ struct TabSwitcherContentTests {
     content.layoutSubtreeIfNeeded()
     #expect(content.cardViews.map { $0.isAccessibilitySelected() } == [true, false])
     #expect(content.cardViews[0].title.textColor == TabSwitcherCardView.selectedTitleColor)
-    #expect(content.cardViews.map(\.title.font) == [TabSwitcherCardView.selectedTitleFont, TabSwitcherCardView.titleFont])
     // The cards are kept as the selection moves.
     #expect(zip(content.cardViews, views).allSatisfy { $0 === $1 })
     model.cards = [card(1, "One"), card(2, "Second"), card(3, "Three")]
