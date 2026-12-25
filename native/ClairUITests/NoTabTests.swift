@@ -150,7 +150,11 @@ struct NoTabTests {
     #expect(model.showsNoTab)
     toolbar.needsLayout = true
     toolbar.layoutSubtreeIfNeeded()
+    toolbar.updateConstraintsForSubtreeIfNeeded()
     #expect(controls.allSatisfy { !$0.isEnabled })
+    // Dimmed, all alike: the header's fades once put reload and the split
+    // button back to full opacity.
+    #expect(controls.allSatisfy { $0.alphaValue == IconButton.disabledOpacity })
     #expect(toolbar.link.isHidden)
   }
 

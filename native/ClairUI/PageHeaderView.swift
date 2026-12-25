@@ -569,7 +569,9 @@ final class PageHeaderView: TitleBarAreaView {
     }
     if hostCollapsed.isActive != collapsed { hostCollapsed.isActive = collapsed }
     for view in fadeable {
-      let alpha: CGFloat = wanted[ObjectIdentifier(view)] != nil ? 1 : 0
+      // A button that's off stays dimmed.
+      let shown = (view as? IconButton)?.restingOpacity ?? 1
+      let alpha: CGFloat = wanted[ObjectIdentifier(view)] != nil ? shown : 0
       if view.alphaValue != alpha { view.alphaValue = alpha }
     }
   }

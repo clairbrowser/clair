@@ -248,8 +248,11 @@ class IconButton: NSButton {
     updateLook()
   }
 
+  /// Its opacity while nothing presses it: dimmed while it's off.
+  var restingOpacity: CGFloat { isEnabled ? 1 : opacityWhenDisabled }
+
   private func updateLook() {
-    alphaValue = (isEnabled ? 1 : opacityWhenDisabled) * (isPressed && dimsWhenPressed ? Self.pressedOpacity : 1)
+    alphaValue = restingOpacity * (isPressed && dimsWhenPressed ? Self.pressedOpacity : 1)
     contentTintColor = glyphColor
     if case .view(let view as TintedGlyph) = glyph { view.tint = glyphColor }
     updateFill(animated: false)
