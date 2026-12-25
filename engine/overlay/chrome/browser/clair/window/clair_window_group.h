@@ -88,6 +88,17 @@ class ClairWindowGroup {
   // The shown member shows another Space: clair.windows follows it.
   void ShownSpaceChanged(ClairBrowserWindow* member);
 
+  // Whether Clair opened the window at launch or by reopening the last one,
+  // rather than the user or a link while Clair ran. Such a window falls back to
+  // a Space's most recently active tab where it never showed one
+  // (ClairBrowserWindow::TabToShowIn()).
+  bool opened_at_launch() const { return opened_at_launch_; }
+  // The Space the group shows changed profile: shows it in the member for its
+  // profile, without that fallback, which would take the tab reopened in
+  // another window. A window that showed a still of one of its tabs opens the
+  // command bar, as when a still's tab closes.
+  void ShowSpaceInNewProfile();
+
   // The member holding the full-screen NSWindow, or null.
   ClairBrowserWindow* fullscreen_owner() const;
   // Whether the group is in macOS full screen.
@@ -102,13 +113,12 @@ class ClairWindowGroup {
   // The user closes the window: each member's tabs go to the most recently
   // active other group's member for that profile, created hidden if need be,
   // and the emptied members close. With no other group, every member closes
-  // through Chromium's close flow, hidden ones first. `closing`, if any, is a
-  // tab that closes with the window instead of being handed on.
+  // through Chromium's close flow, hidden ones first.
   //
   // The last regular window, outside a quit, first asks every member's pages,
   // hidden members first, and only once all have agreed commits the close: it
   // marks it and closes the members.
-  void CloseByUser(tabs::TabInterface* closing = nullptr);
+  void CloseByUser();
   // `member`'s close was cancelled, as by staying on a page that asked or
   // declining a warning: the group's close stops, and the members still
   // open stay.
@@ -124,9 +134,9 @@ class ClairWindowGroup {
   void MaybeCloseEmptyHiddenMember(ClairBrowserWindow* member);
 
   // --- Opening ---
-  // Opens `url`, or a new tab page when it's empty, in a new foreground tab of
-  // `space`: in the most recently active regular group, or a new window. `then`
-  // runs with the member that opened it, or null.
+  // Opens `url` in a new foreground tab of `space`, or shows the Space with no
+  // tab when it's empty: in the most recently active regular group, or a new
+  // window. `then` runs with the member that opened it, or null.
   static void OpenInSpace(
       const std::string& space,
       const GURL& url,
@@ -232,6 +242,7 @@ class ClairWindowGroup {
   // Each close the group starts, or stops, has its own number, so a late
   // answer to an earlier one is ignored.
   int close_generation_ = 0;
+  bool opened_at_launch_ = false;
   // Handing its pages over; it takes no part any more.
   bool handing_over_ = false;
   // The members session restore arranged, until the group switches; a

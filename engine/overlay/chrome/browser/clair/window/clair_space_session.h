@@ -71,10 +71,9 @@ void AddSpaceExtraData(tabs::TabInterface* tab,
 void ReadSpaceExtraData(content::WebContents* contents,
                         const std::map<std::string, std::string>& extra_data);
 
-// session_restore.cc, beside DropPeeks: drops the tabs on the new tab page and
-// the windows left without tabs, so the new tab page a launch opens is the
-// only one, and the tabs of pins and favorites the last window's close
-// unloaded. A window whose selected tab is dropped selects its most recently
+// session_restore.cc, beside DropPeeks: drops the tabs on the new tab page, a
+// window's placeholder among them, and the windows left without tabs, and the
+// tabs of pins and favorites the last window's close unloaded. A window whose selected tab is dropped selects its most recently
 // active kept one. A tab left alone of its split forgets the split's name.
 void DropTabsNotRestored(
     std::vector<std::unique_ptr<sessions::SessionWindow>>* windows);

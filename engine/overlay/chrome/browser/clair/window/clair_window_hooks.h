@@ -71,7 +71,9 @@ bool IsNativeWindow(const BrowserWindowInterface* browser);
 
 // tab_strip_model.cc: where a native window puts a tab added without a
 // position it must keep, which is the top of its sidebar, or below the tab it
-// came from for a link opened in a new tab; or -1, to let Chromium decide.
+// came from for a link opened in a new tab; or -1, to let Chromium decide. The
+// new tab page Chromium opens an empty window on becomes its placeholder: the
+// window shows no tab.
 // `tab`, `index`, `transition` and `add_types` are AddTab's.
 int NewTabIndex(const TabStripModel& model,
                 tabs::TabInterface& tab,
@@ -133,8 +135,9 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
 // `contents`, a tab of `browser`, is about to close because its page or an
 // extension closed it (window.close(), chrome.tabs.remove). When a native
 // window shows it, the window first shows the tab a close by the user would,
-// in the same Space, or opens a new tab page there, so Chromium picks none
-// by strip order. Does nothing otherwise.
+// in the same Space, or no tab, so Chromium picks none by strip order and keeps
+// the window open. Closing the window's placeholder puts another in its place.
+// Does nothing otherwise.
 void WillCloseContents(BrowserWindowInterface* browser,
                        content::WebContents* contents);
 

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <limits>
 #include <map>
+#include <set>
 #include <utility>
 
 #include "base/barrier_closure.h"
@@ -653,6 +654,23 @@ class ClairSpaceTabs::ProgressObserver
   void LoadProgressChanged(double progress) override {
     owner_->TabChanged(web_contents());
   }
+  void DidStartNavigation(content::NavigationHandle* handle) override {
+    // Its own page, by the address the user would see: chrome://newtab loads
+    // from another.
+    if (!handle->IsInPrimaryMainFrame() || handle->IsSameDocument() ||
+        !IsPlaceholder(web_contents())) {
+      return;
+    }
+    content::NavigationEntry* entry = handle->GetNavigationEntry();
+    if (clair::IsNewTabPageURL(entry ? entry->GetVirtualURL()
+                                     : handle->GetURL())) {
+      return;
+    }
+    if (ClairBrowserWindow* window =
+            ClairBrowserWindow::FromWebContents(web_contents())) {
+      window->PlaceholderNavigates(web_contents());
+    }
+  }
   void TitleWasSet(content::NavigationEntry* entry) override {
     owner_->BoundTabUpdated(web_contents());
   }
@@ -932,6 +950,12 @@ void ClairSpaceTabs::MarkPlaceholder(content::WebContents* contents) {
 // static
 bool ClairSpaceTabs::IsPlaceholder(content::WebContents* contents) {
   return contents && contents->GetUserData(kPlaceholderKey);
+}
+
+// static
+bool ClairSpaceTabs::HasPlace(content::WebContents* contents) {
+  SpaceTag* tag = GetTag(contents);
+  return tag && (!tag->space.empty() || !tag->pin.empty());
 }
 
 // static
@@ -2518,8 +2542,7 @@ void ClairSpaceTabs::OnTabStripModelChanged(
         }
         Unwatch(removed.contents);
         Remove(removed.tab);
-        // A window showing a still of the tab shows its placeholder as a new
-        // tab page.
+        // A window showing a still of the tab shows no tab.
         if (removed.remove_reason == TabRemovedReason::kDeleted &&
             removed.tab) {
           const tabs::TabHandle handle = removed.tab->GetHandle();
@@ -2891,7 +2914,7 @@ tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
 }
 
 // Closes `row` and its Peek at once, without their pages asking before leaving.
-// A window with a still of it shows a new tab page.
+// A window with a still of it shows no tab.
 void CloseReopened(tabs::TabHandle handle) {
   tabs::TabInterface* row = handle.Get();
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(row);
@@ -2926,7 +2949,7 @@ void SwapGroupsShowing(const std::string& space) {
     ClairBrowserWindow* shown = group->shown();
     if (shown && group->shown_space() == space &&
         ClairProfiles::IDOf(shown->browser()->GetProfile()) != profile) {
-      group->ShowSpace(space);
+      group->ShowSpaceInNewProfile();
     }
   }
 }
@@ -2974,6 +2997,17 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
             auto reopened_of = base::MakeRefCounted<
                 base::RefCountedData<std::map<tabs::TabHandle, tabs::TabHandle>>>();
             const std::string profile = ClairProfiles::IDOf(loaded);
+            // What each window shows now: the first row to reopen swaps every
+            // window showing the Space, and hides what the others show.
+            std::set<tabs::TabHandle> shown_rows;
+            for (const tabs::TabHandle& handle : rows) {
+              ClairBrowserWindow* holder =
+                  ClairBrowserWindow::HolderOf(handle.Get());
+              if (holder && holder->IsActiveRow(handle.Get()) &&
+                  !holder->IsHiddenMember()) {
+                shown_rows.insert(handle);
+              }
+            }
             int rank = first_rank;
             for (const tabs::TabHandle& handle : rows) {
               tabs::TabInterface* row = handle.Get();
@@ -2983,8 +3017,7 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               if (!row || !group) {
                 continue;
               }
-              const bool shown =
-                  holder->IsActiveRow(row) && !holder->IsHiddenMember();
+              const bool shown = shown_rows.contains(handle);
               const std::string previous = group->shown_space();
               const GURL url = row->GetContents()->GetVisibleURL();
               const int this_rank = rank++;

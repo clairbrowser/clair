@@ -566,6 +566,11 @@ typedef NS_ENUM(NSInteger, ClairOpenDisposition) {
   ClairOpenDispositionNewBackgroundTab = 2,
   // Opens a new browser window.
   ClairOpenDispositionNewWindow = 3,
+  // Navigates the active tab, the page taking the place of the one it shows in
+  // its history, so Back can't return to that one: for a split's new pane, on
+  // its new tab page. A suggestion that switches to an open tab instead closes
+  // the active tab.
+  ClairOpenDispositionReplacingCurrentPage = 4,
 } NS_SWIFT_NAME(OpenDisposition);
 
 // Why the command bar is open.
@@ -1254,15 +1259,16 @@ NS_SWIFT_NAME(ClairBrowser)
 
 // The Space the window shows. Its active tab always belongs to it: when another
 // tab becomes active for any reason, the window shows that tab's Space, except
-// while it shows a still (-stillTabID), whose placeholder tab belongs to no
-// Space. Its rows are all of -[ClairHost tabsInSpace:], whichever window holds
+// while it shows a still (-stillTabID) or no tab, over a hidden placeholder tab
+// in no Space. Its rows are all of -[ClairHost tabsInSpace:], whichever window holds
 // each. An incognito or guest window shows a Space of its own, which isn't in
 // -[ClairHost spaces] and can't be switched, and lists only the tabs with its
 // own `browserID`.
 @property(nonatomic, readonly, copy) ClairSpaceID shownSpaceID;
 
-// The active tab, or ClairTabIDNone. While the window shows a still, it is
-// the hidden placeholder tab, which has no row.
+// The active tab, or ClairTabIDNone while the window shows a still or no tab.
+// Chromium then has a hidden placeholder tab active, which has no row, and which
+// ClairUI never hears of.
 @property(nonatomic, readonly) ClairTabID activeTabID;
 
 // --- The still ---
@@ -1645,10 +1651,13 @@ NS_SWIFT_NAME(ClairWindow)
 // Opens the command bar.
 - (void)showCommandBarWithMode:(ClairCommandBarMode)mode NS_SWIFT_NAME(showCommandBar(mode:));
 // Whether the command bar is open and the user has typed, moved its selection
-// or deleted a suggestion in it. A tab restored after the launch takes the
-// place of the launch's new tab page only while this is NO; showing it closes
-// the command bar, as any change of the active tab does.
+// or deleted a suggestion in it. A tab restored after the launch shows in a
+// window with no tab only while this is NO; showing it closes the command bar,
+// as any change of the active tab does.
 @property(nonatomic, readonly) BOOL commandBarIsTouched;
+// Whether the command bar is open. Chromium asks before it opens it for a window
+// with no tab: -showCommandBarWithMode: closes one that is open.
+@property(nonatomic, readonly) BOOL commandBarIsOpen;
 
 // --- Find ---
 // Shows the find field holding `text`. With `focus`, the field takes the

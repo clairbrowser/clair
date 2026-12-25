@@ -145,6 +145,7 @@ WEB_CONTENTS_USER_DATA_KEY_IMPL(PageBackground);
 WindowOpenDisposition DispositionFor(ClairOpenDisposition disposition) {
   switch (disposition) {
     case ClairOpenDispositionCurrentTab:
+    case ClairOpenDispositionReplacingCurrentPage:
       return WindowOpenDisposition::kCurrentTab;
     case ClairOpenDispositionNewForegroundTab:
       return WindowOpenDisposition::kNewForegroundTab;
@@ -224,6 +225,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   // macOS, where Cmd is the new-tab modifier.
   switch (disposition) {
     case ClairOpenDispositionCurrentTab:
+    case ClairOpenDispositionReplacingCurrentPage:
       return ui::EF_NONE;
     case ClairOpenDispositionNewForegroundTab:
       return ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN;
@@ -616,7 +618,9 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 - (ClairTabID)activeTabID {
   TabStripModel* strip = self.tabStrip;
   content::WebContents* active = strip ? strip->GetActiveWebContents() : nullptr;
-  return clair::TabIDOf(active);
+  // The placeholder under a still or no tab is hidden from ClairUI.
+  return ClairSpaceTabs::IsPlaceholder(active) ? ClairTabIDNone
+                                               : clair::TabIDOf(active);
 }
 
 - (ClairTabID)stillTabID {
@@ -971,6 +975,8 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
   NavigateParams params(browser, gurl, ui::PAGE_TRANSITION_TYPED);
   params.disposition = DispositionFor(disposition);
+  params.should_replace_current_entry =
+      disposition == ClairOpenDispositionReplacingCurrentPage;
   // Another site leaves a favorite's page as it is, in a new Today tab.
   if (params.disposition == WindowOpenDisposition::kCurrentTab &&
       clair::LeavesFavorite(_browserWindow, gurl)) {

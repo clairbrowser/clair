@@ -70,6 +70,67 @@ bool ClairIsRemovedCommand(int command) {
 
 namespace {
 
+// Whether `command` acts on the shown tab or its page, so it does nothing in a
+// window that shows no tab. Chromium has its placeholder active there, and
+// enables most of these for any page: the tab-state commands of
+// BrowserCommandController, and those that act on the active tab whatever its
+// state. Close Tab, Open Location Bar and the commands over the sidebar's rows
+// aren't among them.
+bool ActsOnShownTab(int command) {
+  switch (command) {
+    case IDC_BACK:
+    case IDC_FORWARD:
+    case IDC_RELOAD:
+    case IDC_RELOAD_BYPASSING_CACHE:
+    case IDC_RELOAD_CLEARING_CACHE:
+    case IDC_STOP:
+    case IDC_HOME:
+    case IDC_DUPLICATE_TAB:
+    case IDC_MOVE_TAB_NEXT:
+    case IDC_MOVE_TAB_PREVIOUS:
+    case IDC_MOVE_TAB_TO_NEW_WINDOW:
+    case IDC_NEW_SPLIT_TAB:
+    case IDC_WINDOW_MUTE_SITE:
+    case IDC_WINDOW_PIN_TAB:
+    case IDC_WINDOW_GROUP_TAB:
+    case IDC_WINDOW_CLOSE_TABS_TO_RIGHT:
+    case IDC_WINDOW_CLOSE_OTHER_TABS:
+    case IDC_FOCUS_THIS_TAB:
+    case IDC_BOOKMARK_THIS_TAB:
+    case IDC_VIEW_SOURCE:
+    case IDC_SAVE_PAGE:
+    case IDC_PRINT:
+    case IDC_BASIC_PRINT:
+    case IDC_EMAIL_PAGE_LOCATION:
+    case IDC_COPY_URL:
+    case IDC_SHOW_TRANSLATE:
+    case IDC_SEND_TAB_TO_SELF:
+    case IDC_QRCODE_GENERATOR:
+    case IDC_SHARING_HUB:
+    case IDC_SHARING_HUB_SCREENSHOT:
+    case IDC_OPEN_IN_CHROME:
+    case IDC_INSTALL_PWA:
+    case IDC_CREATE_SHORTCUT:
+    case IDC_READING_LIST_MENU_ADD_TAB:
+    case IDC_TOGGLE_REQUEST_TABLET_SITE:
+    case IDC_FIND:
+    case IDC_FIND_NEXT:
+    case IDC_FIND_PREVIOUS:
+    case IDC_CLOSE_FIND_OR_STOP:
+    case IDC_ZOOM_PLUS:
+    case IDC_ZOOM_NORMAL:
+    case IDC_ZOOM_MINUS:
+    case IDC_DEV_TOOLS:
+    case IDC_DEV_TOOLS_CONSOLE:
+    case IDC_DEV_TOOLS_DEVICES:
+    case IDC_DEV_TOOLS_INSPECT:
+    case IDC_DEV_TOOLS_TOGGLE:
+      return true;
+    default:
+      return false;
+  }
+}
+
 // Whether `event` is `item`'s key equivalent, whether or not the item is
 // enabled.
 bool MatchesKeyEquivalent(NSMenuItem* item, NSEvent* event) {
@@ -164,6 +225,9 @@ bool ExecuteCommand(ClairBrowserWindow* window,
         !window->HasRowForTabCommand(command)) {
       return false;
     }
+  }
+  if (ActsOnShownTab(command) && window->shows_no_tab()) {
+    return true;
   }
   if (command == IDC_NEW_TAB && window->clair_window()) {
     [window->clair_window() showCommandBarWithMode:ClairCommandBarModeNewTab];
@@ -275,6 +339,9 @@ bool ExecuteCommand(ClairBrowserWindow* window,
       break;
     default:
       break;
+  }
+  if (ActsOnShownTab(command) && browser_window->shows_no_tab()) {
+    return NO;
   }
   return enable;
 }
