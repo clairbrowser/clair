@@ -99,6 +99,51 @@ struct RecentTabsTests {
     #expect(recents == ["Docs"])
   }
 
+  /// tab-switcher, "Tabs opened in the background", "Two links": a tab opened in the background
+  /// was missing from the recents until the window showed it.
+  @Test func aBackgroundTabComesAfterTheShownOne() {
+    window.browser.addTab(title: "Mail")
+    window.browser.addTab(title: "Docs")
+    window.browser.addTab(title: "News", activate: false)
+    let recipes = window.browser.addTab(title: "Recipes", activate: false)
+    #expect(recents == ["Docs", "Recipes", "News", "Mail"])
+    window.browser.activate(tab: recipes.tabID)
+    #expect(recents == ["Recipes", "Docs", "News", "Mail"])
+  }
+
+  /// tab-switcher, "Opened in another window".
+  @Test func aTabOpenedInAnotherWindowStaysOut() {
+    let w = SharedWindows()
+    w.b.addTab(title: "News", activate: false)
+    #expect(w.controllerA.recentTabIDs == [w.docs.tabID, w.notes.tabID])
+  }
+
+  /// Opening a tab isn't showing it: a page dragged onto itself is split with
+  /// the tab shown before, never with one opened in the background since.
+  @Test func openedTabsAreNotTheShownOnes() {
+    let tabs: [TabID: any ClairTab] = [
+      1: FakeTab(id: 1, title: "Mail"), 2: FakeTab(id: 2, title: "Docs"), 3: FakeTab(id: 3, title: "News"),
+    ]
+    var recents = RecentTabs([2, 1])
+    recents.open(3, in: tabs)
+    #expect(recents.ids == [2, 3, 1])
+    #expect(recents.shownIDs == [2, 1])
+    // One that's listed keeps its place.
+    recents.open(1, in: tabs)
+    #expect(recents.ids == [2, 3, 1])
+    // Joined to a split with a tab the window showed, its row was shown.
+    let split: [TabID: any ClairTab] = [
+      1: FakeTab(id: 1, title: "Mail", splitPartnerID: 3), 2: FakeTab(id: 2, title: "Docs"),
+      3: FakeTab(id: 3, title: "News", splitPartnerID: 1, isLeadingPane: true),
+    ]
+    var joined = recents
+    joined.prune(in: split)
+    #expect(joined.ids == [2, 3])
+    #expect(joined.shownIDs == [2, 3])
+    recents.show(3, in: tabs)
+    #expect(recents.shownIDs == [3, 2, 1])
+  }
+
   /// The still's placeholder is in no Space, and never enters the list.
   @Test func theStillsPlaceholderNeverEnters() {
     let w = SharedWindows()

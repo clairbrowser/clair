@@ -1535,6 +1535,11 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
   if (IsPlaceholder(contents)) {
     return;
   }
+  // A restored, imported or moved tab has a place already. One restored from a
+  // session without Clair's tags has none.
+  if (!HasPlace(contents) && !SessionRestore::IsRestoring(profile_)) {
+    opened_tabs_.push_back(tab->GetHandle());
+  }
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
   SpaceTag* tag = GetTag(contents);
   // A tab restored or opened for a pin binds to it, unless the pin is gone or
@@ -2342,6 +2347,13 @@ void ClairSpaceTabs::Flush() {
       WriteSessionTags(space);
     }
     clair::NotifyTabsInSpace(space);
+  }
+  // After the lists that add them.
+  for (const tabs::TabHandle& handle : std::exchange(opened_tabs_, {})) {
+    if (ClairBrowserWindow* holder =
+            ClairBrowserWindow::HolderOf(handle.Get())) {
+      [holder->clair_window() tabDidOpen:handle.raw_value()];
+    }
   }
   std::set<tabs::TabHandle> bound = std::move(changed_bound_);
   changed_bound_.clear();

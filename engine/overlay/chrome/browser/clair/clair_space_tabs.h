@@ -382,6 +382,8 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   std::set<tabs::TabHandle> moving_;
   std::set<std::string> changed_spaces_;
   std::set<int32_t> changed_tabs_;
+  // New tabs their windows haven't been told of (-[ClairWindow tabDidOpen:]).
+  std::vector<tabs::TabHandle> opened_tabs_;
   bool flush_posted_ = false;
   base::CallbackListSubscription session_restored_subscription_;
   base::ScopedMultiSourceObservation<infobars::InfoBarManager,

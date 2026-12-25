@@ -671,6 +671,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     host.pageViews[tab.tabID] = NSView()
     let at = spaceIndex(forWindowIndex: index, inSpace: shownSpaceID)
     mutate(shownSpaceID) { $0.insert(tab, at: min(at, $0.count)) }
+    clairWindow?.tabDidOpen(tab.tabID)
     if activate || allTabs.count == 1 {
       setActive(tab.tabID)
     }
@@ -1313,6 +1314,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     let copy = FakeTab(id: host.newTabID(), title: title, url: url, spaceID: shownSpaceID, browserID: browserID)
     host.pageViews[copy.tabID] = NSView()
     mutate(shownSpaceID) { $0.insert(copy, at: 0) }
+    clairWindow?.tabDidOpen(copy.tabID)
     return copy.tabID
   }
 
@@ -1711,6 +1713,7 @@ final class RecordingWindow: NSObject, ClairWindow {
     calls.append("space \(spaceID) from \(previousSpaceID ?? "-")")
   }
 
+  func tabDidOpen(_ tabID: TabID) { calls.append("open \(tabID)") }
   func activeTabDidChange(_ tabID: TabID) { calls.append("active \(tabID)") }
   func stillDidChange() { calls.append("still") }
   func devToolsDidChange() { calls.append("devtools") }

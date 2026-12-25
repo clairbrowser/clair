@@ -1623,6 +1623,10 @@ NS_SWIFT_NAME(ClairWindow)
                        from:(nullable ClairSpaceID)previousSpaceID
                swappedInFor:(ClairBrowserID)outgoingBrowserID
     NS_SWIFT_NAME(shownSpaceDidChange(_:from:swappedInFor:));
+// A new tab opened in the window, in the background or about to become active:
+// not one restored, imported or moved from another window. It comes after the
+// list that adds the tab, and before the -activeTabDidChange: that shows it.
+- (void)tabDidOpen:(ClairTabID)tabID NS_SWIFT_NAME(tabDidOpen(_:));
 // Another tab became active; its page view is -[ClairBrowser pageViewForTab:].
 - (void)activeTabDidChange:(ClairTabID)tabID NS_SWIFT_NAME(activeTabDidChange(_:));
 // The active tab's docked DevTools view or layout changed.
