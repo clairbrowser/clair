@@ -52,6 +52,11 @@ struct ImportHome {
   func addArc() throws {
     try FileManager.default.copyItem(
       at: Self.unitFixtures.appending(path: "home/Library/Application Support/Arc"), to: support.appending(path: "Arc"))
+    // One of its Today tabs is the suite's own page.
+    let sidebar = support.appending(path: "Arc/StorableSidebar.json")
+    try String(contentsOf: sidebar, encoding: .utf8)
+      .replacingOccurrences(of: "https://en.wikipedia.org/wiki/Europe", with: page("arc-today"))
+      .write(to: sidebar, atomically: true, encoding: .utf8)
     try ChromiumHistory.write(
       to: support.appending(path: "Arc/User Data/Profile 6/History"),
       pages: [(page("arc-history"), "Clair Arc History Page", Date.now.addingTimeInterval(-3600))])

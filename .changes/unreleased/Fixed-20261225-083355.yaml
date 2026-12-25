@@ -1,0 +1,3 @@
+kind: Fixed
+body: Tabs imported from another browser no longer show “This page crashed” after Clair restarts.
+time: 2026-12-25T08:33:55.13743-05:00

@@ -1,0 +1,27 @@
+# Loads a restored tab whose page never loaded before it was saved.
+#
+# A NavigationEntry made by NavigationController::CreateNavigationEntry has -1
+# for its sequence numbers until its page commits. Saved before that, as an
+# import's unloaded Today tabs were (clair_importer.mm), its page state holds
+# the -1, which the renderer takes for a real number, since only 0 means none,
+# and reports as the page commits. Chromium 159 kills the renderer for it
+# (RFH_INVALID_DOCUMENT_SEQUENCE_NUMBER), so after a relaunch each of those tabs
+# showed the crashed page. The importer now saves 0. This hunk is for the
+# sessions already saved, and for Reopen Closed Tab.
+
+--- a/content/browser/renderer_host/navigation_entry_impl.cc
++++ b/content/browser/renderer_host/navigation_entry_impl.cc
+@@ -629,6 +629,13 @@
+     return;
+   }
+ 
++  // Clair: a page saved before it loaded has no sequence numbers yet. 0 says so
++  // to the renderer, which then makes its own.
++  if (exploded_state.top.document_sequence_number == -1) {
++    exploded_state.top.item_sequence_number = 0;
++    exploded_state.top.document_sequence_number = 0;
++  }
++
+   RecursivelyGenerateFrameEntries(
+       static_cast<NavigationEntryRestoreContextImpl*>(context),
+       exploded_state.top, std::move(exploded_state.referenced_files),

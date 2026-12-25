@@ -212,7 +212,8 @@ final class OnboardingTests: NativeWindowTestCase {
   /// brought saved as profiles and Spaces. The tabs the user hasn't opened
   /// come back too, of every profile and on the Space the window showed,
   /// after the window closes and after a relaunch: they have never loaded, so
-  /// only the importer tells the session their URLs.
+  /// only the importer tells the session their URLs. Their pages load after
+  /// the relaunch.
   ///
   /// A runtime test for the first run and for what's written to disk and
   /// read by another launch: the session, the profiles and the Spaces.
@@ -246,6 +247,14 @@ final class OnboardingTests: NativeWindowTestCase {
     let back = await browser.waitForSpace(space, seconds: 60)
     XCTAssertTrue(back, "Clair came back on \(browser.spaceName), not on \(space)")
     try await expectTodayTabs(browser, "after a relaunch")
+    // Its page loads. Chromium killed each one that had never loaded before the
+    // quit, as the session held no valid sequence number for it.
+    let loads = await Harness.wait(for: 60) {
+      let page = try await browser.session(endingWith: "?arc-today")
+      defer { page.close() }
+      return try await page.evaluate("document.title") as? String == "Clair runtime test page"
+    }
+    XCTAssertTrue(loads, "An imported tab's page doesn't load after a relaunch")
   }
 
   /// A quit before Get Started, here on the import's last screen: onboarding
