@@ -707,7 +707,7 @@ The command bar SHALL open by itself, for a new tab (`command-bar`), when a wind
 - **THEN** the window shows no tab, with the command bar open
 
 ### Requirement: What a new window shows
-A new window SHALL show the Space of the window it was opened from, or the Space last shown when no window is open, with no tab and the command bar open.
+A window opened while another that isn't incognito or guest is open SHALL show the Space of the window it was opened from, with no tab and the command bar open. With none open, it SHALL open as `browser-window`, "Reopening with no window open", says.
 
 #### Scenario: From a window
 - **WHEN** a window shows "Work", and the user presses Cmd+N in it

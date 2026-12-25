@@ -192,7 +192,7 @@ guest             LDN relaunched --guest rest
 guest-hover       LD  relaunched --guest hover clair.tabRow
 guest-new         LD  relaunched --guest hover clair.footerNew
 new-window        LDN new_window rest
-new-window-hover  LD  new_window hover_in_sidebar clair.siteControls
+new-window-hover  LD  new_window hover clair.newTabRow
 page-no-tab       LD  new_window rest
 history-back      LDN in_new_tab counter.html?first loaded counter.html?second rest
 hover-back-on     LD  in_new_tab counter.html?first loaded counter.html?second hover clair.back
@@ -380,7 +380,7 @@ popover-toolbar-controls-three LD relaunched --extensions,--more-extensions,1 in
 popover-toolbar-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
 popover-toolbar-controls-menu L relaunched --extensions,--more-extensions,1 in_controls click_open clair.siteControlsMore
 [command-bar-find]
-bar-none          LD  incognito rest
+bar-none          LD  incognito bar_typed -
 bar-one           LD  incognito with_tabs 2 bar_typed -
 bar-five          LD  incognito with_tabs 6 bar_typed -
 bar-selected      LD  incognito with_tabs 6 bar_typed - down

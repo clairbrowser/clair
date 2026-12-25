@@ -19,8 +19,8 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
   let mode: CommandBarMode
   /// Whether the page chosen takes the place of the active tab's in its
   /// history: on a split's new pane, which Back would return to its new tab
-  /// page.
-  let replacesPage: Bool
+  /// page. Asked as the page is chosen.
+  @ObservationIgnored let replacesPage: () -> Bool
   /// What's in the field, without the keyword in keyword mode.
   private(set) var text: String
   /// The suggestions, best first.
@@ -47,7 +47,8 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
   /// Opens a session on `browser`. `onClose` runs once when the bar closes,
   /// with whether something was opened.
   init(
-    mode: CommandBarMode, text: String = "", replacesPage: Bool = false, browser: any ClairBrowser,
+    mode: CommandBarMode, text: String = "", replacesPage: @escaping () -> Bool = { false },
+    browser: any ClairBrowser,
     onClose: @escaping (Bool) -> Void
   ) {
     self.mode = mode
@@ -114,7 +115,7 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     guard !isClosed, let suggestion = selectedSuggestion else {
       return false
     }
-    let disposition = Self.disposition(mode: mode, newTab: newTab, replacesPage: replacesPage)
+    let disposition = Self.disposition(mode: mode, newTab: newTab, replacesPage: replacesPage())
     session?.open(suggestion: suggestion.suggestionID, disposition: disposition)
     close(opened: true)
     return true

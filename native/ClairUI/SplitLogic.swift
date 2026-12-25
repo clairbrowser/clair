@@ -27,6 +27,17 @@ struct ShownSplit: Equatable {
 enum SplitLogic {
   // MARK: The shown split
 
+  /// Whether `tab`, which became active, is the new pane asked for beside
+  /// `target`: a tab on its new tab page that the window didn't list in `known`,
+  /// split with `target` or, for a pinned tab or favorite, with a new copy of
+  /// its page.
+  static func isNewPane(_ tab: (any ClairTab)?, of target: TabID, known: Set<TabID>) -> Bool {
+    guard let tab, tab.isNewTabPage, !known.contains(tab.tabID), tab.splitPartnerID != ClairTabIDNone else {
+      return false
+    }
+    return tab.splitPartnerID == target || !known.contains(tab.splitPartnerID)
+  }
+
   /// Whether a split's new pane `tab` goes as its command bar closes: when no
   /// page was chosen and it's still on its new tab page, as another app's link
   /// may have loaded one.

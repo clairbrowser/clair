@@ -168,6 +168,31 @@ struct NoTabTests {
     #expect(!SplitLogic.closesNewPane(nil, opened: false))
   }
 
+  /// A split the engine never made, as when its tab closed first, leaves the
+  /// next new tab page alone: no command bar opens on it, and none closes it.
+  @Test func onlyThePaneAskedForIsTheNewPane() throws {
+    let news = w.browser.addTab(title: "News", url: "https://news.example/")
+    controller.splitWithNewTab(9_999)
+    #expect(model.shownSplit == nil)
+    let page = w.browser.addTab(url: "chrome://newtab/")
+    #expect(model.commandBar == nil)
+    #expect(w.browser.tabs.contains { $0.tabID == page.tabID })
+    #expect(!SplitLogic.isNewPane(page, of: news.tabID, known: [news.tabID]))
+  }
+
+  /// A page an extension loads in the new pane keeps its place in the history,
+  /// and the pane stays.
+  @Test func aPageLoadedInTheNewPaneStays() throws {
+    w.browser.addTab(title: "News", url: "https://news.example/")
+    controller.addSplitView()
+    let bar = try #require(model.commandBar)
+    let pane = try #require(w.browser.tabs.first { $0.tabID == model.activeTabID } as? FakeTab)
+    w.browser.change(pane.with(title: "Example", url: "https://example.com/"))
+    #expect(!bar.replacesPage())
+    bar.cancel()
+    #expect(model.shownSplit != nil)
+  }
+
   @Test func aPagesPlaceInItsHistory() {
     #expect(CommandBarModel.disposition(mode: .currentTab, newTab: false, replacesPage: true) == .replacingCurrentPage)
     #expect(CommandBarModel.disposition(mode: .currentTab, newTab: false, replacesPage: false) == .currentTab)
@@ -180,7 +205,7 @@ struct NoTabTests {
     let mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
     let news = w.browser.addTab(title: "News", url: "https://news.example/")
     controller.addSplitView()
-    #expect(try #require(model.commandBar).replacesPage)
+    #expect(try #require(model.commandBar).replacesPage())
     model.commandBar?.cancel()
     #expect(model.shownSplit == nil)
     #expect(model.activeTabID == news.tabID)

@@ -277,7 +277,7 @@ extension BrowserWindowController: SplitActions {
 
   func splitWithNewTab(_ tabID: TabID) {
     // The command bar opens on the new pane once it's active.
-    opensCommandBarOnNewPane = true
+    newPaneRequest = (tabID, Set(model.allTabs.map(\.tabID)))
     browser?.splitWithNewTab(tabID)
   }
 

@@ -98,9 +98,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private(set) lazy var downloadFlights = DownloadFlightController(
     overlays: overlays, landing: { [weak self] in self?.downloadFlightLanding },
     catchLanding: { [weak self] in self?.sidebar.sidebarView.catchDownloadLanding() })
-  /// Add Split View and New Tab open the command bar on the new pane once
-  /// it's active.
-  var opensCommandBarOnNewPane = false
+  /// Add Split View and New Tab asked for a new pane, which the command bar
+  /// opens on once it's active: the tab to split, and the tabs the window
+  /// listed then, by which the pane is told from any other (`SplitLogic
+  /// .isNewPane`). The engine makes none when the tab has gone meanwhile.
+  var newPaneRequest: (target: TabID, known: Set<TabID>)?
   /// When a closed folder's popover shows and goes, and its panel.
   let folderPopover: FolderPopoverController
   /// A page of a split that wasn't open, chosen in a folder's popover, which
@@ -758,8 +760,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
     showPages()
     devToolsDidChange()
-    if opensCommandBarOnNewPane, switched, model.activeTab?.isNewTabPage != false {
-      opensCommandBarOnNewPane = false
+    if switched, let request = newPaneRequest,
+      SplitLogic.isNewPane(model.activeTab, of: request.target, known: request.known)
+    {
+      newPaneRequest = nil
       showCommandBar(mode: .currentTab, onNewPane: tabID)
     }
   }
@@ -909,8 +913,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       if open.mode == mode { return }
     }
     let text = mode == .currentTab ? URLDisplay.editingText(for: model.activeTab) : ""
+    // Only while the pane is on its new tab page: a page an extension loaded in
+    // it meanwhile keeps its place in the history.
+    let replacesPage = { [weak self] in
+      guard let self, let newPane else { return false }
+      return self.model.allTabs.first { $0.tabID == newPane }?.isNewTabPage == true
+    }
     model.commandBar = CommandBarModel(
-      mode: mode, text: text, replacesPage: newPane != nil, browser: browser
+      mode: mode, text: text, replacesPage: replacesPage, browser: browser
     ) { [weak self] opened in
       guard let self else { return }
       self.model.commandBar = nil
