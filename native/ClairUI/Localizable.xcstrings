@@ -19682,6 +19682,9 @@
         }
       }
     },
+    "New Split" : {
+      "comment" : "Row of the popover the sidebar's + button opens. Splits the window's tab with a new tab."
+    },
     "New Tab" : {
       "comment" : "Item of the menu that splits a tab: opens a new tab beside it.\nThe row below the sidebar's pinned tabs, and the item in the sidebar's + menu. Opens a new tab.",
       "localizations" : {

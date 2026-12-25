@@ -176,15 +176,15 @@ extension Browser {
   /// one press, as Arc's allows, pressing the plus button, moving onto New
   /// Folder while holding and releasing there (sidebar spec, "Opening the
   /// plus menu"). The popover isn't there before the press, so the row's
-  /// place is worked out from the button's: its middle is 117 pt above the
-  /// button's, past the 16 pt gap, the padding and New Space, and 60 pt
-  /// towards the sidebar's leading edge is inside the popover at any
-  /// sidebar width.
+  /// place is worked out from the button's: its middle is 157 pt above the
+  /// button's, past the 16 pt gap, the padding, New Tab, New Split and the
+  /// line, and 60 pt towards the sidebar's leading edge is inside the
+  /// popover at any sidebar width.
   func newFolderFromPlusMenu(_ name: String) throws {
     let plus = element("clair.footerNew")
     let start = plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     start.click(
-      forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: -60, dy: -117)), withVelocity: .slow,
+      forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: -60, dy: -157)), withVelocity: .slow,
       thenHoldForDuration: 0.3)
     let field = element("clair.renameField")
     try require(field.waitForExistence(timeout: 10), "New Folder showed no name field")

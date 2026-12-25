@@ -200,7 +200,7 @@ The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the
 
 #### Scenario: Plus menu
 - **WHEN** the user clicks the footer's plus button
-- **THEN** a popover shows New Space, New Folder and New Tab with ⌘T, and choosing New Tab opens the command bar for a new tab
+- **THEN** a popover shows New Space, New Folder, New Split with ⌃⇧= and New Tab with ⌘T, and choosing New Tab opens the command bar for a new tab
 
 #### Scenario: No tooltip on the plus button
 - **WHEN** the pointer rests on the footer's plus button
@@ -653,11 +653,11 @@ A Today tab's context menu SHALL offer, with a divider between each group: Copy 
 - **THEN** the Today tabs below it close, and the pinned tabs stay
 
 ### Requirement: Plus menu
-The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line and New Tab (⌘T), which opens the command bar as Cmd+T does, as in Arc but without its Easel, Boost and Split rows. Each row SHALL show an icon before its title, and New Tab its shortcut at its trailing end. Incognito and guest windows SHALL offer New Tab only.
+The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line, New Split (⌃⇧=, `split-view`) and New Tab (⌘T), which opens the command bar as Cmd+T does: Arc's rows but Easel and Boost. Each row SHALL show an icon before its title, and its shortcut, if any, at its trailing end. Incognito and guest windows SHALL offer New Tab only.
 
 #### Scenario: The items
 - **WHEN** the user clicks the footer's plus button
-- **THEN** the popover shows New Space, New Folder, a line and New Tab with ⌘T, each with its icon
+- **THEN** the popover shows New Space, New Folder, a line, New Split with ⌃⇧= and New Tab with ⌘T, each with its icon
 
 #### Scenario: Incognito
 - **WHEN** the user clicks the plus button of an incognito window
@@ -670,6 +670,14 @@ The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a syst
 #### Scenario: New Folder
 - **WHEN** the user chooses New Folder in the popover
 - **THEN** the popover closes and a new folder shows among the pinned tabs with its name field open
+
+#### Scenario: New Split
+- **WHEN** the window shows "News" alone and the user chooses New Split in the popover
+- **THEN** the popover closes, and a split shows "News" and a new tab page, the new tab trailing and focused, with the command bar centred on it
+
+#### Scenario: New Split while split
+- **WHEN** the page is split and the user chooses New Split in the popover
+- **THEN** the popover closes, the toast "Cannot Add New Pane" shows, and the split doesn't change
 
 ### Requirement: The plus menu's place and look
 The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, with an arrow on its bottom edge that points at the plus button, as in Arc. Its trailing edge SHALL line up with the button's where the window has room, and it SHALL otherwise start 6 pt inside the window's leading edge and reach over the page, the arrow still on the button. Its highlight and lines SHALL be tinted with the Mac's accent colour, where Arc's take the Space's colour, in Light and in Dark Mode.
