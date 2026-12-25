@@ -1,0 +1,48 @@
+# Proposal
+
+## Why
+
+Whenever a window has nothing to show, Clair opens a real new tab page and lists it in the Space: for every File › New Window, an empty Space, a Space's last tab closing, a still whose tab closed in another window, and a launch with nothing to restore. Those "New Tab" rows are tabs nobody asked for. They stay in the Space after their window closes or moves on, show in every other window on that Space, and each flow has its own code to tidy them up afterwards. Arc has no such tab: a window with nothing to show is simply empty, with the command bar open, and a tab exists only once it has somewhere to go.
+
+## What Changes
+
+- **A window can show no tab.** A regular window with nothing to show is empty: the page area shows the logo and shortcuts a new tab page shows, no row is highlighted, the URL field reads "Search or Enter URL…", and the command bar is open for a new tab. Entering something opens a tab at the top of the Space, as Cmd+T does. Nothing is added to the Space until then, and nothing is left behind when the window closes or shows a tab.
+- **BREAKING: these flows no longer create a tab.** Each leaves the window with no tab where it opened a listed new tab page:
+  - File › New Window while another window is open;
+  - switching to a Space that lists no tab to show, and a Space just created;
+  - closing the last tab a window could show, by the user, by its page, by an extension, or with Clear;
+  - a still whose tab is closed in another window, or reopens in another profile;
+  - a launch, a restored window or a reopened last window with no tab to show in its Space;
+  - a new window opened on a Space without a page to load.
+- **BREAKING: switching to a Space takes a tab another window shows.** When every tab of the Space is showing in other windows, the window takes the most recently active one, and the window that showed it keeps a still, as selecting its row does. Today the window opens a new tab page and leaves the other window alone.
+- **Commands in a window with no tab.** Cmd+L and a click on the URL field open the command bar as Cmd+T does. Close Tab closes the window. Commands that act on a tab or its page do nothing.
+- **The hidden page under an empty window or a still never loads,** so it costs no renderer process. Today's loads the new tab page.
+- **BREAKING for `docs/product.md`:** "A window always shows a tab" is listed there as a deliberate difference from Arc. This change ends that difference.
+- **Unchanged:** Cmd+T and the "New Tab" row; a split's new pane, which is still a tab on the new tab page; a tab that goes back to its new tab page; incognito and guest windows, which keep Chromium's own new tab page as a tab.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `spaces`: a window may show no tab; what a window shows for a new window, a Space switch, a new Space, a close and a lost still; a Space switch takes a tab shown elsewhere.
+- `browser-window`: what a launch, a restored window and a reopened last window show when their Space has no tab to show.
+- `command-bar`: the command bar of a window with no tab opens a new tab; Cmd+L and the URL field there.
+- `new-tab-page`: a window with no tab shows the same logo and shortcuts.
+- `sidebar`: the URL field and its buttons in a window with no tab.
+- `profiles`: a new Space on another profile, and a still whose tab reopens in another profile, leave the window with no tab.
+- `pinned-tabs`: Clear closing the only Today tab leaves the window with no tab.
+- `split-view`: the commands that split the shown tab do nothing in a window with no tab.
+
+## Impact
+
+- **Engine (`engine/overlay/chrome/browser/clair/`):** `window/clair_browser_window.*`, `window/clair_window_group.mm`, `window/clair_window_hooks.mm`, `window/clair_space_session.mm`, `clair_space_tabs.*`. The placeholder a still uses today becomes the one hidden page for both states. `OpenNewTabPage` and the clean-up written around it (`IsEmptiedSpacePage`, `KeepEmptiedSpace`, `CloseLaunchPage`, the launch page tracking, `ListPlaceholder`) go or shrink.
+- **Engine key:** no new Chromium patch is planned, but the overlay and `ClairHost.h` are engine inputs, so the pull request needs an engine build.
+- **`native/ClairHost.h`:** `activeTabID` is `ClairTabIDNone` while the window shows no tab or a still; no member is added.
+- **`ClairUI`:** `BrowserWindowController`, `BrowserWindowModel`, `URLDisplay`, the new tab page view's visibility, menu validation for the tab commands.
+- **Tests:** runtime tests for each flow above; unit tests for the model and the page's visibility. Existing runtime tests that expect a listed new tab page change with their scenarios.
+- **Docs:** `docs/product.md` loses "A window always shows a tab"; `docs/native-window.md` gains the hidden page under "Every page is a tab in a real `Browser`" and under "What extensions see, and the user doesn't".
+- **Extensions:** an extension still sees the hidden page as a tab, with no URL, as it sees a still's today (design, Non-Goals).
