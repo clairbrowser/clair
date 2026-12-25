@@ -1535,6 +1535,12 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
   if (IsPlaceholder(contents)) {
     return;
   }
+  // A restored, imported or moved tab has a place already, as a new one that
+  // unpinning a closed pin opens does (Unpin). One restored from a session
+  // without Clair's tags has none.
+  if (!HasPlace(contents) && !SessionRestore::IsRestoring(profile_)) {
+    TabOpened(tab);
+  }
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
   SpaceTag* tag = GetTag(contents);
   // A tab restored or opened for a pin binds to it, unless the pin is gone or
@@ -2314,6 +2320,13 @@ void ClairSpaceTabs::KeepSplitsTogether(std::vector<tabs::TabHandle>& list) {
   }
 }
 
+void ClairSpaceTabs::TabOpened(tabs::TabInterface* tab) {
+  if (tab) {
+    opened_tabs_.push_back(tab->GetHandle());
+    PostFlush();
+  }
+}
+
 void ClairSpaceTabs::PostFlush() {
   if (flush_posted_) {
     return;
@@ -2342,6 +2355,13 @@ void ClairSpaceTabs::Flush() {
       WriteSessionTags(space);
     }
     clair::NotifyTabsInSpace(space);
+  }
+  // After the lists that add them.
+  for (const tabs::TabHandle& handle : std::exchange(opened_tabs_, {})) {
+    if (ClairBrowserWindow* holder =
+            ClairBrowserWindow::HolderOf(handle.Get())) {
+      [holder->clair_window() tabDidOpen:handle.raw_value()];
+    }
   }
   std::set<tabs::TabHandle> bound = std::move(changed_bound_);
   changed_bound_.clear();
@@ -3824,6 +3844,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
       } else {
         tab = OpenTabInSpace(home, pins[i]->url, space, at, std::string(),
                              pins[i]->name);
+        lists->TabOpened(tab);
       }
       if (tab) {
         lists->KeepSplitName(tab, split_name);
@@ -3863,7 +3884,8 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   const GURL url = record->url;
   const std::string name = record->name;
   store->Remove(pin, /*remember=*/false);
-  OpenTabInSpace(window, url, space, index, std::string(), name);
+  lists->TabOpened(
+      OpenTabInSpace(window, url, space, index, std::string(), name));
 }
 
 bool RestoreRemovedPin(ClairBrowserWindow* window) {

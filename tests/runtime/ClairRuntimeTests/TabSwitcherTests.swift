@@ -60,7 +60,8 @@ final class TabSwitcherTests: NativeWindowTestCase {
   /// tab-switcher: a quick Ctrl+Tab goes back with no panel; held, the panel
   /// lists the recent tabs, the second selected; releasing Ctrl, Esc and a
   /// click choose or keep a tab; Opt+Cmd+Down still steps through the rows,
-  /// and Close Tabs Below and Cmd+number still work.
+  /// and Close Tabs Below and Cmd+number still work; and a link opened in the
+  /// background is the second card.
   func testCtrlTabGoesBackToRecentTabs() async throws {
     let (browser, a) = try await startWithPage("counter.html?a")
     let b = try await browser.open(counter("b"))
@@ -129,6 +130,21 @@ final class TabSwitcherTests: NativeWindowTestCase {
     try browser.chooseOnScreen("Close Tabs Below", inMenuOf: try XCTUnwrap(browser.tabRow("Counter b")))
     let below = await browser.waitForTabs { !$0.contains("Counter a") }
     XCTAssertTrue(below, "Close Tabs Below left Counter a: \(browser.tabTitles)")
+
+    // A link opened in the background comes right after the shown tab, before
+    // the window has shown it: only the engine tells that a tab is new.
+    let root = try await browser.open(url("links.html"))
+    defer { root.close() }
+    shown = await browser.waitForActiveRow("root")
+    try require(shown, "The page of links isn't active: \(browser.activeRow ?? "none")")
+    try await root.click("link-A", modifiers: 4)
+    let listed = await browser.waitForTabs { $0.contains("A") }
+    try require(listed, "The link didn't open: \(browser.tabTitles)")
+    let background = holdingCtrl(browser)
+    XCTAssertEqual(
+      Array(background.labels.prefix(3)), ["root", "A", "Counter c"], "The background tab isn't the second card")
+    shown = await browser.waitForActiveRow("A")
+    XCTAssertTrue(shown, "Releasing Ctrl didn't show the background tab: \(browser.activeRow ?? "none")")
   }
 
   /// tab-switcher, "Another Space": a tab shown in another Space comes back
@@ -156,7 +172,8 @@ final class TabSwitcherTests: NativeWindowTestCase {
   }
 
   /// sidebar, "Today tab's menu", and pinned-tabs, "From its menu": the
-  /// menus' groups in order, and a pinned tab's Close Tab keeps its row.
+  /// menus' groups in order, a pinned tab's Close Tab keeps its row, and
+  /// unpinning it then lists its new page in the switcher.
   func testTabMenusAndClosingAPinnedTab() async throws {
     let (browser, a) = try await startWithPage("counter.html?a")
     let b = try await browser.open(counter("b"))
@@ -194,5 +211,16 @@ final class TabSwitcherTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Close Tab didn't close the pinned tab's page")
     XCTAssertEqual(browser.pinTitles, ["Counter a"], "Close Tab removed the pin")
     XCTAssertEqual(browser.activeRow, "Counter b", "Closing a pinned tab that isn't shown changed the tab")
+
+    // Unpinned while closed, it opens its page in the background: a new tab,
+    // so the switcher's second card (tab-switcher, "Tabs opened in the
+    // background").
+    try browser.chooseOnScreen("Unpin Tab", inMenuOf: browser.pinRow("Counter a"))
+    let unpinned = await browser.waitForTabs { $0 == ["Counter a", "Counter b"] }
+    try require(unpinned, "Unpin Tab didn't open Counter a in Today: \(browser.tabTitles)")
+    let reopened = await browser.waitForTarget("counter.html?a", open: true)
+    try require(reopened, "Unpin Tab didn't open the page")
+    let held = holdingCtrl(browser) { $0.ui.typeKey(.escape, modifierFlags: .control) }
+    XCTAssertEqual(held.labels, ["Counter b", "Counter a"], "The unpinned tab isn't the second card")
   }
 }

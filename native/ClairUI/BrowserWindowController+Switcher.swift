@@ -42,6 +42,12 @@ extension BrowserWindowController: TabSwitcherHost {
     pendingRecent = recents.show(tabID, in: switcherTabs) ? ClairTabIDNone : tabID
   }
 
+  /// A tab opened in the window, maybe in the background, where nothing else
+  /// would bring it into the recents until the window shows it.
+  func tabDidOpen(_ tabID: TabID) {
+    recents.open(tabID, in: switcherTabs)
+  }
+
   /// Tabs or pins changed somewhere: closed pages leave the recents, and
   /// the switcher closes when the shown tab did. The player cards span every
   /// Space as the recents do, so they follow the same tabs.

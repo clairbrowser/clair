@@ -5,12 +5,16 @@
 import AppKit
 import ClairHost
 
-/// A window's tabs in the order it last showed them, most recent first, for
-/// Ctrl+Tab's switcher. An entry is a row's tab: a tab and its Peek are one,
-/// as the two tabs of a split are, through its leading pane. It holds only
-/// open tabs, so it needs no cap.
+/// A window's tabs in the order it last showed or opened them, most recent
+/// first, for Ctrl+Tab's switcher. An entry is a row's tab: a tab and its Peek
+/// are one, as the two tabs of a split are, through its leading pane. It holds
+/// only open tabs, so it needs no cap.
 struct RecentTabs: Equatable {
   private(set) var ids: [TabID] = []
+  /// The entries the window opened in the background and hasn't shown yet.
+  private var unshown: Set<TabID> = []
+  /// The entries the window has shown.
+  var shownIDs: [TabID] { ids.filter { !unshown.contains($0) } }
 
   init(_ ids: [TabID] = []) {
     self.ids = ids
@@ -38,18 +42,31 @@ struct RecentTabs: Equatable {
     guard let row = Self.row(of: tabID, in: tabs) else { return false }
     ids.removeAll { $0 == row }
     ids.insert(row, at: 0)
+    unshown.remove(row)
     return true
+  }
+
+  /// `tabID` opened in the window: its row comes right after the first, the
+  /// shown tab's. One that's listed already, as a Peek's parent, keeps its
+  /// place. A tab that opens to be shown moves to the front as it is.
+  mutating func open(_ tabID: TabID, in tabs: [TabID: any ClairTab]) {
+    prune(in: tabs)
+    guard let row = Self.row(of: tabID, in: tabs), !ids.contains(row) else { return }
+    ids.insert(row, at: min(1, ids.count))
+    unshown.insert(row)
   }
 
   /// Keeps the entries whose tab is still open, each as the row it is now,
   /// once: a closed page, a closed tab and a tab of a removed Space leave; a
-  /// tab that joined a split counts as the split.
+  /// tab that joined a split counts as the split, shown if either was.
   mutating func prune(in tabs: [TabID: any ClairTab]) {
     var seen: Set<TabID> = []
+    let shown = Set(shownIDs.compactMap { Self.row(of: $0, in: tabs) })
     ids = ids.compactMap { id in
       guard let row = Self.row(of: id, in: tabs), seen.insert(row).inserted else { return nil }
       return row
     }
+    unshown = seen.subtracting(shown)
   }
 }
 

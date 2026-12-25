@@ -140,7 +140,7 @@ extension BrowserWindowController: SplitActions {
   /// rows, which isn't a split's or a Peek.
   private func tabShown(before tabID: TabID) -> TabID? {
     let listed = Dictionary(model.allTabs.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
-    return recents.ids.first { id in
+    return recents.shownIDs.first { id in
       guard id != tabID, let tab = listed[id] else { return false }
       return tab.splitPartnerID == ClairTabIDNone && tab.peekParentID == ClairTabIDNone
     }
