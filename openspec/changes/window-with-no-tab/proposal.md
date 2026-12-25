@@ -6,7 +6,7 @@ Whenever a window has nothing to show, Clair opens a real new tab page and lists
 
 ## What Changes
 
-- **A window can show no tab.** A window with nothing to show is empty: the page area shows the logo and shortcuts a new tab page shows, no row is highlighted, and the URL field reads "Search or Enter URL…". Entering something in the command bar opens a tab at the top of the Space, as Cmd+T does. Nothing is added to the Space until then, and nothing is left behind when the window closes or shows a tab. The command bar opens by itself when a window opens empty or a close leaves it empty, and not after a Space switch.
+- **A window can show no tab.** A window with nothing to show is empty: the page area shows the logo and shortcuts a new tab page shows, no row is highlighted, and the URL field reads "Search or Enter URL…". Entering something in the command bar opens a tab at the top of the Space, as Cmd+T does. Nothing is added to the Space until then, and nothing is left behind when the window closes or shows a tab. The command bar opens by itself when a window opens empty, when a close leaves it empty, and on a switch to a Space that lists no tab.
 - **BREAKING: these flows no longer create a tab.** Each leaves the window with no tab where it opened a listed new tab page:
   - File › New Window while another window is open;
   - switching to a Space that lists no tab to show, and a Space just created;
@@ -15,7 +15,7 @@ Whenever a window has nothing to show, Clair opens a real new tab page and lists
   - a launch, a restored window or a reopened last window with no tab to show in its Space;
   - a new window opened on a Space without a page to load;
   - a new incognito or guest window, and closing such a window's last tab, which closes the window today.
-- **BREAKING: a Space switch shows the window's own tab, or none.** Switching to a Space shows the tab this window last showed there, taken from a window that shows it now, which keeps a still. A window that never showed a tab there stays empty, with the command bar closed; only a window Clair opened at launch, or by reopening the last window, falls back to the Space's most recently active tab, so the first switch after a launch still lands on a tab. Today a switch looks for a tab no window shows, and opens a new tab page with the command bar when there is none.
+- **BREAKING: a Space switch shows the window's own tab, or none.** Switching to a Space shows the tab this window last showed there, taken from a window that shows it now, which keeps a still. A window that never showed a tab there stays empty, with the command bar closed unless the Space lists no tab at all; only a window Clair opened at launch, or by reopening the last window, falls back to the Space's most recently active tab, so the first switch after a launch still lands on a tab. Today a switch looks for a tab no window shows, and opens a new tab page with the command bar when there is none.
 - **BREAKING: a split's new pane goes with its command bar.** Add Split View still opens a pane with the command bar on it, but closing the command bar without choosing a page closes the pane, as in Arc, where it leaves a new tab page in the split today.
 - **BREAKING: incognito and guest windows show Clair's logo and shortcuts,** not Chromium's page that explains the mode.
 - **Commands in a window with no tab.** Cmd+L and a click on the URL field open the command bar as Cmd+T does. Close Tab closes the window. Commands that act on a tab or its page do nothing.

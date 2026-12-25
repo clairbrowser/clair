@@ -62,7 +62,7 @@ As a net for paths Clair doesn't own (a URL dropped on the window, AppleScript, 
 
 `-[ClairBrowser activeTabID]` returns `ClairTabIDNone` while the placeholder is active, where it returns the placeholder's ID today. The model's `activeTab` is already nil then. `BrowserWindowModel` gains `showsNoTab` (no active tab and no still), which the page area, `URLDisplay`, the URL field's buttons and the navigation buttons read. No member is added to `ClairHost.h`; its comment on `activeTabID` changes, which makes it an engine input change.
 
-`offerCommandBarIfNew()` and its `tabs.count == 1` test go: the engine asks for the command bar when it enters the state from a new window, a launch or a close (`ShowNoTab(true)`), and not from a Space switch, and `ClairUI` opens it once the window is key, as it does for a launch today (`OpenCommandBarWhenShown`).
+`offerCommandBarIfNew()` and its `tabs.count == 1` test go: the engine asks for the command bar when it enters the state from a new window, a launch, a close or a switch to a Space that lists no row (`ShowNoTab(true)`), and not from a switch to a Space that lists tabs, and `ClairUI` opens it once the window is key, as it does for a launch today (`OpenCommandBarWhenShown`).
 
 ### 6. Commands are refused where they are dispatched
 
@@ -72,7 +72,7 @@ The list is written out in the code rather than derived: Chromium enables most o
 
 ### 7. A Space switch shows the window's own tab, or none
 
-`TabToShowIn()` returns the tab last active in the Space in this window (`last_active_`) while it is still a row, whichever window shows it now; `ShowTabOfSpace()` takes it as selecting its row does, leaving a still. It no longer asks whether another window shows a row, and it no longer looks through the Space for a row this window never showed: with none of its own, `ShowSpace()` calls `ShowNoTab()` without the command bar.
+`TabToShowIn()` returns the tab last active in the Space in this window (`last_active_`) while it is still a row, whichever window shows it now; `ShowTabOfSpace()` takes it as selecting its row does, leaving a still. It no longer asks whether another window shows a row, and it no longer looks through the Space for a row this window never showed: with none of its own, `ShowSpace()` calls `ShowNoTab()`, asking for the command bar only when the Space lists no row at all.
 
 A window Clair opened at launch, or by reopening the last window, has no `last_active_` for the Spaces it didn't show when Clair quit, and would land empty on the first switch to each. Its group carries a flag, set where `ArrangeRestoredWindows()` and `ReopenLastWindow()` create it, that lets `TabToShowIn()` fall back to the Space's most recently active row. A window from File › New Window, a link or a link rule never has the flag.
 
