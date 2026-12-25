@@ -127,6 +127,8 @@ extension BrowserWindowController: SplitActions {
       endPageDragStandIn()
     }
     let shown = shownRowTabID
+    // With no tab, there's none to split.
+    guard shown != ClairTabIDNone else { return nil }
     guard let tabID, tabID == shown, model.shownSplit == nil else { return shown }
     guard let previous = tabShown(before: tabID) else { return nil }
     pageDragStandIn = (tabID, previous)
@@ -239,14 +241,19 @@ extension BrowserWindowController: SplitActions {
 
   /// View › Add Split View, the plus menu's New Split and the menus' New Tab:
   /// a new tab page as the trailing pane, with the command bar; "Cannot Add
-  /// New Pane" while split.
+  /// New Pane" while split. Nothing with no tab to split.
   func addSplitView() {
     guard model.shownSplit == nil else {
       showToast(Self.cannotAddPane)
       return
     }
+    guard canAddSplitView else { return }
     splitWithNewTab(shownRowTabID)
   }
+
+  /// Whether Add Split View and New Split can be chosen: whenever the window
+  /// shows a tab.
+  var canAddSplitView: Bool { shownRowTabID != ClairTabIDNone }
 
   static let cannotAddPane = String(
     localized: "Cannot Add New Pane", bundle: #bundle,

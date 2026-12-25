@@ -164,6 +164,19 @@ extension Browser {
     await Harness.wait(for: seconds) { condition(self.tabTitles) }
   }
 
+  /// Whether the window, or the window `root`, shows no tab (spaces spec, "A
+  /// window with no tab"): the logo and the shortcuts in its page area, and no
+  /// row selected.
+  func showsNoTab(in root: XCUIElement? = nil) -> Bool {
+    let rows = (root ?? nativeWindow).descendants(matching: .any).matching(identifier: "clair.tabRow")
+    return element("new-tab-page", in: root).exists && !rows.allElementsBoundByIndex.contains(where: \.isSelected)
+  }
+
+  /// Waits for the window to show no tab, its Space listing `titles`.
+  func waitForNoTab(_ titles: [String] = [], seconds: TimeInterval = 15) async -> Bool {
+    await Harness.wait(for: seconds) { self.tabTitles == titles && self.showsNoTab() }
+  }
+
   /// The page's `document.visibilityState`.
   func visibility(of tab: DevToolsSession) async throws -> String {
     try await tab.evaluate("document.visibilityState") as? String ?? ""
@@ -333,10 +346,8 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
       browser.ui.staticTexts["Incognito"].waitForExistence(timeout: 10), "The incognito window doesn't say so")
     browser.ui.typeKey(.escape, modifierFlags: [])
     if let window = browser.nativeWindows.first(where: { $0.frame != regular?.frame }) {
-      let own = await window.waitForTabs { $0.count == 1 }
-      XCTAssertTrue(own, "The incognito window lists other windows' tabs: \(window.tabTitles)")
-      XCTAssertFalse(
-        window.tabTitles.contains("Clair runtime test page"), "The incognito window lists a regular tab")
+      let empty = await Harness.wait(for: 15) { window.tabTitles.isEmpty && browser.showsNoTab(in: window.element) }
+      XCTAssertTrue(empty, "The incognito window shows or lists a tab: \(window.tabTitles)")
     } else {
       XCTFail("Can't find the incognito window")
     }

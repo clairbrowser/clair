@@ -31,6 +31,7 @@ final class BrowserWindowModel {
   /// the sidebar's, Peeks included: every window's in a regular window,
   /// its own in an incognito or guest one.
   private(set) var tabs: [any ClairTab] = [] { didSet { refreshShownTabs() } }
+  /// None while the window shows a still or no tab.
   private(set) var activeTabID: TabID = ClairTabIDNone { didSet { refreshShownTabs() } }
 
   /// The pinned items of the Space the window shows, pinned tabs and
@@ -158,6 +159,10 @@ final class BrowserWindowModel {
   /// Whether the card shows a still over the hidden placeholder tab.
   var isShowingStill: Bool { stillTabID != ClairTabIDNone }
 
+  /// Whether the window shows no tab: no row is highlighted, and the card
+  /// shows the logo and shortcuts (spaces spec, "A window with no tab").
+  var showsNoTab: Bool { activeTabID == ClairTabIDNone && !isShowingStill }
+
   /// The Space the window shows, or nil in an incognito or guest window,
   /// whose Space isn't one of the user's.
   var shownSpace: (any ClairSpace)? {
@@ -171,7 +176,7 @@ final class BrowserWindowModel {
   }
 
   /// The tab whose page the card shows, which the URL field and the
-  /// navigation buttons follow: none while the card shows a still.
+  /// navigation buttons follow: none while the card shows a still or no tab.
   var activeTab: (any ClairTab)? {
     isShowingStill ? nil : allTabs.first { $0.tabID == activeTabID }
   }
@@ -246,11 +251,12 @@ final class BrowserWindowModel {
 
   /// The tab whose page pane `index` shows, behind the Peek while one covers
   /// it: none in the trailing pane without a split, or while the card shows
-  /// a still.
+  /// a still or no tab.
   func tabID(inPane index: Int) -> TabID? {
     if let shownSplit { return shownSplit.paneIDs[index] }
     guard index == 0, !isShowingStill else { return nil }
-    return shownPeek?.parentID ?? activeTabID
+    let shown = shownPeek?.parentID ?? activeTabID
+    return shown == ClairTabIDNone ? nil : shown
   }
   /// The pane whose header the pointer is near (`PaneHoverBand`), which
   /// shows all its controls (split-view spec, "Controls of the other

@@ -27,6 +27,13 @@ struct ShownSplit: Equatable {
 enum SplitLogic {
   // MARK: The shown split
 
+  /// Whether a split's new pane `tab` goes as its command bar closes: when no
+  /// page was chosen and it's still on its new tab page, as another app's link
+  /// may have loaded one.
+  static func closesNewPane(_ tab: (any ClairTab)?, opened: Bool) -> Bool {
+    !opened && tab?.isNewTabPage == true
+  }
+
   /// The split the window shows while `activeTabID` is active: the active
   /// tab's, or the active Peek's parent's, while its partner is among `tabs`.
   static func shownSplit(activeTabID: TabID, in tabs: [any ClairTab]) -> ShownSplit? {

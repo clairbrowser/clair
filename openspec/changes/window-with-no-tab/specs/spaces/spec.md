@@ -26,7 +26,7 @@ A window SHALL show one Space at a time. The user SHALL be able to switch with t
 - **THEN** the window shows "Travel" with no tab, with its own command bar open
 
 ### Requirement: Showing a Space that has no tab here
-A window SHALL show a tab of its Space or no tab ("A window with no tab"), never a tab made only to fill it. When it switches to a Space, it SHALL show the tab it last showed in that Space, taking it from a window that shows it now, which keeps a still ("A tab shows in one window at a time"). With no such tab, a window Clair opened at launch or by reopening the last window (`browser-window`) SHALL show the Space's most recently active tab, taken the same way, and any other window SHALL show no tab. A switch SHALL close the command bar, and SHALL open it again, for a new tab, only on a Space that lists no tab, where opening one is what the user does next. A new window SHALL show the Space of the window it was opened from, or the Space last shown when no window is open, with no tab and the command bar open.
+A window SHALL show a tab of its Space or no tab ("A window with no tab"), never one made only to fill it. Switching to a Space, it SHALL show the tab it last showed in that Space, taking it from a window that shows it now, which keeps a still ("A tab shows in one window at a time"). With no such tab, a window Clair opened at launch or by reopening the last window (`browser-window`) SHALL show the Space's most recently active tab, taken the same way, and any other window SHALL show no tab.
 
 #### Scenario: Empty Space
 - **WHEN** the user switches to a Space that has no tabs
@@ -256,7 +256,7 @@ When a page closes its own tab, as with `window.close()`, or an extension closes
 ## ADDED Requirements
 
 ### Requirement: A window with no tab
-A window with no tab to show SHALL show none: no row highlighted, and the logo and shortcuts in the page area (`new-tab-page`). The command bar SHALL open by itself, for a new tab (`command-bar`), when a window opens with no tab, when a close leaves it with none, and when it switches to a Space that lists no tab; not when it switches to a Space that lists tabs it hasn't shown. The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito and guest windows SHALL do the same with their own tabs.
+A window with no tab to show SHALL show none: no row highlighted, and the logo and shortcuts in the page area (`new-tab-page`). The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito and guest windows SHALL do the same with their own tabs.
 
 #### Scenario: Opening a page
 - **WHEN** a window shows "Work" with no tab, and the user types `example.com` in its command bar and presses Return
@@ -285,6 +285,28 @@ A window with no tab to show SHALL show none: no row highlighted, and the logo a
 #### Scenario: An incognito window's last tab
 - **WHEN** an incognito window lists one tab and the user closes it
 - **THEN** the window stays open, with no tab and the command bar open
+
+### Requirement: The command bar opens by itself with no tab
+The command bar SHALL open by itself, for a new tab (`command-bar`), when a window opens with no tab, when a close leaves it with none, and when it switches to a Space that lists no tab, where opening one is what the user does next. A Space switch SHALL otherwise close the command bar, and SHALL leave it closed on a Space that lists tabs, also when the window shows none of them.
+
+#### Scenario: A Space that lists no tab
+- **WHEN** a window switches to a Space that lists no tab
+- **THEN** the window shows no tab, with the command bar open
+
+#### Scenario: A Space whose tabs the window never showed
+- **WHEN** a new window switches to "Work", which lists "Docs" and which it never showed
+- **THEN** the window shows no tab, with the command bar closed
+
+#### Scenario: A close that leaves none
+- **WHEN** the user closes the only tab a window could show
+- **THEN** the window shows no tab, with the command bar open
+
+### Requirement: What a new window shows
+A new window SHALL show the Space of the window it was opened from, or the Space last shown when no window is open, with no tab and the command bar open.
+
+#### Scenario: From a window
+- **WHEN** a window shows "Work", and the user presses Cmd+N in it
+- **THEN** the new window shows "Work" with no tab and the command bar open
 
 ### Requirement: Commands in a window with no tab
 In a window with no tab, Close Tab SHALL close the window. The commands that act on the shown tab or its page, such as Reload, Back, Forward, Find, Print, Copy URL and the developer tools, SHALL do nothing, and their menu items SHALL be disabled. Commands that need no tab, such as New Tab, New Window, switching Spaces and selecting a row, SHALL work as in any window.

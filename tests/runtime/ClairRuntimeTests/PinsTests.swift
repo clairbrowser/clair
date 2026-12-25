@@ -430,19 +430,13 @@ final class PinsTests: NativeWindowTestCase {
 
   /// The tab shown after a close among pinned tabs and favorites (spaces
   /// spec, "The next tab among pinned tabs and favorites"): an open pinned
-  /// tab before a new tab page, a pinned tab whose page isn't open never
-  /// opened; with only pinned tabs that aren't open, one new tab page, first
-  /// in the Space's list; with no row, the most recently active open
-  /// favorite; and after the last open favorite, one new tab page.
+  /// tab before no tab, a pinned tab whose page isn't open never opened; with
+  /// only pinned tabs that aren't open, no tab; with no row, the most recently
+  /// active open favorite; and after the last open favorite, no tab.
   func testTheTabShownAfterACloseAmongPinsAndFavorites() async throws {
     executionTimeAllowance = 300
     let (browser, tab) = try await startPinned()
     defer { tab.close() }
-    // Home lists the pinned tab P alone: the launch's new tab page goes.
-    browser.tabRow("New Tab")?.click()
-    if browser.tabRow("New Tab") != nil {
-      browser.ui.typeKey("w", modifierFlags: .command)
-    }
     let alone = await browser.waitForTabs { $0.isEmpty }
     try require(alone, "Home lists more than its pinned tab: \(browser.tabTitles)")
     // M, a pinned tab whose page isn't open.
@@ -467,8 +461,7 @@ final class PinsTests: NativeWindowTestCase {
     var mStillClosed = try await browser.target(endingWith: "?M")
     XCTAssertNil(mStillClosed, "Closing the last Today tab opened the pinned tab that wasn't open")
 
-    // Only pinned tabs that aren't open: one new tab page, first in Travel's
-    // list, and Q's page stays closed.
+    // Only pinned tabs that aren't open: no tab, and Q's page stays closed.
     try await createSpace("Travel", in: browser)
     let q = try await browser.open(url("counter.html?Q"))
     defer { q.close() }
@@ -481,18 +474,11 @@ final class PinsTests: NativeWindowTestCase {
     let t3 = try await browser.open(url("counter.html?T3"))
     defer { t3.close() }
     _ = await browser.waitForActiveRow("Counter T3")
-    // Travel's new tab page goes; T3, which it was selected from, shows.
-    browser.tabRow("New Tab")?.click()
-    _ = await browser.waitForActiveRow("New Tab")
-    browser.ui.typeKey("w", modifierFlags: .command)
     let onlyT3 = await browser.waitForTabs { $0 == ["Counter T3"] }
     try require(onlyT3, "Travel doesn't list T3 alone: \(browser.tabTitles)")
-    let before = try await browser.newTabPageCount()
     browser.ui.typeKey("w", modifierFlags: .command)
-    let newTab = await browser.waitForTabs { $0 == ["New Tab"] }
-    XCTAssertTrue(newTab, "Closing T3 didn't leave one new tab page, first in Travel: \(browser.tabTitles)")
-    let after = try await browser.newTabPageCount()
-    XCTAssertEqual(after, before + 1, "Closing T3 opened \(after - before) new tab pages")
+    let empty = await browser.waitForNoTab()
+    XCTAssertTrue(empty, "Closing T3 didn't leave the window with no tab: \(browser.tabTitles)")
     XCTAssertEqual(browser.spaceName, "Travel", "Closing T3 left Travel")
     let qStillClosed = try await browser.target(endingWith: "?Q")
     XCTAssertNil(qStillClosed, "Closing T3 opened Travel's pinned tab")
@@ -500,7 +486,7 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertNil(mStillClosed, "Closing T3 opened Home's pinned tab")
 
     // The Space's last tab, not selected from another, with an open
-    // favorite: the favorite shows, and no new tab page opens.
+    // favorite: the favorite shows.
     try await createSpace("Work", in: browser)
     let fav = try await browser.open(url("counter.html?fav"))
     defer { fav.close() }
@@ -508,12 +494,6 @@ final class PinsTests: NativeWindowTestCase {
     try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
     let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
     try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
-    // Work's new tab page closes onto the favorite.
-    browser.tabRow("New Tab")?.click()
-    _ = await browser.waitForActiveRow("New Tab")
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let noRows = await browser.waitForTabs { $0.isEmpty }
-    try require(noRows, "Work's new tab page didn't close: \(browser.tabTitles)")
     // T2 shows as Clair's choice after X closes, so it was selected from no
     // tab.
     let t2 = try await browser.open(url("counter.html?T2"))
@@ -555,12 +535,10 @@ final class PinsTests: NativeWindowTestCase {
     pagesAfter = try await browser.newTabPageCount()
     XCTAssertEqual(pagesAfter, pagesBefore, "Closing a favorite opened a new tab page beside the other")
 
-    // The last open favorite: one new tab page in Work.
+    // The last open favorite: no tab in Work.
     browser.ui.typeKey("w", modifierFlags: .command)
-    let last = await browser.waitForTabs { $0 == ["New Tab"] }
-    XCTAssertTrue(last, "Closing the last open favorite didn't leave one new tab page: \(browser.tabTitles)")
-    pagesAfter = try await browser.newTabPageCount()
-    XCTAssertEqual(pagesAfter, pagesBefore + 1, "Closing the last open favorite opened \(pagesAfter - pagesBefore) pages")
+    let last = await browser.waitForNoTab()
+    XCTAssertTrue(last, "Closing the last open favorite didn't leave the window with no tab: \(browser.tabTitles)")
     XCTAssertEqual(browser.spaceName, "Work", "Closing the last open favorite left Work")
     XCTAssertEqual(browser.favoriteTitles, ["Counter fav", "Counter fav2"], "Closing favorites' pages removed them")
   }

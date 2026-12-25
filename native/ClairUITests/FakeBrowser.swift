@@ -515,14 +515,17 @@ final class FakeWindow: NSWindow, ClairWindowControls {
 /// makes, and it records the commands ClairUI sends. It keeps the engine's
 /// Space rules: the shown Space follows the active tab, a new tab joins the
 /// shown Space, and closing the active row shows the row the user came from,
-/// or the row above, or the row below. A regular window lists every tab of
-/// its Space and takes one another window holds, leaving that window a still.
+/// or the row above, or the row below, or else no tab. A regular window lists
+/// every tab of its Space and takes one another window holds, leaving that
+/// window a still.
 final class FakeBrowser: NSObject, ClairBrowser {
   let host: FakeHost
   let window: NSWindow & ClairWindowControls
   let profileKind: ProfileKind
   let browserID: BrowserID
   private(set) var shownSpaceID: SpaceID
+  /// None while the window shows a still or no tab, over the engine's hidden
+  /// placeholder tab.
   private(set) var activeTabID: TabID = ClairTabIDNone
   private(set) var devToolsView: NSView?
   private(set) var devToolsLayout = DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false)
@@ -533,8 +536,9 @@ final class FakeBrowser: NSObject, ClairBrowser {
   // The still.
   private(set) var stillTabID: TabID = ClairTabIDNone
   private(set) var stillImage: NSImage?
-  /// The hidden placeholder tab under the still, in no Space, or none.
-  private(set) var placeholderID: TabID = ClairTabIDNone
+  /// Whether Clair opened the window at launch: it then falls back to a
+  /// Space's most recently active tab where it never showed one.
+  var openedAtLaunch = true
   /// The page's copy the next still gets; nil as when the copy fails.
   var nextStillImage: NSImage? = NSImage(size: NSSize(width: 4, height: 4))
 
@@ -690,8 +694,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   /// Closes a tab as Chromium does on its own, as when its page closes
   /// itself. If it was active, Chromium picks the tab after it in the strip,
   /// or before it, which may be in another Space; the window then shows that
-  /// tab's Space. A window showing a still of it shows its placeholder as a
-  /// new tab page.
+  /// tab's Space. A window showing a still of it shows no tab.
   func closeTabNow(_ tabID: TabID) {
     host.operation {
       guard let tab = tab(tabID) else { return }
@@ -746,21 +749,22 @@ final class FakeBrowser: NSObject, ClairBrowser {
 
   /// Makes a tab active, as Chromium does for any reason. The window shows
   /// the tab's Space, and remembers the row the user came from. The
-  /// placeholder leaves both alone; any other tab ends the still.
+  /// placeholder, `ClairTabIDNone` here, leaves both alone; any tab ends the
+  /// still.
   func setActive(_ tabID: TabID) {
     host.operation {
       let previous = activeTabID
       activeTabID = tabID
-      if tabID != placeholderID, let tab = tab(tabID) {
+      if let tab = tab(tabID) {
         host.stamp(tabID)
         host.tabShown(tab)
-        if previous != ClairTabIDNone, previous == placeholderID {
+        if previous == ClairTabIDNone {
           // Taking the still's tab back keeps the came-from; moving on doesn't.
           let row = tab.peekParentID != ClairTabIDNone ? tab.peekParentID : tab.tabID
           if row != stillTabID {
             cameFromID = ClairTabIDNone
           }
-        } else if !isChoosingNext, previous != ClairTabIDNone, previous != tabID, let from = self.tab(previous) {
+        } else if !isChoosingNext, previous != tabID, let from = self.tab(previous) {
           let row = from.peekParentID != ClairTabIDNone ? from.peekParentID : from.tabID
           if row != tabID && row != tab.peekParentID {
             cameFromID = row
@@ -776,13 +780,13 @@ final class FakeBrowser: NSObject, ClairBrowser {
           lastActive[shownSpaceID] = tabID
         }
       }
-      if tabID != placeholderID, stillTabID != ClairTabIDNone {
+      if tabID != ClairTabIDNone, stillTabID != ClairTabIDNone {
         endStill()
       }
       clairWindow?.activeTabDidChange(tabID)
       // The row shown until now goes back to a window with a still of it,
       // if no window shows it.
-      if previous != placeholderID, let from = self.tab(previous) {
+      if let from = self.tab(previous) {
         let row = from.peekParentID != ClairTabIDNone ? from.peekParentID : from.tabID
         let newRow = self.tab(tabID).map { $0.peekParentID != ClairTabIDNone ? $0.peekParentID : $0.tabID }
         if row != newRow {
@@ -844,7 +848,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   /// Whether `tabID` is the row the window shows: the active tab, or the
   /// parent of the active Peek.
   func isActiveRow(_ tabID: TabID) -> Bool {
-    activeTabID != placeholderID
+    activeTabID != ClairTabIDNone
       && TabListLogic.highlightedRow(activeTabID: activeTabID, in: tabs + pinnedTabs) == tabID
   }
 
@@ -868,9 +872,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   /// Closes a tab this window holds as Clair does, first showing the next
-  /// tab if it's the active row. The last row of the Space leaves a new tab
-  /// page with the command bar in its place, and closing a new tab page that
-  /// is the Space's only row closes the window.
+  /// tab if it's the active row. With none to show, the window shows no tab,
+  /// with the command bar.
   fileprivate func closeAsClair(_ tabID: TabID, forAnotherWindow: Bool = false) {
     guard let tab = tab(tabID) else { return }
     // A pane of the shown split closes alone, and the other shows by itself;
@@ -892,43 +895,25 @@ final class FakeBrowser: NSObject, ClairBrowser {
     if isActiveRow(tabID) {
       if let next = nextRow(leaving: tabID, avoidingShown: forAnotherWindow) {
         choose(next)
-      } else if tab.peekParentID == ClairTabIDNone, profileKind == .regular {
-        if tab.isNewTabPage && tab.pinID == nil {
-          closeWindowAsUser(closing: tabID)
-          return
-        }
-        isChoosingNext = true
-        addTab(url: "chrome://newtab/")
-        isChoosingNext = false
-        cameFromID = ClairTabIDNone
-        clairWindow?.showCommandBar(mode: .currentTab)
-      } else if tab.peekParentID == ClairTabIDNone, profileKind != .regular {
-        // An incognito or guest window closes with its last tab, as
-        // Chromium's does.
-        closeWindowAsUser(closing: tabID)
-        return
+      } else if tab.peekParentID == ClairTabIDNone {
+        showNoTab(commandBar: true)
       }
     }
     closeTabNow(tabID)
   }
 
-  /// The user's close of the window, as its close button does, with
-  /// `tabID` closing instead of being handed on.
-  private func closeWindowAsUser(closing tabID: TabID) {
-    // The page closes with the window, without another tab becoming active.
-    if let tab = tab(tabID) {
-      host.pageViews[tabID] = nil
-      mutate(tab.spaceID) { $0.removeAll { $0.tabID == tabID } }
-      activeTabID = ClairTabIDNone
-    }
-    if !handTabsToAnotherWindow() {
-      // Chromium's close flow: every tab closes with the window.
-      for tab in allTabs {
-        host.pageViews[tab.tabID] = nil
-        mutate(tab.spaceID) { $0.removeAll { $0.tabID == tab.tabID } }
-      }
-    }
-    closeWindow()
+  /// The window shows no tab, with the command bar for a new one if
+  /// `commandBar`.
+  func showNoTab(commandBar: Bool) {
+    if stillTabID != ClairTabIDNone { endStill() }
+    cameFromID = ClairTabIDNone
+    setActive(ClairTabIDNone)
+    if commandBar { openCommandBar() }
+  }
+
+  private func openCommandBar() {
+    guard let clairWindow, !clairWindow.commandBarIsOpen else { return }
+    clairWindow.showCommandBar(mode: .newTab)
   }
 
   // MARK: Tabs shared across windows
@@ -969,37 +954,24 @@ final class FakeBrowser: NSObject, ClairBrowser {
   fileprivate func beginStill(of row: TabID) {
     stillTabID = row
     stillImage = nextStillImage
-    placeholderID = host.newTabID()
-    host.pageViews[placeholderID] = NSView()
     clairWindow?.stillDidChange()
-    setActive(placeholderID)
+    setActive(ClairTabIDNone)
   }
 
-  /// Another tab became active; the placeholder closes.
+  /// Another tab became active.
   private func endStill() {
     stillTabID = ClairTabIDNone
     stillImage = nil
-    if placeholderID != ClairTabIDNone, placeholderID != activeTabID {
-      host.pageViews[placeholderID] = nil
-      placeholderID = ClairTabIDNone
-    }
     clairWindow?.stillDidChange()
   }
 
-  /// The still's tab closed: the placeholder becomes a new tab page at
-  /// the top of the shown Space, with the command bar.
+  /// The still's tab closed: the window shows no tab, with the command bar.
   func stillTabClosedForHost() {
-    let placeholder = placeholderID
     stillTabID = ClairTabIDNone
     stillImage = nil
-    placeholderID = ClairTabIDNone
     clairWindow?.stillDidChange()
-    guard placeholder != ClairTabIDNone else { return }
-    let tab = FakeTab(id: placeholder, url: "chrome://newtab/", spaceID: shownSpaceID, browserID: browserID)
-    mutate(shownSpaceID) { $0.insert(tab, at: 0) }
-    lastActive[shownSpaceID] = placeholder
     cameFromID = ClairTabIDNone
-    clairWindow?.showCommandBar(mode: .currentTab)
+    openCommandBar()
   }
 
   /// Takes back the tab of its still, which no window shows any more,
@@ -1020,8 +992,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
-  /// Hands every tab, the placeholder left out, to the most recently
-  /// active other regular window. Returns whether there was one.
+  /// Hands every tab to the most recently active other regular window. Returns
+  /// whether there was one.
   private func handTabsToAnotherWindow() -> Bool {
     guard profileKind == .regular, let target = host.mostRecentBrowser(except: self) else { return false }
     let rows = allTabs.filter { $0.peekParentID == ClairTabIDNone }.map(\.tabID)
@@ -1141,7 +1113,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   func pageView(for tabID: TabID) -> NSView? {
-    tabID == placeholderID || tab(tabID) != nil ? host.pageViews[tabID] : nil
+    tab(tabID) != nil ? host.pageViews[tabID] : nil
   }
 
   func isPointerOverScrollbar(of tabID: TabID) -> Bool {
@@ -1152,10 +1124,10 @@ final class FakeBrowser: NSObject, ClairBrowser {
     host.operation {
       record("showSpace \(spaceID)")
       guard profileKind == .regular, host.isSpace(spaceID), spaceID != shownSpaceID else { return }
-      // The tab last active there here unless another window shows it, else
-      // the most recently active row no window shows, from any window.
+      // The tab last active there here, whichever window shows it now; else,
+      // in a window opened at launch, the most recently active row.
       let list = host.list(spaceID)
-      let rows = TabListLogic.rows(list).map(\.tabID).filter { !host.isShown($0, except: self) }
+      let rows = TabListLogic.rows(list).map(\.tabID)
       let last = lastActive[spaceID].flatMap { id -> TabID? in
         guard let tab = list.first(where: { $0.tabID == id }) else { return nil }
         return rows.contains(tab.peekParentID != ClairTabIDNone ? tab.peekParentID : id) ? id : nil
@@ -1164,13 +1136,11 @@ final class FakeBrowser: NSObject, ClairBrowser {
       setShown(spaceID)
       if let last {
         if tab(last) != nil { setActive(last) } else { take(last) }
-      } else if let recent {
+      } else if openedAtLaunch, let recent {
         activateRow(recent)
       } else {
-        // A Space with no tab to show opens a new tab page with the
-        // command bar.
-        addTab(url: "chrome://newtab/")
-        clairWindow?.showCommandBar(mode: .currentTab)
+        // The command bar opens only in a Space that lists no tab.
+        showNoTab(commandBar: list.isEmpty && host.pinRecords(inSpace: spaceID).isEmpty)
       }
     }
   }
@@ -1617,7 +1587,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func show(tab tabID: TabID) {
     host.operation {
       record("show \(tabID)")
-      guard tabID != placeholderID, let tab = rowTab(tabID) else { return }
+      guard let tab = rowTab(tabID) else { return }
       // A split shows as its row does; a tab with a Peek shows its Peek.
       // Activating a tab of another Space shows that Space first (setActive).
       if tab.splitPartnerID != ClairTabIDNone {
@@ -1747,6 +1717,7 @@ final class RecordingWindow: NSObject, ClairWindow {
   func showQuitConfirmation() { calls.append("quit?") }
   func showCommandBar(mode: CommandBarMode) { calls.append("commandBar \(mode.rawValue)") }
   var commandBarIsTouched = false
+  var commandBarIsOpen = false
   func showFind(text: String, focus: Bool) { calls.append("find \(text)\(focus ? "" : " unfocused")") }
   var findHasKeyboard = false
   func hideFind() { calls.append("hideFind") }

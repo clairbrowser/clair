@@ -70,15 +70,21 @@ struct NewTabPageShortcut: Equatable {
   }
 }
 
-/// When a card shows the new tab page's logo and shortcuts: in a regular
-/// window, over a tab's own page, not a still, while that tab is on its new
-/// tab page and hasn't crashed. Incognito and guest windows keep Chromium's
-/// pages, which explain those modes.
+/// When a card shows the new tab page's logo and shortcuts: while the window
+/// shows no tab, and over a tab's own page, not a still, while that tab is on
+/// its new tab page and hasn't crashed.
 enum NewTabPageVisibility {
-  static func shows(tab: (any ClairTab)?, profileKind: ProfileKind, showsStill: Bool) -> Bool {
-    guard profileKind == .regular, !showsStill, let tab else { return false }
+  static func shows(tab: (any ClairTab)?, showsNoTab: Bool = false, showsStill: Bool) -> Bool {
+    guard !showsStill else { return false }
+    guard let tab else { return showsNoTab }
     return tab.isNewTabPage && !tab.isCrashed
   }
+
+  /// Whether the view hides the page beneath. Incognito and guest windows'
+  /// new tab pages are Chromium's, which explain those modes; a regular
+  /// window's is empty (empty-new-tab-page.patch), and a window with no tab
+  /// has none.
+  static func coversPage(profileKind: ProfileKind) -> Bool { profileKind != .regular }
 }
 
 /// What fits in a page of a given size: the whole block, the logo alone, or
@@ -180,12 +186,14 @@ enum NewTabPageColors {
   static var keyCapFill: NSColor { .quaternaryLabelColor }
 }
 
-/// Clair's new tab page, over a new tab page's empty web page: the grey logo
-/// and the shortcuts below it, centred. It draws no background: the page
-/// beneath is the card's own colour (empty-new-tab-page.patch), and covering
-/// a page's view with an opaque fill stops docked DevTools from painting. It
-/// takes no events: presses, right-clicks and scrolls reach the page beneath,
-/// which keeps the keyboard.
+/// Clair's new tab page, over a new tab page's empty web page or, in a window
+/// with no tab, over the card alone: the grey logo and the shortcuts below it,
+/// centred. It draws no background in a regular window: the page beneath is the
+/// card's own colour (empty-new-tab-page.patch), and covering a page's view
+/// with an opaque fill stops docked DevTools from painting. In incognito and
+/// guest windows it `coversPage` with that colour, as the page beneath is
+/// Chromium's own. It takes no events: presses, right-clicks and scrolls reach
+/// the page beneath, which keeps the keyboard.
 ///
 /// Laid out by constraints: a column of the logo and a grid view of the
 /// shortcuts, each row's label at the leading edge and its key caps at the
@@ -219,6 +227,8 @@ final class NewTabPageView: NSView {
   }
 
   let shortcuts: [NewTabPageShortcut]
+  /// Whether it hides the page beneath with the card's colour.
+  let coversPage: Bool
   let logoView = NSImageView()
   /// The shortcuts: a label and its key caps on each row.
   let grid: NSGridView
@@ -232,8 +242,9 @@ final class NewTabPageView: NSView {
   /// What the page's size has room for, from the last layout.
   private(set) var content: NewTabPageLayout.Content = .shortcuts
 
-  init(shortcuts: [NewTabPageShortcut] = NewTabPageShortcut.all) {
+  init(shortcuts: [NewTabPageShortcut] = NewTabPageShortcut.all, coversPage: Bool = false) {
     self.shortcuts = shortcuts
+    self.coversPage = coversPage
     labels = shortcuts.map {
       NSTextField.label($0.label, font: Self.labelFont, color: NewTabPageColors.text, isElement: false)
     }
@@ -295,9 +306,17 @@ final class NewTabPageView: NSView {
   }
 
   override var isFlipped: Bool { true }
+  override var isOpaque: Bool { coversPage }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard coversPage else { return }
+    NSColor.textBackgroundColor.setFill()
+    dirtyRect.fill()
+  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
+    needsDisplay = true
     logoView.image = Self.logoImage(for: effectiveAppearance)
   }
 

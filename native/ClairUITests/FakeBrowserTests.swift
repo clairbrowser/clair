@@ -52,8 +52,8 @@ struct FakeBrowserTests {
     #expect(activeTitle(browser) == "Y")
   }
 
-  /// The window stays on the emptied Space, on a new tab page with the
-  /// command bar, and no tab of another Space shows.
+  /// The window stays on the emptied Space, with no tab and the command bar,
+  /// and no tab of another Space shows.
   @Test func closingASpacesLastTabKeepsTheWindowOnIt() {
     let host = FakeHost()
     let work = host.addSpaces("Work")[0]
@@ -62,50 +62,17 @@ struct FakeBrowserTests {
     browser.clairWindow = window
     let homeTab = browser.addTab(title: "Home tab")
     browser.showSpace(work)
-    let page = browser.allTabs.first { $0.spaceID == work }!
-    browser.change(page.with(title: "Work tab", url: "https://work.example/"))
+    let page = browser.addTab(title: "Work tab", url: "https://work.example/")
     browser.close(tab: page.tabID)
     #expect(browser.shownSpaceID == work)
-    #expect(browser.tabs.count == 1)
-    #expect(browser.tabs.first?.isNewTabPage == true)
-    #expect(browser.activeTabID == browser.tabs.first?.tabID)
-    #expect(window.calls.last == "commandBar 1")
+    #expect(browser.tabs.isEmpty)
+    #expect(browser.activeTabID == ClairTabIDNone)
+    #expect(window.calls.last == "commandBar 0")
     #expect(!window.calls.contains("space \(FakeHost.homeID) from \(work)"))
     #expect(host.tab(homeTab.tabID)?.browserID == browser.browserID)
   }
 
-  /// Closing the new tab page an emptied Space shows closes the window.
-  @Test func closingAnEmptySpacesNewTabPageClosesTheWindow() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    let browser = FakeBrowser(host: host)
-    let window = RecordingWindow()
-    browser.clairWindow = window
-    browser.addTab(title: "Home tab")
-    browser.showSpace(work)
-    #expect(browser.tabs.first?.isNewTabPage == true)
-    browser.close(tab: browser.tabs[0].tabID)
-    #expect(browser.isClosed)
-    #expect(window.calls.last == "closed")
-    #expect(host.list(work).isEmpty)
-  }
-
-  /// With another window open, its tabs go there, and the page closes.
-  @Test func closingAnEmptySpacesNewTabPageHandsTheOtherTabsOn() {
-    let host = FakeHost()
-    let work = host.addSpaces("Work")[0]
-    let other = FakeBrowser(host: host)
-    other.addTab(title: "Other")
-    let browser = FakeBrowser(host: host)
-    let homeTab = browser.addTab(title: "Home tab")
-    browser.showSpace(work)
-    browser.close(tab: browser.tabs[0].tabID)
-    #expect(browser.isClosed)
-    #expect(host.list(work).isEmpty)
-    #expect(host.tab(homeTab.tabID)?.browserID == other.browserID)
-  }
-
-  @Test func showingAnEmptySpaceOpensANewTabPageWithTheCommandBar() {
+  @Test func showingAnEmptySpaceShowsNoTabWithTheCommandBar() {
     let host = FakeHost()
     let work = host.addSpaces("Work")[0]
     let browser = FakeBrowser(host: host)
@@ -114,9 +81,9 @@ struct FakeBrowserTests {
     browser.addTab(title: "Home tab")
     browser.showSpace(work)
     #expect(browser.shownSpaceID == work)
-    #expect(browser.tabs.count == 1)
-    #expect(browser.tabs.first?.isNewTabPage == true)
-    #expect(window.calls.suffix(3) == ["space \(work) from \(FakeHost.homeID)", "active \(browser.activeTabID)", "commandBar 1"])
+    #expect(browser.tabs.isEmpty)
+    #expect(
+      window.calls.suffix(3) == ["space \(work) from \(FakeHost.homeID)", "active \(ClairTabIDNone)", "commandBar 0"])
     // Back home, the tab last active there shows.
     browser.showSpace(FakeHost.homeID)
     #expect(activeTitle(browser) == "Home tab")
@@ -162,10 +129,9 @@ struct FakeBrowserTests {
     // A shows a still over its placeholder, on the same Space.
     #expect(w.a.stillTabID == w.docs.tabID)
     #expect(w.a.stillImage != nil)
-    #expect(w.a.activeTabID == w.a.placeholderID)
+    #expect(w.a.activeTabID == ClairTabIDNone)
     #expect(w.a.shownSpaceID == FakeHost.homeID)
-    #expect(w.windowA.calls.suffix(2) == ["still", "active \(w.a.placeholderID)"])
-    #expect(!w.a.tabs.contains { $0.tabID == w.a.placeholderID })
+    #expect(w.windowA.calls.suffix(2) == ["still", "active \(ClairTabIDNone)"])
 
     // A click in A takes it back; B keeps the still now.
     w.a.becomeKey()
@@ -173,7 +139,7 @@ struct FakeBrowserTests {
     #expect(w.a.stillTabID == ClairTabIDNone)
     #expect(w.holder(w.docs) == w.a.browserID)
     #expect(w.b.stillTabID == w.docs.tabID)
-    #expect(w.b.activeTabID == w.b.placeholderID)
+    #expect(w.b.activeTabID == ClairTabIDNone)
   }
 
   @Test func takingATabNoWindowShowsLeavesItsWindowAlone() {
@@ -220,19 +186,17 @@ struct FakeBrowserTests {
     #expect(w.windowA.calls.suffix(2) == ["still", "active \(w.notes.tabID)"])
   }
 
-  @Test func closingTheStillsTabLeavesANewTabPage() {
+  @Test func closingTheStillsTabLeavesNoTab() {
     let w = TwoWindows()
     w.b.activate(tab: w.docs.tabID)
-    let placeholder = w.a.placeholderID
     w.b.close(tab: w.docs.tabID)
     // B goes back to where it came from.
     #expect(w.b.activeTabID == w.bTab.tabID)
-    // A's placeholder is an ordinary new tab page at the top of the Space.
+    // A shows no tab, and the Space lists no new one.
     #expect(w.a.stillTabID == ClairTabIDNone)
-    #expect(w.a.activeTabID == placeholder)
-    #expect(w.a.tabs.first?.tabID == placeholder)
-    #expect(w.a.tabs.first?.isNewTabPage == true)
-    #expect(w.windowA.calls.last == "commandBar 1")
+    #expect(w.a.activeTabID == ClairTabIDNone)
+    #expect(w.titles() == ["B tab", "Notes"])
+    #expect(w.windowA.calls.last == "commandBar 0")
   }
 
   @Test func showingASpaceWhoseTabsAreHeldElsewhere() {
@@ -243,7 +207,7 @@ struct FakeBrowserTests {
     let b = FakeBrowser(host: host)
     b.addTab(title: "B tab")
     a.showSpace(work)
-    let older = a.activeTabID
+    let older = a.addTab(title: "Older").tabID
     let newer = a.addTab(title: "Newer").tabID
     a.activate(tab: older)
     a.activate(tab: newer)
@@ -266,14 +230,13 @@ struct FakeBrowserTests {
     b.clairWindow = windowB
     b.addTab(title: "B tab")
     a.showSpace(work)
-    let shown = a.activeTabID
+    let shown = a.addTab(title: "Docs").tabID
+    // B, opened at launch, falls back to it, and A keeps a still.
     b.showSpace(work)
-    #expect(a.activeTabID == shown)
-    #expect(a.stillTabID == ClairTabIDNone)
-    #expect(b.activeTabID != shown)
-    #expect(host.tab(b.activeTabID)?.isNewTabPage == true)
-    #expect(host.list(work).count == 2)
-    #expect(windowB.calls.last == "commandBar 1")
+    #expect(b.activeTabID == shown)
+    #expect(a.stillTabID == shown)
+    #expect(host.list(work).count == 1)
+    #expect(!windowB.calls.contains("commandBar 0"))
   }
 
   @Test func theRowAboveHeldElsewhereShowsHere() {

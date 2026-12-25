@@ -279,6 +279,79 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertEqual(rows.filter { $0 == "Counter U" }.count, 1, "The other pane has no row of its own: \(rows)")
   }
 
+  /// A split's new pane (split-view spec, "Splitting with a new tab"): it opens
+  /// on a new tab page, which alone shows the logo and the shortcuts, with the
+  /// command bar, and is a tab beside the split one. Esc closes the pane with
+  /// the command bar; so does selecting another tab; and a page chosen loads in
+  /// place of the new tab page, so the pane can't go back, while Cmd+L on that
+  /// tab then adds to its history as anywhere.
+  ///
+  /// A runtime test for the engine: it makes the pane's tab, closes it, and
+  /// writes its history.
+  func testTheNewPaneGoesWithItsCommandBar() async throws {
+    let (browser, news) = try await startWithPage("counter.html?news")
+    let mail = try await browser.open(url("counter.html?mail"))
+    defer {
+      news.close()
+      mail.close()
+    }
+    _ = await browser.waitForActiveRow("Counter mail")
+    browser.tabRow("Counter news")?.click()
+    _ = await browser.waitForActiveRow("Counter news")
+    let rows = browser.tabTitles
+    let commandBar = browser.element("clair.commandBarField")
+
+    func addSplitView(_ when: String) async throws {
+      browser.ui.typeKey("=", modifierFlags: [.control, .shift])
+      let split = await browser.waitForSplitRows { $0 == ["Counter news, New Tab"] }
+      try require(split, "Add Split View made no split \(when): \(browser.splitRows)")
+      try require(commandBar.waitForExistence(timeout: 10), "The new pane opened no command bar \(when)")
+    }
+    func assertNoSplit(_ active: String, _ when: String) async {
+      let alone = await Harness.wait(for: 15) { browser.splitRows.isEmpty && browser.tabTitles == rows }
+      XCTAssertTrue(alone, "The new pane stayed \(when): \(browser.splitRows), \(browser.tabTitles)")
+      let shown = await browser.waitForActiveRow(active)
+      XCTAssertTrue(shown, "The window shows \(browser.activeRow ?? "none") \(when)")
+      XCTAssertFalse(commandBar.exists, "The command bar stayed open \(when)")
+      let pages = try? await browser.newTabPageCount()
+      XCTAssertEqual(pages, 0, "The new pane's page stayed open \(when)")
+    }
+
+    try await addSplitView("at first")
+    let view = { (pane: String) in browser.element("new-tab-page", in: browser.element(pane)) }
+    XCTAssertTrue(view("clair.pane.1").waitForExistence(timeout: 10), "The trailing pane shows no new tab page view")
+    XCTAssertFalse(view("clair.pane.0").exists, "The leading pane, on a visited page, shows the view")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    await assertNoSplit("Counter news", "after Esc")
+
+    try await addSplitView("the second time")
+    browser.tabRow("Counter mail")?.click()
+    await assertNoSplit("Counter mail", "after selecting another tab")
+
+    browser.tabRow("Counter news")?.click()
+    _ = await browser.waitForActiveRow("Counter news")
+    try await addSplitView("the third time")
+    commandBar.typeText(url("counter.html?chosen") + "\n")
+    let loaded = await browser.waitForSplitRows { $0 == ["Counter news, Counter chosen"] }
+    try require(loaded, "The page chosen didn't load in the new pane: \(browser.splitRows)")
+    let chosen = try await browser.session(endingWith: "?chosen")
+    defer { chosen.close() }
+    let length = try await chosen.evaluate("history.length") as? Double
+    XCTAssertEqual(length, 1, "The new tab page stayed in the pane's history")
+    let back = browser.element("clair.back", in: browser.element("clair.pane.1"))
+    XCTAssertTrue(back.waitForExistence(timeout: 5), "The focused pane has no back button")
+    XCTAssertFalse(back.isEnabled, "The new pane goes back to its new tab page")
+
+    // Cmd+L on it adds to its history.
+    browser.ui.typeKey("l", modifierFlags: .command)
+    try require(commandBar.waitForExistence(timeout: 10), "Cmd+L didn't open the command bar")
+    commandBar.typeText(url("counter.html?second") + "\n")
+    let second = await browser.waitForSplitRows { $0 == ["Counter news, Counter second"] }
+    try require(second, "Cmd+L didn't load the page in the pane: \(browser.splitRows)")
+    let enabled = await Harness.wait(for: 10) { back.isEnabled }
+    XCTAssertTrue(enabled, "Cmd+L's page replaced the one before it")
+  }
+
   func testMakingAndRearrangingASplit() async throws {
     executionTimeAllowance = 300
     let (browser, links, counter) = try await startWithLinks()

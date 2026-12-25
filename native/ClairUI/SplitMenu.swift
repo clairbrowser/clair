@@ -31,11 +31,12 @@ final class SplitMenu: NSObject, NSMenuItemValidation {
       }
     }
 
-    /// Whether the item can be chosen: Add Split View always (it shows
-    /// "Cannot Add New Pane" while split), the others while split.
-    func isEnabled(isSplit: Bool) -> Bool {
+    /// Whether the item can be chosen: Add Split View while the window shows a
+    /// tab (it shows "Cannot Add New Pane" while split), the others while
+    /// split.
+    func isEnabled(isSplit: Bool, showsTab: Bool) -> Bool {
       switch self {
-      case .addSplitView: true
+      case .addSplitView: showsTab
       case .closeSplitPane, .separateTabs: isSplit
       }
     }
@@ -83,16 +84,20 @@ final class SplitMenu: NSObject, NSMenuItemValidation {
     return item
   }
 
-  private var isSplit: Bool { currentController()?.model.shownSplit != nil }
+  private func isEnabled(_ command: Command, in controller: BrowserWindowController) -> Bool {
+    command.isEnabled(isSplit: controller.model.shownSplit != nil, showsTab: controller.canAddSplitView)
+  }
 
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
-    guard let command = Command(rawValue: item.tag - Self.baseTag) else { return false }
-    return currentController() != nil && command.isEnabled(isSplit: isSplit)
+    guard let command = Command(rawValue: item.tag - Self.baseTag), let controller = currentController() else {
+      return false
+    }
+    return isEnabled(command, in: controller)
   }
 
   @objc func choose(_ sender: NSMenuItem) {
     guard let command = Command(rawValue: sender.tag - Self.baseTag), let controller = currentController(),
-      command.isEnabled(isSplit: controller.model.shownSplit != nil)
+      isEnabled(command, in: controller)
     else { return }
     switch command {
     case .addSplitView: controller.addSplitView()

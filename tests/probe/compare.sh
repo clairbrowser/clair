@@ -186,11 +186,13 @@ peek              LD  with_peek rest
 peek-hover        LD  with_peek hover clair.tabRow 4
 incognito         LD  incognito rest
 incognito-hover   LD  incognito hover clair.tabRow
+page-incognito    LD  incognito rest
 guest             LDN relaunched --guest rest
 guest-hover       LD  relaunched --guest hover clair.tabRow
 guest-new         LD  relaunched --guest hover clair.footerNew
 new-window        LDN new_window rest
 new-window-hover  LD  new_window hover_in_sidebar clair.siteControls
+page-no-tab       LD  new_window rest
 history-back      LDN in_new_tab counter.html?first loaded counter.html?second rest
 hover-back-on     LD  in_new_tab counter.html?first loaded counter.html?second hover clair.back
 press-back        LD  in_new_tab counter.html?first loaded counter.html?second press clair.back
@@ -203,6 +205,7 @@ insecure          LDN relaunched --insecure-host in_new_tab http://insecure.test
 insecure-hover    LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover clair.notSecure
 insecure-buttons  LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover_in_sidebar clair.copyURL
 [toolbar]
+top-no-tab        LDN new_window rest
 top-split         LDN with_split rest
 top-split-pane    LD  with_split hover clair.paneToolbar.1
 top-split-reload  LD  with_split hover clair.reload
@@ -976,7 +979,7 @@ command_bar() {
 }
 space_work() {
   find_spot clair.space.2
-  # A Space with no tabs opens the command bar.
+  # A Space with no tabs opens with none, and the command bar.
   probe "click $x $y" "sleep 1" "key escape" "sleep 0.8" "hover $away_x $away_y" "sleep 0.8" >/dev/null
   shoot
   find_spot clair.space.1
@@ -1280,8 +1283,8 @@ find_hovered() {
   probe "key escape" "sleep 0.8" >/dev/null
   away
 }
-# Runs the rest of the line in a new window, on its new tab with the command
-# bar closed, then closes the window.
+# Runs the rest of the line in a new window, with no tab and the command bar
+# closed, then closes the window.
 new_window() {
   probe "key n cmd" "sleep 2.5" "key escape" "sleep 0.8" >/dev/null
   place_window
@@ -1487,9 +1490,10 @@ with_crashed_tab() {
   tree
   "$@"
 }
-# Runs the rest of the line in an incognito window.
+# Runs the rest of the line in an incognito window, on a tab opened on
+# chrome://newtab from the command bar it opens with, which closes with Esc.
 incognito() {
-  probe "key n cmd,shift" "sleep 2.5" >/dev/null
+  probe "key n cmd,shift" "sleep 2.5" "type chrome://newtab" "key return" "sleep 2" "key escape" "sleep 0.5" >/dev/null
   place_window
   away
   tree

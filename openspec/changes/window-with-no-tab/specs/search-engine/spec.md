@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Google is the default search engine
-A new profile's default search engine SHALL be Google, in every country, and Clair SHALL NOT show Chromium's search engine choice screen. A search SHALL open `https://www.google.com/search` with the query in its `q` parameter, without Chromium's tracking, experiment or client parameters. The New Tab page, and a window with no tab (`spaces`, "A window with no tab"), SHALL show Clair's own logo and shortcuts (`new-tab-page`), whatever the default search engine, with no Google logo, search box, Lens or voice search.
+A new profile's default search engine SHALL be Google, in every country, and Clair SHALL NOT show Chromium's search engine choice screen. A search SHALL open `https://www.google.com/search` with the query in its `q` parameter, without Chromium's tracking, experiment or client parameters. The New Tab page and a window with no tab (`spaces`) SHALL show Clair's own logo and shortcuts (`new-tab-page`), whatever the default search engine, with no Google logo, search box, Lens or voice search.
 
 #### Scenario: Searching from the command bar
 - **WHEN** a new profile's user types `clair browser` in the command bar and presses Return

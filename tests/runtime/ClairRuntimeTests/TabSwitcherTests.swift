@@ -141,11 +141,6 @@ final class TabSwitcherTests: NativeWindowTestCase {
     let work = try await browser.open(counter("work"))
     defer { work.close() }
     _ = await browser.waitForActiveRow("Counter work")
-    // Work's new tab page goes, leaving Counter work and then Counter home.
-    browser.tabRow("New Tab")?.click()
-    if browser.tabTitles.contains("New Tab") {
-      browser.ui.typeKey("w", modifierFlags: .command)
-    }
     let alone = await browser.waitForTabs { $0 == ["Counter work"] }
     try require(alone, "Work doesn't list its one tab: \(browser.tabTitles)")
     _ = await browser.waitForActiveRow("Counter work")

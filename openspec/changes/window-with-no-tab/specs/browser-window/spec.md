@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Windows restored at launch
-With "When opening Clair, restore windows from previous session" (`settings-window`) off, as by default and in Arc, Clair SHALL launch with one window on the Space last shown, on its tab last active, else on the most recently active open favorite, else with no tab (`spaces`, "A window with no tab") and the command bar open. With it on, Clair SHALL reopen each window, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, and incognito and guest windows SHALL NOT come back.
+With "When opening Clair, restore windows from previous session" (`settings-window`) off, as by default, Clair SHALL launch with one window on the Space last shown, on its tab last active, else on the most recently active open favorite, else with no tab (`spaces`, "A window with no tab") and the command bar open. With it on, Clair SHALL reopen each window, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, and incognito and guest windows SHALL NOT come back.
 
 #### Scenario: Off, two windows
 - **WHEN** the setting is off, and the user quits with one window showing "Work" and, last active, another showing "Travel", and relaunches

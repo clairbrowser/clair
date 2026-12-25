@@ -3,6 +3,7 @@
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
 import AppKit
+import ClairHost
 
 // The footer's plus menu: a popover of Clair's own, as Arc's, in a child
 // panel that takes the keyboard while it shows.
@@ -24,19 +25,22 @@ extension BrowserWindowController: PlusMenuActions {}
 /// round, but doing nothing while none is highlighted, as in Arc.
 struct PlusMenuHighlight: Equatable {
   let rowCount: Int
+  /// The rows that can't be chosen, which it passes over.
+  let disabled: Set<Int>
   private(set) var row: Int?
   /// Whether the pointer has been over a row: until then, leaving keeps the
   /// first highlight, as the pointer starts on the button.
   private var hasBeenOverRows = false
 
-  init(rowCount: Int) {
+  init(rowCount: Int, disabled: Set<Int> = []) {
     self.rowCount = rowCount
-    row = rowCount > 0 ? rowCount - 1 : nil
+    self.disabled = disabled
+    row = (0..<rowCount).last { !disabled.contains($0) }
   }
 
   /// The pointer is over row `row`, or over none of them.
   mutating func pointer(over row: Int?) {
-    if let row, (0..<rowCount).contains(row) {
+    if let row, (0..<rowCount).contains(row), !disabled.contains(row) {
       self.row = row
       hasBeenOverRows = true
     } else if hasBeenOverRows {
@@ -47,7 +51,11 @@ struct PlusMenuHighlight: Equatable {
   /// Up (-1) or Down (1).
   mutating func move(by delta: Int) {
     guard let row, rowCount > 0 else { return }
-    self.row = ((row + delta) % rowCount + rowCount) % rowCount
+    var next = row
+    repeat {
+      next = ((next + delta) % rowCount + rowCount) % rowCount
+    } while disabled.contains(next)
+    self.row = next
   }
 }
 
@@ -146,7 +154,8 @@ final class PlusMenuView: ElementView {
   private var pressedRow: Int?
   private var trackingArea: NSTrackingArea?
 
-  init(items: [SpacesLogic.PlusMenuItem]) {
+  /// `disabled` are the items that can't be chosen now, drawn dimmed.
+  init(items: [SpacesLogic.PlusMenuItem], disabled: [SpacesLogic.PlusMenuItem] = []) {
     self.items = items
     super.init(.menu, identifier: "clair.plusMenu")
     wantsLayer = true
@@ -172,12 +181,13 @@ final class PlusMenuView: ElementView {
         continue
       }
       let index = rows.count
-      let row = PlusMenuRowView(item: item)
+      let row = PlusMenuRowView(item: item, isEnabled: !disabled.contains(item))
       row.onAccessibilityPress = { [weak self] in self?.choose(index) }
       rows.append(row)
       column.addArrangedSubview(row)
     }
-    highlight = PlusMenuHighlight(rowCount: rows.count)
+    highlight = PlusMenuHighlight(
+      rowCount: rows.count, disabled: Set(rows.indices.filter { !rows[$0].isEnabled }))
     highlightChanged()
   }
 
@@ -208,7 +218,7 @@ final class PlusMenuView: ElementView {
 
   /// Chooses row `index`.
   func choose(_ index: Int) {
-    guard rows.indices.contains(index) else { return }
+    guard rows.indices.contains(index), rows[index].isEnabled else { return }
     onChoose?(rows[index].item)
   }
 
@@ -426,16 +436,19 @@ final class PlusMenuLineView: NSView {
 /// shortcut at the trailing end, 40 pt tall. VoiceOver reads it as a menu item.
 final class PlusMenuRowView: ElementView {
   let item: SpacesLogic.PlusMenuItem
+  let isEnabled: Bool
   let icon: NSImageView
   let titleLabel: NSTextField
   let shortcutLabel: NSTextField?
 
-  init(item: SpacesLogic.PlusMenuItem) {
+  init(item: SpacesLogic.PlusMenuItem, isEnabled: Bool = true) {
     typealias M = Metrics.PlusMenu
     self.item = item
-    icon = NSImageView.symbol(item.symbol ?? "", size: M.iconSize, weight: M.iconWeight, color: PlusMenuFill.title)
+    self.isEnabled = isEnabled
+    let color = isEnabled ? PlusMenuFill.title : .disabledControlTextColor
+    icon = NSImageView.symbol(item.symbol ?? "", size: M.iconSize, weight: M.iconWeight, color: color)
     titleLabel = NSTextField.label(
-      item.title ?? "", font: M.titleFont, color: PlusMenuFill.title, isElement: false, takesClicks: false)
+      item.title ?? "", font: M.titleFont, color: color, isElement: false, takesClicks: false)
     shortcutLabel =
       item.shortcut.isEmpty
       ? nil
@@ -444,6 +457,7 @@ final class PlusMenuRowView: ElementView {
         takesClicks: false)
     super.init(.menuItem, identifier: Self.identifier(item))
     setAccessibilityLabel(item.title)
+    setAccessibilityEnabled(isEnabled)
     addSubview(constrained: icon)
     addSubview(constrained: titleLabel)
     var constraints = [
@@ -545,7 +559,11 @@ final class PlusMenuPresenter {
 
   func show(from button: NSView) {
     guard panel == nil, let parent = button.window else { return }
-    let view = PlusMenuView(items: SpacesLogic.plusMenu(showsSpaces: model.showsSpaces))
+    // New Split splits the shown tab (split-view spec, "The tab a new-tab split
+    // splits").
+    let view = PlusMenuView(
+      items: SpacesLogic.plusMenu(showsSpaces: model.showsSpaces),
+      disabled: model.activeTabID == ClairTabIDNone ? [.newSplit] : [])
     view.onChoose = { [weak self] in self?.choose($0) }
     view.onEscape = { [weak self] in self?.close() }
     let panel = PlusMenuPanel()

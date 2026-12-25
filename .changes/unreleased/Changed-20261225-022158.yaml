@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A window with nothing to show is empty, as in Arc, and no longer adds a "New Tab" to the Space. Incognito windows too: they stay open when their last tab closes.'
+time: 2026-12-25T02:21:58.505889-05:00

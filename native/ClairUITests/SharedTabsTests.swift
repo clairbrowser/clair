@@ -158,9 +158,9 @@ struct StillTests {
     w.controllerB.close(tab: w.docs.tabID)
     let model = w.controllerA.model
     #expect(!model.isShowingStill)
-    #expect(model.activeTab?.isNewTabPage == true)
-    #expect(model.tabs.first?.tabID == model.activeTabID)
-    #expect(model.commandBar?.mode == .currentTab)
+    #expect(model.showsNoTab)
+    #expect(model.tabs.map(\.title) == ["B tab", "Notes"])
+    #expect(model.commandBar?.mode == .newTab)
     #expect(w.controllerA.pageArea.card.stillView.isHidden)
   }
 
@@ -234,11 +234,11 @@ struct OtherWindowRowTests {
   @Test func tabCommandsReachRowsFromAnotherWindow() {
     let w = SharedWindows()
     // Close Tabs Below from B's row closes A's rows too. A, left with no row
-    // it may show, stays on its Space on a new tab page.
+    // it may show, stays on its Space with no tab.
     w.controllerB.closeTabs(below: w.bTab.tabID)
-    #expect(w.titles(w.controllerA) == ["", "B tab"])
-    #expect(w.titles(w.controllerB) == ["", "B tab"])
-    #expect(w.controllerA.model.activeTab?.isNewTabPage == true)
+    #expect(w.titles(w.controllerA) == ["B tab"])
+    #expect(w.titles(w.controllerB) == ["B tab"])
+    #expect(w.controllerA.model.showsNoTab)
     #expect(w.b.activeTabID == w.bTab.tabID)
   }
 }

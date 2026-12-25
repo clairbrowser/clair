@@ -7,8 +7,8 @@ import Foundation
 import XCTest
 
 /// The new tab page: an empty web page with no most-visited tiles, under
-/// ClairUI's logo and shortcuts, which show only in regular windows and only
-/// while the tab is on it.
+/// ClairUI's logo and shortcuts, which show while the tab is on it, and in a
+/// window with no tab.
 @MainActor
 final class NewTabPageTests: NativeWindowTestCase {
   /// The windows with a sidebar.
@@ -20,7 +20,7 @@ final class NewTabPageTests: NativeWindowTestCase {
   /// returns where to look in it: the incognito window, found by its badge,
   /// or for a regular window the whole app. XCUITest doesn't list windows
   /// front to back, and the tests start from a window on a visited page, so
-  /// only the new one shows a new tab page and the command bar.
+  /// only the new one shows the logo and the command bar.
   func openWindow(_ browser: Browser, incognito: Bool = false) async throws -> XCUIElement {
     let count = nativeWindows(browser).count
     browser.ui.typeKey("n", modifierFlags: incognito ? [.command, .shift] : .command)
@@ -50,7 +50,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     await Harness.wait(for: seconds) { self.newTabPage(in: root).exists == shown }
   }
 
-  /// A session on the window's new tab page.
+  /// A session on the only new tab page, or a window's hidden one.
   func newTabPageSession(_ browser: Browser) async throws -> DevToolsSession {
     var target: Browser.Target?
     let found = await Harness.wait(for: 30) {
@@ -71,7 +71,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     for index in 0..<6 {
       try await tab.navigate(to: url(index.isMultiple(of: 2) ? "index.html?visited" : "counter.html?visited"))
     }
-    _ = try await openWindow(browser)
+    try await browser.open("chrome://newtab/").close()
     let page = try await newTabPageSession(browser)
     defer { page.close() }
     let loaded = await Harness.wait(for: 30) {
@@ -104,31 +104,37 @@ final class NewTabPageTests: NativeWindowTestCase {
       "The new tab page's background is \(background ?? "none"), not the card's")
   }
 
-  /// A new window shows the view, behind the command bar and with it closed;
-  /// choosing a page removes it, and going back brings it back; and an
-  /// incognito window, opened beside it, keeps Chromium's own new tab page.
+  /// A new window, which has no tab, shows the view, behind the command bar and
+  /// with it closed; choosing a page removes it; a tab opened on the new tab
+  /// page shows it, until a page loads, and again when the tab goes back; and
+  /// an incognito window, opened beside it, shows no tab and the view, its
+  /// last tab closing leaves it open so, and its own tab on the new tab page
+  /// shows it too (spaces spec, "A window with no tab").
   /// The rows' labels and keys are
   /// `NewTabPageViewTests.theFourRowsInOrder`'s to check.
   ///
   /// A runtime test for the engine: it says which tab is on a new tab page,
   /// through a navigation and back, and which window is incognito.
-  func testANewWindowShowsItAndAnIncognitoWindowDoesnt() async throws {
+  func testANewWindowAndAnIncognitoWindowShowIt() async throws {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
     let window = try await openWindow(browser)
     let shown = await waitForNewTabPage(true, in: window)
     try require(shown, "The new window shows no new tab page view")
     XCTAssertEqual(newTabPage(in: window).images.count, 0, "The logo is an accessibility element")
-    // A window opened beside another tab of its Space doesn't open the
-    // command bar by itself (command-bar spec): Cmd+L opens it.
-    _ = try openCommandBar(browser, in: window)
+    try require(
+      browser.element("clair.commandBarField", in: window).waitForExistence(timeout: 10),
+      "The new window didn't open the command bar")
     XCTAssertTrue(newTabPage(in: window).exists, "The new tab page view went behind the command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
     let closed = await Harness.wait(for: 10) { !browser.element("clair.commandBarField", in: window).exists }
     try require(closed, "Esc didn't close the command bar")
     XCTAssertTrue(newTabPage(in: window).exists, "The new tab page view went with the command bar")
 
-    // Choosing a page removes the view; going back brings it back.
+    // Choosing a page removes the view. In a tab on its new tab page, going
+    // back brings it back.
+    try await browser.open("chrome://newtab/").close()
+    _ = await browser.waitForActiveRow("New Tab")
     let field = try openCommandBar(browser, in: window)
     field.typeKey("a", modifierFlags: .command)
     field.typeText(url("index.html?chosen") + "\n")
@@ -142,31 +148,31 @@ final class NewTabPageTests: NativeWindowTestCase {
     let back = await waitForNewTabPage(true, in: window)
     XCTAssertTrue(back, "Going back didn't bring the new tab page view back")
 
-    // An incognito window keeps Chromium's own new tab page. It's looked for
-    // in that window alone: the regular one beside it shows the view again.
-    let pages = try await browser.pageTargets().count
+    // An incognito window. It's looked at alone: the regular one beside it
+    // shows the view again.
     let incognito = try await openWindow(browser, incognito: true)
-    let opened = await Harness.wait(for: 30) {
-      try await browser.pageTargets().count > pages
-    }
-    try require(opened, "The incognito window has no page")
-    let appeared = await waitForNewTabPage(true, in: incognito, seconds: 3)
-    XCTAssertFalse(appeared, "The incognito window shows the new tab page view")
-  }
-  /// View › Add Split View shows the view in the trailing pane only. A launch
-  /// of its own: the other test's new window is found as the only one showing
-  /// the view, which a split's pane here would also be.
-  func testAddSplitViewShowsItInTheTrailingPane() async throws {
-    let (browser, tab) = try await startWithPage()
-    defer { tab.close() }
-    try browser.chooseViewItem("Add Split View")
-    let split = await Harness.wait(for: 15) {
-      browser.element("clair.pane.0").exists && browser.element("clair.pane.1").exists
-    }
-    try require(split, "Add Split View made no two panes")
-    let trailing = await waitForNewTabPage(true, in: browser.element("clair.pane.1"))
-    XCTAssertTrue(trailing, "The trailing pane shows no new tab page view")
-    XCTAssertFalse(
-      newTabPage(in: browser.element("clair.pane.0")).exists, "The leading pane, on a visited page, shows the view")
+    let commandBar = browser.element("clair.commandBarField", in: incognito)
+    XCTAssertTrue(commandBar.waitForExistence(timeout: 10), "The incognito window didn't open the command bar")
+    XCTAssertTrue(browser.showsNoTab(in: incognito), "The incognito window shows a tab, or no logo")
+    let rows = incognito.descendants(matching: .any).matching(identifier: "clair.tabRow")
+    XCTAssertEqual(rows.count, 0, "The incognito window lists a tab")
+
+    // Its only tab, on the new tab page: the view covers Chromium's page.
+    commandBar.typeText("chrome://newtab\n")
+    let listed = await Harness.wait(for: 15) { rows.count == 1 }
+    try require(listed, "The incognito window doesn't list the tab opened in it")
+    let overPage = await waitForNewTabPage(true, in: incognito)
+    XCTAssertTrue(overPage, "The incognito window's new tab page shows no view")
+
+    // Closing it leaves the window open, with no tab and the command bar.
+    let count = nativeWindows(browser).count
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let empty = await Harness.wait(for: 15) { rows.count == 0 && browser.showsNoTab(in: incognito) }
+    XCTAssertTrue(empty, "The incognito window's last tab closing didn't leave it with no tab")
+    XCTAssertTrue(commandBar.waitForExistence(timeout: 10), "The last tab's close didn't open the command bar")
+    XCTAssertEqual(nativeWindows(browser).count, count, "The incognito window closed with its last tab")
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let windowClosed = await Harness.wait(for: 15) { self.nativeWindows(browser).count == count - 1 }
+    XCTAssertTrue(windowClosed, "Cmd+W with no tab didn't close the incognito window")
   }
 }

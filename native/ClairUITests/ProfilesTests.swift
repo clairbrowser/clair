@@ -237,6 +237,7 @@ struct SetProfileTests {
   @Test func theSpacesMenusChangeProfileActsOnTheWindowsSpace() throws {
     let (host, browser, controller, work, workProfile) = profilesWindow()
     browser.showSpace(work)
+    browser.addTab(title: "Work tab")
     let menu = SpacesMenu(spaces: controller.model.spaces)
     menu.currentController = { controller }
     menu.rebuild()
@@ -246,7 +247,7 @@ struct SetProfileTests {
     #expect(items[1].state == .on)
     #expect(items[0].state == .off)
     NSApplication.shared.sendAction(try #require(items[0].action), to: items[0].target, from: items[0])
-    // Work shows a new tab page, so it asks first.
+    // Work lists a tab, so it asks first.
     try #require(controller.dialogs.showing).answer(.accepted)
     #expect(host.profile(ofSpace: work) == FakeHost.defaultProfileID)
     _ = workProfile
