@@ -19,7 +19,6 @@ Whenever a window has nothing to show, Clair opens a real new tab page and lists
 - **BREAKING: a split's new pane goes with its command bar.** Add Split View still opens a pane with the command bar on it, but closing the command bar without choosing a page closes the pane, as in Arc, where it leaves a new tab page in the split today. The page chosen replaces the pane's new tab page in its history, so Back can't return to it.
 - **BREAKING: incognito and guest windows show Clair's logo and shortcuts,** not Chromium's page that explains the mode.
 - **Commands in a window with no tab.** Cmd+L and a click on the URL field open the command bar as Cmd+T does. Close Tab closes the window. Commands that act on a tab or its page do nothing.
-- **The hidden page under an empty window or a still never loads,** so it costs no renderer process. Today's loads the new tab page.
 - **BREAKING for `docs/product.md`:** "A window always shows a tab" is listed there as a deliberate difference from Arc. This change ends that difference.
 - **Unchanged:** Cmd+T and the "New Tab" row; a tab that goes back to its new tab page.
 - **Left for a later change:** restoring two windows that showed the same tab, one live and one on its still. A window on a still or with no tab holds no tab of its own, so the session saves nothing for it; it doesn't come back today, and won't after this change.
@@ -49,4 +48,4 @@ None.
 - **`ClairUI`:** `BrowserWindowController`, `BrowserWindowModel`, `URLDisplay`, the new tab page view's visibility, menu validation for the tab commands.
 - **Tests:** runtime tests for each flow above; unit tests for the model and the page's visibility. Existing runtime tests that expect a listed new tab page change with their scenarios.
 - **Docs:** `docs/product.md` loses "A window always shows a tab"; `docs/native-window.md` gains the hidden page under "Every page is a tab in a real `Browser`" and under "What extensions see, and the user doesn't".
-- **Extensions:** an extension still sees the hidden page as a tab, with no URL, as it sees a still's today (design, Non-Goals).
+- **Extensions:** an extension sees the hidden page as a "New Tab", as it sees a still's today and every window on a new tab page (design, Non-Goals). One that closes it gets a blank window, not a closed one (design, Decision 2).

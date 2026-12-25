@@ -2,11 +2,12 @@
 
 ## 1. The no-tab state in the engine
 
-- [ ] 1.1 Make the placeholder a page that never loads (`kNoRendererProcess`, initially hidden, no navigation) in the code `BeginStill()` uses, shared with a new `ShowNoTab(bool command_bar)`; verify by building the engine (`engine.yml` on the branch) and, in a runtime test, that a window showing a still has no renderer for its placeholder
+- [ ] 1.1 Share the code `BeginStill()` uses to make and activate the placeholder with a new `ShowNoTab(bool command_bar)`, reusing a placeholder whose close is still pending; verify with a runtime test that opens and closes a tab at once in a blank window and finds one placeholder and no listed tab
 - [ ] 1.2 Add `ShowNoTab()` and `shows_no_tab()` to `ClairBrowserWindow`, and return `ClairTabIDNone` from `-[ClairBrowser activeTabID]` while the placeholder is active, updating the comment in `native/ClairHost.h`; verify with a runtime test that a window put in the state reports no active tab and no highlighted row
-- [ ] 1.3 Mark the first page Chromium adds to a native window's empty strip as the placeholder in `clair::NewTabIndex` (new tab URL, no session tags, no pin), and swap it for the never-loaded page once the window has its Space; verify with the `spaces` scenarios "New window" and "Other windows" as runtime tests in `SpacesTests`
+- [ ] 1.3 Mark the first page Chromium adds to a native window's empty strip as the placeholder in `clair::NewTabIndex` (new tab URL, no session tags, no pin), which is the window's placeholder from then on; verify with the `spaces` scenarios "New window" and "Other windows" as runtime tests in `SpacesTests`
 - [ ] 1.4 List a placeholder that starts a navigation while the window shows no tab at the top of the shown Space; verify with a runtime test that loads a URL into the active tab of a window with no tab through the test hook and finds one listed tab
-- [ ] 1.5 Update `docs/native-window.md`: the hidden page under "Every page is a tab in a real `Browser`", and the tab with no URL under "What extensions see, and the user doesn't"
+- [ ] 1.5 Make a new placeholder active in `clair::WillCloseContents` when an extension closes the window's own; verify with a runtime test in which a test extension removes the active tab of a blank window and of a window on a still, and each window stays open as it was
+- [ ] 1.6 Update `docs/native-window.md`: the hidden page under "Every page is a tab in a real `Browser`", and the placeholder's "New Tab" under "What extensions see, and the user doesn't"
 
 ## 2. Every flow enters the state
 

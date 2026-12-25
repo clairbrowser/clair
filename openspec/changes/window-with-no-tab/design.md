@@ -6,7 +6,7 @@ See `proposal.md` for the motivation. What shapes the approach:
 
 - **Chromium needs an active tab.** A `Browser` with an empty tab strip closes, and every page must be a tab in a real `Browser` (`docs/native-window.md`, "Every page is a tab in a real `Browser`"). So "no tab" can only mean "no tab the user can see".
 - **Clair already has such a tab.** While a window shows a still, its active tab is a *placeholder* (`ClairBrowserWindow::BeginStill`): a page marked before it joins the strip, so it is in no Space, has no row and no session tags (`ClairSpaceTabs::MarkPlaceholder`). `HighlightedRow()` returns none for it, `HandTabsTo()` leaves it behind when a window closes, and `EndStill()` closes it once another tab becomes active. A group member that is swapped out already sits on its placeholder with no still (`Conceal`).
-- **Today's placeholder loads `chrome://newtab`,** which costs a renderer process, and `ClairUI` never shows its page: the card shows the still.
+- **The placeholder loads `chrome://newtab`,** as any new tab does, and `ClairUI` never shows its page: the card shows the still.
 - **A listed new tab page is opened from eight places:** `OpenNewTabPage()` from `KeepEmptiedSpace`, the two close paths beside it, `OpenInShownSpace`, `ShowRestoredSpace`, `ShowSpaceOnNewTab` and `ShowSpace`; `StillTabClosed` through `ListPlaceholder`; and Chromium itself, for the first page of a window (`chrome::OpenEmptyWindow`, and session restore and startup with nothing to restore). Around them sit `IsEmptiedSpacePage`, `KeepEmptiedSpace`, `CloseLaunchPage`, `launch_page_`, `NoteLaunchPage` and `ShowTabRestoredAfterLaunch`, which exist to tell such a page from a real tab and remove it later.
 - **Commands go through one place.** `ExecuteCommand()` and `validateUserInterfaceItem:` in `clair_native_window.mm` run and validate every Chromium command for a native window.
 - **Cmd+T already creates nothing.** It opens the command bar, and the tab is made when an entry is chosen (`clair_autocomplete.mm`, new foreground tab). This change leaves that path alone and reuses it.
@@ -22,8 +22,9 @@ See `proposal.md` for the motivation. What shapes the approach:
 
 **Non-Goals:**
 
-- **Hiding the placeholder from extensions.** `chrome.tabs` lists it today under a still, and will list it, with no URL, for a window with no tab. Hiding it takes patches to the tabs and windows APIs and to the tab indexes extensions count (Cra carries three for this). It joins the list in `docs/native-window.md`, "What extensions see, and the user doesn't", and can be a change of its own.
+- **Hiding the placeholder from extensions.** `chrome.tabs` lists it today under a still, as a "New Tab", and will list it the same way for a window with no tab, where it lists a new tab page today. Hiding it takes patches to the tabs and windows APIs and to the tab indexes extensions count (Cra carries three for this). It joins the list in `docs/native-window.md`, "What extensions see, and the user doesn't", and can be a change of its own.
 - **A permanent placeholder in every window.** See Decision 1.
+- **A placeholder that never loads.** It would save a renderer process for each blank window and still, but extensions would see a tab with no URL, and Chromium running on an active tab with no page is unproven here. Left as a possible improvement (Decision 2).
 - **A split's new pane with no tab behind it.** Chromium's split needs two tabs (`AddToNewSplit` `CHECK`s), so the pane is a real tab on the new tab page while its command bar is open (Decision 10).
 
 ## Decisions
@@ -36,15 +37,17 @@ Every `OpenNewTabPage()` call becomes `ShowNoTab()`, and `OpenNewTabPage()` goes
 
 *Alternatives.* A placeholder every window keeps for its whole life, as Cra's hidden browser does: the state never has to be entered, but Clair relies on a `Browser` closing with its last tab (hidden members, the group's close, `HandTabsTo`), and each of those would need to learn to ignore it. A `Browser` with no tab at all: Chromium closes it, and `GetActiveWebContents()` is assumed non-null throughout.
 
-### 2. The placeholder never loads
+### 2. The placeholder stays a loaded new tab page, and survives an extension
 
-It is created with `desired_renderer_state = kNoRendererProcess`, initially hidden, and never navigated, so it has no renderer process. `ClairUI` draws the logo and shortcuts itself (`NewTabPageView`), over an empty card, when the model says the window shows no tab, rather than over a page that reports `isNewTabPage`. Under a still nothing changes for the user: the card shows the still.
+The placeholder loads `chrome://newtab`, as it does under a still today, so to Chromium and to extensions a blank window holds what it holds now: a new tab. `ClairUI` doesn't show that page. It draws the logo and shortcuts itself (`NewTabPageView`) when the model says the window shows no tab, rather than over a tab that reports `isNewTabPage`.
 
-*Alternative.* Keep loading `chrome://newtab`: no change to the view's condition, but one renderer for every empty window and every still. Cra measured this on the same framework and removed it.
+An extension can close the placeholder (`chrome.tabs.remove`), and Chromium would then pick the strip's next tab or close the window. `clair::WillCloseContents`, which already runs before a page or an extension closes a tab, makes a new placeholder active first when the one closing is the window's and the window shows no tab or a still. One an extension navigates becomes a tab (Decision 4).
+
+*Alternative.* A page created with `kNoRendererProcess` and never navigated, as Cra's host page: no renderer for a blank window, but a tab with no URL in `chrome.tabs`, and an active tab with no page for every Chromium feature that reads one. It can replace this later without changing the specs.
 
 ### 3. A window's first page from Chromium becomes the placeholder
 
-Chromium opens a window's first page itself in `chrome::OpenEmptyWindow` (Cmd+N, an extension's `windows.create()` with no URL) and after a session restore or startup that restored nothing. All go through `TabStripModel::AddTab`, where `clair::NewTabIndex` already runs before the tab joins the strip. There, the first tab of a native window's empty strip, on the new tab page, with no session tags and no pin, is marked as the placeholder, so it never joins a Space or shows in another window's sidebar. Once the window has its Space, `ShowNoTab()` swaps it for the page that never loads.
+Chromium opens a window's first page itself in `chrome::OpenEmptyWindow` (Cmd+N, an extension's `windows.create()` with no URL) and after a session restore or startup that restored nothing. All go through `TabStripModel::AddTab`, where `clair::NewTabIndex` already runs before the tab joins the strip. There, the first tab of a native window's empty strip, on the new tab page, with no session tags and no pin, is marked as the placeholder, so it never joins a Space or shows in another window's sidebar. It is the window's placeholder from then on, already on the new tab page, so `ShowNoTab()` has no page to make.
 
 A restored tab comes through `chrome::AddRestoredTab` with its tags and is never marked. A window opened on a page (a link rule, Open Link in New Window) has a URL and is never marked.
 
@@ -98,10 +101,9 @@ A window Clair opened at launch, or by reopening the last window, has no `last_a
 
 ## Risks / Trade-offs
 
-- **A Chromium feature assumes the active tab has a live page** → Cra runs Chrome's `Browser` on a never-loaded active tab in production, which is evidence it holds; the runtime tests open what a window can show over no tab: the downloads list, an extension's popup and Settings.
 - **A command missing from the refused list reaches the placeholder** → with no page loaded most are no-ops; the list is checked against Chromium's `browser_command_controller.cc` tab-state commands, and a runtime test presses each shortcut in a window with no tab.
 - **The first-page rule marks a page it shouldn't** (Decision 3) → the conditions are narrow (empty strip, new tab URL, no tags, no pin, native window), and Decision 4's net lists it the moment it navigates.
-- **An extension sees a tab with no URL in a window with no tab** → accepted for now, as the still's is; documented.
+- **An extension sees a "New Tab" in a blank window and acts on it** → closing it is caught (Decision 2) and navigating it makes it a tab (Decision 4); moving or grouping it is covered by a runtime test with a test extension, and documented where it can't be helped.
 - **Many existing runtime tests expect a listed new tab page** → they change with their scenarios in the same pull request; the suite's helpers that wait for "one new tab page" become waits for the no-tab state.
 - **A window from File › New Window lands empty on every Space it hasn't shown a tab in** → decided by the author, as Arc's new window shows no tab; the sidebar lists the Space's tabs, one click away.
 - **Coming back to a Space dims another window that took the tab meanwhile** → it is what selecting the row does; that window keeps the row highlighted, and a click in it takes the tab back.
