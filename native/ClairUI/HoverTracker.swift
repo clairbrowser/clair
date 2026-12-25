@@ -78,6 +78,23 @@ final class HoverTracker: NSObject {
     let area = NSTrackingArea(rect: rect, options: options, owner: self)
     view.addTrackingArea(area)
     self.area = area
+    if isOver { lookAgain() }
+  }
+
+  /// How long after the turn that made it AppKit may take to follow a new
+  /// area: about 15 ms, as measured, with room to spare.
+  private static let areaSettles: DispatchTimeInterval = .milliseconds(50)
+
+  /// Looks again at where the pointer is, once AppKit follows the new area:
+  /// an area that assumes the pointer inside never reports that it left
+  /// before then, and the view would hover until the next `update()`, as a
+  /// tab's row did after the pointer swept over it into the sidebar. A turn
+  /// later first, which catches most, so the hover doesn't linger.
+  private func lookAgain() {
+    DispatchQueue.main.async { [weak self] in
+      self?.update()
+      DispatchQueue.main.asyncAfter(deadline: .now() + Self.areaSettles) { [weak self] in self?.update() }
+    }
   }
 
   /// The part of the view that shows. `visibleRect`, and so a tracking area

@@ -271,6 +271,32 @@ struct HoverTrackerTests {
     tracker.update()
     #expect(changes == [true, false])
   }
+
+  /// The regression: a tab's row stayed lit after the pointer swept over it
+  /// into the sidebar. `update()` found the pointer over the row, and the
+  /// pointer left before AppKit heard of the new area, which never reports
+  /// that exit. It leaves here after `looks` looks at it, with no exit.
+  @Test(arguments: [1, 2]) func endsWhenThePointerLeavesBeforeItsAreaIsHeardOf(looks: Int) async throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: .borderless, backing: .buffered,
+      defer: true)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+    window.contentView?.addSubview(view)
+    let tracker = HoverTracker(view) { _ in }
+    var looked = 0
+    tracker.pointerIsOverForTests = {
+      looked += 1
+      return looked <= looks
+    }
+    tracker.update()
+    #expect(tracker.isHovered)
+    for _ in 0..<1000 where tracker.isHovered {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(!tracker.isHovered)
+  }
 }
 
 /// A view that runs `onLeave` as it leaves its window.

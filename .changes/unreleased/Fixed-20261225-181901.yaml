@@ -1,0 +1,3 @@
+kind: Fixed
+body: A tab in the sidebar no longer stays highlighted after the pointer moves on to another one.
+time: 2026-12-25T18:19:01.214696-05:00
