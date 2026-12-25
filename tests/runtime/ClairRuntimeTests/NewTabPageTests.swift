@@ -170,6 +170,10 @@ final class NewTabPageTests: NativeWindowTestCase {
     let empty = await Harness.wait(for: 15) { rows.count == 0 && browser.showsNoTab(in: incognito) }
     XCTAssertTrue(empty, "The incognito window's last tab closing didn't leave it with no tab")
     XCTAssertTrue(commandBar.waitForExistence(timeout: 10), "The last tab's close didn't open the command bar")
+    // A regression: the command bar, which opens before the tab has gone,
+    // offered to switch to it.
+    let forgotten = await browser.waitForNoSwitchToTab(in: incognito)
+    XCTAssertTrue(forgotten, "The incognito window's command bar lists the tab that closed")
     XCTAssertEqual(nativeWindows(browser).count, count, "The incognito window closed with its last tab")
     browser.ui.typeKey("w", modifierFlags: .command)
     let windowClosed = await Harness.wait(for: 15) { self.nativeWindows(browser).count == count - 1 }

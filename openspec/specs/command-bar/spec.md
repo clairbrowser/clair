@@ -134,11 +134,15 @@ A suggestion for a page that is already open in a tab of the same profile SHALL 
 - **THEN** that tab's "Switch to Tab" row shows the globe, as its sidebar row does
 
 ### Requirement: Results with an empty query
-With an empty query, the command bar SHALL list the window's other open tabs (not the active one), most recently used first, followed by the profile's most visited sites.
+With an empty query, the command bar SHALL list the window's other open tabs (not the active one), most recently used first, followed by the profile's most visited sites. A tab that closes or leaves the window while the command bar is open SHALL leave the list.
 
 #### Scenario: Empty command bar
 - **WHEN** the user presses Cmd+T in a window with three tabs
 - **THEN** the results list the two tabs not shown with "Switch to Tab", the most recently used first, followed by most visited sites
+
+#### Scenario: The last tab closes
+- **WHEN** the user closes a window's only tab, and the command bar opens by itself
+- **THEN** no row offers to switch to the tab that closed
 
 ### Requirement: Five results at most
 As in Arc, the command bar SHALL list at most five results, whatever the query, and the results SHALL NOT scroll.

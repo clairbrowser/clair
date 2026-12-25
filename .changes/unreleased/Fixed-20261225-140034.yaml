@@ -1,0 +1,3 @@
+kind: Fixed
+body: Closing a window's last tab no longer lists that tab under "Switch to Tab" in the command bar that opens.
+time: 2026-12-25T14:00:34.496276-05:00
