@@ -79,11 +79,6 @@ final class SpaceShortcutTests: NativeWindowTestCase {
       y.close()
       z.close()
     }
-    // Close Work's new tab page now that it has tabs of its own.
-    browser.tabRow("New Tab")?.click()
-    if browser.tabTitles.count > 3 {
-      browser.ui.typeKey("w", modifierFlags: .command)
-    }
     let three = await browser.waitForTabs { $0 == ["Keys z", "Keys y", "Keys x"] }
     try require(three, "Work doesn't list its three tabs: \(browser.tabTitles)")
 
@@ -218,7 +213,7 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     // menu, which AppKit then validated for that window and left its items
     // disabled. Back in a regular window, a Space's key matched no enabled
     // item and went to the page first.
-    browser.ui.typeKey("w", modifierFlags: .command)
+    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closed = await Harness.wait(for: 30) { browser.nativeWindows.count == 1 }
     try require(closed, "The incognito window didn't close")
     browser.card.click()

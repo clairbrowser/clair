@@ -26,8 +26,7 @@ extension Browser {
     return titles
   }
 
-  /// The Today rows of the counter pages, in order: the window's first tab,
-  /// its new tab page, is listed after them and isn't one.
+  /// The Today rows of the counter pages, in order.
   var counterTitles: [String] { tabTitles.filter { $0.hasPrefix("Counter ") } }
 
   func waitForCounters(_ titles: [String], seconds: TimeInterval = 15) async -> Bool {

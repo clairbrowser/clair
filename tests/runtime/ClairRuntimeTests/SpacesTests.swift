@@ -77,8 +77,14 @@ extension NativeWindowTestCase {
     create.click()
     let shown = await browser.waitForSpace(name)
     try require(shown, "The window doesn't show the new Space \(name): \(browser.spaceName)")
-    // The new Space opens on a new tab page with the command bar; close it.
+    // The new Space opens with no tab and the command bar (spaces spec,
+    // "Creating a Space"); close it.
+    try require(
+      browser.element("clair.commandBarField").waitForExistence(timeout: 10),
+      "The new Space \(name) didn't open the command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
+    let empty = await browser.waitForNoTab()
+    try require(empty, "The new Space \(name) shows or lists a tab: \(browser.tabTitles)")
   }
 }
 
@@ -112,10 +118,6 @@ final class SpacesTests: NativeWindowTestCase {
     let listed = await browser.waitForTabs { $0.starts(with: ["Counter z", "Counter y", "Counter x"]) }
     try require(listed, "New tabs didn't join the shown Space at the top: \(browser.tabTitles)")
     XCTAssertFalse(browser.tabTitles.contains("Counter home"), "Work lists Home's tab")
-    browser.tabRow("New Tab")?.click()
-    if browser.tabTitles.count > 3 {
-      browser.ui.typeKey("w", modifierFlags: .command)
-    }
     let three = await browser.waitForTabs { $0 == ["Counter z", "Counter y", "Counter x"] }
     try require(three, "Work doesn't list its three tabs: \(browser.tabTitles)")
 
@@ -238,9 +240,8 @@ final class SpacesTests: NativeWindowTestCase {
       sessions.append(try await browser.open(counter(name)))
     }
     defer { sessions.forEach { $0.close() } }
-    // Below them, the new tab page a fresh launch opens with.
     let listed = await browser.waitForTabs {
-      $0.starts(with: ["Counter E", "Counter D", "Counter C", "Counter B", "Counter A", "Counter I"])
+      $0 == ["Counter E", "Counter D", "Counter C", "Counter B", "Counter A", "Counter I"]
     }
     try require(listed, "The rows aren't E, D, C, B, A, I: \(browser.tabTitles)")
 
@@ -257,17 +258,159 @@ final class SpacesTests: NativeWindowTestCase {
     await close(expecting: "Counter E", "Closing D didn't show the row above")
     await close(expecting: "Counter I", "Closing the top row didn't show the row below")
 
-    // Closing a Space's last page keeps the window on it, on a new tab page.
+    // Closing a Space's last page keeps the window on it, with no tab.
     try await createSpace("Work", in: browser)
     let page = try await browser.open(counter("page"))
     defer { page.close() }
-    browser.tabRow("New Tab")?.click()
+    _ = await browser.waitForActiveRow("Counter page")
     browser.ui.typeKey("w", modifierFlags: .command)
-    _ = await browser.waitForTabs { $0 == ["Counter page"] }
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let stays = await browser.waitForTabs { $0.count == 1 && $0 != ["Counter page"] }
-    XCTAssertTrue(stays, "Closing Work's only tab didn't leave a new tab page: \(browser.tabTitles)")
+    let stays = await browser.waitForNoTab()
+    XCTAssertTrue(stays, "Closing Work's only tab didn't leave the window with no tab: \(browser.tabTitles)")
     XCTAssertEqual(browser.spaceName, "Work", "Closing Work's only tab left Work")
+  }
+
+  /// A new window beside another (spaces spec, "A window with no tab"): it
+  /// shows no tab, with the command bar open, and neither window lists a new
+  /// one; closed unused, it leaves none; a page typed in its command bar opens
+  /// at the top of the Space, from which Back has nowhere to go; and a row
+  /// selected in one shows, with nothing left behind.
+  ///
+  /// A runtime test for the engine: Chromium opens the window on a new tab page
+  /// of its own, which Clair hides.
+  func testANewWindowShowsNoTab() async throws {
+    let (browser, docs) = try await startWithPage("counter.html?docs")
+    defer { docs.close() }
+    _ = await browser.waitForActiveRow("Counter docs")
+    let first = try XCTUnwrap(browser.nativeWindows.first)
+
+    /// Opens a window with Cmd+N, checks what it shows and returns it.
+    func newWindow(_ when: String) async throws -> NativeWindow {
+      let rows = first.tabTitles
+      browser.ui.typeKey("n", modifierFlags: .command)
+      let windows = try await browser.waitForNativeWindows(2)
+      let window = try XCTUnwrap(windows.first { $0.frame != first.frame }, "Can't tell the new window \(when)")
+      XCTAssertTrue(
+        window.element("clair.commandBarField").waitForExistence(timeout: 10),
+        "The new window didn't open the command bar \(when)")
+      XCTAssertTrue(browser.showsNoTab(in: window.element), "The new window shows a tab \(when)")
+      XCTAssertEqual(window.tabTitles, rows, "The new window's list changed \(when)")
+      XCTAssertEqual(first.tabTitles, rows, "The first window's list changed \(when)")
+      XCTAssertEqual(first.activeRow, "Counter docs", "The first window doesn't show its tab \(when)")
+      return window
+    }
+
+    // Closed unused, by Cmd+W once Esc has closed the command bar.
+    var window = try await newWindow("at first")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let barClosed = window.element("clair.commandBarField").waitForNonExistence(timeout: 10)
+    XCTAssertTrue(barClosed, "Esc didn't close the command bar")
+    XCTAssertTrue(browser.showsNoTab(in: window.element), "Esc showed a tab")
+    browser.ui.typeKey("w", modifierFlags: .command)
+    _ = try await browser.waitForNativeWindows(1)
+    XCTAssertEqual(browser.tabTitles, ["Counter docs"], "The window closed unused left a tab")
+
+    // A page typed in the command bar.
+    window = try await newWindow("the second time")
+    window.element("clair.commandBarField").typeText(counter("typed") + "\n")
+    let typed = await window.waitForActiveRow("Counter typed")
+    try require(typed, "The page typed didn't open: \(window.activeRow ?? "none")")
+    XCTAssertEqual(window.tabTitles, ["Counter typed", "Counter docs"], "The page isn't the only new tab, at the top")
+    XCTAssertFalse(window.element("clair.back").isEnabled, "The new tab goes back somewhere")
+    let none = await Harness.wait(for: 10) { try await browser.newTabPageCount() == 0 }
+    XCTAssertTrue(none, "The hidden page stayed open once a tab showed")
+    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
+    _ = try await browser.waitForNativeWindows(1)
+
+    // A row selected.
+    window = try await newWindow("the third time")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    window.tabRow("Counter typed")?.click()
+    let selected = await window.waitForActiveRow("Counter typed")
+    XCTAssertTrue(selected, "Selecting a row didn't show it: \(window.activeRow ?? "none")")
+    XCTAssertEqual(window.tabTitles, ["Counter typed", "Counter docs"], "Selecting a row changed the list")
+  }
+
+  /// Two Spaces with no tab, switched between with the command bar open: each
+  /// switch closes it and opens the other's. Then the commands in a window with
+  /// no tab (spaces spec, "Commands in a window with no tab"): those that act
+  /// on a tab or its page do nothing, and their menu items are off, while a
+  /// tab's number shows its row, and Close Tab closes the window.
+  ///
+  /// A runtime test for the engine: Chromium's own commands would act on the
+  /// page Clair hides.
+  func testCommandsWithNoTab() async throws {
+    let (browser, docs) = try await startWithPage("counter.html?docs")
+    defer { docs.close() }
+    try await createSpace("Work", in: browser)
+    try await createSpace("Travel", in: browser)
+    let commandBar = browser.element("clair.commandBarField")
+    browser.ui.typeKey("t", modifierFlags: .command)
+    try require(commandBar.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    browser.switcherItems[1].click()
+    let onWork = await browser.waitForSpace("Work")
+    XCTAssertTrue(onWork, "The click on the switcher, under the command bar, didn't show Work")
+    // It must still be open once anything that would close it has run.
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertTrue(commandBar.exists, "Work, which lists no tab, didn't open its command bar")
+    let empty = await browser.waitForNoTab()
+    XCTAssertTrue(empty, "Work shows or lists a tab: \(browser.tabTitles)")
+
+    // Cmd+L opens a new tab's command bar, empty; again, it closes it.
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    try require(commandBar.waitForNonExistence(timeout: 10), "Esc didn't close the command bar")
+    browser.ui.typeKey("l", modifierFlags: .command)
+    try require(commandBar.waitForExistence(timeout: 10), "Cmd+L didn't open the command bar")
+    XCTAssertEqual(commandBar.value as? String ?? "", "", "Cmd+L's command bar isn't empty")
+    browser.ui.typeKey("l", modifierFlags: .command)
+    XCTAssertTrue(commandBar.waitForNonExistence(timeout: 10), "Cmd+L again didn't close the command bar")
+
+    let viewMenu = browser.ui.menuBars.menuBarItems["View"]
+    viewMenu.click()
+    for title in ["Reload This Page", "Add Split View"] {
+      let item = viewMenu.menuItems[title]
+      XCTAssertTrue(item.exists, "The View menu has no \(title)")
+      XCTAssertFalse(item.isEnabled, "\(title) is on with no tab")
+    }
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let pages = try await browser.pageTargets().map(\.id).sorted()
+    for (key, modifiers) in [
+      ("r", [.command]), ("[", [.command]), ("]", [.command]), ("f", [.command]), ("g", [.command]),
+      ("p", [.command]), ("s", [.command, .shift]), ("u", [.command, .option]), ("i", [.command, .option]),
+      ("j", [.command, .option]), ("c", [.command, .option]), ("=", [.command]), ("d", [.command]),
+      ("b", [.command, .shift]), ("=", [.control, .shift]),
+    ] as [(String, XCUIElement.KeyModifierFlags)] {
+      browser.ui.typeKey(key, modifierFlags: modifiers)
+    }
+    // Nothing tells that a key did nothing.
+    try await Task.sleep(for: .seconds(2))
+    XCTAssertTrue(browser.showsNoTab(), "A command showed a tab")
+    XCTAssertEqual(browser.tabTitles, [], "A command opened a tab")
+    let after = try await browser.pageTargets().map(\.id).sorted()
+    XCTAssertEqual(after, pages, "A command opened or replaced a page, as DevTools")
+    XCTAssertFalse(browser.element("clair.findField").exists, "Cmd+F opened find")
+    XCTAssertFalse(browser.element("clair.pane.1").exists, "Add Split View made a split")
+    XCTAssertFalse(browser.dialog.exists || browser.ui.sheets.firstMatch.exists, "A command opened a dialog")
+
+    // A tab's number: an extra window on Home, whose first row is Docs.
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForActiveRow("Counter docs")
+    let first = try XCTUnwrap(browser.nativeWindows.first)
+    browser.ui.typeKey("n", modifierFlags: .command)
+    let windows = try await browser.waitForNativeWindows(2)
+    let second = try XCTUnwrap(windows.first { $0.frame != first.frame }, "Can't tell the new window")
+    try require(second.element("clair.commandBarField").waitForExistence(timeout: 10), "Cmd+N opened no command bar")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("1", modifierFlags: .command)
+    let shown = await second.waitForActiveRow("Counter docs")
+    XCTAssertTrue(shown, "Cmd+1 with no tab didn't show the first row")
+
+    // Cmd+W on the Space's only tab, and again on none.
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let none = await Harness.wait(for: 15) { second.tabTitles.isEmpty && browser.showsNoTab(in: second.element) }
+    XCTAssertTrue(none, "Closing the only tab didn't leave the window with no tab")
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let closed = await Harness.wait(for: 15) { browser.nativeWindows.count == 1 }
+    XCTAssertTrue(closed, "Cmd+W with no tab didn't close the window")
   }
 
   /// A page that asks before it closes: Chromium's confirmation makes its

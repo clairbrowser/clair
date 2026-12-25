@@ -402,9 +402,14 @@ final class ImportTests: NativeWindowTestCase {
     let looseIndex = menu.firstIndex(of: "Safari Loose Page") ?? 0
     XCTAssertLessThan(favoriteIndex, looseIndex, "The Favorites bar's contents don't come first")
 
-    // The history page is suggested by its title.
-    browser.ui.typeKey("t", modifierFlags: .command)
+    // The history page is suggested by its title. The launch, with no tab to
+    // show, opened the command bar, which Cmd+T would close.
     let field = browser.element("clair.commandBarField")
+    if field.exists {
+      browser.ui.typeKey(.escape, modifierFlags: [])
+      _ = field.waitForNonExistence(timeout: 5)
+    }
+    browser.ui.typeKey("t", modifierFlags: .command)
     try require(field.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
     field.typeText("Clair Safari History")
     let suggested = await Harness.wait(for: 15) {

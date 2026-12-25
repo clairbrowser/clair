@@ -28,6 +28,7 @@
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
+#include "chrome/browser/clair/window/clair_space_session.h"
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/headless/headless_mode_util.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
@@ -156,8 +157,24 @@ int NewTabIndex(const TabStripModel& model,
                 ui::PageTransition transition,
                 int add_types) {
   TabStripModelDelegate* delegate = model.delegate();
-  if (!delegate || !IsNativeWindow(delegate->GetBrowserWindowInterface())) {
+  ClairBrowserWindow* window =
+      delegate
+          ? ClairBrowserWindow::FromBrowser(delegate->GetBrowserWindowInterface())
+          : nullptr;
+  if (!window) {
     return -1;
+  }
+  // The new tab page Chromium opens a window on, as for Cmd+N, an extension's
+  // windows.create() or a launch with nothing to restore: the window has no tab
+  // to show, and the page is its placeholder, which joins no Space. A restored
+  // tab carries its tags, and a window opened for a page has its URL.
+  content::WebContents* contents = tab.GetContents();
+  if (model.empty() && !(add_types & AddTabTypes::ADD_PINNED) &&
+      IsNewTabPageURL(contents->GetVisibleURL()) &&
+      !ClairSpaceTabs::HasPlace(contents)) {
+    ClairSpaceTabs::MarkPlaceholder(contents);
+    window->OpenCommandBarWhenShown();
+    return 0;
   }
   const bool forced = add_types & AddTabTypes::ADD_FORCE_INDEX;
   const bool link = ui::PageTransitionTypeIncludingQualifiersIs(
@@ -243,8 +260,11 @@ void WillCloseContents(BrowserWindowInterface* browser,
   // A member its group has ordered out shows no tab, and closes as
   // Chromium's own window does once its last tab goes.
   if (!window || !contents || !window->space_tabs() ||
-      !window->space_tabs()->is_regular() || window->IsHiddenMember() ||
-      ClairSpaceTabs::IsPlaceholder(contents)) {
+      window->IsHiddenMember()) {
+    return;
+  }
+  if (ClairSpaceTabs::IsPlaceholder(contents)) {
+    window->ReplacePlaceholder(contents);
     return;
   }
   TabStripModel* strip = window->browser()->tab_strip_model();

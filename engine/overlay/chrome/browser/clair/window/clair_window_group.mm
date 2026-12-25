@@ -299,7 +299,7 @@ void ClairWindowGroup::TakeIn(ClairBrowserWindow* other, bool at_frame) {
   // A second browser of a profile hands its tabs to the first, as a closing
   // window does, and closes.
   if (ClairBrowserWindow* same = MemberFor(ProfileIDOf(other))) {
-    if (!other->HandTabsTo(same, nullptr)) {
+    if (!other->HandTabsTo(same)) {
       other->Close();
     }
     return;
@@ -431,6 +431,19 @@ void ClairWindowGroup::ShowSpace(
             }
           },
           weak_factory_.GetWeakPtr(), space, previous, std::move(then), tab));
+}
+
+void ClairWindowGroup::ShowSpaceInNewProfile() {
+  const bool had_still =
+      shown_ && shown_->still_tab() != tabs::TabHandle::Null();
+  {
+    // The profile is loaded, so the member shows the Space at once.
+    base::AutoReset<bool> no_fallback(&opened_at_launch_, false);
+    ShowSpace(shown_space());
+  }
+  if (had_still && shown_ && shown_->shows_no_tab()) {
+    shown_->OpenCommandBar();
+  }
 }
 
 void ClairWindowGroup::EnsureMember(
@@ -654,14 +667,13 @@ void ClairWindowGroup::FullscreenChanged(ClairBrowserWindow* member,
 
 // --- Closing ---
 
-void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
+void ClairWindowGroup::CloseByUser() {
   if (IsClosing() || handing_over_) {
     return;
   }
   // A page that asks before leaving shows its member (Activate()), which one
   // left hidden since start-up mustn't absorb.
   holds_startup_show_.clear();
-  base::WeakPtr<ClairWindowGroup> weak = weak_factory_.GetWeakPtr();
   ClairWindowGroup* target = is_regular() && !browser_shutdown::IsTryingToQuit()
                                  ? MostRecentlyActive(this)
                                  : nullptr;
@@ -692,8 +704,6 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
     CloseNext();
     return;
   }
-  const tabs::TabHandle closing_handle =
-      closing ? closing->GetHandle() : tabs::TabHandle::Null();
   // Each member's tabs go to the other group's member for that profile,
   // which the other group creates hidden if it has none. Its profile is
   // loaded, so that's at once.
@@ -702,26 +712,16 @@ void ClairWindowGroup::CloseByUser(tabs::TabInterface* closing) {
     target->EnsureMember(
         profile, base::BindOnce(
                      [](base::WeakPtr<ClairBrowserWindow> from,
-                        tabs::TabHandle closing, ClairBrowserWindow* to) {
+                        ClairBrowserWindow* to) {
                        if (!from) {
                          return;
                        }
-                       if (!to || !from->HandTabsTo(to, closing.Get())) {
+                       if (!to || !from->HandTabsTo(to)) {
                          // Nothing to hand on: it closes as Chromium would.
                          from->Close();
                        }
                      },
-                     member->GetWeakPtr(), closing_handle));
-  }
-  if (!weak) {
-    return;
-  }
-  // The new tab page of an emptied Space closes with the window.
-  if (tabs::TabInterface* tab = closing_handle.Get()) {
-    if (ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
-        holder && Of(holder) == this && !holder->browser()->IsDeleteScheduled()) {
-      holder->CloseTabWithoutChoosing(tab);
-    }
+                     member->GetWeakPtr()));
   }
 }
 
@@ -1012,7 +1012,7 @@ void ClairWindowGroup::OpenInSpace(
                                : nullptr;
             }
             if (window) {
-              window->ShowSpaceOnNewTab(space, url);
+              window->OpenOnSpace(space, url);
               window->Show();
             }
             if (then) {
@@ -1168,8 +1168,8 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     for (ClairBrowserWindow* other : regular) {
       earlier->TakeIn(other, /*at_frame=*/true);
     }
-    // With restoring off, the window may have opened on a new tab page before
-    // the Space's tabs came back.
+    // With restoring off, the window may have opened with no tab before the
+    // Space's tabs came back.
     if (ClairBrowserWindow* shown = earlier->shown()) {
       shown->ShowTabRestoredAfterLaunch();
     }
@@ -1177,6 +1177,11 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
   } else if (g_restore_windows) {
     // On: each window comes back as it was, its members gathered by the
     // group's tag on their tabs.
+    for (ClairBrowserWindow* window : regular) {
+      if (ClairWindowGroup* group = Of(window)) {
+        group->opened_at_launch_ = true;
+      }
+    }
     std::map<std::string, std::vector<ClairBrowserWindow*>> by_tag;
     for (ClairBrowserWindow* window : regular) {
       const std::string tag = window->RestoredGroupTag();
@@ -1257,8 +1262,8 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     }
   } else if (!regular.empty()) {
     // Off, as Arc by default: one window, at the frame of the one last
-    // active, on the Space last shown, on its tab last active, or a new tab
-    // page when it has none open.
+    // active, on the Space last shown, on its tab last active, or no tab when
+    // it has none open.
     ClairBrowserWindow* lead =
         last_active && std::ranges::find(regular, last_active) != regular.end()
             ? last_active
@@ -1266,6 +1271,7 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
     ClairWindowGroup* group = Of(lead);
     if (group) {
       RestoreGroup() = group->weak_factory_.GetWeakPtr();
+      group->opened_at_launch_ = true;
       arranged = group;
     }
     for (ClairBrowserWindow* other : regular) {
@@ -1293,13 +1299,8 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
                 }
                 group->shown_ = member;
                 [member->ns_window() setFrame:frame display:NO];
-                const bool opened = member->ShowSpaceAtLaunch(space);
+                member->ShowSpaceAtLaunch(space);
                 member->Show();
-                // On Chromium's new tab page alone, ClairUI opens the command
-                // bar; asking as well would close it.
-                if (opened) {
-                  member->OpenCommandBarWhenShown();
-                }
                 group->ShownSpaceChanged(member);
               },
               group->weak_factory_.GetWeakPtr(), space, frame));
@@ -1385,7 +1386,7 @@ bool ClairWindowGroup::ReopenLastWindow(Profile* profile) {
   // Outside AppController's new-window flag, so Chromium's own rule decides:
   // with no tracked browser of the profile, its session, which holds what
   // the last window kept, is restored, browser-less, as a launch's; or one
-  // window opens on a new tab page when nothing comes back.
+  // window opens with no tab when nothing comes back.
   SessionService* service =
       SessionServiceFactory::GetForProfileForSessionRestore(profile);
   return service &&

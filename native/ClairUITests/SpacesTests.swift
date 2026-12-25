@@ -402,6 +402,7 @@ struct SpacesModelTests {
     #expect(model.deletion(of: "gone") == nil)
     #expect(try #require(model.deletion(of: work)).needsConfirmation == false)
     browser.showSpace(work)
+    browser.addTab(title: "Work tab")
     let deletion = try #require(model.deletion(of: work))
     #expect(deletion.space.name == "Work")
     #expect(deletion.tabCount == 1)
@@ -436,10 +437,9 @@ struct SpaceActionsTests {
     let work = host.spaces[1].spaceID
     controller.showSpace(work)
     #expect(controller.model.shownSpaceID == work)
-    #expect(controller.model.tabs.count == 1)
-    #expect(controller.model.tabs.first?.isNewTabPage == true)
+    #expect(controller.model.tabs.isEmpty)
     browser.addTab(title: "Work tab")
-    #expect(controller.model.tabs.map(\.title) == ["Work tab", ""])
+    #expect(controller.model.tabs.map(\.title) == ["Work tab"])
     controller.showSpace(FakeHost.homeID)
     #expect(controller.model.tabs.map(\.title) == ["Tab 0", "Tab 1"])
   }
@@ -457,7 +457,7 @@ struct SpaceActionsTests {
   @Test func showingASpaceWithNoTabsOpensTheCommandBar() {
     let (host, _, controller) = spacesWindow(["Work"])
     controller.showSpace(host.spaces[1].spaceID)
-    #expect(controller.model.commandBar?.mode == .currentTab)
+    #expect(controller.model.commandBar?.mode == .newTab)
   }
 
   @Test func removeSpaceIconClearsTheIcon() throws {
@@ -535,7 +535,7 @@ struct SpaceActionsTests {
     controller.deleteSpace(work)
     let dialog = try #require(controller.dialogs.showing)
     #expect(dialog.page.title == "Delete the “Work” Space?")
-    #expect(dialog.page.message == "Deleting it closes its 2 tabs.")
+    #expect(dialog.page.message == "Deleting it closes its tab.")
     #expect(host.spaces.count == 2)
     dialog.answer(.accepted)
     #expect(host.spaces.map(\.name) == ["Home"])

@@ -351,7 +351,7 @@ final class FoldersTests: NativeWindowTestCase {
     XCTAssertTrue(browser.pinRow("Counter spec").exists, "Spec's row has no clair.pinRow")
     let today = await browser.waitForTabs(30) { !$0.isEmpty }
     XCTAssertTrue(today, "Today lists no clair.tabRow")
-    // A relaunch on a Space with no open tab shows a new tab page with the
+    // A relaunch on a Space with no open tab shows no tab, with the
     // command bar, which covers the sidebar for XCUITest's clicks.
     let commandBar = browser.element("clair.commandBarField")
     if commandBar.waitForExistence(timeout: 3) {

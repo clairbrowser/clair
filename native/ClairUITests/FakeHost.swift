@@ -309,7 +309,7 @@ final class FakeHost: NSObject, ClairHost {
     target.takeBack(row)
   }
 
-  /// A tab closed: a window showing a still of it shows a new tab page.
+  /// A tab closed: a window showing a still of it shows no tab.
   func tabClosed(_ tabID: TabID) {
     for browser in allBrowsers where browser.stillTabID == tabID {
       browser.stillTabClosedForHost()

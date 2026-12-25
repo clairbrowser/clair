@@ -206,7 +206,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     // which takes the tab back first; the unit tests cover it
     // (StillTests.switchingSpaceEndsTheStill).
 
-    // B takes a and closes it: A shows a new tab page with the command bar.
+    // B takes a and closes it: A shows no tab, with the command bar.
     windowB.tabRow("Counter a")?.click()
     _ = await windowB.waitForActiveRow("Counter a")
     still = await windowA.waitForStill()
@@ -216,14 +216,15 @@ final class SharedTabsTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Closing the still's tab left the still")
     XCTAssertTrue(
       windowA.element("clair.commandBarField").waitForExistence(timeout: 10),
-      "A didn't open the command bar on its new tab page")
-    XCTAssertFalse(windowA.tabTitles.contains("Counter a"), "The closed tab is still listed")
+      "A didn't open the command bar once its still's tab closed")
+    XCTAssertEqual(windowA.tabTitles, ["Counter x", "Counter b"], "The closed tab is listed, or a new one")
+    XCTAssertTrue(browser.showsNoTab(in: windowA.element), "A shows a tab once its still's closed")
     stillInB = windowB.showsStill
     XCTAssertFalse(stillInB, "B shows a still after closing the tab")
   }
 
   /// Creates a Space from the window's plus menu and closes the command bar
-  /// its new tab page opens with.
+  /// it opens with.
   func createSpace(_ name: String, in window: NativeWindow) async throws {
     try window.browser.choosePlusMenuRow("newSpace", in: window.element)
     let field = window.element("clair.newSpaceName")
@@ -237,45 +238,79 @@ final class SharedTabsTests: NativeWindowTestCase {
     window.browser.ui.typeKey(.escape, modifierFlags: [])
   }
 
+  /// What a Space switch shows (spaces spec, "Showing a Space that has no tab
+  /// here"): the tab this window last showed there, taken from the window that
+  /// shows it now; in A, which Clair opened at launch, or else the Space's most
+  /// recently active tab, shown elsewhere or not; and in B, which it didn't, or
+  /// else no tab, with the command bar closed in a Space that lists tabs.
+  ///
+  /// A runtime test for the engine: it knows which window Clair opened at
+  /// launch, chooses the tab and takes it.
   func testSwitchingToASpaceWhoseTabsAreElsewhere() async throws {
     let (browser, windowA, windowB, a, b) = try await startWithTwoWindows()
     defer {
       a.close()
       b.close()
     }
-    // A creates Work and opens w1, then w2, then shows Home: neither shows.
-    windowA.click()
-    try await createSpace("Work", in: windowA)
+    let commandBar = "clair.commandBarField"
+    // B creates Work and opens w1, then w2, then shows Home: neither shows.
+    windowB.click()
+    try await createSpace("Work", in: windowB)
     let w1 = try await browser.open(counter("w1"))
     let w2 = try await browser.open(counter("w2"))
     defer {
       w1.close()
       w2.close()
     }
-    _ = await windowA.waitForActiveRow("Counter w2")
+    _ = await windowB.waitForActiveRow("Counter w2")
     browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await Harness.wait(for: 15) { windowA.spaceName == "Home" }
+    let backHome = await windowB.waitForActiveRow("Counter b")
+    XCTAssertTrue(backHome, "B didn't go back to the tab it showed in Home: \(windowB.activeRow ?? "none")")
 
-    // B shows Work: the more recently active of its tabs, from A.
+    // A, opened at launch, never showed Work: the more recently active of its
+    // tabs, from B, which shows neither.
+    windowA.click()
+    browser.ui.typeKey("2", modifierFlags: .control)
+    var shown = await windowA.waitForActiveRow("Counter w2")
+    XCTAssertTrue(shown, "A didn't show Work's more recent tab: \(windowA.activeRow ?? "none")")
+    XCTAssertFalse(windowB.showsStill, "B shows a still of a tab it didn't show")
+
+    // B comes back to Work: the tab it showed there, which A shows now.
     windowB.click()
     browser.ui.typeKey("2", modifierFlags: .control)
-    let shown = await windowB.waitForActiveRow("Counter w2")
-    XCTAssertTrue(shown, "B didn't show Work's more recent tab: \(windowB.activeRow ?? "none")")
-    XCTAssertFalse(windowA.showsStill, "A shows a still of a tab it didn't show")
+    shown = await windowB.waitForActiveRow("Counter w2")
+    XCTAssertTrue(shown, "B didn't go back to the tab it showed in Work: \(windowB.activeRow ?? "none")")
+    var still = await windowA.waitForStill()
+    XCTAssertTrue(still, "A shows no still of the tab B took back")
 
-    // B creates Travel, whose only tab B shows: A gets a new tab page there,
-    // and B keeps its own.
+    // B creates Travel with one tab, which it shows: A falls back to it all the
+    // same, its most recent, and B keeps a still.
     try await createSpace("Travel", in: windowB)
-    let travelTab = windowB.activeRow
+    let t = try await browser.open(counter("t"))
+    defer { t.close() }
+    _ = await windowB.waitForActiveRow("Counter t")
     windowA.click()
     browser.ui.typeKey("3", modifierFlags: .control)
-    let travel = await Harness.wait(for: 15) { windowA.spaceName == "Travel" }
-    try require(travel, "A didn't show Travel")
-    let two = await windowA.waitForTabs { $0.count == 2 }
-    XCTAssertTrue(two, "A didn't open a new tab page in Travel: \(windowA.tabTitles)")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    XCTAssertFalse(windowB.showsStill, "A took the tab B showed")
-    XCTAssertEqual(windowB.activeRow, travelTab, "B's tab changed")
+    shown = await windowA.waitForActiveRow("Counter t")
+    XCTAssertTrue(shown, "A didn't show Travel's only tab, shown in B: \(windowA.activeRow ?? "none")")
+    still = await windowB.waitForStill()
+    XCTAssertTrue(still, "B shows no still of the tab A took")
+
+    // A creates Play with one tab. B, which Clair didn't open at launch and
+    // which never showed Play, shows no tab there, with the command bar closed.
+    try await createSpace("Play", in: windowA)
+    let p = try await browser.open(counter("p"))
+    defer { p.close() }
+    _ = await windowA.waitForActiveRow("Counter p")
+    windowB.click()
+    browser.ui.typeKey("4", modifierFlags: .control)
+    let empty = await Harness.wait(for: 15) {
+      windowB.spaceName == "Play" && browser.showsNoTab(in: windowB.element)
+    }
+    XCTAssertTrue(empty, "B shows \(windowB.activeRow ?? "no row") in \(windowB.spaceName), not no tab in Play")
+    XCTAssertEqual(windowB.tabTitles, ["Counter p"], "Play lists another tab")
+    XCTAssertFalse(windowB.element(commandBar).waitForExistence(timeout: 2), "B's command bar opened in Play")
+    XCTAssertFalse(windowA.showsStill, "B took the tab A showed")
   }
 
   /// Arc's close sequences (docs/reference/arc-spaces-and-profiles.md) with
@@ -287,7 +322,7 @@ final class SharedTabsTests: NativeWindowTestCase {
       a.close()
       b.close()
     }
-    // Rows: w (A), b (B), x (A), a (A), and the new tab page.
+    // Rows: w (A), x (A), b (B), a (A).
     windowA.click()
     let x = try await browser.open(counter("x"))
     let w = try await browser.open(counter("w"))
@@ -316,17 +351,17 @@ final class SharedTabsTests: NativeWindowTestCase {
     let still = await windowA.waitForStill()
     XCTAssertTrue(still, "A shows no still of the row B took")
 
-    // A Space's last page: B stays on the Space, on a new tab page, and no
-    // tab of Home is shown or moved.
+    // A Space's last page: B stays on the Space, with no tab, and no tab of
+    // Home is shown or moved.
     try await createSpace("Work", in: windowB)
     let page = try await browser.open(counter("page"))
     defer { page.close() }
-    windowB.tabRow("New Tab")?.click()
+    _ = await windowB.waitForActiveRow("Counter page")
     browser.ui.typeKey("w", modifierFlags: .command)
-    _ = await windowB.waitForTabs { $0 == ["Counter page"] }
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let stays = await windowB.waitForTabs { $0.count == 1 && $0 != ["Counter page"] }
-    XCTAssertTrue(stays, "Closing Work's only tab didn't leave a new tab page: \(windowB.tabTitles)")
+    let stays = await Harness.wait(for: 15) {
+      windowB.tabTitles.isEmpty && browser.showsNoTab(in: windowB.element)
+    }
+    XCTAssertTrue(stays, "Closing Work's only tab didn't leave the window with no tab: \(windowB.tabTitles)")
     XCTAssertEqual(windowB.spaceName, "Work", "Closing Work's only tab left Work")
     XCTAssertFalse(windowA.showsStill, "A tab of Home was taken")
   }
@@ -347,7 +382,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     windowA.click()
     let x = try await browser.open(counter("x"))
     defer { x.close() }
-    // Rows: x (A), b (B), a (A), and the new tab page.
+    // Rows: x (A), b (B), a (A).
     let listed = await windowA.waitForTabs { $0.starts(with: ["Counter x", "Counter b", "Counter a"]) }
     try require(listed, "The rows aren't x, b, a: \(windowA.tabTitles)")
 

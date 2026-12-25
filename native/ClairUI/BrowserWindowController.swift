@@ -98,9 +98,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private(set) lazy var downloadFlights = DownloadFlightController(
     overlays: overlays, landing: { [weak self] in self?.downloadFlightLanding },
     catchLanding: { [weak self] in self?.sidebar.sidebarView.catchDownloadLanding() })
-  /// Add Split View and New Tab open the command bar on the new pane once
-  /// it's active.
-  var opensCommandBarOnNewPane = false
+  /// Add Split View and New Tab asked for a new pane, which the command bar
+  /// opens on once it's active: the tab to split, and the tabs the window
+  /// listed then, by which the pane is told from any other (`SplitLogic
+  /// .isNewPane`). The engine makes none when the tab has gone meanwhile.
+  var newPaneRequest: (target: TabID, known: Set<TabID>)?
   /// When a closed folder's popover shows and goes, and its panel.
   let folderPopover: FolderPopoverController
   /// A page of a split that wasn't open, chosen in a folder's popover, which
@@ -335,7 +337,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         self.folderPopover.dismiss()
       }
     }
-    offerCommandBarIfNew()
   }
 
   /// Shows and hides the overlays, a turn after the model changes, and gives
@@ -398,10 +399,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     pageArea.needsLayout = true
     for (card, tab) in paneTabs {
       card.showOverlays(of: tab, actions: self)
-      // Clair's new tab page over the tab's empty one.
-      let showsStill = card === pageArea.card && model.isShowingStill
-      if NewTabPageVisibility.shows(tab: tab, profileKind: model.profileKind, showsStill: showsStill) {
-        if card.newTabPageView == nil { card.newTabPageView = NewTabPageView() }
+      // Clair's new tab page over the tab's empty one, or in its place with no
+      // tab.
+      let isFirst = card === pageArea.card
+      if NewTabPageVisibility.shows(
+        tab: tab, showsNoTab: isFirst && model.showsNoTab, showsStill: isFirst && model.isShowingStill)
+      {
+        if card.newTabPageView == nil {
+          card.newTabPageView = NewTabPageView()
+        }
       } else if card.newTabPageView != nil {
         card.newTabPageView = nil
       }
@@ -584,6 +590,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.spaceHeaderEdit = nil
     model.newSpaceForm = nil
     model.renaming = nil
+    // A switch closes the command bar (spaces spec, "Showing a Space that has
+    // no tab here"), also when no other tab becomes active, as between two
+    // Spaces the window shows no tab in. The engine asks for it again after
+    // this, where the Space lists no tab.
+    cancelCommandBarForEngine()
+    outgoing?.cancelCommandBarForEngine()
     model.setShownSpace(spaceID)
     refreshPinPreferences()
     // The recents belong to the window as the user sees it.
@@ -705,31 +717,17 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if tab.tabID == model.activeTabID {
       model.reloadStop.loadingChanged(tab.isLoading)
     }
-    offerCommandBarIfNew()
-    // The command bar a new window opened with gives way to a page that
-    // loads without it, as a link from another app.
-    if let offered = offeredCommandBar, offered === model.commandBar, tab.tabID == model.activeTabID,
-      !tab.isNewTabPage, offered.text.isEmpty {
-      offered.cancel()
-    }
   }
 
-  // MARK: The command bar in a new window
+  /// While the engine tells of a change to its tabs, which it can't change again
+  /// before the call returns.
+  private var isHearingFromEngine = false
 
-  /// Whether the window may still open the command bar for its first tab.
-  private var offersCommandBar = true
-  private weak var offeredCommandBar: CommandBarModel?
-
-  /// Opens the command bar once, when the window first shows a single new tab
-  /// page, so typing goes straight into it, as in Arc.
-  private func offerCommandBarIfNew() {
-    guard offersCommandBar, browserWindow.isKeyWindow, let tab = model.activeTab else { return }
-    // A new tab has no URL until its first navigation starts.
-    guard tab.isNewTabPage || !(tab.urlText.isEmpty && (tab.url?.absoluteString ?? "").isEmpty) else { return }
-    offersCommandBar = false
-    guard model.tabs.count == 1, tab.isNewTabPage, model.commandBar == nil else { return }
-    editURL()
-    offeredCommandBar = model.commandBar
+  /// Closes the command bar because the engine changed what the window shows.
+  private func cancelCommandBarForEngine() {
+    isHearingFromEngine = true
+    model.commandBar?.cancel()
+    isHearingFromEngine = false
   }
 
   // MARK: The still
@@ -740,7 +738,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.setStill(browser.stillTabID, image: browser.stillImage)
     if model.isShowingStill && !wasShowing {
       // The command bar belonged to the page that left.
-      model.commandBar?.cancel()
+      cancelCommandBarForEngine()
     }
     pageArea.card.showStill(model.isShowingStill, image: model.stillImage)
     model.reloadStop.loadingChanged(model.activeTab?.isLoading == true)
@@ -751,7 +749,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // the front, from the command bar or not, closes it.
     let switched = tabID != model.activeTabID
     if switched {
-      model.commandBar?.cancel()
+      cancelCommandBarForEngine()
     }
     model.setActiveTab(tabID)
     forgetPendingSplitPage(unlessShowing: tabID)
@@ -761,11 +759,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
     showPages()
     devToolsDidChange()
-    if opensCommandBarOnNewPane, switched, model.activeTab?.isNewTabPage != false {
-      opensCommandBarOnNewPane = false
-      showCommandBar(mode: .currentTab)
-    } else {
-      offerCommandBarIfNew()
+    if switched, let request = newPaneRequest,
+      SplitLogic.isNewPane(model.activeTab, of: request.target, known: request.known)
+    {
+      newPaneRequest = nil
+      showCommandBar(mode: .currentTab, onNewPane: tabID)
     }
   }
 
@@ -865,31 +863,48 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     holder.show(devTools: browser.devToolsView, layout: browser.devToolsLayout)
   }
 
-  /// The command bar a press in the sidebar closed: its mode, the tab it
-  /// opened on, and the press's event number, which its release shares.
-  private var commandBarClosedByPress: (mode: CommandBarMode, tabID: TabID, eventNumber: Int)?
+  /// The command bar a press in the sidebar closed: its mode, the tab and the
+  /// Space it opened on, and the press's event number, which its release
+  /// shares.
+  private var commandBarClosedByPress: (mode: CommandBarMode, tabID: TabID, spaceID: SpaceID, eventNumber: Int)?
 
   /// A press in the sidebar closes the command bar and goes on to the
   /// sidebar, as in Arc.
   private func sidebarPressClosesCommandBar(_ event: NSEvent) {
     guard let open = model.commandBar else { return }
-    commandBarClosedByPress = (open.mode, model.activeTabID, event.eventNumber)
+    commandBarClosedByPress = (open.mode, model.activeTabID, model.shownSpaceID, event.eventNumber)
     open.cancel()
   }
 
   /// Whether this is "New Tab" or the URL field, clicked while their own
   /// command bar showed: the press closed it, and the click only does that,
-  /// as the same shortcut again does. A click that showed another tab, such
-  /// as a Space's new tab page, opens that tab's command bar as usual.
+  /// as the same shortcut again does. A click that showed another tab or
+  /// Space, such as one that lists no tab, opens that one's command bar as
+  /// usual.
   private func clickClosedCommandBar(_ mode: CommandBarMode) -> Bool {
     guard let closed = commandBarClosedByPress else { return false }
     commandBarClosedByPress = nil
     guard let event = NSApp.currentEvent, event.type == .leftMouseUp else { return false }
     return event.eventNumber == closed.eventNumber && closed.mode == mode && closed.tabID == model.activeTabID
+      && closed.spaceID == model.shownSpaceID
   }
 
   func showCommandBar(mode: CommandBarMode) {
+    showCommandBar(mode: mode, onNewPane: nil)
+  }
+
+  /// The mode the command bar opens in when `mode` is asked for: with no tab
+  /// there's none to navigate, so Cmd+L and the URL field open a new one, as
+  /// Cmd+T does.
+  static func commandBarMode(_ mode: CommandBarMode, showsNoTab: Bool) -> CommandBarMode {
+    showsNoTab ? .newTab : mode
+  }
+
+  /// Opens the command bar; `newPane` is a split's new pane, which goes with it
+  /// when no page is chosen (split-view spec, "Splitting with a new tab").
+  private func showCommandBar(mode asked: CommandBarMode, onNewPane newPane: TabID?) {
     guard let browser else { return }
+    let mode = Self.commandBarMode(asked, showsNoTab: model.showsNoTab)
     if clickClosedCommandBar(mode) { return }
     if let open = model.commandBar {
       // The same shortcut again closes it, as in Arc.
@@ -897,14 +912,40 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       if open.mode == mode { return }
     }
     let text = mode == .currentTab ? URLDisplay.editingText(for: model.activeTab) : ""
-    model.commandBar = CommandBarModel(mode: mode, text: text, browser: browser) { [weak self] opened in
+    // Only while the pane is on its new tab page: a page an extension loaded in
+    // it meanwhile keeps its place in the history.
+    let replacesPage = { [weak self] in
+      guard let self, let newPane else { return false }
+      return self.model.allTabs.first { $0.tabID == newPane }?.isNewTabPage == true
+    }
+    model.commandBar = CommandBarModel(
+      mode: mode, text: text, replacesPage: replacesPage, browser: browser
+    ) { [weak self] opened in
       guard let self else { return }
       self.model.commandBar = nil
       if !opened {
         self.browser?.focusPage()
       }
+      if let newPane { self.commandBarClosed(onNewPane: newPane, opened: opened) }
     }
   }
+
+  /// The command bar of the split's new pane `tabID` closed: the pane goes too,
+  /// unless a page was chosen for it.
+  private func commandBarClosed(onNewPane tabID: TabID, opened: Bool) {
+    let tab = model.allTabs.first { $0.tabID == tabID }
+    guard SplitLogic.closesNewPane(tab, opened: opened) else { return }
+    guard isHearingFromEngine else {
+      browser?.close(tab: tabID)
+      return
+    }
+    // The engine is still changing its tabs, as when another one became active,
+    // and can close none meanwhile.
+    DispatchQueue.main.async { [weak self] in self?.browser?.close(tab: tabID) }
+  }
+
+  /// Whether the command bar is open.
+  var commandBarIsOpen: Bool { model.commandBar != nil }
 
   /// Whether the sidebar is hidden, for View › Hide Sidebar's title.
   var isSidebarHidden: Bool {
@@ -1453,7 +1494,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       let spaceID = model.spaces.createSpace(named: name, icon: icon, profile: profile)
     else { return }
     model.newSpaceForm = nil
-    // A Space with no tab here opens on a new tab page with the command bar.
+    // A Space that lists no tab opens with none, and the command bar.
     browser?.showSpace(spaceID)
   }
 

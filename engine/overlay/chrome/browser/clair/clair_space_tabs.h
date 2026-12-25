@@ -109,11 +109,14 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   static std::map<std::string, std::string> SessionTags(
       content::WebContents* contents);
 
-  // A window's placeholder, the hidden new tab page it shows under a still.
-  // It's in no Space and has no row or session tags. MarkPlaceholder() runs
-  // before the tab joins a strip.
+  // A window's placeholder, the hidden new tab page that is its active tab
+  // while it shows a still or no tab. It's in no Space and has no row or session
+  // tags. MarkPlaceholder() runs before the tab joins a strip.
   static void MarkPlaceholder(content::WebContents* contents);
   static bool IsPlaceholder(content::WebContents* contents);
+  // Whether `contents`, which hasn't joined a strip, was given a Space or a pin,
+  // as a restored tab or one opened for a pin.
+  static bool HasPlace(content::WebContents* contents);
   // A link opened in a new tab from `opener`, rather than at the top of its
   // Space's list. In the background, as with Cmd-click, it joins the list
   // after the opener and the tabs opened from it, and from those, that follow

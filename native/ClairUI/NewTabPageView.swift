@@ -70,13 +70,13 @@ struct NewTabPageShortcut: Equatable {
   }
 }
 
-/// When a card shows the new tab page's logo and shortcuts: in a regular
-/// window, over a tab's own page, not a still, while that tab is on its new
-/// tab page and hasn't crashed. Incognito and guest windows keep Chromium's
-/// pages, which explain those modes.
+/// When a card shows the new tab page's logo and shortcuts: while the window
+/// shows no tab, and over a tab's own page, not a still, while that tab is on
+/// its new tab page and hasn't crashed.
 enum NewTabPageVisibility {
-  static func shows(tab: (any ClairTab)?, profileKind: ProfileKind, showsStill: Bool) -> Bool {
-    guard profileKind == .regular, !showsStill, let tab else { return false }
+  static func shows(tab: (any ClairTab)?, showsNoTab: Bool = false, showsStill: Bool) -> Bool {
+    guard !showsStill else { return false }
+    guard let tab else { return showsNoTab }
     return tab.isNewTabPage && !tab.isCrashed
   }
 }
@@ -180,12 +180,13 @@ enum NewTabPageColors {
   static var keyCapFill: NSColor { .quaternaryLabelColor }
 }
 
-/// Clair's new tab page, over a new tab page's empty web page: the grey logo
-/// and the shortcuts below it, centred. It draws no background: the page
-/// beneath is the card's own colour (empty-new-tab-page.patch), and covering
-/// a page's view with an opaque fill stops docked DevTools from painting. It
-/// takes no events: presses, right-clicks and scrolls reach the page beneath,
-/// which keeps the keyboard.
+/// Clair's new tab page, over a new tab page's empty web page or, in a window
+/// with no tab, over the card alone: the grey logo and the shortcuts below it,
+/// centred. It draws no background: the page beneath is the card's own colour,
+/// in incognito and guest windows too (empty-new-tab-page.patch), and covering a
+/// page's view with an opaque fill stops docked DevTools from painting. It takes
+/// no events: presses, right-clicks and scrolls reach the page beneath, which
+/// keeps the keyboard.
 ///
 /// Laid out by constraints: a column of the logo and a grid view of the
 /// shortcuts, each row's label at the leading edge and its key caps at the

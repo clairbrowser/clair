@@ -569,7 +569,9 @@ final class PageHeaderView: TitleBarAreaView {
     }
     if hostCollapsed.isActive != collapsed { hostCollapsed.isActive = collapsed }
     for view in fadeable {
-      let alpha: CGFloat = wanted[ObjectIdentifier(view)] != nil ? 1 : 0
+      // A button that's off stays dimmed.
+      let shown = (view as? IconButton)?.restingOpacity ?? 1
+      let alpha: CGFloat = wanted[ObjectIdentifier(view)] != nil ? shown : 0
       if view.alphaValue != alpha { view.alphaValue = alpha }
     }
   }
@@ -713,6 +715,8 @@ final class PageHeaderView: TitleBarAreaView {
         : String(localized: "Reload this page", bundle: #bundle, comment: "Tooltip of the toolbar's Reload button.")
       reload.shortcut = state.isLoading ? ["esc"] : ["⌘", "R"]
       siteControls.isEnabled = state.hasTab
+      // With no tab, there's none to split.
+      split.isEnabled = state.hasTab
       // A click while the popover is open only closes it: the transient
       // popover takes the press, and no button may open it again.
       siteControls.ignoresClicks = state.isSiteControlCenterOpen

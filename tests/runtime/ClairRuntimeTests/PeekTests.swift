@@ -140,8 +140,7 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertEqual(browser.tabTitles, rows, "The Peek's close changed the rows")
     XCTAssertEqual(browser.spaceName, space, "The Peek's close left the Space")
     let newTabPages = try await browser.newTabPageCount()
-    let before = rows.filter { $0 == "New Tab" }.count
-    XCTAssertEqual(newTabPages, before, "The Peek's close opened a new tab page")
+    XCTAssertEqual(newTabPages, 0, "The Peek's close opened a new tab page")
   }
 
   func testPeekOpensClosesAndExpands() async throws {

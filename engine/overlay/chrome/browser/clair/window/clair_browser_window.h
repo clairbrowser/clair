@@ -348,13 +348,12 @@ class ClairBrowserWindow : public BrowserWindow {
 
   // --- Spaces ---
   // The Space the window shows. Its active tab always belongs to it, except its
-  // placeholder while it shows a still.
+  // placeholder while it shows a still or no tab.
   const std::string& shown_space() const { return shown_space_; }
-  // Shows `space`: activates the tab last active in it here unless another
-  // window shows it, or else the Space's most recently active row that no
-  // window shows, taking it from the window that holds it, or else opens a
-  // new tab page in it with the command bar. Ignored for an unknown Space and
-  // in incognito and guest windows.
+  // Shows `space` on TabToShowIn(), taking the tab from a window that shows it,
+  // which keeps a still; or else on no tab, with the command bar when the Space
+  // lists none. Ignored for an unknown Space and in incognito and guest
+  // windows.
   // A Space of another profile is shown by the window's group, which swaps to
   // its member for that profile. With `again`, a member the group swaps in
   // shows the Space even if it showed it already, as its active tab may be its
@@ -395,6 +394,27 @@ class ClairBrowserWindow : public BrowserWindow {
   // The row the window shows or highlights: the active row, or the still's
   // tab; null when there's none.
   tabs::TabInterface* HighlightedRow() const;
+
+  // --- No tab ---
+  // Whether the window shows no tab: its placeholder is active, under no still.
+  // Chromium needs an active tab, so a window with none to show has a hidden
+  // one, a new tab page marked as the placeholder, which is in no Space and has
+  // no row. Once another tab is active, the placeholder closes.
+  bool shows_no_tab() const;
+  // Shows no tab, optionally with the command bar for a new one.
+  void ShowNoTab(bool command_bar);
+  // Opens the command bar for a new tab, unless it's open: asking again would
+  // close it, as the same shortcut does.
+  void OpenCommandBar();
+  // `contents`, the placeholder, starts loading a page, as an extension or a
+  // Chromium command makes it do; Clair never does. In a window that shows no
+  // tab, it becomes an ordinary tab at the top of the shown Space. Under a
+  // still it stays hidden.
+  void PlaceholderNavigates(content::WebContents* contents);
+  // An extension closes the placeholder: another one takes its place first, so
+  // Chromium neither shows the strip's next tab nor closes the window.
+  void ReplacePlaceholder(content::WebContents* contents);
+
   // The tab to show once the active row `row` leaves the Space, changing
   // nothing: the tab the user came from, if it's still listed or an open
   // favorite; else, for a row, the row above, then the row below, then the most
@@ -416,14 +436,13 @@ class ClairBrowserWindow : public BrowserWindow {
   void CloseTab(tabs::TabInterface* tab);
   // What comes before `tab`, which this window holds, closes: the other pane of
   // the shown split shows; or a page that asks before leaving is marked, and
-  // the next tab waits for its answer; or the next tab shows, or else a new tab
-  // page with the command bar. The tab closes afterwards, by the caller.
-  // With `then`, the user's close: the emptied Space's new tab page closes
-  // the window instead, and `then` may move into the take of the next tab,
-  // to run once it's here (see ShowNextRow()). Without, a close a page or an
-  // extension started: the next tab is active on return, and the window
-  // never closes. Returns false when the window closes in the tab's place.
-  bool PrepareClose(tabs::TabInterface* tab, base::OnceClosure* then);
+  // the next tab waits for its answer; or the next tab shows, or else no tab,
+  // with the command bar. The tab closes afterwards, by the caller; the window
+  // never closes with it.
+  // With `then`, the user's close, `then` may move into the take of the next
+  // tab, to run once it's here (see ShowNextRow()). Without, a close a page or
+  // an extension started, the next tab is active on return.
+  void PrepareClose(tabs::TabInterface* tab, base::OnceClosure* then);
   // While Clair activates the next tab before a close.
   bool choosing_next() const { return choosing_next_; }
   // Closes the rows named by `rows`, which this window holds and doesn't show,
@@ -448,10 +467,8 @@ class ClairBrowserWindow : public BrowserWindow {
   // Activates `tab` exactly, taking it from another window if need be.
   void ActivateTab(tabs::TabInterface* tab,
                    ClairTakeOptions options = ClairTakeOptions());
-  // Opens a new tab page in the shown Space, optionally with the command bar.
-  void OpenNewTabPage(bool show_command_bar);
-  // Opens `url` in a new foreground tab of the shown Space, or a new tab page
-  // with the command bar when it's empty.
+  // Opens `url` in a new foreground tab of the shown Space, or shows no tab,
+  // with the command bar, when it's empty.
   void OpenInShownSpace(const GURL& url);
   // Duplicate: a copy of `tab`, with its history, opened here as Chromium's
   // DuplicateTabAt() does, whichever window holds `tab`, active when
@@ -519,11 +536,9 @@ class ClairBrowserWindow : public BrowserWindow {
   // The window's NSWindow, or its group's full-screen one while it covers it,
   // which full-screen requests go to.
   NSWindow* FullscreenNSWindow() const;
-  // Moves every tab, the placeholder and `except` left out, to `target`, a
-  // window of the same profile. Returns whether it moved any.
-  bool HandTabsTo(ClairBrowserWindow* target, tabs::TabInterface* except);
-  // Closes `tab` at once, without picking a next tab.
-  void CloseTabWithoutChoosing(tabs::TabInterface* tab);
+  // Moves every tab, the placeholder left out, to `target`, a window of the
+  // same profile. Returns whether it moved any.
+  bool HandTabsTo(ClairBrowserWindow* target);
   // Whether the window is closing for good: Chromium is closing its browser, or
   // its group is closing. Its Spaces are then shown without being written as
   // the Space last shown or the group's.
@@ -539,37 +554,27 @@ class ClairBrowserWindow : public BrowserWindow {
   // empty.
   std::string RestoredGroupTag() const;
   // Shows `space` after session restore, on the restored selected tab when it's
-  // in the Space or a favorite's; else on TabToShowAtLaunch(); else on a new
-  // tab page with the command bar.
+  // in the Space or a favorite's; else on TabToShowAtLaunch(); else on no tab,
+  // with the command bar.
   void ShowRestoredSpace(const std::string& space);
-  // Shows `space`, a Space of the window's profile, on a new tab of `url`, or a
-  // new tab page when it's empty, with the command bar unless `command_bar` is
-  // false.
-  void ShowSpaceOnNewTab(const std::string& space,
-                         const GURL& url,
-                         bool command_bar = true);
+  // Shows `space`, a Space of the window's profile, in a window just opened: on
+  // a new tab of `url`, or on no tab, with the command bar, when it's empty.
+  void OpenOnSpace(const std::string& space, const GURL& url);
   // Shows `space` at a launch that doesn't restore windows: on
-  // TabToShowAtLaunch(), closing the new tab page Chromium opened if it's
-  // here; or, without one, on a new tab page: the one Chromium already
-  // opened in it, as it does when there was nothing to restore, or else a
-  // new one, without the command bar. A page the launch was asked to open shows
-  // instead, in its Space. Returns whether the caller should open the command
-  // bar: it opened a new tab page in a Space that lists other tabs. On a new
-  // tab page the Space lists alone, Chromium's or its own, ClairUI opens the
-  // command bar once the window is key, and asking as well would close it
-  // again.
-  bool ShowSpaceAtLaunch(const std::string& space);
+  // TabToShowAtLaunch(), or else on no tab, with the command bar. A page the
+  // launch was asked to open shows instead, in its Space.
+  void ShowSpaceAtLaunch(const std::string& space);
   // When the active tab is a page the launch was asked to open, as a link
   // from another app, shows its Space, or `space` when it has none, and
   // returns true.
   bool ShowLaunchPage(const std::string& space);
-  // Opens the command bar on the active tab once the window has shown, as a
-  // window opened on a new tab page does.
+  // Opens the command bar for a new tab once the window has shown and its page
+  // has taken the keyboard, which would close it, if the window then still
+  // shows no tab.
   void OpenCommandBarWhenShown();
-  // A later profile's session restore gave the window tabs. While it still
-  // shows the launch's new tab page, clean and in the Space the launch showed,
-  // with nothing done in the command bar, the tab TabToShowAtLaunch() finds
-  // shows in its place, and the page closes.
+  // A later profile's session restore gave the window tabs. While it has shown
+  // no tab since the launch, in the Space the launch showed, with nothing done
+  // in the command bar, it shows the tab TabToShowAtLaunch() finds.
   void ShowTabRestoredAfterLaunch();
   // The active tab moved to another Space of the profile; the window shows that
   // Space, the tab staying active.
@@ -608,8 +613,7 @@ class ClairBrowserWindow : public BrowserWindow {
   // The tab the window shows a still of, or a null handle.
   tabs::TabHandle still_tab() const { return still_tab_; }
   NSImage* still_image() const { return still_image_; }
-  // The still's tab closed: the placeholder becomes a new tab page of the
-  // shown Space, with the command bar.
+  // The still's tab closed: the window shows no tab, with the command bar.
   void StillTabClosed();
   ClairExclusiveAccessContext* exclusive_access_context() {
     return &exclusive_access_context_;
@@ -786,38 +790,38 @@ class ClairBrowserWindow : public BrowserWindow {
   void OrderOutForClose();
   // The window now shows `space`; ClairUI hears of it with the next push.
   void SetShownSpace(const std::string& space);
-  // The tab `space` shows when the window switches to it, or null when it has
-  // no open tab that no other window shows.
-  tabs::TabInterface* TabToShowIn(const std::string& space);
-  // The tab a launch shows `space` on: TabToShowIn(), unless it's a clean new
-  // tab page; else the Space's most recently active row that isn't one; else
-  // the profile's most recently active open favorite; none of them shown in
-  // another window. Null when there's none, and a new tab page shows.
-  tabs::TabInterface* TabToShowAtLaunch(const std::string& space);
+  // The open rows of `space`, whichever window holds them: its pinned tabs,
+  // then its Today tabs.
+  std::vector<tabs::TabInterface*> OpenRowsOf(const std::string& space) const;
+  // The most recently active of `rows` for which `usable` holds, or null.
+  static tabs::TabInterface* LatestOf(
+      const std::vector<tabs::TabInterface*>& rows,
+      base::FunctionRef<bool(tabs::TabInterface*)> usable);
+  // The tab last active in `space` in this window, while it's still a row there
+  // or an open favorite, whichever window shows it now; or null.
+  tabs::TabInterface* LastTabIn(const std::string& space) const;
+  // The tab `space` shows when the window switches to it: LastTabIn(), or else,
+  // in a window opened at launch or by reopening the last one, the Space's most
+  // recently active row, whichever window shows it. Null when there's none, and
+  // the window shows no tab.
+  tabs::TabInterface* TabToShowIn(const std::string& space) const;
+  // The tab a launch shows `space` on: LastTabIn(), or else the Space's most
+  // recently active row, unless it's a clean new tab page; else the profile's
+  // most recently active open favorite; none of them shown in another window.
+  // Null when there's none, and the window shows no tab.
+  tabs::TabInterface* TabToShowAtLaunch(const std::string& space) const;
   // The profile's most recently active open favorite for which `usable`
   // holds, or null.
   tabs::TabInterface* LatestFavorite(
       base::FunctionRef<bool(tabs::TabInterface*)> usable) const;
-  // Closes `page`, a clean new tab page a launch left, once another tab shows
-  // in its place, as no page the user opened. Does nothing while it's the
-  // active tab.
-  void CloseLaunchPage(tabs::TabInterface* page);
-  // Remembers the active tab as the launch's new tab page, when it's a
-  // clean one in `space`, for ShowTabRestoredAfterLaunch().
-  void NoteLaunchPage(const std::string& space);
-  // Shows `target`, a tab TabToShowIn() picked.
+  // Shows `target`, a tab TabToShowIn() or TabToShowAtLaunch() picked.
   void ShowTabOfSpace(tabs::TabInterface* target);
   // Shows `row` as Clair's choice of the next tab, which sets no came-from.
   // With `then`, as ShowNextRow().
   void ChooseRow(tabs::TabInterface* row, base::OnceClosure* then);
-  // The active row `row` closes with no other row to show: a new tab page with
-  // the command bar takes its place in the Space, or, when `row` is itself a
-  // new tab page and the Space's only row, the window closes as the user's
-  // close does. Returns whether the window closes.
-  bool KeepEmptiedSpace(tabs::TabInterface* row);
-  // Whether `row` is a clean new tab page that is the shown Space's only row,
-  // with no tab to show after it.
-  bool IsEmptiedSpacePage(tabs::TabInterface* row) const;
+  // The active row closes with no other row to show: the window stays on its
+  // Space, as Arc keeps an empty Space, with no tab and the command bar.
+  void ShowNoTabAfterClose();
   // Whether `tab` is an unpinned new tab page with no history, which isn't
   // loading another page.
   bool IsCleanNewTabPage(tabs::TabInterface* tab) const;
@@ -852,11 +856,24 @@ class ClairBrowserWindow : public BrowserWindow {
   // their place in the Space's list. Activates nothing.
   void MoveFamilyHere(ClairBrowserWindow* from, tabs::TabInterface* row);
   // Starts a still of `row`, which another window is taking, with its
-  // page's copy (empty without one), and activates a placeholder.
+  // page's copy (empty without one), over the placeholder.
   void BeginStill(tabs::TabInterface* row, const SkBitmap& copy);
-  // Ends the still, closing the placeholder unless it became a tab.
+  // Another tab became active: the still ends, if there's one, and the
+  // placeholder closes.
   void EndStill();
+  // A placeholder in the strip, the active one first; or null.
   tabs::TabInterface* placeholder() const;
+  // Activates the placeholder, making it if the strip has none. One whose close
+  // is still pending is kept.
+  void ActivatePlaceholder();
+  // Adds a placeholder to the strip and activates it.
+  void MakePlaceholder();
+  // Closes every placeholder that isn't the active tab, once the strip is done
+  // with what it's telling.
+  void PostClosePlaceholders();
+  // The placeholder becomes an ordinary tab of the shown Space, which the
+  // window shows.
+  void ListPlaceholder(tabs::TabInterface* tab);
   // Brings `tab` here with its row, as a take does, then runs `then`.
   void BringHere(tabs::TabInterface* tab, base::OnceClosure then);
   // Closes the tabs named by `handles` together, each with its leave-page
@@ -885,11 +902,9 @@ class ClairBrowserWindow : public BrowserWindow {
   // While Clair activates the next tab before a close, which sets no
   // came-from.
   bool choosing_next_ = false;
-  // The tab the window shows a still of, its page's copy and the placeholder
-  // under it.
+  // The tab the window shows a still of, and its page's copy.
   tabs::TabHandle still_tab_;
   NSImage* __strong still_image_ = nil;
-  tabs::TabHandle placeholder_;
   // The tab waiting for its page's copy before it moves here, what joined
   // that take, and a count that tells a take from one cancelled since.
   tabs::TabHandle taking_;
@@ -914,11 +929,11 @@ class ClairBrowserWindow : public BrowserWindow {
   void ShowNow();
   // The regular window opened in a profile no Space uses.
   bool hands_over_ = false;
-  // The command bar opens when the window next becomes key.
+  // The command bar opens when the window next becomes key, if it still shows
+  // no tab.
   bool command_bar_when_key_ = false;
-  // The new tab page ShowSpaceAtLaunch() left the window on, and its Space,
-  // until a tab restored later shows in its place or the user moves on.
-  tabs::TabHandle launch_page_;
+  // The Space ShowSpaceAtLaunch() showed no tab in, until a tab restored later
+  // shows there or the user moves on; empty otherwise.
   std::string launch_space_;
   // Whether Show() recorded the frame the window was created at.
   bool placement_recorded_ = false;

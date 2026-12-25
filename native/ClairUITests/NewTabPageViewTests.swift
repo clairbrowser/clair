@@ -133,27 +133,27 @@ struct NewTabPageLayoutTests {
 struct NewTabPageVisibilityTests {
   let newTab = FakeTab(id: 1, title: "New Tab", url: "chrome://newtab/")
 
-  @Test func aRegularWindowOnANewTabPage() {
-    #expect(NewTabPageVisibility.shows(tab: newTab, profileKind: .regular, showsStill: false))
+  @Test func onANewTabPage() {
+    #expect(NewTabPageVisibility.shows(tab: newTab, showsStill: false))
   }
 
-  @Test func notInIncognitoOrGuestWindows() {
-    #expect(!NewTabPageVisibility.shows(tab: newTab, profileKind: .incognito, showsStill: false))
-    #expect(!NewTabPageVisibility.shows(tab: newTab, profileKind: .guest, showsStill: false))
+  /// (new-tab-page spec, "A window with no tab shows the logo and shortcuts")
+  @Test func inAWindowWithNoTab() {
+    #expect(NewTabPageVisibility.shows(tab: nil, showsNoTab: true, showsStill: false))
+    #expect(!NewTabPageVisibility.shows(tab: nil, showsStill: false))
   }
 
   @Test func notOnAVisitedPage() {
     let page = FakeTab(id: 2, title: "Example", url: "https://example.com/")
-    #expect(!NewTabPageVisibility.shows(tab: page, profileKind: .regular, showsStill: false))
-    #expect(!NewTabPageVisibility.shows(tab: nil, profileKind: .regular, showsStill: false))
+    #expect(!NewTabPageVisibility.shows(tab: page, showsStill: false))
   }
 
   @Test func notOverAStill() {
-    #expect(!NewTabPageVisibility.shows(tab: newTab, profileKind: .regular, showsStill: true))
+    #expect(!NewTabPageVisibility.shows(tab: newTab, showsStill: true))
   }
 
   @Test func notOnACrashedNewTabPage() {
-    #expect(!NewTabPageVisibility.shows(tab: newTab.with(isCrashed: true), profileKind: .regular, showsStill: false))
+    #expect(!NewTabPageVisibility.shows(tab: newTab.with(isCrashed: true), showsStill: false))
   }
 }
 
@@ -419,12 +419,11 @@ struct NewTabPageWindowTests {
     #expect(root.secondCard.newTabPageView != nil)
   }
 
-  @Test func notInAnIncognitoWindow() async {
+  @Test func anIncognitoWindowsNewTabPage() async {
     let (browser, controller) = makeWindow(profileKind: .incognito)
     browser.addTab(title: "New Tab", url: "chrome://newtab/")
     let card = controller.pageArea.card
-    await settle { card.pageView != nil }
-    try? await Task.sleep(for: .milliseconds(100))
-    #expect(card.newTabPageView == nil)
+    await settle { card.newTabPageView != nil }
+    #expect(card.newTabPageView != nil)
   }
 }

@@ -529,7 +529,8 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
     std::vector<content::WebContents*> tabs;
     // Switching to the tab already shown would do nothing.
     for (int i = 0; i < strip->count(); ++i) {
-      if (i != strip->active_index()) {
+      if (i != strip->active_index() &&
+          !ClairSpaceTabs::IsPlaceholder(strip->GetWebContentsAt(i))) {
         tabs.push_back(strip->GetWebContentsAt(i));
       }
     }
@@ -705,8 +706,10 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
                   finished:finished];
 }
 
-// Activates the tab of this profile showing `url`, in its window.
-- (BOOL)switchToTab:(const Destination&)destination {
+// Activates the tab of this profile showing `url`, in its window, but for
+// `except` and a window's placeholder, which shows nothing.
+- (BOOL)switchToTab:(const Destination&)destination
+             except:(content::WebContents*)except {
   content::WebContents* target = destination.tab.get();
   Profile* profile = self.profile;
   bool switched = false;
@@ -718,6 +721,9 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
         TabStripModel* strip = browser->GetTabStripModel();
         for (int i = 0; i < strip->count(); ++i) {
           content::WebContents* contents = strip->GetWebContentsAt(i);
+          if (contents == except || ClairSpaceTabs::IsPlaceholder(contents)) {
+            continue;
+          }
           if (target ? contents == target
                      : contents->GetLastCommittedURL() == destination.url) {
             strip->ActivateTabAt(
@@ -752,7 +758,19 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
   }
   Browser* browser = _browserWindow->browser();
   [self stop];
-  if (hasTabMatch && [self switchToTab:destination]) {
+  const bool replaces = disposition == ClairOpenDispositionReplacingCurrentPage;
+  tabs::TabInterface* replaced =
+      replaces ? browser->tab_strip_model()->GetActiveTab() : nullptr;
+  const tabs::TabHandle replaced_tab =
+      replaced ? replaced->GetHandle() : tabs::TabHandle::Null();
+  if (hasTabMatch &&
+      [self switchToTab:destination
+                 except:replaced ? replaced->GetContents() : nullptr]) {
+    // The page chosen shows in its own tab, and the one it was to take the
+    // place of goes.
+    if (tabs::TabInterface* tab = replaced_tab.Get(); tab && _browserWindow) {
+      _browserWindow->CloseTab(tab);
+    }
     return;
   }
   NavigateParams params(browser, destination.url, destination.transition);
@@ -768,6 +786,10 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
       break;
     case ClairOpenDispositionNewWindow:
       params.disposition = WindowOpenDisposition::kNewWindow;
+      break;
+    case ClairOpenDispositionReplacingCurrentPage:
+      params.disposition = WindowOpenDisposition::kCurrentTab;
+      params.should_replace_current_entry = true;
       break;
   }
   // Another site leaves a favorite's page as it is, in a new Today tab.

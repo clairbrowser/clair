@@ -46,8 +46,7 @@ struct RecentTabsTests {
     window.browser.showSpace(work)
     window.browser.addTab(title: "Mail")
     let own = recents
-    // An empty Space opens an untitled new tab page, which counts too.
-    #expect(own.filter { !$0.isEmpty } == ["Mail", "Calendar", "Recipes"])
+    #expect(own == ["Mail", "Calendar", "Recipes"])
 
     window.browser.showSpace(studio)
     window.browser.addTab(title: "Invoices")

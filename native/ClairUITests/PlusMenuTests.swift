@@ -106,6 +106,18 @@ struct PlusMenuLogicTests {
     #expect(highlight.row == 0)
   }
 
+  /// A row that can't be chosen is passed over, by the pointer and the keys.
+  @Test func disabledRowsArePassedOver() {
+    var highlight = PlusMenuHighlight(rowCount: 4, disabled: [2])
+    #expect(highlight.row == 3)
+    highlight.move(by: -1)
+    #expect(highlight.row == 1)
+    highlight.move(by: 1)
+    #expect(highlight.row == 3)
+    highlight.pointer(over: 2)
+    #expect(highlight.row == 3)
+  }
+
   /// "Opening the plus menu": what the release does.
   @Test(arguments: [
     (true, false, 1.0, PlusMenuRelease.choose),
@@ -202,6 +214,18 @@ struct PlusMenuViewTests {
       type == .leftMouseDown ? view.mouseDown(with: event) : view.mouseUp(with: event)
     }
     #expect(chosen == [.newSpace])
+  }
+
+  /// New Split with no tab to split (split-view spec, "The tab a new-tab split
+  /// splits").
+  @Test func aDisabledRowChoosesNothing() {
+    let view = PlusMenuView(items: all, disabled: [.newSplit])
+    var chosen: [SpacesLogic.PlusMenuItem] = []
+    view.onChoose = { chosen.append($0) }
+    view.choose(2)
+    view.choose(3)
+    #expect(chosen == [.newTab])
+    #expect(view.rows.map { $0.isAccessibilityEnabled() } == [true, true, false, true])
   }
 
   /// "Return", "Down from New Space", "Return with no row highlighted" and

@@ -1415,8 +1415,8 @@ tabs::TabInterface* ClairBrowserWindow::NextAfterClose(
       }
     }
   }
-  // With no row, an open favorite, before a new tab page. A pinned tab whose
-  // page isn't open is no row, and opens nothing.
+  // With no row, an open favorite, before no tab. A pinned tab whose page isn't
+  // open is no row, and opens nothing.
   return LatestFavorite(usable);
 }
 
@@ -1462,36 +1462,151 @@ bool ClairBrowserWindow::IsCleanNewTabPage(tabs::TabInterface* tab) const {
          !controller.CanGoBack() && !controller.CanGoForward();
 }
 
-bool ClairBrowserWindow::IsEmptiedSpacePage(tabs::TabInterface* row) const {
-  // A split of new tab pages isn't the emptied Space's page; closing it leaves
-  // one.
-  if (!row || !space_tabs_ || !space_tabs_->is_regular() || RowOf(row) != row ||
-      ClairSplits::PartnerOf(row)) {
-    return false;
-  }
-  // Only a clean one, and only when the close would show nothing else, as an
-  // open favorite.
-  const std::vector<tabs::TabInterface*> rows = Rows();
-  return rows.size() == 1 && rows.front() == row && IsCleanNewTabPage(row) &&
-         !NextAfterClose(row);
+void ClairBrowserWindow::ShowNoTabAfterClose() {
+  // A hidden member closes once its last tab has gone, with nothing to ask.
+  ShowNoTab(/*command_bar=*/!IsHiddenMember());
 }
 
-bool ClairBrowserWindow::KeepEmptiedSpace(tabs::TabInterface* row) {
-  if (!row || !space_tabs_ || !space_tabs_->is_regular() || RowOf(row) != row) {
-    return false;
+// --- No tab ---
+
+bool ClairBrowserWindow::shows_no_tab() const {
+  return still_tab_ == tabs::TabHandle::Null() &&
+         ClairSpaceTabs::IsPlaceholder(
+             browser_->tab_strip_model()->GetActiveWebContents());
+}
+
+void ClairBrowserWindow::ShowNoTab(bool command_bar) {
+  if (detached_ || browser_->IsDeleteScheduled()) {
+    return;
   }
-  if (IsEmptiedSpacePage(row)) {
-    // Closing the emptied Space's new tab page closes the window, as the
-    // user's close does, and the page closes with it.
-    if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
-      group->CloseByUser(row);
-      return true;
+  // A take still waiting would show its tab here afterwards.
+  CancelPendingTake();
+  if (still_tab_ != tabs::TabHandle::Null()) {
+    still_tab_ = tabs::TabHandle::Null();
+    still_image_ = nil;
+    [bridge_ stillChanged];
+  }
+  came_from_ = tabs::TabHandle::Null();
+  if (shows_no_tab()) {
+    // No tab changes, so ClairUI hears of another Space now: it closes the
+    // command bar with it, before the one asked for below.
+    [bridge_ flush];
+  } else {
+    ActivatePlaceholder();
+  }
+  if (command_bar) {
+    OpenCommandBar();
+  }
+}
+
+void ClairBrowserWindow::OpenCommandBar() {
+  command_bar_when_key_ = false;
+  if (clair_window_ && !clair_window_.commandBarIsOpen) {
+    [clair_window_ showCommandBarWithMode:ClairCommandBarModeNewTab];
+  }
+}
+
+void ClairBrowserWindow::PlaceholderNavigates(content::WebContents* contents) {
+  tabs::TabInterface* tab = browser_->tab_strip_model()->GetActiveTab();
+  if (!tab || tab->GetContents() != contents || !shows_no_tab() ||
+      IsHiddenMember() || IsClosingForGood()) {
+    return;
+  }
+  ListPlaceholder(tab);
+}
+
+void ClairBrowserWindow::ListPlaceholder(tabs::TabInterface* tab) {
+  if (!space_tabs_) {
+    return;
+  }
+  space_tabs_->ListPlaceholder(browser_->tab_strip_model(), tab);
+  last_active_[shown_space_] = tab->GetHandle();
+  came_from_ = tabs::TabHandle::Null();
+  launch_space_.clear();
+  command_bar_when_key_ = false;
+  // The active tab has an ID for ClairUI now. Not from inside the navigation or
+  // the strip's notification that brought it here.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](base::WeakPtr<ClairBrowserWindow> window) {
+                       if (window && !window->detached_) {
+                         [window->bridge_ activeTabChanged];
+                         window->UpdateTitleBar();
+                       }
+                     },
+                     weak_factory_.GetWeakPtr()));
+}
+
+void ClairBrowserWindow::ReplacePlaceholder(content::WebContents* contents) {
+  TabStripModel* strip = browser_->tab_strip_model();
+  if (strip->GetActiveWebContents() != contents || strip->closing_all() ||
+      IsHiddenMember() || IsClosingForGood()) {
+    return;
+  }
+  MakePlaceholder();
+}
+
+tabs::TabInterface* ClairBrowserWindow::placeholder() const {
+  TabStripModel* strip = browser_->tab_strip_model();
+  if (ClairSpaceTabs::IsPlaceholder(strip->GetActiveWebContents())) {
+    return strip->GetActiveTab();
+  }
+  for (int i = 0; i < strip->count(); ++i) {
+    if (ClairSpaceTabs::IsPlaceholder(strip->GetWebContentsAt(i))) {
+      return strip->GetTabAtIndex(i);
     }
-    return false;
   }
-  // The window stays on its Space, as Arc keeps an empty Space.
-  OpenNewTabPage(/*show_command_bar=*/true);
-  return false;
+  return nullptr;
+}
+
+void ClairBrowserWindow::ActivatePlaceholder() {
+  tabs::TabInterface* tab = placeholder();
+  if (!tab) {
+    MakePlaceholder();
+    return;
+  }
+  TabStripModel* strip = browser_->tab_strip_model();
+  strip->ActivateTabAt(strip->GetIndexOfTab(tab),
+                       TabStripUserGestureDetails(
+                           TabStripUserGestureDetails::GestureType::kOther));
+}
+
+void ClairBrowserWindow::MakePlaceholder() {
+  // A new tab page, as what a window with nothing to show holds in Chromium.
+  // Marked before it joins the strip, it's in no Space, and the window keeps
+  // the one it shows.
+  std::unique_ptr<content::WebContents> contents = content::WebContents::Create(
+      content::WebContents::CreateParams(browser_->GetProfile()));
+  ClairSpaceTabs::MarkPlaceholder(contents.get());
+  contents->GetController().LoadURL(GURL(chrome::kChromeUINewTabURL),
+                                    content::Referrer(),
+                                    ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
+                                    std::string());
+  TabStripModel* strip = browser_->tab_strip_model();
+  strip->InsertWebContentsAt(strip->count(), std::move(contents),
+                             AddTabTypes::ADD_ACTIVE);
+}
+
+void ClairBrowserWindow::PostClosePlaceholders() {
+  // Not from inside the strip's notification, which can't be re-entered. By
+  // their mark, whichever path made them: one the task skips, active again by
+  // then, closes when the next tab becomes active.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](base::WeakPtr<ClairBrowserWindow> window) {
+            if (!window || window->browser()->IsDeleteScheduled()) {
+              return;
+            }
+            TabStripModel* strip = window->browser()->tab_strip_model();
+            for (int i = strip->count() - 1; i >= 0; --i) {
+              if (i != strip->active_index() &&
+                  ClairSpaceTabs::IsPlaceholder(strip->GetWebContentsAt(i))) {
+                strip->CloseWebContentsAt(i, TabCloseTypes::CLOSE_NONE);
+              }
+            }
+          },
+          weak_factory_.GetWeakPtr()));
 }
 
 void ClairBrowserWindow::CloseTab(tabs::TabInterface* tab) {
@@ -1509,12 +1624,13 @@ void ClairBrowserWindow::CloseTab(tabs::TabInterface* tab) {
   base::OnceClosure close =
       base::BindOnce(&ClairBrowserWindow::CloseTabNow,
                      weak_factory_.GetWeakPtr(), tab->GetHandle());
-  if (PrepareClose(tab, &close) && close) {
+  PrepareClose(tab, &close);
+  if (close) {
     std::move(close).Run();
   }
 }
 
-bool ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
+void ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
                                       base::OnceClosure* then) {
   // A pane of the shown split closes alone, and the other pane shows by itself
   // in the split's place. A pane of a pinned or favorited split takes its pin
@@ -1542,20 +1658,12 @@ bool ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
       options.choosing = true;
       ActivateTab(partner, std::move(options));
     }
-    return true;
+    return;
   }
-  // Clair picks the next tab first; without one in the Space, a new tab
-  // page takes its place.
+  // Clair picks the next tab first; without one in the Space, the window shows
+  // none.
   if (!IsActiveRow(tab)) {
-    return true;
-  }
-  // A page or an extension never closes the window by closing a tab.
-  const bool by_user = then != nullptr;
-  // The emptied Space's own new tab page closes the window, whatever the
-  // page answers about unloading.
-  if (by_user && IsEmptiedSpacePage(tab)) {
-    KeepEmptiedSpace(tab);
-    return false;
+    return;
   }
   if (tab->GetContents()->NeedToFireBeforeUnloadOrUnloadEvents()) {
     // Chromium asks the page before it closes the tab, and its leave-page
@@ -1566,20 +1674,13 @@ bool ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
     // an accessor on TabStripModel.
     pending_close_ = tab->GetHandle();
     pending_close_for_another_window_ = closing_for_another_window_;
-    return true;
+    return;
   }
-  if (ShowNextRow(tab, then) || RowOf(tab) != tab) {
-    return true;
+  // Before Chromium closes the tab, which leaves it nothing to pick, and the
+  // browser open.
+  if (!ShowNextRow(tab, then) && RowOf(tab) == tab) {
+    ShowNoTabAfterClose();
   }
-  if (by_user) {
-    return !KeepEmptiedSpace(tab);
-  }
-  // The window stays on its Space, as Arc keeps an empty Space; the page
-  // opens before Chromium closes the tab, which leaves it nothing to pick.
-  if (space_tabs_ && space_tabs_->is_regular()) {
-    OpenNewTabPage(/*show_command_bar=*/true);
-  }
-  return true;
 }
 
 void ClairBrowserWindow::CloseTabNow(tabs::TabHandle handle) {
@@ -1619,11 +1720,8 @@ void ClairBrowserWindow::BeforeUnloadFired(content::WebContents* contents,
   base::AutoReset<bool> elsewhere(&closing_for_another_window_,
                                   pending_close_for_another_window_);
   // Staying on the page leaves everything as it was, the came-from row too.
-  // The page agreed to leave, so an emptied Space keeps a new tab page
-  // rather than closing the window.
-  if (proceed && IsActiveRow(tab) && !ShowNextRow(tab) && RowOf(tab) == tab &&
-      space_tabs_ && space_tabs_->is_regular()) {
-    OpenNewTabPage(/*show_command_bar=*/true);
+  if (proceed && IsActiveRow(tab) && !ShowNextRow(tab) && RowOf(tab) == tab) {
+    ShowNoTabAfterClose();
   }
 }
 
@@ -1713,22 +1811,9 @@ void ClairBrowserWindow::ClearToday() {
   }
 }
 
-void ClairBrowserWindow::OpenNewTabPage(bool show_command_bar) {
-  {
-    base::AutoReset<bool> choosing(&choosing_next_, true);
-    // An empty URL is the new tab page; clair::NewTabIndex puts it at the
-    // top, and it joins the shown Space.
-    chrome::AddTabAt(browser_, GURL(), -1, /*foreground=*/true);
-  }
-  came_from_ = tabs::TabHandle::Null();
-  if (show_command_bar) {
-    [clair_window_ showCommandBarWithMode:ClairCommandBarModeCurrentTab];
-  }
-}
-
 void ClairBrowserWindow::OpenInShownSpace(const GURL& url) {
   if (url.is_empty()) {
-    OpenNewTabPage(/*show_command_bar=*/true);
+    ShowNoTab(/*command_bar=*/true);
     return;
   }
   // At the top of the shown Space, as any new tab.
@@ -2027,12 +2112,12 @@ void ClairBrowserWindow::CloseSplit(tabs::TabInterface* tab) {
   }
   tabs::TabInterface* row = RowOf(tab);
   if (IsActiveRow(row)) {
-    // The next row first; without one, a new tab page.
+    // The next row first; without one, no tab.
     base::OnceClosure close =
         base::BindOnce(&ClairBrowserWindow::CloseTabsNow,
                        weak_factory_.GetWeakPtr(), handles);
-    if (!ShowNextRow(row, &close) && KeepEmptiedSpace(row)) {
-      return;
+    if (!ShowNextRow(row, &close)) {
+      ShowNoTabAfterClose();
     }
     if (close) {
       std::move(close).Run();
@@ -2209,14 +2294,6 @@ NSWindow* ClairBrowserWindow::FullscreenNSWindow() const {
                                                      : ns_window_;
 }
 
-void ClairBrowserWindow::CloseTabWithoutChoosing(tabs::TabInterface* tab) {
-  TabStripModel* strip = browser_->tab_strip_model();
-  const int index = tab ? strip->GetIndexOfTab(tab) : TabStripModel::kNoTab;
-  if (index != TabStripModel::kNoTab) {
-    strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_USER_GESTURE);
-  }
-}
-
 bool ClairBrowserWindow::HasRealTabs() const {
   TabStripModel* strip = browser_->tab_strip_model();
   for (int i = 0; i < strip->count(); ++i) {
@@ -2275,51 +2352,30 @@ void ClairBrowserWindow::ShowRestoredSpace(const std::string& space) {
   }
   // The selected tab didn't come back, as a new tab page, or is of another
   // Space: the Space's tab that did, or an open favorite, shows in its place;
-  // with neither, a new tab page opens.
+  // with neither, the window shows no tab.
   if (!clair::ClairSpaceStore::Get()->Contains(space)) {
     return;
   }
   SetShownSpace(space);
-  // A clean new tab page the window shows, as Chromium's own at launch, goes
-  // once a tab shows in its place, or stays as the Space's page.
-  tabs::TabInterface* launch_page =
-      active && IsCleanNewTabPage(active) ? active : nullptr;
   if (tabs::TabInterface* target = TabToShowAtLaunch(space)) {
     ShowTabOfSpace(target);
-    CloseLaunchPage(launch_page);
     return;
   }
-  if (launch_page && space_tabs_->IntendedSpaceOf(launch_page) == space) {
-    [clair_window_ showCommandBarWithMode:ClairCommandBarModeCurrentTab];
-    return;
-  }
-  OpenNewTabPage(/*show_command_bar=*/true);
+  ShowNoTab(/*command_bar=*/false);
+  OpenCommandBarWhenShown();
 }
 
-void ClairBrowserWindow::CloseLaunchPage(tabs::TabInterface* page) {
-  TabStripModel* strip = browser_->tab_strip_model();
-  const int index =
-      page ? strip->GetIndexOfTab(page) : TabStripModel::kNoTab;
-  if (index == TabStripModel::kNoTab || strip->GetActiveTab() == page) {
-    return;
-  }
-  // As no page the user opened: not kept for Restore Last Closed Tab, and
-  // remembered as no tab come from.
-  base::AutoReset<bool> choosing(&choosing_next_, true);
-  strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
-}
-
-void ClairBrowserWindow::ShowSpaceOnNewTab(const std::string& space,
-                                           const GURL& url,
-                                           bool command_bar) {
+void ClairBrowserWindow::OpenOnSpace(const std::string& space,
+                                     const GURL& url) {
   if (!space_tabs_ || !space_tabs_->is_regular() ||
       clair::ClairSpaceStore::Get()->ProfileOf(space) !=
           clair::ClairProfiles::IDOf(browser_->GetProfile())) {
     return;
   }
   SetShownSpace(space);
-  if (url.is_empty() && !command_bar) {
-    OpenNewTabPage(/*show_command_bar=*/false);
+  if (url.is_empty()) {
+    ShowNoTab(/*command_bar=*/false);
+    OpenCommandBarWhenShown();
     return;
   }
   OpenInShownSpace(url);
@@ -2336,83 +2392,45 @@ bool ClairBrowserWindow::ShowLaunchPage(const std::string& space) {
   return true;
 }
 
-bool ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
-  // A page the launch opens shows, as in Arc, with no new tab page.
-  if (ShowLaunchPage(space)) {
-    return false;
-  }
-  // With every tab of the session dropped or none to restore, Chromium opens
-  // a window on a new tab page (SessionRestoreImpl::FinishedTabCreation),
-  // which joined the Space the window shows. Restored tabs are never on one
-  // (clair::DropTabsNotRestored), so that page is the launch's.
-  tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
-  // A tab that came back, or an open favorite, shows before a new tab page: the
-  // one last active in the Space, as switching to it would.
-  if (space_tabs_ && space_tabs_->is_regular() &&
-      clair::ClairSpaceStore::Get()->ProfileOf(space) ==
+void ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
+  // A page the launch opens shows, as in Arc.
+  if (ShowLaunchPage(space) || !space_tabs_ || !space_tabs_->is_regular() ||
+      clair::ClairSpaceStore::Get()->ProfileOf(space) !=
           clair::ClairProfiles::IDOf(browser_->GetProfile())) {
-    if (tabs::TabInterface* target = TabToShowAtLaunch(space)) {
-      tabs::TabInterface* launch_page =
-          active && active != target && IsCleanNewTabPage(active) ? active
-                                                                   : nullptr;
-      SetShownSpace(space);
-      ShowTabOfSpace(target);
-      CloseLaunchPage(launch_page);
-      return false;
-    }
-  }
-  if (active && space_tabs_ && space_tabs_->is_regular() &&
-      space_tabs_->SpaceOf(active) == space &&
-      clair::IsNewTabPageURL(active->GetContents()->GetVisibleURL())) {
-    SetShownSpace(space);
-    NoteLaunchPage(space);
-    return false;
-  }
-  // A Space that lists no tab shows the new tab page alone, for which ClairUI
-  // opens the command bar itself once the window is key: asking as well
-  // would close it again, as when the Dock reopens the last window into an
-  // already key window.
-  const bool alone = space_tabs_ && space_tabs_->is_regular() &&
-                     space_tabs_->TabsIn(space).empty();
-  ShowSpaceOnNewTab(space, GURL(), /*command_bar=*/false);
-  NoteLaunchPage(space);
-  return !alone;
-}
-
-void ClairBrowserWindow::NoteLaunchPage(const std::string& space) {
-  tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
-  if (!active || shown_space_ != space || !IsCleanNewTabPage(active)) {
     return;
   }
-  launch_page_ = active->GetHandle();
+  SetShownSpace(space);
+  // A tab that came back, or an open favorite, shows before no tab: the one last
+  // active in the Space, as switching to it would.
+  if (tabs::TabInterface* target = TabToShowAtLaunch(space)) {
+    ShowTabOfSpace(target);
+    return;
+  }
+  // With every tab of the session dropped or none to restore, Chromium opened
+  // the window on a new tab page (SessionRestoreImpl::FinishedTabCreation),
+  // which is the window's placeholder already (clair::NewTabIndex).
+  ShowNoTab(/*command_bar=*/false);
   launch_space_ = space;
+  OpenCommandBarWhenShown();
 }
 
 void ClairBrowserWindow::ShowTabRestoredAfterLaunch() {
-  tabs::TabInterface* page = launch_page_.Get();
-  if (!page) {
+  if (launch_space_.empty()) {
     return;
   }
-  // The user moved on: to another tab or Space, by a navigation, or by
-  // typing in the command bar.
-  if (browser_->tab_strip_model()->GetActiveTab() != page ||
-      shown_space_ != launch_space_ || !IsCleanNewTabPage(page) ||
-      IsHiddenMember() || [clair_window_ commandBarIsTouched]) {
-    launch_page_ = tabs::TabHandle::Null();
+  // The user moved on: to another Space, or by typing in the command bar. A tab
+  // shown meanwhile has cleared the Space.
+  if (!shows_no_tab() || shown_space_ != launch_space_ || IsHiddenMember() ||
+      [clair_window_ commandBarIsTouched]) {
+    launch_space_.clear();
     return;
   }
   // The tabs restored may all be another Space's: a later restore may still
   // bring one of this Space's.
-  tabs::TabInterface* target = TabToShowAtLaunch(launch_space_);
-  if (!target || target == page) {
-    return;
+  if (tabs::TabInterface* target = TabToShowAtLaunch(launch_space_)) {
+    // The command bar the launch opened closes as the active tab changes.
+    ShowTabOfSpace(target);
   }
-  launch_page_ = tabs::TabHandle::Null();
-  // The command bar the launch opened, or was to open, was the page's:
-  // ClairUI closes it as the active tab changes.
-  command_bar_when_key_ = false;
-  ShowTabOfSpace(target);
-  CloseLaunchPage(page);
 }
 
 void ClairBrowserWindow::OpenCommandBarWhenShown() {
@@ -2422,21 +2440,16 @@ void ClairBrowserWindow::OpenCommandBarWhenShown() {
     command_bar_when_key_ = true;
     return;
   }
-  // For the tab active now: not for one shown in its place meanwhile.
-  tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          [](base::WeakPtr<ClairBrowserWindow> window, tabs::TabHandle tab) {
-            if (window && window->clair_window() && window->IsVisible() &&
-                window->browser()->tab_strip_model()->GetActiveTab() ==
-                    tab.Get()) {
-              [window->clair_window()
-                  showCommandBarWithMode:ClairCommandBarModeCurrentTab];
-            }
-          },
-          weak_factory_.GetWeakPtr(),
-          active ? active->GetHandle() : tabs::TabHandle::Null()));
+      FROM_HERE, base::BindOnce(
+                     [](base::WeakPtr<ClairBrowserWindow> window) {
+                       // Not once a tab shows in its place.
+                       if (window && window->IsVisible() &&
+                           window->shows_no_tab()) {
+                         window->OpenCommandBar();
+                       }
+                     },
+                     weak_factory_.GetWeakPtr()));
 }
 
 void ClairBrowserWindow::FollowActiveTab() {
@@ -2575,6 +2588,8 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
       (space == shown_space_ && !again)) {
     return;
   }
+  // A take still waiting would switch back to its tab's Space.
+  CancelPendingTake();
   // A Space of another profile is the group's to show.
   if (store->ProfileOf(space) !=
       clair::ClairProfiles::IDOf(browser_->GetProfile())) {
@@ -2608,73 +2623,84 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
   // ClairUI hears of the Space before the tab that shows it.
   SetShownSpace(space);
   if (!target) {
-    OpenNewTabPage(/*show_command_bar=*/true);
+    // Opening a tab is what the user does next only in a Space that lists none.
+    // A pinned tab is listed, open or not.
+    ShowNoTab(/*command_bar=*/RowPins(space).empty() &&
+              space_tabs_->TabsIn(space).empty());
     return;
   }
   ShowTabOfSpace(target);
 }
 
-tabs::TabInterface* ClairBrowserWindow::TabToShowIn(const std::string& space) {
-  // The tab last active in the Space here, unless another window shows it; else
-  // the Space's most recently active row that no window shows, from any window.
-  // Its open pinned tabs are rows too, and the favorite last shown in it may
-  // show again.
+std::vector<tabs::TabInterface*> ClairBrowserWindow::OpenRowsOf(
+    const std::string& space) const {
   std::vector<tabs::TabInterface*> rows = space_tabs_->PinnedTabsIn(space);
   for (tabs::TabInterface* tab : space_tabs_->TabsIn(space)) {
     if (RowOf(tab) == tab) {
       rows.push_back(tab);
     }
   }
-  tabs::TabInterface* target = nullptr;
-  if (auto last = last_active_.find(space); last != last_active_.end()) {
-    tabs::TabInterface* tab = last->second.Get();
-    tabs::TabInterface* row = tab ? RowOf(tab) : nullptr;
-    if (row &&
-        (std::ranges::find(rows, row) != rows.end() ||
-         space_tabs_->IsFavoriteTab(row)) &&
-        !IsShownElsewhere(row)) {
-      target = tab;
+  return rows;
+}
+
+// static
+tabs::TabInterface* ClairBrowserWindow::LatestOf(
+    const std::vector<tabs::TabInterface*>& rows,
+    base::FunctionRef<bool(tabs::TabInterface*)> usable) {
+  tabs::TabInterface* latest = nullptr;
+  for (tabs::TabInterface* row : rows) {
+    if (usable(row) && (!latest || LastActiveTime(row) > LastActiveTime(latest))) {
+      latest = row;
     }
   }
-  if (!target) {
-    for (tabs::TabInterface* row : rows) {
-      if (!IsShownElsewhere(row) &&
-          (!target || ClairBrowserWindow::LastActiveTime(row) >
-                          ClairBrowserWindow::LastActiveTime(target))) {
-        target = row;
-      }
-    }
+  return latest;
+}
+
+tabs::TabInterface* ClairBrowserWindow::LastTabIn(
+    const std::string& space) const {
+  auto last = last_active_.find(space);
+  tabs::TabInterface* tab =
+      last == last_active_.end() ? nullptr : last->second.Get();
+  tabs::TabInterface* row = tab ? RowOf(tab) : nullptr;
+  if (!row) {
+    return nullptr;
   }
-  return target;
+  // The favorite last shown in it may show again.
+  const std::vector<tabs::TabInterface*> rows = OpenRowsOf(space);
+  return std::ranges::find(rows, row) != rows.end() ||
+                 space_tabs_->IsFavoriteTab(row)
+             ? tab
+             : nullptr;
+}
+
+tabs::TabInterface* ClairBrowserWindow::TabToShowIn(
+    const std::string& space) const {
+  if (tabs::TabInterface* last = LastTabIn(space)) {
+    return last;
+  }
+  // A window opened at launch knows no tab for the Spaces it didn't show when
+  // Clair quit, and would be empty on the first switch to each.
+  ClairWindowGroup* group = ClairWindowGroup::Of(this);
+  if (!group || !group->opened_at_launch()) {
+    return nullptr;
+  }
+  return LatestOf(OpenRowsOf(space), [](tabs::TabInterface*) { return true; });
 }
 
 tabs::TabInterface* ClairBrowserWindow::TabToShowAtLaunch(
-    const std::string& space) {
+    const std::string& space) const {
   if (!space_tabs_ || !space_tabs_->is_regular()) {
     return nullptr;
   }
-  // TabToShowIn() keeps an emptied Space's new tab page for a switch to it; a
-  // launch looks past it.
-  if (tabs::TabInterface* target = TabToShowIn(space);
-      target && !IsCleanNewTabPage(target)) {
-    return target;
+  auto usable = [this](tabs::TabInterface* row) {
+    return !IsCleanNewTabPage(row) && !IsShownElsewhere(row);
+  };
+  if (tabs::TabInterface* last = LastTabIn(space);
+      last && usable(RowOf(last)) && usable(last)) {
+    return last;
   }
-  std::vector<tabs::TabInterface*> rows = space_tabs_->PinnedTabsIn(space);
-  for (tabs::TabInterface* tab : space_tabs_->TabsIn(space)) {
-    if (RowOf(tab) == tab) {
-      rows.push_back(tab);
-    }
-  }
-  tabs::TabInterface* target = nullptr;
-  for (tabs::TabInterface* row : rows) {
-    if (!IsCleanNewTabPage(row) && !IsShownElsewhere(row) &&
-        (!target || ClairBrowserWindow::LastActiveTime(row) >
-                        ClairBrowserWindow::LastActiveTime(target))) {
-      target = row;
-    }
-  }
-  if (target) {
-    return target;
+  if (tabs::TabInterface* latest = LatestOf(OpenRowsOf(space), usable)) {
+    return latest;
   }
   return LatestFavorite([this](tabs::TabInterface* favorite) {
     return !IsShownElsewhere(favorite);
@@ -2682,10 +2708,15 @@ tabs::TabInterface* ClairBrowserWindow::TabToShowAtLaunch(
 }
 
 void ClairBrowserWindow::ShowTabOfSpace(tabs::TabInterface* target) {
+  // At once, without waiting for the copy of a page another window shows, whose
+  // still gets its image when the copy comes: what asked for the Space goes on
+  // as soon as it shows, as deleting a Space closes the tabs of the one before.
+  ClairTakeOptions options;
+  options.wait_for_copy = false;
   if (RowOf(target) == target) {
-    ActivateRow(target);
+    ActivateRow(target, std::move(options));
   } else {
-    ActivateTab(target);
+    ActivateTab(target, std::move(options));
   }
 }
 
@@ -2827,6 +2858,11 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
       // A Peek's Cmd+W is ClairPeeks'; it runs first. Then the sidebar's
       // rows selected together close together, which ClairUI does.
       if ([clair_window() closeSelection]) {
+        return true;
+      }
+      // With no tab to close, the window closes, as the user's close does.
+      if (shows_no_tab()) {
+        WindowCloseRequested();
         return true;
       }
       // While the window shows a still, the still's row is the one closed.
@@ -3112,15 +3148,6 @@ void ClairBrowserWindow::MoveFamilyHere(ClairBrowserWindow* from,
   }
 }
 
-tabs::TabInterface* ClairBrowserWindow::placeholder() const {
-  tabs::TabInterface* tab = placeholder_.Get();
-  return tab && ClairSpaceTabs::IsPlaceholder(tab->GetContents()) &&
-                 browser_->tab_strip_model()->GetIndexOfTab(tab) !=
-                     TabStripModel::kNoTab
-             ? tab
-             : nullptr;
-}
-
 void ClairBrowserWindow::BeginStill(tabs::TabInterface* row,
                                     const SkBitmap& copy) {
   if (!row || detached_ || browser_->IsDeleteScheduled()) {
@@ -3131,83 +3158,47 @@ void ClairBrowserWindow::BeginStill(tabs::TabInterface* row,
   // ClairUI hears of the still before the placeholder under it becomes
   // active, so the card never shows the placeholder's page.
   [bridge_ stillChanged];
-  // The placeholder: Chromium needs an active tab, and any real tab would run
-  // as visible behind the still. It's a new tab page, marked before it joins
-  // the strip, so it's in no Space and the window keeps the one it shows.
-  std::unique_ptr<content::WebContents> contents = content::WebContents::Create(
-      content::WebContents::CreateParams(browser_->GetProfile()));
-  ClairSpaceTabs::MarkPlaceholder(contents.get());
-  contents->GetController().LoadURL(GURL(chrome::kChromeUINewTabURL),
-                                    content::Referrer(),
-                                    ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
-                                    std::string());
-  content::WebContents* raw = contents.get();
-  TabStripModel* strip = browser_->tab_strip_model();
-  strip->InsertWebContentsAt(strip->count(), std::move(contents),
-                             AddTabTypes::ADD_ACTIVE);
-  if (tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(raw)) {
-    placeholder_ = tab->GetHandle();
-  }
+  // Chromium needs an active tab, and any real tab would run as visible behind
+  // the still.
+  ActivatePlaceholder();
 }
 
 void ClairBrowserWindow::EndStill() {
-  const bool had_still = still_tab_ != tabs::TabHandle::Null();
-  still_tab_ = tabs::TabHandle::Null();
-  still_image_ = nil;
-  tabs::TabInterface* placeholder = this->placeholder();
-  placeholder_ = tabs::TabHandle::Null();
-  if (had_still) {
+  if (still_tab_ != tabs::TabHandle::Null()) {
+    still_tab_ = tabs::TabHandle::Null();
+    still_image_ = nil;
     [bridge_ stillChanged];
   }
-  if (!placeholder) {
-    return;
-  }
-  // Not from inside the strip's notification, which can't be re-entered.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          [](base::WeakPtr<ClairBrowserWindow> window, tabs::TabHandle handle) {
-            tabs::TabInterface* tab = handle.Get();
-            if (!window || !tab ||
-                !ClairSpaceTabs::IsPlaceholder(tab->GetContents())) {
-              return;
-            }
-            TabStripModel* strip = window->browser()->tab_strip_model();
-            const int index = strip->GetIndexOfTab(tab);
-            if (index != TabStripModel::kNoTab && strip->GetActiveTab() != tab) {
-              strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
-            }
-          },
-          weak_factory_.GetWeakPtr(), placeholder->GetHandle()));
+  PostClosePlaceholders();
 }
 
 void ClairBrowserWindow::StillTabClosed() {
-  tabs::TabInterface* placeholder = this->placeholder();
   still_tab_ = tabs::TabHandle::Null();
   still_image_ = nil;
-  placeholder_ = tabs::TabHandle::Null();
   [bridge_ stillChanged];
-  if (!placeholder || !space_tabs_) {
+  if (!shows_no_tab()) {
     return;
   }
-  // An ordinary new tab page at the top of the shown Space, with the
-  // command bar.
-  space_tabs_->ListPlaceholder(browser_->tab_strip_model(), placeholder);
-  last_active_[shown_space_] = placeholder->GetHandle();
   came_from_ = tabs::TabHandle::Null();
-  [clair_window_ showCommandBarWithMode:ClairCommandBarModeCurrentTab];
+  // An extension may have loaded a page in the placeholder under the still,
+  // which the user sees nowhere until it's a tab.
+  tabs::TabInterface* tab = browser_->tab_strip_model()->GetActiveTab();
+  if (!clair::IsNewTabPageURL(tab->GetContents()->GetVisibleURL())) {
+    ListPlaceholder(tab);
+    return;
+  }
+  OpenCommandBar();
 }
 
-bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target,
-                                    tabs::TabInterface* except) {
+bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target) {
   if (!target || target == this || !space_tabs_ || !space_tabs_->is_regular() ||
       target->space_tabs_ != space_tabs_ || detached_ || target->detached_ ||
       target->browser()->IsDeleteScheduled() ||
       browser_shutdown::IsTryingToQuit()) {
     return false;
   }
-  // Each row with its Peek, the placeholder and `except` left out, the active
-  // row last so Chromium picks this window's next tab only once.
+  // Each row with its Peek, the placeholder left out, the active row last so
+  // Chromium picks this window's next tab only once.
   TabStripModel* strip = browser_->tab_strip_model();
   tabs::TabInterface* active = strip->GetActiveTab();
   tabs::TabInterface* active_row = active ? RowOf(active) : nullptr;
@@ -3215,14 +3206,14 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target,
   for (int i = 0; i < strip->count(); ++i) {
     tabs::TabInterface* tab = strip->GetTabAtIndex(i);
     // A Peek, and a split's pane that isn't its row, move with their row.
-    if (!tab || tab == active_row || tab == except ||
+    if (!tab || tab == active_row ||
         ClairSpaceTabs::IsPlaceholder(tab->GetContents()) ||
         RowOf(tab) != tab) {
       continue;
     }
     rows.push_back(tab->GetHandle());
   }
-  if (active_row && active_row != except &&
+  if (active_row &&
       !ClairSpaceTabs::IsPlaceholder(active_row->GetContents())) {
     rows.push_back(active_row->GetHandle());
   }
@@ -3238,10 +3229,9 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target,
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&GiveBackToStill, handle));
   }
-  // Emptied, or left with its placeholder or `except`, the browser closes;
-  // the window goes now, so it can't become key meanwhile.
-  if (!HasRealTabs() ||
-      (except && strip->count() == 1 && strip->GetTabAtIndex(0) == except)) {
+  // Emptied, or left with its placeholder, the browser closes; the window goes
+  // now, so it can't become key meanwhile.
+  if (!HasRealTabs()) {
     OrderOutForClose();
   }
   if (!HasRealTabs() && !strip->empty()) {
@@ -3758,8 +3748,8 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
   }
   // The window shows the active tab's Space. Chromium tells the window before
   // the lists hear of a new tab: a restored one already carries its Space, and
-  // a new one joins the shown Space. The placeholder under a still is in no
-  // Space, and leaves the shown Space and the came-from row alone.
+  // a new one joins the shown Space. The placeholder is in no Space, and leaves
+  // the shown Space and the came-from row alone.
   const bool new_is_placeholder = ClairSpaceTabs::IsPlaceholder(new_contents);
   const bool old_is_placeholder =
       old_contents && ClairSpaceTabs::IsPlaceholder(old_contents);
@@ -3772,6 +3762,10 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
       SetShownSpace(space);
     }
     last_active_[shown_space_] = new_tab->GetHandle();
+    // What a launch or a new window left for later was for a window that still
+    // shows no tab.
+    launch_space_.clear();
+    command_bar_when_key_ = false;
   }
   // The row the user came from, unless a close or Clair's own choice
   // changed the active tab.
@@ -3799,10 +3793,11 @@ void ClairBrowserWindow::OnActiveTabChanged(content::WebContents* old_contents,
     CancelPendingTake();
   }
   // Another tab became active, which ends the still: the still's tab came
-  // back, or the user selected another row or Space. A member swapped away
-  // kept its placeholder without a still; it closes too.
-  if (!new_is_placeholder && (still_tab_ != tabs::TabHandle::Null() ||
-                              placeholder_ != tabs::TabHandle::Null())) {
+  // back, or the user selected another row or Space. It also ends showing no
+  // tab, and a member swapped away kept its placeholder without a still: either
+  // way the placeholder closes.
+  if (!new_is_placeholder &&
+      (still_tab_ != tabs::TabHandle::Null() || placeholder())) {
     EndStill();
   }
   // The row shown until now goes back to a window with a still of it, if no
