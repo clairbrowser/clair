@@ -1006,9 +1006,8 @@ final class ExtensionActionTests: NativeWindowTestCase {
     defer { popupPage.close() }
     // From a timer, since the popup goes before it could answer.
     _ = try await popupPage.evaluate("setTimeout(() => window.open('\(url("link.html"))'), 0); 1")
-    let loaded = await Harness.wait(for: 15) {
-      try await browser.pageTargets().contains { $0.url.hasSuffix("/link.html") }
-    }
+    // The page's title, since the URL already shows while the page loads.
+    let loaded = await browser.waitForTabs { $0.contains("Clair link page") }
     XCTAssertTrue(loaded, "The tab the popup opened with window.open() didn't load its page")
     let gone = await Harness.wait(for: 15) { !popup.exists }
     XCTAssertTrue(gone, "The popup stayed open over the tab it opened")
