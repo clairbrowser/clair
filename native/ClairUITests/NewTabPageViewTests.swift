@@ -143,13 +143,6 @@ struct NewTabPageVisibilityTests {
     #expect(!NewTabPageVisibility.shows(tab: nil, showsStill: false))
   }
 
-  /// Only over Chromium's own incognito and guest pages.
-  @Test func coversIncognitoAndGuestPages() {
-    #expect(NewTabPageVisibility.coversPage(profileKind: .incognito))
-    #expect(NewTabPageVisibility.coversPage(profileKind: .guest))
-    #expect(!NewTabPageVisibility.coversPage(profileKind: .regular))
-  }
-
   @Test func notOnAVisitedPage() {
     let page = FakeTab(id: 2, title: "Example", url: "https://example.com/")
     #expect(!NewTabPageVisibility.shows(tab: page, showsStill: false))
@@ -308,20 +301,6 @@ struct NewTabPageViewTests {
   @Test func letsThePageShowThrough() {
     #expect(!NewTabPageView().isOpaque)
   }
-
-  /// Chromium's incognito page, which explains the mode, doesn't show around
-  /// the logo and the shortcuts: every point is painted.
-  @Test func coversAnIncognitoPage() throws {
-    let view = NewTabPageView(coversPage: true)
-    view.frame = CGRect(x: 0, y: 0, width: 400, height: 300)
-    view.layoutSubtreeIfNeeded()
-    #expect(view.isOpaque)
-    let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-    view.cacheDisplay(in: view.bounds, to: rep)
-    for point in [(2, 2), (rep.pixelsWide - 3, rep.pixelsHigh - 3), (rep.pixelsWide / 2, 2)] {
-      #expect(rep.colorAt(x: point.0, y: point.1)?.alphaComponent == 1)
-    }
-  }
 }
 
 /// Where the card puts the view.
@@ -440,12 +419,11 @@ struct NewTabPageWindowTests {
     #expect(root.secondCard.newTabPageView != nil)
   }
 
-  /// Over Chromium's page that explains the mode, which it hides.
-  @Test func anIncognitoWindowsNewTabPage() async throws {
+  @Test func anIncognitoWindowsNewTabPage() async {
     let (browser, controller) = makeWindow(profileKind: .incognito)
     browser.addTab(title: "New Tab", url: "chrome://newtab/")
     let card = controller.pageArea.card
     await settle { card.newTabPageView != nil }
-    #expect(try #require(card.newTabPageView).isOpaque)
+    #expect(card.newTabPageView != nil)
   }
 }

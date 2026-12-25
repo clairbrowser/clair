@@ -406,8 +406,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         tab: tab, showsNoTab: isFirst && model.showsNoTab, showsStill: isFirst && model.isShowingStill)
       {
         if card.newTabPageView == nil {
-          card.newTabPageView = NewTabPageView(
-            coversPage: NewTabPageVisibility.coversPage(profileKind: model.profileKind))
+          card.newTabPageView = NewTabPageView()
         }
       } else if card.newTabPageView != nil {
         card.newTabPageView = nil
