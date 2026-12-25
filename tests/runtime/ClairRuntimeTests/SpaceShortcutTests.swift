@@ -213,7 +213,7 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     // menu, which AppKit then validated for that window and left its items
     // disabled. Back in a regular window, a Space's key matched no enabled
     // item and went to the page first.
-    browser.ui.typeKey("w", modifierFlags: .command)
+    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closed = await Harness.wait(for: 30) { browser.nativeWindows.count == 1 }
     try require(closed, "The incognito window didn't close")
     browser.card.click()
