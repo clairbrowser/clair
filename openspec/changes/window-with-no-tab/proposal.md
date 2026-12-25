@@ -37,7 +37,7 @@ None.
 - `new-tab-page`: a window with no tab shows the same logo and shortcuts, in incognito and guest windows too.
 - `sidebar`: the URL field, its buttons and the navigation buttons in a window with no tab.
 - `profiles`: a new Space on another profile, and a still whose tab reopens in another profile, leave the window with no tab.
-- `pinned-tabs`: Clear closing the only Today tab, or an incognito window's only tab, leaves the window with no tab; Clear from a window with no tab closes every Today tab.
+- `pinned-tabs`: Clear closing the only Today tab, or an incognito window's only tab, leaves the window with no tab; Clear from a window that shows none of its Space's tabs closes every Today tab the Space lists.
 - `search-engine`: Clair's own logo and shortcuts show in every window, with or without a tab, whatever the search engine.
 - `split-view`: a new pane closes with its command bar; the commands that split the shown tab are disabled in a window with no tab.
 
