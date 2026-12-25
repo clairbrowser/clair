@@ -649,7 +649,7 @@ struct FakePinsTests {
     #expect(PinsLogic.isEnabled(.clearToday, in: incognito.controller.pinMenuState))
     incognito.controller.perform(.clearToday)
     #expect(incognito.todayTitles == ["A"])
-    // "The incognito window's only tab": the window closes with it.
+    // "The incognito window's only tab": the window stays, with no tab.
     incognito.controller.perform(.clearToday)
     #expect(!incognito.browser.isClosed && incognito.model.showsNoTab)
     let guest = PinWindow(suite: #function + ".guest", profileKind: .guest)
