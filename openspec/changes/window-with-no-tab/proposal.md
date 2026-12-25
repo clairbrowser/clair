@@ -20,7 +20,7 @@ Whenever a window has nothing to show, Clair opens a real new tab page and lists
 - **BREAKING: incognito and guest windows show Clair's logo and shortcuts,** not Chromium's page that explains the mode.
 - **Commands in a window with no tab.** Cmd+L and a click on the URL field open the command bar as Cmd+T does. Close Tab closes the window. Commands that act on a tab or its page do nothing.
 - **BREAKING for `docs/product.md`:** "A window always shows a tab" is listed there as a deliberate difference from Arc. This change ends that difference.
-- **Unchanged:** Cmd+T and the "New Tab" row; a tab that goes back to its new tab page.
+- **Unchanged:** Cmd+T and the "New Tab" row, and a tab the user or an extension opens on the new tab page itself.
 - **Left for a later change:** restoring two windows that showed the same tab, one live and one on its still. A window on a still or with no tab holds no tab of its own, so the session saves nothing for it; it doesn't come back today, and won't after this change.
 
 ## Capabilities

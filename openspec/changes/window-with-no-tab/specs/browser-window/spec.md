@@ -48,15 +48,15 @@ A tab showing the new tab page when Clair quits SHALL NOT come back at the next 
 - **THEN** the window shows no tab, and the Space lists none
 
 #### Scenario: New tab pages left around
-- **WHEN** the user quits with the tabs "Docs" and "Maps" in "Work" and a third tab that went back to its new tab page, and relaunches
+- **WHEN** the user quits with the tabs "Docs" and "Maps" in "Work" and a third tab opened on `chrome://newtab`, and relaunches
 - **THEN** "Work" lists "Docs" and "Maps" and no third tab
 
 #### Scenario: A restored window on a new tab page
-- **WHEN** restoring windows is on, and the user quits with a window showing a tab that went back to its new tab page in "Work", which also lists "Docs", and relaunches
+- **WHEN** restoring windows is on, and the user quits with a window showing a tab opened on `chrome://newtab` in "Work", which also lists "Docs", and relaunches
 - **THEN** the window comes back showing "Work" on "Docs", and "Work" lists "Docs" and no other tab
 
 #### Scenario: A restored window on a new tab page in a Space with no other tab
-- **WHEN** restoring windows is on, and the user quits with a window showing a tab that went back to its new tab page in "Work", whose only other tabs are in "Home", while no favorite's page is open, and relaunches
+- **WHEN** restoring windows is on, and the user quits with a window showing a tab opened on `chrome://newtab` in "Work", whose only other tabs are in "Home", while no favorite's page is open, and relaunches
 - **THEN** the window comes back showing "Work" with no tab and the command bar open, and "Home" lists the tabs it had
 
 ### Requirement: Reopening with no window open

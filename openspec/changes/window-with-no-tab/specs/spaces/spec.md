@@ -99,7 +99,7 @@ When the user closes the active tab, the window SHALL show the tab it was select
 - **THEN** the window keeps showing "Work", with no tab and the command bar open
 
 #### Scenario: A tab that went back to its new tab page
-- **WHEN** the only tab of "Work" opened `example.com` from its new tab page, the user goes back to the new tab page and closes the tab
+- **WHEN** the only tab of "Work" was opened on `chrome://newtab` and loaded `example.com`, and the user goes back to the new tab page and closes the tab
 - **THEN** the window keeps showing "Work", with no tab and the command bar open
 
 #### Scenario: A new tab page that is loading another page

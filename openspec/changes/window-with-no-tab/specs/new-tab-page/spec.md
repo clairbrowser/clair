@@ -40,7 +40,7 @@ In a native window, incognito and guest windows included, a new tab page SHALL s
 When the page is too narrow or too short for the logo and the list with a margin around them, the page SHALL show the logo alone, centred. When it is too small for the logo with its margin, it SHALL show neither. The logo and the rows SHALL never be clipped, squeezed or wrapped, and SHALL come back as soon as the page has room.
 
 #### Scenario: A narrow split pane
-- **WHEN** a split's trailing pane shows a tab that went back to its new tab page, and the user drags the divider until the pane is about 250 points wide
+- **WHEN** a split's trailing pane shows a tab opened on `chrome://newtab`, and the user drags the divider until the pane is about 250 points wide
 - **THEN** the pane shows the logo alone, centred
 
 #### Scenario: A page too small for the logo
@@ -75,5 +75,5 @@ A window with no tab (`spaces`, "A window with no tab") SHALL show in its page a
 ## REMOVED Requirements
 
 ### Requirement: Incognito and guest windows keep their own new tab pages
-**Reason**: An incognito or guest window opens with no tab, as Arc's does, so Chromium's page that explains the mode no longer opens with it, and showing it only on a tab that goes back to its new tab page would be the one place these windows differ.
+**Reason**: An incognito or guest window opens with no tab, as Arc's does, so Chromium's page that explains the mode no longer opens with it. A tab there can be on the new tab page only where a regular window's can, as one opened on `chrome://newtab` or by an extension, and showing Chromium's page on those alone would be the one place these windows differ.
 **Migration**: "A new tab page shows the logo and shortcuts" covers incognito and guest windows. The sidebar's "Incognito" badge is what tells the user the window's mode.

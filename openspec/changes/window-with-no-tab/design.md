@@ -111,7 +111,7 @@ A window Clair opened at launch, or by reopening the last window, has no `last_a
 - **Many existing runtime tests expect a listed new tab page** → they change with their scenarios in the same pull request; the suite's helpers that wait for "one new tab page" become waits for the no-tab state.
 - **A window from File › New Window lands empty on every Space it hasn't shown a tab in** → decided by the author, as Arc's new window shows no tab; the sidebar lists the Space's tabs, one click away.
 - **Coming back to a Space dims another window that took the tab meanwhile** → it is what selecting the row does; that window keeps the row highlighted, and a click in it takes the tab back.
-- **`ClairUI`'s logo doesn't cover Chromium's incognito page** → the view draws the page's background itself; a unit test checks it is opaque, and the probe's screenshot of an incognito tab that went back to its new tab page confirms it.
+- **`ClairUI`'s logo doesn't cover Chromium's incognito page** → the view draws the page's background itself; a unit test checks it is opaque, and the probe's screenshot of an incognito tab opened on `chrome://newtab` confirms it.
 - **Command bar timing at launch** → the engine keeps asking once the window is key (`OpenCommandBarWhenShown`), the one path that already avoids the bar closing as the page takes focus.
 
 ## Migration Plan

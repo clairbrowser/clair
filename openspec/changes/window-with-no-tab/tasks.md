@@ -26,7 +26,7 @@
 ## 4. Incognito and guest windows
 
 - [ ] 4.1 Drop the `is_regular()` tests from the no-tab paths, so a new incognito or guest window opens with no tab and its last tab closing leaves it open; verify with the `spaces` scenarios "An incognito window" and "An incognito window's last tab", and the `pinned-tabs` scenario "The incognito window's only tab"
-- [ ] 4.2 Remove the `profileKind` test from `NewTabPageVisibility`; verify with a unit test that the view is opaque, the `new-tab-page` scenario "An incognito window", and the probe's screenshot of an incognito tab that went back to its new tab page
+- [ ] 4.2 Remove the `profileKind` test from `NewTabPageVisibility`; verify with a unit test that the view is opaque, the `new-tab-page` scenario "An incognito window", and the probe's screenshot of an incognito tab opened on `chrome://newtab`
 
 ## 5. A split's new pane
 
