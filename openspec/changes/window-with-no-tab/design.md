@@ -23,9 +23,8 @@ See `proposal.md` for the motivation. What shapes the approach:
 **Non-Goals:**
 
 - **Hiding the placeholder from extensions.** `chrome.tabs` lists it today under a still, and will list it, with no URL, for a window with no tab. Hiding it takes patches to the tabs and windows APIs and to the tab indexes extensions count (Cra carries three for this). It joins the list in `docs/native-window.md`, "What extensions see, and the user doesn't", and can be a change of its own.
-- **Incognito and guest windows.** They keep Chromium's new tab page as a listed tab: that page explains the mode, and they have no Spaces.
 - **A permanent placeholder in every window.** See Decision 1.
-- **A split's new pane.** It stays a real tab on the new tab page; a pane has to hold a page.
+- **A split's new pane with no tab behind it.** Chromium's split needs two tabs (`AddToNewSplit` `CHECK`s), so the pane is a real tab on the new tab page while its command bar is open (Decision 10).
 
 ## Decisions
 
@@ -45,7 +44,7 @@ It is created with `desired_renderer_state = kNoRendererProcess`, initially hidd
 
 ### 3. A window's first page from Chromium becomes the placeholder
 
-Chromium opens a window's first page itself in `chrome::OpenEmptyWindow` (Cmd+N, an extension's `windows.create()` with no URL) and after a session restore or startup that restored nothing. All go through `TabStripModel::AddTab`, where `clair::NewTabIndex` already runs before the tab joins the strip. There, the first tab of a regular native window's empty strip, on the new tab page, with no session tags and no pin, is marked as the placeholder, so it never joins a Space or shows in another window's sidebar. Once the window has its Space, `ShowNoTab()` swaps it for the page that never loads.
+Chromium opens a window's first page itself in `chrome::OpenEmptyWindow` (Cmd+N, an extension's `windows.create()` with no URL) and after a session restore or startup that restored nothing. All go through `TabStripModel::AddTab`, where `clair::NewTabIndex` already runs before the tab joins the strip. There, the first tab of a native window's empty strip, on the new tab page, with no session tags and no pin, is marked as the placeholder, so it never joins a Space or shows in another window's sidebar. Once the window has its Space, `ShowNoTab()` swaps it for the page that never loads.
 
 A restored tab comes through `chrome::AddRestoredTab` with its tags and is never marked. A window opened on a page (a link rule, Open Link in New Window) has a URL and is never marked.
 
@@ -71,9 +70,11 @@ In `clair_native_window.mm`, while the window shows no tab: `IDC_CLOSE_TAB` clos
 
 The list is written out in the code rather than derived: Chromium enables most of these for any active `WebContents`.
 
-### 7. A Space switch takes a tab shown elsewhere; a new window doesn't
+### 7. A window that needs a tab takes it; a launch doesn't
 
-`TabToShowIn()` gains a last step: with no row that no window shows, the most recently active row another window shows. `ShowTabOfSpace()` then takes it as selecting its row does, leaving a still. `TabToShowAtLaunch()` and a new window don't use that step: a launch restores each window to what it showed, and a new window is the user asking for an empty one.
+`TabToShowIn()` stops asking whether another window shows a row: it returns the tab last active in the Space in this window while that is still a row, else the Space's most recently active row. `ShowTabOfSpace()` takes it as selecting its row does, leaving a still. "No window shows it" was the engine's convenience, not something the user asked for, and Arc's close does the same (`docs/reference/arc-spaces-and-profiles.md`, "A tab that another window is showing isn't skipped").
+
+`TabToShowAtLaunch()` keeps passing over rows another window shows: a launch restores each window to what it showed, and "Stills end with the session" says none shows a still afterwards. A new window calls neither: it opens with no tab.
 
 ### 8. A launch that has no tab yet waits in the same state
 
@@ -81,14 +82,25 @@ The list is written out in the code rather than derived: Chromium enables most o
 
 `IsEmptiedSpacePage()` and `KeepEmptiedSpace()` go: a close with no next row calls `ShowNoTab()`, and closing the window is Close Tab's job in a window with no tab (Decision 6). `IsCleanNewTabPage()` stays only where a real tab on its new tab page is told from a page worth keeping.
 
+### 9. Incognito and guest windows use the same state
+
+`ShowNoTab()`, the first-page rule and the refused commands don't test `is_regular()`. An incognito window has a Space of its own and lists only its own tabs, so nothing else of this change reaches it: no still, no taking. Two things follow. Closing its last tab calls `ShowNoTab()` where Chromium closed the window, and `NewTabPageVisibility` loses its `profileKind` test, so `ClairUI` draws the logo over Chromium's incognito page on the rare tab that is on its new tab page there.
+
+### 10. A split's new pane closes with its command bar
+
+`MakeWithNewTab()` is unchanged: the pane is a real tab on the new tab page, in the split's row. `ClairUI` already knows the command bar it opened for a new pane (`opensCommandBarOnNewPane`); it keeps that command bar's model and, when it is cancelled with nothing chosen, closes the pane's tab, which ends the split. Choosing a page navigates that tab, as today.
+
+*Alternative.* A pane `ClairUI` draws with no tab behind it until a page is chosen: nothing would be listed while the command bar is open, but the page area, the pane headers and the divider would each need a second, tab-less kind of pane.
+
 ## Risks / Trade-offs
 
 - **A Chromium feature assumes the active tab has a live page** → Cra runs Chrome's `Browser` on a never-loaded active tab in production, which is evidence it holds; the runtime tests open what a window can show over no tab: the downloads list, an extension's popup and Settings.
 - **A command missing from the refused list reaches the placeholder** → with no page loaded most are no-ops; the list is checked against Chromium's `browser_command_controller.cc` tab-state commands, and a runtime test presses each shortcut in a window with no tab.
-- **The first-page rule marks a page it shouldn't** (Decision 3) → the conditions are narrow (empty strip, new tab URL, no tags, no pin, regular native window), and Decision 4's net lists it the moment it navigates.
+- **The first-page rule marks a page it shouldn't** (Decision 3) → the conditions are narrow (empty strip, new tab URL, no tags, no pin, native window), and Decision 4's net lists it the moment it navigates.
 - **An extension sees a tab with no URL in a window with no tab** → accepted for now, as the still's is; documented.
 - **Many existing runtime tests expect a listed new tab page** → they change with their scenarios in the same pull request; the suite's helpers that wait for "one new tab page" become waits for the no-tab state.
-- **Taking a tab on a Space switch surprises a user with two windows on one Space** → it is what selecting the row does and what the author recalls of Arc; the other window keeps the row highlighted and gets the tab back on a click.
+- **Taking a tab on a Space switch dims another window the user is reading** → decided by the author; it is what selecting the row does, the other window keeps the row highlighted, and a click in it takes the tab back. Arc's behavior on a Space switch was never recorded.
+- **`ClairUI`'s logo doesn't cover Chromium's incognito page** → the view draws the page's background itself; a unit test checks it is opaque, and the probe's screenshot of an incognito tab that went back to its new tab page confirms it.
 - **Command bar timing at launch** → the engine keeps asking once the window is key (`OpenCommandBarWhenShown`), the one path that already avoids the bar closing as the page takes focus.
 
 ## Migration Plan

@@ -26,7 +26,7 @@ A window SHALL show one Space at a time. The user SHALL be able to switch with t
 - **THEN** the window shows "Travel" with no tab, with its own command bar open
 
 ### Requirement: Showing a Space that has no tab here
-A regular window SHALL show a tab of its Space or no tab ("A window with no tab"), never a tab made only to fill it. When it switches to a Space, it SHALL show the tab last active in that Space in this window, unless another window shows it; otherwise the Space's most recently active tab that no window is showing, whichever window it was opened in; otherwise the Space's most recently active tab, taken from the window showing it, which keeps a still of it ("A tab shows in one window at a time"); otherwise no tab. A new window SHALL show the Space of the window it was opened from, or the Space last shown when no window is open, with no tab, and SHALL take no tab from another window.
+A window SHALL show a tab of its Space or no tab ("A window with no tab"), never a tab made only to fill it. When it switches to a Space, it SHALL show the tab last active in that Space in this window; otherwise the Space's most recently active tab, whichever window it was opened in; otherwise no tab. A tab another window is showing SHALL be chosen as any other and taken from that window, which keeps a still of it ("A tab shows in one window at a time"). A new window SHALL show the Space of the window it was opened from, or the Space last shown when no window is open, with no tab.
 
 #### Scenario: Empty Space
 - **WHEN** the user switches to a Space that has no tabs
@@ -44,9 +44,13 @@ A regular window SHALL show a tab of its Space or no tab ("A window with no tab"
 - **WHEN** the only tab of "Work" is showing in window A, and the user switches window B to "Work"
 - **THEN** B shows the tab's live page, and A shows a faded still of it
 
-#### Scenario: Several tabs showing elsewhere
-- **WHEN** the tabs of "Work" are "Docs", showing in window A, and "Mail", showing in window C and more recently active, and the user switches window B to "Work"
-- **THEN** B shows "Mail" and C a still of it, and A is unchanged
+#### Scenario: The most recent tab is showing elsewhere
+- **WHEN** "Work" lists "Docs", its most recently active tab, which window A shows, and "Mail", which no window shows, and the user switches window B, which never showed "Work", to "Work"
+- **THEN** B shows "Docs" and A a still of it, and "Mail" stays as it was
+
+#### Scenario: Coming back to a Space
+- **WHEN** window B showed "Mail" in "Work" and switched to "Home", window A then selected "Mail", and the user switches B back to "Work"
+- **THEN** B shows "Mail" and A a still of it
 
 ### Requirement: Creating a Space
 Spaces › New Space… and the footer's plus menu SHALL replace the sidebar's content with a form, as in Arc: a name field with an icon button, a profile popup (`profiles`), "Create Space" and "Cancel". "Create Space" SHALL be disabled until a name is typed. Creating SHALL add the Space after the last one and show it in the window. Cancel or Esc SHALL return to the Space shown before, creating nothing.
@@ -244,7 +248,7 @@ When a page closes its own tab, as with `window.close()`, or an extension closes
 ## ADDED Requirements
 
 ### Requirement: A window with no tab
-A regular window with no tab to show SHALL show none: no row highlighted, the logo and shortcuts in the page area (`new-tab-page`), and the command bar open for a new tab (`command-bar`). The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito and guest windows SHALL always show a tab, as in Chromium.
+A window with no tab to show SHALL show none: no row highlighted, the logo and shortcuts in the page area (`new-tab-page`), and the command bar open for a new tab (`command-bar`). The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito and guest windows SHALL do the same with their own tabs.
 
 #### Scenario: Opening a page
 - **WHEN** a window shows "Work" with no tab, and the user types `example.com` in its command bar and presses Return
@@ -268,7 +272,11 @@ A regular window with no tab to show SHALL show none: no row highlighted, the lo
 
 #### Scenario: An incognito window
 - **WHEN** the user opens an incognito window
-- **THEN** it shows Chromium's incognito new tab page, as a tab its sidebar lists
+- **THEN** it shows no tab, with the command bar open, and its sidebar lists no tab
+
+#### Scenario: An incognito window's last tab
+- **WHEN** an incognito window lists one tab and the user closes it
+- **THEN** the window stays open, with no tab and the command bar open
 
 ### Requirement: Commands in a window with no tab
 In a window with no tab, Close Tab SHALL close the window. The commands that act on the shown tab or its page, such as Reload, Back, Forward, Find, Print, Copy URL and the developer tools, SHALL do nothing, and their menu items SHALL be disabled. Commands that need no tab, such as New Tab, New Window, switching Spaces and selecting a row, SHALL work as in any window.

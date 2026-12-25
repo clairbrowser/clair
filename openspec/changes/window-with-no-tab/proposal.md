@@ -2,23 +2,26 @@
 
 ## Why
 
-Whenever a window has nothing to show, Clair opens a real new tab page and lists it in the Space: for every File › New Window, an empty Space, a Space's last tab closing, a still whose tab closed in another window, and a launch with nothing to restore. Those "New Tab" rows are tabs nobody asked for. They stay in the Space after their window closes or moves on, show in every other window on that Space, and each flow has its own code to tidy them up afterwards. Arc has no such tab: a window with nothing to show is simply empty, with the command bar open, and a tab exists only once it has somewhere to go.
+Whenever a window has nothing to show, Clair opens a real new tab page and lists it in the Space: for every File › New Window, an empty Space, a Space's last tab closing, a still whose tab closed in another window, and a launch with nothing to restore. A window that finds every tab of a Space showing elsewhere opens one too. Those "New Tab" rows are tabs nobody asked for. They stay in the Space after their window closes or moves on, show in every other window on that Space, and each flow has its own code to tidy them up afterwards. Arc has no such tab: a window with nothing to show is simply empty, with the command bar open, and a tab exists only once it has somewhere to go.
 
 ## What Changes
 
-- **A window can show no tab.** A regular window with nothing to show is empty: the page area shows the logo and shortcuts a new tab page shows, no row is highlighted, the URL field reads "Search or Enter URL…", and the command bar is open for a new tab. Entering something opens a tab at the top of the Space, as Cmd+T does. Nothing is added to the Space until then, and nothing is left behind when the window closes or shows a tab.
+- **A window can show no tab.** A window with nothing to show is empty: the page area shows the logo and shortcuts a new tab page shows, no row is highlighted, the URL field reads "Search or Enter URL…", and the command bar is open for a new tab. Entering something opens a tab at the top of the Space, as Cmd+T does. Nothing is added to the Space until then, and nothing is left behind when the window closes or shows a tab.
 - **BREAKING: these flows no longer create a tab.** Each leaves the window with no tab where it opened a listed new tab page:
   - File › New Window while another window is open;
   - switching to a Space that lists no tab to show, and a Space just created;
   - closing the last tab a window could show, by the user, by its page, by an extension, or with Clear;
   - a still whose tab is closed in another window, or reopens in another profile;
   - a launch, a restored window or a reopened last window with no tab to show in its Space;
-  - a new window opened on a Space without a page to load.
-- **BREAKING: switching to a Space takes a tab another window shows.** When every tab of the Space is showing in other windows, the window takes the most recently active one, and the window that showed it keeps a still, as selecting its row does. Today the window opens a new tab page and leaves the other window alone.
+  - a new window opened on a Space without a page to load;
+  - a new incognito or guest window, and closing such a window's last tab, which closes the window today.
+- **BREAKING: a window that needs a tab takes it, whoever shows it.** Switching to a Space shows the tab last active there in this window, else the Space's most recently active tab, and a tab another window is showing is taken as selecting its row takes it: that window keeps a still. Today the window looks for a tab no window shows, and opens a new tab page when there is none.
+- **BREAKING: a split's new pane goes with its command bar.** Add Split View still opens a pane with the command bar on it, but closing the command bar without choosing a page closes the pane, as in Arc, where it leaves a new tab page in the split today.
+- **BREAKING: incognito and guest windows show Clair's logo and shortcuts,** not Chromium's page that explains the mode.
 - **Commands in a window with no tab.** Cmd+L and a click on the URL field open the command bar as Cmd+T does. Close Tab closes the window. Commands that act on a tab or its page do nothing.
 - **The hidden page under an empty window or a still never loads,** so it costs no renderer process. Today's loads the new tab page.
 - **BREAKING for `docs/product.md`:** "A window always shows a tab" is listed there as a deliberate difference from Arc. This change ends that difference.
-- **Unchanged:** Cmd+T and the "New Tab" row; a split's new pane, which is still a tab on the new tab page; a tab that goes back to its new tab page; incognito and guest windows, which keep Chromium's own new tab page as a tab.
+- **Unchanged:** Cmd+T and the "New Tab" row; a tab that goes back to its new tab page; a launch, which never takes a tab from another window, so no window shows a still after one.
 
 ## Capabilities
 
@@ -31,11 +34,11 @@ None.
 - `spaces`: a window may show no tab; what a window shows for a new window, a Space switch, a new Space, a close and a lost still; a Space switch takes a tab shown elsewhere.
 - `browser-window`: what a launch, a restored window and a reopened last window show when their Space has no tab to show.
 - `command-bar`: the command bar of a window with no tab opens a new tab; Cmd+L and the URL field there.
-- `new-tab-page`: a window with no tab shows the same logo and shortcuts.
+- `new-tab-page`: a window with no tab shows the same logo and shortcuts, in incognito and guest windows too.
 - `sidebar`: the URL field and its buttons in a window with no tab.
 - `profiles`: a new Space on another profile, and a still whose tab reopens in another profile, leave the window with no tab.
-- `pinned-tabs`: Clear closing the only Today tab leaves the window with no tab.
-- `split-view`: the commands that split the shown tab do nothing in a window with no tab.
+- `pinned-tabs`: Clear closing the only Today tab, or an incognito window's only tab, leaves the window with no tab.
+- `split-view`: a new pane closes with its command bar; the commands that split the shown tab are disabled in a window with no tab.
 
 ## Impact
 
