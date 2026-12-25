@@ -229,15 +229,20 @@ final class PinsTests: NativeWindowTestCase {
     let stillOpen = try await browser.target(endingWith: "pins.html")
     XCTAssertNotNil(stillOpen, "Pin to Favorites closed the page")
 
-    // An incognito window clears too (pinned-tabs, "Incognito"): Shift+Cmd+K
-    // on its only tab closes it, and the window with it.
+    // An incognito window clears too (pinned-tabs, "The incognito window's only
+    // tab"): Shift+Cmd+K closes its only tab, and the window stays, with none.
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
     try require(incognito.waitForExistence(timeout: 30), "No incognito window opened")
-    browser.ui.typeKey(.escape, modifierFlags: [])
+    let commandBar = browser.element("clair.commandBarField", in: incognito)
+    try require(commandBar.waitForExistence(timeout: 10), "The incognito window didn't open the command bar")
+    commandBar.typeText(url("counter.html?private") + "\n")
+    let rows = incognito.descendants(matching: .any).matching(identifier: "clair.tabRow")
+    let listed = await Harness.wait(for: 15) { rows.count == 1 }
+    try require(listed, "The incognito window doesn't list its tab")
     browser.ui.typeKey("k", modifierFlags: [.command, .shift])
-    let incognitoClosed = await Harness.wait(for: 15) { !incognito.exists }
-    XCTAssertTrue(incognitoClosed, "Shift+Cmd+K didn't close the incognito window's only tab and the window")
+    let emptied = await Harness.wait(for: 15) { rows.count == 0 && browser.showsNoTab(in: incognito) }
+    XCTAssertTrue(emptied, "Shift+Cmd+K didn't leave the incognito window open with no tab")
   }
 
   /// The pinned URL: another query is still it, a same-site link navigates,
@@ -402,11 +407,10 @@ final class PinsTests: NativeWindowTestCase {
     try await createSpace("Travel", in: browser)
     XCTAssertEqual(browser.favoriteTitles, [pinsTitle], "Another Space of the profile doesn't show the favorite")
     // The same page, in the other Space.
-    let before = try await browser.pageTargets().count
     browser.favoriteTile(pinsTitle).click()
     try await Task.sleep(for: .seconds(1))
-    let after = try await browser.pageTargets().count
-    XCTAssertEqual(before, after, "Selecting the favorite in another Space opened another page")
+    let pages = try await browser.pageTargets().map(\.url)
+    XCTAssertEqual(pages, [url("pins.html")], "Selecting the favorite in another Space opened another page")
     XCTAssertEqual(browser.spaceName, "Travel", "Selecting the favorite left the Space")
 
     // A URL to another site from the favorite opens a Today tab.
