@@ -474,6 +474,14 @@ extension NSMenuItem {
       preferredImageVisibility = .visible
     }
   }
+
+  /// Shows an SF Symbol beside the title, on macOS 27 as `setFavicon` does.
+  func setSymbol(_ name: String) {
+    image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    if #available(macOS 27, *) {
+      preferredImageVisibility = .visible
+    }
+  }
 }
 
 // MARK: A split's menu
@@ -495,8 +503,7 @@ enum SplitMenus {
     let menuPages = pages.map {
       PinsLogic.SplitMenuPage(title: $0.shown.title, isOpen: $0.tab != nil, isMuted: $0.tab?.isMuted == true)
     }
-    let menu = PinsLogic.splitMenu(
-      kind: kind, isOpen: openTab != nil, canPin: canPin, canMoveToSpace: !moveTargets.isEmpty, pages: menuPages)
+    let menu = PinsLogic.splitMenu(kind: kind, canPin: canPin, pages: menuPages)
     return menu.compactMap { item -> MenuBuilder.Entry? in
       guard let item else { return .separator }
       switch item.command {
@@ -508,23 +515,15 @@ enum SplitMenus {
             actions?.duplicateSplit(of: openTab)
           }
         }
+      case .pagesHeading:
+        return .heading(item.title)
       case .page(let index):
-        return .submenu(item.title, pageItems(pages[index], menuPage: menuPages[index], actions: actions))
+        return .pageSubmenu(
+          item.title, pages[index].shown.icon, pageItems(pages[index], menuPage: menuPages[index], actions: actions))
       case .pin:
         return .action(item.title) { [weak actions] in if let openTab { actions?.pin(tab: openTab) } }
-      case .pinToFavorites:
-        return .action(item.title) { [weak actions] in
-          if let firstPin {
-            actions?.pinToFavorites(pin: firstPin)
-          } else if let openTab {
-            actions?.pinToFavorites(tab: openTab)
-          }
-        }
-      case .unpin, .removeFavorite:
-        return .action(item.title) { [weak actions] in
-          guard let firstPin else { return }
-          if item.command == .unpin { actions?.unpin(firstPin) } else { actions?.removePin(firstPin) }
-        }
+      case .removePin, .removeFavorite:
+        return .action(item.title) { [weak actions] in if let firstPin { actions?.removePin(firstPin) } }
       case .separateTabs:
         return .action(item.title) { [weak actions] in
           if let pinnedSplitID {
@@ -533,18 +532,21 @@ enum SplitMenus {
             actions?.separateSplit(of: openTab)
           }
         }
-      case .moveToSpace:
-        // Every other Space.
-        return .submenu(
-          item.title,
-          moveTargets.map { space in
-            let spaceID = space.spaceID
-            return .action(SpacesLogic.label(of: space)) { [weak actions] in
-              if let firstPin {
-                actions?.movePin(firstPin, toSpace: spaceID)
-              } else if let openTab {
-                actions?.moveTab(openTab, toSpace: spaceID)
-              }
+      case .moveTo:
+        return MoveToMenu.submenu(
+          spaces: moveTargets,
+          toFavorites: { [weak actions] in
+            if let firstPin {
+              actions?.pinToFavorites(pin: firstPin)
+            } else if let openTab {
+              actions?.pinToFavorites(tab: openTab)
+            }
+          },
+          toSpace: { [weak actions] spaceID in
+            if let firstPin {
+              actions?.movePin(firstPin, toSpace: spaceID)
+            } else if let openTab {
+              actions?.moveTab(openTab, toSpace: spaceID)
             }
           })
       case .rename:

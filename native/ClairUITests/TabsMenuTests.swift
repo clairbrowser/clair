@@ -26,13 +26,13 @@ struct TabsMenuTests {
   @Test func itListsItsItemsInGroups() {
     #expect(
       menu.menu.items.map { $0.isSeparatorItem ? "|" : $0.title } == [
-        "Pin Tab", "Pin to Favorites", "New Folder…", "|", "Next Tab", "Previous Tab", "|", "Split with Tab",
-        "Move to Space", "|", "Clear Unpinned Tabs",
+        "Pin Tab", "New Folder…", "|", "Next Tab", "Previous Tab", "|", "Split with Tab", "Move to", "|",
+        "Clear Unpinned Tabs",
       ])
     #expect(item(.pinTab).keyEquivalent == "d" && item(.pinTab).keyEquivalentModifierMask == [.command])
     let clear = item(.clearUnpinnedTabs)
     #expect(clear.keyEquivalent == "k" && clear.keyEquivalentModifierMask == [.command, .shift])
-    #expect(item(.splitWithTab).submenu != nil && item(.moveToSpace).submenu != nil)
+    #expect(item(.splitWithTab).submenu != nil && item(.moveTo).submenu != nil)
   }
 
   /// Next and Previous Tab are Chromium's commands, sent to the key window
@@ -88,7 +88,6 @@ struct TabsMenuTests {
   @Test func pinTabPinsTheShownTodayTab() {
     let mail = window.browser.addTab(title: "Mail", url: "https://mail.example/")
     #expect(item(.pinTab).title == "Pin Tab" && isEnabled(.pinTab))
-    #expect(isEnabled(.pinToFavorites))
     menu.choose(item(.pinTab))
     #expect(window.pinTitles == ["Mail"])
     #expect(window.host.boundTab(of: window.model.pins[0].pinID)?.tabID == mail.tabID)
@@ -101,9 +100,31 @@ struct TabsMenuTests {
     window.browser.openPin(pinID)
     _ = menu.validateMenuItem(item(.pinTab))
     #expect(item(.pinTab).title == "Unpin Tab")
-    #expect(isEnabled(.pinToFavorites))
-    menu.choose(item(.pinToFavorites))
+    #expect(isEnabled(.pinTab))
+  }
+
+  /// What Tabs › Move to › lists, filled as it opens.
+  private func moveToItems() throws -> [NSMenuItem] {
+    let submenu = try #require(item(.moveTo).submenu)
+    menu.menuNeedsUpdate(submenu)
+    return submenu.items
+  }
+
+  /// tabs-menu, "One Space" and "Favorites": Favorites alone, beside a star.
+  @Test func moveToFavoritesMakesTheShownTabAFavorite() throws {
+    let pinID = window.host.addPin(url: "https://docs.example/", title: "Docs")
+    window.browser.addTab(title: "News")
+    window.browser.openPin(pinID)
+    #expect(isEnabled(.moveTo))
+    let items = try moveToItems()
+    #expect(items.map(\.title) == ["Favorites"])
+    let favorites = try #require(items.first)
+    #expect(favorites.image != nil)
+    #expect(menu.validateMenuItem(favorites))
+    menu.chooseFavorites(favorites)
     #expect(window.model.favorites.map(\.title) == ["Docs"])
+    #expect(window.pinTitles.isEmpty)
+    #expect(!isEnabled(.moveTo) && !menu.validateMenuItem(favorites))
   }
 
   /// tabs-menu, "On a favorite".
@@ -113,12 +134,11 @@ struct TabsMenuTests {
     window.browser.addTab(title: "News")
     window.browser.openPin(pinID)
     #expect(!isEnabled(.pinTab))
-    #expect(!isEnabled(.pinToFavorites))
-    #expect(!isEnabled(.moveToSpace))
+    #expect(!isEnabled(.moveTo))
     #expect(isEnabled(.newFolder))
   }
 
-  /// tabs-menu, "Pin items", "Move to Space submenu" and "Incognito":
+  /// tabs-menu, "Pin items", "Move to submenu" and "Incognito":
   /// nothing to pin or move in an incognito window, which still clears.
   @Test func incognitoHasNoPinItems() {
     let host = FakeHost()
@@ -128,23 +148,20 @@ struct TabsMenuTests {
     browser.clairWindow = controller
     browser.addTab(title: "Secret")
     menu.currentController = { controller }
-    for command in [TabsMenu.Command.pinTab, .pinToFavorites, .newFolder, .moveToSpace] {
+    for command in [TabsMenu.Command.pinTab, .newFolder, .moveTo] {
       #expect(!isEnabled(command), "\(command)")
     }
     #expect(isEnabled(.splitWithTab) && isEnabled(.clearUnpinnedTabs))
   }
 
-  /// tabs-menu, "Moving the shown tab" and "One Space".
-  @Test func moveToSpaceListsTheOtherSpaces() throws {
+  /// tabs-menu, "Moving the shown tab".
+  @Test func moveToListsFavoritesThenTheOtherSpaces() throws {
     let docs = window.browser.addTab(title: "Docs")
-    #expect(!isEnabled(.moveToSpace))
     let ids = window.host.addSpaces("Research", "Travel")
-    #expect(isEnabled(.moveToSpace))
-    let submenu = try #require(item(.moveToSpace).submenu)
-    menu.menuNeedsUpdate(submenu)
-    #expect(submenu.items.map(\.title) == ["Research", "Travel"])
-    #expect(menu.validateMenuItem(submenu.items[0]))
-    menu.chooseSpace(submenu.items[0])
+    let items = try moveToItems()
+    #expect(items.map { $0.isSeparatorItem ? "|" : $0.title } == ["Favorites", "|", "Research", "Travel"])
+    #expect(menu.validateMenuItem(items[2]))
+    menu.chooseSpace(items[2])
     #expect(window.host.tab(docs.tabID)?.spaceID == ids[0])
   }
 

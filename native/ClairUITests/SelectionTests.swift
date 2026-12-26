@@ -64,54 +64,58 @@ struct SelectionMenuTests {
     let menu = PinsLogic.selectionMenu(todayTabs)
     #expect(
       menu.map { $0?.command } == [
-        .copyLink, .duplicate, nil, .pin, .pinToFavorites, nil, .newFolderWithItems, nil, .mute, nil, .closeTab,
+        .copyLink, .pin, nil, .mute, .duplicate, .moveTo, .newFolderWithItems, nil, .closeTab,
       ])
     // The new wording, with the count in the catalog's plural form.
     #expect(
       menu.map { $0?.title } == [
-        "Copy Links", "Duplicate", nil, "Pin Tabs", "Pin to Favorites", nil, "New Folder with 3 Items", nil, "Mute", nil,
-        "Close Tabs",
+        "Copy Links", "Pin Tabs", nil, "Mute", "Duplicate", "Move to", "New Folder with 3 Items", nil, "Close Tabs",
       ])
     #expect(menu.allSatisfy { $0?.isEnabled ?? true })
   }
 
-  /// "Pinned tabs", "Pinned and Today tabs" and "With another Space".
-  @Test func thePinItemFollowsWhatIsSelected() {
-    var pinned = PinsLogic.SelectionMenuState(count: 2, allPinned: true, hasOpenPage: true)
-    #expect(PinsLogic.selectionMenu(pinned)[3]?.title == "Unpin Tabs")
-    #expect(commands(pinned)[3...4] == [.unpin, .pinToFavorites])
-    pinned.canMoveToSpace = true
-    #expect(commands(pinned)[5...7] == [nil, .moveToSpace, .newFolderWithItems])
+  /// "Pinned tabs" and "Pinned and Today tabs".
+  @Test func theLastItemFollowsWhatIsSelected() {
+    let pinned = PinsLogic.selectionMenu(PinsLogic.SelectionMenuState(count: 2, allPinned: true, hasOpenPage: true))
+    #expect(
+      pinned.map { $0?.command } == [
+        .copyLink, nil, .mute, .duplicate, .moveTo, .newFolderWithItems, nil, .remove,
+      ])
+    #expect(pinned.last??.title == "Remove Pins")
     let mixed = PinsLogic.SelectionMenuState(count: 2, hasOpenPage: true)
-    #expect(commands(mixed)[2...4] == [nil, .pinToFavorites, nil])
+    #expect(
+      commands(mixed) == [.copyLink, nil, .mute, .duplicate, .moveTo, .newFolderWithItems, nil, .closeTab])
   }
 
-  /// "No open page": Mute is disabled and Close Tabs is left out; all muted,
-  /// it reads Unmute.
-  @Test func muteAndCloseFollowTheOpenPages() {
+  /// "No open page": Mute is disabled and Remove Pins stays; all muted, it
+  /// reads Unmute.
+  @Test func muteFollowsTheOpenPages() {
     let closed = PinsLogic.selectionMenu(PinsLogic.SelectionMenuState(count: 2, allPinned: true))
-    #expect(closed.last??.command == .mute)
-    #expect(closed.last??.isEnabled == false)
+    #expect(closed.compactMap { $0 }.filter { !$0.isEnabled }.map(\.command) == [.mute])
+    #expect(closed.last??.command == .remove)
     var muted = todayTabs
     muted.allMuted = true
     #expect(commands(muted).contains(.unmute) && !commands(muted).contains(.mute))
   }
 
-  /// "A folder and a tab" and "Too deep".
+  /// "A folder and a tab", "No open page", "One Space" and "Too deep".
   @Test func aSelectionWithAFolder() {
     var state = PinsLogic.SelectionMenuState(count: 2, tallestFolder: 1, hasOpenPage: true, canMoveToSpace: true)
-    #expect(commands(state) == [.copyLink, nil, .moveToSpace, .newFolderWithItems, nil, .closeTab])
+    #expect(commands(state) == [.copyLink, nil, .moveTo, .newFolderWithItems, nil, .remove])
+    #expect(PinsLogic.selectionMenu(state).last??.title == "Remove")
     state.hasOpenPage = false
-    #expect(commands(state) == [.copyLink, nil, .moveToSpace, .newFolderWithItems])
+    #expect(commands(state) == [.copyLink, nil, .moveTo, .newFolderWithItems, nil, .remove])
     #expect(PinsLogic.selectionMenu(state)[3]?.isEnabled == true)
     state.tallestFolder = Int(ClairMaxFolderDepth)
     #expect(PinsLogic.selectionMenu(state)[3]?.isEnabled == false)
+    state.canMoveToSpace = false
+    #expect(commands(state) == [.copyLink, nil, .newFolderWithItems, nil, .remove])
   }
 
-  @Test func anIncognitoWindowsMenuHasNoPinFolderOrSpaceItem() {
+  @Test func anIncognitoWindowsMenuHasNoPinFolderOrMoveItem() {
     var state = todayTabs
     state.showsPins = false
-    #expect(commands(state) == [.copyLink, .duplicate, nil, .mute, nil, .closeTab])
+    #expect(commands(state) == [.copyLink, nil, .mute, .duplicate, nil, .closeTab])
   }
 }
 
@@ -278,8 +282,8 @@ struct SelectionCommandTests {
     #expect(w.model.takesDrop(of: rows))
   }
 
-  /// "Pin Tabs", and Unpin Tabs back: each in the list's order.
-  @Test func pinTabsAndUnpinTabsKeepTheListsOrder() {
+  /// "Pin Tabs": in the list's order.
+  @Test func pinTabsKeepsTheListsOrder() {
     let w = PinWindow()
     w.host.addPin(url: "https://mail.example/", title: "Mail")
     let tabs = w.addToday("News", "Docs", "A")
@@ -287,12 +291,85 @@ struct SelectionCommandTests {
     #expect(w.model.selectionMenuState.allToday)
     w.controller.performOnSelection(.pin)
     #expect(w.pinTitles == ["Mail", "News", "Docs"])
-    w.select(.pin(w.model.pins[2].pinID))
-    #expect(w.selectedTitles == ["News", "Docs"])
-    #expect(w.model.selectionMenuState.allPinned)
-    w.controller.performOnSelection(.unpin)
-    #expect(w.pinTitles == ["Mail"])
-    #expect(w.todayTitles == ["News", "Docs", "A"])
+  }
+
+  /// "Move to › Favorites": last, in the list's order.
+  @Test func moveToFavoritesKeepsTheListsOrder() {
+    let w = PinWindow()
+    w.host.addPin(url: "https://one.example/", title: "One", inSpace: nil)
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+    let tabs = w.addToday("A", "News")
+    w.browser.activate(tab: tabs["News"]!.tabID)
+    w.select(.pin(mail))
+    w.controller.performOnSelection(.pinToFavorites)
+    #expect(w.favoriteTitles == ["One", "Mail", "News"])
+    #expect(w.pinTitles.isEmpty && w.todayTitles == ["A"])
+  }
+
+  /// "Remove Pins": the pins go, none joins Today, and the open page closes,
+  /// with no dialog.
+  @Test func removePinsRemovesThePinsAndTheirPages() {
+    let w = PinWindow()
+    let docs = w.host.addPin(url: "https://docs.example/", title: "Docs")
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+    w.host.addSplit(("https://a.example/", "Alpha"), ("https://b.example/", "Beta"))
+    w.addToday("News")
+    w.browser.openPin(mail)
+    let page = w.model.activeTabID
+    let split = w.model.pinnedItems.compactMap(\.split)[0].pins[0].pinID
+    w.select(.pin(docs), .pin(split))
+    #expect(w.model.selectionMenuState.allPinned && w.model.selectionMenuState.count == 3)
+    w.controller.performOnSelection(.remove)
+    #expect(w.controller.dialogs.showing == nil)
+    #expect(w.model.pinnedItems.isEmpty)
+    #expect(w.todayTitles == ["News"])
+    #expect(w.host.tab(page) == nil)
+    #expect(w.model.selectedRows.isEmpty)
+  }
+
+  /// "A folder, a pinned tab and a Today tab": empty folders are removed
+  /// without asking.
+  @Test func removeWithEmptyFoldersDoesNotAsk() {
+    let w = PinWindow()
+    let trip = w.host.addFolder("Trip")
+    w.host.addFolder("Drafts", in: trip)
+    let docs = w.host.addPin(url: "https://docs.example/", title: "Docs")
+    let tabs = w.addToday("A", "News")
+    w.browser.activate(tab: tabs["News"]!.tabID)
+    w.select(.folder(trip), .pin(docs))
+    w.controller.performOnSelection(.remove)
+    #expect(w.controller.dialogs.showing == nil)
+    #expect(w.model.pinnedItems.isEmpty)
+    #expect(w.todayTitles == ["A"])
+  }
+
+  /// "A folder with tabs", "Cancel" and "Two folders with tabs": one dialog
+  /// for them all, and Cancel leaves everything, the selection too.
+  @Test func removeAsksOnceForFoldersWithTabs() throws {
+    let w = PinWindow()
+    let trip = w.host.addFolder("Trip")
+    let nested = w.host.addFolder("Hotels", in: trip)
+    w.host.addPin(url: "https://hotel.example/", title: "Hotel", folder: nested)
+    let work = w.host.addFolder("Work")
+    let plan = w.host.addPin(url: "https://plan.example/", title: "Plan", folder: work)
+    w.host.setFolder(work, open: true)
+    w.addToday("News", "Docs")
+    // "Plan" is selected with its folder, and goes with it.
+    w.select(.folder(trip), .folder(work), .pin(plan))
+    w.controller.performOnSelection(.remove)
+    let dialog = try #require(w.controller.dialogs.showing)
+    #expect(dialog.page.title == "Remove 4 items?")
+    dialog.answer(.cancelled)
+    #expect(titles(w.model.pinnedItems) == ["Trip", "Work"])
+    #expect(w.todayTitles == ["News", "Docs"])
+    #expect(w.model.selectedRows.count == 4)
+    w.controller.performOnSelection(.remove)
+    try #require(w.controller.dialogs.showing).answer(.accepted)
+    #expect(w.controller.dialogs.showing == nil)
+    #expect(w.model.pinnedItems.isEmpty)
+    #expect(w.todayTitles == ["Docs"])
+    #expect(!w.host.commands.contains("removePin \(plan)"))
+    #expect(w.model.selectedRows.isEmpty)
   }
 
   /// "Move to Space": the Today tabs keep their order in the other Space.

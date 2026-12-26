@@ -329,13 +329,25 @@ struct FolderRowsTests {
 @MainActor
 struct FolderMenuTests {
 
-  @Test func theFolderMenuOffersMoveToSpaceWithTwoSpaces() {
+  @Test func theFolderMenuOffersMoveToWithTwoSpaces() {
     let titles = { (canMove: Bool) in
       PinsLogic.folderMenu(name: "Docs", canNest: true, canMoveToSpace: canMove).map { $0?.title }
     }
     let first = ["New Nested Folder…", "Turn “Docs” into Space", nil, "Rename…", nil, "Duplicate"]
-    #expect(titles(true) == first + ["Move to Space", nil, "Delete"])
+    #expect(titles(true) == first + ["Move to", nil, "Delete"])
     #expect(titles(false) == first + [nil, "Delete"])
+  }
+
+  /// tab-folders, "Folder menu": Move to lists Spaces, and no Favorites.
+  @Test func aFoldersMoveToHasNoFavorites() {
+    let menu = FolderMenus.items(
+      folder: FakeFolder(id: "docs", name: "Docs"), canNest: true, moveTargets: [FakeSpace(id: "w", name: "Work")],
+      actions: nil)
+    guard case .submenu(_, let items) = menu.first(where: { $0.title == "Move to" }) else {
+      Issue.record("The folder's menu has no Move to")
+      return
+    }
+    #expect(items.map(\.title) == ["Work"])
   }
 
   @Test func newNestedFolderIsDisabledAtTheLimit() {

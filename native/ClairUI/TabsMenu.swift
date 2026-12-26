@@ -6,9 +6,8 @@ import AppKit
 import ClairHost
 
 /// The menu bar's Tabs menu, just after Spaces, in place of Chromium's Tab
-/// menu, which the engine deletes: Pin Tab (⌘D), Pin to Favorites and New
-/// Folder…; Next Tab (⌥⌘↓) and Previous Tab (⌥⌘↑); Split with Tab › and Move
-/// to Space ›; Clear Unpinned Tabs (⇧⌘K). The items act on the main window
+/// menu, which the engine deletes: Pin Tab (⌘D) and New Folder…; Next Tab
+/// (⌥⌘↓) and Previous Tab (⌥⌘↑); Split with Tab › and Move to ›; Clear Unpinned Tabs (⇧⌘K). The items act on the main window
 /// and its shown tab, which enables them.
 final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
   static let title = String(
@@ -26,20 +25,18 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
   enum Command: Int, CaseIterable {
     case pinTab = 1
-    case pinToFavorites
     case newFolder
     case splitWithTab
-    case moveToSpace
+    case moveTo
     case clearUnpinnedTabs
 
     /// The pin command it runs, for the pin items.
     var pinCommand: PinsLogic.MainMenuCommand? {
       switch self {
       case .pinTab: .togglePin
-      case .pinToFavorites: .pinToFavorites
       case .newFolder: .newFolder
       case .clearUnpinnedTabs: .clearToday
-      case .splitWithTab, .moveToSpace: nil
+      case .splitWithTab, .moveTo: nil
       }
     }
   }
@@ -76,7 +73,6 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
   private func build() {
     add(.pinTab, key: "d", modifiers: [.command])
-    add(.pinToFavorites)
     add(.newFolder)
     menu.addItem(.separator())
     nextTab = addChromium(
@@ -88,7 +84,7 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     menu.addItem(.separator())
     // With an action, the menu asks validateMenuItem whether a submenu's item
     // is on; one with a submenu and none is always on.
-    for command in [Command.splitWithTab, .moveToSpace] {
+    for command in [Command.splitWithTab, .moveTo] {
       let item = add(command)
       let submenu = NSMenu(title: item.title)
       submenu.delegate = self
@@ -101,10 +97,7 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
   static func title(of command: Command, in state: PinsLogic.MenuState) -> String {
     switch command {
     case .splitWithTab: SplitLogic.splitWithTabTitle
-    case .moveToSpace:
-      String(
-        localized: "Move to Space", bundle: #bundle,
-        comment: "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces.")
+    case .moveTo: MoveToMenu.title
     default: command.pinCommand.map { PinsLogic.title(of: $0, in: state) } ?? ""
     }
   }
@@ -154,8 +147,9 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     switch command {
     case .splitWithTab:
       return controller.model.shownSplit == nil && controller.shownRowTabID != ClairTabIDNone
-    case .moveToSpace:
-      return !moveTargets(of: controller).isEmpty
+    case .moveTo:
+      // Favorites is there whatever the Spaces.
+      return PinsLogic.isEnabled(.pinToFavorites, in: controller.pinMenuState)
     default:
       return false
     }
@@ -166,8 +160,8 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     if item.action == #selector(chooseTab(_:)) || item.action == #selector(chooseNewTab(_:)) {
       return controller.map { isEnabled(.splitWithTab, in: $0) } ?? false
     }
-    if item.action == #selector(chooseSpace(_:)) {
-      return controller.map { isEnabled(.moveToSpace, in: $0) } ?? false
+    if item.action == #selector(chooseSpace(_:)) || item.action == #selector(chooseFavorites(_:)) {
+      return controller.map { isEnabled(.moveTo, in: $0) } ?? false
     }
     guard let command = Command(rawValue: item.tag - Self.baseTag) else { return false }
     item.title = Self.title(of: command, in: controller?.pinMenuState ?? PinsLogic.MenuState(showsPins: false))
@@ -188,8 +182,25 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     guard let controller = currentController() else { return }
     if submenu === items[.splitWithTab]?.submenu {
       fillSplitWithTab(submenu, controller: controller)
-    } else if submenu === items[.moveToSpace]?.submenu {
-      for space in moveTargets(of: controller) {
+    } else if submenu === items[.moveTo]?.submenu {
+      fillMoveTo(submenu, controller: controller)
+    }
+  }
+
+  /// Move to ›, as a tab's own menu lists it.
+  private func fillMoveTo(_ submenu: NSMenu, controller: BrowserWindowController) {
+    guard isEnabled(.moveTo, in: controller) else { return }
+    for entry in MoveToMenu.items(offersFavorites: true, spaces: moveTargets(of: controller)) {
+      switch entry {
+      case .favorites:
+        let item = NSMenuItem(
+          title: MoveToMenu.favoritesTitle, action: #selector(chooseFavorites(_:)), keyEquivalent: "")
+        item.target = self
+        item.setSymbol(MoveToMenu.favoritesSymbol)
+        submenu.addItem(item)
+      case .separator:
+        submenu.addItem(.separator())
+      case .space(let space):
         let item = NSMenuItem(title: SpacesLogic.label(of: space), action: #selector(chooseSpace(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = space.spaceID
@@ -235,11 +246,17 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     controller.splitWithNewTab(controller.shownRowTabID)
   }
 
-  /// Moves the shown tab, or the shown pinned tab, as its Move to Space does
+  /// Makes the shown tab, or the shown pinned tab, the last favorite.
+  @objc func chooseFavorites(_ sender: NSMenuItem) {
+    guard let controller = currentController(), isEnabled(.moveTo, in: controller) else { return }
+    controller.perform(.pinToFavorites)
+  }
+
+  /// Moves the shown tab, or the shown pinned tab, as its Move to › does
   /// (`spaces`).
   @objc func chooseSpace(_ sender: NSMenuItem) {
     guard let spaceID = sender.representedObject as? SpaceID, let controller = currentController(),
-      isEnabled(.moveToSpace, in: controller)
+      isEnabled(.moveTo, in: controller)
     else { return }
     let model = controller.model
     if let pin = model.pin(ofTab: model.commandTab) {

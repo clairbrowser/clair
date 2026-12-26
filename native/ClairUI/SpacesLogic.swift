@@ -333,14 +333,14 @@ enum SpacesLogic {
     localized: "Switch it up", bundle: #bundle,
     comment: "Button in the dialog that confirms a Space's new profile. Switches the Space to it.")
 
-  /// The notice after Move to Space moves a tab the window doesn't show
+  /// The notice after Move to › moves a tab the window doesn't show
   /// (spaces spec, "Moving a tab to another Space").
   static func movedNotice(_ spaceName: String) -> String {
     String(
       localized: "Tab was moved to \(spaceName)", bundle: #bundle,
       comment:
         """
-          Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's \
+          Notice after the Move to menu moves a tab to a Space the window doesn't show. The placeholder is that Space's \
           name.
           """
     )
@@ -353,14 +353,14 @@ enum SpacesLogic {
       localized: "Folder was moved to \(spaceName)", bundle: #bundle,
       comment:
         """
-          Notice after Move to Space moves a folder to a Space the window doesn't show. The placeholder is that \
+          Notice after the Move to menu moves a folder to a Space the window doesn't show. The placeholder is that \
           Space's name.
           """
     )
   }
 
   /// The Spaces a tab of `spaceID` can move to, in order: every other one.
-  /// Empty with one Space, so the tab's menu has no "Move to Space".
+  /// Empty with one Space, so Move to › lists none.
   static func moveTargets(from spaceID: SpaceID, in spaces: [any ClairSpace]) -> [any ClairSpace] {
     spaces.count > 1 ? spaces.filter { $0.spaceID != spaceID } : []
   }

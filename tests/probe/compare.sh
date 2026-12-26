@@ -766,7 +766,7 @@ moved_notice() {
   away
   tree
   find_spot clair.tabRow 1
-  probe "rclick $x $y" "sleep 0.8" "menu Move to Space" "sleep 0.8" "menu 💼 Work" "sleep 0.2" \
+  probe "rclick $x $y" "sleep 0.8" "menu Move to" "sleep 0.8" "menu 💼 Work" "sleep 0.2" \
     "hover $away_x $away_y" "sleep 0.8" >/dev/null
   shoot
   tree

@@ -56,9 +56,23 @@ extension Browser {
   }
 
   /// Chooses an item of a row's context menu, the one on screen: the Tabs
-  /// menu has items of the same titles, as Pin to Favorites.
+  /// menu has items of the same titles, as Pin Tab.
   func choose(_ title: String, inMenuOf row: XCUIElement) throws {
     try chooseOnScreen(title, inMenuOf: row)
+  }
+
+  /// Move to › Favorites in a row's context menu.
+  func moveToFavorites(_ row: XCUIElement) throws {
+    try choose("Favorites", inSubmenu: "Move to", ofMenuOf: row)
+  }
+
+  /// Tabs › Move to › Favorites, on the shown tab.
+  func moveShownTabToFavorites() throws {
+    let move = try tabMenuItem("Move to")
+    move.hover()
+    let favorites = move.menuItems["Favorites"]
+    try require(favorites.waitForExistence(timeout: 5), "Tabs › Move to has no Favorites")
+    favorites.click()
   }
 }
 
@@ -86,7 +100,7 @@ final class PinsTests: NativeWindowTestCase {
   /// brings it back as it was; a tab renamed with Return gives the page the
   /// keyboard, so the next key reaches it (sidebar spec, "The keyboard after
   /// a rename"); its name survives navigation and pinning; and unpinning and
-  /// Pin to Favorites keep the page. Last, an incognito window clears its
+  /// Move to › Favorites keep the page. Last, an incognito window clears its
   /// only tab, which closes it.
   ///
   /// A runtime test for the engine, which keeps and closes the pins' pages
@@ -221,13 +235,13 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertTrue(unpinned, "Cmd+D didn't unpin to the top of Today: \(browser.tabTitles)")
     XCTAssertTrue(browser.pinTitles.isEmpty, "The pin stayed")
 
-    // Pin to Favorites keeps the page and leaves the Today tabs.
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow(pinsTitle)))
+    // Move to › Favorites keeps the page and leaves the Today tabs.
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow(pinsTitle)))
     let favorite = await browser.waitForFavorites { $0 == [self.pinsTitle] }
-    XCTAssertTrue(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    XCTAssertTrue(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
     XCTAssertFalse(browser.tabTitles.contains(pinsTitle), "The favorite stayed among the Today tabs")
     let stillOpen = try await browser.target(endingWith: "pins.html")
-    XCTAssertNotNil(stillOpen, "Pin to Favorites closed the page")
+    XCTAssertNotNil(stillOpen, "Move to › Favorites closed the page")
 
     // An incognito window clears too (pinned-tabs, "The incognito window's only
     // tab"): Shift+Cmd+K closes its only tab, and the window stays, with none.
@@ -402,7 +416,7 @@ final class PinsTests: NativeWindowTestCase {
     let (browser, tab) = try await startWithPage("pins.html")
     defer { tab.close() }
     _ = await browser.waitForActiveRow(pinsTitle)
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow(pinsTitle)))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow(pinsTitle)))
     _ = await browser.waitForFavorites { $0 == [self.pinsTitle] }
     try await createSpace("Travel", in: browser)
     XCTAssertEqual(browser.favoriteTitles, [pinsTitle], "Another Space of the profile doesn't show the favorite")
@@ -495,9 +509,9 @@ final class PinsTests: NativeWindowTestCase {
     let fav = try await browser.open(url("counter.html?fav"))
     defer { fav.close() }
     _ = await browser.waitForActiveRow("Counter fav")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
-    try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    try require(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
     // T2 shows as Clair's choice after X closes, so it was selected from no
     // tab.
     let t2 = try await browser.open(url("counter.html?T2"))
@@ -522,9 +536,9 @@ final class PinsTests: NativeWindowTestCase {
     let fav2 = try await browser.open(url("counter.html?fav2"))
     defer { fav2.close() }
     _ = await browser.waitForActiveRow("Counter fav2")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav2")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav2")))
     let favorites = await browser.waitForFavorites { $0 == ["Counter fav", "Counter fav2"] }
-    try require(favorites, "Pin to Favorites didn't add fav2: \(browser.favoriteTitles)")
+    try require(favorites, "Move to › Favorites didn't add fav2: \(browser.favoriteTitles)")
     // fav2 shows as Clair's choice after Y closes, so it was selected from no
     // tab.
     let y = try await browser.open(url("counter.html?Y"))

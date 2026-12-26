@@ -272,7 +272,7 @@ final class ProfilesTests: NativeWindowTestCase {
 
   /// A Space of another profile doesn't see a cookie, in the same window at
   /// the same frame, and a third Space on the first profile does. Then,
-  /// with those three Spaces: Move to Space within a profile keeps the page;
+  /// with those three Spaces: Move to within a profile keeps the page;
   /// across profiles it reopens it. Moving the active tab takes the window
   /// with it; moving another leaves a notice.
   ///
@@ -312,7 +312,7 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(seen, "Another Space of the same profile doesn't see the cookie")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "Switching back showed a second window")
 
-    // Move to Space, between Home, Work and Errands. The cookie pages stay
+    // Move to, between Home, Work and Errands. The cookie pages stay
     // where they are, as rows the moves don't touch.
     browser.ui.typeKey("1", modifierFlags: .control)
     let onHome = await browser.waitForSpace("Home")
@@ -450,13 +450,13 @@ final class ProfilesTests: NativeWindowTestCase {
   func moveRow(_ title: String, to space: String, in browser: Browser) async throws {
     browser.tabRow(title)?.rightClick()
     // The row's menu's own item: the Tabs menu has one of the same title.
-    let found = browser.visibleMenuItem("Move to Space")
-    try require(found != nil, "\(title) has no Move to Space")
+    let found = browser.visibleMenuItem("Move to")
+    try require(found != nil, "\(title) has no Move to")
     let move = try XCTUnwrap(found)
     move.hover()
     // The submenu's own item: the Spaces menu has one of the same title.
     let item = move.menuItems[space]
-    try require(item.appears(within: 5), "Move to Space doesn't list \(space)")
+    try require(item.appears(within: 5), "Move to doesn't list \(space)")
     item.click()
   }
 

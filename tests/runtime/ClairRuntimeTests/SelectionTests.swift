@@ -129,7 +129,9 @@ final class SelectionTests: NativeWindowTestCase {
   /// New Folder with 2 Items makes an open folder with both tabs, in the
   /// list's order, and its name field; Close Tabs closes the Today tabs and a
   /// pinned tab's page, whose pin stays; Cmd+W closes every selected tab,
-  /// and the active tab alone with none selected.
+  /// and the active tab alone with none selected. Last, "Removing a selection
+  /// with a folder": Remove asks once, then removes the folder and the tab,
+  /// which Restore Last Closed Tab brings back one at a time.
   func testTheSelectionsMenuAndCmdW() async throws {
     executionTimeAllowance = 300
     let (browser, home) = try await startWithPage("counter.html?home")
@@ -188,5 +190,25 @@ final class SelectionTests: NativeWindowTestCase {
     browser.ui.typeKey("w", modifierFlags: .command)
     listed = await browser.waitForCounters(titles("home"))
     XCTAssertTrue(listed, "Cmd+W with nothing selected didn't close the active tab alone: \(browser.tabTitles)")
+
+    // Remove: the folder "Pair", with its two tabs, and "r", active.
+    let last = try await openCounters(browser, ["r"])
+    defer { last.forEach { $0.close() } }
+    _ = await browser.waitForActiveRow("Counter r")
+    let section = browser.pinnedSection
+    browser.commandClick(browser.folderRow("Pair"))
+    try browser.chooseOnScreen("Remove", inMenuOf: try row("r", in: browser))
+    try require(browser.dialog.waitForExistence(timeout: 10), "Remove with a folder with tabs didn't ask")
+    browser.dialogButton("clair.dialogDestructive").click()
+    let removed = await browser.waitForPinnedSection { $0 == ["Counter wiki"] }
+    XCTAssertTrue(removed, "Remove left the folder: \(browser.pinnedSection)")
+    listed = await browser.waitForCounters(self.titles("home"))
+    XCTAssertTrue(listed, "Remove didn't close the Today tab: \(browser.tabTitles)")
+    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
+    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
+    let restored = await browser.waitForPinnedSection { $0 == section }
+    XCTAssertTrue(restored, "Restore Last Closed Tab didn't bring the folder back: \(browser.pinnedSection)")
+    listed = await Harness.wait(for: 15) { browser.tabTitles.contains("Counter r") }
+    XCTAssertTrue(listed, "Restore Last Closed Tab didn't bring the tab back: \(browser.tabTitles)")
   }
 }

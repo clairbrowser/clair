@@ -560,16 +560,16 @@ enum PinsLogic {
     case mute
     case unmute
     case pin
-    case pinToFavorites
     case editPinnedPage
     /// Edit Pinned Page › Back to Pinned URL.
     case backToPinnedURL
     case replacePinnedURL
     case editPinnedURL
-    case moveToSpace
-    case unpin
+    /// Move to ›, whose items `MoveToMenu` gives.
+    case moveTo
     case closeTab
     case closeTabsBelow
+    case removePin
     case removeFavorite
     // A folder's.
     case newNestedFolder
@@ -578,12 +578,15 @@ enum PinsLogic {
     // Split view's.
     case splitWithTab
     case separateTabs
-    /// A split's menu: Close Split View, and the submenu of the page at this
-    /// index, in pane order.
+    /// A split's menu: Close Split View, and the heading over its pages and
+    /// the submenu of the page at this index, in pane order.
     case closeSplit
+    case pagesHeading
     case page(Int)
-    /// New Folder with N Items, in the menu of rows selected together.
+    /// New Folder with N Items, and Remove or Remove Pins, in the menu of rows
+    /// selected together.
     case newFolderWithItems
+    case remove
   }
 
   struct MenuItem: Equatable {
@@ -615,20 +618,7 @@ enum PinsLogic {
   private static let rename = MenuItem(
     title: String(localized: "Rename…", bundle: #bundle, comment: "Menu item that starts renaming the thing it's on."),
     command: .rename)
-  private static let moveToSpace = MenuItem(
-    title: String(
-      localized: "Move to Space", bundle: #bundle,
-      comment: "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces."),
-    command: .moveToSpace)
-  private static let pinToFavorites = MenuItem(
-    title: String(
-      localized: "Pin to Favorites", bundle: #bundle,
-      comment:
-        """
-          Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the \
-          sidebar.
-          """),
-    command: .pinToFavorites)
+  private static var moveTo: MenuItem { MenuItem(title: MoveToMenu.title, command: .moveTo) }
   private static let closeTab = MenuItem(
     title: String(
       localized: "Close Tab", bundle: #bundle, comment: "Menu item of a tab in the sidebar. Closes that tab."),
@@ -637,11 +627,11 @@ enum PinsLogic {
     title: String(
       localized: "Pin Tab", bundle: #bundle,
       comment: "Menu item of an unpinned tab, in the sidebar and the Tabs menu. Pins it to the Space."), command: .pin)
-  private static let unpinTab = MenuItem(
+  private static let removePin = MenuItem(
     title: String(
-      localized: "Unpin Tab", bundle: #bundle,
-      comment: "Menu item of a pinned tab, in the sidebar and the Tabs menu. Turns it back into an unpinned tab."),
-    command: .unpin)
+      localized: "Remove Pin", bundle: #bundle,
+      comment: "Menu item of a pinned tab or pinned split view in the sidebar. Removes it and closes its page."),
+    command: .removePin)
   private static let editPinnedPage = MenuItem(
     title: String(
       localized: "Edit Pinned Page", bundle: #bundle,
@@ -680,39 +670,34 @@ enum PinsLogic {
     command: .removeFavorite)
 
   /// A Today tab's menu (sidebar spec, "Today tab menu"): nil entries are
-  /// dividers. Incognito and guest windows (`canPin` false) have neither pin
-  /// item, nor Rename….
-  static func todayMenu(isMuted: Bool, canMoveToSpace: Bool, canPin: Bool) -> [MenuItem?] {
+  /// dividers. Incognito and guest windows (`canPin` false) have no Pin Tab,
+  /// Rename… or Move to ›.
+  static func todayMenu(isMuted: Bool, canPin: Bool) -> [MenuItem?] {
     joined([
-      [copyLink, duplicate],
-      canPin ? [pinTab, pinToFavorites] : [],
-      [splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
+      [copyLink] + (canPin ? [pinTab] : []),
       (canPin ? [rename] : []) + [mute(isMuted)],
+      [splitWithTab, duplicate] + (canPin ? [moveTo] : []),
       [closeTab, closeTabsBelow],
     ])
   }
 
-  /// A pinned tab's menu (pinned-tabs spec, "Pinned tab menu"), with Close
-  /// Tab while its page is open.
-  static func pinnedMenu(isOpen: Bool, isMuted: Bool, canMoveToSpace: Bool) -> [MenuItem?] {
+  /// A pinned tab's menu (pinned-tabs spec, "Pinned tab menu").
+  static func pinnedMenu(isOpen: Bool, isMuted: Bool) -> [MenuItem?] {
     joined([
-      [copyLink, duplicate],
-      [unpinTab, pinToFavorites],
-      [splitWithTab] + (canMoveToSpace ? [moveToSpace] : []),
+      [copyLink],
       [rename, mute(isMuted, isEnabled: isOpen), editPinnedPage],
-      isOpen ? [closeTab] : [],
+      [splitWithTab, duplicate, moveTo],
+      [removePin],
     ])
   }
 
-  /// A favorite's menu (favorites spec, "Favorite menu"), with Close Tab
-  /// only while the window shows its page.
-  static func favoriteMenu(isShown: Bool, isOpen: Bool, isMuted: Bool) -> [MenuItem?] {
+  /// A favorite's menu (favorites spec, "Favorite menu").
+  static func favoriteMenu(isOpen: Bool, isMuted: Bool) -> [MenuItem?] {
     joined([
-      [copyLink, duplicate],
-      [removeFavorite],
-      [splitWithTab],
+      [copyLink],
       [rename, mute(isMuted, isEnabled: isOpen), editPinnedPage],
-      isShown ? [closeTab] : [],
+      [splitWithTab, duplicate],
+      [removeFavorite],
     ])
   }
 
@@ -720,8 +705,8 @@ enum PinsLogic {
   static let closeSplitView = String(
     localized: "Close Split View", bundle: #bundle,
     comment: """
-      Tooltip of the × on a split view's row in the sidebar's Today section, and menu item of a split view's row or \
-      a favorited split's tile. Closes both its tabs.
+      Tooltip of the × on a split view's row in the sidebar's Today section, and menu item of the row. Closes both \
+      its tabs.
       """)
 
   /// Which split a split's menu is for.
@@ -741,29 +726,40 @@ enum PinsLogic {
     var isMuted = false
   }
 
+  /// The heading over a split's pages in its menu.
+  static let pagesHeading = String(
+    localized: "Tabs", bundle: #bundle,
+    comment: "Heading over the two tabs of a split view, in its menu in the sidebar. Can't be chosen.")
+  /// How much of a page's title a split's menu shows, in characters.
+  static let splitPageTitleLimit = 25
+
+  /// A page's title in its split's menu (split-view spec, "How a split's menu
+  /// shows its pages"). Cut by characters, where a menu cuts by width.
+  static func splitPageTitle(_ title: String) -> String {
+    guard title.count > splitPageTitleLimit else { return title }
+    var start = title.prefix(splitPageTitleLimit)
+    while start.last?.isWhitespace == true { start.removeLast() }
+    return start + "…"
+  }
+
   /// A split's menu, one for the whole split, as Arc's (split-view spec, "The
-  /// split row's menu" and "The menu of a pinned or favorited split"):
-  /// Duplicate and a submenu per page (`.page`, whose items `splitPageMenu`
-  /// gives); the pin items; Separate Tabs and Move to Space; Rename…, which
-  /// names the split; Close Split View, while a page is open (`isOpen`), and
-  /// Close Tabs Below. Incognito and guest windows (`canPin` false) have
-  /// neither pin item, nor Rename…, as a tab's menu.
-  static func splitMenu(
-    kind: SplitKind, isOpen: Bool, canPin: Bool, canMoveToSpace: Bool, pages: [SplitMenuPage]
-  ) -> [MenuItem?] {
-    let pins: [MenuItem] =
+  /// split row's menu" and "The menu of a pinned or favorited split"), with a
+  /// submenu per page (`.page`, whose items `splitPageMenu` gives). Rename…
+  /// names the split. Incognito and guest windows (`canPin` false) have no Pin
+  /// Tab, Rename… or Move to ›, as a tab's menu.
+  static func splitMenu(kind: SplitKind, canPin: Bool, pages: [SplitMenuPage]) -> [MenuItem?] {
+    let last: [MenuItem] =
       switch kind {
-      case .today: canPin ? [pinTab, pinToFavorites] : []
-      case .pinned: [unpinTab, pinToFavorites]
+      case .today: [MenuItem(title: closeSplitView, command: .closeSplit), closeTabsBelow]
+      case .pinned: [removePin]
       case .favorite: [removeFavorite]
       }
-    let closeSplit = MenuItem(title: closeSplitView, command: .closeSplit)
     return joined([
-      [duplicate] + pages.indices.map { MenuItem(title: pages[$0].title, command: .page($0)) },
-      pins,
-      [separateTabs] + (canMoveToSpace && kind != .favorite ? [moveToSpace] : []),
-      canPin || kind != .today ? [rename] : [],
-      (isOpen ? [closeSplit] : []) + (kind == .today ? [closeTabsBelow] : []),
+      [separateTabs] + (canPin && kind == .today ? [pinTab] : []) + (canPin ? [rename] : []),
+      [MenuItem(title: pagesHeading, command: .pagesHeading, isEnabled: false)]
+        + pages.indices.map { MenuItem(title: splitPageTitle(pages[$0].title), command: .page($0)) },
+      [duplicate] + (canPin && kind != .favorite ? [moveTo] : []),
+      last,
     ])
   }
 
@@ -821,42 +817,37 @@ enum PinsLogic {
         localized: "Close Tabs", bundle: #bundle,
         comment: "Menu item of several tabs selected together in the sidebar. Closes them all."),
       command: .closeTab)
-    let move = (state.canMoveToSpace ? [moveToSpace] : []) + (state.showsPins ? [newFolder] : [])
     guard state.tallestFolder == 0 else {
-      return joined([[copyLinks], move, state.hasOpenPage ? [closeTabs] : []])
+      let remove = MenuItem(
+        title: String(
+          localized: "Remove", bundle: #bundle,
+          comment: """
+            Menu item of several rows selected together in the sidebar, with a folder among them. Removes them all.
+            """),
+        command: .remove)
+      // Favorites hold no folders, so Move to › has only Spaces to list.
+      return joined([[copyLinks], (state.canMoveToSpace ? [moveTo] : []) + [newFolder], [remove]])
     }
-    var pins: [MenuItem] = []
-    if state.showsPins {
-      if state.allToday {
-        pins.append(
-          MenuItem(
-            title: String(
-              localized: "Pin Tabs", bundle: #bundle,
-              comment: "Menu item of several unpinned tabs selected together in the sidebar. Pins them to the Space."),
-            command: .pin))
-      } else if state.allPinned {
-        pins.append(
-          MenuItem(
-            title: String(
-              localized: "Unpin Tabs", bundle: #bundle,
-              comment: """
-                Menu item of several pinned tabs selected together in the sidebar. Turns them back into unpinned \
-                tabs.
-                """),
-            command: .unpin))
-      }
-      pins.append(pinToFavorites)
-    }
+    let pinTabs = MenuItem(
+      title: String(
+        localized: "Pin Tabs", bundle: #bundle,
+        comment: "Menu item of several unpinned tabs selected together in the sidebar. Pins them to the Space."),
+      command: .pin)
+    let removePins = MenuItem(
+      title: String(
+        localized: "Remove Pins", bundle: #bundle,
+        comment: """
+          Menu item of several pinned tabs selected together in the sidebar. Removes them and closes their pages.
+          """),
+      command: .remove)
     return joined([
-      [copyLinks, duplicate],
-      pins,
-      move,
-      [mute(state.allMuted, isEnabled: state.hasOpenPage)],
-      state.hasOpenPage ? [closeTabs] : [],
+      [copyLinks] + (state.showsPins && state.allToday ? [pinTabs] : []),
+      [mute(state.allMuted, isEnabled: state.hasOpenPage), duplicate] + (state.showsPins ? [moveTo, newFolder] : []),
+      [state.allPinned ? removePins : closeTabs],
     ])
   }
 
-  /// A folder's menu (tab-folders spec, "Folder menu"): Move to Space only
+  /// A folder's menu (tab-folders spec, "Folder menu"): Move to › only
   /// with another Space, and New Nested Folder… disabled on a folder as deep
   /// as folders nest (`canNest` false).
   static func folderMenu(name: String, canNest: Bool, canMoveToSpace: Bool) -> [MenuItem?] {
@@ -879,7 +870,7 @@ enum PinsLogic {
       duplicate,
     ]
     if canMoveToSpace {
-      items.append(moveToSpace)
+      items.append(moveTo)
     }
     items += [
       nil,
@@ -911,6 +902,14 @@ enum PinsLogic {
   /// Whether Delete asks first: only for a folder with tabs, at any depth.
   static func folderDeletionNeedsConfirmation(_ folder: any ClairFolder) -> Bool {
     !pins(of: folder).isEmpty
+  }
+
+  /// Whether Remove asks first for rows selected together: as for one folder.
+  static func removalNeedsConfirmation(_ rows: [SelectedRow]) -> Bool {
+    rows.contains { row in
+      if case .folder(let folder) = row { return folderDeletionNeedsConfirmation(folder) }
+      return false
+    }
   }
 
   static func folderDeletionTitle(_ name: String) -> String {
@@ -966,7 +965,7 @@ enum PinsLogic {
 
   enum MainMenuCommand: Int, CaseIterable {
     case togglePin = 1
-    /// Tabs › Pin to Favorites.
+    /// Tabs › Move to › Favorites.
     case pinToFavorites
     /// Tabs › Clear Unpinned Tabs.
     case clearToday
@@ -977,8 +976,13 @@ enum PinsLogic {
 
   static func title(of command: MainMenuCommand, in state: MenuState) -> String {
     switch command {
-    case .togglePin: state.activePinIsFavorite == false ? unpinTab.title : pinTab.title
-    case .pinToFavorites: pinToFavorites.title
+    case .togglePin:
+      state.activePinIsFavorite == false
+        ? String(
+          localized: "Unpin Tab", bundle: #bundle,
+          comment: "Tabs menu item, on a pinned tab. Turns it back into an unpinned tab.")
+        : pinTab.title
+    case .pinToFavorites: MoveToMenu.favoritesTitle
     case .clearToday:
       String(
         localized: "Clear Unpinned Tabs", bundle: #bundle, comment: "Tabs menu item. Closes the Space's unpinned tabs.")

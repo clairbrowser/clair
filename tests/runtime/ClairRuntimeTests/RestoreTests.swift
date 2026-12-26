@@ -179,9 +179,9 @@ final class RestoreTests: NativeWindowTestCase {
     pins.close()
     browser.ui.activate()
     _ = await browser.waitForActiveRow("Clair pins page")
-    try browser.tabMenuItem("Pin to Favorites").click()
+    try browser.moveShownTabToFavorites()
     let favorited = await browser.waitForFavorites { $0 == ["Clair pins page"] }
-    try require(favorited, "Tabs › Pin to Favorites made no favorite: \(browser.favoriteTitles)")
+    try require(favorited, "Tabs › Move to › Favorites made no favorite: \(browser.favoriteTitles)")
     // Its page closes, keeping the favorite, so that the marked tab is its
     // only page.
     browser.ui.typeKey("w", modifierFlags: .command)
@@ -438,7 +438,7 @@ final class RestoreTests: NativeWindowTestCase {
     try require(pinned, "Cmd+D didn't pin the tab: \(browser.pinTitles)")
     let fav = try await browser.open(url("counter.html?fav"))
     _ = await browser.waitForActiveRow("Counter fav")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     _ = await browser.waitForFavorites { $0 == ["Counter fav"] }
     let closed = try await browser.open(url("counter.html?closed"))
     _ = await browser.waitForActiveRow("Counter closed")
@@ -574,9 +574,9 @@ final class RestoreTests: NativeWindowTestCase {
     // An empty Space last shown, with an open favorite.
     let fav = try await browser.open(counter("fav"))
     _ = await browser.waitForActiveRow("Counter fav")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
-    try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    try require(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
     try await browser.createSpace("Travel")
     let empty = await browser.waitForNoTab()
     try require(empty, "Travel shows or lists a tab: \(browser.tabTitles)")
@@ -650,9 +650,9 @@ final class RestoreTests: NativeWindowTestCase {
     // A Space with no other tab, while a favorite is open.
     let fav = try await browser.open(counter("fav"))
     _ = await browser.waitForActiveRow("Counter fav")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
-    try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    try require(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
     let workEmpty = await browser.waitForNoTab()
@@ -775,9 +775,9 @@ final class RestoreTests: NativeWindowTestCase {
     let fav = try await browser.open(counter("fav"))
     fav.close()
     _ = await browser.waitForActiveRow("Counter fav")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
-    try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    try require(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
     for name in ["a", "b"] {
       try await browser.open(counter(name)).close()
     }

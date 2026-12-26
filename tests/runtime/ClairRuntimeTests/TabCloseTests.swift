@@ -63,9 +63,9 @@ final class TabCloseTests: NativeWindowTestCase {
     let fav = try await browser.open(counter("fav"))
     defer { fav.close() }
     _ = await browser.waitForActiveRow("Counter fav")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
-    try require(favorite, "Pin to Favorites didn't add a tile: \(browser.favoriteTitles)")
+    try require(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
 
     try await createSpace("Work", in: browser)
     try await browser.open("chrome://newtab/").close()
@@ -250,7 +250,7 @@ final class TabCloseTests: NativeWindowTestCase {
     let fav = try await browser.open(counter("fav"))
     defer { fav.close() }
     _ = await browser.waitForActiveRow("Counter fav")
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     _ = await browser.waitForFavorites { $0 == ["Counter fav"] }
     let alone = try await browser.openAlone(url("close-self.html?alone"))
     defer { alone.close() }

@@ -384,7 +384,7 @@ final class FoldersTests: NativeWindowTestCase {
   }
 
   /// Close This Folder, Duplicate, Delete with its confirmation and Restore
-  /// Last Closed Tab, Move to Space and Turn into Space (tab-folders spec).
+  /// Last Closed Tab, Move to and Turn into Space (tab-folders spec).
   func testFolderMenuAndCloseThisFolder() async throws {
     // A relaunch and two Spaces' worth of menus.
     executionTimeAllowance = 300
@@ -462,18 +462,18 @@ final class FoldersTests: NativeWindowTestCase {
     XCTAssertTrue(ideasGone, "Deleting an empty folder didn't happen at once")
     XCTAssertFalse(browser.dialog.exists, "Deleting an empty folder asked")
 
-    // Move to Space › Work, then Turn into Space there.
+    // Move to › Work, then Turn into Space there.
     try await browser.createSpace("Work")
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
     browser.folderRow("Docs").rightClick()
     // The menu's own item: the Tabs menu has one of the same title.
-    let move = try XCTUnwrap(browser.visibleMenuItem("Move to Space"), "The folder's menu has no Move to Space with two Spaces")
+    let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "The folder's menu has no Move to with two Spaces")
     move.click()
-    try require(browser.visibleMenuItem("Work") != nil, "Move to Space has no Work")
+    try require(browser.visibleMenuItem("Work") != nil, "Move to has no Work")
     browser.visibleMenuItem("Work")?.click()
     let moved = await Harness.wait(for: 15) { browser.folderNames == ["Docs"] }
-    XCTAssertTrue(moved, "Move to Space didn't move one Docs out: \(browser.pinnedSection)")
+    XCTAssertTrue(moved, "Move to didn't move one Docs out: \(browser.pinnedSection)")
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
     let there = await Harness.wait(for: 15) { browser.folderNames == ["Docs"] }
@@ -549,8 +549,8 @@ final class FoldersTests: NativeWindowTestCase {
     let up = await browser.waitForPinnedSection { $0.prefix(2) == ["Counter end4", "Counter end3"] }
     try require(up, "Ctrl+Shift+PageUp didn't move End 4 up: \(browser.pinnedSection)")
     browser.folderRow("Trip").rightClick()
-    browser.visibleMenuItem("Move to Space")?.click()
-    try require(browser.visibleMenuItem("Work") != nil, "Move to Space has no Work")
+    browser.visibleMenuItem("Move to")?.click()
+    try require(browser.visibleMenuItem("Work") != nil, "Move to has no Work")
     browser.visibleMenuItem("Work")?.click()
     _ = await Harness.wait(for: 10) { browser.folderNames.isEmpty }
     // The records as saved, then, for the end, the folder's record removed
@@ -619,7 +619,7 @@ final class FoldersTests: NativeWindowTestCase {
     try await browser.createSpace("Work", profile: "Work")
     let fav = try await browser.open(counter("fav"))
     _ = await browser.waitForTabs { $0.contains("Counter fav") }
-    try browser.choose("Pin to Favorites", inMenuOf: try XCTUnwrap(browser.tabRow("Counter fav")))
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     _ = await browser.waitForFavorites { $0 == ["Counter fav"] }
     fav.close()
 
@@ -1271,9 +1271,9 @@ final class NestedFoldersTests: NativeWindowTestCase {
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
     browser.folderRow("Docs").rightClick()
-    let move = try XCTUnwrap(browser.visibleMenuItem("Move to Space"), "Docs' menu has no Move to Space")
+    let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "Docs' menu has no Move to")
     move.click()
-    let work = try XCTUnwrap(browser.visibleMenuItem("Work"), "Move to Space has no Work")
+    let work = try XCTUnwrap(browser.visibleMenuItem("Work"), "Move to has no Work")
     work.click()
     await expect([], in: browser, "Without Docs, Home lists")
     browser.ui.typeKey("2", modifierFlags: .control)
@@ -1287,7 +1287,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(tree.dropFirst().map { String($0.dropFirst(2)) }, in: browser, "The new Space lists")
   }
 
-  /// Duplicate, Delete, Restore Last Closed Tab, Move to Space and Turn into
+  /// Duplicate, Delete, Restore Last Closed Tab, Move to and Turn into
   /// Space on a folder holding a split and a closed folder, and Restore once
   /// the outer folder is gone (tab-folders spec).
   func testFolderCommandsTakeEverythingInTheFolder() async throws {
@@ -1328,9 +1328,9 @@ final class NestedFoldersTests: NativeWindowTestCase {
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
     browser.folderRow("Drafts").rightClick()
-    let move = try XCTUnwrap(browser.visibleMenuItem("Move to Space"), "Drafts' menu has no Move to Space")
+    let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "Drafts' menu has no Move to")
     move.click()
-    try require(browser.visibleMenuItem("Work") != nil, "Move to Space has no Work")
+    try require(browser.visibleMenuItem("Work") != nil, "Move to has no Work")
     browser.visibleMenuItem("Work")?.click()
     await expect(["[Docs]"] + inside.dropLast() + ["[Docs]"], in: browser, "Without Drafts, Home lists")
     browser.ui.typeKey("2", modifierFlags: .control)
