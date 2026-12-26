@@ -193,7 +193,7 @@ bool ExtensionInstalled(BrowserWindowInterface* browser,
 
 // browser_prefs.cc: Clair's profile defaults, set after Chromium registers its
 // profile prefs: passwords and autofill are off. They're defaults, not
-// forced values.
+// forced values. It also registers Clair's own profile prefs.
 void RegisterProfilePrefOverrides(user_prefs::PrefRegistrySyncable* registry);
 
 // session_startup_pref.cc, at the end of SessionStartupPref::GetStartupPref:

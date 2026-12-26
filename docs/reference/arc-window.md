@@ -113,6 +113,7 @@ A Today tab's and a favorite's, with a silent page:
 - Results have a favicon, a title, and an optional "— domain" suffix in grey. Open tabs show "Switch to Tab →" at the right. The selected row is filled with the Space's accent colour and has white text. The first row is pre-selected.
 - With an empty query, the results are open tabs, then top sites, then Arc's own items ("Contact the Team").
 - **Site search:** typing a known site's keyword (here `wiki`) swaps the leading icon for that site's favicon and shows "Search Wikipedia [Tab]" at the right. Tab switches into searching that site.
+- **Its sites:** Arc adds 19 to Chromium's search engines, already active: Google Drive, Gmail, Google Maps, Google Calendar, Google Docs, Dropbox, Amazon, GitHub, Figma, X, `twitter.com`, YouTube, Wikipedia, Reddit, SoundCloud, Asana, LinkedIn, Apple Music and Spotify. The ones Chromium collects by itself stay inactive and are never offered. The start of a keyword is enough: `wiki` for `wikipedia.org`.
 
 - **Cmd+L** opens the same panel prefilled with the current tab's **full URL**, all selected. The first result is the current tab.
 

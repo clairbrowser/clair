@@ -77,13 +77,14 @@ enum Harness {
     try require(result.status == 0, "Couldn't set ClairShowsToolbar: \(result.output)")
   }
 
-  /// Runs Clair in English with the United States region, whatever the
-  /// machine's language, so tests can name controls by their English text.
+  /// Runs Clair in `language` with the region of `locale`, whatever the
+  /// machine's: English and the United States unless a test says otherwise, so
+  /// tests can name controls by their English text.
   /// They're Clair's preferences, written before each launch, not launch
   /// arguments: Chromium would open `-AppleLanguages (en)`'s `(en)` as a tab.
   /// reset() deletes them with the rest.
-  static func setEnglish() throws {
-    for arguments in [["AppleLanguages", "-array", "en"], ["AppleLocale", "-string", "en_US"]] {
+  static func setLanguage(_ language: String, locale: String) throws {
+    for arguments in [["AppleLanguages", "-array", language], ["AppleLocale", "-string", locale]] {
       let result = try run("/usr/bin/defaults", ["write", bundleID] + arguments)
       try require(result.status == 0, "Couldn't set \(arguments[0]): \(result.output)")
     }
@@ -208,11 +209,11 @@ final class Browser {
   /// with search suggestions off, so the command bar's rows don't depend on
   /// Google. Unless `waitsForPage` is false, it also waits for a page, which
   /// a launch that shows onboarding has none of. `allowsFirstRun` is
-  /// launchArguments'.
+  /// launchArguments', and `language` and `locale` are setLanguage's.
   func start(
     feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
     searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true,
-    allowsFirstRun: Bool = false
+    allowsFirstRun: Bool = false, language: String = "en", locale: String = "en_US"
   ) async throws {
     if !searchSuggestions, !FileManager.default.fileExists(atPath: preferencesFile.path) {
       try FileManager.default.createDirectory(
@@ -220,7 +221,7 @@ final class Browser {
       let preferences = ["search": ["suggest_enabled": false]]
       try JSONSerialization.data(withJSONObject: preferences).write(to: preferencesFile)
     }
-    try Harness.setEnglish()
+    try Harness.setLanguage(language, locale: locale)
     ui.launchArguments = try launchArguments(allowsFirstRun: allowsFirstRun) + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
     // run.sh turns on Clair's layout check, and fails the run when Clair logs

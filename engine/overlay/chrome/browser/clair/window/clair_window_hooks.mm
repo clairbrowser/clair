@@ -22,6 +22,7 @@
 #include "chrome/browser/clair/clair_onboarding.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_profiles.h"
+#include "chrome/browser/clair/clair_site_search.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
@@ -404,6 +405,8 @@ void RegisterProfilePrefOverrides(user_prefs::PrefRegistrySyncable* registry) {
   for (const char* pref : kOffPrefs) {
     registry->SetDefaultPrefValue(pref, base::Value(false));
   }
+  // Which of Clair's site searches the profile has been given.
+  RegisterSiteSearchPrefs(registry);
 }
 
 void ApplyStartupPref(SessionStartupPref* pref) {

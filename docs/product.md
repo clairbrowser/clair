@@ -23,6 +23,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **Move to › starts with Favorites.** It lists Favorites, beside a star, before the other Spaces, and leaves out the Space the tab is in, where Arc lists every Space with a tick on it.
 - **A pinned tab's or favorite's menu has no close item.** It ends with Remove Pin or Remove Favorite, as Arc's do. Its page closes with Cmd+W, or a pinned row's −, once it's selected.
 - **Remove always deletes.** Remove Pin, Remove Pins and Remove take the item out of the sidebar and close its page; Unpin Tab, which moves it to Today, is only in the Tabs menu.
+- **Two of Arc's site searches are left out.** Clair adds Arc's list of sites to every profile's search engines, without `twitter.com`, which is defunct (X stays, as `x.com`), and without Asana. As in Arc, a site Chromium collects by itself stays inactive until the user activates it.
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
 
 ## Left out

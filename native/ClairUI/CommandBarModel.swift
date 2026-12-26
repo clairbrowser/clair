@@ -39,6 +39,9 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
   @ObservationIgnored private(set) var isTouched = false
 
   @ObservationIgnored private var keyword: String?
+  /// What Tab took out of the field for the keyword, as the user typed it:
+  /// "wiki" when that only starts "wikipedia.org".
+  @ObservationIgnored private var typedKeyword = ""
   /// The row to select on the update after a deletion, instead of the first.
   @ObservationIgnored private var selectionAfterDeletion: Int?
   @ObservationIgnored private var session: (any ClairAutocomplete)?
@@ -137,10 +140,16 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     else {
       return false
     }
-    // The rest of the query, after the keyword, searches that engine.
+    // The rest of the query, after the keyword, searches that engine. Text
+    // that only starts the keyword leaves nothing to search.
     var rest = text
-    if rest.lowercased().hasPrefix(offered.lowercased()) {
-      rest = String(rest.dropFirst(offered.count))
+    typedKeyword = offered
+    if text.lowercased().hasPrefix(offered.lowercased()) {
+      typedKeyword = String(text.prefix(offered.count))
+      rest = String(text.dropFirst(offered.count))
+    } else if !text.isEmpty, offered.lowercased().hasPrefix(text.lowercased()) {
+      typedKeyword = text
+      rest = ""
     }
     rest = rest.trimmingCharacters(in: .whitespaces)
     isTouched = true
@@ -177,20 +186,20 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     return delete(suggestion)
   }
 
-  /// Delete with an empty field: leaves keyword mode, putting the keyword
-  /// back as text, as the omnibox does. Returns whether it did.
+  /// Delete with an empty field: leaves keyword mode, putting back what was
+  /// typed for the keyword. Returns whether it did.
   @discardableResult
   func deleteBackwardInEmptyField() -> Bool {
-    guard !isClosed, let keyword, text.isEmpty else {
+    guard !isClosed, keyword != nil, text.isEmpty else {
       return false
     }
     isTouched = true
-    self.keyword = nil
+    keyword = nil
     keywordName = nil
     keywordIcon = nil
-    text = keyword
+    text = typedKeyword
     selectionAfterDeletion = nil
-    session?.clearKeyword(text: keyword)
+    session?.clearKeyword(text: typedKeyword)
     return true
   }
 

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/i18n/case_conversion.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -57,7 +58,9 @@
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/omnibox/browser/favicon_cache.h"
 #include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/apple/url_conversions.h"
@@ -194,6 +197,30 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
     return ClairSuggestionKindURL;
   }
   return ClairSuggestionKindHistory;
+}
+
+// The site search whose keyword `text` starts, or null (command-bar spec,
+// "Site search from the start of a keyword"). Chromium offers one only for a
+// whole keyword. Of several, the one added to the profile first. Chromium's
+// built-in engines are left out: they match without being activated, so "b"
+// would offer Bing.
+const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
+                                          TemplateURLService* service) {
+  TemplateURLService::TemplateURLVector engines;
+  service->AddMatchingKeywords(base::i18n::ToLower(text),
+                               /*supports_replacement_only=*/true, &engines);
+  const TemplateURL* first = nullptr;
+  for (const TemplateURL* engine : engines) {
+    if (engine->type() == TemplateURL::NORMAL &&
+        engine->is_active() == TemplateURLData::ActiveStatus::kTrue &&
+        engine->prepopulate_id() == 0 &&
+        engine->starter_pack_id() ==
+            template_url_starter_pack_data::StarterPackId::kNone &&
+        (!first || engine->id() < first->id())) {
+      first = engine;
+    }
+  }
+  return first;
 }
 
 }  // namespace
@@ -692,11 +719,18 @@ ClairSuggestionKind KindOf(const AutocompleteMatch& match,
       suggestion.icon = [self faviconForPageURL:match.destination_url];
     }
     GURL keywordSite;
-    if (!match.associated_keyword.empty()) {
-      suggestion.keyword = base::SysUTF16ToNSString(match.associated_keyword);
+    std::u16string offered = match.associated_keyword;
+    // The first row also offers a site search the text only starts.
+    if (offered.empty() && suggestions.count == 0 && !_keyword && service) {
+      if (const TemplateURL* engine = SiteSearchStartingWith(
+              _controller->input().text(), service)) {
+        offered = engine->keyword();
+      }
+    }
+    if (!offered.empty()) {
+      suggestion.keyword = base::SysUTF16ToNSString(offered);
       TemplateURL* engine =
-          service ? service->GetTemplateURLForKeyword(match.associated_keyword)
-                  : nullptr;
+          service ? service->GetTemplateURLForKeyword(offered) : nullptr;
       suggestion.keywordName =
           engine ? base::SysUTF16ToNSString(engine->short_name())
                  : suggestion.keyword;
