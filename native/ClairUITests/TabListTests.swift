@@ -322,6 +322,20 @@ struct TabListPressTests {
     #expect(effect(.pinnedTab(navigated: false), x: 228 - 8 - 5 - 26 - 2) == selectsAndShrinks)
   }
 
+  /// With a Peek, the button is before the badge, and a press on the badge is
+  /// the row's; with no room for both, the button is at the pill's end.
+  @Test func aPeeksBadgeLeavesItsPressToTheRow() {
+    let badge: CGFloat = 228 - 8 - 6 - 12
+    for kind in [
+      TabListPress.RowKind.todayTab(showsSpeaker: false, hasPeek: true), .pinnedTab(navigated: false, hasPeek: true),
+    ] {
+      #expect(effect(kind, x: badge) == selectsAndShrinks)
+      #expect(effect(kind, x: badge - 12 - 2 - 12) == TabListPress.Effect())
+      #expect(effect(kind, x: badge - 12 - 2 - 24 - 1) == selectsAndShrinks)
+      #expect(effect(kind, x: 228 - 8 - 5 - 13, indent: 7 * Metrics.Folder.indent + 64) == TabListPress.Effect())
+    }
+  }
+
   @Test func theSpeakerTakesItsPressWhileItShows() {
     // From 8 + 9 + 18 + 4.5 pt, 26 pt wide.
     let speaker: CGFloat = 8 + 9 + 18 + 4.5 + 13

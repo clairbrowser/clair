@@ -471,9 +471,13 @@ struct TabListRowLayoutTests {
     let badge = frame(of: try #require(view("clair.peekBadge", in: cell)), in: cell)
     let close = frame(of: try #require(view("clair.tabClose", in: cell)), in: cell)
     #expect(favicon.width == Metrics.Row.iconSize && speaker.width == Metrics.Row.closeSize)
-    #expect(badge.width == Metrics.PeekBadge.size && close.width == Metrics.Row.closeSize)
+    #expect(badge.width == Metrics.PeekBadge.size && close.width == Metrics.PeekBadge.size)
     #expect(favicon.maxX <= speaker.minX && speaker.maxX <= titleFrame.minX)
-    #expect(titleFrame.maxX <= badge.minX && badge.maxX <= close.minX && close.maxX <= cell.box.bounds.width)
+    #expect(titleFrame.maxX <= close.minX && close.maxX <= badge.minX && badge.maxX <= cell.box.bounds.width)
+    // The badge stays where it is as the button goes.
+    cell.setButtonHidden(true)
+    cell.layoutSubtreeIfNeeded()
+    #expect(frame(of: try #require(view("clair.peekBadge", in: cell)), in: cell) == badge)
     #expect(titleFrame.width < title.intrinsicContentSize.width)
     #expect(title.lineBreakMode == .byTruncatingTail)
   }

@@ -37,6 +37,15 @@ enum Metrics {
     static func iconStart(isRecording: Bool) -> CGFloat {
       horizontalPadding + (isRecording ? recordingDotSize + recordingDotGap : 0)
     }
+
+    /// The size of a row's button and its room to the pill's end, in a pill
+    /// `width` wide whose icon ends at `iconEnd`: at the pill's end, or with
+    /// `hasPeek`, before the Peek's badge where the pill has room for both.
+    static func button(inPill width: CGFloat, iconEnd: CGFloat, hasPeek: Bool) -> (size: CGFloat, trailing: CGFloat) {
+      let beforeBadge = PeekBadge.trailing + PeekBadge.size + PeekBadge.buttonGap
+      return hasPeek && iconEnd + PeekBadge.size + beforeBadge <= width
+        ? (PeekBadge.size, beforeBadge) : (closeSize, closeTrailing)
+    }
     static let cornerRadius: CGFloat = 10
     /// The pill's inset from the list's edges.
     static let inset: CGFloat = 8
@@ -271,13 +280,15 @@ enum Metrics {
     static let recordingDotInset: CGFloat = 5
   }
 
-  /// A Peek's favicon on its tab's row: a 24 pt tile holding a 14 pt favicon,
-  /// 6 pt from the pill's end.
+  /// A Peek's favicon on its tab's row: a 24 pt tile holding a favicon as
+  /// large as the row's, 6 pt from the pill's end and from the title. The
+  /// row's button shows before it, as large and 2 pt from it.
   enum PeekBadge {
     static let size: CGFloat = 24
-    static let faviconSize: CGFloat = 14
-    /// From the badge to the pill's end while the close button is hidden.
+    static let faviconSize = Row.faviconSize
+    static let titleGap: CGFloat = 6
     static let trailing: CGFloat = 6
+    static let buttonGap: CGFloat = 2
   }
 
   /// The line between the pinned tabs and "New Tab".

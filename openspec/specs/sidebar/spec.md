@@ -583,11 +583,15 @@ While the Site Control Center, the downloads list, a folder's popover (`tab-fold
 - **THEN** the sidebar conceals
 
 ### Requirement: A tab's row stands for its Peek
-A Peek SHALL NOT have a row of its own: its parent tab's row SHALL show the Peek page's favicon as a small badge at its trailing end, and SHALL be highlighted while the Peek shows. Clicking that row SHALL show the tab with its Peek.
+A Peek SHALL NOT have a row of its own: its parent tab's row SHALL show the Peek page's favicon as a small badge at its trailing end, and SHALL be highlighted while the Peek shows. Clicking that row, badge included, SHALL show the tab with its Peek. While the row shows its close button, or a pinned tab's − or ×, the button SHALL be just before the badge, which SHALL keep its place, as in Arc. In a row with no room for both, the badge SHALL give way to the button.
 
 #### Scenario: Tab with a Peek
 - **WHEN** a tab has a Peek open
 - **THEN** the tab list has no row for the Peek, and the tab's row shows the Peek page's favicon as a badge
+
+#### Scenario: Hovering the row of a tab with a Peek
+- **WHEN** the pointer comes over the row of a tab with a Peek
+- **THEN** the close button shows to the left of the Peek's badge, which doesn't move
 
 #### Scenario: Returning to a tab with a Peek
 - **WHEN** the user selects another tab and then clicks the row of a tab with a Peek

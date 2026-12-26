@@ -63,6 +63,8 @@ final class FavoriteTileView: ElementView {
   /// tile's top-trailing corner.
   static let badgeScale: CGFloat = 0.75
   static let badgeInset: CGFloat = 6
+  /// The badge's favicon or globe before it's scaled.
+  static let badgeIconSize: CGFloat = 14
   /// The recording dot's centre, this far in from the tile's trailing and
   /// bottom edges, as in Arc.
   static let recordingDotInset: CGFloat = 10
@@ -83,7 +85,8 @@ final class FavoriteTileView: ElementView {
   /// them, for the number of pages shown.
   private var segments: [NSLayoutGuide] = []
   private var segmentConstraints: [NSLayoutConstraint] = []
-  private let badge = PeekBadgeView()
+  private let badge = PeekBadgeView(
+    faviconSize: FavoriteTileView.badgeIconSize, globeSize: FavoriteTileView.badgeIconSize)
   /// Over the tile's content, clear of its icon, while its page records.
   let recordingDot = RecordingDotView()
   /// Over the tile, above its icon, placed by anchors so the icon keeps its
