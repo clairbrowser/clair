@@ -83,6 +83,26 @@ struct PaneCardTests {
     #expect(constraints(naming: devTools).isEmpty && constraints(naming: page).isEmpty)
   }
 
+  /// Regression: the card lost its shadow when macOS changed between Light
+  /// and Dark Mode, until the next page full screen. AppKit resets the
+  /// shadow of a view's own layer to the view's `shadow` then, so the Peek's
+  /// card and the hidden sidebar's panel lost theirs too.
+  @Test func shadowsOutliveAnAppearanceChange() throws {
+    for view in [card, PeekCardView(), RevealedSidebarPanel()] as [NSView] {
+      for name in [NSAppearance.Name.aqua, .darkAqua, .aqua] {
+        view.appearance = NSAppearance(named: name)
+        let layer = try #require(view.layer)
+        #expect(layer.shadowOpacity > 0, "\(type(of: view)) in \(name.rawValue)")
+      }
+    }
+    // Page full screen's bare card casts none, whatever the appearance.
+    card.isBare = true
+    card.appearance = NSAppearance(named: .darkAqua)
+    #expect(card.layer?.shadowOpacity == 0)
+    card.isBare = false
+    #expect(card.layer?.shadowOpacity != 0)
+  }
+
   /// Sound from the narrowest pane a split keeps to a full window, with and
   /// without a header, infobars and DevTools.
   @Test(arguments: [false, true])

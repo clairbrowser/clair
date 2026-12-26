@@ -477,4 +477,21 @@ extension NSView {
   func setHidden(_ hidden: Bool) {
     if isHidden != hidden { isHidden = hidden }
   }
+
+  /// Casts a black shadow from the view's own layer, or none at an opacity
+  /// of 0. Through the view's `shadow`, not the layer's properties: at each
+  /// change of appearance, as between Light and Dark Mode, AppKit sets the
+  /// layer's shadow from the view's again, so one set on the layer alone is
+  /// lost. The layer's `shadowPath` stays the caller's.
+  func castShadow(opacity: CGFloat, radius: CGFloat, offset: CGSize = .zero) {
+    guard opacity > 0 else {
+      shadow = nil
+      return
+    }
+    let cast = NSShadow()
+    cast.shadowColor = NSColor.black.withAlphaComponent(opacity)
+    cast.shadowBlurRadius = radius
+    cast.shadowOffset = offset
+    shadow = cast
+  }
 }

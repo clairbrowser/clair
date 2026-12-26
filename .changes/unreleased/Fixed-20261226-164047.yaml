@@ -1,0 +1,3 @@
+kind: Fixed
+body: The page's card, a Peek and the hidden sidebar keep their shadows when macOS switches between Light and Dark Mode.
+time: 2026-12-26T16:40:47.273318-05:00
