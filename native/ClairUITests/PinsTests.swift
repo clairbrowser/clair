@@ -126,6 +126,27 @@ struct FavoritesLayoutTests {
 
 // MARK: The rules (PinsLogic)
 
+/// favorites spec, "The shown favorite in Dark Mode": the tile leans toward an
+/// icon's colour, and a black, white or grey icon has none to lean toward.
+struct IconTintTests {
+  private func icon(_ color: NSColor) -> NSImage {
+    NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+      color.setFill()
+      rect.fill()
+      return true
+    }
+  }
+
+  @Test func onlyAnIconWithAColourTints() throws {
+    let red = try #require(IconColor.tint(of: icon(NSColor(srgbRed: 1, green: 0, blue: 0.2, alpha: 1))))
+    #expect(red.redComponent > 0.9 && red.greenComponent < 0.2)
+    for grey in [NSColor.black, .white, NSColor(srgbRed: 0.5, green: 0.5, blue: 0.52, alpha: 1)] {
+      #expect(IconColor.tint(of: icon(grey)) == nil)
+    }
+    #expect(IconColor.tint(of: nil) == nil)
+  }
+}
+
 @MainActor
 struct PinsLogicTests {
   private func pin(_ title: String, tab: FakeTab? = nil, name: String? = nil, atPinnedURL: Bool = true) -> FakePin {

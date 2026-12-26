@@ -31,8 +31,10 @@ Observed in Arc 1.17x on 2026-11-14, with a 228 pt sidebar.
 | Hovered × or − | 207 203 219 | 78 78 95 |
 | Favorite tile, idle | 216 216 238 | 63 62 82 |
 | Favorite tile, hover | 206 205 227 | 73 72 92 |
-| Favorite tile, selected | 245 245 249, with a 2 pt ring in the favicon's main colour | about 149 149 157, with the same ring |
+| Favorite tile, selected | 245 245 249, with a 2 pt ring in the favicon's main colour | about 149 149 157, with the same ring; see below |
 | Divider hairline | 198 195 210 | 79 73 90 |
+
+**The selected tile in Dark Mode** is translucent and leans toward its icon's main colour. On a sidebar of about 28 28 28, a grey icon's tile is 144 144 144, YouTube's 154 130 131 and Gmail's 148 130 134: white at 51 % for the first, and white mixed 18 % with the icon's colour, at 56 %, for the others.
 
 **Behaviours**
 

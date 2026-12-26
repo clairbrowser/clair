@@ -6,7 +6,7 @@ import AppKit
 import ClairHost
 
 /// One favorite's tile (favorites spec): its icon centred on a tinted tile,
-/// white with a ring in the icon's colour while the window shows it, and its
+/// lighter with a ring in the icon's colour while the window shows it, and its
 /// Peek's favicon as a badge. A favorited split's tile has a segment per
 /// page, a thin line between them, and a ring blending from one page's colour
 /// to the other's (split-view spec, "The favorite split tile").
@@ -31,6 +31,9 @@ final class FavoriteTileView: ElementView {
     /// One page, or a split's two.
     let pages: [Page]
     let isSelected: Bool
+    /// The page the window shows, or has the focus in, while it's selected:
+    /// the tile leans toward its icon's colour.
+    var shownPage = 0
     /// Whether its page loads without an icon yet, which shows a spinner.
     let isLoading: Bool
     let peek: (any ClairTab)?
@@ -232,11 +235,15 @@ final class FavoriteTileView: ElementView {
 
   // MARK: Look
 
-  /// The tile's tint, white while shown, darker under the pointer; the hover
-  /// fades over `IconButton.hoverFade`, as the sidebar's other hovers do.
+  /// The tile's tint, lighter while shown, darker under the pointer; the
+  /// hover fades over `IconButton.hoverFade`, as the sidebar's other hovers do.
   private func updateFill(animated: Bool) {
-    fill.show(
-      PinFill.tileColor(hovered: hover.isHovered, selected: content?.isSelected ?? false), animated: animated)
+    guard let content, content.isSelected else {
+      fill.show(PinFill.tileColor(hovered: hover.isHovered), animated: animated)
+      return
+    }
+    let icon = content.pages.indices.contains(content.shownPage) ? content.pages[content.shownPage].icon : nil
+    fill.show(PinFill.shownTileColor(tint: IconColor.tint(of: icon)), animated: animated)
   }
 
   /// The press's scale about the tile's middle, and the badge drawn at a
@@ -386,7 +393,7 @@ final class FavoriteTileView: ElementView {
           offset: CGSize(width: 0, height: -shadow.y), blur: shadow.blur,
           color: NSColor.black.withAlphaComponent(shadow.opacity).cgColor)
         context.addPath(path)
-        context.setFillColor(PinFill.tileColor(hovered: false, selected: true).cgColor)
+        context.setFillColor(PinFill.liftedTileColor.cgColor)
         context.fillPath()
         context.restoreGState()
         let scale = context.ctm.a > 0 ? context.ctm.a : 2

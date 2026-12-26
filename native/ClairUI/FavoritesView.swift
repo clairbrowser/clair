@@ -330,7 +330,7 @@ final class FavoritesView: NSView, NSDraggingSource {
     if let split = item.split {
       let pins = split.pins
       let tabs = pins.map { model.tab(ofPin: $0) }
-      let isShown = pins.contains { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
+      let shownPage = pins.firstIndex { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
       let splitID = split.pinnedSplitID
       let chipPages = zip(pins, tabs).map { pin, tab in
         SplitChipPage(
@@ -345,7 +345,8 @@ final class FavoritesView: NSView, NSDraggingSource {
       return FavoriteTileView.Content(
         id: PinsLogic.itemID(item),
         pages: chipPages.map { FavoriteTileView.Page(title: $0.title, icon: $0.icon, menu: menu) },
-        isSelected: isShown, isLoading: false, peek: nil, dragItem: .pin(pins.first?.pinID ?? ""),
+        isSelected: shownPage != nil, shownPage: shownPage ?? 0, isLoading: false, peek: nil,
+        dragItem: .pin(pins.first?.pinID ?? ""),
         open: { [weak actions] in SplitRows.open(split, actions: actions) })
     }
     guard let pin = item.pin else { return nil }
