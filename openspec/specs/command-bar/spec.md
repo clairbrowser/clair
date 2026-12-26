@@ -100,7 +100,7 @@ As the user types, the command bar SHALL list suggestions from Chromium's autoco
 - **THEN** it suggests from the incognito profile's autocomplete, which includes the regular profile's bookmarks, and what is typed isn't added to the regular profile's history
 
 ### Requirement: Row icons
-A suggestion's icon SHALL be the page's favicon when the profile's favicon database has one, and otherwise an icon for the suggestion's kind. Searches SHALL always show the kind's icon. A suggestion for a bookmarked page that isn't a "Switch to Tab" row SHALL show the bookmark icon instead, whether the bookmark or history suggested it, and SHALL NOT need the favicon database. A favicon that arrives after its row is shown SHALL NOT change the selection.
+A suggestion's icon SHALL be the page's favicon when the profile's favicon database has one, and otherwise an icon for the suggestion's kind, a globe for an address, as in Arc. Searches SHALL always show the kind's icon. A suggestion for a bookmarked page that isn't a "Switch to Tab" row SHALL show the bookmark icon instead, whether the bookmark or history suggested it, and SHALL NOT need the favicon database. A favicon that arrives after its row is shown SHALL NOT change the selection.
 
 #### Scenario: Favicon
 - **WHEN** the user has visited a page that has a favicon and isn't bookmarked, and types part of its address
@@ -120,10 +120,10 @@ A suggestion's icon SHALL be the page's favicon when the profile's favicon datab
 
 #### Scenario: Open tab
 - **WHEN** a bookmarked page is open in a tab and the user types part of its address
-- **THEN** its "Switch to Tab" row keeps the icon an open tab's row shows, not the bookmark icon
+- **THEN** its "Switch to Tab" row shows the page's favicon, or a globe without one, not the bookmark icon
 
 ### Requirement: Switching to an open tab
-A suggestion for a page that is already open in a tab of the same profile SHALL show "Switch to Tab", and choosing it SHALL activate that tab, in its window, instead of opening the page again. Its icon SHALL be the page's favicon, or, for a page without one, the globe the sidebar shows, not an icon for open tabs.
+A suggestion for a page that is already open in a tab of the same profile SHALL show "Switch to Tab", and choosing it SHALL activate that tab, in its window, instead of opening the page again. Its icon SHALL be the page's favicon, or, for a page without one, a globe, as in Arc, not an icon for open tabs.
 
 #### Scenario: Switching
 - **WHEN** a tab has `https://example.com/` open and the user presses Cmd+T, types `example.com` and chooses the "Switch to Tab" row
@@ -131,7 +131,7 @@ A suggestion for a page that is already open in a tab of the same profile SHALL 
 
 #### Scenario: Open tab without a favicon
 - **WHEN** a tab that isn't active shows a page without a favicon, and the user presses Cmd+T
-- **THEN** that tab's "Switch to Tab" row shows the globe, as its sidebar row does
+- **THEN** that tab's "Switch to Tab" row shows the globe
 
 ### Requirement: Results with an empty query
 With an empty query, the command bar SHALL list the window's other open tabs (not the active one), most recently used first, followed by the profile's most visited sites. A tab that closes or leaves the window while the command bar is open SHALL leave the list.

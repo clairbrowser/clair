@@ -512,16 +512,10 @@ final class TabSwitcherCardView: ElementView {
       icons.removeLast().removeFromSuperview()
     }
     for (icon, favicon) in zip(icons, card.favicons) {
-      icon.icon = Self.icon(favicon, size: SwitcherLayout.faviconSize)
+      icon.icon = favicon.map { .favicon($0) } ?? .blank(.switcher)
     }
     if title.stringValue != card.title { title.stringValue = card.title }
     title.isHidden = card.title.isEmpty
-  }
-
-  /// A favicon, or the globe that stands for a page without one, drawn at
-  /// `size`.
-  static func icon(_ favicon: NSImage?, size: CGFloat) -> PageIconView.Icon {
-    favicon.map { .favicon($0) } ?? .globe(size: size * PageIconView.pinGlobeShare)
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -721,7 +715,7 @@ final class SwitcherPreviewView: NSView {
     /// The favicon while there's no preview: a layer scales it, which keeps
     /// its edges sharper than drawing it would.
     private let favicon = CALayer()
-    /// The globe, for a page without a favicon.
+    /// The blank square, for a page without a favicon.
     let icon = PageIconView()
     private(set) var preview: NSImage?
     private var shownFavicon: NSImage?
@@ -754,7 +748,7 @@ final class SwitcherPreviewView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     /// Shows `preview`, or, while it's nil, `favicon` in the middle, or the
-    /// globe without one.
+    /// blank square without one.
     func show(_ preview: NSImage?, favicon: NSImage?) {
       if preview !== self.preview || favicon !== shownFavicon { needsLayout = true }
       self.preview = preview
@@ -767,7 +761,7 @@ final class SwitcherPreviewView: NSView {
       self.favicon.isHidden = preview != nil || favicon == nil
       CATransaction.commit()
       icon.isHidden = preview != nil || favicon != nil
-      icon.icon = .globe(size: TabSwitcherCardView.placeholderIconSize * PageIconView.pinGlobeShare)
+      icon.icon = .blank(.switcher)
     }
 
     /// Whether the favicon shows in the middle, for a page with no preview.

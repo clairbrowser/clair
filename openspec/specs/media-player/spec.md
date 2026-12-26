@@ -102,11 +102,15 @@ The tab list SHALL end 8 points above the topmost card, as in Arc. While the lis
 - **THEN** one line shows, 8 points above the card, and none between the card and the pill
 
 ### Requirement: The card's controls
-A card at rest SHALL be one row of five controls spread evenly: the tab's favicon, previous track, play or pause, next track, and a mute toggle. In a card wider than 276 points, previous and next SHALL stay 58 points from play or pause, in the card's middle, and the favicon and the mute toggle 22 points from its edges, as in Arc. A tab without a favicon SHALL show the placeholder its row shows. The controls SHALL keep their places and sizes whatever the page offers.
+A card at rest SHALL be one row of five controls spread evenly: the tab's favicon, previous track, play or pause, next track, and a mute toggle. In a card wider than 276 points, previous and next SHALL stay 58 points from play or pause, in the card's middle, and the favicon and the mute toggle 22 points from its edges, as in Arc. A tab without a favicon SHALL show a globe, or a spinner while its page loads. The controls SHALL keep their places and sizes whatever the page offers.
 
 #### Scenario: At rest
 - **WHEN** a card shows for a tab that plays, without the pointer over it
 - **THEN** it shows the favicon, previous track, pause, next track and the speaker, in that order, and no title
+
+#### Scenario: A page without a favicon
+- **WHEN** a card shows for a tab whose page has loaded and has no favicon
+- **THEN** it shows a globe where the favicon would be
 
 #### Scenario: The narrowest sidebar
 - **WHEN** the sidebar is 164 points wide

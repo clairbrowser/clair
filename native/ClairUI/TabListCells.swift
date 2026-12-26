@@ -604,7 +604,7 @@ final class TabCell: TabListTitleCell {
       } else if let favicon = tab.favicon {
         .favicon(favicon)
       } else {
-        .globe(size: PageIconView.symbolSize)
+        .blank(.row)
       }
     showRecording(tab.indicators)
     let title = Content.shownTitle(of: tab)
@@ -729,12 +729,9 @@ final class SpeakerButtonView: FadingIconButton {
 final class PeekBadgeView: ElementView {
   private let tile = PillView()
   private let icon = PageIconView()
-  /// The size of the globe that stands for a page with no favicon.
-  private let globeSize: CGFloat
 
   /// As large as a row's own icon, unless told otherwise.
-  init(faviconSize: CGFloat = Metrics.PeekBadge.faviconSize, globeSize: CGFloat = PageIconView.symbolSize) {
-    self.globeSize = globeSize
+  init(faviconSize: CGFloat = Metrics.PeekBadge.faviconSize) {
     super.init(identifier: "clair.peekBadge")
     tile.cornerRadius = 7
     tile.fill = SidebarFill.badgeColor
@@ -763,7 +760,7 @@ final class PeekBadgeView: ElementView {
   /// its title changes: a lookup in the catalog costs more than the rest of
   /// a row's layout.
   func show(_ peek: any ClairTab) {
-    icon.icon = peek.favicon.map { .favicon($0) } ?? .globe(size: globeSize)
+    icon.icon = peek.favicon.map { .favicon($0) } ?? .blank(.peekBadge)
     guard peek.title != labelTitle else { return }
     labelTitle = peek.title
     let label =
@@ -941,7 +938,8 @@ final class PinCell: TabListTitleCell {
     guard let content else { return }
     let pin = content.pin, tab = content.currentTab
     let title = PinsLogic.title(of: pin, tab: tab)
-    icon.icon = .pin(PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, size: Metrics.Row.faviconSize)
+    icon.icon = .pin(
+      PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true, placeholder: .blank(.row))
     let indicators = tab?.indicators ?? []
     showRecording(indicators)
     let back = Metrics.PinnedRow.backButton(isRecording: indicators.isRecording)
@@ -1052,11 +1050,11 @@ final class PinCell: TabListTitleCell {
 }
 
 extension PageIconView.Icon {
-  /// A pin's icon: its favicon, a spinner while it loads without one, or a
-  /// globe, where a favicon would be `size` points.
-  static func pin(_ favicon: NSImage?, isLoading: Bool = false, size: CGFloat) -> Self {
+  /// A pin's icon: its favicon, a spinner while it loads without one, or
+  /// `placeholder`.
+  static func pin(_ favicon: NSImage?, isLoading: Bool, placeholder: Self) -> Self {
     if let favicon { return .favicon(favicon) }
-    return isLoading ? .spinner : .globe(size: size * PageIconView.pinGlobeShare)
+    return isLoading ? .spinner : placeholder
   }
 }
 

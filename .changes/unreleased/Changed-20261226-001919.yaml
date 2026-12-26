@@ -1,0 +1,3 @@
+kind: Changed
+body: A page without an icon shows a faint rounded square in its place, as in Arc, not a globe, in the sidebar's tabs, the split menus and the tab switcher (⌃Tab).
+time: 2026-12-26T00:19:19.279098-05:00

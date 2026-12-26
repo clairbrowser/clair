@@ -247,7 +247,7 @@ final class MediaPlayerCardView: ElementView {
 
   private func show(_ tab: any ClairTab) {
     typealias M = Metrics.MediaPlayer
-    // The placeholder its row shows.
+    // A spinner while it loads without a favicon, as its row, then a globe.
     icon.icon =
       if let favicon = tab.favicon {
         .favicon(favicon)

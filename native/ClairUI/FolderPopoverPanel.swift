@@ -458,7 +458,9 @@ final class FolderPopoverRowView: ElementView {
   /// on it.
   func show(_ row: FolderPopoverRow, isHighlighted: Bool, isHovered: Bool) {
     self.isHighlighted = isHighlighted
-    icon.icon = .pin(row.icon, isLoading: row.isLoading, size: Metrics.Row.faviconSize)
+    icon.icon = .pin(
+      row.icon, isLoading: row.isLoading,
+      placeholder: .globe(size: Metrics.Row.faviconSize * PageIconView.pinGlobeShare))
     if titleLabel.stringValue != row.title { titleLabel.stringValue = row.title }
     if accessibilityLabel() != row.title { setAccessibilityLabel(row.title) }
     pill.showRow(isActive: false, isHovered: isHighlighted, isWindowKey: true)

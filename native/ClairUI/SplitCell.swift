@@ -378,7 +378,7 @@ final class SplitChipView: ElementView {
       let shown = page.shown
       if titleLabel.stringValue != shown.title { titleLabel.stringValue = shown.title }
       if accessibilityLabel() != shown.title { setAccessibilityLabel(shown.title) }
-      icon.icon = .pin(shown.icon, isLoading: shown.isLoading, size: Metrics.Row.faviconSize)
+      icon.icon = .pin(shown.icon, isLoading: shown.isLoading, placeholder: .blank(.row))
     }
     // The room left after the icon, in the chip's own bounds: the title
     // stays in the row's layout and only stops drawing.

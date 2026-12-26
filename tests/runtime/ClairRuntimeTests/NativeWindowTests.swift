@@ -382,12 +382,9 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
   /// against Arc; and the page follows the card's size.
   ///
   /// Accessibility reports what's drawn, not the layout's frames: on the audio
-  /// page, which has no favicon, the favicon is the 13 pt globe glyph centred
-  /// in its 18 pt frame 9 pt into the pill, so it reads 12 pt in, with the
-  /// title 10 pt after it. While the tab plays sound, the speaker sits between
-  /// them with the same visible gap on each side as the title has from the
-  /// favicon without it, which reads 7 pt before the speaker's reported frame
-  /// and 5.5 pt after it.
+  /// page, which has no favicon, the favicon is the 14 pt blank square centred
+  /// in its 18 pt frame 9 pt into the pill, so it reads 11 pt in, with the
+  /// title after it. While the tab plays sound, the speaker sits between them.
   func testBrowserWindowLayout() async throws {
     let (browser, audio) = try await startWithPage("audio.html")
     let second = try await browser.open(url("index.html?second"))
@@ -422,8 +419,8 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     let favicon = browser.element("clair.tabFavicon", in: row)
     let title = browser.element("clair.tabTitle", in: row)
     try require(favicon.waitForExistence(timeout: 10) && title.exists, "The row shows no favicon or title")
-    XCTAssertEqual(favicon.frame.minX - row.frame.minX, 12, accuracy: 1, "The favicon's inset in the pill")
-    XCTAssertEqual(favicon.frame.width, 13, accuracy: 1, "The favicon's width")
+    XCTAssertEqual(favicon.frame.minX - row.frame.minX, 11, accuracy: 1, "The favicon's inset in the pill")
+    XCTAssertEqual(favicon.frame.width, 14, accuracy: 1, "The favicon's width")
     // The title after the favicon (sidebar, "Today tabs"); its frame starts
     // a little before its text, which the row places.
     XCTAssertGreaterThan(title.frame.minX, favicon.frame.maxX, "The title isn't after the favicon")
@@ -437,7 +434,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     try await Task.sleep(for: .milliseconds(500))
     XCTAssertGreaterThan(speaker.frame.minX, favicon.frame.maxX, "The speaker isn't after the favicon")
     XCTAssertLessThanOrEqual(speaker.frame.maxX, title.frame.minX, "The speaker isn't before the title")
-    XCTAssertEqual(favicon.frame.minX - row.frame.minX, 12, accuracy: 1, "The favicon moved when the speaker showed")
+    XCTAssertEqual(favicon.frame.minX - row.frame.minX, 11, accuracy: 1, "The favicon moved when the speaker showed")
     _ = try await audio.evaluate("stopTone()")
 
     // The page follows the card's size.

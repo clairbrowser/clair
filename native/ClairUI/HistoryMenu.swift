@@ -13,11 +13,7 @@ import ClairHost
 final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelegate {
   static let iconSize = NSSize(width: 16, height: 16)
   /// What a page without a favicon yet shows, so titles stay aligned.
-  static let placeholderIcon: NSImage = {
-    let image = NSImage(systemSymbolName: "globe", accessibilityDescription: nil) ?? NSImage()
-    image.size = iconSize
-    return image
-  }()
+  static let placeholderIcon = BlankPageIcon.menu.image(size: iconSize)
 
   let menu = NSMenu()
   private var session: (any ClairHistoryMenu)?

@@ -129,6 +129,13 @@ Dragging a Today tab, pinned tab or favorite over the page SHALL turn the drag i
 - **WHEN** the user drags a tab over the page and then back over the sidebar
 - **THEN** the drop zone closes, the page fills the page area again, and the drag shows the tab's row
 
+### Requirement: Dragging a tab without a favicon
+For a page without a favicon, the card a tab dragged over the page turns into SHALL show the square of a row without a favicon (`sidebar`, `A row without a favicon`), in the colour of the card's title.
+
+#### Scenario: Over the page
+- **WHEN** the user drags a tab whose page has no favicon from the sidebar over the page
+- **THEN** the card shows the square above the tab's title
+
 ### Requirement: Dragging the tab the page shows
 While the dragged tab is the one the page shows, the page SHALL show in its place the tab the window showed most recently before it that is neither in a split nor a Peek, as in Arc, and a drop SHALL split the two. A drag that leaves the page or ends elsewhere SHALL show the dragged tab again. With no such tab to show there SHALL be no drop zone, and a drop SHALL do nothing.
 

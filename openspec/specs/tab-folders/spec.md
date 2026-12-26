@@ -526,7 +526,7 @@ While the pointer rests on a closed folder's row, a popover SHALL show beside th
 - **THEN** the popover shows beside the revealed sidebar
 
 ### Requirement: The popover's tabs
-The popover SHALL list every pinned tab in the folder, at any depth, in the sidebar's order, as one flat list without rows for the folders in it, and each page of a pinned split as a row of its own. Each row SHALL show the tab's icon and its name, or else its title.
+The popover SHALL list every pinned tab in the folder, at any depth, in the sidebar's order, as one flat list without rows for the folders in it, and each page of a pinned split as a row of its own. Each row SHALL show the tab's icon and its name, or else its title. A tab without a favicon SHALL show a globe, or a spinner while its page loads.
 
 #### Scenario: The order
 - **WHEN** "Docs" holds "Spec" and then "Plan", and "Plan" was shown last
@@ -539,6 +539,10 @@ The popover SHALL list every pinned tab in the folder, at any depth, in the side
 #### Scenario: A split
 - **WHEN** "Docs" holds a pinned split of "News" and "Plan"
 - **THEN** the popover lists "News" and "Plan" in a row each
+
+#### Scenario: A tab without a favicon
+- **WHEN** "Docs" holds "Spec", whose page has no favicon and isn't loading
+- **THEN** the row of "Spec" in the popover shows a globe before its name
 
 ### Requirement: Buttons on the popover's rows
 A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") on the selected tab and × ("Remove Pin") on any other, its page open or not, as `pinned-tabs` defines. On a split's page it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.
