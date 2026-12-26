@@ -373,10 +373,7 @@ final class PageCardView: NSView {
   private func updateAppearance() {
     updateFocusRing()
     container.layer?.cornerRadius = isBare ? 0 : Self.cornerRadius
-    layer?.shadowOpacity = isBare ? 0 : 0.18
-    layer?.shadowRadius = 6
-    layer?.shadowOffset = CGSize(width: 0, height: -1)
-    layer?.shadowColor = NSColor.black.cgColor
+    castShadow(opacity: isBare ? 0 : 0.18, radius: 6, offset: CGSize(width: 0, height: -1))
     needsLayout = true
   }
 

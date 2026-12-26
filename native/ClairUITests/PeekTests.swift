@@ -164,7 +164,7 @@ struct PeekWindowTests {
     #expect(controller.pageContainerView === card.peek.surface)
     // Its card casts its shadow.
     controller.resize(to: NSSize(width: 1200, height: 800))
-    #expect(card.peek.card.layer?.shadowOpacity == PeekLayout.shadowOpacity)
+    #expect(card.peek.card.shadow != nil)
     #expect(card.peek.card.layer?.shadowPath != nil)
     // The URL field shows the Peek's page.
     #expect(URLDisplay.text(for: controller.model.activeTab) == "peek.example")

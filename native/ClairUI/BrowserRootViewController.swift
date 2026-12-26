@@ -576,10 +576,7 @@ final class RevealedSidebarPanel: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
-    layer?.shadowColor = NSColor.black.cgColor
-    layer?.shadowOpacity = 0.22
-    layer?.shadowRadius = 8
-    layer?.shadowOffset = CGSize(width: 0, height: -2)
+    castShadow(opacity: 0.22, radius: 8, offset: CGSize(width: 0, height: -2))
     background.material = .popover
     background.blendingMode = .withinWindow
     background.state = .active

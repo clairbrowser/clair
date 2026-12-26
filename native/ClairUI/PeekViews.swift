@@ -345,15 +345,13 @@ final class PeekView: NSView {
   }
 }
 
-/// The Peek's card: a tight, even shadow around its rounded corners. The
-/// shadow is set with its path in `layout()`: AppKit took the opacity set as
-/// the view was made back to 0 (seen in a unit test), so the card cast
-/// none.
+/// The Peek's card: a tight, even shadow around its rounded corners.
 final class PeekCardView: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
     layer?.masksToBounds = false
+    castShadow(opacity: CGFloat(PeekLayout.shadowOpacity), radius: PeekLayout.shadowRadius)
   }
 
   @available(*, unavailable)
@@ -363,12 +361,7 @@ final class PeekCardView: NSView {
 
   override func layout() {
     super.layout()
-    guard let layer else { return }
-    layer.shadowColor = NSColor.black.cgColor
-    layer.shadowOpacity = PeekLayout.shadowOpacity
-    layer.shadowRadius = PeekLayout.shadowRadius
-    layer.shadowOffset = .zero
-    layer.shadowPath = CGPath(
+    layer?.shadowPath = CGPath(
       roundedRect: bounds, cornerWidth: PeekLayout.cornerRadius, cornerHeight: PeekLayout.cornerRadius, transform: nil)
   }
 }
