@@ -69,19 +69,21 @@ struct TabList {
     }
 
     /// The row as a press sees it, with whether its tab records, which moves
-    /// its icon in, and whether it shows its speaker, and for a split,
-    /// whether each chip shows a ×.
-    func pressKind(isRecording: Bool, showsSpeaker: Bool, closesChips: Bool) -> TabListPress.RowKind {
+    /// its icon in, whether it shows its speaker and a Peek's badge, and for a
+    /// split, whether each chip shows a ×.
+    func pressKind(isRecording: Bool, showsSpeaker: Bool, hasPeek: Bool, closesChips: Bool) -> TabListPress.RowKind {
       switch self {
       case .pinned(.pin(let pin, _)):
-        .pinnedTab(navigated: PinsLogic.isNavigatedAway(pin), showsSpeaker: showsSpeaker, isRecording: isRecording)
+        .pinnedTab(
+          navigated: PinsLogic.isNavigatedAway(pin), showsSpeaker: showsSpeaker, isRecording: isRecording,
+          hasPeek: hasPeek)
       case .pinned(.split(let split, _)) where split.name?.isEmpty == false: .namedSplit
       case .pinned(.split): .pinnedSplit
       case .pinned(.folder(let folder, _)): .folder(showsClose: PinsLogic.listsTabs(folder))
       case .boundary(let showsDivider): .boundary(dividerHeight: showsDivider ? Metrics.Divider.height : 0)
       case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
         tab.splitName?.isEmpty == false ? .namedSplit : .todaySplit(closesChips: closesChips)
-      case .tab: .todayTab(showsSpeaker: showsSpeaker, isRecording: isRecording)
+      case .tab: .todayTab(showsSpeaker: showsSpeaker, isRecording: isRecording, hasPeek: hasPeek)
       }
     }
 
@@ -142,12 +144,18 @@ struct TabList {
       space: spaceID, pinsCollapsed: collapsed,
       rows: listItems.map { item in
         let rowContent = content(of: item, peeks: peeks, highlighted: highlighted, moveTargets: moveTargets)
-        var closesChips = false
-        if case .split(let split) = rowContent { closesChips = split.onChipClose != nil }
+        var closesChips = false, hasPeek = false
+        switch rowContent {
+        case .split(let split): closesChips = split.onChipClose != nil
+        case .tab(let tab): hasPeek = tab.peek != nil
+        case .pin(let pin): hasPeek = pin.peek != nil
+        default: break
+        }
         return TabListTable.Row(
           listRow: item.listRow, height: item.height, indent: item.indent, dropRow: dropRow(item),
           pressKind: item.pressKind(
-            isRecording: isRecording(item), showsSpeaker: showsSpeaker(item), closesChips: closesChips),
+            isRecording: isRecording(item), showsSpeaker: showsSpeaker(item), hasPeek: hasPeek,
+            closesChips: closesChips),
           isRenaming: isRenamed(item, by: renaming, in: allTabs), dragItem: item.dragItem,
           splitPage: splitPage(of: item),
           content: rowContent,

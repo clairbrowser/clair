@@ -15,13 +15,14 @@ enum TabListPress {
   /// A row of the list, as a press sees it.
   enum RowKind: Equatable {
     /// A Today tab's row; its speaker shows while the tab plays or is muted,
-    /// 14 pt further in while it records.
-    case todayTab(showsSpeaker: Bool, isRecording: Bool = false)
+    /// 14 pt further in while it records. With a Peek, its × is before the
+    /// Peek's badge, which is the row's to press.
+    case todayTab(showsSpeaker: Bool, isRecording: Bool = false, hasPeek: Bool = false)
     /// A pinned tab's row; navigated away from its pinned URL, its icon is
     /// the Back to Pinned URL button, which moves in with the icon while it
     /// records. Its speaker shows as a Today tab's, after the "/" while
-    /// navigated away.
-    case pinnedTab(navigated: Bool, showsSpeaker: Bool = false, isRecording: Bool = false)
+    /// navigated away, and its button as a Today tab's with a Peek.
+    case pinnedTab(navigated: Bool, showsSpeaker: Bool = false, isRecording: Bool = false, hasPeek: Bool = false)
     /// A Today split's row: with a × on each chip while it's selected
     /// (`closesChips`), and otherwise one × at its trailing end.
     case todaySplit(closesChips: Bool)
@@ -107,17 +108,28 @@ enum TabListPress {
     }
     let pillMinX = Metrics.Row.inset + indent
     let pillMaxX = size.width - Metrics.Row.inset
-    // The close, − or × button at the pill's trailing end. In a pill with no
-    // room for both, the icon moves over the button's end, and takes the
-    // press there.
-    let buttonMinX = pillMaxX - Metrics.Row.closeTrailing - Metrics.Row.closeSize
+    // The close, − or × button at the pill's trailing end, or before a Peek's
+    // badge. In a pill with no room for both, the icon moves over the button's
+    // end, and takes the press there.
+    let (isIndented, hasPeek) =
+      switch kind {
+      case .todayTab(_, let isRecording, let hasPeek), .pinnedTab(_, _, let isRecording, let hasPeek):
+        (isRecording, hasPeek)
+      default: (false, false)
+      }
+    let place = Metrics.Row.button(
+      inPill: pillMaxX - pillMinX, iconEnd: Metrics.Row.iconStart(isRecording: isIndented) + Metrics.Row.iconSize,
+      hasPeek: hasPeek)
+    let buttonMinX = pillMaxX - place.trailing - place.size
+    // The rest of the pill after the button is the button's, but for a badge.
+    let buttonMaxX = place.trailing == Metrics.Row.closeTrailing ? size.width : buttonMinX + place.size
     let iconMinX = { (isRecording: Bool) in
       min(
         pillMinX + Metrics.Row.iconStart(isRecording: isRecording),
         buttonMinX + Metrics.Row.iconOverButton - Metrics.Row.iconSize)
     }
     let trailingButton = { (isRecording: Bool) in
-      point.x >= max(buttonMinX, iconMinX(isRecording) + Metrics.Row.iconSize)
+      point.x >= max(buttonMinX, iconMinX(isRecording) + Metrics.Row.iconSize) && point.x < buttonMaxX
     }
     // The speaker, where the pill has room for it before the button.
     let speaker = { (isRecording: Bool, gap: CGFloat) -> Bool in
@@ -126,13 +138,13 @@ enum TabListPress {
       return maxX <= buttonMinX && point.x >= minX && point.x < maxX
     }
     switch kind {
-    case .todayTab(let showsSpeaker, let isRecording):
+    case .todayTab(let showsSpeaker, let isRecording, _):
       if trailingButton(isRecording) { return Effect() }
       if showsSpeaker && speaker(isRecording, Metrics.Row.speakerLeading) { return Effect() }
       return Effect(shrinks: true, selects: .row, drags: true)
     case .namedSplit:
       return trailingButton(false) ? Effect() : Effect(shrinks: true, selects: .row, drags: true)
-    case .pinnedTab(let navigated, let showsSpeaker, let isRecording):
+    case .pinnedTab(let navigated, let showsSpeaker, let isRecording, _):
       if trailingButton(isRecording) { return Effect() }
       let speakerGap = navigated ? Metrics.PinnedRow.slashWidth : Metrics.Row.speakerLeading
       if showsSpeaker && speaker(isRecording, speakerGap) { return Effect() }

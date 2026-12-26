@@ -38,9 +38,10 @@ class TabListTitleCell: TabListCell {
   /// The recording dot, made the first time the row needs it: most rows
   /// never show it.
   private(set) var recordingDot: RecordingDotView?
-  /// The title's end and the badge's, by what shows after them.
+  /// The title's end, by what shows after it.
   private var titleEnds: [Trailing: NSLayoutConstraint] = [:]
-  private var badgeEnds: (beforeButton: NSLayoutConstraint, atEdge: NSLayoutConstraint)?
+  /// The button's end: the pill's, or further in, before the badge.
+  private var buttonEnd: NSLayoutConstraint!
   /// The badge at the trailing end, if the row has one by now.
   private(set) var badge: NSView?
 
@@ -94,6 +95,7 @@ class TabListTitleCell: TabListCell {
     // A pill with no room for the title has none, and its icon keeps its
     // place.
     titleEnds.values.forEach { $0.priority = .defaultHigh }
+    buttonEnd = button.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.Row.closeTrailing)
     NSLayoutConstraint.activate([
       column.topAnchor.constraint(equalTo: pill.topAnchor), column.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
       block.centerYAnchor.constraint(equalTo: column.centerYAnchor),
@@ -101,8 +103,7 @@ class TabListTitleCell: TabListCell {
       titleLabel.leadingAnchor.constraint(equalTo: column.leadingAnchor),
       titleLabel.trailingAnchor.constraint(equalTo: column.trailingAnchor),
       column.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
-      button.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.Row.closeTrailing),
-      button.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+      buttonEnd, button.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
     button.isHidden = true
     updateTrailing()
@@ -146,7 +147,10 @@ class TabListTitleCell: TabListCell {
     dot.isShared = indicators.contains(.shared)
     if dot.isHidden == shows { dot.isHidden = !shows }
     let start = Metrics.Row.iconStart(isRecording: shows)
-    if leadingStart.constant != start { leadingStart.constant = start }
+    guard leadingStart.constant != start else { return }
+    leadingStart.constant = start
+    // The icon leaves the badge and the button another room.
+    updateTrailing()
   }
 
   /// The dot, before the leading view, where that starts without it, in the
@@ -245,60 +249,66 @@ class TabListTitleCell: TabListCell {
     }
   }
 
+  /// Where the row's icon ends in a pill with room for it.
+  private var iconEnd: CGFloat {
+    // Not placed yet while the cell is made.
+    (leadingStart?.constant ?? Metrics.Row.horizontalPadding) + Metrics.Row.iconSize
+  }
+
   /// Hides the speaker and the badge in a pill with no room for them beside
   /// the icon and the button, as deep in folders in a narrow sidebar.
   private func hideWithoutRoom() {
     // A box not laid out yet has no width.
     let width = box.bounds.width
     guard width > 0 || speakerView != nil else { return }
-    let iconEnd = leadingStart.constant + Metrics.Row.iconSize
-    let room = width - (button.isHidden ? 0 : Metrics.Row.closeTrailing + Metrics.Row.closeSize)
+    let room = width - (button.isHidden ? 0 : -buttonEnd.constant + button.buttonSize.width)
     if let speakerView {
       let end = iconEnd + (speakerStart?.constant ?? 0) + Metrics.Row.closeSize
       speakerView.setHidden(speakerIsGone || width > 0 && end > room)
     }
     // Clear rather than hidden, which says whether the tab has a Peek.
     if let badge, !badge.isHidden {
-      let after = button.isHidden ? Metrics.PeekBadge.trailing : Metrics.Row.titleGap
-      let alpha: CGFloat = iconEnd + Metrics.PeekBadge.size + after > room ? 0 : 1
+      let hasRoom =
+        button.isHidden
+        ? iconEnd + Metrics.PeekBadge.size + Metrics.PeekBadge.trailing <= width
+        : -buttonEnd.constant > Metrics.Row.closeTrailing
+      let alpha: CGFloat = hasRoom ? 1 : 0
       if badge.alphaValue != alpha { badge.alphaValue = alpha }
     }
   }
 
-  /// Puts `badge` between the title and the button, 8 points before the
-  /// button, or 6 from the pill's end while the button is hidden.
+  /// Puts `badge` 6 points from the pill's end, where it stays as the button
+  /// comes and goes before it, as in Arc.
   final func placeBadge(_ badge: NSView) {
     box.addSubview(constrained: badge, positioned: .below, relativeTo: button)
-    let ends = (
-      beforeButton: badge.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -Metrics.Row.titleGap),
-      atEdge: badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.PeekBadge.trailing)
-    )
-    badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor).isActive = true
+    NSLayoutConstraint.activate([
+      badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.PeekBadge.trailing),
+      badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+    ])
     let titleEnd = column.trailingAnchor.constraint(
       equalTo: badge.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
     titleEnd.priority = .defaultHigh
     titleEnds[.badge] = titleEnd
-    badgeEnds = ends
     self.badge = badge
     updateTrailing()
   }
 
-  /// Ends the title, and the badge, before what shows after them: the title
-  /// at the button's frame, or 16 points before the badge, the badge 8
-  /// before the button, and with neither, the title 17 points before the
-  /// pill's end.
+  /// Places the button before the badge, or at the pill's end, and ends the
+  /// title before what shows after it: at the button's frame, 16 points
+  /// before the badge, or with neither, 17 points before the pill's end.
   final func updateTrailing() {
     let showsButton = !button.isHidden
     let showsBadge = badge.map { !$0.isHidden } ?? false
-    let titleEnd: Trailing = showsBadge ? .badge : showsButton ? .button : .edge
+    // A box not laid out yet has no width, and most have room.
+    let width = box.bounds.width > 0 ? box.bounds.width : .infinity
+    // Placed while hidden too: it can hold the icon's place then.
+    let place = Metrics.Row.button(inPill: width, iconEnd: iconEnd, hasPeek: showsBadge)
+    button.buttonSize = NSSize(width: place.size, height: place.size)
+    if buttonEnd.constant != -place.trailing { buttonEnd.constant = -place.trailing }
+    let titleEnd: Trailing = showsButton ? .button : showsBadge ? .badge : .edge
     // Off first, so no two hold at once.
     for (trailing, constraint) in titleEnds where trailing != titleEnd && constraint.isActive {
       constraint.isActive = false
-    }
-    if let (beforeButton, atEdge) = badgeEnds {
-      let (off, on) = showsButton ? (atEdge, beforeButton) : (beforeButton, atEdge)
-      if off.isActive { off.isActive = false }
-      if !on.isActive { on.isActive = true }
     }
     if titleEnds[titleEnd]?.isActive == false { titleEnds[titleEnd]?.isActive = true }
     let holdsIcon = showsButton || keepsIconPlace
@@ -416,11 +426,11 @@ class TabListTitleCell: TabListCell {
   /// button again, and so on for as long as the pointer rests there.
   private var keepsIconPlace = false
 
-  /// The speaker and the badge show where the row has room for them, which
-  /// its width and the button say.
+  /// The speaker and the badge show where the row has room for them, and the
+  /// button before the badge, which the row's width and the button say.
   override func layout() {
     super.layout()
-    hideWithoutRoom()
+    updateTrailing()
   }
 }
 
@@ -431,8 +441,8 @@ struct TooltipKey: Equatable {
   let canPin: Bool
 }
 
-/// The × or − at a row's trailing end: 26 pt with a small bold glyph, as in
-/// Arc.
+/// The × or − at a row's trailing end: 26 pt with a small bold glyph, or 24 pt
+/// before a Peek's badge, as in Arc.
 final class RowButton: IconButton {
   private let strokes = RowButtonStrokes()
   /// The row's icon, beside the button: where the two overlap, in a pill with
@@ -524,7 +534,7 @@ final class TabCell: TabListTitleCell {
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.tabRow")
     box.elementOrder = { [unowned self] in
-      [recordingDot, icon, speakerView, field, titleLabel, peekBadgeView, button]
+      [recordingDot, icon, speakerView, field, titleLabel, button, peekBadgeView]
     }
     button.show(
       "xmark",
@@ -860,7 +870,7 @@ final class PinCell: TabListTitleCell {
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.pinRow")
     box.elementOrder = { [unowned self] in
-      [recordingDot, icon, slash, speakerView, field, titleLabel, backLabel, backButton, peekBadge, button]
+      [recordingDot, icon, slash, speakerView, field, titleLabel, backLabel, backButton, button, peekBadge]
     }
     peekBadge.isHidden = true
     slash.isHidden = true
