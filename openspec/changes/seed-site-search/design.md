@@ -24,7 +24,7 @@ Clair adds each site to `TemplateURLService`. The alternative, a list the comman
 
 ### D2. A hook where Chromium creates the service
 
-`engine/patches/clair/site-search.patch` adds one call to `TemplateURLServiceFactory::BuildServiceInstanceForBrowserContext`, `clair::AddSiteSearchesWhenLoaded(profile, service)`, with its include (`nogncheck`, as Clair's other hooks) and the `BUILD.gn` entries. The code is in `engine/overlay/chrome/browser/clair/clair_site_search.{h,mm}`.
+`engine/patches/clair/site-search.patch` adds one call to `TemplateURLServiceFactory::BuildServiceInstanceForBrowserContext`, `clair::AddSiteSearchesWhenLoaded(profile, service)`, with its include (`nogncheck`, as Clair's other hooks) and the `BUILD.gn` entries. The code is in `engine/overlay/chrome/browser/clair/`: `clair_site_search.{h,mm}` adds the sites, and `clair_site_search_list.{h,mm}` is the list, in plain C++ so that a script test covers it without Chromium.
 
 It registers `RegisterOnLoadedCallback` and never calls `Load()`, so nothing loads earlier than it does today. Whatever loads the service first gets the sites before it can list them. The subscription is kept as the profile's user data.
 
@@ -85,7 +85,7 @@ All are version 1 (D3). They are added in this order, which D6 uses. ungoogled-c
 
 ### D6. The partial match is in Clair's autocomplete, not Chromium's
 
-`-resultChanged` in `clair_autocomplete.mm` already copies each row's offered keyword to `ClairUI`. When the first row has none, the bar isn't in keyword mode and the text has no space or slash, it asks `TemplateURLService::AddMatchingKeywords` for keywords starting with the text. It keeps active, ordinary entries that take a search, and offers the one with the lowest ID, which is the one added first.
+`-resultChanged` in `clair_autocomplete.mm` already copies each row's offered keyword to `ClairUI`. When the first row has none and the bar isn't in keyword mode, it asks `TemplateURLService::AddMatchingKeywords` for keywords starting with the text. It keeps active, ordinary entries that take a search, and offers the one with the lowest ID, which is the one added first.
 
 Built-in engines are left out: they match without being activated, so `b` would offer Bing. The first row still opens what it says: only Tab uses the offer.
 

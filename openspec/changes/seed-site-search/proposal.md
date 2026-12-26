@@ -33,5 +33,5 @@ None.
 - **`ClairUI`:** `CommandBarModel` remembers what was typed before Tab. No new strings: site names are brand names.
 - **Existing users:** the 17 sites appear in each profile's list at the first use after the update.
 - **Privacy:** adding and offering a site sends nothing. Clair contacts it only when the user runs a search there. The region and language are read from the Mac's settings, not looked up.
-- **Tests:** unit tests for `CommandBarModel`, and runtime tests for the seeding and the offer.
-- **Docs:** `docs/product.md`, `docs/reference/arc-window.md`, `docs/building.md`, and a Changie fragment.
+- **Tests:** unit tests for `CommandBarModel`, a script test for the list with its stores and editions, and runtime tests for the seeding and the offer.
+- **Docs:** `docs/product.md`, `docs/reference/arc-window.md`, `scripts/engine/README.md`, and a Changie fragment.
