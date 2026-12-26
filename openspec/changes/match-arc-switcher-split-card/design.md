@@ -44,7 +44,7 @@ Alternatives:
 
 ### The favicons are placed under their thumbnails
 
-Each favicon's leading edge is constrained to its own thumbnail's, at the height the label row has now. The title stays in that row for a single tab.
+Each favicon's centre is constrained to its own thumbnail's, at the height the label row has now. The centres are always more than 70 points apart, so the favicons never meet, however narrow a pane is. The title stays in that row for a single tab.
 
 ### The shadow and the frame follow the appearance
 

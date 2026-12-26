@@ -33,11 +33,11 @@ A split's thumbnail SHALL show its page from the top, filling the thumbnail with
 - **THEN** each thumbnail is as sharp as a single tab's preview
 
 ### Requirement: A split's favicons
-A split's card SHALL show each page's favicon below that page's thumbnail, starting 2 points in from the thumbnail's leading edge, as a single tab's favicon starts from its preview's.
+A split's card SHALL show each page's favicon centred below that page's thumbnail, as in Arc, at the height of a single tab's favicon.
 
 #### Scenario: Two favicons
 - **WHEN** the card of a split of "News", on the left, and "Docs" shows
-- **THEN** the favicon of "News" is below the left thumbnail's leading edge, and the favicon of "Docs" below the right one's
+- **THEN** the favicon of "News" is centred below the left thumbnail, and the favicon of "Docs" below the right one
 
 ### Requirement: A preview's corners and shadow
 Every card's preview, a split's frame included, SHALL have rounded corners of about 6.5 points and cast a soft black shadow, selected or not, as in Arc: 3 points down with a blur radius of 7 points, at 15 % in Light Mode and 40 % in Dark Mode.

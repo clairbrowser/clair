@@ -10,9 +10,9 @@
 
 - [ ] 2.1 Add the leading pane's share to `SwitcherCard`, and lay a split's two thumbnails out by it in the frame, with their corners and the frame's colour. Ask for each preview at its thumbnail's size. Verify with a unit test of the widths for equal and unequal shares, `aSplitsCardShowsItsTwoPagesAndFavicons`, updated, and `itsLayoutIsSound`, and remove `thePagesShareTheCard` with `pageFrames`.
 - [ ] 2.2 Fill each page's bounds from its top, centred across. Verify with a unit test of a page wider and one narrower than its thumbnail.
-- [ ] 2.3 Put each favicon of a split under its thumbnail's leading edge. Verify with `aSplitsCardShowsItsTwoPagesAndFavicons`, and that `theLabelStartsAtThePreviewsEdgeAndALongTitleIsCutShort` still passes.
+- [ ] 2.3 Centre each favicon of a split under its thumbnail. Verify with `aSplitsCardShowsItsTwoPagesAndFavicons`, and that `theLabelStartsAtThePreviewsEdgeAndALongTitleIsCutShort` still passes.
 - [ ] 2.4 Give every preview its new corners and shadow. Verify with the captures of 3.2.
-- [ ] 2.5 Add Arc's split card and preview style to `docs/reference/arc-tab-switcher.md`, and the favicons' place to "Where Clair differs from Arc on purpose" in `docs/product.md`. Verify that nothing else in either contradicts them.
+- [ ] 2.5 Add Arc's split card and preview style to `docs/reference/arc-tab-switcher.md`. Verify that nothing else in the note contradicts them.
 
 ## 3. Integration
 
