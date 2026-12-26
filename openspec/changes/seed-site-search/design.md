@@ -14,7 +14,7 @@ See proposal.md for why, and the specs for the behavior. What shapes the approac
 
 **Goals:** one list of site searches, Chromium's, with no second list in `ClairUI`; no added work at launch; a later update can add sites to profiles that already have the list.
 
-**Non-Goals:** changing or removing, in a profile that has it, a site Clair added earlier.
+**Non-Goals:** changing or removing, in a profile that has it, a site Clair added earlier. That's why Amazon and Wikipedia are local from the first version: a profile given `amazon.com` keeps it.
 
 ## Decisions
 
@@ -67,19 +67,19 @@ Clair's entries are active and not `safe_for_autoreplace`, as those added in set
 | Google Calendar | `https://calendar.google.com/calendar/u/0/r/search?q={searchTerms}` |
 | Google Docs | `https://docs.google.com/document/u/0/?q={searchTerms}` |
 | Dropbox | `https://www.dropbox.com/search/personal?query={searchTerms}` |
-| Amazon | `https://www.amazon.com/s?k={searchTerms}` |
+| Amazon | `https://www.<store>/s?k={searchTerms}` (D9) |
 | GitHub | `https://github.com/search?q={searchTerms}` |
 | Figma | `https://www.figma.com/files/search?q={searchTerms}` |
 | X | `https://x.com/search?q={searchTerms}` |
 | YouTube | `https://www.youtube.com/results?search_query={searchTerms}` |
-| Wikipedia | `https://www.wikipedia.org/w/index.php?search={searchTerms}` |
+| Wikipedia | `https://<edition>.wikipedia.org/w/index.php?search={searchTerms}` (D9) |
 | Reddit | `https://www.reddit.com/search/?q={searchTerms}` |
 | SoundCloud | `https://soundcloud.com/search?q={searchTerms}` |
 | LinkedIn | `https://www.linkedin.com/search/results/all/?keywords={searchTerms}` |
 | Apple Music | `https://music.apple.com/search?term={searchTerms}` |
 | Spotify | `https://open.spotify.com/search/{searchTerms}` |
 
-Each was requested on 2026-12-25, signed out. Ten answered at their search address (HTTP 200; what the page showed wasn't checked). Drive, Gmail, Calendar, Docs, Dropbox, Figma and LinkedIn answered with a sign-in page, so their results are still to be checked signed in (task 1.4). Apple Music's address names no country and is redirected to one.
+Each was requested on 2026-12-25, signed out. Ten answered at their search address (HTTP 200; what the page showed wasn't checked). Drive, Gmail, Calendar, Docs, Dropbox, Figma and LinkedIn answered with a sign-in page, so their results are still to be checked signed in (task 1.4). Apple Music's address names no country, and the site redirects to one itself.
 
 All are version 1 (D3). They are added in this order, which D6 uses. ungoogled-chromium's domain substitution rewrites Google and YouTube addresses only in the files on its list, and overlay files aren't on it.
 
@@ -99,7 +99,31 @@ Built-in engines are left out: they match without being activated, so `b` would 
 
 The field's icon comes from the profile's favicon database, and stays the magnifier when that has none. Fetching icons would contact 17 sites the user may never open, and shipping them would put other companies' logos in the app.
 
+### D9. Amazon by region, Wikipedia by language
+
+Both are read once, as the sites are added, from macOS: the region from `NSLocale.currentLocale`, the language from the first of `NSLocale.preferredLanguages`. Both follow what the user set in System Settings, including a language set for Clair alone. Nothing is asked over the network.
+
+They are the only two of the 17 that need it. Apple Music picks the country itself, and the others have one address everywhere. Wikipedia's `www.wikipedia.org` address isn't enough: it goes to the English edition even for a browser that asks for German.
+
+**Amazon's store, by region code.** The store's host is also the keyword, so `amazon.de` typed whole is offered too; `ama` finds any of them.
+
+| Regions | Store |
+|---|---|
+| CA, DE, EG, ES, FR, IE, IN, IT, NL, PL, SA, SE, SG, AE | `amazon.` and the code in lower case |
+| AU, BE, BR, MX, TR | `amazon.com.` and the code in lower case |
+| GB, JP, ZA | `amazon.co.uk`, `amazon.co.jp`, `amazon.co.za` |
+| AT | `amazon.de`, where `amazon.at` leads |
+| Any other | `amazon.com` |
+
+**Wikipedia's edition, by language code,** without script or region (`zh-Hant` is `zh`, `pt-BR` is `pt`): `ar`, `bg`, `ca`, `cs`, `da`, `de`, `el`, `en`, `es`, `et`, `eu`, `fa`, `fi`, `fr`, `he`, `hi`, `hr`, `hu`, `id`, `it`, `ja`, `ka`, `ko`, `lt`, `lv`, `ms`, `nl`, `nn`, `pl`, `pt`, `ro`, `ru`, `sk`, `sl`, `sr`, `sv`, `ta`, `th`, `tr`, `uk`, `ur`, `vi` and `zh`; `nb` and `no` are `no`; any other is `en`. The keyword stays `wikipedia.org`, since `wiki` isn't the start of `de.wikipedia.org`.
+
+Requested on 2026-12-25, every edition answered, and so did 10 of the 23 stores. The other 13 held off an automated request (HTTP 202 or 503), so their addresses are still to be opened in a browser (task 1.4). All stores use the same path.
+
+*Alternatives:* a full list for each locale, which would repeat 15 sites in every one; Chromium's country (`regional_capabilities`), which decides the search engine choice and isn't what the user set in System Settings.
+
 ## Risks / Trade-offs
+
+- **[Someone who moves, or changes their Mac's language, keeps the first store and edition]** → They can edit the entry in settings. Following the change would overwrite an entry that is theirs to edit.
 
 - **[A single letter now offers a site, so `d` followed by Tab enters Google Drive's search]** → Tab did nothing there before, Return is unchanged, and Delete undoes it.
 - **[A crash just after the first use could save the preference but not the entries, and the sites would never be added]** → The two are written within seconds of each other, by different files. The window is accepted: the user can add a site in settings, and the opposite order would bring removed sites back.

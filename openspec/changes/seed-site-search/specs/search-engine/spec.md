@@ -6,7 +6,7 @@
 Every profile, new or existing, SHALL have the same 17 active site searches of well-known sites, each under its keyword, without the user visiting a site or activating it.
 
 #### Scenario: The sites
-- **WHEN** a new profile's search engines are listed
+- **WHEN** a new profile's search engines are listed on a Mac set to the United States and English
 - **THEN** the active site searches are Google Drive (`drive.google.com`), Gmail (`mail.google.com`), Google Maps (`maps.google.com`), Google Calendar (`calendar.google.com`), Google Docs (`docs.google.com`), Dropbox (`dropbox.com`), Amazon (`amazon.com`), GitHub (`github.com`), Figma (`figma.com`), X (`x.com`), YouTube (`youtube.com`), Wikipedia (`wikipedia.org`), Reddit (`reddit.com`), SoundCloud (`soundcloud.com`), LinkedIn (`linkedin.com`), Apple Music (`music.apple.com`) and Spotify (`spotify.com`)
 
 #### Scenario: New profile
@@ -20,6 +20,32 @@ Every profile, new or existing, SHALL have the same 17 active site searches of w
 #### Scenario: Guest window
 - **WHEN** the user types `youtube.com` in a guest window's command bar
 - **THEN** "Search YouTube" is offered
+
+### Requirement: Amazon's site search is the local store
+The Amazon site search SHALL be the store of the Mac's region when Clair adds it, with the store's host as its keyword, or `amazon.com` for a region without a store. A later change of region SHALL NOT change it.
+
+#### Scenario: A region with a store
+- **WHEN** a new profile is made on a Mac whose region is Germany, and the user types `ama`, presses Tab, types `otter` and presses Return
+- **THEN** the results open on `www.amazon.de`, and the entry's keyword is `amazon.de`
+
+#### Scenario: A region without a store
+- **WHEN** a new profile is made on a Mac whose region is Norway
+- **THEN** its Amazon site search is `amazon.com`
+
+#### Scenario: The region changes later
+- **WHEN** a profile has `amazon.com`, and the user changes the Mac's region to Germany and relaunches Clair
+- **THEN** the profile still has `amazon.com`, and no second Amazon
+
+### Requirement: Wikipedia's site search is in the user's language
+The Wikipedia site search SHALL search the edition in the Mac's first preferred language when Clair adds it, or the English one for a language Clair has no edition for. Its keyword SHALL be `wikipedia.org` in every language. A later change of language SHALL NOT change it.
+
+#### Scenario: Another language
+- **WHEN** a new profile is made on a Mac whose first language is German, and the user types `wiki`, presses Tab, types `Otter` and presses Return
+- **THEN** the search opens on `de.wikipedia.org`
+
+#### Scenario: Language and region differ
+- **WHEN** a new profile is made on a Mac set to English and Germany
+- **THEN** Wikipedia searches `en.wikipedia.org`, and Amazon is `amazon.de`
 
 ### Requirement: Site searches are the user's to change
 The site searches SHALL be entries of the profile's search engines in Chromium's settings, which the user can edit, deactivate and remove as any other. The command bar SHALL offer only what that list holds as active. Clair SHALL add each site once per profile: one the user edited, deactivated or removed SHALL stay so across relaunches and updates.
@@ -37,8 +63,8 @@ The site searches SHALL be entries of the profile's search engines in Chromium's
 - **THEN** Reddit is still inactive, and the command bar doesn't offer it
 
 #### Scenario: Changing a site's address
-- **WHEN** the user changes Amazon's URL there to `https://www.amazon.de/s?k=%s`, relaunches Clair and searches Amazon from the command bar
-- **THEN** the results open on `www.amazon.de`
+- **WHEN** the user changes GitHub's URL there to `https://github.com/search?type=code&q=%s`, relaunches Clair and searches GitHub from the command bar
+- **THEN** the results open at that address
 
 ### Requirement: Sites added by a later version
 When an update of Clair adds sites to its list, every existing profile SHALL get the new sites, and only those: a site it was given before SHALL NOT be added again.
