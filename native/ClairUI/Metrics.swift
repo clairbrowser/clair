@@ -280,12 +280,13 @@ enum Metrics {
     static let recordingDotInset: CGFloat = 5
   }
 
-  /// A Peek's favicon on its tab's row: a 24 pt tile holding a 14 pt favicon,
-  /// 6 pt from the pill's end. The row's button shows before it, as large and
-  /// 2 pt from it.
+  /// A Peek's favicon on its tab's row: a 24 pt tile holding a favicon as
+  /// large as the row's, 6 pt from the pill's end and from the title. The
+  /// row's button shows before it, as large and 2 pt from it.
   enum PeekBadge {
     static let size: CGFloat = 24
-    static let faviconSize: CGFloat = 14
+    static let faviconSize = Row.faviconSize
+    static let titleGap: CGFloat = 6
     static let trailing: CGFloat = 6
     static let buttonGap: CGFloat = 2
   }

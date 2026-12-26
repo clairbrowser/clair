@@ -286,7 +286,7 @@ class TabListTitleCell: TabListCell {
       badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
     let titleEnd = column.trailingAnchor.constraint(
-      equalTo: badge.leadingAnchor, constant: -2 * Metrics.Row.titleGap)
+      equalTo: badge.leadingAnchor, constant: -Metrics.PeekBadge.titleGap)
     titleEnd.priority = .defaultHigh
     titleEnds[.badge] = titleEnd
     self.badge = badge
@@ -294,7 +294,7 @@ class TabListTitleCell: TabListCell {
   }
 
   /// Places the button before the badge, or at the pill's end, and ends the
-  /// title before what shows after it: at the button's frame, 16 points
+  /// title before what shows after it: at the button's frame, 6 points
   /// before the badge, or with neither, 17 points before the pill's end.
   final func updateTrailing() {
     let showsButton = !button.isHidden
@@ -729,12 +729,14 @@ final class SpeakerButtonView: FadingIconButton {
 final class PeekBadgeView: ElementView {
   private let tile = PillView()
   private let icon = PageIconView()
+  private let faviconSize: CGFloat
 
-  init() {
+  init(faviconSize: CGFloat = Metrics.PeekBadge.faviconSize) {
+    self.faviconSize = faviconSize
     super.init(identifier: "clair.peekBadge")
     tile.cornerRadius = 7
     tile.fill = SidebarFill.badgeColor
-    icon.faviconSize = Metrics.PeekBadge.faviconSize
+    icon.faviconSize = faviconSize
     for view in [tile, icon] {
       addSubview(constrained: view)
       NSLayoutConstraint.activate([
@@ -759,7 +761,7 @@ final class PeekBadgeView: ElementView {
   /// its title changes: a lookup in the catalog costs more than the rest of
   /// a row's layout.
   func show(_ peek: any ClairTab) {
-    icon.icon = peek.favicon.map { .favicon($0) } ?? .globe(size: Metrics.PeekBadge.faviconSize)
+    icon.icon = peek.favicon.map { .favicon($0) } ?? .globe(size: faviconSize)
     guard peek.title != labelTitle else { return }
     labelTitle = peek.title
     let label =
