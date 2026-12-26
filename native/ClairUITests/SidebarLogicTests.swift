@@ -269,6 +269,25 @@ struct CommandBarTests {
     #expect(model.text == "wiki")
   }
 
+  /// Tab searches what follows the keyword, and Delete puts back what was typed
+  /// for it: part of the keyword, or all of it, in the case it was typed
+  /// (command-bar spec, "Site search from the start of a keyword").
+  @Test(arguments: [("You", "", "You"), ("YouTube.com otters", "otters", "YouTube.com")])
+  func deletePutsBackWhatWasTypedForTheKeyword(typed: String, searched: String, back: String) {
+    let (browser, model, _) = open(.newTab)
+    model.setText(typed)
+    browser.autocomplete?.post([
+      FakeSuggestion(id: 1, kind: .search, contents: typed, keyword: "youtube.com", keywordName: "YouTube")
+    ])
+    #expect(model.acceptKeyword())
+    #expect(model.text == searched)
+    #expect(browser.autocomplete?.queries.last == searched)
+    model.setText("")
+    #expect(model.deleteBackwardInEmptyField())
+    #expect(model.text == back)
+    #expect(browser.autocomplete?.queries.last == back)
+  }
+
   /// As in Arc, the engine's icon replaces the magnifier while its search is
   /// offered and in keyword mode (command-bar spec, "Site search keywords").
   @Test func fieldShowsTheOfferedEnginesIcon() {

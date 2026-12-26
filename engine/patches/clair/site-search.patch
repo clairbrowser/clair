@@ -1,0 +1,46 @@
+# Gives every profile searches of well-known sites (search-engine spec, "Site
+# searches in every profile"). Chromium collects a site's search only once the
+# user has searched there, and leaves it inactive. This hands each profile's
+# search engines to the overlay's clair_site_search.mm as Chromium creates
+# them; which sites are added, and when, is decided there. The factory is where
+# every profile's are created, a guest's included, whether the command bar, the
+# settings page or a page's search form asks for them first.
+#
+# - chrome/browser/BUILD.gn: the overlay's sources.
+
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4694,6 +4694,10 @@
+       "clair/clair_pin_store.mm",
+       "clair/clair_profiles.h",
+       "clair/clair_profiles.mm",
++      "clair/clair_site_search.h",
++      "clair/clair_site_search.mm",
++      "clair/clair_site_search_list.h",
++      "clair/clair_site_search_list.mm",
+       "clair/clair_space_store.h",
+       "clair/clair_space_store.mm",
+       "clair/clair_space_tabs.h",
+--- a/chrome/browser/search_engines/template_url_service_factory.cc
++++ b/chrome/browser/search_engines/template_url_service_factory.cc
+@@ -12,6 +12,7 @@
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/clair/clair_site_search.h"  // nogncheck
+ #include "chrome/browser/history/history_service_factory.h"
+ #include "chrome/browser/metrics/profile_metrics_service_factory.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -129,7 +130,11 @@
+   }
+ #endif
+ 
+-  return BuildInstanceFor(profile);
++  // Clair: adds its site searches once the search engines have loaded.
++  std::unique_ptr<KeyedService> service = BuildInstanceFor(profile);
++  clair::AddSiteSearchesWhenLoaded(
++      profile, static_cast<TemplateURLService*>(service.get()));
++  return service;
+ }
+ 
+ void TemplateURLServiceFactory::RegisterProfilePrefs(
