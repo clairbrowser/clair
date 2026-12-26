@@ -139,11 +139,21 @@ final class SiteSearchTests: NativeWindowTestCase {
     }
   }
 
+  /// The default profile's preferences, and Clair's among them, while Clair is
+  /// quit.
+  private func clairPreferences(_ browser: Browser) throws -> (all: [String: Any], clair: [String: Any]) {
+    let all = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(contentsOf: browser.preferencesFile)) as? [String: Any])
+    return (all, all["clair"] as? [String: Any] ?? [:])
+  }
+
   /// Starts Clair on the test's profile again, has the command bar load its
   /// search engines, and quits.
-  private func relaunch(_ browser: Browser, offering offered: [String: String?]) async throws {
+  private func relaunch(
+    _ browser: Browser, arguments: [String] = [], offering offered: [String: String?]
+  ) async throws {
     // English first: the tests read the offers. German is in the region.
-    try await browser.start(arguments: try sitesAtTheTestServer(), locale: "en_DE")
+    try await browser.start(arguments: try sitesAtTheTestServer() + arguments, locale: "en_DE")
     browser.ui.activate()
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
     let field = try openCommandBar(browser)
@@ -159,7 +169,7 @@ final class SiteSearchTests: NativeWindowTestCase {
   /// from before Clair had the list gets the sites it lacks, active, in place
   /// of the ones Chromium collected, and keeps the user's own (search-engine
   /// spec, "Site searches are the user's to change" and "The profile's own
-  /// entries win").
+  /// entries win"), even when its database couldn't be opened the first time.
   func testSitesAreAddedOnceAndTheUsersOwnAreKept() async throws {
     let (browser, tab) = try await startWithPage(arguments: try sitesAtTheTestServer())
     tab.close()
@@ -196,12 +206,22 @@ final class SiteSearchTests: NativeWindowTestCase {
       DELETE FROM keywords WHERE keyword IN ('amazon.com', 'wikipedia.org');
       UPDATE keywords SET is_active = 0, safe_for_autoreplace = 1 WHERE keyword = 'figma.com';
       """)
-    var preferences = try XCTUnwrap(
-      JSONSerialization.jsonObject(with: Data(contentsOf: browser.preferencesFile)) as? [String: Any])
-    var clair = try XCTUnwrap(preferences["clair"] as? [String: Any], "The profile has no Clair preferences")
-    XCTAssertEqual(clair.removeValue(forKey: "site_searches_version") as? Int, 1, "The version of the list")
-    preferences["clair"] = clair
-    try JSONSerialization.data(withJSONObject: preferences).write(to: browser.preferencesFile)
+    var preferences = try clairPreferences(browser)
+    XCTAssertEqual(preferences.clair.removeValue(forKey: "site_searches_version") as? Int, 1, "The version of the list")
+    preferences.all["clair"] = preferences.clair
+    try JSONSerialization.data(withJSONObject: preferences.all).write(to: browser.preferencesFile)
+
+    // A launch that can't open the database, with a folder in its place, has
+    // the sites only in memory, so it mustn't count them as given.
+    let database = browser.dataDirectory.appending(path: "Default/Web Data")
+    let aside = browser.workDirectory.appending(path: "Web Data")
+    try FileManager.default.moveItem(at: database, to: aside)
+    try FileManager.default.createDirectory(at: database, withIntermediateDirectories: false)
+    try await relaunch(browser, arguments: ["--noerrdialogs"], offering: ["ama": "Search Amazon"])
+    XCTAssertNil(
+      try clairPreferences(browser).clair["site_searches_version"], "Sites that weren't stored count as given")
+    try FileManager.default.removeItem(at: database)
+    try FileManager.default.moveItem(at: aside, to: database)
     try await relaunch(browser, offering: ["ama": "Search Amazon", "fig": "Search Figma", "reddit.com": nil])
 
     let upgraded = try siteSearches(browser)

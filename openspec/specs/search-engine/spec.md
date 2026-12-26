@@ -110,6 +110,10 @@ The site searches SHALL be entries of the profile's search engines in Chromium's
 - **WHEN** a new profile's user opens `chrome://settings/searchEngines`
 - **THEN** the 17 sites are listed under "Site search" as active shortcuts, not under inactive ones
 
+#### Scenario: A launch that can't store them
+- **WHEN** Clair can't open the profile's search engine database on the launch that adds the sites, and can on the next one
+- **THEN** the profile has all of them after that next launch
+
 #### Scenario: Removing a site
 - **WHEN** the user removes YouTube there, quits and reopens Clair, and types `youtube.com`
 - **THEN** "Search YouTube" isn't offered, and YouTube isn't among the active shortcuts
