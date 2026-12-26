@@ -591,7 +591,7 @@ struct FakePinsTests {
 
   /// split-view spec, "How a split's menu shows its pages": the heading is
   /// macOS's, which can't be chosen, and a page without a favicon shows the
-  /// globe.
+  /// blank square.
   @Test func aMenusHeadingAndPageSubmenus() {
     let menu = MenuBuilder.menu([
       .heading("Tabs"), .pageSubmenu("News", nil, [.action("Copy Link") {}]), .symbol("Favorites", "star") {},

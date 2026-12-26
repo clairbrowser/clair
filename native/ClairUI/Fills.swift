@@ -113,8 +113,14 @@ enum PinFill {
     light: NSColor(white: 0, alpha: 0.065), dark: NSColor(white: 1, alpha: 0.065))
 }
 
-/// The tab switcher's fills.
-enum SwitcherFill {
-  /// The square that stands for a missing favicon.
-  static let blankIconColor = NSColor(light: NSColor(white: 0, alpha: 0.1), dark: NSColor(white: 1, alpha: 0.14))
+/// The fills of the square that stands for a missing favicon
+/// (`BlankPageIcon`), by place.
+enum BlankIconFill {
+  static let switcherColor = NSColor(light: NSColor(white: 0, alpha: 0.1), dark: NSColor(white: 1, alpha: 0.14))
+  /// Shares of the title's colour beside it: the label colour in a row and a
+  /// menu, and black or white on a dragged tab's card.
+  static let rowColor = NSColor(light: .primary(opacity: 0.18), dark: .primary(opacity: 0.28))
+  static let dragCardColor = NSColor(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.28))
+  static let menuColor = NSColor.primary(opacity: 0.35)
+  static let peekBadgeColor = NSColor(light: NSColor(white: 0, alpha: 0.13), dark: NSColor(white: 1, alpha: 0.13))
 }

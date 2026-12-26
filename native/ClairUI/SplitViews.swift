@@ -292,7 +292,7 @@ enum DraggedPageCard {
     let pixel = { (value: CGFloat) in (value * scale + 0.5).rounded(.down) / scale }
     let top = room.minY + (room.height - (iconBox + spacing + textHeight)) / 2
     let box = CGRect(x: card.midX - iconBox / 2, y: top, width: iconBox, height: iconBox)
-    drawIcon(icon, in: box, scale: scale, context: context)
+    drawIcon(icon, in: box, scale: scale)
     layout.drawGlyphs(
       forGlyphRange: layout.glyphRange(for: container),
       at: NSPoint(x: pixel(card.midX - textWidth / 2), y: pixel(box.maxY + spacing)))
@@ -300,25 +300,18 @@ enum DraggedPageCard {
     withExtendedLifetime(text) {}
   }
 
-  /// The favicon in the middle of `box`, or the globe that stands for one.
-  private static func drawIcon(_ icon: NSImage?, in box: CGRect, scale: CGFloat, context: CGContext) {
+  /// The favicon in the middle of `box`, or the blank square of a page
+  /// without one.
+  private static func drawIcon(_ icon: NSImage?, in box: CGRect, scale: CGFloat) {
     let pixel = { (value: CGFloat) in (value * scale + 0.5).rounded(.down) / scale }
-    if let icon {
-      NSGraphicsContext.current?.imageInterpolation = .high
-      icon.draw(
-        in: CGRect(
-          x: pixel(box.midX - iconSize / 2), y: pixel(box.midY - iconSize / 2), width: iconSize, height: iconSize),
-        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    let place = CGRect(
+      x: pixel(box.midX - iconSize / 2), y: pixel(box.midY - iconSize / 2), width: iconSize, height: iconSize)
+    guard let icon else {
+      BlankPageIcon.dragCard.draw(in: place)
       return
     }
-    guard
-      let globe = NSImage(systemSymbolName: "globe", accessibilityDescription: nil)?
-        .withSymbolConfiguration(
-          NSImage.SymbolConfiguration(pointSize: iconSize * PageIconView.pinGlobeShare, weight: .regular))
-    else { return }
-    SymbolDrawing.draw(
-      globe, color: .secondaryLabelColor, in: SymbolDrawing.rect(of: globe, centredIn: box, scale: scale),
-      scale: scale, context: context)
+    NSGraphicsContext.current?.imageInterpolation = .high
+    icon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
   }
 }
 
@@ -458,16 +451,16 @@ enum SplitRows {
     }
   }
 
-  /// A favicon sized for a menu item, or the globe that stands for a page
-  /// without one elsewhere, at the same size so titles stay aligned.
+  /// A favicon sized for a menu item, or the blank square of a page without
+  /// one, in the same room so titles stay aligned.
   static func menuIcon(_ image: NSImage?) -> NSImage {
     HistoryMenuBuilder.icon(image)
   }
 }
 
 extension NSMenuItem {
-  /// Shows a page's favicon, or the globe, beside the title: macOS 27 hides
-  /// menu item images unless they're asked to show.
+  /// Shows a page's favicon, or the blank square, beside the title: macOS 27
+  /// hides menu item images unless they're asked to show.
   func setFavicon(_ favicon: NSImage?) {
     image = SplitRows.menuIcon(favicon)
     if #available(macOS 27, *) {

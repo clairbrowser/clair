@@ -63,7 +63,7 @@ final class FavoriteTileView: ElementView {
   /// tile's top-trailing corner.
   static let badgeScale: CGFloat = 0.75
   static let badgeInset: CGFloat = 6
-  /// The badge's favicon or globe before it's scaled.
+  /// The badge's favicon before it's scaled.
   static let badgeIconSize: CGFloat = 14
   /// The recording dot's centre, this far in from the tile's trailing and
   /// bottom edges, as in Arc.
@@ -85,8 +85,7 @@ final class FavoriteTileView: ElementView {
   /// them, for the number of pages shown.
   private var segments: [NSLayoutGuide] = []
   private var segmentConstraints: [NSLayoutConstraint] = []
-  private let badge = PeekBadgeView(
-    faviconSize: FavoriteTileView.badgeIconSize, globeSize: FavoriteTileView.badgeIconSize)
+  private let badge = PeekBadgeView(faviconSize: FavoriteTileView.badgeIconSize)
   /// Over the tile's content, clear of its icon, while its page records.
   let recordingDot = RecordingDotView()
   /// Over the tile, above its icon, placed by anchors so the icon keeps its
@@ -166,7 +165,8 @@ final class FavoriteTileView: ElementView {
     if count != icons.count || chipCount != chips.count { makePages(count: count, chips: chipCount) }
     for (icon, page) in zip(icons, content.pages) {
       icon.icon = .pin(
-        page.icon, isLoading: content.isLoading && !content.isSplit, size: Metrics.FavoriteTile.iconSize)
+        page.icon, isLoading: content.isLoading && !content.isSplit,
+        placeholder: .globe(size: Metrics.FavoriteTile.iconSize * PageIconView.pinGlobeShare))
     }
     for (chip, page) in zip(chips, content.pages) { chip.setAccessibilityLabel(page.title) }
   }

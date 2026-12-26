@@ -582,7 +582,7 @@ struct SplitWindowTests {
     let menu = SplitButtonView.menu(entries, icon: { _ in nil }) { chosen = $0 }
     #expect(menu.items.map(\.title) == ["Split with Tab", "Mail", "", "New Tab"])
     #expect(menu.items[0].isSectionHeader)
-    // A page without a favicon shows the globe.
+    // A page without a favicon shows the blank square.
     #expect(menu.items[1].image === HistoryMenuBuilder.placeholderIcon)
     if #available(macOS 27, *) {
       #expect(menu.items[1].preferredImageVisibility == .visible)

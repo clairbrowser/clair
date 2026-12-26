@@ -17,7 +17,8 @@ enum MenuBuilder {
     /// A small title over the items below it, which can't be chosen.
     case heading(String)
     case submenu(String, [Entry])
-    /// A submenu of a page's, with its favicon, or the globe without one.
+    /// A submenu of a page's, with its favicon, or the blank square
+    /// without one.
     case pageSubmenu(String, NSImage?, [Entry])
     /// An action with an icon, as a tab with its favicon.
     case icon(String, NSImage?, () -> Void)

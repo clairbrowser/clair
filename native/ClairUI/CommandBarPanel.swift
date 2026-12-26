@@ -13,7 +13,7 @@ enum SuggestionDisplay {
     case .search: "magnifyingglass"
     case .URL: "globe"
     case .history: "clock"
-    // A tab whose page has no favicon shows the sidebar's globe.
+    // A tab whose page has no favicon, as in Arc.
     case .openTab: "globe"
     // The shape of Dia's bookmark button.
     case .bookmark: "bookmark"

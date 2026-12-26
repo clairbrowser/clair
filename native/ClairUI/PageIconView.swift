@@ -6,18 +6,18 @@ import AppKit
 
 /// A page's icon, centred in its frame: its favicon, a spinner while it loads
 /// without one, or a symbol or blank square that stands for it. It draws all
-/// but the spinner in its own bounds and centres the spinner by constraints; its
-/// intrinsic size is what it shows, and its container gives it the room it's
-/// centred in.
+/// but the spinner in its own bounds and centres the spinner by constraints;
+/// its intrinsic size is what it shows, and its container gives it the room
+/// it's centred in.
 final class PageIconView: ElementView {
   enum Icon: Equatable {
     case favicon(NSImage)
     case spinner
     /// The page has none.
     case globe(size: CGFloat)
-    /// The page has none, in the tab switcher: a faint rounded square the
-    /// favicon's size, as in Arc.
-    case blank
+    /// The page has none, in a place where a faint square stands for one. It
+    /// takes the favicon's room.
+    case blank(BlankPageIcon)
     /// Incognito's new tab: the crossed-out eye, near-white like the header's
     /// badge, as in Arc.
     case incognito
@@ -29,8 +29,6 @@ final class PageIconView: ElementView {
   private static let incognitoSize = NSSize(width: 17.5, height: 14)
   /// The globe's share of a favicon's size, where a pin's icon shows.
   static let pinGlobeShare: CGFloat = 0.8
-  /// The blank square's corner radius, as a share of its size: 4.5 pt at 16.
-  private static let blankRadiusShare: CGFloat = 4.5 / 16
 
   var icon: Icon? {
     didSet { if icon != oldValue { show() } }
@@ -110,13 +108,8 @@ final class PageIconView: ElementView {
       favicon.draw(
         in: centred(NSSize(width: faviconSize, height: faviconSize)), from: .zero, operation: .sourceOver,
         fraction: 1, respectFlipped: true, hints: nil)
-    case .blank:
-      guard let context = NSGraphicsContext.current?.cgContext else { return }
-      context.addPath(
-        CGPath.continuousRoundedRect(
-          centred(NSSize(width: faviconSize, height: faviconSize)), cornerRadius: faviconSize * Self.blankRadiusShare))
-      context.setFillColor(SwitcherFill.blankIconColor.cgColor)
-      context.fillPath()
+    case .blank(let blank):
+      blank.draw(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe, .incognito:
       guard let symbol, let context = NSGraphicsContext.current?.cgContext else { return }
       let scale = window?.backingScaleFactor ?? 2
@@ -152,12 +145,60 @@ final class PageIconView: ElementView {
     guard let window else { return .zero }
     let drawn: NSRect
     switch icon {
-    case .favicon, .blank: drawn = centred(NSSize(width: faviconSize, height: faviconSize))
+    case .favicon: drawn = centred(NSSize(width: faviconSize, height: faviconSize))
+    case .blank(let blank): drawn = blank.square(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe: drawn = centred(NSSize(width: Self.symbolSize, height: Self.symbolSize))
     case .incognito: drawn = centred(Self.incognitoSize)
     case .spinner: drawn = spinner?.frame ?? bounds
     case nil: drawn = bounds
     }
     return window.convertToScreen(convert(drawn, to: nil))
+  }
+}
+
+/// The faint rounded square that stands for a page without a favicon, as in
+/// Arc, in the middle of the favicon's place. Each place has its own look.
+struct BlankPageIcon: Equatable {
+  /// The square's side and its corners' radius, as shares of the favicon's
+  /// side.
+  let sizeShare: CGFloat
+  let cornerShare: CGFloat
+  let color: NSColor
+
+  /// A card of the tab switcher, below its preview and in a blank one.
+  static let switcher = BlankPageIcon(sizeShare: 1, cornerShare: 4.5 / 16, color: BlankIconFill.switcherColor)
+  /// A tab's row, a pinned tab's, and a split's chips.
+  static let row = BlankPageIcon(sizeShare: 14 / 16, cornerShare: 3 / 16, color: BlankIconFill.rowColor)
+  /// The card a tab dragged over the page turns into.
+  static let dragCard = BlankPageIcon(sizeShare: 14 / 16, cornerShare: 3 / 16, color: BlankIconFill.dragCardColor)
+  /// A page's item in a menu.
+  static let menu = BlankPageIcon(sizeShare: 14 / 16, cornerShare: 3 / 16, color: BlankIconFill.menuColor)
+  /// A Peek's badge, on a row and on a favorite.
+  static let peekBadge = BlankPageIcon(sizeShare: 1, cornerShare: 4 / 16, color: BlankIconFill.peekBadgeColor)
+
+  /// The square where a favicon would fill `place`.
+  func square(in place: CGRect) -> CGRect {
+    let inset = place.width * (1 - sizeShare) / 2
+    return place.insetBy(dx: inset, dy: inset)
+  }
+
+  /// Draws it where a favicon would fill `place`, in the current context, for
+  /// the appearance it's drawn in.
+  func draw(in place: CGRect) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    context.addPath(CGPath.continuousRoundedRect(square(in: place), cornerRadius: place.width * cornerShare))
+    context.setFillColor(color.cgColor)
+    context.fillPath()
+  }
+
+  /// An image with a favicon's `size`, for a menu's item. It keeps no drawing
+  /// of the square, so that the square follows the menu's appearance.
+  func image(size: NSSize) -> NSImage {
+    let image = NSImage(size: size, flipped: false) { place in
+      draw(in: place)
+      return true
+    }
+    image.cacheMode = .never
+    return image
   }
 }

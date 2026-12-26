@@ -783,7 +783,7 @@ struct TabListObservationTests {
     #expect(try icon(of: try cell(docs))?.icon == .spinner)
     w.browser.change(docs.with(isLoading: false))
     settle()
-    #expect(try icon(of: try cell(docs))?.icon == .globe(size: PageIconView.symbolSize))
+    #expect(try icon(of: try cell(docs))?.icon == .blank(.row))
   }
 
   @Test func aRowFollowsItsTabsSound() throws {

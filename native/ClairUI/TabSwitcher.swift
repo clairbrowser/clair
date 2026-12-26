@@ -512,7 +512,7 @@ final class TabSwitcherCardView: ElementView {
       icons.removeLast().removeFromSuperview()
     }
     for (icon, favicon) in zip(icons, card.favicons) {
-      icon.icon = favicon.map { .favicon($0) } ?? .blank
+      icon.icon = favicon.map { .favicon($0) } ?? .blank(.switcher)
     }
     if title.stringValue != card.title { title.stringValue = card.title }
     title.isHidden = card.title.isEmpty
@@ -761,7 +761,7 @@ final class SwitcherPreviewView: NSView {
       self.favicon.isHidden = preview != nil || favicon == nil
       CATransaction.commit()
       icon.isHidden = preview != nil || favicon != nil
-      icon.icon = .blank
+      icon.icon = .blank(.switcher)
     }
 
     /// Whether the favicon shows in the middle, for a page with no preview.
