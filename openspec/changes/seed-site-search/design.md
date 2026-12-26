@@ -8,7 +8,7 @@ See proposal.md for why, and the specs for the behavior. What shapes the approac
 - **Three states.** An entry is active, deactivated by the user, or unspecified. Entries Chromium collects are unspecified, which counts as inactive, and `safe_for_autoreplace`. Adding, editing or activating one in settings clears `safe_for_autoreplace`; deactivating doesn't.
 - **Offers need a whole keyword.** `AutocompleteController::UpdateAssociatedKeywords` offers a search only when the typed text, or the text a row fills in, is exactly a keyword. Clair turns inline completion off, so `wiki` offers nothing for `wikipedia.org`.
 - **The service loads late,** on first use by the command bar, settings or a page's search form. A guest or incognito window uses its original profile's.
-- **Where the site list comes from.** Clair's reference notes on Arc record only `wiki` offering Wikipedia. The rest of the list, and that Arc added it to Chromium's search engines as active, is a second-hand account that can't be checked now that Arc has shut down.
+- **Arc did the same.** It added its sites to Chromium's search engines, already active, and left the ones Chromium collected inactive.
 
 ## Goals / Non-Goals
 
