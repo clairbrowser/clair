@@ -171,6 +171,10 @@ A split's card SHALL show each page as a thumbnail of its own, with rounded corn
 - **WHEN** one page of a split has no preview yet and the split's card shows
 - **THEN** its thumbnail is blank, with its favicon in the middle, and both thumbnails keep their widths
 
+#### Scenario: A very narrow pane has no preview
+- **WHEN** a pane's thumbnail is blank and narrower than the favicon in its middle
+- **THEN** the favicon, or the square that stands for it, is smaller, and none of it is cut off
+
 ### Requirement: What a split's thumbnail shows
 A split's thumbnail SHALL show its page from the top, filling the thumbnail without distortion and without being enlarged past the size the page was shown at. A page wider in shape than its thumbnail SHALL lose its two sides equally. This SHALL hold for a split the window shows and for one it doesn't.
 

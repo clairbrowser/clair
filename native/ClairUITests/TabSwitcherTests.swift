@@ -853,6 +853,15 @@ struct TabSwitcherContentTests {
     #expect(split.preview.pages.map(\.frame) == [split.preview.bounds])
   }
 
+  /// "A split's thumbnails": the icon of a page with no preview fits a pane's
+  /// thumbnail narrower than it, 18 pt here.
+  @Test func aNarrowThumbnailsIconFits() {
+    var split = card(1, "", panes: [1, 2])
+    split.leadingShare = 0.125
+    let pages = show([split, card(3, "Three")], selection: 0).cardViews[0].preview.pages
+    #expect(pages.map(\.icon.faviconSize) == [14, 24])
+  }
+
   /// "What a split's thumbnail shows": the page's top, filling the thumbnail;
   /// a taller page loses its bottom, and a wider one its two sides equally.
   @Test func aPageFillsItsThumbnailFromItsTop() {

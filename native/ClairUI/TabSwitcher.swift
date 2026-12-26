@@ -421,8 +421,10 @@ final class TabSwitcherCardView: ElementView {
   static let titleColor = NSColor.textColor.faded(by: 0.72)
   /// Between the favicon and the title.
   static let labelSpacing: CGFloat = 8
-  /// The favicon in the middle of a page with no preview yet.
+  /// The favicon in the middle of a page with no preview yet, and the least
+  /// room at each side of it, which makes it smaller in a narrow thumbnail.
   static let placeholderIconSize: CGFloat = 24
+  static let placeholderIconMargin: CGFloat = 2
 
   private let highlight = CALayer()
   /// The preview's shadow, a layer of its own under it: the preview clips
@@ -656,7 +658,7 @@ final class SwitcherPreviewView: NSView {
       guard index < pages.count else { continue }
       page.show(
         previews.indices.contains(index) ? previews[index] : nil,
-        favicon: favicons.indices.contains(index) ? favicons[index] : nil)
+        favicon: favicons.indices.contains(index) ? favicons[index] : nil, width: width)
     }
   }
 
@@ -689,6 +691,8 @@ final class SwitcherPreviewView: NSView {
     let icon = PageIconView()
     private(set) var preview: NSImage?
     private var shownFavicon: NSImage?
+    /// The favicon's size in the middle.
+    private var iconSize = TabSwitcherCardView.placeholderIconSize
 
     override init(frame: NSRect) {
       super.init(frame: frame)
@@ -702,7 +706,7 @@ final class SwitcherPreviewView: NSView {
         shape.isHidden = true
         layer?.addSublayer(shape)
       }
-      icon.faviconSize = TabSwitcherCardView.placeholderIconSize
+      icon.faviconSize = iconSize
       // Placed by constraints over the page.
       addSubview(constrained: icon)
       NSLayoutConstraint.activate([
@@ -719,9 +723,13 @@ final class SwitcherPreviewView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     /// Shows `preview`, or, while it's nil, `favicon` in the middle, or the
-    /// blank square without one.
-    func show(_ preview: NSImage?, favicon: NSImage?) {
-      if preview !== self.preview || favicon !== shownFavicon { needsLayout = true }
+    /// blank square without one, either as large as fits a page `width` wide.
+    func show(_ preview: NSImage?, favicon: NSImage?, width: CGFloat) {
+      let iconSize = min(
+        TabSwitcherCardView.placeholderIconSize, max(0, width - 2 * TabSwitcherCardView.placeholderIconMargin))
+      if preview !== self.preview || favicon !== shownFavicon || iconSize != self.iconSize { needsLayout = true }
+      self.iconSize = iconSize
+      icon.faviconSize = iconSize
       self.preview = preview
       shownFavicon = favicon
       CATransaction.begin()
@@ -765,9 +773,8 @@ final class SwitcherPreviewView: NSView {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       image.frame = aspect.map { SwitcherPreviewView.imageFrame(aspect: $0, in: bounds) } ?? bounds
-      let size = TabSwitcherCardView.placeholderIconSize
       favicon.frame = backingAlignedRect(
-        CGRect(x: bounds.midX - size / 2, y: bounds.midY - size / 2, width: size, height: size),
+        CGRect(x: bounds.midX - iconSize / 2, y: bounds.midY - iconSize / 2, width: iconSize, height: iconSize),
         options: .alignAllEdgesNearest)
       CATransaction.commit()
     }
