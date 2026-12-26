@@ -76,7 +76,7 @@ A pinned tab's context menu SHALL offer, with a divider between each group: Copy
 - **THEN** the menu offers the same items, and Mute is disabled
 
 ### Requirement: No pins in private windows
-Incognito and guest windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, Pin to Favorites, New Folder… and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither Pin Tab nor Move to ›.
+Incognito and guest windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, New Folder…, the Tabs menu's Move to › and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither Pin Tab nor Move to ›.
 
 #### Scenario: Incognito
 - **WHEN** the user opens an incognito window and presses Cmd+D

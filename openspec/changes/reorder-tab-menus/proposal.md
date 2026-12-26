@@ -24,7 +24,8 @@ The menus, with `/` for a divider:
 - **Move to › takes in Pin to Favorites.** It lists Favorites, beside a star, then a divider and the other Spaces, and replaces both Move to Space › and Pin to Favorites. With one Space it lists Favorites alone. With a folder selected it lists only Spaces, since favorites hold no folders.
 - **Remove always deletes.** Remove Pin, Remove Pins and Remove take the item out of the sidebar and close its page, as Remove Favorite and the × called "Remove Pin" do. Restore Last Closed Tab brings it back.
 - **Remove with a folder selected** removes the folders and the tabs, where Close Tabs only closed pages. It shows with no page open too, and asks once when a selected folder has tabs in it.
-- **A split's pages** are under a disabled "Tabs" heading, as in Dia, each with its icon, and a title longer than 25 characters is cut there with an ellipsis.
+- **A split's pages** are under a disabled "Tabs" heading in Dia's style, small, bold and light grey, each with its icon, and a title longer than 25 characters is cut there with an ellipsis.
+- **The Tabs menu follows.** Its Move to Space › becomes Move to ›, with Favorites first in it, and Pin to Favorites leaves the menu's top level. With one Space, Move to › is now enabled there, for Favorites.
 - **A folder's own menu** says Move to › in place of Move to Space ›.
 
 What leaves the menus, and where it still is:
@@ -32,7 +33,7 @@ What leaves the menus, and where it still is:
 - **Unpin Tab and Unpin Tabs:** Cmd+D, Tabs › Unpin Tab and dragging below the divider. For several tabs, dragging only.
 - **Close Tab on a pinned tab or favorite, and Close Split View on a pinned or favorited split:** Cmd+W and, on a pinned row, the − button, both only on the selected one. So a pinned tab or favorite whose page is open but not shown has to be selected before its page can be closed. A pinned split's row still closes with a middle-click.
 
-Not changed: the Tabs menu keeps Pin to Favorites, Unpin Tab and Move to Space ›. Close Tabs on pinned and Today tabs together still keeps the pins. Arc's Share, Change Icon… and Customize Page… aren't added.
+Not changed: the Tabs menu keeps Pin Tab, which reads Unpin Tab on a pinned tab. Close Tabs on pinned and Today tabs together still keeps the pins. Arc's Share, Change Icon… and Customize Page… aren't added.
 
 ## Capabilities
 
@@ -50,11 +51,11 @@ None.
 - `spaces`: Move to › in place of Move to Space, with Favorites first.
 - `tab-folders`: Move to › in a folder's menu.
 - `profiles`: the renamed menu item.
-- `tabs-menu`: its references to the renamed items.
+- `tabs-menu`: Move to › in place of Move to Space › and Pin to Favorites.
 
 ## Impact
 
-- **`ClairUI`:** the menu logic in `PinsLogic.swift`; what builds the menus, in `TabListMenus.swift`, `PinsViews.swift`, `SplitViews.swift`, `SelectionMenus.swift` and `MenuBuilder.swift`; the selection's commands in `BrowserWindowController+Selection.swift`; a dialog page in `PinDialogs.swift`; and new strings in the catalog.
+- **`ClairUI`:** the menu logic in `PinsLogic.swift`; what builds the menus, in `TabListMenus.swift`, `PinsViews.swift`, `SplitViews.swift`, `SelectionMenus.swift`, `MenuBuilder.swift` and `TabsMenu.swift`; the selection's commands in `BrowserWindowController+Selection.swift`; a dialog page in `PinDialogs.swift`; and new strings in the catalog.
 - **Tests:** the menu tests in `ClairUITests`, the runtime tests that choose the moved or renamed items, and `tests/probe/compare.sh`, which chooses Move to Space.
-- **Reference notes:** the two Arc screenshots of a Today tab's and a favorite's menu go back into `docs/reference/pictures/`, since Arc can't be captured again.
+- **Reference notes:** Dia's "Tabs" heading is measured in `docs/reference/dia.md`, in words and numbers only. The two Arc screenshots of a Today tab's and a favorite's menu go back into `docs/reference/pictures/`, since Arc can't be captured again.
 - **`ClairHost.h` and the engine:** no change, so no engine build.

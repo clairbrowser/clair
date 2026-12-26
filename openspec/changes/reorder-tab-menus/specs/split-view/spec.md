@@ -73,7 +73,7 @@ Moving a split to another Space, showing it in another window, closing its windo
 - **THEN** the split moves to the second window, both panes, and the first window shows another tab
 
 ### Requirement: Pinning a split
-Pin Tab (Cmd+D) on a split, Pin Tab in its row's menu, and dragging its row into the pinned section SHALL pin the split as one item, keeping its pages, ratio and selection. Move to › Favorites in its row's menu, Tabs › Pin to Favorites, and dragging it onto the favorites SHALL make it one favorite. Tabs › Unpin Tab (Cmd+D) and dragging it below the divider SHALL make it a Today split again.
+Pin Tab (Cmd+D) on a split, Pin Tab in its row's menu, and dragging its row into the pinned section SHALL pin the split as one item, keeping its pages, ratio and selection. Move to › Favorites, in its row's menu and in the Tabs menu, and dragging it onto the favorites SHALL make it one favorite. Tabs › Unpin Tab (Cmd+D) and dragging it below the divider SHALL make it a Today split again.
 
 #### Scenario: Dragging a split over the favorites
 - **WHEN** the user drags a split's row over the favorites

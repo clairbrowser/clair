@@ -3,10 +3,10 @@
 ## MODIFIED Requirements
 
 ### Requirement: Adding favorites
-Move to › Favorites in a Today or pinned tab's menu, and Tabs › Pin to Favorites (`tabs-menu`), SHALL make the tab the last favorite of its profile, keeping its page, its selection and its name; the tab leaves its list. Dragging a Today or pinned tab onto the grid SHALL add it where it's dropped, the tiles making room as it moves over them.
+Move to › Favorites, in a Today or pinned tab's menu and in the Tabs menu (`tabs-menu`), SHALL make the tab the last favorite of its profile, keeping its page, its selection and its name; the tab leaves its list. Dragging a Today or pinned tab onto the grid SHALL add it where it's dropped, the tiles making room as it moves over them.
 
 #### Scenario: Pin to Favorites
-- **WHEN** the Today tab "Mail" is active and the user chooses Tabs › Pin to Favorites
+- **WHEN** the Today tab "Mail" is active and the user chooses Tabs › Move to › Favorites
 - **THEN** "Mail" becomes the last favorite, still showing its page, and leaves the Today tabs
 
 #### Scenario: Move to › Favorites
