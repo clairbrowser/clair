@@ -15,6 +15,7 @@ The window held:
 - **Scope.** Recents span Spaces: from "Probe A", Weather.com of "Probe B" was listed, and choosing it switched the window to "Probe B". Favorites (Reuters) and open pinned tabs (AP News) are listed.
 - **Closed pages.** Closing a pinned tab's page (Cmd+W, Close and Keep Pinned) took it off the list.
 - **Splits.** A split is one card: both pages side by side in one preview, and both favicons with no title.
+- **No favicon.** A page without a favicon has a faint rounded square in its place, not a globe: 16 pt with corners of about 4.5, black at 10 % in Light Mode and white at 14 % in Dark Mode.
 - **Stepping.** Each Tab, Ctrl held, selects the next card. Tab on the last card wraps to the first. Ctrl+Shift+Tab opens with the last card selected, and Tab then wraps to the first.
 - **Committing.** Releasing Ctrl shows the selected tab, and a quick Ctrl+Tab shows the previous tab without the panel. Recorded at 60 fps with Ctrl released about 50, 90, 130, 180 and 280 ms after Tab: no panel at 50 or 90 ms; at 130 ms it showed for 3 frames, at 180 ms for 5, at 280 ms for 13. The delay is therefore between 90 and 130 ms.
 - **Cancelling.** Esc, Ctrl still held, closes the panel and keeps the tab.
