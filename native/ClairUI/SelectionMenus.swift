@@ -50,8 +50,7 @@ enum SelectionCommand: Equatable {
   case duplicate
   /// Pin Tabs: at the end of the pinned section, in the list's order.
   case pin
-  /// Unpin Tabs: at the top of Today, in the list's order.
-  case unpin
+  /// Move to › Favorites: last, in the list's order.
   case pinToFavorites
   case moveToSpace(SpaceID)
   /// New Folder with N Items.
@@ -59,6 +58,8 @@ enum SelectionCommand: Equatable {
   case setMuted(Bool)
   /// Close Tabs, and Cmd+W.
   case close
+  /// Remove Pins, and Remove with a folder among the rows.
+  case remove
 }
 
 extension BrowserWindowModel {
@@ -152,20 +153,17 @@ enum SelectionMenus {
       case .copyLink: command = .copyLinks
       case .duplicate: command = .duplicate
       case .pin: command = .pin
-      case .unpin: command = .unpin
-      case .pinToFavorites: command = .pinToFavorites
       case .newFolderWithItems: command = .newFolder
       case .mute: command = .setMuted(true)
       case .unmute: command = .setMuted(false)
-      case .moveToSpace:
-        return .submenu(
-          item.title,
-          moveTargets.map { space in
-            let spaceID = space.spaceID
-            return .action(SpacesLogic.label(of: space)) { [weak actions] in
-              actions?.performOnSelection(.moveToSpace(spaceID))
-            }
-          })
+      case .remove: command = .remove
+      case .moveTo:
+        // A folder can't be a favorite.
+        let hasFolder = model.selectionMenuState.tallestFolder > 0
+        return MoveToMenu.submenu(
+          spaces: moveTargets,
+          toFavorites: hasFolder ? nil : { [weak actions] in actions?.performOnSelection(.pinToFavorites) },
+          toSpace: { [weak actions] in actions?.performOnSelection(.moveToSpace($0)) })
       default: command = .close
       }
       return .action(item.title) { [weak actions] in actions?.performOnSelection(command) }

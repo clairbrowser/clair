@@ -35,7 +35,7 @@ Keeping an empty name SHALL remove the custom name, so the row shows the page's 
 - **THEN** the row shows the page's title again
 
 ### Requirement: A name lasts as long as the tab
-A custom name SHALL stay through navigation, to any site, through pinning and unpinning, Pin to Favorites, Move to Space and relaunches that restore the tab, until the user clears it. Duplicate SHALL give the new tab no custom name. The page's own title SHALL not change.
+A custom name SHALL stay through navigation, to any site, through pinning and unpinning, Move to › and relaunches that restore the tab, until the user clears it. Duplicate SHALL give the new tab no custom name. The page's own title SHALL not change.
 
 #### Scenario: Navigating
 - **WHEN** the tab named "Fruit Co" follows a link to another site

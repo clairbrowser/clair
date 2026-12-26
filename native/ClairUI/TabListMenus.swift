@@ -10,13 +10,13 @@ import ClairHost
 /// The context menus of Today tabs.
 @MainActor
 enum TabMenus {
-  /// A Today tab's menu (sidebar spec, "Today tab menu"), with Rename… and the
-  /// pin items only where the window shows pins.
+  /// A Today tab's menu (sidebar spec, "Today tab menu"), with Pin Tab,
+  /// Rename… and Move to › only where the window shows pins.
   static func items(
     tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let tabID = tab.tabID, isMuted = tab.isMuted
-    let menu = PinsLogic.todayMenu(isMuted: isMuted, canMoveToSpace: !moveTargets.isEmpty, canPin: canPin)
+    let menu = PinsLogic.todayMenu(isMuted: isMuted, canPin: canPin)
     return menu.compactMap { item -> MenuBuilder.Entry? in
       guard let item else { return .separator }
       switch item.command {
@@ -28,15 +28,10 @@ enum TabMenus {
       case .duplicate: return .action(item.title) { actions?.duplicate(tab: tabID) }
       case .mute, .unmute: return .action(item.title) { actions?.setMuted(!isMuted, tab: tabID) }
       case .pin: return .action(item.title) { actions?.pin(tab: tabID) }
-      case .pinToFavorites: return .action(item.title) { actions?.pinToFavorites(tab: tabID) }
-      case .moveToSpace:
-        // Every other Space, and no item with one Space.
-        return .submenu(
-          item.title,
-          moveTargets.map { space in
-            let spaceID = space.spaceID
-            return .action(SpacesLogic.label(of: space)) { actions?.moveTab(tabID, toSpace: spaceID) }
-          })
+      case .moveTo:
+        return MoveToMenu.submenu(
+          spaces: moveTargets, toFavorites: { actions?.pinToFavorites(tab: tabID) },
+          toSpace: { actions?.moveTab(tabID, toSpace: $0) })
       case .closeTab: return .action(item.title) { actions?.close(tab: tabID) }
       case .closeTabsBelow: return .action(item.title) { actions?.closeTabs(below: tabID) }
       case .splitWithTab: return .submenu(item.title, actions?.splitWithTabItems(tab: tabID, pin: nil) ?? [])
@@ -60,15 +55,10 @@ enum FolderMenus {
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
-      case .moveToSpace:
-        return .submenu(
-          item.title,
-          moveTargets.map { space in
-            let spaceID = space.spaceID
-            return .action(SpacesLogic.label(of: space)) { [weak actions] in
-              actions?.moveFolder(folderID, toSpace: spaceID)
-            }
-          })
+      case .moveTo:
+        return MoveToMenu.submenu(
+          spaces: moveTargets, toFavorites: nil,
+          toSpace: { [weak actions] in actions?.moveFolder(folderID, toSpace: $0) })
       default:
         return .action(item.title) { [weak actions] in
           switch item.command {

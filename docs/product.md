@@ -20,6 +20,9 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **One wording for Clear.** The Clear button's tooltip reads "Clear unpinned tabs" in an incognito window as in a regular one, where Arc's incognito tooltip reads "Clear Today tabs". Guest windows have no Clear.
 - **One weight for the tab switcher's titles.** Every card's title is medium, where Arc's selected one is semibold, so no text shifts as Ctrl+Tab moves the selection.
 - **A double-click selects the name.** Renaming a tab by double-clicking its row selects the whole name, as Rename… does, where Arc puts the caret where you clicked.
+- **Move to › starts with Favorites.** It lists Favorites, beside a star, before the other Spaces, and leaves out the Space the tab is in, where Arc lists every Space with a tick on it.
+- **A pinned tab's or favorite's menu has no close item.** It ends with Remove Pin or Remove Favorite, as Arc's do. Its page closes with Cmd+W, or a pinned row's −, once it's selected.
+- **Remove always deletes.** Remove Pin, Remove Pins and Remove take the item out of the sidebar and close its page; Unpin Tab, which moves it to Today, is only in the Tabs menu.
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
 
 ## Left out

@@ -150,24 +150,12 @@ enum SidebarDropTarget: Equatable {
 // MARK: The menus of pinned tabs and favorites
 
 extension PinMenus {
-  /// A pinned tab's menu, with Move to Space's submenu.
   static func pinnedItems(
     pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
-    let menu = PinsLogic.pinnedMenu(
-      isOpen: tab != nil, isMuted: tab?.isMuted == true, canMoveToSpace: !moveTargets.isEmpty)
-    // Move to Space's submenu, found by its command, since its title is in
-    // the user's language.
-    let pinID = pin.pinID
-    return zip(menu, PinMenus.items(menu, pin: pin, actions: actions)).map { entry, item in
-      guard entry?.command == .moveToSpace, case .action(let title, _) = item else { return item }
-      return .submenu(
-        title,
-        moveTargets.map { space in
-          let spaceID = space.spaceID
-          return .action(SpacesLogic.label(of: space)) { [weak actions] in actions?.movePin(pinID, toSpace: spaceID) }
-        })
-    }
+    items(
+      PinsLogic.pinnedMenu(isOpen: tab != nil, isMuted: tab?.isMuted == true), pin: pin, moveTargets: moveTargets,
+      actions: actions)
   }
 }
 
@@ -175,9 +163,11 @@ extension PinMenus {
 @MainActor
 enum PinMenus {
   /// A pinned tab's or favorite's menu. Its Split with Tab › splits a copy
-  /// of its page, whatever splits hold copies already.
+  /// of its page, whatever splits hold copies already. `moveTargets` are the
+  /// Spaces a pinned tab's Move to › lists.
   static func items(
-    _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, actions: (any WindowActions)?
+    _ menu: [PinsLogic.MenuItem?], pin: any ClairPin, moveTargets: [any ClairSpace] = [],
+    actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let pinID = pin.pinID
     return menu.map { item -> MenuBuilder.Entry in
@@ -186,6 +176,10 @@ enum PinMenus {
       switch item.command {
       case .splitWithTab:
         return .submenu(item.title, actions?.splitWithTabItems(tab: nil, pin: pinID) ?? [])
+      case .moveTo:
+        return MoveToMenu.submenu(
+          spaces: moveTargets, toFavorites: { [weak actions] in actions?.pinToFavorites(pin: pinID) },
+          toSpace: { [weak actions] in actions?.movePin(pinID, toSpace: $0) })
       case .editPinnedPage:
         return .submenu(
           item.title,
@@ -218,13 +212,10 @@ enum PinMenus {
     case .duplicate: actions?.duplicate(pin: pinID)
     case .mute: actions?.setMuted(true, pin: pinID)
     case .unmute: actions?.setMuted(false, pin: pinID)
-    case .pinToFavorites: actions?.pinToFavorites(pin: pinID)
-    case .unpin: actions?.unpin(pinID)
-    case .closeTab: actions?.closeKeepingPin(pinID)
-    case .removeFavorite: actions?.removePin(pinID)
-    case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveToSpace, .closeTabsBelow,
-      .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs, .closeSplit, .page,
-      .newFolderWithItems:
+    case .removePin, .removeFavorite: actions?.removePin(pinID)
+    case .pin, .editPinnedPage, .backToPinnedURL, .replacePinnedURL, .editPinnedURL, .moveTo, .closeTab,
+      .closeTabsBelow, .newNestedFolder, .turnIntoSpace, .deleteFolder, .splitWithTab, .separateTabs, .closeSplit,
+      .pagesHeading, .page, .newFolderWithItems, .remove:
       break
     }
   }

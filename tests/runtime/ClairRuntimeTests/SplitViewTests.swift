@@ -789,10 +789,10 @@ final class SplitViewTests: NativeWindowTestCase {
       XCTAssertFalse(open, "The pinned split's page \(page) came back open")
     }
 
-    // Pin to Favorites makes one tile, which a relaunch keeps.
-    try browser.choose("Pin to Favorites", inMenuOf: browser.element("clair.splitChip.0"))
+    // Move to › Favorites makes one tile, which a relaunch keeps.
+    try browser.moveToFavorites(browser.element("clair.splitChip.0"))
     let tile = browser.element("clair.favoriteSplitTile")
-    XCTAssertTrue(tile.waitForExistence(timeout: 15), "Pin to Favorites made no split tile")
+    XCTAssertTrue(tile.waitForExistence(timeout: 15), "Move to › Favorites made no split tile")
     try await browser.relaunch()
     XCTAssertTrue(browser.element("clair.favoriteSplitTile").waitForExistence(timeout: 30), "The tile didn't come back")
     let records = try Array(browser.pinRecords().values)
@@ -886,10 +886,9 @@ final class SplitViewTests: NativeWindowTestCase {
       links.close()
       counter.close()
     }
-    let pinToFavorites = try browser.tabMenuItem("Pin to Favorites")
-    pinToFavorites.click()
+    try browser.moveShownTabToFavorites()
     let favorited = await browser.waitForFavorites { $0 == [Self.links] }
-    try require(favorited, "Tabs › Pin to Favorites made no favorite: \(browser.favoriteTitles)")
+    try require(favorited, "Tabs › Move to › Favorites made no favorite: \(browser.favoriteTitles)")
 
     // Open, dragged onto Counter a's page.
     browser.tabRow("Counter a")?.click()
@@ -937,12 +936,11 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertEqual(copies, 4, "Open Link in Split View put the favorite's own page in the split")
 
     // Closed, dragged onto the page: a copy at its URL, and it stays closed.
-    // Close Tab is in the tile's menu while the window shows its page.
     browser.favoriteTile(Self.links).click()
     _ = await Harness.wait(for: 10) { browser.favoriteTile(Self.links).isSelected }
-    try browser.choose("Close Tab", inMenuOf: browser.favoriteTile(Self.links))
+    browser.ui.typeKey("w", modifierFlags: .command)
     let closed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "split.html") == 3 }
-    try require(closed, "Close Tab didn't close the favorite's page")
+    try require(closed, "Cmd+W didn't close the favorite's page")
     browser.tabRow("Counter a")?.click()
     _ = await browser.waitForActiveRow("Counter a")
     browser.heldDrag(
@@ -1024,8 +1022,8 @@ final class SplitViewTests: NativeWindowTestCase {
   }
 
   /// A pinned split's menu: Duplicate opens a Today split of copies first,
-  /// Close Split View closes its pages and keeps its row; Pin to Favorites
-  /// makes a tile whose menu is the split's.
+  /// and Move to › Favorites makes a tile whose menu is the split's, and
+  /// whose Remove Favorite closes both its pages.
   func testAPinnedSplitsMenu() async throws {
     executionTimeAllowance = 300
     let (browser, links, counter) = try await startWithLinks()
@@ -1048,26 +1046,30 @@ final class SplitViewTests: NativeWindowTestCase {
     var open = try await browser.pageCount(endingWith: "split.html")
     XCTAssertEqual(open, 2, "Duplicate didn't open a copy beside the pinned page")
 
-    // Close Split View on the pinned split: its pages close, its row stays.
+    // Move to › Favorites: the tile's menu is the split's.
     let rows = browser.nativeWindow.descendants(matching: .any)
       .matching(NSPredicate(format: "identifier == 'clair.splitRow' AND label == %@", split)).allElementsBoundByIndex
     let pinnedRow = try XCTUnwrap(rows.first)
-    try browser.choose("Close Split View", inMenuOf: pinnedRow)
-    let closed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "split.html") == 1 }
-    XCTAssertTrue(closed, "Close Split View didn't close the pinned split's pages")
-    XCTAssertEqual(browser.splitRows.count, 2, "Close Split View took the pinned split's row away")
-
-    // Pin to Favorites: the tile's menu is the split's.
-    try browser.choose("Pin to Favorites", inMenuOf: pinnedRow)
+    try browser.moveToFavorites(pinnedRow)
     let tile = browser.element("clair.favoriteSplitTile")
-    try require(tile.waitForExistence(timeout: 15), "Pin to Favorites made no split tile")
+    try require(tile.waitForExistence(timeout: 15), "Move to › Favorites made no split tile")
     browser.element("clair.splitChip.1", in: tile).rightClick()
     for title in ["Duplicate", "Remove Favorite", "Separate Tabs", "Rename…"] {
       XCTAssertNotNil(browser.visibleMenuItem(title), "The favorited split's menu has no \(title)")
     }
-    XCTAssertNil(browser.visibleMenuItem("Move to Space"), "The favorited split's menu has Move to Space")
+    XCTAssertNil(browser.visibleMenuItem("Move to"), "The favorited split's menu has Move to")
     browser.ui.typeKey(.escape, modifierFlags: [])
     open = try await browser.pageCount(endingWith: "split.html")
-    XCTAssertEqual(open, 1, "The tile's menu opened a page")
+    XCTAssertEqual(open, 2, "The tile's menu opened or closed a page")
+    try browser.choose("Remove Favorite", inMenuOf: browser.element("clair.splitChip.1", in: tile))
+    // Both its pages close, and the Today split's copy of each stays.
+    let removed = await Harness.wait(for: 15) {
+      let leading = try await browser.pageCount(endingWith: "split.html")
+      let trailing = try await browser.pageCount(endingWith: "counter.html?split-same")
+      return leading == 1 && trailing == 1 && !tile.exists
+    }
+    XCTAssertTrue(removed, "Remove Favorite didn't remove the split and close both its pages")
+    XCTAssertEqual(browser.tabTitles, ["Counter a"], "A page of the removed split joined Today")
+    XCTAssertEqual(browser.splitRows, [split], "Remove Favorite touched the Today split, or put its pages in Today")
   }
 }

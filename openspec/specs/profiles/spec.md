@@ -121,7 +121,7 @@ When a Space's tabs reopen in a new profile, no page SHALL ask before leaving, s
 - **THEN** B shows "Docs" loaded in "Work", and A shows no tab
 
 ### Requirement: Moving a tab to a Space of another profile
-"Move to Space" SHALL list Spaces of every profile. A tab moved to a Space of another profile SHALL be opened there at its URL, at the top of that Space's list, and removed from this one, since a page can't change profile. Its page SHALL NOT ask before leaving, and its Peek SHALL close. As for any move (`spaces`), moving the active tab SHALL switch the window to that Space, showing the reopened tab, and moving any other tab SHALL show the notice.
+"Move to" SHALL list Spaces of every profile. A tab moved to a Space of another profile SHALL be opened there at its URL, at the top of that Space's list, and removed from this one, since a page can't change profile. Its page SHALL NOT ask before leaving, and its Peek SHALL close. As for any move (`spaces`), moving the active tab SHALL switch the window to that Space, showing the reopened tab, and moving any other tab SHALL show the notice.
 
 #### Scenario: Another profile
 - **WHEN** the user moves a tab from "Home" to "Work", which uses another profile

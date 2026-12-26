@@ -71,6 +71,12 @@ Menus use the standard macOS menu style (translucent, rounded, separators).
 | Space header | Change Space Icon… · Rename Space… · Edit Theme Color… · Set Profile › · — · New Folder · Live Folders › · — · Share Space… · — · Manage Spaces… · — · Delete Space |
 | URL field | Copy URL · Share › · Capture… · Capture Full Page · — · Show as Toolbar · Enable Shared Quotes |
 
+A Today tab's and a favorite's, with a silent page:
+
+![Today tab's menu](pictures/menu-today-tab.jpg) ![Favorite's menu](pictures/menu-favorite.jpg)
+
+- **A single pinned tab's menu** was never captured. The nearest is that of [several pinned tabs](arc-sidebar-rows.md#menus), which ends with Remove Pins.
+- **Move to ›** was only seen open on several tabs, where it lists every Space with a tick on the one shown. Whether it held anything else isn't known.
 - Right-clicking a folder also opens a **search popover** next to the menu ("Search Arc Basics…", listing the folder's items), so you can find an item inside the folder.
 
 ## Folders

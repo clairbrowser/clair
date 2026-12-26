@@ -8392,7 +8392,7 @@
       }
     },
     "Close Split View" : {
-      "comment" : "Tooltip of the × on a split view's row in the sidebar's Today section, and menu item of a split view's row or a favorited split's tile. Closes both its tabs.",
+      "comment" : "Tooltip of the × on a split view's row in the sidebar's Today section, and menu item of the row. Closes both its tabs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14671,7 +14671,7 @@
       }
     },
     "Favorites" : {
-      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.",
+      "comment" : "First item of the Move to submenu of a tab, beside a star. Makes the tab a favorite, an icon at the top of the sidebar.\nThe import dialog's list of what the old browser has to import, beside a checkbox.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15056,7 +15056,7 @@
       }
     },
     "Folder was moved to %@" : {
-      "comment" : "Notice after Move to Space moves a folder to a Space the window doesn't show. The placeholder is that Space's name.",
+      "comment" : "Notice after the Move to menu moves a folder to a Space the window doesn't show. The placeholder is that Space's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18758,82 +18758,8 @@
         }
       }
     },
-    "Move to Space" : {
-      "comment" : "Menu item of a tab or folder, in the sidebar and the Tabs menu, with a submenu of the other Spaces.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Space verschieben"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mover a Space"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déplacer vers le Space"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sposta nello Space"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Space に移動"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Space로 이동"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verplaatsen naar Space"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przenieś do Space"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mover para o Space"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переместить в Space"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移至 Space"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移至 Space"
-          }
-        }
-      }
+    "Move to" : {
+      "comment" : "Menu item of a tab, split view or folder, in the sidebar and the Tabs menu, with a submenu of the places it can go: Favorites and the other Spaces."
     },
     "Mute" : {
       "comment" : "Menu item of a tab. Silences its sound.",
@@ -22927,83 +22853,6 @@
         }
       }
     },
-    "Pin to Favorites" : {
-      "comment" : "Menu item of a tab, in the sidebar and the Tabs menu. Makes it a favorite, an icon at the top of the sidebar.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als Favorit anpinnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fijar en favoritos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Épingler aux raccourcis"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fissa nelle scorciatoie"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "お気に入りに固定"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "즐겨찾기에 고정"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vastzetten in favorieten"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przypnij do ulubionych"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixar nos Preferidos"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Закрепить в избранном"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "固定到个人收藏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "固定至喜好項目"
-          }
-        }
-      }
-    },
     "Pinned Tabs" : {
       "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.",
       "localizations" : {
@@ -24237,7 +24086,7 @@
       }
     },
     "Remove" : {
-      "comment" : "Button that removes the thing it's on.",
+      "comment" : "Button that removes the thing it's on.\nMenu item of several rows selected together in the sidebar, with a folder among them. Removes them all.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24309,6 +24158,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除"
+          }
+        }
+      }
+    },
+    "Remove %lld items?" : {
+      "comment" : "Title of the dialog that confirms removing several rows selected together in the sidebar, tabs and folders. The placeholder is how many rows are selected, two or more.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld item?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld items?"
+                }
+              }
+            }
           }
         }
       }
@@ -24545,7 +24417,7 @@
       }
     },
     "Remove Pin" : {
-      "comment" : "Tooltip of the x button on a pinned tab's row. Removes the pin.\nTooltip of the × on a pinned split view's row in the sidebar. Removes the pin.",
+      "comment" : "Menu item of a pinned tab or pinned split view in the sidebar. Removes it and closes its page.\nTooltip of the x button on a pinned tab's row. Removes the pin.\nTooltip of the × on a pinned split view's row in the sidebar. Removes the pin.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24620,6 +24492,9 @@
           }
         }
       }
+    },
+    "Remove Pins" : {
+      "comment" : "Menu item of several pinned tabs selected together in the sidebar. Removes them and closes their pages."
     },
     "Remove Profile" : {
       "comment" : "Settings › Profiles: tooltip of the − button under the list of profiles.",
@@ -24928,6 +24803,9 @@
           }
         }
       }
+    },
+    "Removing a folder also removes the tabs inside it." : {
+      "comment" : "Message of the dialog that confirms removing several rows selected together in the sidebar, when a folder with tabs is one of them."
     },
     "Rename" : {
       "comment" : "Button in the dialog that names a favorite. Keeps the name.\nSettings › Profiles: what VoiceOver reads for the rename button under the list of profiles.",
@@ -29091,7 +28969,7 @@
       }
     },
     "Tab was moved to %@" : {
-      "comment" : "Notice after Move to Space moves a tab to a Space the window doesn't show. The placeholder is that Space's name.",
+      "comment" : "Notice after the Move to menu moves a tab to a Space the window doesn't show. The placeholder is that Space's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29168,7 +29046,7 @@
       }
     },
     "Tabs" : {
-      "comment" : "Title of the menu bar's Tabs menu, after Spaces.",
+      "comment" : "Heading over the two tabs of a split view, in its menu in the sidebar. Can't be chosen.\nTitle of the menu bar's Tabs menu, after Spaces.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30634,7 +30512,7 @@
       }
     },
     "Unpin Tab" : {
-      "comment" : "Menu item of a pinned tab, in the sidebar and the Tabs menu. Turns it back into an unpinned tab.",
+      "comment" : "Tabs menu item, on a pinned tab. Turns it back into an unpinned tab.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30694,83 +30572,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открепить вкладку"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消固定标签页"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消固定分頁"
-          }
-        }
-      }
-    },
-    "Unpin Tabs" : {
-      "comment" : "Menu item of several pinned tabs selected together in the sidebar. Turns them back into unpinned tabs.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabs loslösen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desfijar pestañas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer l’épingle des onglets"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stacca schede"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タブの固定を解除"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "탭 고정 해제"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tabbladen losmaken"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odepnij karty"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liberar guias"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открепить вкладки"
           }
         },
         "zh-Hans" : {

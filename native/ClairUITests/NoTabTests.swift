@@ -124,7 +124,7 @@ struct NoTabTests {
     w.host.addSpaces("Work")
     showNoTab()
     let tabs = TabsMenu()
-    for command in [TabsMenu.Command.pinTab, .pinToFavorites, .splitWithTab, .moveToSpace] {
+    for command in [TabsMenu.Command.pinTab, .splitWithTab, .moveTo] {
       #expect(!tabs.isEnabled(command, in: controller), "\(command)")
     }
     #expect(!controller.rootViewController.canCopyURL())

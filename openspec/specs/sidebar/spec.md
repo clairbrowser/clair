@@ -638,23 +638,23 @@ Below the URL field, the sidebar SHALL show, in this order: the favorites of the
 - **THEN** its row reads "Fruit Co"
 
 ### Requirement: Today tab menu
-A Today tab's context menu SHALL offer, with a divider between each group: Copy Link and Duplicate; Pin Tab and Pin to Favorites; Split with Tab › (`split-view`) and Move to Space › (`spaces`); Rename… and Mute or Unmute; Close Tab and Close Tabs Below. A group whose items are all left out SHALL be left out with its divider. Close Tabs Below SHALL close only the Today tabs below it.
-
-#### Scenario: Today tab's menu
-- **WHEN** there is one Space and the user right-clicks a Today tab's row
-- **THEN** the menu offers Copy Link, Duplicate, a divider, Pin Tab, Pin to Favorites, a divider, Split with Tab, a divider, Rename…, Mute, a divider, Close Tab and Close Tabs Below
-
-#### Scenario: With another Space
-- **WHEN** there are two Spaces and the user right-clicks a Today tab's row
-- **THEN** Move to Space follows Split with Tab in its group
-
-#### Scenario: Incognito
-- **WHEN** the user right-clicks a tab's row in an incognito window
-- **THEN** the menu starts with Copy Link and Duplicate, then a divider and Split with Tab, with no pin items
+A Today tab's context menu SHALL offer, with a divider between each group: Copy Link and Pin Tab; Rename… and Mute or Unmute; Split with Tab › (`split-view`), Duplicate and Move to › (`spaces`); Close Tab and Close Tabs Below. A group whose items are all left out SHALL be left out with its divider. Close Tabs Below SHALL close only the Today tabs below it.
 
 #### Scenario: Close Tabs Below leaves pinned tabs
 - **WHEN** the user chooses Close Tabs Below on the first Today tab of a Space with pinned tabs
 - **THEN** the Today tabs below it close, and the pinned tabs stay
+
+#### Scenario: Today tab's menu
+- **WHEN** the user right-clicks a Today tab's row
+- **THEN** the menu offers Copy Link, Pin Tab, a divider, Rename…, Mute, a divider, Split with Tab, Duplicate, Move to, a divider, Close Tab and Close Tabs Below
+
+#### Scenario: With another Space
+- **WHEN** there are two Spaces, "Home" and "Work", and the user right-clicks a Today tab's row in "Home"
+- **THEN** Move to lists Favorites, a divider and "Work"
+
+#### Scenario: Incognito
+- **WHEN** the user right-clicks a tab's row in an incognito window
+- **THEN** the menu offers Copy Link, a divider, Mute, a divider, Split with Tab, Duplicate, a divider, Close Tab and Close Tabs Below
 
 ### Requirement: Plus menu
 The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line, New Split (⌃⇧=, `split-view`) and New Tab (⌘T), which opens the command bar as Cmd+T does: Arc's rows but Easel and Boost. Each row SHALL show an icon before its title, and its shortcut, if any, at its trailing end. Incognito and guest windows SHALL offer New Tab only.

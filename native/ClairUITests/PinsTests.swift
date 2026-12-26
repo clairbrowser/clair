@@ -279,86 +279,79 @@ struct PinsLogicTests {
   /// "Favorite menu".
   @Test func theMenusListTheirGroupsInOrder() {
     #expect(
-      titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: false, canPin: true)) == [
-        "Copy Link", "Duplicate", "|", "Pin Tab", "Pin to Favorites", "|", "Split with Tab", "|", "Rename…", "Mute",
-        "|", "Close Tab", "Close Tabs Below",
-      ])
-    // With another Space, Move to Space follows Split with Tab.
-    #expect(
-      titles(PinsLogic.todayMenu(isMuted: false, canMoveToSpace: true, canPin: true)) == [
-        "Copy Link", "Duplicate", "|", "Pin Tab", "Pin to Favorites", "|", "Split with Tab", "Move to Space", "|",
-        "Rename…", "Mute", "|", "Close Tab", "Close Tabs Below",
+      titles(PinsLogic.todayMenu(isMuted: false, canPin: true)) == [
+        "Copy Link", "Pin Tab", "|", "Rename…", "Mute", "|", "Split with Tab", "Duplicate", "Move to", "|", "Close Tab",
+        "Close Tabs Below",
       ])
     #expect(
-      titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: false)) == [
-        "Copy Link", "Duplicate", "|", "Unpin Tab", "Pin to Favorites", "|", "Split with Tab", "|", "Rename…", "Mute",
-        "Edit Pinned Page", "|", "Close Tab",
+      titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false)) == [
+        "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "Move to", "|",
+        "Remove Pin",
       ])
     #expect(
-      titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false, canMoveToSpace: true)) == [
-        "Copy Link", "Duplicate", "|", "Unpin Tab", "Pin to Favorites", "|", "Split with Tab", "Move to Space", "|",
-        "Rename…", "Mute", "Edit Pinned Page", "|", "Close Tab",
+      titles(PinsLogic.favoriteMenu(isOpen: true, isMuted: false)) == [
+        "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "|",
+        "Remove Favorite",
       ])
-    #expect(
-      titles(PinsLogic.favoriteMenu(isShown: true, isOpen: true, isMuted: false)) == [
-        "Copy Link", "Duplicate", "|", "Remove Favorite", "|", "Split with Tab", "|", "Rename…", "Mute",
-        "Edit Pinned Page", "|", "Close Tab",
-      ])
-    // A favorite that isn't shown ends with Edit Pinned Page.
-    #expect(titles(PinsLogic.favoriteMenu(isShown: false, isOpen: true, isMuted: false)).last == "Edit Pinned Page")
   }
 
-  /// pinned-tabs, "A closed pinned tab": no Close Tab, no divider before
-  /// where it would be, and Mute disabled.
-  @Test func aClosedPinnedTabsMenuEndsWithEditPinnedPage() {
-    let menu = PinsLogic.pinnedMenu(isOpen: false, isMuted: false, canMoveToSpace: false)
-    #expect(titles(menu).suffix(4) == ["|", "Rename…", "Mute", "Edit Pinned Page"])
-    #expect(menu.compactMap { $0 }.first { $0.command == .mute }?.isEnabled == false)
+  /// pinned-tabs, "A closed pinned tab", and favorites, "A favorite whose
+  /// page isn't open": the same items, with Mute disabled.
+  @Test func aClosedPagesMenuOnlyDisablesMute() {
+    for (open, closed) in [
+      (PinsLogic.pinnedMenu(isOpen: true, isMuted: false), PinsLogic.pinnedMenu(isOpen: false, isMuted: false)),
+      (PinsLogic.favoriteMenu(isOpen: true, isMuted: false), PinsLogic.favoriteMenu(isOpen: false, isMuted: false)),
+    ] {
+      #expect(titles(closed) == titles(open))
+      #expect(open.allSatisfy { $0?.isEnabled != false })
+      #expect(closed.compactMap { $0 }.filter { !$0.isEnabled }.map(\.command) == [.mute])
+    }
   }
 
   /// split-view, "The split row's menu" and "The menu of a pinned or
-  /// favorited split": one menu for the whole split, with a submenu per page.
+  /// favorited split": one menu for the whole split, with a submenu per page
+  /// under a heading that can't be chosen.
   @Test(arguments: [
-    // A Today split, with two Spaces.
     (
-      PinsLogic.SplitKind.today, true, true, true,
+      PinsLogic.SplitKind.today, true,
       [
-        "Duplicate", "News", "Docs", "|", "Pin Tab", "Pin to Favorites", "|", "Separate Tabs", "Move to Space", "|",
-        "Rename…", "|", "Close Split View", "Close Tabs Below",
+        "Separate Tabs", "Pin Tab", "Rename…", "|", "Tabs", "News", "Docs", "|", "Duplicate", "Move to", "|",
+        "Close Split View", "Close Tabs Below",
       ]
     ),
-    // In an incognito window, with one Space: no pin items, nor Rename….
+    // In an incognito window.
     (
-      .today, true, false, false,
-      ["Duplicate", "News", "Docs", "|", "Separate Tabs", "|", "Close Split View", "Close Tabs Below"]
+      .today, false,
+      ["Separate Tabs", "|", "Tabs", "News", "Docs", "|", "Duplicate", "|", "Close Split View", "Close Tabs Below"]
     ),
-    // A pinned split whose pages are closed, with one Space.
     (
-      .pinned, false, true, false,
-      ["Duplicate", "News", "Docs", "|", "Unpin Tab", "Pin to Favorites", "|", "Separate Tabs", "|", "Rename…"]
+      .pinned, true,
+      ["Separate Tabs", "Rename…", "|", "Tabs", "News", "Docs", "|", "Duplicate", "Move to", "|", "Remove Pin"]
     ),
-    // Open, with two Spaces.
     (
-      .pinned, true, true, true,
-      [
-        "Duplicate", "News", "Docs", "|", "Unpin Tab", "Pin to Favorites", "|", "Separate Tabs", "Move to Space", "|",
-        "Rename…", "|", "Close Split View",
-      ]
-    ),
-    // A favorited split, open: no Move to Space whatever the Spaces.
-    (
-      .favorite, true, true, true,
-      [
-        "Duplicate", "News", "Docs", "|", "Remove Favorite", "|", "Separate Tabs", "|", "Rename…", "|",
-        "Close Split View",
-      ]
+      .favorite, true,
+      ["Separate Tabs", "Rename…", "|", "Tabs", "News", "Docs", "|", "Duplicate", "|", "Remove Favorite"]
     ),
   ])
-  func aSplitsMenu(kind: PinsLogic.SplitKind, isOpen: Bool, canPin: Bool, canMoveToSpace: Bool, expected: [String]) {
+  func aSplitsMenu(kind: PinsLogic.SplitKind, canPin: Bool, expected: [String]) {
     let pages = [PinsLogic.SplitMenuPage(title: "News"), PinsLogic.SplitMenuPage(title: "Docs")]
-    #expect(
-      titles(PinsLogic.splitMenu(kind: kind, isOpen: isOpen, canPin: canPin, canMoveToSpace: canMoveToSpace, pages: pages))
-        == expected)
+    let menu = PinsLogic.splitMenu(kind: kind, canPin: canPin, pages: pages)
+    #expect(titles(menu) == expected)
+    #expect(menu.compactMap { $0 }.filter { !$0.isEnabled }.map(\.command) == [.pagesHeading])
+  }
+
+  /// split-view, "How a split's menu shows its pages": a title is cut after
+  /// 25 characters, as a reader counts them, with no space before the "…".
+  @Test(arguments: [
+    ("Test Page With Really Long Title", "Test Page With Really Lon…"),
+    ("Exactly twenty-five chars", "Exactly twenty-five chars"),
+    ("Exactly twenty-five chars.", "Exactly twenty-five chars…"),
+    ("Twenty-four characters!! and more", "Twenty-four characters!!…"),
+    (String(repeating: "👩‍👩‍👧", count: 26), String(repeating: "👩‍👩‍👧", count: 25) + "…"),
+  ])
+  func aPagesTitleInASplitsMenu(title: String, shown: String) {
+    let menu = PinsLogic.splitMenu(kind: .today, canPin: true, pages: [PinsLogic.SplitMenuPage(title: title)])
+    #expect(menu.compactMap { $0 }.first { $0.command == .page(0) }?.title == shown)
   }
 
   /// split-view, "A page's submenu in the split's menu": Mute is disabled
@@ -370,12 +363,11 @@ struct PinsLogicTests {
     #expect(menu.first { $0.command == .mute }?.isEnabled == isOpen)
   }
 
-  /// sidebar, "Incognito": the menu starts with Copy Link and Duplicate,
-  /// with no pin items.
+  /// sidebar, "Incognito": no pin item, Rename… or Move to.
   @Test func privateWindowsMenusHaveNoPinItems() {
-    let today = titles(PinsLogic.todayMenu(isMuted: true, canMoveToSpace: false, canPin: false))
+    let today = titles(PinsLogic.todayMenu(isMuted: true, canPin: false))
     #expect(
-      today == ["Copy Link", "Duplicate", "|", "Split with Tab", "|", "Unmute", "|", "Close Tab", "Close Tabs Below"])
+      today == ["Copy Link", "|", "Unmute", "|", "Split with Tab", "Duplicate", "|", "Close Tab", "Close Tabs Below"])
   }
 
   /// pinned-tabs, "Editing the pinned URL": Back to Pinned URL first, then
@@ -531,6 +523,83 @@ struct FakePinsTests {
     #expect(w.pinTitles.isEmpty)
     #expect(w.model.tabs.map(\.tabID) == [news.tabID])
     #expect(w.model.activeTabID == news.tabID)
+  }
+
+  /// Chooses `titles`, an item or a submenu's, in the menu of `entries`.
+  private func choose(_ titles: String..., in entries: [MenuBuilder.Entry]) throws {
+    var menu = MenuBuilder.menu(entries)
+    for title in titles.dropLast() {
+      menu = try #require(menu.items.first { $0.title == title }?.submenu)
+    }
+    let item = try #require(menu.items.first { $0.title == titles.last })
+    _ = (item.target as? NSObject)?.perform(item.action, with: item)
+  }
+
+  private func pinMenu(_ w: PinWindow) -> [MenuBuilder.Entry] {
+    let pin = w.model.pins[0]
+    return PinMenus.pinnedItems(pin: pin, tab: w.model.tab(ofPin: pin), moveTargets: [], actions: w.controller)
+  }
+
+  /// pinned-tabs spec, "Remove Pin in the menu of the selected one": it
+  /// doesn't join Today, where Unpin Tab put it.
+  @Test func removePinInTheMenuRemovesTheShownPinnedTab() throws {
+    let w = PinWindow()
+    let news = w.browser.addTab(title: "News")
+    let mail = w.browser.addTab(title: "Mail", url: "https://mail.example/")
+    w.controller.pin(tab: mail.tabID)
+    #expect(w.model.activeTabID == mail.tabID)
+    try choose("Remove Pin", in: pinMenu(w))
+    #expect(w.pinTitles.isEmpty)
+    #expect(w.todayTitles == ["News"])
+    #expect(w.model.activeTabID == news.tabID)
+  }
+
+  /// favorites spec, "Move to › Favorites", from a pinned and a Today tab.
+  @Test func moveToFavoritesInTheMenuMakesAFavorite() throws {
+    let w = PinWindow()
+    w.host.addPin(url: "https://docs.example/", title: "Docs")
+    let news = w.browser.addTab(title: "News", url: "https://news.example/")
+    try choose("Move to", "Favorites", in: pinMenu(w))
+    #expect(w.pinTitles.isEmpty)
+    try choose(
+      "Move to", "Favorites", in: TabMenus.items(tab: news, canPin: true, moveTargets: [], actions: w.controller))
+    #expect(w.model.favorites.map(\.title) == ["Docs", "News"])
+    #expect(w.todayTitles.isEmpty)
+  }
+
+  /// split-view spec, "Remove Pin" and "Pinning a split": the pinned split's
+  /// menu acts on the whole split.
+  @Test func aPinnedSplitsMenuActsOnBothItsPins() throws {
+    let w = PinWindow()
+    w.host.addSplit(("https://a.example/", "Alpha"), ("https://b.example/", "Beta"))
+    w.host.addSplit(("https://c.example/", "Gamma"), ("https://d.example/", "Delta"))
+    w.browser.addTab(title: "News")
+    let menu = { (split: any ClairPinnedSplit) in
+      SplitMenus.items(
+        kind: .pinned,
+        pages: split.pins.map { SplitChipPage(title: $0.title, icon: nil, tab: w.model.tab(ofPin: $0), pin: $0) },
+        pinnedSplitID: split.pinnedSplitID, canPin: true, moveTargets: [], actions: w.controller, rename: {})
+    }
+    let splits = w.model.pinnedItems.compactMap(\.split)
+    try choose("Remove Pin", in: menu(splits[0]))
+    #expect(w.model.pinnedItems.compactMap(\.split).map { $0.pins.map(\.title) } == [["Gamma", "Delta"]])
+    #expect(w.todayTitles == ["News"])
+    try choose("Move to", "Favorites", in: menu(splits[1]))
+    #expect(w.model.pinnedItems.isEmpty)
+    #expect(w.model.favoriteItems.compactMap(\.split).map { $0.pins.map(\.title) } == [["Gamma", "Delta"]])
+  }
+
+  /// split-view spec, "How a split's menu shows its pages": the heading is
+  /// macOS's, which can't be chosen, and a page without a favicon shows the
+  /// globe.
+  @Test func aMenusHeadingAndPageSubmenus() {
+    let menu = MenuBuilder.menu([
+      .heading("Tabs"), .pageSubmenu("News", nil, [.action("Copy Link") {}]), .symbol("Favorites", "star") {},
+    ])
+    #expect(menu.items[0].isSectionHeader)
+    #expect(menu.items[1].image === HistoryMenuBuilder.placeholderIcon)
+    #expect(menu.items[1].submenu?.items.map(\.title) == ["Copy Link"])
+    #expect(menu.items[2].image != nil)
   }
 
   @Test func theNextTabPassesOverPinsWithoutAPage() {

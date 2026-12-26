@@ -197,23 +197,30 @@ struct SpacesLogicTests {
     #expect(SpacesLogic.label(of: spaces[0]) == "Home")
   }
 
-  @Test func tabRowMenuHasMoveToSpaceWithOtherSpaces() {
+  /// "What Move to lists": Favorites beside a star, then the other Spaces.
+  @Test func moveToListsFavoritesThenTheOtherSpaces() {
     let menu = TabMenus.items(
-      tab: FakeTab(id: 1, title: "One"), canPin: false, moveTargets: SpacesLogic.moveTargets(from: "a", in: spaces),
+      tab: FakeTab(id: 1, title: "One"), canPin: true, moveTargets: SpacesLogic.moveTargets(from: "a", in: spaces),
       actions: nil)
-    let move = menu.first { $0.title == "Move to Space" }
-    guard case .submenu(_, let items) = move else {
-      Issue.record("The row's menu has no Move to Space")
+    guard case .submenu(_, let items) = menu.first(where: { $0.title == "Move to" }) else {
+      Issue.record("The row's menu has no Move to")
       return
     }
-    #expect(items.map(\.title) == ["💼 Work", "Travel"])
+    #expect(items.map(\.title) == ["Favorites", nil, "💼 Work", "Travel"])
+    guard case .symbol(_, "star", _) = items.first else { Issue.record("Favorites has no star"); return }
   }
 
-  @Test func tabRowMenuHasNoMoveToSpaceWithOneSpace() {
-    let menu = TabMenus.items(tab: FakeTab(id: 1, title: "One"), canPin: false, moveTargets: [], actions: nil)
-    #expect(!menu.contains { $0.title == "Move to Space" })
-    // Without pins, as in an incognito window: no pin items or Rename….
-    #expect(menu.compactMap(\.title) == ["Copy Link", "Duplicate", "Split with Tab", "Mute", "Close Tab", "Close Tabs Below"])
+  /// "One Space": Favorites alone; and no Move to in an incognito window.
+  @Test func moveToWithOneSpaceListsFavoritesAlone() {
+    let menu = { (canPin: Bool) in
+      TabMenus.items(tab: FakeTab(id: 1, title: "One"), canPin: canPin, moveTargets: [], actions: nil)
+    }
+    guard case .submenu(_, let items) = menu(true).first(where: { $0.title == "Move to" }) else {
+      Issue.record("The row's menu has no Move to")
+      return
+    }
+    #expect(items.map(\.title) == ["Favorites"])
+    #expect(!menu(false).contains { $0.title == "Move to" })
   }
 
   // MARK: Names and the form

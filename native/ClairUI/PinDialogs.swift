@@ -84,6 +84,29 @@ enum PinDialogs {
       ])
   }
 
+  /// Remove on rows selected together, with a folder with tabs among them.
+  static func removeRowsPage(count: Int) -> ClairDialogPage {
+    ClairDialogPage(
+      title: String(
+        localized: "Remove \(count) items?", bundle: #bundle,
+        comment: """
+          Title of the dialog that confirms removing several rows selected together in the sidebar, tabs and folders. \
+          The placeholder is how many rows are selected, two or more.
+          """),
+      message: String(
+        localized: "Removing a folder also removes the tabs inside it.", bundle: #bundle,
+        comment: """
+          Message of the dialog that confirms removing several rows selected together in the sidebar, when a folder \
+          with tabs is one of them.
+          """),
+      buttons: [
+        ClairDialogButton(title: cancel, role: .cancel),
+        ClairDialogButton(
+          title: String(localized: "Remove", bundle: #bundle, comment: "Button that removes the thing it's on."),
+          role: .destructive),
+      ])
+  }
+
   /// Save needs a URL (pinned-tabs spec, "Editing the pinned URL").
   static func canSave(_ text: String) -> Bool {
     PinsLogic.fixedUpURL(text) != nil

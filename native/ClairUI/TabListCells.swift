@@ -485,7 +485,7 @@ final class TabCell: TabListTitleCell {
     var canPin = false
     /// The tab's Peek, whose favicon the row shows as a badge.
     var peek: (any ClairTab)?
-    /// The Spaces "Move to Space" lists: every other one, or none with one
+    /// The Spaces Move to › lists: every other one, or none with one
     /// Space.
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any (tab-names spec).

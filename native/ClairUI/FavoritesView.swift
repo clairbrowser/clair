@@ -360,8 +360,7 @@ final class FavoritesView: NSView, NSDraggingSource {
           title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab),
           menu: { [weak actions] in
             PinMenus.items(
-              PinsLogic.favoriteMenu(isShown: isSelected, isOpen: tab != nil, isMuted: tab?.isMuted == true), pin: pin,
-              actions: actions)
+              PinsLogic.favoriteMenu(isOpen: tab != nil, isMuted: tab?.isMuted == true), pin: pin, actions: actions)
           })
       ],
       isSelected: isSelected, isLoading: tab?.isLoading == true, peek: peek,

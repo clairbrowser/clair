@@ -14,16 +14,22 @@ enum MenuBuilder {
     case checked(String, () -> Void)
     /// Shown, but can't be chosen.
     case disabled(String)
+    /// A small title over the items below it, which can't be chosen.
+    case heading(String)
     case submenu(String, [Entry])
+    /// A submenu of a page's, with its favicon, or the globe without one.
+    case pageSubmenu(String, NSImage?, [Entry])
     /// An action with an icon, as a tab with its favicon.
     case icon(String, NSImage?, () -> Void)
+    /// An action with an SF Symbol, by its name.
+    case symbol(String, String, () -> Void)
     case separator
 
     /// The item's title, or nil for a separator.
     var title: String? {
       switch self {
-      case .action(let title, _), .checked(let title, _), .disabled(let title), .submenu(let title, _),
-        .icon(let title, _, _):
+      case .action(let title, _), .checked(let title, _), .disabled(let title), .heading(let title),
+        .submenu(let title, _), .pageSubmenu(let title, _, _), .icon(let title, _, _), .symbol(let title, _, _):
         title
       case .separator: nil
       }
@@ -49,9 +55,17 @@ enum MenuBuilder {
         let item = item(title, action: action)
         item.setFavicon(image)
         menu.addItem(item)
+      case .symbol(let title, let symbol, let action):
+        let item = item(title, action: action)
+        item.setSymbol(symbol)
+        menu.addItem(item)
+      case .heading(let title):
+        menu.addItem(.sectionHeader(title: title))
       case .submenu(let title, let entries):
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.submenu = Self.menu(entries)
+        menu.addItem(submenuItem(title, entries))
+      case .pageSubmenu(let title, let favicon, let entries):
+        let item = submenuItem(title, entries)
+        item.setFavicon(favicon)
         menu.addItem(item)
       }
     }
@@ -63,6 +77,12 @@ enum MenuBuilder {
     let item = NSMenuItem(title: title, action: #selector(Target.run(_:)), keyEquivalent: "")
     item.target = Target.shared
     item.representedObject = Action(run: action)
+    return item
+  }
+
+  private static func submenuItem(_ title: String, _ entries: [Entry]) -> NSMenuItem {
+    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+    item.submenu = menu(entries)
     return item
   }
 

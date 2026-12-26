@@ -233,11 +233,11 @@ A folder SHALL be draggable within its Space's pinned section, with everything i
 - **THEN** "Drafts" is just before "Docs", outside it, with its tabs
 
 ### Requirement: Folder menu
-A folder's context menu SHALL offer New Nested Folder… and Turn "<name>" into Space, then a divider, Rename…, then a divider, Duplicate and Move to Space ›, then a divider and Delete. Move to Space SHALL be absent with one Space. Rename… SHALL show the name in its field, selected, as when the folder was created.
+A folder's context menu SHALL offer New Nested Folder… and Turn "<name>" into Space, then a divider, Rename…, then a divider, Duplicate and Move to ›, then a divider and Delete. Move to › SHALL list the other Spaces, with no Favorites, since favorites hold no folders, and SHALL be absent with one Space. Rename… SHALL show the name in its field, selected, as when the folder was created.
 
 #### Scenario: The menu
 - **WHEN** there are two Spaces and the user right-clicks the folder "Docs"
-- **THEN** the menu offers New Nested Folder…, Turn "Docs" into Space, Rename…, Duplicate, Move to Space and Delete, in that order
+- **THEN** the menu offers New Nested Folder…, Turn "Docs" into Space, Rename…, Duplicate, Move to and Delete, in that order
 
 #### Scenario: Renaming
 - **WHEN** the user chooses Rename…, types "Specs" and presses Return
@@ -255,7 +255,7 @@ Duplicate SHALL add a folder with the same name directly after the folder, holdi
 - **THEN** the second "Docs" holds a closed folder "Drafts" with "Plan", not open
 
 ### Requirement: Moving a folder to another Space
-Move to Space SHALL move the folder, with everything in it, to the end of the chosen Space's pinned section. Open tabs SHALL keep their pages within a profile; across profiles, `profiles` applies. Moving the folder holding the window's active tab SHALL switch the window to that Space; moving another SHALL show "Folder was moved to" and the Space's name.
+Choosing a Space in its menu's Move to › SHALL move the folder, with everything in it, to the end of the chosen Space's pinned section. Open tabs SHALL keep their pages within a profile; across profiles, `profiles` applies. Moving the folder holding the window's active tab SHALL switch the window to that Space; moving another SHALL show "Folder was moved to" and the Space's name.
 
 #### Scenario: Moving a folder
 - **WHEN** the window shows "Mail" in "Work", and the user moves the folder "Docs" to "Home"
