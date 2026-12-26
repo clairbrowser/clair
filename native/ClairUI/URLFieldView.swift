@@ -216,8 +216,10 @@ final class URLFieldView: NSView {
     // follows the mark.
     labelLeading.constant = display == nil ? 0 : (showsNotSecure ? Self.notSecureGap : Self.textLeading)
     // A tab with any indicator, also one the field doesn't draw, such as a
-    // blocked permission, has the buttons' trailing room.
-    let showsButtons = self.showsButtons || tab?.indicators.isEmpty == false
+    // blocked permission, has the buttons' trailing room. Buttons fading out
+    // keep it until they're gone, or they'd move as they fade.
+    let showsButtons =
+      self.showsButtons || !copy.isHidden || !siteControls.isHidden || tab?.indicators.isEmpty == false
     let insets = NSEdgeInsets(
       top: 0, left: showsNotSecure ? Self.textLeading : 0, bottom: 0,
       right: showsButtons ? Self.trailingWithButtons : Self.trailing)
@@ -304,7 +306,11 @@ final class URLFieldView: NSView {
       button.animator().alphaValue = shows ? 1 : 0
     }) { [weak self, weak button] in
       guard let self, let button, !shows else { return }
-      if !(button === self.copy ? self.showsCopy : self.showsSiteControls) { button.isHidden = true }
+      if !(button === self.copy ? self.showsCopy : self.showsSiteControls) {
+        button.isHidden = true
+        // The trailing room goes with the last of them.
+        self.needsUpdateConstraints = true
+      }
     }
   }
 
