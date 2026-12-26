@@ -17,8 +17,8 @@
 
 ## 3. Tests that drive the app
 
-- [ ] 3.1 Update the runtime tests that choose the moved, renamed or removed items, with one helper for Move to ›, and add one for Remove on a folder and a tab and restoring them. Verify by running each changed test locally with `-only-testing:`.
-- [ ] 3.2 Update `tests/probe/compare.sh`, which chooses Move to Space. Verify with `shellcheck -S warning` and by running that state.
+- [x] 3.1 Update the runtime tests that choose the moved, renamed or removed items, with one helper for Move to ›, and add one for Remove on a folder and a tab and restoring them. Verify by running each changed test locally with `-only-testing:`.
+- [x] 3.2 Update `tests/probe/compare.sh`, which chooses Move to Space. Verify with `shellcheck -S warning` and by running that state.
 
 ## 4. Documents
 
