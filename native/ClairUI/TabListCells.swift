@@ -729,10 +729,12 @@ final class SpeakerButtonView: FadingIconButton {
 final class PeekBadgeView: ElementView {
   private let tile = PillView()
   private let icon = PageIconView()
-  private let faviconSize: CGFloat
+  /// The size of the globe that stands for a page with no favicon.
+  private let globeSize: CGFloat
 
-  init(faviconSize: CGFloat = Metrics.PeekBadge.faviconSize) {
-    self.faviconSize = faviconSize
+  /// As large as a row's own icon, unless told otherwise.
+  init(faviconSize: CGFloat = Metrics.PeekBadge.faviconSize, globeSize: CGFloat = PageIconView.symbolSize) {
+    self.globeSize = globeSize
     super.init(identifier: "clair.peekBadge")
     tile.cornerRadius = 7
     tile.fill = SidebarFill.badgeColor
@@ -761,7 +763,7 @@ final class PeekBadgeView: ElementView {
   /// its title changes: a lookup in the catalog costs more than the rest of
   /// a row's layout.
   func show(_ peek: any ClairTab) {
-    icon.icon = peek.favicon.map { .favicon($0) } ?? .globe(size: faviconSize)
+    icon.icon = peek.favicon.map { .favicon($0) } ?? .globe(size: globeSize)
     guard peek.title != labelTitle else { return }
     labelTitle = peek.title
     let label =
