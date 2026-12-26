@@ -498,7 +498,7 @@ Right-clicking or Control-clicking the back or forward button SHALL open a nativ
 - **THEN** no menu opens
 
 ### Requirement: A menu item without a favicon
-In the back and forward buttons' menus, in Split with Tab's lists and in a split's menu, the item of a page without a favicon SHALL show a rounded square in the favicon's place, as in Arc: 14 points across with 3-point corners, in the middle of the favicon's 16 points, in the menu's text colour at 35 % of its opacity in Light and Dark Mode.
+In Split with Tab's lists and in a split's menu, the item of a page without a favicon SHALL show a rounded square in the favicon's place, as in Arc: 14 points across with 3-point corners, in the middle of the favicon's 16 points, in the menu's text colour at 35 % of its opacity in Light and Dark Mode.
 
 #### Scenario: Split with Tab
 - **WHEN** the user opens the split button's menu while a Today tab it lists has no favicon
