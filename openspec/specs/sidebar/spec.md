@@ -504,6 +504,13 @@ In Split with Tab's lists and in a split's menu, the item of a page without a fa
 - **WHEN** the user opens the split button's menu while a Today tab it lists has no favicon
 - **THEN** that tab's item shows the square, dark in Light Mode and light in Dark Mode, and its title lines up with the other tabs' titles
 
+### Requirement: A history entry without a favicon
+In the back and forward buttons' menus, the item of a page without a favicon SHALL show the square of "A menu item without a favicon" in the favicon's place, as in Arc, and the page's favicon once it arrives.
+
+#### Scenario: A page without a favicon
+- **WHEN** the user right-clicks back and the previous page has no favicon
+- **THEN** its item shows the square, and its title lines up with the other items' titles
+
 ### Requirement: Choosing a history entry
 Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab below the active tab, as a link opened in the background ("Links opened in the background"), and leave the active tab where it is.
 
