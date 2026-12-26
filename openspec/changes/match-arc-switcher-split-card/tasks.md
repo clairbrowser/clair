@@ -4,7 +4,8 @@
 
 - [ ] 1.1 Keep a hidden pane's preview at its thumbnail's shape, from its share of the split, in `clair_tab_preview` and `KeepPreviews`, and correct the comments. Verify with 3.2 that a hidden narrow pane's thumbnail shows its page's full width.
 - [ ] 1.2 Cut a page wider than the shape asked for at its sides, and scale it to the size asked for, in `CutFromTop` and `RequestPreview`. Verify with 3.2 that a split's thumbnails are as sharp as a single tab's preview.
-- [ ] 1.3 Push the branch and start `engine.yml` for it. Verify that the run succeeds and the engine for the branch's key is published.
+- [ ] 1.3 Pass a history entry's icon as nil until its favicon is valid. Verify by opening the back menu over a page without a favicon on the built engine.
+- [ ] 1.4 Push the branch and start `engine.yml` for it. Verify that the run succeeds and the engine for the branch's key is published.
 
 ## 2. The cards
 

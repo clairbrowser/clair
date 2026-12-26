@@ -42,6 +42,10 @@ Alternatives:
 
 `CutFromTop` takes the size in pixels. It cuts a page taller in shape at its bottom, as now, and one wider at both its sides, then scales what's left to that size. Scaled to the width alone, a wider page comes out too short and `ClairUI` enlarges it, which is the blur above.
 
+### A history entry's icon is nil until it has its own
+
+`BackForwardMenuModel` answers with Chromium's default favicon for an entry without one, which `ClairHost.h` says is nil. The bridge still asks, since that starts the fetch, and passes the icon on only once the entry's favicon is valid.
+
 ### The favicons are placed under their thumbnails
 
 Each favicon's centre is constrained to its own thumbnail's, at the height the label row has now. The centres are always more than 70 points apart, so the favicons never meet, however narrow a pane is. The title stays in that row for a single tab.
