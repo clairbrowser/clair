@@ -173,6 +173,8 @@ struct BlankPageIcon: Equatable {
   static let dragCard = BlankPageIcon(sizeShare: 14 / 16, cornerShare: 3 / 16, color: BlankIconFill.dragCardColor)
   /// A page's item in a menu.
   static let menu = BlankPageIcon(sizeShare: 14 / 16, cornerShare: 3 / 16, color: BlankIconFill.menuColor)
+  /// The media player's card.
+  static let mediaPlayer = BlankPageIcon(sizeShare: 1, cornerShare: 4 / 16, color: BlankIconFill.mediaPlayerColor)
   /// A Peek's badge, on a row and on a favorite.
   static let peekBadge = BlankPageIcon(sizeShare: 1, cornerShare: 4 / 16, color: BlankIconFill.peekBadgeColor)
 
