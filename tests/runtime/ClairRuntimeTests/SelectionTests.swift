@@ -199,7 +199,7 @@ final class SelectionTests: NativeWindowTestCase {
     browser.commandClick(browser.folderRow("Pair"))
     try browser.chooseOnScreen("Remove", inMenuOf: try row("r", in: browser))
     try require(browser.dialog.waitForExistence(timeout: 10), "Remove with a folder with tabs didn't ask")
-    browser.dialogButton("clair.dialogDestructive").click()
+    browser.dialogButton("clair.dialogDefault").click()
     let removed = await browser.waitForPinnedSection { $0 == ["Counter wiki"] }
     XCTAssertTrue(removed, "Remove left the folder: \(browser.pinnedSection)")
     listed = await browser.waitForCounters(self.titles("home"))
