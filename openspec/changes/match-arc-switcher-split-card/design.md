@@ -8,34 +8,35 @@ Why a split's card looks as it does today:
 - **Badly cropped.** `pageFrames(aspects:in:)` gives each page the width its preview has at the card's height. Two such pages overflow the card, which shows only their inner halves.
 - **Less of the page than there was.** `ClairTabPreview::Keep` cuts a hidden page's copy to 3:2, the shape of a whole card. A narrow pane loses most of what's below its top there, so filling a tall thumbnail from what's left cuts off its sides.
 
-A half of the new card is 72.75 × 97 points, which is 3:4.
+The two thumbnails share 145.5 × 97 points, which is 3:2, so a thumbnail's shape is 3:2 times its pane's share of the split: 3:4 for equal panes.
 
 ## Goals / Non-Goals
 
 **Goals:** a split's card whose pages are sharp and recognizable, for shown and hidden splits alike.
 
-**Non-Goals:** the thumbnails following the split's division, a page without a favicon, the panel's own corners and shadow, and splits of more than two panes, which Clair doesn't have.
+**Non-Goals:** a page without a favicon, the panel's own corners and shadow, and splits of more than two panes, which Clair doesn't have.
 
 ## Decisions
 
-### Fixed halves, in `SwitcherLayout`
+### The widths come from the split's ratio, in `SwitcherLayout`
 
-The frame's inset, the gap and a thumbnail's size are constants of `SwitcherLayout`. Constraints place the thumbnails, and `requestPreviews` asks for each page at that size. `pageFrames(aspects:in:)` and the widths it sets in `layout()` go.
+`SwitcherCard` gains the leading pane's share, from `ClairTab.splitRatio`. A pure function in `SwitcherLayout` turns it into the two thumbnails' widths: the inset and the gap come off the preview's width, and each takes its share of the rest. The view's constraints and `requestPreviews` both use it, so each page is asked for at the size it's drawn at. `pageFrames(aspects:in:)` goes.
 
-Alternative: widths that follow the split, as Arc's do, from `ClairTab.splitRatio`. Rejected by the author: a narrow pane's page would be hard to recognize.
+Alternatives:
+- **Widths from the previews' shapes,** as now. Rejected: they change as previews arrive and don't show the split's division.
+- **Equal halves.** Rejected by the author: Arc's follow the split.
 
 ### A page fills its thumbnail
 
 `Page` scales its preview to cover its bounds, centred across and from the top. A single tab's preview follows the same rule.
 
-### The engine keeps previews at 3:4
+### The engine keeps a pane at its thumbnail's shape
 
-`Keep` cuts a hidden page to 3:4, the tallest shape any card draws, in place of 3:2, still at most 315 pixels wide. `RequestPreview` already cuts what's kept to the shape asked for, so a single tab's card doesn't change.
+`KeepPreviews` passes `Keep` the pane's share of the split, from `ClairSplits::RatioOf`, or 1 outside a split. `Keep` cuts the page to 3:2 times that share, at most 315 pixels wide and 420 tall. That is always enough for the thumbnail at two pixels to a point, 291 pixels times the share by 194, and a single tab's preview stays as it is. A split's ratio changes only while the window shows it, so the share at the time it's hidden is the one its card draws.
 
 Alternatives:
 - **Fix it in `ClairUI` alone.** Asking for a larger preview would cure most of the blur, but not the cropping of a hidden narrow pane: the engine has already dropped the rest of the page.
-- **Keep the whole page.** Rejected: nothing draws more than 3:4, and a tall window's previews would have no limit but the window's.
-- **Keep 3:4 only for a page in a split.** Rejected: a tab split later would lack it, for little memory saved.
+- **Keep every page whole.** Rejected: it costs memory for every hidden tab, and a narrow pane at 315 pixels wide would take well over 1 MB.
 
 ### The engine scales to cover, not to the width
 
@@ -51,6 +52,8 @@ They're set where the card already sets its other colours, on an appearance chan
 
 ## Risks / Trade-offs
 
-- [A hidden tab's preview can take twice the memory, 315 × 420 pixels at most] → Accepted: about 265 KB more for each hidden tab at worst, freed with the tab.
+- [A hidden pane's preview can take twice the memory, 315 × 420 pixels at most] → Accepted: about 265 KB more for each, freed with the tab, and only for pages in a split.
+- [A hidden split is separated, and a pane that was narrower than half has a preview too small for a whole card, so it's soft] → Accepted: it's captured anew the next time the window shows and hides it.
+- [A very narrow pane's thumbnail is narrower than the 24 point icon of a blank page] → The thumbnail clips it.
 - [The new shadow is lighter in Light Mode than the 26 %, 7.5 points and 2.5 points down that `docs/reference/arc-tab-switcher.md` has] → The author chose the new values. The note keeps the earlier reading beside them.
 - [A page kept before this change is still 3:2] → None is: previews last only as long as the page.

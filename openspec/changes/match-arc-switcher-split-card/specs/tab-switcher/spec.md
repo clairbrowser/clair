@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A split's thumbnails
-A split's card SHALL show each page as a thumbnail of its own, with rounded corners of about 4.5 points, in a frame that takes the preview's place, as in Arc: 4 points in from the frame's edges and 4 points apart. The frame SHALL be #161616 in Dark Mode and a light grey, #D1D1D1, in Light Mode, selected or not. The two thumbnails SHALL be equally wide, however the split is divided.
+A split's card SHALL show each page as a thumbnail of its own, with rounded corners of about 4.5 points, in a frame that takes the preview's place, as in Arc: 4 points in from the frame's edges and 4 points apart. The frame SHALL be #161616 in Dark Mode and a light grey, #D1D1D1, in Light Mode, selected or not. Each thumbnail SHALL be as wide as its pane's share of the split.
 
 #### Scenario: Equal panes
 - **WHEN** the card of a split with equal panes shows
@@ -11,7 +11,7 @@ A split's card SHALL show each page as a thumbnail of its own, with rounded corn
 
 #### Scenario: Unequal panes
 - **WHEN** the leading pane of a split takes 70 % of its width and the split's card shows
-- **THEN** the two thumbnails are still equally wide
+- **THEN** the leading thumbnail takes 70 % of the width the two thumbnails share
 
 #### Scenario: One page has no preview
 - **WHEN** one page of a split has no preview yet and the split's card shows
@@ -37,7 +37,7 @@ A split's card SHALL show each page's favicon below that page's thumbnail, start
 
 #### Scenario: Two favicons
 - **WHEN** the card of a split of "News", on the left, and "Docs" shows
-- **THEN** the favicon of "News" is below the left half's leading edge, and the favicon of "Docs" below the right half's
+- **THEN** the favicon of "News" is below the left thumbnail's leading edge, and the favicon of "Docs" below the right one's
 
 ### Requirement: A preview's corners and shadow
 Every card's preview, a split's frame included, SHALL have rounded corners of about 6.5 points and cast a soft black shadow, selected or not, as in Arc: 3 points down with a blur radius of 7 points, at 15 % in Light Mode and 40 % in Dark Mode.
