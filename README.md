@@ -6,7 +6,7 @@
 
   <h1>Clair</h1>
 
-  <p>Clair is an open-source browser for Mac.</p>
+  <p>Arc's core browsing experience, powered by Chromium. Built for stability and security.</p>
 
   <div>
     <a href="https://github.com/clairbrowser/clair/releases/latest"
@@ -27,9 +27,9 @@
   </div>
 </div>
 
-## Using Clair
+## Get Clair
 
-Download the latest version from [Releases](https://github.com/clairbrowser/clair/releases/latest) and drag Clair to Applications. It runs a Mac with Apple Silicon and macOS 15.6 or later, and keeps itself up to date.
+Download [the latest release](https://github.com/clairbrowser/clair/releases/latest). Designed for Mac with Apple silicon and macOS 15.6 or later.
 
 ## Getting started
 
