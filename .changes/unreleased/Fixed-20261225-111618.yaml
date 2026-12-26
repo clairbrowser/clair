@@ -1,3 +1,0 @@
-kind: Fixed
-body: Links and buttons in an extension's popup that open a new tab, such as 1Password's Add an account, load their page instead of leaving a blank tab.
-time: 2026-12-25T11:16:18.822415-05:00

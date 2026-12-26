@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Remove Pin in a pinned tab''s menu takes the place of Unpin Tab and Close Tab: it removes the tab and closes its page. ⌘D still unpins it, and ⌘W still closes its page and keeps it pinned.'
-time: 2026-12-25T21:32:38.6229-05:00

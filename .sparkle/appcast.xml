@@ -8,6 +8,84 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>554</sparkle:version>
+      <sparkle:shortVersionString>0.12.0 (554)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.12.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Sat, 26 Dec 2026 15:04:19 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.12.0/Clair-0.12.0-arm64.dmg"
+        sparkle:edSignature="uETS+cCCH9XYsI8MawqeLymMyWOgmOJ4TU/Gga+McbBOp2zv9Jn4XyNgFf4cjocCT33UHS6Ja4Y2/rmxF7YGCg=="
+        length="179884360"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.12.0/Clair-513-554.delta"
+          sparkle:deltaFrom="513"
+          sparkle:edSignature="Mm0eNG080+GZa8eqUolB3fB+dNDDp30VeTxXLCIaM3ZE4qapapgo+ZylIPsCmipBq95TdNy0d+8ITNxukCo/DA=="
+          length="10351926"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.12.0/Clair-500-554.delta"
+          sparkle:deltaFrom="500"
+          sparkle:edSignature="rMo6hcK3NX/hU3ZVGSd2oSSZSKEy0v7A4aZW4psqPzWF8rkbQj8jk/as3wJd9L5/+ofKupru9OhljuKgcTsoAA=="
+          length="17240282"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.12.0/Clair-476-554.delta"
+          sparkle:deltaFrom="476"
+          sparkle:edSignature="NnVQGY0KXfJvdPtQ1K0+KKGIr3SwPI6W/bwgutY9jVUgjc1xD7fOiDVjJn9BH1waHHUBhDdkPqUEEnyWDj8uCg=="
+          length="20126782"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: Incognito windows have a Clear button beside the Incognito badge, and ⇧⌘K clears their tabs too.</li>
+      <li>New: The sidebar's + menu has New Split, which opens a new tab beside the one you're on, as ⌃⇧= does.</li>
+      <li>New: With a folder among the selected tabs, Remove in their menu removes them all, folder included.</li>
+      <li>New: The command bar automatically searches well-known sites. Type the start of an address and press Tab to search sites such as Wikipedia, YouTube, Amazon, GitHub, and more.</li>
+      <li>Changed: ⇧⌘C always copies the page's URL, even on a website that uses the shortcut for itself.</li>
+      <li>Changed: Settings › General: &quot;Shortcut for Spaces&quot; now offers &quot;Control (⌃1–9)&quot; and &quot;Command (⌘1–9)&quot;, and the line below it names the keys tabs use the same way.</li>
+      <li>Changed: Clear unpinned tabs keeps the tab you're on, and closes it only when it's the last one.</li>
+      <li>Changed: The tab switcher (⌃Tab) looks more like Arc's: titles line up with the left edge of their previews, the ones not selected are easier to read, and previews have a soft shadow.</li>
+      <li>Changed: Find in page looks like Arc's: a smaller bar with arrows, a shorter count such as 1/2, and buttons that highlight under the pointer.</li>
+      <li>Changed: A pinned tab's × turns into − and back with Arc's animation.</li>
+      <li>Changed: A window closes at once, without the fade animation.</li>
+      <li>Changed: A window with nothing to show is empty, as in Arc, and no longer adds a &quot;New Tab&quot; to the Space. Incognito windows too: they stay open when their last tab closes.</li>
+      <li>Changed: Switching Spaces shows the tab the window last showed there, even when another window shows it now. A new window that has shown none there stays empty.</li>
+      <li>Changed: Closing the command bar of a new split without choosing a page closes the new pane.</li>
+      <li>Changed: Hovering the header of a Space with an icon shows the arrow that collapses its pinned tabs in the icon's place, as in Arc, without moving the Space's name. The … button shows at once too.</li>
+      <li>Changed: A folder's popover uses the thin scroll bar</li>
+      <li>Changed: The menus of tabs, favorites and split views are in a new order, closer to Arc's. Move to ▸ now has Favorites as well as your other Spaces, here and in the Tabs menu.</li>
+      <li>Changed: Remove Pin in a pinned tab's menu takes the place of Unpin Tab and Close Tab: it removes the tab and closes its page. ⌘D still unpins it, and ⌘W still closes its page and keeps it pinned.</li>
+      <li>Changed: Hovering a tab with a Peek shows its close button to the left of the Peek's icon, as in Arc, and the icon stays in place. The icon is larger, and the tab's title has more room.</li>
+      <li>Changed: A page without an icon shows a faint rounded square in its place, as in Arc, not a globe, in the sidebar's tabs, the split menus and the tab switcher (⌃Tab).</li>
+      <li>Changed: In the back and forward buttons' menus, a page without an icon shows a faint rounded square in its place, as in Arc.</li>
+      <li>Changed: The media player shows a faint rounded square for a page without an icon, as in Arc, not a globe.</li>
+      <li>Changed: In Dark Mode, the tile of the favorite you're on takes a hint of its icon's colour, as in Arc.</li>
+      <li>Fixed: Clicking a closed folder while its popover shows opens the folder with one click, not two</li>
+      <li>Fixed: Sites that need third-party cookies to sign you in now work, such as Microsoft Teams on the web. Clair still blocks third-party cookies in incognito windows.</li>
+      <li>Fixed: Dragging a page's scroll bar down from the very top now scrolls the page instead of moving the window, with &quot;Allow window dragging from the top of webpages&quot; turned on.</li>
+      <li>Fixed: Closing a Peek animates again outside a split view, shrinking back to where it opened from.</li>
+      <li>Fixed: The shadows of the buttons beside a Peek are no longer cut off.</li>
+      <li>Fixed: Settings no longer opens with a focus border around the Toolbar choice.</li>
+      <li>Fixed: Importing from another browser no longer leaves tabs that show “This page crashed” after Clair restarts.</li>
+      <li>Fixed: Links and buttons in an extension's popup that open a new tab, such as 1Password's Add an account, load their page instead of leaving a blank tab.</li>
+      <li>Fixed: A tab opened in the background, such as with ⌘-click, shows in the tab switcher (⌃Tab) right away, next to the current tab, instead of only once you've opened it.</li>
+      <li>Fixed: Closing a window's last tab no longer lists that tab under &quot;Switch to Tab&quot; in the command bar that opens.</li>
+      <li>Fixed: Double-clicking a tab to rename it now selects its whole name, as Rename… does.</li>
+      <li>Fixed: New Tab opens the command bar in the middle of the window while the page is split, not over the focused pane.</li>
+      <li>Fixed: A tab in the sidebar no longer stays highlighted after the pointer moves on to another one.</li>
+      <li>Fixed: The copy and Site Control Center buttons in the sidebar's URL field no longer shift to the left as they fade out.</li>
+      <li>Fixed: In the tab switcher (⌃Tab), a split's pages are sharp and no longer cut in half: each is a thumbnail of its own, as wide as its side of the split, with its icon below it, as in Arc.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>513</sparkle:version>
       <sparkle:shortVersionString>0.11.1 (513)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>

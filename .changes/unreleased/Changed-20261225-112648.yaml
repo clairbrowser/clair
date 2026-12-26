@@ -1,3 +1,0 @@
-kind: Changed
-body: Hovering the header of a Space with an icon shows the arrow that collapses its pinned tabs in the icon's place, as in Arc, without moving the Space's name. The … button shows at once too.
-time: 2026-12-25T11:26:48.194136-05:00

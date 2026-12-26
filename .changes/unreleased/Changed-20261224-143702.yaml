@@ -1,3 +1,0 @@
-kind: Changed
-body: Clear unpinned tabs keeps the tab you're on, and closes it only when it's the last one.
-time: 2026-12-24T14:37:02.753183-05:00
