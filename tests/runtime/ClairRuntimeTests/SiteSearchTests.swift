@@ -121,8 +121,8 @@ final class SiteSearchTests: NativeWindowTestCase {
   @discardableResult
   private func searchEngines(_ browser: Browser, _ sql: String) throws -> String {
     let file = browser.dataDirectory.appending(path: "Default/Web Data")
-    let result = try Harness.run("/usr/bin/sqlite3", [file.path, sql])
-    try require(result.status == 0, "sqlite3 failed: \(result.output)")
+    let result = try Harness.run("/usr/bin/sqlite3", [file.path, sql], mergingErrors: false)
+    try require(result.status == 0, "sqlite3 failed with status \(result.status); the log has its message")
     return result.output
   }
 

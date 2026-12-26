@@ -33,15 +33,20 @@ struct Fixture: Decodable {
 enum Harness {
   static let bundleID = "com.clairbrowser.clair"
 
-  /// Runs a tool to the end and returns its status and output.
+  /// Runs a tool to the end and returns its status and output, with what it
+  /// writes to standard error. Without `mergingErrors`, for a caller that reads
+  /// the output line by line, that goes to the test's log instead: a system
+  /// library may log there too, as SQLite does on the hosted runner.
   @discardableResult
-  static func run(_ tool: String, _ arguments: [String]) throws -> (status: Int32, output: String) {
+  static func run(
+    _ tool: String, _ arguments: [String], mergingErrors: Bool = true
+  ) throws -> (status: Int32, output: String) {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: tool)
     process.arguments = arguments
     let pipe = Pipe()
     process.standardOutput = pipe
-    process.standardError = pipe
+    process.standardError = mergingErrors ? pipe : FileHandle.standardError
     try process.run()
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
