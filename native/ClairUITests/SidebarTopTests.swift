@@ -238,6 +238,34 @@ struct SidebarTopTests {
     #expect(try frame("clair.urlField").maxX == fieldFrame.maxX - URLFieldView.trailing)
   }
 
+  /// The buttons fade out where they are: the trailing room they leave once
+  /// they're gone came at the fade's start, and moved them to the left.
+  @Test func theButtonsStayInPlaceAsTheyFadeOut() throws {
+    resize(to: 300)
+    let field = try #require(view("clair.urlField")?.superview?.superview as? URLFieldView)
+    field.reducesMotion = { false }
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    model.isWindowKey = true
+    top.isSidebarHovered = true
+    settle()
+    let copy = try frame("clair.copyURL"), site = try frame("clair.siteControls")
+    top.isSidebarHovered = false
+    let deadline = Date.now + 2
+    var fading = 0
+    while shows("clair.copyURL") || shows("clair.siteControls"), Date.now < deadline {
+      if shows("clair.copyURL") { #expect(try frame("clair.copyURL") == copy) }
+      if shows("clair.siteControls") { #expect(try frame("clair.siteControls") == site) }
+      fading += 1
+      settle()
+    }
+    #expect(fading > 0, "The buttons went without a fade")
+    #expect(!shows("clair.copyURL") && !shows("clair.siteControls"))
+    settle()
+    let fieldFrame = field.convert(field.bounds, to: top)
+    #expect(try frame("clair.urlField").maxX == fieldFrame.maxX - URLFieldView.trailing)
+  }
+
   /// A page sharing the screen shows its indicator between the text and
   /// the buttons; the window finds it where it is.
   @Test func theScreenSharingIndicatorShowsAndIsAControl() throws {
