@@ -21,6 +21,8 @@ Seen on 2026-12-20 in Arc 1.174.1, in Light Mode, in a 1087 × 1050 pt window wi
 
 **Calls.** A page that holds the microphone, plays audio and registers the media session's `togglemicrophone` gets the ordinary card, and the owner's Google Meet call showed no controls either. Arc's binary has "Toggle Microphone" and camera strings that nothing probed brought up.
 
+**No favicon.** A page without one has a rounded square in its place, 16 pt across with corners of about 4: (214, 214, 216) on the card's (253, 253, 255) in Light Mode, so black at 15 %. In Dark Mode it's white at about 15 %.
+
 **Tooltips.** "Back to Tab" (favicon), "Previous Track", "Pause" or "Play", "Next Track", "Adjust Tab Volume". The binary also has "Close Mini Player".
 
 ## Measurements

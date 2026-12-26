@@ -247,14 +247,15 @@ final class MediaPlayerCardView: ElementView {
 
   private func show(_ tab: any ClairTab) {
     typealias M = Metrics.MediaPlayer
-    // A spinner while it loads without a favicon, as its row, then a globe.
+    // A spinner while it loads without a favicon, as its row, then a blank
+    // square.
     icon.icon =
       if let favicon = tab.favicon {
         .favicon(favicon)
       } else if tab.isLoading {
         .spinner
       } else {
-        .globe(size: PageIconView.symbolSize)
+        .blank(.mediaPlayer)
       }
     let isPlaying = tab.mediaPlayback == .playing
     playButton.glyph = .symbol(isPlaying ? "pause.fill" : "play.fill", size: M.glyphSize, weight: M.glyphWeight)

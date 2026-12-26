@@ -122,5 +122,6 @@ enum BlankIconFill {
   static let rowColor = NSColor(light: .primary(opacity: 0.18), dark: .primary(opacity: 0.28))
   static let dragCardColor = NSColor(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.28))
   static let menuColor = NSColor.primary(opacity: 0.35)
+  static let mediaPlayerColor = NSColor(light: NSColor(white: 0, alpha: 0.15), dark: NSColor(white: 1, alpha: 0.15))
   static let peekBadgeColor = NSColor(light: NSColor(white: 0, alpha: 0.13), dark: NSColor(white: 1, alpha: 0.13))
 }
