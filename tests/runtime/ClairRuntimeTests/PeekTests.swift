@@ -349,7 +349,10 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertFalse(peekReopened, "Reopening the window brought the Peek back")
     let parents = try await browser.pageTargets().filter { $0.url.hasSuffix("peek.html") }.count
     XCTAssertEqual(parents, 1, "The parent came back \(parents) times")
-    XCTAssertEqual(browser.tabTitles.filter { $0 == Self.links }.count, 1, "The parent isn't listed once")
+    // Its row may show its URL until its page loads, in its turn: the session
+    // doesn't always hold a page's title.
+    let listed = await browser.waitForTabs(30) { $0.filter { $0 == Self.links }.count == 1 }
+    XCTAssertTrue(listed, "The parent isn't listed once: \(browser.tabTitles)")
   }
 
   func testEscapeTheLinksSettingAndQuitting() async throws {

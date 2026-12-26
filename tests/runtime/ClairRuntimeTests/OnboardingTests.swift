@@ -248,11 +248,16 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertTrue(back, "Clair came back on \(browser.spaceName), not on \(space)")
     try await expectTodayTabs(browser, "after a relaunch")
     // Its page loads. Chromium killed each one that had never loaded before the
-    // quit, as the session held no valid sequence number for it.
+    // quit, as the session held no valid sequence number for it. Selected, as
+    // Chromium loads the others a few at a time, and one of Arc's sites that
+    // never finishes would hold this one back.
+    let title = "Clair runtime test page"
+    let row = browser.tabRow("Europe - Wikipedia") ?? browser.tabRow(title)
+    try XCTUnwrap(row, "The imported tab has no row after a relaunch: \(browser.tabTitles)").click()
     let loads = await Harness.wait(for: 60) {
       let page = try await browser.session(endingWith: "?arc-today")
       defer { page.close() }
-      return try await page.evaluate("document.title") as? String == "Clair runtime test page"
+      return try await page.evaluate("document.title") as? String == title
     }
     XCTAssertTrue(loads, "An imported tab's page doesn't load after a relaunch")
   }
