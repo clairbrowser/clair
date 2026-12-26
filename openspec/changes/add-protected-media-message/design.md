@@ -67,14 +67,21 @@ A `ProtectedMediaModel` holds, for each tab, the site the message last showed fo
 - **The record clears** when the tab's page leaves the site, so coming back shows the message again (`protected-media`, "Message on arriving at a known service").
 - **Nothing is persisted:** a tab restored at launch shows the message when first selected, like a tab that arrives.
 
-### D4. The balloon is an `NSPopover` on the site-controls anchor
+### D4. One site-controls popover, which shows the Site Control Center or the balloon
 
-- **AppKit,** since it belongs to the main browser window. It hangs from the same `PopoverAnchorView` as the Site Control Center, of whichever site-controls button the tab's page has: the toolbar's, the Peek's, the pane's, or the sidebar URL field's.
-- **The sidebar's button shows on hover only.** While the balloon is open it stays shown, by the rule that keeps it shown while the Site Control Center is open.
+The Site Control Center's popover is refactored into one the balloon uses too, before the balloon is added.
+
+- **Today.** `PopoverAnchorView` is already a general presenter: it shows a transient `NSPopover` from a button while the model wants one. What is particular to the Site Control Center is around it: the model's `isSiteControlCenterOpen` and `siteControlCenterPlace`, and their uses in `PageHeaderView`, `URLFieldView`, `PageToolbar` and the window controller, which build the content, keep the sidebar's button shown while the popover is open, make the button ignore the click that closed it, close it when its pane loses the focus or its Peek goes, and keep a revealed sidebar revealed.
+- **The refactor.** The flag becomes what the site-controls button shows: `siteControlsPopover`, nil or a case of an enum (`.controlCenter`, `.protectedMedia`), with `siteControlsPopoverPlace` for the button it hangs from. Each anchor's `wants` holds while a popover is set for its place, and its content is built from the case, in one function both anchors call. Every rule above reads the new state, so the balloon gets them with no code of its own: where it hangs (the toolbar's, the Peek's, the pane's or the sidebar URL field's button), the sidebar's button staying shown, and closing when the button goes.
+- **One at a time.** There is one state, so the two can't show together. `PopoverAnchorView` learns to replace its popover when the content it's asked for changes while one shows, which today it never has to.
+- **The button's click.** The button ignores clicks only while the Site Control Center is open, as now: that is what makes a second click close it. While the balloon is open, a click on the button closes the balloon, as any click outside it does, and opens the Site Control Center.
+- **The refactor changes no behaviour** and lands as the first commit of phase 1, covered by the Site Control Center's existing unit and runtime tests before the balloon is built on it.
 - **No anchor, the corner notice.** When no site-controls button can show (toolbar and sidebar hidden, a full-screen page, a pane header too narrow to keep the button), the model shows a `Notice` instead. `Notice` gains an optional action button (a title and a closure) beside its optional share button; the notice keeps its 5 seconds.
-- **Closing** follows `protected-media`, "Closing the balloon". The popover closes on a click outside and on Esc, and the window controller closes it on the other events, the same ones that already close the Site Control Center.
-- **It doesn't take the keyboard** from the page when it opens: a user typing a password on a sign-in page keeps typing. VoiceOver announces it, and it's reachable from the site-controls button.
+- **Closing** follows `protected-media`, "Closing the balloon". The popover closes on a click outside and on Esc; the shared state closes it on the rest, with the two the balloon adds: another tab becoming active, and the tab leaving the page's site.
+- **It doesn't take the keyboard** from the page when it opens: a user typing a password on a sign-in page keeps typing. `PopoverAnchorView` takes that as an option, off for the Site Control Center. VoiceOver announces the balloon, and it's reachable from the site-controls button.
 - **Layout and observation** follow `native/CLAUDE.md`: an `expectSoundLayout(of:sizes:)` test and an observation test for the balloon's view and for the Site Control Center's new section.
+
+**Alternative:** a second `PopoverAnchorView` over each button, with its own flag. It would repeat every rule the Site Control Center's popover already follows, and leave "only one shows" to be enforced by hand.
 
 ### D5. Open in Safari through `NSWorkspace`
 
