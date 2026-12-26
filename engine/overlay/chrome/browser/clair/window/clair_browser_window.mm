@@ -106,6 +106,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/color/color_provider_manager.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/range/range.h"
 #include "ui/native_theme/native_theme.h"
@@ -2515,33 +2516,33 @@ void ClairBrowserWindow::RequestPreview(
   }
   const CGFloat scale =
       ns_window_.backingScaleFactor > 0 ? ns_window_.backingScaleFactor : 1;
-  const int width =
-      std::max(1, static_cast<int>(std::lround(size.width() * scale)));
+  const gfx::Size pixels(
+      std::max(1, static_cast<int>(std::lround(size.width() * scale))),
+      std::max(1, static_cast<int>(std::lround(size.height() * scale))));
   // The copy, or else the preview kept, cut to the card, in points.
-  auto finish = [](tabs::TabHandle handle, gfx::SizeF size, int width,
+  auto finish = [](tabs::TabHandle handle, gfx::SizeF size, gfx::Size pixels,
                    base::OnceCallback<void(NSImage*)> done,
                    const SkBitmap& copy) {
     tabs::TabInterface* tab = handle.Get();
     const SkBitmap& source =
         copy.drawsNothing() && tab ? ClairTabPreview::Get(tab->GetContents())
                                    : copy;
-    const SkBitmap cut = ClairTabPreview::CutFromTop(source, size, width);
+    const SkBitmap cut = ClairTabPreview::CutFromTop(source, pixels);
     if (!tab || cut.drawsNothing()) {
       std::move(done).Run(nil);
       return;
     }
     NSImage* image = skia::SkBitmapToNSImage(cut);
-    image.size = NSMakeSize(size.width(),
-                            size.width() * cut.height() / cut.width());
+    image.size = NSMakeSize(size.width(), size.height());
     std::move(done).Run(image);
   };
   if (contents->GetVisibility() == content::Visibility::VISIBLE) {
     // A page a window shows, as it is now.
-    CopyPage(tab, base::BindOnce(finish, tab->GetHandle(), size, width,
+    CopyPage(tab, base::BindOnce(finish, tab->GetHandle(), size, pixels,
                                  std::move(done)));
     return;
   }
-  finish(tab->GetHandle(), size, width, std::move(done), SkBitmap());
+  finish(tab->GetHandle(), size, pixels, std::move(done), SkBitmap());
 }
 
 void ClairBrowserWindow::KeepPreviews(
@@ -2568,15 +2569,21 @@ void ClairBrowserWindow::KeepPreviews(
     base::ScopedClosureRunner painting = page->IncrementCapturerCount(
         gfx::Size(), /*stay_hidden=*/true, /*stay_awake=*/false,
         /*is_activity=*/false);
+    // The split is as it was shown: its ratio changes only while it is.
+    double share = 1;
+    if (ClairSplits::PartnerOf(tab)) {
+      const double ratio = ClairSplits::RatioOf(tab);
+      share = ClairSplits::IsLeading(tab) ? ratio : 1 - ratio;
+    }
     CopyPage(tab, base::BindOnce(
-                      [](tabs::TabHandle handle,
+                      [](tabs::TabHandle handle, double share,
                          base::ScopedClosureRunner painting,
                          const SkBitmap& copy) {
                         if (tabs::TabInterface* tab = handle.Get()) {
-                          ClairTabPreview::Keep(tab->GetContents(), copy);
+                          ClairTabPreview::Keep(tab->GetContents(), copy, share);
                         }
                       },
-                      tab->GetHandle(), std::move(painting)));
+                      tab->GetHandle(), share, std::move(painting)));
   }
 }
 
