@@ -20,7 +20,7 @@ The two thumbnails share 145.5 × 97 points, which is 3:2, so a thumbnail's shap
 
 ### The widths come from the split's ratio, in `SwitcherLayout`
 
-`SwitcherCard` gains the leading pane's share, from `ClairTab.splitRatio`. A pure function in `SwitcherLayout` turns it into the two thumbnails' widths: the inset and the gap come off the preview's width, and each takes its share of the rest. The view's constraints and `requestPreviews` both use it, so each page is asked for at the size it's drawn at. `pageFrames(aspects:in:)` goes.
+`SwitcherCard` gains the leading pane's share, from `ClairTab.splitRatio`. A pure function in `SwitcherLayout` turns it into the two thumbnails' widths: the inset and the gap come off the preview's width, and each takes its share of the rest, cut to half points so that it's whole pixels on a Retina display and its preview is drawn as it was taken. The up to half a point left over goes to the gap, so equal panes stay equal. The view's constraints and `requestPreviews` both use it, so each page is asked for at the size it's drawn at. `pageFrames(aspects:in:)` goes.
 
 Alternatives:
 - **Widths from the previews' shapes,** as now. Rejected: they change as previews arrive and don't show the split's division.
@@ -38,9 +38,9 @@ Alternatives:
 - **Fix it in `ClairUI` alone.** Asking for a larger preview would cure most of the blur, but not the cropping of a hidden narrow pane: the engine has already dropped the rest of the page.
 - **Keep every page whole.** Rejected: it costs memory for every hidden tab, and a narrow pane at 315 pixels wide would take well over 1 MB.
 
-### The engine scales to cover, not to the width
+### The engine cuts to the shape on both sides, then scales
 
-`RequestPreview` scales a page wider than the shape asked for so that it covers the height too. Scaled to the width alone, it comes out too short and `ClairUI` enlarges it, which is the blur above.
+`CutFromTop` takes the size in pixels. It cuts a page taller in shape at its bottom, as now, and one wider at both its sides, then scales what's left to that size. Scaled to the width alone, a wider page comes out too short and `ClairUI` enlarges it, which is the blur above.
 
 ### The favicons are placed under their thumbnails
 

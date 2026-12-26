@@ -551,6 +551,19 @@ struct SwitcherCardTests {
     #expect(card?.title == "Inbox")
   }
 
+  /// "A split's thumbnails": each as wide as its pane's share, whichever pane
+  /// the row is; those of equal panes are equal.
+  @Test func aSplitsThumbnailsFollowItsRatio() {
+    func widths(_ ratio: Double, row: TabID = 1) -> [CGFloat]? {
+      let news = FakeTab(id: 1, title: "News", splitPartnerID: 2, isLeadingPane: true, splitRatio: ratio)
+      let docs = FakeTab(id: 2, title: "Docs", splitPartnerID: 1, splitRatio: ratio)
+      return SwitcherCard.make(row, in: [1: news, 2: docs])?.pageSizes.map(\.width)
+    }
+    #expect(widths(0.5) == [72.5, 72.5])
+    #expect(widths(0.7) == [101.5, 43.5])
+    #expect(widths(0.7, row: 2) == [101.5, 43.5])
+  }
+
   @Test func aSplitShowsBothPagesInPaneOrderWithNoTitle() {
     let news = FakeTab(id: 1, title: "News", splitPartnerID: 2, isLeadingPane: true)
     let docs = FakeTab(id: 2, title: "Docs", splitPartnerID: 1)
@@ -820,34 +833,31 @@ struct TabSwitcherContentTests {
     #expect(split.preview.pages.count == 2)
     #expect(split.icons.count == 2)
     #expect(split.title.isHidden)
-    // The two pages share the preview, 1 pt apart.
+    // Two thumbnails in the frame, 4 pt in and about 4 apart, each over its
+    // favicon.
     let first = try #require(split.preview.pages.first), second = try #require(split.preview.pages.last)
-    #expect(nearly(second.frame.minX - first.frame.maxX, 1, in: split))
-    #expect(nearly(first.frame.minX, 0, in: split) && nearly(second.frame.maxX, 157.5, in: split))
+    #expect(nearly(first.frame.minX, 4, in: split) && nearly(second.frame.maxX, 153.5, in: split))
+    #expect(nearly(first.frame.width, 72.5, in: split) && nearly(second.frame.width, 72.5, in: split))
+    #expect(nearly(first.frame.minY, 4, in: split) && nearly(first.frame.maxY, 101, in: split))
+    let tabIcon = try #require(content.cardViews[0].icons.first)
+    let row = content.convert(tabIcon.bounds, from: tabIcon).midY
+    for (icon, page) in zip(split.icons, split.preview.pages) {
+      let iconFrame = split.convert(icon.bounds, from: icon), pageFrame = split.convert(page.bounds, from: page)
+      #expect(nearly(iconFrame.midX, pageFrame.midX, in: split), "\(iconFrame) \(pageFrame)")
+      #expect(nearly(content.convert(iconFrame, from: split).midY, row, in: content))
+    }
+    // The same view, for a single tab: its page fills the preview again.
+    model.cards = [card(1, "One"), card(4, "Four")]
+    content.layoutSubtreeIfNeeded()
+    #expect(content.cardViews[1] === split && split.icons.count == 1 && !split.title.isHiddenOrHasHiddenAncestor)
+    #expect(split.preview.pages.map(\.frame) == [split.preview.bounds])
   }
 
-  /// The pages for these previews: each is offered an even share of what's
-  /// left and takes its preview's width at the card's height if that's more;
-  /// the row, 1 pt apart, overflows the card evenly.
-  @Test func thePagesShareTheCard() {
-    let room = CGRect(origin: .zero, size: SwitcherLayout.previewSize)
-    func frames(_ aspects: [CGFloat?]) -> [[Double]] {
-      SwitcherPreviewView.pageFrames(aspects: aspects, in: room).map {
-        [$0.minX, $0.width].map { (Double($0) * 1e4).rounded() / 1e4 }
-      }
-    }
-    #expect(frames([1.5]) == [[0, 157.5]])
-    // No previews yet: two halves.
-    #expect(frames([nil, nil]) == [[0, 78.25], [79.25, 78.25]])
-    // Previews of a page each, in the card's shape: the inner halves show.
-    #expect(frames([1.5, 1.5]) == [[-79.25, 157.5], [79.25, 157.5]])
-    // A split's pages, in half the card's shape, 158 by 210 pixels.
-    #expect(frames([158.0 / 210, 158.0 / 210]) == [[-0.75, 79], [79.25, 79]])
-    // Shorter pages, 158 by 100 and 158 by 80 pixels.
-    #expect(frames([1.58, 1.975]) == [[-108.3875, 165.9], [58.5125, 207.375]])
-    // A page with no preview beside such a page gets no room, on either side:
-    // the page with a preview takes its room first.
-    #expect(frames([1.58, nil]) == [[-4.7, 165.9], [162.2, 0]])
-    #expect(frames([nil, 1.58]) == [[-4.7, 0], [-3.7, 165.9]])
+  /// "What a split's thumbnail shows": the page's top, filling the thumbnail;
+  /// a taller page loses its bottom, and a wider one its two sides equally.
+  @Test func aPageFillsItsThumbnailFromItsTop() {
+    let room = CGRect(x: 0, y: 0, width: 72, height: 96)
+    #expect(SwitcherPreviewView.imageFrame(aspect: 0.5, in: room) == CGRect(x: 0, y: 0, width: 72, height: 144))
+    #expect(SwitcherPreviewView.imageFrame(aspect: 1.5, in: room) == CGRect(x: -36, y: 0, width: 144, height: 96))
   }
 }

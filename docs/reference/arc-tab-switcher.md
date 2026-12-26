@@ -14,7 +14,7 @@ The window held:
 - **Contents.** Ctrl+Tab shows the window's 5 most recently shown tabs, the shown tab first, the second selected. Seven visited tabs gave five cards.
 - **Scope.** Recents span Spaces: from "Probe A", Weather.com of "Probe B" was listed, and choosing it switched the window to "Probe B". Favorites (Reuters) and open pinned tabs (AP News) are listed.
 - **Closed pages.** Closing a pinned tab's page (Cmd+W, Close and Keep Pinned) took it off the list.
-- **Splits.** A split is one card: both pages side by side in one preview, and both favicons with no title.
+- **Splits.** A split is one card with no title. Each page is a thumbnail of its own in a frame that takes the preview's place, as wide as its pane's share of the split, with its favicon centred below it.
 - **No favicon.** A page without a favicon has a faint rounded square in its place, not a globe: 16 pt with corners of about 4.5, black at 10 % in Light Mode and white at 14 % in Dark Mode.
 - **Stepping.** Each Tab, Ctrl held, selects the next card. Tab on the last card wraps to the first. Ctrl+Shift+Tab opens with the last card selected, and Tab then wraps to the first.
 - **Committing.** Releasing Ctrl shows the selected tab, and a quick Ctrl+Tab shows the previous tab without the panel. Recorded at 60 fps with Ctrl released about 50, 90, 130, 180 and 280 ms after Tab: no panel at 50 or 90 ms; at 130 ms it showed for 3 frames, at 180 ms for 5, at 280 ms for 13. The delay is therefore between 90 and 130 ms.
@@ -33,12 +33,13 @@ The window held:
 | Panel, five cards | 938 × 189, x 41–979, y 424–612 on screen. The window spans x 0–963, y 30–1006, so the panel is vertically centred on the window, but sits about 29 pt right of the window's centre, 40 pt from the screen's left edge (see Position), and overhangs the window's right edge. |
 | Panel padding | 27 to a card's preview; the selection highlight comes 15–16 from the panel's edges |
 | Panel corners | about 22, hairline grey border, soft shadow, background #FBFBFB, and #171717 in Dark Mode (from a compressed recording, so within a few levels) |
-| Card preview | 157.5 × 105 (3:2), the page's top edge, fitted to width, corners about 5 |
+| Card preview | 157.5 × 105 (3:2), the page's top edge, fitted to width, corners about 6.5 |
+| Split's thumbnails | 4 in from the frame's edges and 4 apart, corners about 4.5; the frame #161616 in Dark Mode, selected or not |
 | Card pitch | 181.5 (24 between previews) |
 | Label | 16 favicon, then the title in about the sidebar's title size, one line, with an ellipsis: 14 medium, and semibold and darker when selected. |
 | Label's place | The favicon starts 2 from the preview's left edge, on every card, and the title 8 after it. Their middle is about 20 below the preview, halfway to the highlight's bottom edge. |
 | Title colour | Selected: black, on the highlight. Not selected: about #454545 on #FBFBFB, so black at 72 %. |
-| Preview shadow | Black, about 26 %, 7.5 blur radius (Core Animation's), 2.5 down, on every card, selected or not |
+| Preview shadow | Black, 15 % in Light Mode and 40 % in Dark Mode, 7 blur radius (Core Animation's), 3 down, on every card, selected or not. An earlier fit to a Light Mode screenshot gave about 26 %, 7.5 and 2.5. |
 | Selection highlight | 181.5 × 157.5, 12 around the preview, about 12 corners, the Space's light accent (lavender here) |
 
 ## The recording dot on a card

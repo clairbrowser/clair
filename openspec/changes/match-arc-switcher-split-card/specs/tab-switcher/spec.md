@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: A split's thumbnails
-A split's card SHALL show each page as a thumbnail of its own, with rounded corners of about 4.5 points, in a frame that takes the preview's place, as in Arc: 4 points in from the frame's edges and 4 points apart. The frame SHALL be #161616 in Dark Mode and a light grey, #D1D1D1, in Light Mode, selected or not. Each thumbnail SHALL be as wide as its pane's share of the split.
+A split's card SHALL show each page as a thumbnail of its own, with rounded corners of about 4.5 points, in a frame that takes the preview's place, as in Arc: 4 points in from the frame's edges and about 4 points apart. The frame SHALL be #161616 in Dark Mode and a light grey, #D1D1D1, in Light Mode, selected or not. Each thumbnail SHALL be as wide as its pane's share of the split.
 
 #### Scenario: Equal panes
 - **WHEN** the card of a split with equal panes shows

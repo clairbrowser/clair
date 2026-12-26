@@ -171,9 +171,19 @@ enum SwitcherLayout {
     return NSEdgeInsets(top: side, left: side, bottom: 0, right: side)
   }
   static let cornerRadius: CGFloat = 22
-  static let previewRadius: CGFloat = 5
-  /// The shadow a preview casts on the card, fitted to Arc's.
-  static let previewShadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.26, 7.5, 2.5)
+  static let previewRadius: CGFloat = 6.5
+  /// The shadow a preview casts on the card, as Arc's: stronger in Dark Mode.
+  static let previewShadow: (radius: CGFloat, y: CGFloat) = (7, 3)
+  static func previewShadowOpacity(isDark: Bool) -> Float { isDark ? 0.4 : 0.15 }
+  /// A split's thumbnails, as Arc's: each page's own, in a frame in the
+  /// preview's place, this far from its edges and from each other.
+  static let thumbnailInset: CGFloat = 4
+  static let thumbnailGap: CGFloat = 4
+  static let thumbnailRadius: CGFloat = 4.5
+  /// The frame: #D1D1D1 in Light Mode and #161616 in Dark Mode.
+  static let splitFrame = NSColor(name: "clair.tabSwitcherSplit") {
+    .sRGBGrey($0.isDark ? 0x16 / 255 : 0xD1 / 255)
+  }
   /// The label's leading edge, from the preview's.
   static let labelInset: CGFloat = 2
   static let faviconSize: CGFloat = 16
@@ -183,6 +193,19 @@ enum SwitcherLayout {
   /// Arc's: #FBFBFB in Light Mode and #171717 in Dark Mode.
   static let background = NSColor(name: "clair.tabSwitcher") { appearance in
     .sRGBGrey(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0x17 / 255 : 0xFB / 255)
+  }
+
+  /// The sizes of a split's two thumbnails, leading first, each its pane's
+  /// share of the width they have, cut to half points: whole pixels on a
+  /// Retina display, so a preview taken at this size is drawn as it is. What's
+  /// cut off, at most half a point in all, goes to the gap, which keeps the
+  /// thumbnails of equal panes equal.
+  static func thumbnailSizes(leadingShare: Double) -> [CGSize] {
+    let share = CGFloat(min(max(leadingShare, 0), 1))
+    let room = previewSize.width - 2 * thumbnailInset - thumbnailGap
+    return [share, 1 - share].map {
+      CGSize(width: (room * $0 * 2).rounded(.down) / 2, height: previewSize.height - 2 * thumbnailInset)
+    }
   }
 
   /// How close the panel comes to the screen's left and right edges, as in
@@ -208,6 +231,8 @@ struct SwitcherCard: Identifiable {
   let id: TabID
   /// The pages it shows, one, or a split's two in pane order.
   let paneIDs: [TabID]
+  /// A split's leading pane's share of its width.
+  var leadingShare = 0.5
   /// The title or custom name; empty for a split, whose card shows both
   /// favicons with no title.
   let title: String
@@ -220,6 +245,10 @@ struct SwitcherCard: Identifiable {
   /// as on the tab's row.
   let indicators: TabIndicators
   var isRecording: Bool { indicators.isRecording }
+  /// The size each of its pages is drawn at.
+  var pageSizes: [CGSize] {
+    paneIDs.count > 1 ? SwitcherLayout.thumbnailSizes(leadingShare: leadingShare) : [SwitcherLayout.previewSize]
+  }
 
   /// The card of row `rowID`, from the tabs the window can show.
   static func make(_ rowID: TabID, in tabs: [TabID: any ClairTab]) -> SwitcherCard? {
@@ -231,8 +260,8 @@ struct SwitcherCard: Identifiable {
     if tab.splitPartnerID != ClairTabIDNone, let partner = tabs[tab.splitPartnerID] {
       let panes = tab.isLeadingPane ? [tab, partner] : [partner, tab]
       return SwitcherCard(
-        id: rowID, paneIDs: panes.map(\.tabID), title: "", favicons: panes.map(\.favicon),
-        label: panes.map(name).joined(separator: ", "),
+        id: rowID, paneIDs: panes.map(\.tabID), leadingShare: panes[0].splitRatio, title: "",
+        favicons: panes.map(\.favicon), label: panes.map(name).joined(separator: ", "),
         indicators: tab.indicators.union(partner.indicators))
     }
     return SwitcherCard(
