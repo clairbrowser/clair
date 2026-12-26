@@ -25,7 +25,7 @@ One branch and one pull request. Groups 1 and 2 change the engine key: finish bo
 ## 4. Documentation and release note
 
 - [ ] 4.1 Update `docs/product.md` (Asana and `twitter.com` left out of Arc's list on purpose; collected sites stay inactive), `docs/reference/arc-window.md` (Arc's list of sites) and `docs/building.md` where it describes Clair's patches. Verify that every file and link they name exists.
-- [ ] 4.2 Add a Changie fragment (`changie new`): the command bar can search 17 well-known sites with Tab, from the first letters, and where to change them. Verify that the fragment is in `.changes/unreleased/`.
+- [ ] 4.2 Add a Changie fragment (`changie new`): the command bar can search 17 well-known sites with Tab, from the first letters. It doesn't say where to change them. Verify that the fragment is in `.changes/unreleased/`.
 
 ## Workflow follow-up
 
