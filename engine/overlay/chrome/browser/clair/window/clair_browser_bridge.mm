@@ -61,6 +61,7 @@
 #include "components/tabs/public/tab_context_menu_command.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/url_formatter.h"
+#include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
@@ -318,9 +319,12 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
       }
       const size_t index = *start + i;
       // Asking for the icon starts a favicon fetch for an entry without one;
-      // it arrives through OnIconChanged().
+      // it arrives through OnIconChanged(). Until then the model has
+      // Chromium's default favicon, which isn't the page's: ClairUI draws its
+      // own in its place.
       ui::ImageModel icon = _model->GetIconAt(index);
-      NSImage* image = icon.IsImage() && !icon.GetImage().IsEmpty()
+      NSImage* image = entry->GetFavicon().valid && icon.IsImage() &&
+                               !icon.GetImage().IsEmpty()
                            ? icon.GetImage().ToNSImage()
                            : nil;
       const GURL& url = entry->GetVirtualURL();

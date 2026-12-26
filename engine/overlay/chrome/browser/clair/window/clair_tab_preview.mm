@@ -19,12 +19,16 @@ ClairTabPreview::~ClairTabPreview() = default;
 
 // static
 void ClairTabPreview::Keep(content::WebContents* contents,
-                           const SkBitmap& copy) {
+                           const SkBitmap& copy,
+                           double share) {
   if (!contents) {
     return;
   }
-  SkBitmap preview = CutFromTop(
-      copy, gfx::SizeF(static_cast<float>(kAspect), 1.0f), kWidth);
+  const double aspect = kAspect * std::clamp(share, 0.05, 1.0);
+  const double width = std::min<double>(kMaxWidth, kMaxHeight * aspect);
+  SkBitmap preview =
+      CutFromTop(copy, gfx::Size(static_cast<int>(std::lround(width)),
+                                 static_cast<int>(std::lround(width / aspect))));
   if (preview.drawsNothing()) {
     return;
   }
@@ -39,21 +43,23 @@ SkBitmap ClairTabPreview::Get(content::WebContents* contents) {
 
 // static
 SkBitmap ClairTabPreview::CutFromTop(const SkBitmap& copy,
-                                     const gfx::SizeF& shape,
-                                     int width) {
-  if (copy.drawsNothing() || shape.IsEmpty() || width <= 0) {
+                                     const gfx::Size& size) {
+  if (copy.drawsNothing() || size.IsEmpty()) {
     return SkBitmap();
   }
-  // The page's top, fitted to the card's width (`tab-switcher` "Cards").
-  const int height = std::min(
-      copy.height(),
-      std::max(1, static_cast<int>(std::lround(copy.width() * shape.height() /
-                                                shape.width()))));
+  // The page's top, filling the card (`tab-switcher` "Cards"): a page taller in
+  // shape loses its bottom, and a wider one its two sides equally.
+  const double aspect = static_cast<double>(size.width()) / size.height();
+  const int width = std::clamp(
+      static_cast<int>(std::lround(copy.height() * aspect)), 1, copy.width());
+  const int height = std::clamp(
+      static_cast<int>(std::lround(copy.width() / aspect)), 1, copy.height());
   SkBitmap top;
-  if (!copy.extractSubset(&top, SkIRect::MakeWH(copy.width(), height))) {
+  if (!copy.extractSubset(&top, SkIRect::MakeXYWH((copy.width() - width) / 2, 0,
+                                                  width, height))) {
     return SkBitmap();
   }
-  if (top.width() <= width) {
+  if (width <= size.width()) {
     // A bitmap of its own, so the whole page's copy can go.
     SkBitmap own;
     if (!own.tryAllocPixels(top.info()) ||
@@ -63,11 +69,8 @@ SkBitmap ClairTabPreview::CutFromTop(const SkBitmap& copy,
     own.setImmutable();
     return own;
   }
-  const int scaled_height = std::max(
-      1, static_cast<int>(std::lround(static_cast<double>(height) * width /
-                                      top.width())));
   SkBitmap scaled = skia::ImageOperations::Resize(
-      top, skia::ImageOperations::RESIZE_GOOD, width, scaled_height);
+      top, skia::ImageOperations::RESIZE_GOOD, size.width(), size.height());
   scaled.setImmutable();
   return scaled;
 }
