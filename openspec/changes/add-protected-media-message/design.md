@@ -1,0 +1,142 @@
+# Design
+
+## Context
+
+See `proposal.md` for why. What shapes the approach:
+
+- **Clair has no Widevine.** ungoogled-chromium's `flags.gn` sets `enable_widevine=true`, so the key system's code is compiled in, but the decryption module arrives through the component updater, and the filter in `engine/patches/clair/restore-web-store.patch` lets only the components of ADR 007 through. With no module, Widevine is never registered, and `navigator.requestMediaKeySystemAccess('com.widevine.alpha')` rejects with `NotSupportedError`.
+- **What pages do in Clair**, measured on 26 December 2026 in a test copy, signed out unless said otherwise, with a script logging every key-system request and media event:
+
+  | Page | Asks for Widevine | Plays |
+  |---|---|---|
+  | YouTube watch page, YouTube Music, a Twitch channel | no | yes |
+  | CNN videos | yes, as it loads | yes |
+  | SoundCloud Discover | yes, as it loads | nothing to play yet |
+  | Spotify track | yes, as it loads | no |
+  | Shaka Player demo with a Widevine stream, Bitmovin's DRM demo | yes, as it loads | no |
+  | Netflix, Disney+, HBO Max and YouTube TV, signed out | no | n/a |
+  | Netflix, signed in, on pressing play | yes, once | no; its error names `chrome://settings/content/protectedContent` |
+  | Disney+, signed in, on pressing play | yes, then `waitingforkey` a second later | no |
+
+  So a request alone says little: news and music sites ask as they load and play fine. The streaming services ask only at the moment the user presses play, and say nothing before that. No page fired an `encrypted` event: a player that is refused the key system never loads the media.
+- **What other browsers do** (read from their sources the same day):
+  - **Cra** keeps a list of 25 hosts plus Amazon's stores, and opens them in an embedded WebKit view. For other sites it injects a script that wraps the EME calls and acts when a licence fails; it ships the Widevine module, so pages get that far.
+  - **Ardia** keeps a list of 33 hosts and offers "Open in WebKit". It has no Widevine module on a Mac, as Clair. Its injected script treats a refused request as a hint, and offers only if no media progresses within 5 seconds, mostly only after a click.
+  - **Helium** keeps no list. A patch in `KeySystemsImpl::UpdateIfNeeded` reports each Widevine request to the browser over a method added to `media.mojom.KeySystemSupport`, which prompts the user to install Widevine.
+- **The window's pieces.** The site-controls button is in the toolbar (`PageHeaderView`, on by default), in a Peek's and a pane's header, and in the sidebar's URL field when the toolbar is hidden, where it shows on hover. The Site Control Center hangs from a `PopoverAnchorView` over each. The corner notice (`NoticePopup.swift`) shows one line with an optional share button and leaves after 5 seconds. A tab already reports whether it plays media (`ClairTab.mediaPlayback`).
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The user learns that Clair can't play a service before signing in to it.
+- A page that isn't on the list still gets the message when playing fails, without one for pages that only ask.
+- The first phase needs no engine build.
+- The engine patch is a hook that only reports.
+
+**Non-Goals:**
+
+- Knowing for certain that a page's media is protected. The detection is a heuristic, and the list is what makes the common cases exact.
+- Detecting a page that asked for Widevine as it loaded and fails only later, when the user presses play, without asking again. Spotify does this and is on the list.
+
+## Decisions
+
+### D1. Two phases: the known services first, then the detection
+
+1. **Phase 1, `ClairUI` only:** the list, the balloon, the corner notice's button, Open in Safari, Copy Link, the "Settings" section and its preference. No engine input changes, so it merges without an engine build.
+2. **Phase 2, the engine and `ClairUI`:** the hook patch, the overlay code, the contract's two additions, the detection rule, and the switch on pages that aren't listed.
+
+Each phase is one pull request with its own tests, documentation and Changie fragment. `docs/CONTRIBUTING.md` asks for one pull request per change unless the author says otherwise; splitting here keeps the engine build off the part that covers almost every real case. The change's folder is deleted in phase 2.
+
+**Alternative:** one pull request. It would hold the list and the balloon back for an engine build they don't need.
+
+### D2. The list lives in `ClairUI`
+
+The services are a Swift table in `ClairUI` (`ProtectedMediaSites`), each entry a host, an optional path, and the site its setting is kept under. Matching is a pure function, tested entry by entry against `protected-media`'s scenarios.
+
+- **Why not the engine:** every edit to the list would change the engine key. The list will change more often than Chromium does.
+- **Players, not whole domains.** `open.spotify.com` is listed and `spotify.com` isn't, so a sign-in or marketing page elsewhere on the domain shows nothing. Netflix and the other video services are listed whole, since the point is to tell the user before signing in.
+- **Where the entries come from:** the hosts both Cra's and Ardia's lists carry, plus Tidal, Deezer, Amazon's video and music, and YouTube TV. Left out for now: Cra's Joyn, Rakuten TV, SkyShowtime, NOW, WOW and Showmax, and Ardia's Audible, Canal+, OSN+, Anghami and U-NEXT, where only one source lists them and nothing was checked here. Adding one later is a one-line change with no engine build, and the detection covers them meanwhile.
+- **For tests,** the environment variable `CLAIR_TEST_PROTECTED_MEDIA_SITES` adds entries (comma-separated, `host` or `host/path`), as `CLAIR_TEST_FEED_URL` overrides the update feed. Several listed domains are on the HSTS preload list, so a runtime test can't serve them from a local server.
+
+### D3. The message's state is per tab, in `ClairUI`
+
+A `ProtectedMediaModel` holds, for each tab, the site the message last showed for. The pure rule (`ProtectedMediaLogic`) takes the tab's previous and new page, whether it's the active tab, the site's setting and that record, and answers show or not.
+
+- **Arrival** is judged when the tab's URL changes: the new page matches an entry whose site differs from the record. A background tab is judged again when it becomes active.
+- **The record clears** when the tab's page leaves the site, so coming back shows the message again (`protected-media`, "Message on arriving at a known service").
+- **Nothing is persisted:** a tab restored at launch shows the message when first selected, like a tab that arrives.
+
+### D4. The balloon is an `NSPopover` on the site-controls anchor
+
+- **AppKit,** since it belongs to the main browser window. It hangs from the same `PopoverAnchorView` as the Site Control Center, of whichever site-controls button the tab's page has: the toolbar's, the Peek's, the pane's, or the sidebar URL field's.
+- **The sidebar's button shows on hover only.** While the balloon is open it stays shown, by the rule that keeps it shown while the Site Control Center is open.
+- **No anchor, the corner notice.** When no site-controls button can show (toolbar and sidebar hidden, a full-screen page, a pane header too narrow to keep the button), the model shows a `Notice` instead. `Notice` gains an optional action button (a title and a closure) beside its optional share button; the notice keeps its 5 seconds.
+- **Closing** follows `protected-media`, "Closing the balloon". The popover closes on a click outside and on Esc, and the window controller closes it on the other events, the same ones that already close the Site Control Center.
+- **It doesn't take the keyboard** from the page when it opens: a user typing a password on a sign-in page keeps typing. VoiceOver announces it, and it's reachable from the site-controls button.
+- **Layout and observation** follow `native/CLAUDE.md`: an `expectSoundLayout(of:sizes:)` test and an observation test for the balloon's view and for the Site Control Center's new section.
+
+### D5. Open in Safari through `NSWorkspace`
+
+`NSWorkspace.open(_:withApplicationAt:configuration:)` with Safari found by its bundle ID, `com.apple.Safari`, and the tab's current `http` or `https` URL. The opener is a protocol the window controller holds, so unit tests check the URL and the application without launching Safari.
+
+**A private Safari window isn't possible.** Safari has no URL scheme, launch argument or AppleScript command for one. The only route is scripting its menus through System Events, which needs Accessibility and Automation permission and breaks with the menu's language. So an incognito window opens Safari as any other does, and the copy-link button is there for a user who would rather paste the address into a private window themselves.
+
+### D6. The setting is a `ClairUI` preference
+
+A `UserDefaults`-backed preference (`ProtectedMediaPreference`, like `PinsPreferences`) holds the sites whose message is off. It's one setting for the app, the same in every profile and window, as `add-content-blocking`'s excluded sites are.
+
+- **The site key** is the registrable domain. A listed entry carries its own (D2). For any other page the engine gives it (D7): `ClairUI` has no public-suffix list and shouldn't grow one.
+- **An incognito window** reads and writes the same preference. A site turned off there is kept, which records that the site was visited; it's the user's explicit act on a switch, and the alternative, a switch that forgets, would be the only setting in Clair to behave so.
+
+**Alternatives considered:**
+
+- **A Chromium content setting.** It would be per profile and show in page info, but a new `ContentSettingsType` touches many Chromium files, where a hook should be one small patch.
+- **A Local State preference in the overlay.** It would put phase 1 behind an engine build for no gain.
+
+### D7. The hook reports a request; `ClairUI` decides
+
+- **The patch** (`engine/patches/clair/protected-media-request.patch`) follows Helium's: where the renderer looks up a key system (`KeySystemsImpl::UpdateIfNeeded`), a Widevine lookup calls a method added to `media.mojom.KeySystemSupport`. That reaches the frame's `KeySystemSupportImpl` in the browser, which calls Clair's overlay code. The lookup's answer is untouched (`chromium-engine`, "The protected media hook"). Requests made through `navigator.mediaCapabilities.decodingInfo`, which Shaka Player 4 uses in place of `requestMediaKeySystemAccess`, should reach the same lookup; the task that writes the patch confirms it.
+- **The overlay** checks that the frame, or the page's main frame, has transient user activation (`RenderFrameHost::HasTransientUserActivation`), which Chromium keeps for 5 seconds after a click or key press, and tells the window's `ClairSpacesObserver` that the tab asked. A request without activation is dropped there.
+- **The contract** gains `-tabDidRequestProtectedMedia:` on the observer, and `-siteForURL:` on the host: the URL's registrable domain from `registry_controlled_domains`, or its host.
+- **The rule's second half is in `ClairUI`:** on the call, `ProtectedMediaModel` waits 5 seconds and shows the message if the tab's `mediaPlayback` stayed `none` throughout, the page matches no entry, the site's setting is on and the message hasn't shown for the page. A navigation to another site cancels the wait. Keeping the wait in Swift makes it a unit test with a fake clock, and lets the time be tuned without an engine build.
+
+The task that writes the patch first reads the three Chromium files at the pinned version and records the exact hook points here, since Helium's patch is against another version.
+
+**Alternatives considered:**
+
+- **An injected script** that wraps the EME calls, as Cra and Ardia do. It needs no patch, but it's what `CLAUDE.md` rules out: working around Chromium to avoid one. It also can't see a player in a cross-site frame without more plumbing, and a page can tell it's there.
+- **Any request shows the message,** as Helium prompts. CNN and SoundCloud would show it on every visit.
+- **Waiting for an `encrypted` or `waitingforkey` event.** No page fired `encrypted`, and Netflix fires neither.
+- **Blink's use counter for EME** (`WebFeature::kEncryptedMediaSecureOrigin`), observed in the browser with no patch. It counts once per page, so a second attempt in a single-page app is invisible, and it doesn't say which key system was asked for.
+
+### D8. The Site Control Center's section
+
+`SiteControlCenterView` gains, between the grid and the divider above the footer, a heading label "Settings" styled as "Extensions" is, and a row of a label and an `NSSwitch`. `SiteControlCenterLogic` gains the pure rule for whether the row shows. The section's views are hidden together when no row shows, so the popover's height is what it is today on an ordinary page.
+
+`add-content-blocking` adds its "Block Ads & Trackers" row in the same place. The two don't depend on each other. Whichever lands second puts its row with the other's: both are settings for the page's site, so the natural result is one "Settings" section with both rows, and that change's spec delta would then say "in the Settings section" where it says "below the grid".
+
+### D9. Tests
+
+- **Unit, `ClairUI`:** `ProtectedMediaSitesTests` (every entry, and each matching scenario); `ProtectedMediaLogicTests` (arrival, background tabs, coming back, the setting, the 5-second wait with a fake clock, media starting during it); view tests for the balloon and the Site Control Center's section with a fake host and a fake opener; the notice's action button.
+- **Runtime:** `ProtectedMediaTests`, with a page in `tests/probe/pages/` that asks for `com.widevine.alpha` when a button is clicked, and one that asks as it loads. Phase 1 covers arrival, closing, Copy Link, the switch and the corner notice, with `localhost` added through `CLAIR_TEST_PROTECTED_MEDIA_SITES`. Phase 2 adds the click, the load-time request, and a page that plays a silent video after asking. Open in Safari isn't driven in the runtime suite, which would launch Safari on the test machine: the unit test covers what is opened, and it's tried once by hand.
+
+## Risks / Trade-offs
+
+- **[The list goes stale, or lists a service that starts working]** → Entries are one line each with no engine build, and the user can turn the message off for a site.
+- **[Most entries are taken from other browsers' lists, not checked here]** → Netflix, Disney+ and Spotify were checked in Clair. Phase 1 checks what can be without an account (which hosts the players are served from) and drops an entry that turns out wrong.
+- **[A false message: a page asks after a click and then waits for another click to play]** → Shown once per page, and the switch turns it off for the site. The 5 seconds and the activation rule are in `ClairUI` and the overlay, each tunable alone.
+- **[A missed message: muted or very short media counts as playing, or `mediaPlayback` doesn't report media that is playing]** → Phase 2's runtime test with the silent video settles which way `mediaPlayback` errs; if it misses muted playback, the overlay reports the tab's players starting instead, on the same contract call.
+- **[The balloon on every visit annoys a user who knows]** → The switch, one click away in the Site Control Center, on the button the balloon hangs from.
+- **[A Chromium update moves the hook]** → One small patch; the engine update pull request's patch check names it if it stops applying.
+- **[Safari is missing or isn't the user's choice]** → Safari ships with macOS and can't be removed on the versions Clair supports. Offering the default browser instead would often offer another Chromium without Widevine's licence.
+- **[The message arrives while the user is typing]** → The balloon doesn't take the keyboard (D4).
+
+## Migration Plan
+
+Nothing to migrate: no stored data changes meaning. Rolling back phase 2 means reverting its patch and contract additions, which needs an engine build; phase 1 reverts on its own.
+
+## Open Questions
+
+- Whether `mediaPlayback` reports muted playback (see Risks). Phase 2's first task answers it, and the answer changes only where "playing" is read from, not the rule.
+- The exact hook points at the pinned Chromium version (D7), recorded by the task that writes the patch.
