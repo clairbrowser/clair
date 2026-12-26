@@ -112,3 +112,9 @@ enum PinFill {
   static let backButtonPressedColor = NSColor(
     light: NSColor(white: 0, alpha: 0.065), dark: NSColor(white: 1, alpha: 0.065))
 }
+
+/// The tab switcher's fills.
+enum SwitcherFill {
+  /// The square that stands for a missing favicon.
+  static let blankIconColor = NSColor(light: NSColor(white: 0, alpha: 0.1), dark: NSColor(white: 1, alpha: 0.14))
+}

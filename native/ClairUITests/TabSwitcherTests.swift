@@ -806,7 +806,7 @@ struct TabSwitcherContentTests {
     let content = show([card(1, "One"), card(2, "Two")], selection: 1)
     let page = try #require(content.cardViews[1].preview.pages.first)
     #expect(page.preview == nil && !page.icon.isHidden)
-    #expect(page.icon.icon == .globe(size: 24 * PageIconView.pinGlobeShare))
+    #expect(page.icon.icon == .blank)
     let image = NSImage(size: NSSize(width: 157.5, height: 105))
     model.previews[2] = image
     content.layoutSubtreeIfNeeded()

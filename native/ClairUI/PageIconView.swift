@@ -5,8 +5,8 @@
 import AppKit
 
 /// A page's icon, centred in its frame: its favicon, a spinner while it loads
-/// without one, or a symbol that stands for it. It draws the favicon and the
-/// symbol in its own bounds and centres the spinner by constraints; its
+/// without one, or a symbol or blank square that stands for it. It draws all
+/// but the spinner in its own bounds and centres the spinner by constraints; its
 /// intrinsic size is what it shows, and its container gives it the room it's
 /// centred in.
 final class PageIconView: ElementView {
@@ -15,6 +15,9 @@ final class PageIconView: ElementView {
     case spinner
     /// The page has none.
     case globe(size: CGFloat)
+    /// The page has none, in the tab switcher: a faint rounded square the
+    /// favicon's size, as in Arc.
+    case blank
     /// Incognito's new tab: the crossed-out eye, near-white like the header's
     /// badge, as in Arc.
     case incognito
@@ -26,6 +29,8 @@ final class PageIconView: ElementView {
   private static let incognitoSize = NSSize(width: 17.5, height: 14)
   /// The globe's share of a favicon's size, where a pin's icon shows.
   static let pinGlobeShare: CGFloat = 0.8
+  /// The blank square's corner radius, as a share of its size: 4.5 pt at 16.
+  private static let blankRadiusShare: CGFloat = 4.5 / 16
 
   var icon: Icon? {
     didSet { if icon != oldValue { show() } }
@@ -76,7 +81,7 @@ final class PageIconView: ElementView {
       symbol = Self.symbol("globe", size: size).map { ($0, .secondaryLabelColor) }
     case .incognito:
       symbol = Self.symbol("eye.slash", size: Self.symbolSize).map { ($0, .primary(opacity: 0.94)) }
-    case .favicon, .spinner, nil:
+    case .favicon, .blank, .spinner, nil:
       break
     }
     invalidateIntrinsicContentSize()
@@ -91,7 +96,7 @@ final class PageIconView: ElementView {
   /// The size of what it shows.
   override var intrinsicContentSize: NSSize {
     switch icon {
-    case .favicon: NSSize(width: faviconSize, height: faviconSize)
+    case .favicon, .blank: NSSize(width: faviconSize, height: faviconSize)
     case .globe, .incognito: symbol?.image.size ?? .zero
     case .spinner: spinner?.intrinsicContentSize ?? .zero
     case nil: NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
@@ -105,6 +110,13 @@ final class PageIconView: ElementView {
       favicon.draw(
         in: centred(NSSize(width: faviconSize, height: faviconSize)), from: .zero, operation: .sourceOver,
         fraction: 1, respectFlipped: true, hints: nil)
+    case .blank:
+      guard let context = NSGraphicsContext.current?.cgContext else { return }
+      context.addPath(
+        CGPath.continuousRoundedRect(
+          centred(NSSize(width: faviconSize, height: faviconSize)), cornerRadius: faviconSize * Self.blankRadiusShare))
+      context.setFillColor(SwitcherFill.blankIconColor.cgColor)
+      context.fillPath()
     case .globe, .incognito:
       guard let symbol, let context = NSGraphicsContext.current?.cgContext else { return }
       let scale = window?.backingScaleFactor ?? 2
@@ -140,7 +152,7 @@ final class PageIconView: ElementView {
     guard let window else { return .zero }
     let drawn: NSRect
     switch icon {
-    case .favicon: drawn = centred(NSSize(width: faviconSize, height: faviconSize))
+    case .favicon, .blank: drawn = centred(NSSize(width: faviconSize, height: faviconSize))
     case .globe: drawn = centred(NSSize(width: Self.symbolSize, height: Self.symbolSize))
     case .incognito: drawn = centred(Self.incognitoSize)
     case .spinner: drawn = spinner?.frame ?? bounds
