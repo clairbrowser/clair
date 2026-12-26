@@ -1062,10 +1062,14 @@ final class SplitViewTests: NativeWindowTestCase {
     open = try await browser.pageCount(endingWith: "split.html")
     XCTAssertEqual(open, 2, "The tile's menu opened or closed a page")
     try browser.choose("Remove Favorite", inMenuOf: browser.element("clair.splitChip.1", in: tile))
+    // Both its pages close, and the Today split's copy of each stays.
     let removed = await Harness.wait(for: 15) {
-      try await browser.pageCount(endingWith: "split.html") == 1 && !tile.exists
+      let leading = try await browser.pageCount(endingWith: "split.html")
+      let trailing = try await browser.pageCount(endingWith: "counter.html?split-same")
+      return leading == 1 && trailing == 1 && !tile.exists
     }
-    XCTAssertTrue(removed, "Remove Favorite didn't remove the split and close its pages")
+    XCTAssertTrue(removed, "Remove Favorite didn't remove the split and close both its pages")
+    XCTAssertEqual(browser.tabTitles, ["Counter a"], "A page of the removed split joined Today")
     XCTAssertEqual(browser.splitRows, [split], "Remove Favorite touched the Today split, or put its pages in Today")
   }
 }

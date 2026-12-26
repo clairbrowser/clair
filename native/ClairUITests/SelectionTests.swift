@@ -282,6 +282,27 @@ struct SelectionCommandTests {
     #expect(w.model.takesDrop(of: rows))
   }
 
+  /// A regression: rows moved out of their folder, and splits separated, by
+  /// another window while the dialog asked stayed behind.
+  @Test func removeTakesTheRowsItAskedAboutWhereverTheyAre() throws {
+    let w = PinWindow()
+    let trip = w.host.addFolder("Trip")
+    let map = w.host.addPin(url: "https://map.example/", title: "Map", folder: trip)
+    let split = w.host.addSplit(("https://a.example/", "Alpha"), ("https://b.example/", "Beta"))
+    let tabs = w.addToday("News", "Left", "Right", "Docs")
+    w.browser.makeSplit(tabs["Left"]!.tabID, with: tabs["Right"]!.tabID)
+    w.browser.activate(tab: tabs["News"]!.tabID)
+    w.select(.folder(trip), .pin(map), .pin(split[0]), .tab(tabs["Left"]!.tabID))
+    w.controller.performOnSelection(.remove)
+    let dialog = try #require(w.controller.dialogs.showing)
+    w.host.movePin(map, toSpace: FakeHost.homeID, folder: nil, at: 0)
+    w.host.separatePinnedSplit(try #require(w.model.pinnedItems.compactMap(\.split).first).pinnedSplitID)
+    w.browser.separateSplit(of: tabs["Left"]!.tabID)
+    dialog.answer(.accepted)
+    #expect(w.model.pinnedItems.isEmpty)
+    #expect(w.todayTitles == ["Docs"])
+  }
+
   /// "Pin Tabs": in the list's order.
   @Test func pinTabsKeepsTheListsOrder() {
     let w = PinWindow()
@@ -368,7 +389,6 @@ struct SelectionCommandTests {
     #expect(w.controller.dialogs.showing == nil)
     #expect(w.model.pinnedItems.isEmpty)
     #expect(w.todayTitles == ["Docs"])
-    #expect(!w.host.commands.contains("removePin \(plan)"))
     #expect(w.model.selectedRows.isEmpty)
   }
 

@@ -100,14 +100,12 @@ extension BrowserWindowController {
     let rows = model.selectedRowItems
     guard rows.count > 1 else { return }
     let dragRows = selectedDragRows
-    // A row listed in a selected folder goes with its folder, as in a drag.
-    let goesAlone = { (item: SidebarDragItem) in dragRows.contains(item) }
     if command == .remove, PinsLogic.removalNeedsConfirmation(rows) {
       // The selection stays while the dialog asks, and after Cancel. The rows
       // are the ones it asked about, whatever is selected by then.
       dialogs.show(ClairDialog(PinDialogs.removeRowsPage(count: rows.count))) { [weak self] answer in
         guard let self, answer == .accepted else { return }
-        remove(rows, goesAlone: goesAlone)
+        remove(rows)
         model.endSelection()
       }
       return
@@ -145,6 +143,8 @@ extension BrowserWindowController {
       // A pinned tab or a folder goes to the end of the other Space's pinned
       // section, so they go in the list's order; a Today tab to the top of
       // its list, so the last goes first.
+      // A row listed in a selected folder goes with its folder, as in a drag.
+      let goesAlone = { (item: SidebarDragItem) in dragRows.contains(item) }
       for row in rows {
         switch row {
         case .pin(let pin, _): if goesAlone(.pin(pin.pinID)) { movePin(pin.pinID, toSpace: spaceID) }
@@ -169,7 +169,7 @@ extension BrowserWindowController {
     case .close:
       close(rows)
     case .remove:
-      remove(rows, goesAlone: goesAlone)
+      remove(rows)
     }
   }
 
@@ -209,17 +209,25 @@ extension BrowserWindowController {
   }
 
   /// Remove Pins and Remove: a folder goes with everything in it, a pin with
-  /// its page, and a Today tab closes, in the list's order.
-  private func remove(_ rows: [SelectedRow], goesAlone: (SidebarDragItem) -> Bool) {
+  /// its page, and a Today tab closes, in the list's order. Every row is
+  /// removed by itself, though a folder takes the rows listed in it and one
+  /// pin of a split takes the other: while the dialog asked, another window
+  /// may have moved a row out of its folder or separated the split. The host
+  /// ignores what's already gone.
+  private func remove(_ rows: [SelectedRow]) {
     for row in rows {
       switch row {
       case .tab(let tab): close(tab: tab.tabID)
-      case .todaySplit(let leading, _): closeSplit(of: leading.tabID)
-      case .pin(let pin, _): if goesAlone(.pin(pin.pinID)) { removePin(pin.pinID) }
-      case .pinnedSplit(let split, _):
-        if let pin = split.pins.first(where: { goesAlone(.pin($0.pinID)) }) { removePin(pin.pinID) }
-      case .folder(let folder):
-        if goesAlone(.folder(folder.folderID)) { model.spaces.deleteFolder(folder.folderID) }
+      case .todaySplit(let leading, let trailing):
+        if model.allTabs.first(where: { $0.tabID == leading.tabID })?.splitPartnerID == trailing.tabID {
+          closeSplit(of: leading.tabID)
+        } else {
+          close(tab: leading.tabID)
+          close(tab: trailing.tabID)
+        }
+      case .pin(let pin, _): removePin(pin.pinID)
+      case .pinnedSplit(let split, _): split.pins.forEach { removePin($0.pinID) }
+      case .folder(let folder): model.spaces.deleteFolder(folder.folderID)
       }
     }
   }
