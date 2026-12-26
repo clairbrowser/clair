@@ -68,7 +68,7 @@ Favorites SHALL show as tiles of equal size between the URL field and the Space 
 - **THEN** they show in five rows of two, the last row holding one tile at its leading edge
 
 ### Requirement: Favorite tile states
-A tile SHALL have the same background as the URL field and the pinned extensions' tiles, hovered or not: tinted against the sidebar, darker under the pointer in Light Mode and lighter in Dark Mode. The tile of the favorite whose page the window shows SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring in its icon's main colour. No other row SHALL be highlighted while it's shown.
+A tile SHALL have the same background as the URL field and the pinned extensions' tiles, hovered or not: tinted against the sidebar, darker under the pointer in Light Mode and lighter in Dark Mode. The tile of the favorite whose page the window shows SHALL turn white in Light Mode, or a light, translucent tint in Dark Mode ("The shown favorite in Dark Mode"), with a 2-point ring in its icon's main colour. No other row SHALL be highlighted while it's shown.
 
 #### Scenario: Selecting a favorite
 - **WHEN** the user clicks the tile of a favorite whose page isn't open
@@ -76,7 +76,18 @@ A tile SHALL have the same background as the URL field and the pinned extensions
 
 #### Scenario: Dark Mode
 - **WHEN** the system is in Dark Mode and a favorite is selected
-- **THEN** its tile is light grey with the ring
+- **THEN** its tile is lighter than the others, with the ring
+
+### Requirement: The shown favorite in Dark Mode
+In Dark Mode, the tile of the favorite whose page the window shows SHALL be filled as in Arc: white leaning 18 % toward its icon's main colour, at 56 % opacity, or plain white at 51 % for an icon that's black, white or grey, or missing. A favorited split's tile SHALL lean toward the icon of the page that has the focus.
+
+#### Scenario: An icon with a colour
+- **WHEN** the system is in Dark Mode and the user selects a favorite whose icon is red
+- **THEN** its tile is a light grey with a hint of red, through which the sidebar's own colour shows
+
+#### Scenario: A grey icon
+- **WHEN** the system is in Dark Mode and the user selects a favorite whose icon is black
+- **THEN** its tile is a light grey with no other colour of its own
 
 ### Requirement: Adding favorites
 Move to › Favorites, in a Today or pinned tab's menu and in the Tabs menu (`tabs-menu`), SHALL make the tab the last favorite of its profile, keeping its page, its selection and its name; the tab leaves its list. Dragging a Today or pinned tab onto the grid SHALL add it where it's dropped, the tiles making room as it moves over them.

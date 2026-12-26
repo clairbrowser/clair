@@ -221,7 +221,7 @@ enum PinMenus {
   }
 }
 
-// MARK: The selected favorite's ring
+// MARK: The selected favorite's colours
 
 /// The main colour of an icon: its most saturated common colour, worked out
 /// once per image.
@@ -233,6 +233,18 @@ enum IconColor {
   static func ring(of image: NSImage?) -> NSColor {
     let main = Self.main(of: image) ?? .controlAccentColor
     return main.blended(withFraction: 0.3, of: .white) ?? main
+  }
+
+  /// What the selected tile leans toward in Dark Mode: the icon's main
+  /// colour, or nil for an icon that's black, white or grey.
+  static func tint(of image: NSImage?) -> NSColor? {
+    guard let main = main(of: image)?.usingColorSpace(.sRGB), hasColor(main) else { return nil }
+    return main
+  }
+
+  /// Whether `color` is more than a grey.
+  private static func hasColor(_ color: NSColor) -> Bool {
+    color.saturationComponent >= 0.2 && color.brightnessComponent >= 0.15
   }
 
   static func main(of image: NSImage?) -> NSColor? {
@@ -266,9 +278,7 @@ enum IconColor {
         guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), color.alphaComponent > 0.5 else {
           continue
         }
-        let saturation = color.saturationComponent
-        let brightness = color.brightnessComponent
-        if saturation < 0.2 || brightness < 0.15 {
+        guard hasColor(color) else {
           grey.weight += 1
           grey.r += color.redComponent
           grey.g += color.greenComponent
@@ -276,7 +286,7 @@ enum IconColor {
           continue
         }
         let bucket = min(Int(color.hueComponent * 12), 11)
-        let weight = saturation * brightness
+        let weight = color.saturationComponent * color.brightnessComponent
         buckets[bucket].weight += weight
         buckets[bucket].r += color.redComponent * weight
         buckets[bucket].g += color.greenComponent * weight

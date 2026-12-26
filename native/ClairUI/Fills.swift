@@ -95,9 +95,18 @@ enum SidebarFill {
 enum PinFill {
   /// A favorite's tile: the URL field's fill, hovered or not, as the pinned
   /// extensions' tiles have. Arc's are a little darker in Light Mode.
-  static func tileColor(hovered: Bool, selected: Bool) -> NSColor {
-    selected
-      ? NSColor(light: .white, dark: NSColor(white: 0.6, alpha: 1)) : SidebarFill.fieldColor(hovered: hovered)
+  static func tileColor(hovered: Bool) -> NSColor { SidebarFill.fieldColor(hovered: hovered) }
+
+  /// The tile a drag over the favorites shows: about a shown tile's colour,
+  /// but opaque, since it lies over other tiles and casts a shadow.
+  static let liftedTileColor = NSColor(light: .white, dark: NSColor(white: 0.6, alpha: 1))
+
+  /// The tile of the favorite the window shows. In Dark Mode, as Arc's, a
+  /// translucent white that leans toward its icon's colour, `tint`, or a
+  /// slightly fainter plain one for an icon without a colour.
+  static func shownTileColor(tint: NSColor?) -> NSColor {
+    let dark = tint.flatMap { NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1).blended(withFraction: 0.18, of: $0) }
+    return NSColor(light: .white, dark: dark?.withAlphaComponent(0.56) ?? NSColor(white: 1, alpha: 0.51))
   }
 
   /// The divider's hairline, a little stronger than Arc's.
