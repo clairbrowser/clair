@@ -10,6 +10,12 @@ import AppKit
 /// `staysWithoutKey`, as the icon buttons'. Views that move while the button
 /// is down keep the hover they had.
 ///
+/// The hover is where the pointer is, not what AppKit last said: its entered
+/// and exited events only prompt a look, and so does every move of the
+/// pointer in the window while a view hovers (`HoverWatch`). A view whose
+/// exit AppKit never sends, as when the pointer leaves an area before AppKit
+/// has heard of it, stops hovering at the pointer's next move.
+///
 /// The view keeps the tracker and calls `update()` from its
 /// `updateTrackingAreas()`, which AppKit calls as the view moves or resizes,
 /// and from `viewDidMoveToWindow()` and `viewDidHide()`.
@@ -27,7 +33,9 @@ final class HoverTracker: NSObject {
 
   private(set) var isHovered = false {
     didSet {
-      if isHovered != oldValue { onChange(isHovered) }
+      guard isHovered != oldValue else { return }
+      HoverWatch.shared.tracker(self, isHovered: isHovered, in: view?.window)
+      onChange(isHovered)
     }
   }
 
@@ -53,8 +61,8 @@ final class HoverTracker: NSObject {
     let isOver = NSEvent.pressedMouseButtons == 0 ? isPointerOver : isHovered && canBeHovered
     let rect = trackedRect
     let activeAlways = isActiveAlways
-    if area?.rect != rect || isOver != isHovered || area?.options.contains(.activeAlways) != activeAlways {
-      track(rect, in: view, isOver: isOver, activeAlways: activeAlways)
+    if area?.rect != rect || area?.options.contains(.activeAlways) != activeAlways {
+      track(rect, in: view, activeAlways: activeAlways)
     }
     isHovered = isOver
   }
@@ -67,14 +75,14 @@ final class HoverTracker: NSObject {
     staysWithoutKey || view?.window.map { !$0.isKeyWindow && $0.isKeyForHover } ?? false
   }
 
-  /// Makes the tracking area anew, knowing whether the pointer is in it, so
-  /// that AppKit reports the next change. An area keeps no strong hold on its
-  /// owner.
-  private func track(_ rect: NSRect, in view: NSView, isOver: Bool, activeAlways: Bool) {
+  /// Makes the tracking area anew, where the view is now. It never says
+  /// that the pointer is inside (`assumeInside`): AppKit then owes an exit
+  /// that it doesn't send when the pointer has left by the time it hears of
+  /// the area. An area keeps no strong hold on its owner.
+  private func track(_ rect: NSRect, in view: NSView, activeAlways: Bool) {
     if let area { view.removeTrackingArea(area) }
     var options: NSTrackingArea.Options = [.mouseEnteredAndExited]
     options.insert(activeAlways ? .activeAlways : .activeInKeyWindow)
-    if isOver { options.insert(.assumeInside) }
     let area = NSTrackingArea(rect: rect, options: options, owner: self)
     view.addTrackingArea(area)
     self.area = area
@@ -132,6 +140,57 @@ final class HoverTracker: NSObject {
   @objc(mouseExited:) func mouseExited(with event: NSEvent) {
     isHovered = false
   }
+}
+
+/// Looks again at the views that hover whenever the pointer may have left
+/// them with no exit from AppKit: as it moves in their window or leaves it,
+/// and as a button comes up or a menu closes, during which no move is heard.
+/// Each window with a view that hovers gets one area over all of it, made
+/// once and never remade, so no move is missed.
+@MainActor
+final class HoverWatch: NSObject {
+  static let shared = HoverWatch()
+  private let hovered = NSHashTable<HoverTracker>.weakObjects()
+
+  override private init() {
+    super.init()
+    // A turn later: the button is up by then, and what the release did is
+    // done.
+    NSEvent.addLocalMonitorForEvents(matching: [.leftMouseUp, .rightMouseUp, .otherMouseUp]) { [weak self] event in
+      DispatchQueue.main.async { self?.look() }
+      return event
+    }
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(menuClosed), name: NSMenu.didEndTrackingNotification, object: nil)
+  }
+
+  /// A view came under the pointer in `window`, or stopped being.
+  fileprivate func tracker(_ tracker: HoverTracker, isHovered: Bool, in window: NSWindow?) {
+    guard isHovered else { return hovered.remove(tracker) }
+    hovered.add(tracker)
+    // The window's frame view, which outlives its content view. The area is
+    // found by its owner: a table of windows would hold each weakly, which
+    // the runtime refuses of one being freed.
+    guard let root = window?.contentView.map({ $0.superview ?? $0 }),
+      !root.trackingAreas.contains(where: { $0.owner === self })
+    else { return }
+    root.addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+  }
+
+  /// Each view that hovers looks at where the pointer is.
+  private func look() {
+    for tracker in hovered.allObjects { tracker.update() }
+  }
+
+  @objc private func menuClosed() {
+    DispatchQueue.main.async { [weak self] in self?.look() }
+  }
+
+  @objc(mouseMoved:) func mouseMoved(with event: NSEvent) { look() }
+  @objc(mouseEntered:) func mouseEntered(with event: NSEvent) { look() }
+  @objc(mouseExited:) func mouseExited(with event: NSEvent) { look() }
 }
 
 /// A child window that stands for its parent while it has the keyboard: the
