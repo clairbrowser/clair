@@ -12,9 +12,9 @@ See proposal.md for why, and the specs for the behavior. What shapes the approac
 
 ## Goals / Non-Goals
 
-**Goals:** one list of site searches, Chromium's, with no second list in `ClairUI`; no added work at launch.
+**Goals:** one list of site searches, Chromium's, with no second list in `ClairUI`; no added work at launch; a later update can add sites to profiles that already have the list.
 
-**Non-Goals:** a way to change the shipped list for profiles that already have it. A later change that adds a site has to decide how existing profiles get it.
+**Non-Goals:** changing or removing, in a profile that has it, a site Clair added earlier.
 
 ## Decisions
 
@@ -30,11 +30,20 @@ It registers `RegisterOnLoadedCallback` and never calls `Load()`, so nothing loa
 
 *Alternative:* observe `ProfileManager`, as `ClairDownloads` does. It needs no patch to the factory, but misses guest profiles and has to load every profile's search engines at launch.
 
-### D3. Once per profile, by a preference
+### D3. Each site once per profile, by the list's version
 
-`clair.site_searches_added`, a profile preference that defaults to false, is registered in `clair::RegisterProfilePrefOverrides`. When the service has loaded and it's false, Clair goes through the list once and sets it. A profile whose data is reset, and each guest session, starts over.
+The list has a version, 1 in this change, and each site in it carries the version that added it. The profile preference `clair.site_searches_version`, an integer that defaults to 0, holds the version the profile has been given. It's registered in `clair::RegisterProfilePrefOverrides`.
 
-*Alternative:* add whatever is missing at each launch. A removed site would come back.
+When the service has loaded and the preference is below the list's version, Clair goes through only the sites newer than the preference, then sets it to the list's version. So:
+
+- a new profile, or one from before this change, has 0 and gets every site;
+- an update that adds a site raises the list's version, and existing profiles get that site alone;
+- a site the user removed belongs to a version the profile already has, so it isn't looked at again;
+- a profile used with a newer Clair and then an older one keeps the higher number, and gets nothing twice.
+
+To add a site later: append it with the next version, and raise the list's version. A profile whose data is reset, and each guest session, starts from 0.
+
+*Alternatives:* a yes-or-no preference, with which a site added later would never reach existing profiles; adding whatever is missing at each launch, which would bring removed sites back; saving the keywords already added, which says the same as one number in more space.
 
 ### D4. What happens to an entry already there
 
@@ -72,7 +81,7 @@ Clair's entries are active and not `safe_for_autoreplace`, as those added in set
 
 Each was requested on 2026-12-25, signed out. Ten answered at their search address (HTTP 200; what the page showed wasn't checked). Drive, Gmail, Calendar, Docs, Dropbox, Figma and LinkedIn answered with a sign-in page, so their results are still to be checked signed in (task 1.4). Apple Music's address names no country and is redirected to one.
 
-They are added in this order, which D6 uses. ungoogled-chromium's domain substitution rewrites Google and YouTube addresses only in the files on its list, and overlay files aren't on it.
+All are version 1 (D3). They are added in this order, which D6 uses. ungoogled-chromium's domain substitution rewrites Google and YouTube addresses only in the files on its list, and overlay files aren't on it.
 
 ### D6. The partial match is in Clair's autocomplete, not Chromium's
 

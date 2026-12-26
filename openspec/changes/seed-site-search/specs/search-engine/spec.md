@@ -22,7 +22,7 @@ Every profile, new or existing, SHALL have the same 17 active site searches of w
 - **THEN** "Search YouTube" is offered
 
 ### Requirement: Site searches are the user's to change
-The site searches SHALL be entries of the profile's search engines in Chromium's settings, which the user can edit, deactivate and remove as any other. The command bar SHALL offer only what that list holds as active. Clair SHALL add them once per profile: one the user edited, deactivated or removed SHALL stay so across relaunches and updates.
+The site searches SHALL be entries of the profile's search engines in Chromium's settings, which the user can edit, deactivate and remove as any other. The command bar SHALL offer only what that list holds as active. Clair SHALL add each site once per profile: one the user edited, deactivated or removed SHALL stay so across relaunches and updates.
 
 #### Scenario: Listed in settings
 - **WHEN** a new profile's user opens `chrome://settings/searchEngines`
@@ -39,6 +39,13 @@ The site searches SHALL be entries of the profile's search engines in Chromium's
 #### Scenario: Changing a site's address
 - **WHEN** the user changes Amazon's URL there to `https://www.amazon.de/s?k=%s`, relaunches Clair and searches Amazon from the command bar
 - **THEN** the results open on `www.amazon.de`
+
+### Requirement: Sites added by a later version
+When an update of Clair adds sites to its list, every existing profile SHALL get the new sites, and only those: a site it was given before SHALL NOT be added again.
+
+#### Scenario: An update adds a site
+- **WHEN** the user has removed YouTube from a profile, and an update of Clair adds one site to the list
+- **THEN** the profile has the new site, active, and still doesn't have YouTube
 
 ### Requirement: The profile's own entries win
 When Clair adds the site searches, an entry the user added, edited, activated or deactivated under a site's keyword SHALL stay as it is, and Clair SHALL NOT add its own beside it. An entry Chromium collected by itself under that keyword, which the user never touched, SHALL be replaced by Clair's.

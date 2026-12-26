@@ -8,7 +8,7 @@ Arc's command bar can search well-known sites from the start: type `wiki` or `y`
 
 - **17 sites are searchable in every profile:** Google Drive, Gmail, Google Maps, Google Calendar, Google Docs, Dropbox, Amazon, GitHub, Figma, X, YouTube, Wikipedia, Reddit, SoundCloud, LinkedIn, Apple Music and Spotify. It's Arc's list without Asana and without `twitter.com`, which is defunct (X stays, as `x.com`).
 - **They are ordinary entries in Chromium's list.** Clair adds them to the profile's search engines, already active, so `chrome://settings/searchEngines` lists them and the user can edit, deactivate or remove each one there. The command bar and the settings page always agree.
-- **Added once per profile,** in new profiles and in existing ones after the update. A site the user removes never comes back, and an entry the user already has for a site's keyword is left alone.
+- **Each site is added once per profile,** in new profiles and in existing ones after the update. Clair can add more sites in later versions, and existing profiles get only the new ones. A site the user removes never comes back, and an entry the user already has for a site's keyword is left alone.
 - **The command bar offers a site from the first letters of its keyword.** `wiki` offers "Search Wikipedia" although the keyword is `wikipedia.org`. This covers every active site search, including the user's own.
 - **Delete in the empty field puts back what was typed** before Tab (`wiki`), not the whole keyword.
 
@@ -28,7 +28,7 @@ None.
 
 ## Impact
 
-- **Engine:** a new overlay file with the list and the seeding, a small patch that calls it, one new preference per profile, and the partial match in `clair_autocomplete.mm`. The engine key changes, so the pull request needs an engine build. `native/ClairHost.h` doesn't change.
+- **Engine:** a new overlay file with the list and the seeding, a small patch that calls it, one new preference per profile (the version of the list it has), and the partial match in `clair_autocomplete.mm`. The engine key changes, so the pull request needs an engine build. `native/ClairHost.h` doesn't change.
 - **`ClairUI`:** `CommandBarModel` remembers what was typed before Tab. No new strings: site names are brand names.
 - **Existing users:** the 17 sites appear in each profile's list at the first use after the update.
 - **Privacy:** adding and offering a site sends nothing. Clair contacts it only when the user runs a search there.
