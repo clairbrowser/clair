@@ -175,15 +175,15 @@ A card's preview SHALL show the page as it was when the window last showed it, a
 - **THEN** the card shows a blank preview with the tab's favicon
 
 ### Requirement: A page without a favicon in the switcher
-Where a card shows the favicon of a page that has none, below its preview or in the middle of a blank one, it SHALL show a faint rounded square of the favicon's size in its place, as in Arc: black at 10 % in Light Mode and white at 14 % in Dark Mode.
+Where a card shows the favicon of a page that has none, it SHALL show a rounded square of the favicon's size in its place, as in Arc, black at 10 % in Light Mode and white at 14 % in Dark Mode: 16 points across with 4.5-point corners below the preview, and 24 points across, its corners in proportion, in the middle of a blank one.
 
 #### Scenario: Below the preview
 - **WHEN** a page without a favicon has a card
-- **THEN** the card shows the faint square before the title, and the title starts where it does on the other cards
+- **THEN** the card shows the square before the title, and the title starts where it does on the other cards
 
 #### Scenario: A blank preview
 - **WHEN** a page with neither a preview nor a favicon has a card
-- **THEN** the card's blank preview shows the faint square in its middle
+- **THEN** the card's blank preview shows the square in its middle
 
 ### Requirement: Recording dot on a card
 While the panel shows, the card of a tab whose page used the camera, the microphone or both, or was shared, when the switcher opened SHALL show a recording dot, selected or not, as in Arc: a 20-point white disc with a soft shadow, holding a 14-point red core, the same in Light and Dark Mode. Its centre SHALL be 4 points in from the leading and top edges of the card's preview, over the preview. The preview, favicons and title SHALL keep their places. Screen capture and location SHALL show no dot.

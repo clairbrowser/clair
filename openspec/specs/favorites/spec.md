@@ -172,6 +172,17 @@ From a favorite, a URL the user enters in the command bar or URL field that is o
 - **WHEN** a favorited split's "Mail" pane follows a link to another page on its site, and the user right-clicks its chip
 - **THEN** the menu has no Edit Pinned Page and no Back to Pinned URL
 
+### Requirement: A favorite without a favicon
+A favorite's tile SHALL show a globe for a page without a favicon, in that page's half when the favorite is a split. While a single favorite's page loads without one, its tile SHALL show a spinner instead.
+
+#### Scenario: A single favorite
+- **WHEN** a favorite's page has loaded and has no favicon
+- **THEN** its tile shows a globe in its middle
+
+#### Scenario: A favorited split
+- **WHEN** a favorited split holds a page with a favicon and one without
+- **THEN** its tile shows the favicon in one half and a globe in the other
+
 ### Requirement: Favorite tiles show their Peek
 While a favorite's page has a Peek open, its tile SHALL show the Peek page's favicon as a small badge at its top-trailing corner.
 

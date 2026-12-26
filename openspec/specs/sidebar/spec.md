@@ -245,6 +245,17 @@ Below the pinned section, the sidebar SHALL show a "New Tab" row and then every 
 - **WHEN** two windows show "Home" and a tab is opened in the first
 - **THEN** the second window's list shows it too
 
+### Requirement: A row without a favicon
+The row of a tab whose page has no favicon SHALL show a rounded square in the favicon's place, as in Arc: 14 points across with 3-point corners, in the middle of the favicon's 16 points, in the title's colour at 18 % of its opacity in Light Mode and 28 % in Dark Mode. This SHALL apply to Today tabs, pinned tabs, tabs in folders and each tab of a split's row. While such a page loads, the row SHALL show a spinner instead.
+
+#### Scenario: A page without a favicon
+- **WHEN** a tab's page has loaded and has no favicon
+- **THEN** its row shows the square where a favicon would be, and its title starts where the other rows' titles do
+
+#### Scenario: The favicon arrives
+- **WHEN** a row shows the square and its page's favicon arrives
+- **THEN** the favicon takes the square's place, and the title doesn't move
+
 ### Requirement: New tabs at the top
 Every new tab SHALL be inserted at the top of the tab list, directly under the "New Tab" row, whether it comes from Cmd+T, the "New Tab" row, the command bar, or an extension or page that doesn't ask for a position, except a link opened in a new tab ("Links opened in the background", "Links opened in a new foreground tab"). Whether a new tab becomes active SHALL follow Chromium. Tabs that come back through session restore or Reopen Closed Tab SHALL return to their previous positions.
 
@@ -486,6 +497,13 @@ Right-clicking or Control-clicking the back or forward button SHALL open a nativ
 - **WHEN** the active tab has no previous page and the user right-clicks back
 - **THEN** no menu opens
 
+### Requirement: A menu item without a favicon
+In the back and forward buttons' menus, in Split with Tab's lists and in a split's menu, the item of a page without a favicon SHALL show a rounded square in the favicon's place, as in Arc: 14 points across with 3-point corners, in the middle of the favicon's 16 points, in the menu's text colour at 35 % of its opacity in Light and Dark Mode.
+
+#### Scenario: Split with Tab
+- **WHEN** the user opens the split button's menu while a Today tab it lists has no favicon
+- **THEN** that tab's item shows the square, dark in Light Mode and light in Dark Mode, and its title lines up with the other tabs' titles
+
 ### Requirement: Choosing a history entry
 Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab below the active tab, as a link opened in the background ("Links opened in the background"), and leave the active tab where it is.
 
@@ -596,6 +614,13 @@ A Peek SHALL NOT have a row of its own: its parent tab's row SHALL show the Peek
 #### Scenario: Returning to a tab with a Peek
 - **WHEN** the user selects another tab and then clicks the row of a tab with a Peek
 - **THEN** that row is highlighted and the card shows the tab's page with its Peek
+
+### Requirement: A Peek's badge without a favicon
+The badge of a Peek whose page has no favicon SHALL show a rounded square of the favicon's size in its place, as in Arc, black at 13 % in Light Mode and white at 13 % in Dark Mode: 16 points across with 4-point corners on a tab's row, and in proportion on a favorite's tile, whose badge is smaller.
+
+#### Scenario: On a row
+- **WHEN** a tab has a Peek open on a page without a favicon
+- **THEN** the badge on the tab's row shows the square
 
 ### Requirement: An expanded Peek goes below its tab
 A Peek expanded into a tab SHALL be inserted directly below its parent tab, an exception to new tabs going to the top of the list, as links opened in a new tab are. A Peek of a pinned tab or favorite SHALL be expanded into a Today tab at the top of the list.
