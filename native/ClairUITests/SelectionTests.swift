@@ -372,7 +372,7 @@ struct SelectionCommandTests {
     #expect(w.model.selectedRows.isEmpty)
   }
 
-  /// "Move to Space": the Today tabs keep their order in the other Space.
+  /// "Move to a Space": the Today tabs keep their order in the other Space.
   @Test func moveToSpaceKeepsTheOrder() throws {
     let w = PinWindow()
     let work = try #require(w.host.addSpaces("Work").first)

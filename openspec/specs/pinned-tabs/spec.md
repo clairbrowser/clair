@@ -93,7 +93,7 @@ Dropping a Today tab, a pinned tab or a favorite on the header of the Space the 
 - **THEN** "Calendar" leaves the grid and is the Space's last pinned tab, with its page
 
 ### Requirement: Closing a pinned tab keeps it pinned
-On the selected pinned tab, the one the window shows, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned" and Cmd+W, as in Arc. The button, Cmd+W and, on any pinned tab whose page is open, Close Tab in its menu SHALL close its page and keep the row where it is. The window SHALL then show the next tab as `spaces` defines if the tab was selected, and otherwise keep its tab.
+On the selected pinned tab, the one the window shows, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned" and Cmd+W, as in Arc. The button and Cmd+W SHALL close its page and keep the row where it is. The window SHALL then show the next tab as `spaces` defines. A pinned tab's menu SHALL offer no Close Tab.
 
 #### Scenario: Close and Keep Pinned
 - **WHEN** the user selects the pinned tab "Mail" from the Today tab "News", and presses Cmd+W
@@ -105,11 +105,11 @@ On the selected pinned tab, the one the window shows, hovering its row SHALL sho
 
 #### Scenario: Closing one that isn't selected
 - **WHEN** the window shows the Today tab "News", the page of the pinned tab "Docs" is open, and the user hovers the row of "Docs"
-- **THEN** the row shows ×, "Remove Pin", and no −; Close Tab in its menu closes its page and keeps the row
+- **THEN** the row shows ×, "Remove Pin", and no −
 
 #### Scenario: From its menu
-- **WHEN** the user right-clicks the open pinned tab "Docs", which isn't shown, and chooses Close Tab
-- **THEN** its page closes, its row stays, and the window keeps its tab
+- **WHEN** the user right-clicks the open pinned tab "Docs", which isn't shown
+- **THEN** the menu offers no Close Tab, and ends with Remove Pin
 
 ### Requirement: × and − turn into each other
 While a pinned row's button shows, × and − SHALL turn into each other by swinging the ×'s two strokes, with a small bounce, as in Arc, and at once under Reduce Motion.
@@ -119,7 +119,7 @@ While a pinned row's button shows, × and − SHALL turn into each other by swin
 - **THEN** the ×'s strokes swing flat into −; and when the user then clicks −, they swing back into ×
 
 ### Requirement: Removing a pin
-On a pinned tab that isn't selected, whether its page is open or not, hovering its row SHALL show an × button with the tooltip "Remove Pin", as in Arc, which removes the pinned tab and closes its page if open. Restore Last Closed Tab SHALL bring a removed pinned tab back pinned, at its place, in its folder if it was in one that still exists, and otherwise at the end of the pinned section.
+On a pinned tab that isn't selected, whether its page is open or not, hovering its row SHALL show an × button with the tooltip "Remove Pin", as in Arc, which removes the pinned tab and closes its page if open. Remove Pin in the menu of any pinned tab, selected or not, SHALL do the same. Restore Last Closed Tab SHALL bring a removed pinned tab back pinned, at its place, in its folder if it was in one that still exists, and otherwise at the end of the pinned section.
 
 #### Scenario: × on a pinned tab
 - **WHEN** the user clicks × on the pinned tab "Docs", whose page isn't open
@@ -128,6 +128,10 @@ On a pinned tab that isn't selected, whether its page is open or not, hovering i
 #### Scenario: × on one whose page is open
 - **WHEN** the window shows the Today tab "News", the page of the pinned tab "Docs" is open, and the user clicks × on "Docs"
 - **THEN** "Docs" leaves the pinned section, its page closes, and the window keeps "News"
+
+#### Scenario: Remove Pin in the menu of the selected one
+- **WHEN** the window shows the pinned tab "Mail" and the user chooses Remove Pin in its menu
+- **THEN** "Mail" leaves the pinned section and doesn't join Today, its page closes, and the window shows the next tab as `spaces` defines
 
 #### Scenario: After closing the selected one
 - **WHEN** the user clicks − on the selected pinned tab "Mail" and leaves the pointer on its row
@@ -203,7 +207,7 @@ A pinned tab's menu SHALL offer Edit Pinned Page › with "Back to Pinned URL", 
 - **THEN** Edit Pinned Page › Back to Pinned URL is disabled
 
 ### Requirement: Pinned tab menu
-A pinned tab's context menu SHALL offer, with a divider between each group: Copy Link and Duplicate; Unpin Tab and Pin to Favorites; Split with Tab › (`split-view`) and Move to Space (with more than one Space); Rename…, Mute or Unmute, and Edit Pinned Page ›; Close Tab while its page is open. It SHALL offer no Remove Pin. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
+A pinned tab's context menu SHALL offer, with a divider between each group: Copy Link; Rename…, Mute or Unmute, and Edit Pinned Page ›; Split with Tab › (`split-view`), Duplicate and Move to › (`spaces`); Remove Pin. It SHALL offer no Unpin Tab, which Cmd+D and the Tabs menu keep, and no Close Tab. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
 
 #### Scenario: Copy Link on a closed pinned tab
 - **WHEN** the pinned tab "Mail" has no open page and the user chooses Copy Link
@@ -213,21 +217,21 @@ A pinned tab's context menu SHALL offer, with a divider between each group: Copy
 - **WHEN** the user chooses Duplicate on the pinned tab "Docs"
 - **THEN** a new Today tab at the top of the list shows the same URL, and "Docs" stays pinned
 
-#### Scenario: The menu's items
-- **WHEN** there is one Space and the user right-clicks the pinned tab "Mail", whose page is open
-- **THEN** the menu offers Copy Link, Duplicate, a divider, Unpin Tab, Pin to Favorites, a divider, Split with Tab, a divider, Rename…, Mute, Edit Pinned Page, a divider and Close Tab
-
-#### Scenario: The menu's last items
-- **WHEN** the user right-clicks a pinned tab whose page is open
-- **THEN** the menu ends with Close Tab, after a divider
-
-#### Scenario: A closed pinned tab
-- **WHEN** the user right-clicks a pinned tab whose page isn't open
-- **THEN** the menu has no Close Tab and no divider before where it would be, and Mute is disabled
-
 #### Scenario: Split with Tab
 - **WHEN** the user right-clicks the pinned tab "Mail" and chooses Split with Tab › "News"
 - **THEN** the window shows a split of a copy of "Mail" and "News", "News" focused, as a split row where "News" was in Today, and "Mail" stays pinned with its page, not selected
+
+#### Scenario: The menu's items
+- **WHEN** the user right-clicks the pinned tab "Mail", whose page is open
+- **THEN** the menu offers Copy Link, a divider, Rename…, Mute, Edit Pinned Page, a divider, Split with Tab, Duplicate, Move to, a divider and Remove Pin
+
+#### Scenario: The menu's last items
+- **WHEN** the user right-clicks a pinned tab, whether or not its page is open
+- **THEN** the menu ends with Remove Pin, after a divider
+
+#### Scenario: A closed pinned tab
+- **WHEN** the user right-clicks a pinned tab whose page isn't open
+- **THEN** the menu offers the same items, and Mute is disabled
 
 ### Requirement: The Space header's chevron
 While the Space has pinned tabs, hovering the Space header SHALL show a chevron at its leading edge, as in Arc: in a Space with an icon, in the icon's place, at once and without moving the name; in a Space without one, sliding the name aside. Without pinned tabs the header shows no chevron.
@@ -332,7 +336,7 @@ While the pointer is over the sidebar and the window lists a tab, an incognito w
 - **THEN** it shows no Clear, and Tabs › Clear Unpinned Tabs is disabled
 
 ### Requirement: No pins in private windows
-Incognito and guest windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, Pin to Favorites, New Folder… and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither pin item.
+Incognito and guest windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, New Folder…, the Tabs menu's Move to › and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither Pin Tab nor Move to ›.
 
 #### Scenario: Incognito
 - **WHEN** the user opens an incognito window and presses Cmd+D
