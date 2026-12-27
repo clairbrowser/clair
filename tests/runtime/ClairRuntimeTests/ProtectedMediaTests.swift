@@ -52,14 +52,9 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     try await arrive("Arriving")
     XCTAssertTrue(balloon.waitForExistence(timeout: 10), "Arriving at the service shows no balloon")
 
-    // A click on the page closes it, and is the page's too.
-    await waitForPaint("Arriving")
-    _ = try await tab.evaluate("window.presses = 0; addEventListener('mousedown', () => presses++); true")
-    page.click()
+    browser.ui.typeKey(.escape, modifierFlags: [])
     var closed = await Harness.wait(for: 10) { !balloon.exists }
-    XCTAssertTrue(closed, "A click on the page left the balloon")
-    let pressed = await Harness.wait(for: 5) { try await tab.evaluate("presses") as? Int == 1 }
-    XCTAssertTrue(pressed, "The click that closed the balloon didn't reach the page")
+    XCTAssertTrue(closed, "Esc left the balloon")
 
     // Not again within the service, whose next page's title shows first.
     try await tab.navigate(to: url("link.html"))
@@ -67,20 +62,9 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     try require(moved, "The tab didn't move within the service")
     XCTAssertFalse(balloon.exists, "Moving within the service shows the balloon again")
 
-    // Back after leaving, Esc closes it, and the page has the keyboard.
+    // Again after leaving.
     try await arrive("Coming back")
-    XCTAssertTrue(balloon.waitForExistence(timeout: 10), "Coming back to the service shows no balloon")
-    await waitForPaint("Coming back")
-    _ = try await tab.evaluate("window.keys = ''; addEventListener('keydown', (e) => keys += e.key); true")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    closed = await Harness.wait(for: 10) { !balloon.exists }
-    XCTAssertTrue(closed, "Esc left the balloon")
-    browser.ui.typeKey("k", modifierFlags: [])
-    let typed = await Harness.wait(for: 5) { try await tab.evaluate("keys") as? String == "k" }
-    XCTAssertTrue(typed, "After Esc, the page doesn't have the keyboard")
-
-    try await arrive("Copying")
-    try require(balloon.waitForExistence(timeout: 10), "The balloon to copy from didn't show")
+    try require(balloon.waitForExistence(timeout: 10), "Coming back to the service shows no balloon")
     browser.ui.descendants(matching: .any).matching(identifier: "clair.copyProtectedMediaLink").firstMatch.click()
     XCTAssertTrue(browser.element("clair.copiedURL").waitForExistence(timeout: 5), "Copy Link shows no notice")
     XCTAssertEqual(NSPasteboard.general.string(forType: .string), url("index.html"), "Copy Link copied something else")
@@ -117,6 +101,32 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     try require(toggle.waitForExistence(timeout: 10), "The Site Control Center lost its switch")
     toggle.click()
     browser.ui.typeKey(.escape, modifierFlags: [])
+
+    // A click on the page closes it, and is the page's too. This and the next
+    // need the page painted. They come late, as the development Mac sometimes
+    // doesn't paint a launch's first pages, with any build.
+    try await arrive("Clicking away")
+    XCTAssertTrue(balloon.waitForExistence(timeout: 10), "The balloon to click away didn't show")
+    await waitForPaint("Clicking away")
+    _ = try await tab.evaluate("window.presses = 0; addEventListener('mousedown', () => presses++); true")
+    page.click()
+    closed = await Harness.wait(for: 10) { !balloon.exists }
+    XCTAssertTrue(closed, "A click on the page left the balloon")
+    let pressed = await Harness.wait(for: 5) { try await tab.evaluate("presses") as? Int == 1 }
+    XCTAssertTrue(pressed, "The click that closed the balloon didn't reach the page")
+
+    // Esc closes it, and the page, whose view is new since the balloon opened,
+    // has the keyboard.
+    try await arrive("Typing")
+    XCTAssertTrue(balloon.waitForExistence(timeout: 10), "The balloon to close with Esc didn't show")
+    await waitForPaint("Typing")
+    _ = try await tab.evaluate("window.keys = ''; addEventListener('keydown', (e) => keys += e.key); true")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    closed = await Harness.wait(for: 10) { !balloon.exists }
+    XCTAssertTrue(closed, "Esc left the balloon the second time")
+    browser.ui.typeKey("k", modifierFlags: [])
+    let typed = await Harness.wait(for: 5) { try await tab.evaluate("keys") as? String == "k" }
+    XCTAssertTrue(typed, "After Esc, the page doesn't have the keyboard")
 
     // With the toolbar and the sidebar hidden, the corner's notice.
     let view = browser.ui.menuBars.menuBarItems["View"]
