@@ -1061,7 +1061,7 @@ final class PageHeaderHostView: NSControl {
   var contextMenu: () -> NSMenu? = { nil }
 
   private let fill = FadingFillView(cornerRadius: PageHeaderHostView.cornerRadius)
-  /// Holds a full URL's text to its end of the host, while something follows.
+  /// Keeps a full URL's text up to the end of its host, while something follows.
   private lazy var keepsHost: NSLayoutConstraint = {
     let constraint = label.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
     constraint.priority = PageHeaderView.Priority.host
