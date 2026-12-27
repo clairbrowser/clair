@@ -107,12 +107,14 @@ A `UserDefaults`-backed preference (`ProtectedMediaPreference`, like `PinsPrefer
 
 ### D7. The hook reports a request; `ClairUI` decides
 
-- **The patch** (`engine/patches/clair/protected-media-request.patch`) follows Helium's: where the renderer looks up a key system (`KeySystemsImpl::UpdateIfNeeded`), a Widevine lookup calls a method added to `media.mojom.KeySystemSupport`. That reaches the frame's `KeySystemSupportImpl` in the browser, which calls Clair's overlay code. The lookup's answer is untouched (`chromium-engine`, "The protected media hook"). Requests made through `navigator.mediaCapabilities.decodingInfo`, which Shaka Player 4 uses in place of `requestMediaKeySystemAccess`, should reach the same lookup; the task that writes the patch confirms it.
-- **The overlay** checks that the frame, or the page's main frame, has transient user activation (`RenderFrameHost::HasTransientUserActivation`), which Chromium keeps for 5 seconds after a click or key press, and tells the window's `ClairSpacesObserver` that the tab asked. A request without activation is dropped there.
-- **The contract** gains `-tabDidRequestProtectedMedia:` on the observer, and `-siteForURL:` on the host: the URL's registrable domain from `registry_controlled_domains`, or its host.
-- **The rule's second half is in `ClairUI`:** on the call, `ProtectedMediaModel` waits 5 seconds and shows the message if the tab's `mediaPlayback` stayed `none` throughout, the page matches no entry, the site's setting is on and the message hasn't shown for the page. A navigation to another site cancels the wait. Keeping the wait in Swift makes it a unit test with a fake clock, and lets the time be tuned without an engine build.
-
-The task that writes the patch first reads the three Chromium files at the pinned version and records the exact hook points here, since Helium's patch is against another version.
+- **The patch** (`engine/patches/clair/protected-media-request.patch`) follows Helium's: where the renderer looks up a key system, every request, with the key system's name, goes to the browser over a method added to `media.mojom.KeySystemSupport`, and on to Clair's overlay code. The lookup's answer is untouched (`chromium-engine`, "The protected media hook"). The hook points, in Chromium 159.0.8154.112:
+  - `media::KeySystemsImpl::UpdateIfNeeded` (`media/base/key_systems_impl.cc`), the one lookup every request makes, before anything is decided. `navigator.mediaCapabilities.decodingInfo`, which Shaka Player 4 uses in place of `requestMediaKeySystemAccess`, reaches it too: with a key system configuration, `MediaCapabilities::GetEmeSupport` calls `WebEncryptedMediaClientImpl::RequestMediaKeySystemAccess`, as `requestMediaKeySystemAccess` does, and that calls `UpdateIfNeeded`.
+  - `media::KeySystemSupportRegistration` (`media/base/key_systems_support_registration.h`), which `KeySystemsImpl` holds, and its implementation in `content/public/renderer/key_system_support.cc`, which now keeps the connection to the browser that Chromium drops once it has set its observer.
+  - `content::KeySystemSupportImpl` (`content/browser/media/key_system_support_impl.{h,cc}`), one for each document, which knows its frame.
+  - `ContentBrowserClient::OnKeySystemRequested`, a method the patch adds, which `ChromeContentBrowserClient` answers with a call to `clair::KeySystemRequested` in the overlay.
+- **The overlay** goes on for Widevine alone. It checks that the frame, or the page's outermost main frame, has transient user activation (`RenderFrameHost::HasTransientUserActivation`), which Chromium keeps for 5 seconds after a click or key press (`blink::kActivationLifespan`), and tells the `ClairSpacesObserver`s that the tab asked. A request without activation is dropped there. A click activates its own frame and those above it, so the main frame's covers a player in a frame beside the button.
+- **The contract** gains `-tabDidRequestProtectedMedia:` on the observer, and `-siteForURL:` on the host: the URL's registrable domain from `registry_controlled_domains`, or its host. It also gains `-[ClairTab isPlayingMedia]`, as `mediaPlayback` misses silent playback (see Open Questions).
+- **The rule's second half is in `ClairUI`:** on the call, `ProtectedMediaModel` waits 5 seconds and shows the message if the tab's `isPlayingMedia` stayed off throughout, the page matches no entry, the site's setting is on and the message hasn't shown for the page. A navigation to another site cancels the wait. A tab that isn't active then shows the message once it is. Keeping the wait in Swift makes it a unit test with a fake clock, and lets the time be tuned without an engine build.
 
 **Alternatives considered:**
 
@@ -151,7 +153,7 @@ With a symbol it's a 48 × 32 pt tile, four of which fill the Site Control Cente
 - **[The list goes stale, or lists a service that starts working]** → Entries are one line each with no engine build, and the user can turn the message off for a site.
 - **[Most services weren't seen failing in Clair]** → Netflix, Disney+ and Spotify were. For the rest, D2 says which hosts were checked without an account, and an entry that turns out wrong is one line.
 - **[A false message: a page asks after a click and then waits for another click to play]** → Shown once per page, and the switch turns it off for the site. The 5 seconds and the activation rule are in `ClairUI` and the overlay, each tunable alone.
-- **[A missed message: muted or very short media counts as playing, or `mediaPlayback` doesn't report media that is playing]** → Phase 2's runtime test with the silent video settles which way `mediaPlayback` errs; if it misses muted playback, the overlay reports the tab's players starting instead, on the same contract call.
+- **[A missed message: a silent video elsewhere on the page, as a preview that loops, counts as playing]** → Accepted: the spec asks for a tab that plays nothing, and the other way round every page that plays muted after a click would get a false message.
 - **[The balloon on every visit annoys a user who knows]** → The switch, one click away in the Site Control Center, on the button the balloon hangs from.
 - **[A Chromium update moves the hook]** → One small patch; the engine update pull request's patch check names it if it stops applying.
 - **[Safari is missing or isn't the user's choice]** → Safari ships with macOS and can't be removed on the versions Clair supports. Offering the default browser instead would often offer another Chromium without Widevine's licence.
@@ -163,5 +165,7 @@ Nothing to migrate: no stored data changes meaning. Rolling back phase 2 means r
 
 ## Open Questions
 
-- Whether `mediaPlayback` reports muted playback (see Risks). Phase 2's first task answers it, and the answer changes only where "playing" is read from, not the rule.
-- The exact hook points at the pinned Chromium version (D7), recorded by the task that writes the patch.
+None left.
+
+- **Whether `mediaPlayback` reports muted playback: it doesn't.** It's the page's media session, and Chromium's `MediaSessionController` asks for one only for a player with sound: `WebMediaPlayerImpl::HasUnmutedAudio` says no for a video with no sound track and for one muted since it began. So "playing" is read from the tab's new `isPlayingMedia`, which the overlay takes from the players (`WebContents::GetCurrentlyPlayingVideoCount`), the media session and the tab's sound. It's a property and not a call of its own, as the contract gives a tab's state in its snapshots.
+- **The exact hook points** are in D7.

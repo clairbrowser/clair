@@ -8,7 +8,7 @@ What Clair is meant to be, what it leaves out, and where it differs from Arc on 
 - **Chromium's own UI stays until a native version replaces it:** permission prompts, extension popups, DevTools, file pickers and `chrome://` pages. WebUI is only for Chromium's internal pages.
 - **No archive.** Closing a tab closes it, and history is the only record. Arc's Archive menu is Clair's History menu.
 - **No password manager and no autofill.** Both are turned off in the engine.
-- **No protected media.** Clair doesn't download Widevine, so Netflix, Spotify and the like don't play. It says so as a tab arrives at one and offers to open the page in Safari, which every Mac has.
+- **No protected media.** Clair doesn't download Widevine, so Netflix, Spotify and the like don't play. It says so as a tab arrives at one, or on another page once it has tried and failed, and offers to open the page in Safari, which every Mac has.
 - **No sync yet.** iCloud sync of Spaces, favorites, pinned tabs and folders is planned after 1.0.0, and the saved data is already shaped for it ([ADR 008](adrs/008-saved-sidebar-data-is-shaped-for-sync.md)).
 - **Version 1.0.0 is the MVP:** the vertical sidebar with folders, pinned tabs, favorites for each profile, Spaces that share profiles many to one, the command bar on Chromium's `AutocompleteController`, resetting a pinned tab to its URL, a split view of two panes, Peek, and the update banners.
 

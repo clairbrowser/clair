@@ -281,13 +281,35 @@ Nothing of Clair's stores the tabs. Chromium's `SessionService::WindowClosing` l
 
 ## Protected media
 
-Clair has no Widevine module, so it can't play media protected by it, and says so (`protected-media` spec). All of it is in `ClairUI`:
+Clair has no Widevine module, so it can't play media protected by it, and says so (`protected-media` spec): as a tab arrives at a service on a list, and on any other page once it has tried to play and failed. All of it is in `ClairUI`, but for the hook that reports a page's request:
 
 - **The list** is `ProtectedMediaSites.known`: a service's name, a host, which its subdomains match too, a path where only part of the host counts, and the site its setting is kept under, the host's registrable domain. To add a service, add its line there, its case in `ProtectedMediaSitesTests` and its name in the spec; no engine build. List a video service whole, so that the user learns before signing in, and a music service by its player's host where it has one. Two hosts with the same service name are one visit, as `max.com`, which redirects to `hbomax.com`.
-- **When it shows** is `ProtectedMediaLogic`'s, on the app's one `ProtectedMediaModel`, which every window shares because a tab can move between them. It records, for each tab, the service the message last showed for, and `ProtectedMediaPreference` keeps the sites it's off for in `UserDefaults`.
+- **When it shows** is `ProtectedMediaLogic`'s, on the app's one `ProtectedMediaModel`, which every window shares because a tab can move between them. It records, for each tab, the service the message last showed for and its page's attempt, and `ProtectedMediaPreference` keeps the sites it's off for in `UserDefaults`. A visit to a service goes by the service's name; the setting and an attempt go by site, which for a page that isn't listed is the engine's `-siteForURL:`, as `ClairUI` has no list of public suffixes.
+- **On any other page,** the engine tells `ClairUI` that the page asked for Widevine (`-tabDidRequestProtectedMedia:`) when it did within 5 seconds of a click or a key in it. The message shows if the tab then plays nothing for 5 seconds, once until the tab goes to another site, and in a tab that isn't active only once it is. `engine/patches/clair/protected-media-request.patch` says where the request is caught, and `clair::KeySystemRequested` in the overlay decides which ones count: Chromium's transient activation, which a page that goes full screen or opens a window spends, so a request after that is missed.
+- **Playing** is `-[ClairTab isPlayingMedia]`, not `mediaPlayback`: Chromium gives a video with no sound, or muted since it began, no media session, so a page playing one after its request would get a false message. The cost is a missed one where a silent preview loops elsewhere on the page.
 - **Where it shows** is `BrowserWindowController+ProtectedMedia.swift`'s: the balloon from the page's header's site-controls button, else the sidebar's, else a notice in the page's corner.
 - **For tests,** `CLAIR_TEST_PROTECTED_MEDIA_SITES` adds entries, separated by commas, each a host or a host and a path: `launch-clair.sh --env CLAIR_TEST_PROTECTED_MEDIA_SITES=localhost`. The listed domains can't be served from a local server.
 - **Open in Safari** can't ask for a private window: Safari has no URL scheme, launch argument or AppleScript command for one.
+
+What pages do in Clair, measured in December 2026, signed out unless said otherwise, by logging every key-system request and media event:
+
+| Page | Asks for Widevine | Plays |
+|---|---|---|
+| A YouTube watch page, YouTube Music, a Twitch channel | no | yes |
+| CNN's videos | yes, as it loads | yes |
+| SoundCloud Discover | yes, as it loads | nothing to play yet |
+| A Spotify track | yes, as it loads | no |
+| Shaka Player's demo with a Widevine stream, Bitmovin's DRM demo | yes, as it loads | no |
+| Netflix, Disney+, HBO Max and YouTube TV | no | nothing to play yet |
+| Netflix, signed in, on pressing play | yes, once | no |
+| Disney+, signed in, on pressing play | yes, then `waitingforkey` a second later | no |
+
+So a request alone says little, and the streaming services make theirs only when the user presses play, too late to tell someone who signed in for it: hence the list, and for the rest the click and the wait. A page that asks as it loads and fails only later, without asking again, gets no message. What was considered instead:
+
+- **A message on any request** would show on every visit to CNN and SoundCloud.
+- **The page's `encrypted` or `waitingforkey` event:** no page fired `encrypted`, as a player refused the key system never loads the media, and Netflix fires neither.
+- **A script in the page** that wraps the calls misses a player in another site's frame, and a page can tell it's there.
+- **Chromium's use counter** for these calls, which needs no patch, counts once a page, so a second attempt in a single-page app is missed, and it doesn't say which key system was asked for.
 
 ## Working on it
 
