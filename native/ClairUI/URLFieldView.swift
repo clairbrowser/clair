@@ -127,8 +127,7 @@ final class URLFieldView: NSView {
     siteControls.onClick = { [weak self] in
       guard let self else { return }
       self.model.usedSidebarControls = true
-      self.model.siteControlsPopoverPlace = .sidebar
-      self.model.siteControlsPopover = .controlCenter
+      self.model.siteControlsClicked(at: .sidebar)
     }
     siteControls.setAccessibilityIdentifier("clair.siteControls")
     for button in [copy, siteControls] {

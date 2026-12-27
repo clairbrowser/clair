@@ -295,8 +295,7 @@ final class PageHeaderView: TitleBarAreaView {
       self.onPane { _ in
         // This button presents it, from the turn it's clicked: the header
         // focused a moment ago never shows it.
-        self.model.siteControlsPopoverPlace = Self.siteControlsPlace(for: self.slot)
-        self.model.siteControlsPopover = .controlCenter
+        self.model.siteControlsClicked(at: Self.siteControlsPlace(for: self.slot))
       }
     }
     siteControls.setAccessibilityIdentifier("clair.siteControls")

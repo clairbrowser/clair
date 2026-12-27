@@ -21,6 +21,22 @@ enum SiteControlsPopoverPlace: Equatable {
   case peek
 }
 
+extension BrowserWindowModel {
+  /// A click on the site-controls button at `place`: it opens the Site
+  /// Control Center, in the balloon's place if that shows, or closes it. A
+  /// single click closes it as the press begins, without reaching the button.
+  /// The later clicks of a double click don't: the popover stays open for
+  /// them, and they go to the button.
+  func siteControlsClicked(at place: SiteControlsPopoverPlace) {
+    if siteControlsPopover == .controlCenter, siteControlsPopoverPlace == place {
+      siteControlsPopover = nil
+    } else {
+      siteControlsPopoverPlace = place
+      siteControlsPopover = .controlCenter
+    }
+  }
+}
+
 extension PopoverAnchorView {
   /// Where the site-controls popover hangs, over one of the buttons, while
   /// `wants()` holds: whatever the model has it show, in place of the other

@@ -916,6 +916,20 @@ struct PageHeaderTests {
     #expect(model.siteControlsPopover == nil)
   }
 
+  /// Quick clicks, which count as a double click, reach the button with the
+  /// popover open: each did nothing, and the popover stayed.
+  @Test func quickClicksOpenAndCloseIt() {
+    browser.addTab(title: "Example", url: "https://example.com/")
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    settle()
+    for isOpen in [true, false, true, false] {
+      openSiteControlCenter(from: controller.toolbar)
+      #expect((model.siteControlsPopover == .controlCenter) == isOpen)
+      #expect((controller.toolbar.siteControlsAnchor.popover != nil) == isOpen)
+    }
+  }
+
   /// View › Hide Toolbar: it closes, and one click on the sidebar's button
   /// opens it there.
   @Test func hidingTheToolbarClosesIt() throws {
