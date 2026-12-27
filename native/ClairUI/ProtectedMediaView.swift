@@ -68,7 +68,7 @@ final class ProtectedMediaView: ElementView {
 
   enum Metrics {
     static let width: CGFloat = 264
-    static let padding: CGFloat = 14
+    static let padding = ClairUI.Metrics.SiteControlsPopover.padding
     static let titleGap: CGFloat = 4
     static let buttonsGap: CGFloat = 12
   }

@@ -26,6 +26,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **Remove always deletes.** Remove Pin, Remove Pins and Remove take the item out of the sidebar and close its page; Unpin Tab, which moves it to Today, is only in the Tabs menu.
 - **Two of Arc's site searches are left out.** Clair adds Arc's list of sites to every profile's search engines, without `twitter.com`, which is defunct (X stays, as `x.com`), and without Asana. As in Arc, a site Chromium collects by itself stays inactive until the user activates it.
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
+- **More room in the Site Control Center.** Its content is 14 pt from the popover's edges, as the protected media balloon's is, where Arc's is 10 pt.
 - **The system's switch in the Site Control Center.** A setting for the page's site is a row with a standard macOS switch, where Arc draws a control of its own.
 
 ## Left out

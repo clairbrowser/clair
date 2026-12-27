@@ -202,14 +202,14 @@ struct SiteControlCenterViewTests {
     #expect(tiles.allSatisfy { $0.button.accessibilityValue() == nil })
   }
 
-  /// 236 pt wide, and a row taller for each four tiles, the + tile among
+  /// 244 pt wide, and a row taller for each four tiles, the + tile among
   /// them, up to eight rows, past which the grid scrolls.
   @Test func itsSizeFollowsTheExtensions() {
     let one = controller.preferredContentSize
-    #expect(one.width == 236)
+    #expect(one.width == 244)
     w.browser.setExtensionActions((0..<4).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
     settle()
-    #expect(controller.preferredContentSize == CGSize(width: 236, height: one.height + 40))
+    #expect(controller.preferredContentSize == CGSize(width: 244, height: one.height + 40))
     let add = content.grid.addTile
     #expect(content.grid.convert(add.bounds, from: add).origin == CGPoint(x: 3, y: 43))
     w.browser.setExtensionActions((0..<31).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
@@ -224,28 +224,29 @@ struct SiteControlCenterViewTests {
     #expect(content.grid.frame.height == CGFloat(11 * 40 - 2))
   }
 
-  /// Arc's places: the heading, the grid and the footer 10 pt in, 10 pt
+  /// Arc's places but for the padding: the heading, the grid and the footer
+  /// 14 pt in, as the protected media balloon's content is, and 10 pt
   /// apart with the line between, the pill around its text, "…" at the
   /// trailing end, the tiles on a 56 × 40 pt pitch, four to a row.
-  @Test func thePiecesAreWhereArcHasThem() throws {
+  @Test func thePiecesAreWhereArcHasThemButForThePadding() throws {
     w.browser.setExtensionActions((0..<5).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
     settle()
     func frame(_ view: NSView) -> CGRect { content.convert(view.bounds, from: view) }
     let heading = content.convert(
       content.headingLabel.alignmentRect(forFrame: content.headingLabel.bounds), from: content.headingLabel)
-    #expect(heading.minX == 10 && heading.minY >= 10)
+    #expect(heading.minX == 14 && heading.minY >= 14)
     let first = frame(tiles[0].button), fifth = frame(tiles[4].button), second = frame(tiles[1].button)
-    #expect(first.minX == 10 && first.size == CGSize(width: 48, height: 32))
+    #expect(first.minX == 14 && first.size == CGSize(width: 48, height: 32))
     #expect(nearly(first.minY - heading.maxY, 10, in: content))
     #expect(second.minX - first.minX == 56 && fifth.minY - first.minY == 40 && fifth.minX == first.minX)
     let add = frame(content.grid.addTile)
     #expect(add.minX == first.minX + 56 && add.minY == fifth.minY)
     let pill = frame(content.siteInfo), more = frame(content.more)
-    #expect(pill.minX == 10 && pill.height == 32 && pill.minY == add.maxY + 21)
+    #expect(pill.minX == 14 && pill.height == 32 && pill.minY == add.maxY + 21)
     let text = content.siteInfo.label.intrinsicContentSize.width
     #expect(abs(pill.width - (text + 24)) <= 0.5, "\(pill) for \(text)")
-    #expect(more.maxX == 226 && more.size == CGSize(width: 32, height: 32) && more.midY == pill.midY)
-    #expect(content.bounds.maxY - pill.maxY == 10)
+    #expect(more.maxX == 230 && more.size == CGSize(width: 32, height: 32) && more.midY == pill.midY)
+    #expect(content.bounds.maxY - pill.maxY == 14)
     // The badge at the tile's bottom-trailing corner, 3 pt past it.
     let badge = frame(tiles[0].badge)
     #expect(badge == CGRect(x: first.minX + 37, y: first.minY + 21, width: 14, height: 14))
@@ -366,7 +367,7 @@ struct SiteControlCenterViewTests {
         == (tiles + [content.grid.addTile]).map(ObjectIdentifier.init))
     #expect(zebra.isHovered)
     #expect(!zebra.badge.isHidden)
-    #expect(content.convert(zebra.bounds, from: zebra).minX == 10)
+    #expect(content.convert(zebra.bounds, from: zebra).minX == 14)
     // A change that keeps the order builds nothing.
     w.browser.setExtensionActions([
       FakeExtensionAction(id: "z", name: "Zebra", title: "Zebra!", pinned: true),

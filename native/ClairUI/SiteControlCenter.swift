@@ -60,13 +60,13 @@ enum SiteControlCenterLink {
   static let siteSettings = URL(string: "chrome://settings/content")!
 }
 
-/// The Site Control Center's sizes, Arc's: 236 pt wide with 10 pt all round;
-/// the heading; the grid of 48 × 32 pt tiles, four to a row, 8 pt apart,
+/// The Site Control Center's sizes, Arc's but for the padding: a column of
+/// 216 pt; the heading; the grid of 48 × 32 pt tiles, four to a row, 8 pt apart,
 /// which scrolls past eight rows; a line; and the footer, with the Site Info
 /// pill at its leading end and "…" at its trailing end, each 10 pt apart.
 enum SiteControlCenterMetrics {
-  static let width: CGFloat = 236
-  static let padding: CGFloat = 10
+  static let padding = Metrics.SiteControlsPopover.padding
+  static var width: CGFloat { columnWidth + 2 * padding }
   /// Between the heading, the grid, the line and the footer.
   static let gap: CGFloat = 10
   static let footerHeight: CGFloat = 32
@@ -77,7 +77,7 @@ enum SiteControlCenterMetrics {
   static let pillPadding: CGFloat = 12
   static let moreSize: CGFloat = 32
   /// The column of the heading, the grid, the line and the footer.
-  static var columnWidth: CGFloat { width - 2 * padding }
+  static let columnWidth: CGFloat = 216
 }
 
 /// The popover the site-controls button opens: every extension as a tile, and
@@ -139,8 +139,8 @@ final class SiteControlCenterViewController: NSViewController {
 
 /// The Site Control Center's content: a column of the heading and the grid in
 /// a scroll view, one of the "Settings" section, while the page's site has a
-/// setting, and the line, and the footer below them, 10 pt from the top and
-/// the bottom, in the middle of the popover's 236 pt. The scroll view lies
+/// setting, and the line, and the footer below them, with
+/// the same padding all round. The scroll view lies
 /// over the grid's place in the column and 3 pt beyond it each side, for the
 /// pin badges, and is as tall as the rows, eight at most. A scroller that
 /// takes room, as the system's do while they always show, widens the column
