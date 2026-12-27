@@ -123,8 +123,8 @@ final class SiteControlCenterViewController: NSViewController {
     if preferredContentSize != size { preferredContentSize = size }
   }
 
-  /// With keyboard navigation on, the content has the keyboard, so Esc closes
-  /// the popover and Tab goes to its first control: the window gives it as it
+  /// The content has the keyboard, so Esc closes the popover and, with keyboard
+  /// navigation on, Tab goes to its first control: the window gives it as it
   /// becomes key, or the view takes it as it appears.
   override func viewWillAppear() {
     super.viewWillAppear()
@@ -350,9 +350,10 @@ final class SiteControlCenterView: NSView {
   }
 
   /// It has the keyboard as the popover opens, rather than its first control,
-  /// which would show a focus ring before anyone pressed a key. Tab doesn't
-  /// stop at it.
-  override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled }
+  /// which would show a focus ring before anyone pressed a key. Also with
+  /// keyboard navigation off, macOS's default: Esc reaches the popover only
+  /// while something in it has the keyboard. Tab doesn't stop at it.
+  override var acceptsFirstResponder: Bool { true }
   override var canBecomeKeyView: Bool { false }
   override func keyDown(with event: NSEvent) {
     if !tabsThroughPopover(event) { super.keyDown(with: event) }
@@ -915,7 +916,7 @@ extension NSView {
   }
 
   /// Takes the keyboard in a popover that opens, as its content or its first
-  /// control, while keyboard navigation is on and nothing else has it.
+  /// control, while the view accepts it and nothing else has it.
   /// `initially`, before the popover shows, it's the window's first responder
   /// for when it's first made key, which draws a control's focus ring as the
   /// popover appears; else, as the popover appears, it takes the keyboard if

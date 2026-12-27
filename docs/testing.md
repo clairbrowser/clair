@@ -193,6 +193,7 @@ When a job grows, first shorten it ([Maintaining tests](#maintaining-tests) says
 
 - **Debugging a failure.** Read the failing test's message in the job log. A failed job's `runtime-results-<group>` artifact, such as `runtime-results-1`, has the result bundle, each launch's Clair log, the web server's log and Sparkle's log.
 - **Running it on your Mac.** The tests delete Clair's data directory, preferences and keychain item for the current user, so `run.sh` refuses to run outside a hosted runner unless `CLAIR_RUNTIME_DELETE_MY_DATA=1` says you're ready to lose your own Clair data.
+- **Keyboard navigation.** The hosted Macs have macOS's default, off (System Settings › Keyboard). With it on, more of Clair's controls take the keyboard, so a test that uses it can pass on your Mac and fail at night: run that test with it off. Only the Mac's own setting counts, not one written for Clair.
 - **Running part of it.** Pass xcodebuild's options to both `run.sh prepare` and `run.sh test`, for example `-only-testing:ClairRuntimeTests/FullscreenTests`. Only a selection with an update test (`AppTests`, `UpdateMenuTests`, `IdleInstallTests`) packages a newer Clair to update to, as a DMG, which needs dmgbuild, and makes the test appcasts, signed with the test-only key ([Updates](updates.md#the-test-only-key)).
 
 A few things in the suite look odd, for reasons that aren't obvious:
