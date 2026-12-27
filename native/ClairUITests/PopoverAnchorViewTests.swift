@@ -160,7 +160,7 @@ struct PopoverAnchorViewTests {
     settle()
     #expect(anchor.popover?.contentViewController?.title == "second")
     #expect(anchor.popover?.isShown == true)
-    runLoop(within: 2) { first?.isShown == false }
+    #expect(runLoop(within: 2, until: { first?.isShown == false }), "The first popover didn't finish closing")
     settle()
     #expect(model.closes == 0)
     #expect(model.isOpen)
@@ -201,7 +201,7 @@ struct PopoverAnchorViewTests {
     #expect(model.closes == 1 && !model.isOpen)
     open()
     #expect(anchor.popover != nil && anchor.popover !== first)
-    runLoop(within: 2) { !first.isShown }
+    #expect(runLoop(within: 2, until: { !first.isShown }), "The first popover didn't finish closing")
     settle()
     #expect(anchor.popover?.isShown == true, "The first popover's end closed the second")
     #expect(model.closes == 1)

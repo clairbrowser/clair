@@ -133,6 +133,18 @@ struct ProtectedMediaLogicTests {
     #expect(media.activeTabShows(netflix, in: 1) != nil)
   }
 
+  /// It's off on all the site's pages, its sign-in too, and on no other's.
+  @Test func theSettingCoversTheWholeSite() {
+    let media = ProtectedMediaModel()
+    media.setOff(true, for: "spotify.com")
+    for url in ["https://open.spotify.com/", "https://accounts.spotify.com/login", "https://spotify.com/"] {
+      #expect(media.isOff(for: URL(string: url)), "\(url)")
+    }
+    for url in ["https://notspotify.com/", "https://www.netflix.com/", "chrome://newtab/"] {
+      #expect(!media.isOff(for: URL(string: url)), "\(url)")
+    }
+  }
+
   @Test func theSettingOutlivesTheApp() {
     let preference = preference()
     ProtectedMediaModel(preference: preference).setOff(true, for: "spotify.com")
@@ -208,10 +220,12 @@ struct ProtectedMediaWindowTests {
     }
   }
 
+  /// Closes the popover and the window, which lets go of the controller.
   private func close() {
     model.siteControlsPopover = nil
     settle()
     controller.browserWindow.orderOut(nil)
+    browser.closeWindow()
   }
 
   private var message: ProtectedMediaMessage? {
@@ -228,6 +242,7 @@ struct ProtectedMediaWindowTests {
   }
 
   @Test func arrivingShowsTheBalloonFromTheToolbar() throws {
+    defer { close() }
     let tab = browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
     #expect(message?.tabID == tab.tabID)
@@ -237,21 +252,21 @@ struct ProtectedMediaWindowTests {
     #expect(view.copy.accessibilityLabel() == "Copy Link")
     #expect(!controller.toolbar.siteControls.ignoresClicks, "The button's click can't open the Site Control Center")
     #expect(model.notice.notice == nil)
-    close()
   }
 
   /// The button's click opens the Site Control Center in the balloon's place.
   @Test func theSiteControlCenterTakesItsPlace() {
+    defer { close() }
     browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
     controller.toolbar.siteControls.onClick()
     settle()
     #expect(model.siteControlsPopover == .controlCenter)
     #expect(controller.toolbar.siteControlsAnchor.popover?.contentViewController is SiteControlCenterViewController)
-    close()
   }
 
   @Test func itGoesWithTheTabAndTheSite() {
+    defer { close() }
     let other = browser.addTab(title: "Other", url: "https://other.example/")
     let tab = browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
@@ -274,11 +289,11 @@ struct ProtectedMediaWindowTests {
     browser.change(tab.with(url: "https://example.com/"))
     settle()
     #expect(model.siteControlsPopover == nil)
-    close()
   }
 
   /// Its tab closed, the window showing no tab in its place.
   @Test func itGoesAsTheWindowShowsNoTab() {
+    defer { close() }
     browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
     #expect(message != nil)
@@ -286,18 +301,17 @@ struct ProtectedMediaWindowTests {
     settle()
     #expect(model.activeTab == nil)
     #expect(model.siteControlsPopover == nil)
-    close()
   }
 
   /// Esc and a click outside both ask the popover to close.
   @Test func thePersonClosesIt() {
+    defer { close() }
     browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
     controller.toolbar.siteControlsAnchor.popover?.performClose(nil)
     #expect(model.siteControlsPopover == nil)
     settle()
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
-    close()
   }
 
   /// The balloon opens as another site's page starts to load, and Chromium
@@ -306,6 +320,7 @@ struct ProtectedMediaWindowTests {
   /// it as the popover starts to close: keys typed during the closing
   /// animation were lost.
   @Test func thePageHasTheKeyboardOnceItGoes() async throws {
+    defer { close() }
     final class Page: NSView {
       override var acceptsFirstResponder: Bool { true }
     }
@@ -328,10 +343,10 @@ struct ProtectedMediaWindowTests {
     #expect(asks() == 1)
     runLoop(within: 2) { !popover.isShown }
     old.removeFromSuperview()
-    close()
   }
 
   @Test func aBackgroundTabShowsItOnceSelected() {
+    defer { close() }
     let first = browser.addTab(title: "First", url: "https://first.example/")
     let tab = browser.addTab(title: "Spotify", url: "https://open.spotify.com/", at: 1, activate: false)
     settle()
@@ -339,12 +354,12 @@ struct ProtectedMediaWindowTests {
     browser.activate(tab: tab.tabID)
     settle()
     #expect(message?.tabID == tab.tabID)
-    close()
   }
 
   /// With the toolbar hidden, it hangs from the sidebar's button, which shows
   /// without the pointer for as long as it's open.
   @Test func theSidebarsButtonHoldsIt() throws {
+    defer { close() }
     controller.setToolbarShown(false)
     settle()
     browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
@@ -352,25 +367,27 @@ struct ProtectedMediaWindowTests {
     #expect(message != nil && model.siteControlsPopoverPlace == .sidebar)
     let button = try #require(Self.find("clair.siteControls", in: controller.sidebar.view))
     #expect(!button.isHidden)
-    close()
+    model.siteControlsPopover = nil
+    settle()
     runLoop(within: 2) { button.isHidden }
     #expect(button.isHidden)
   }
 
   @Test func aPeeksButtonHoldsIt() throws {
+    defer { close() }
     let parent = browser.addTab(title: "Parent", url: "https://parent.example/")
     settle()
     #expect(browser.openPeek(of: parent.tabID, title: "Netflix", url: "https://www.netflix.com/") != nil)
     settle()
     #expect(message != nil && model.siteControlsPopoverPlace == .peek)
     #expect(controller.peekToolbar.siteControlsAnchor.popover?.isShown == true)
-    close()
   }
 
   /// No button can show: the toolbar and the sidebar hidden, or the page in
   /// full screen.
   @Test(arguments: ["hidden", "full screen"])
   func withoutAButtonTheNoticeShows(how: String) throws {
+    defer { close() }
     if how == "hidden" {
       controller.setToolbarShown(false)
       controller.toggleSidebar()
@@ -390,10 +407,30 @@ struct ProtectedMediaWindowTests {
     notice.action?.perform()
     #expect(opener.opened == ["com.apple.Safari https://www.netflix.com/watch/1"])
     #expect(!model.notice.isShown)
-    close()
+  }
+
+  /// Another window turns the site off while the notice shows: it goes, and
+  /// no other notice does.
+  @Test func turningTheSiteOffHidesItsNotice() {
+    defer { close() }
+    controller.pageFullscreenDidChange(true)
+    browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    #expect(model.notice.isShown)
+    model.protectedMedia.setOff(true, for: "disneyplus.com")
+    settle()
+    #expect(model.notice.isShown)
+    model.protectedMedia.setOff(true, for: "netflix.com")
+    settle()
+    #expect(!model.notice.isShown)
+    controller.showZoomLevel(110)
+    model.protectedMedia.setOff(true, for: "hulu.com")
+    settle()
+    #expect(model.notice.isShown)
   }
 
   @Test func openInSafariOpensThePageAsItIsNow() throws {
+    defer { close() }
     let tab = browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
     browser.change(tab.with(url: "https://www.netflix.com/watch/1"))
@@ -407,10 +444,10 @@ struct ProtectedMediaWindowTests {
     settle()
     controller.openInSafari(tab.tabID)
     #expect(opener.opened.count == 1)
-    close()
   }
 
   @Test func copyLinkCopiesAsCopyURLDoes() throws {
+    defer { close() }
     browser.addTab(title: "Spotify", url: "https://open.spotify.com/track/abc")
     settle()
     let view = try balloon(controller.toolbar.siteControlsAnchor)
@@ -419,7 +456,6 @@ struct ProtectedMediaWindowTests {
     #expect(NSPasteboard.general.string(forType: .string) == "https://open.spotify.com/track/abc")
     #expect(model.siteControlsPopover == nil)
     #expect(model.notice.notice?.text == "Copied Current URL")
-    close()
   }
 
   /// The balloon shows nothing of the model's, so it has no observation

@@ -35,6 +35,7 @@ extension BrowserWindowController {
     let url = tab?.url
     _ = model.isWindowKey
     let isOff = model.protectedMedia.isOff(for: url)
+    let offSites = model.protectedMedia.offSites
     ModelEffect.untracked { [weak self] in
       guard let self else { return }
       let media = self.model.protectedMedia
@@ -43,6 +44,12 @@ extension BrowserWindowController {
           message, tabID: tab?.tabID ?? ClairTabIDNone, url: url, entry: media.sites.entry(for: url), isOff: isOff)
       {
         self.model.siteControlsPopover = nil
+      }
+      // Turned off meanwhile, in another window.
+      if let site = self.protectedMediaNoticeSite, offSites.contains(site),
+        self.model.notice.notice?.identifier == Self.protectedMediaNoticeID
+      {
+        self.model.notice.hide()
       }
       guard let tab, self.browserWindow.isVisible, let entry = media.activeTabShows(url, in: tab.tabID) else { return }
       self.showProtectedMedia(ProtectedMediaMessage(tabID: tab.tabID, entry: entry))
@@ -55,6 +62,7 @@ extension BrowserWindowController {
       model.siteControlsPopover = .protectedMedia(message)
       return
     }
+    protectedMediaNoticeSite = message.entry.site
     model.notice.show(
       Notice(
         text: ProtectedMediaView.title,

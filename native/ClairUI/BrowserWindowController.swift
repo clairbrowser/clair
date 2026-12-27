@@ -128,6 +128,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// Shows the protected media message as the active tab arrives at a
   /// service, and closes its balloon as the tab leaves.
   private var protectedMediaEffect: ModelEffect?
+  /// The site the protected media notice last showed for.
+  var protectedMediaNoticeSite: String?
   /// Opens a page in Safari; tests set it.
   var pageOpener: any PageOpener = WorkspacePageOpener()
   /// How the find view opens, once updateOverlays makes it.

@@ -93,9 +93,11 @@ final class ProtectedMediaModel {
 
   // MARK: The setting
 
-  /// Whether the user turned the message off for the site of `url`.
+  /// Whether the user turned the message off for the site of `url`, on any of
+  /// its pages, a known service's or not.
   func isOff(for url: URL?) -> Bool {
-    sites.entry(for: url).map { offSites.contains($0.site) } ?? false
+    guard let host = ProtectedMediaSites.webHost(of: url) else { return false }
+    return offSites.contains { ProtectedMediaSites.isHost(host, in: $0) }
   }
 
   /// Turns the message on or off for `site`.
