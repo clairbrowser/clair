@@ -68,6 +68,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/apple/url_conversions.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
@@ -87,6 +88,13 @@ const void* const kOpenedFromLinkKey = &kOpenedFromLinkKey;
 
 // Marks a window's placeholder tab.
 struct PlaceholderMark : public base::SupportsUserData::Data {};
+
+// When the user last clicked, touched or pressed a key in the page a tab shows.
+// It goes with the page: the next one may ask for protected media as it loads.
+const void* const kInteractionKey = &kInteractionKey;
+struct InteractionMark : public base::SupportsUserData::Data {
+  const base::TimeTicks time = base::TimeTicks::Now();
+};
 
 // Marks a link opened in a new tab, with the tab it was opened from and
 // whether it opened in the background, until it joins its Space's list.
@@ -227,6 +235,16 @@ ClairMediaPlayback MediaPlaybackOf(content::WebContents* contents) {
              : ClairMediaPlaybackPaused;
 }
 
+// Whether the page plays anything. Chromium gives a video without sound, or
+// muted since it began, no media session, and counts it among the playing
+// videos. The last check is for a sound too short for a controllable session, or
+// from no player.
+bool IsPlayingMedia(content::WebContents* contents) {
+  return contents->GetCurrentlyPlayingVideoCount() > 0 ||
+         MediaPlaybackOf(contents) == ClairMediaPlaybackPlaying ||
+         contents->IsCurrentlyAudible();
+}
+
 // The track actions the page registered handlers for.
 ClairMediaActions MediaActionsOf(content::WebContents* contents) {
   ClairMediaActions actions = ClairMediaActionsNone;
@@ -356,6 +374,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize isAudible = _isAudible;
 @synthesize isMuted = _isMuted;
 @synthesize mediaPlayback = _mediaPlayback;
+@synthesize isPlayingMedia = _isPlayingMedia;
 @synthesize mediaActions = _mediaActions;
 @synthesize isCrashed = _isCrashed;
 @synthesize indicators = _indicators;
@@ -425,6 +444,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     _isAudible = IsAudible(contents);
     _isMuted = contents->IsAudioMuted();
     _mediaPlayback = MediaPlaybackOf(contents);
+    _isPlayingMedia = IsPlayingMedia(contents);
     _mediaActions = MediaActionsOf(contents);
     _isCrashed = contents->IsCrashed();
     _indicators = IndicatorsOf(contents);
@@ -613,7 +633,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 
 // Tells the lists when a tab's load progress or security state changes, so it
 // rides the tab's coalesced push, when a bound tab's title, icon or URL
-// changes, and when its media session's state or actions change.
+// changes, when its media session's state or actions change, and when a player
+// in it starts or stops.
 class ClairSpaceTabs::ProgressObserver
     : public content::WebContentsObserver,
       public favicon::FaviconDriverObserver,
@@ -652,6 +673,26 @@ class ClairSpaceTabs::ProgressObserver
 
   // content::WebContentsObserver:
   void LoadProgressChanged(double progress) override {
+    owner_->TabChanged(web_contents());
+  }
+  void DidGetUserInteraction(const blink::WebInputEvent& event) override {
+    // Scrolling isn't an attempt to play.
+    if (event.GetType() != blink::WebInputEvent::Type::kGestureScrollBegin) {
+      web_contents()->SetUserData(kInteractionKey,
+                                  std::make_unique<InteractionMark>());
+    }
+  }
+  void PrimaryPageChanged(content::Page& page) override {
+    web_contents()->RemoveUserData(kInteractionKey);
+  }
+  // A video without sound changes no media session.
+  void MediaStartedPlaying(const MediaPlayerInfo& info,
+                           const content::MediaPlayerId& id) override {
+    owner_->TabChanged(web_contents());
+  }
+  void MediaStoppedPlaying(const MediaPlayerInfo& info,
+                           const content::MediaPlayerId& id,
+                           MediaStoppedReason reason) override {
     owner_->TabChanged(web_contents());
   }
   void DidStartNavigation(content::NavigationHandle* handle) override {
@@ -950,6 +991,13 @@ void ClairSpaceTabs::MarkPlaceholder(content::WebContents* contents) {
 // static
 bool ClairSpaceTabs::IsPlaceholder(content::WebContents* contents) {
   return contents && contents->GetUserData(kPlaceholderKey);
+}
+
+// static
+bool ClairSpaceTabs::HadRecentInteraction(content::WebContents* contents) {
+  auto* mark =
+      static_cast<InteractionMark*>(contents->GetUserData(kInteractionKey));
+  return mark && base::TimeTicks::Now() - mark->time < base::Seconds(5);
 }
 
 // static
@@ -2853,6 +2901,22 @@ void NotifyTabsInSpace(const std::string& space) {
 void NotifyTab(id<ClairTab> tab) {
   for (id<ClairSpacesObserver> observer in Observers().allObjects) {
     [observer tabDidChange:tab];
+  }
+}
+
+void NotifyProtectedMediaRequest(content::WebContents* contents) {
+  tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
+  if (!tab || Observers().count == 0) {
+    return;
+  }
+  ClairSpaceTabs* lists = ClairSpaceTabs::ForProfile(
+      Profile::FromBrowserContext(contents->GetBrowserContext()));
+  if (!lists || !lists->IsListed(tab)) {
+    return;
+  }
+  id<ClairTab> snapshot = lists->Snapshot(contents);
+  for (id<ClairSpacesObserver> observer in Observers().allObjects) {
+    [observer tabDidRequestProtectedMedia:snapshot];
   }
 }
 

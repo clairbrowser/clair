@@ -31,6 +31,7 @@ class GURL;
 
 namespace content {
 class NavigationHandle;
+class RenderFrameHost;
 class WebContents;
 struct OpenURLParams;
 }  // namespace content
@@ -217,6 +218,14 @@ bool IsInNativeWindow(gfx::NativeView view);
 // translate) and the separators that leaves doubled or at an end. Open Link in
 // Split View stays.
 void RemoveUnavailableContextMenuItems(ui::SimpleMenuModel* model);
+
+// chrome_content_browser_client.cc, from
+// engine/patches/clair/protected-media-request.patch: a page in `frame` asked for
+// the DRM key system `key_system`, any text the page likes. Tells ClairUI when
+// it's Widevine and the user clicked or pressed a key in the page in the last
+// 5 seconds: many pages ask as they load and play without it.
+void KeySystemRequested(content::RenderFrameHost* frame,
+                        const std::string& key_system);
 
 // Not a hook: called once ClairUI has started. Applies the menu changes:
 // the unavailable features' items hidden, and Save Page As on Shift+Cmd+S,

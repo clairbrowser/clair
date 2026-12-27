@@ -582,27 +582,30 @@ final class DevToolsSession {
     return try JSONSerialization.jsonObject(with: text) as? [String: Any]
   }
 
-  /// Navigates and waits until the document has loaded.
-  func navigate(to url: String) async throws {
+  /// Navigates and waits until the document has loaded. The wait's evaluations
+  /// are user gestures in the loading page, unless `asUser` is false.
+  func navigate(to url: String, asUser: Bool = true) async throws {
     let result = try await send("Page.navigate", ["url": url])
     if let error = result["errorText"] as? String {
       throw HarnessError("Navigating to \(url) failed: \(error)")
     }
     let loaded = await Harness.wait(for: 60) {
-      try await self.evaluate("document.readyState") as? String == "complete"
+      try await self.evaluate("document.readyState", asUser: asUser) as? String == "complete"
     }
     if !loaded {
       throw HarnessError("\(url) didn't finish loading")
     }
   }
 
-  /// Evaluates an expression as a user gesture, and returns its value.
-  func evaluate(_ expression: String) async throws -> Any? {
+  /// Evaluates an expression as a user gesture, unless `asUser` is false, and
+  /// returns its value. A gesture activates the page as a click does, for 5
+  /// seconds.
+  func evaluate(_ expression: String, asUser: Bool = true) async throws -> Any? {
     let result = try await send(
       "Runtime.evaluate",
       [
         "expression": expression, "returnByValue": true, "awaitPromise": true,
-        "userGesture": true,
+        "userGesture": asUser,
       ])
     if let exception = result["exceptionDetails"] {
       throw HarnessError("\(expression) threw: \(exception)")

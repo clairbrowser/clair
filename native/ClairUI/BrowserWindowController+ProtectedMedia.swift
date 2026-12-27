@@ -23,7 +23,7 @@ struct WorkspacePageOpener: PageOpener {
 }
 
 /// Shows the protected media message as the active tab arrives at a known
-/// service, and what its buttons do.
+/// service or its page fails to play protected media, and what its buttons do.
 extension BrowserWindowController {
   static let safariBundleID = "com.apple.Safari"
   static let protectedMediaNoticeID = "clair.protectedMediaNotice"
@@ -36,12 +36,14 @@ extension BrowserWindowController {
     _ = model.isWindowKey
     let isOff = model.protectedMedia.isOff(for: url)
     let offSites = model.protectedMedia.offSites
+    _ = model.protectedMedia.attempts
     ModelEffect.untracked { [weak self] in
       guard let self else { return }
       let media = self.model.protectedMedia
       if case .protectedMedia(let message) = self.model.siteControlsPopover,
         !ProtectedMediaLogic.stays(
-          message, tabID: tab?.tabID ?? ClairTabIDNone, url: url, entry: media.sites.entry(for: url), isOff: isOff)
+          message, tabID: tab?.tabID ?? ClairTabIDNone, site: media.site(for: url),
+          service: media.sites.entry(for: url)?.service, isOff: isOff)
       {
         self.model.siteControlsPopover = nil
       }
@@ -51,8 +53,9 @@ extension BrowserWindowController {
       {
         self.model.notice.hide()
       }
-      guard let tab, self.browserWindow.isVisible, let entry = media.activeTabShows(url, in: tab.tabID) else { return }
-      self.showProtectedMedia(ProtectedMediaMessage(tabID: tab.tabID, entry: entry))
+      guard let tab, self.browserWindow.isVisible, let message = media.activeTabShows(url, in: tab.tabID)
+      else { return }
+      self.showProtectedMedia(message)
     }
   }
 
@@ -62,7 +65,7 @@ extension BrowserWindowController {
       model.siteControlsPopover = .protectedMedia(message)
       return
     }
-    protectedMediaNoticeSite = message.entry.site
+    protectedMediaNoticeSite = message.site
     model.notice.show(
       Notice(
         text: ProtectedMediaView.title,

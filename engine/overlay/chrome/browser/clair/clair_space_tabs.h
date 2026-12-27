@@ -114,6 +114,10 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // tags. MarkPlaceholder() runs before the tab joins a strip.
   static void MarkPlaceholder(content::WebContents* contents);
   static bool IsPlaceholder(content::WebContents* contents);
+  // Whether the user clicked, touched or pressed a key in the page `contents`
+  // shows in the last 5 seconds. Unlike Chromium's transient activation, which
+  // lasts as long, going full screen or opening a window doesn't spend it.
+  static bool HadRecentInteraction(content::WebContents* contents);
   // Whether `contents`, which hasn't joined a strip, was given a Space or a pin,
   // as a restored tab or one opened for a pin.
   static bool HasPlace(content::WebContents* contents);
@@ -423,6 +427,10 @@ NSArray<id<ClairTab>>* TabsInSpace(const std::string& space);
 void NotifyTabsInSpace(const std::string& space);
 // Pushes one tab's snapshot to the observers.
 void NotifyTab(id<ClairTab> tab);
+// Tells the observers that a frame of `contents`' page asked for protected
+// media, with the tab's snapshot. Does nothing for one that isn't a tab
+// ClairUI knows.
+void NotifyProtectedMediaRequest(content::WebContents* contents);
 // Pushes the profiles to the observers.
 void NotifyProfiles(NSArray<id<ClairProfile>>* profiles);
 // (spaces spec, "Deleting a Space")

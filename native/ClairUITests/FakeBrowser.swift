@@ -25,6 +25,8 @@ final class FakeTab: NSObject, ClairTab {
   let isAudible: Bool
   let isMuted: Bool
   let mediaPlayback: MediaPlayback
+  let playsSilentVideo: Bool
+  var isPlayingMedia: Bool { playsSilentVideo || isAudible || mediaPlayback == .playing }
   let mediaActions: MediaActions
   let isCrashed: Bool
   let indicators: TabIndicators
@@ -47,10 +49,11 @@ final class FakeTab: NSObject, ClairTab {
     peekParentID: TabID = ClairTabIDNone, peekID: TabID = ClairTabIDNone, spaceID: SpaceID = FakeHost.homeID,
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
     isLeadingPane: Bool = false, splitRatio: Double = 0.5, splitName: String? = nil, favicon: NSImage? = nil,
-    mediaPlayback: MediaPlayback = .none, mediaActions: MediaActions = []
+    mediaPlayback: MediaPlayback = .none, mediaActions: MediaActions = [], playsSilentVideo: Bool = false
   ) {
     tabID = id
     self.mediaPlayback = mediaPlayback
+    self.playsSilentVideo = playsSilentVideo
     // The engine reports no actions for a page without controllable media.
     self.mediaActions = mediaPlayback == .none ? [] : mediaActions
     self.splitName = splitPartnerID != ClairTabIDNone ? splitName : nil
@@ -89,7 +92,8 @@ final class FakeTab: NSObject, ClairTab {
     peekParentID: TabID? = nil, peekID: TabID? = nil, spaceID: SpaceID? = nil, browserID: BrowserID? = nil,
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
     splitRatio: Double? = nil, splitName: String?? = nil, infobars: [any ClairInfobar]? = nil,
-    favicon: NSImage?? = nil, mediaPlayback: MediaPlayback? = nil, mediaActions: MediaActions? = nil
+    favicon: NSImage?? = nil, mediaPlayback: MediaPlayback? = nil, mediaActions: MediaActions? = nil,
+    playsSilentVideo: Bool? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -104,7 +108,8 @@ final class FakeTab: NSObject, ClairTab {
       name: name ?? self.name, splitPartnerID: splitPartnerID ?? self.splitPartnerID,
       isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio,
       splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon,
-      mediaPlayback: mediaPlayback ?? self.mediaPlayback, mediaActions: mediaActions ?? self.mediaActions)
+      mediaPlayback: mediaPlayback ?? self.mediaPlayback, mediaActions: mediaActions ?? self.mediaActions,
+      playsSilentVideo: playsSilentVideo ?? self.playsSilentVideo)
   }
 
   /// A copy outside any split.
@@ -1778,6 +1783,10 @@ final class RecordingSpacesObserver: NSObject, ClairSpacesObserver {
   func tabDidChange(_ tab: any ClairTab) {
     lastTab = tab
     calls.append("tab \(tab.tabID)")
+  }
+
+  func tabDidRequestProtectedMedia(_ tab: any ClairTab) {
+    calls.append("protectedMedia \(tab.tabID)")
   }
 
   func profilesDidChange(_ profiles: [any ClairProfile]) {

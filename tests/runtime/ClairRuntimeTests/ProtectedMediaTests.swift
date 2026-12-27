@@ -8,13 +8,16 @@ import XCTest
 /// The protected media message (protected-media spec). A runtime test because
 /// a real page's address, a click and the keyboard cross between the page and
 /// `ClairUI`'s popover: the click that closes the balloon has to reach the
-/// page, and the keyboard go back to it. The unit tests cover every service,
-/// each place the balloon hangs from, and Open in Safari, which this doesn't
-/// press: it would open Safari on the test machine.
+/// page, and the keyboard go back to it. And because only the engine says that
+/// a page asked for Widevine, just after a click, and whether it plays. The
+/// unit tests cover every service, each place the balloon hangs from, what
+/// becomes of a page's attempt, and Open in Safari, which this doesn't press:
+/// it would open Safari on the test machine.
 @MainActor
 final class ProtectedMediaTests: NativeWindowTestCase {
   private static let service = "Clair runtime test page"
   private static let other = "Clair link page"
+  private static let unlisted = "Clair protected media page"
 
   /// The suite's server under a name that isn't a known service's.
   private func otherURL(_ page: String) -> String {
@@ -22,8 +25,9 @@ final class ProtectedMediaTests: NativeWindowTestCase {
   }
 
   /// One launch walks the message through a tab's life: arriving, moving on
-  /// and coming back, a tab in the background, the switch, and a window with
-  /// no button to hang it from.
+  /// and coming back, a tab in the background, the switch, a page of no known
+  /// service that asks for Widevine, and a window with no button to hang it
+  /// from.
   func testTheMessageOnAKnownService() async throws {
     let browser = try await startBrowser(environment: ["CLAIR_TEST_PROTECTED_MEDIA_SITES": "localhost"])
     let tab = try await browser.open(otherURL("link.html"))
@@ -41,9 +45,9 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     }
 
     /// Chromium drops the clicks and keys a page gets before its first paint.
-    func waitForPaint(_ step: String) async {
+    func waitForPaint(_ step: String, asUser: Bool = true) async {
       let painted = await Harness.wait(for: 15) {
-        try await tab.evaluate("performance.getEntriesByType('paint').length > 0") as? Bool == true
+        try await tab.evaluate("performance.getEntriesByType('paint').length > 0", asUser: asUser) as? Bool == true
       }
       XCTAssertTrue(painted, "\(step): the page didn't paint")
     }
@@ -130,18 +134,58 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     let typed = await Harness.wait(for: 5) { try await tab.evaluate("keys") as? String == "k" }
     XCTAssertTrue(typed, "After Esc, the page doesn't have the keyboard")
 
-    // With the toolbar and the sidebar hidden, the corner's notice.
+    // A page that is no known service's, on a click: a real one alone, as each
+    // evaluation as the user would count as another. Nothing for one that plays
+    // something else once refused, a video without sound.
+    func openUnlisted(_ query: String, _ step: String) async throws {
+      try await tab.navigate(to: otherURL("protected-media.html" + query), asUser: false)
+      let opened = await browser.waitForTabs { $0.contains(Self.unlisted) }
+      try require(opened, "\(step): the page didn't open")
+      await waitForPaint(step, asUser: false)
+    }
+    /// Until the page's own clock is past the 5 seconds a request has.
+    func waitOut(_ expression: String, _ step: String) async throws {
+      let passed = await Harness.wait(for: 20) {
+        try await tab.evaluate(expression + " > 5500", asUser: false) as? Bool == true
+      }
+      try require(passed, "\(step): \(expression) stands still")
+    }
+    try await openUnlisted("?plays", "Playing anyway")
+    page.click()
+    try await waitOut("video.currentTime * 1000", "Playing anyway")
+    XCTAssertFalse(balloon.exists, "The message shows on a page that plays")
+
+    // Nor for one that asks as it loads. A click there asks again, and nothing
+    // plays: the balloon.
+    try await openUnlisted("?load", "Asking as it loads")
+    try await waitOut("performance.now()", "Asking as it loads")
+    XCTAssertFalse(balloon.exists, "The message shows on a page that asked as it loaded")
+    page.click()
+    XCTAssertTrue(balloon.waitForExistence(timeout: 15), "No balloon on a page that couldn't play")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    closed = await Harness.wait(for: 10) { !balloon.exists }
+    XCTAssertTrue(closed, "Esc left the balloon on a page that couldn't play")
+
+    // Asking again shows nothing, neither the balloon nor, with the toolbar and
+    // the sidebar hidden meanwhile, the corner's notice.
+    page.click()
+    let notice = browser.element("clair.protectedMediaNotice")
     let view = browser.ui.menuBars.menuBarItems["View"]
     view.click()
     view.menuItems["Hide Toolbar"].click()
     browser.ui.typeKey("s", modifierFlags: .command)
     let hidden = await Harness.wait(for: 10) { !browser.isSidebarInWindow }
     try require(hidden, "Cmd+S left the sidebar")
+    try await waitOut("performance.now() - asked", "Asking again")
+    XCTAssertFalse(balloon.exists || notice.exists, "Asking again shows the message again")
+    let answers = try await tab.evaluate("answers.join()", asUser: false) as? String
+    XCTAssertEqual(
+      answers, "NotSupportedError,NotSupportedError,NotSupportedError", "The page got another answer than Chromium's")
+
+    // With them hidden, a known service has the notice.
     try await tab.navigate(to: otherURL("link.html"))
     try await tab.navigate(to: url("index.html"))
-    XCTAssertTrue(
-      browser.element("clair.protectedMediaNotice").waitForExistence(timeout: 5),
-      "With no button to hang from, no notice shows")
+    XCTAssertTrue(notice.waitForExistence(timeout: 5), "With no button to hang from, no notice shows")
     XCTAssertFalse(balloon.exists, "The balloon shows with no button to hang from")
   }
 }

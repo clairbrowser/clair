@@ -105,6 +105,17 @@ Clair's hooks SHALL only redirect to Clair's code or switch a Chromium feature o
 - **WHEN** a hunk of the patch that hides Chromium's New Isolated Window menu item is read
 - **THEN** it removes that menu item, and adds no other behavior
 
+### Requirement: The protected media hook
+One of Clair's hooks MAY tell Clair's code that a page asked Chromium for a DRM key system (`protected-media`). The hook SHALL only make that call, as "What Clair's Chromium hooks may do" requires of every hook: it SHALL NOT change which key systems Chromium offers or what it answers the page. Whether a message shows SHALL be decided in Clair's files.
+
+#### Scenario: Reviewing the hook
+- **WHEN** a hunk of the patch that reports key-system requests is read
+- **THEN** it calls into Clair's code and decides nothing itself
+
+#### Scenario: What the page sees
+- **WHEN** a page asks for the Widevine key system in Clair
+- **THEN** it gets the same answer as in the same ungoogled-chromium release without the hook
+
 ### Requirement: Engine updates without third-party macOS packaging
 Clair SHALL be able to move to any newer ungoogled-chromium release tag without waiting for a matching `ungoogled-chromium-macos` release. Moving to a new tag SHALL only require changing the pinned engine tag, plus adjusting a macOS or Clair patch where one no longer applies.
 

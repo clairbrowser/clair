@@ -682,9 +682,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   func spaceTabDidChange(_ tab: any ClairTab) {
     // A tab in any Space and window.
     model.mediaPlayers.tabChanged(tab)
-    model.protectedMedia.tabChanged(tab.tabID, url: tab.url)
+    model.protectedMedia.tabChanged(tab.tabID, url: tab.url, isPlaying: tab.isPlayingMedia)
     guard model.lists(tab) else { return }
     tabChanged(tab)
+  }
+
+  /// A tab in any Space and window: every window tells the one model.
+  func spaceTabDidRequestProtectedMedia(_ tab: any ClairTab) {
+    model.protectedMedia.tabRequestedProtectedMedia(tab.tabID, url: tab.url, isPlaying: tab.isPlayingMedia)
   }
 
   func spacesDidChange() {

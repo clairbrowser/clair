@@ -1,0 +1,211 @@
+# Tells Clair that a page asked for a DRM key system, so that ClairUI can say
+# that Clair can't play protected media (protected-media, "Message when another
+# page tries to play protected media"). It only reports: which key systems
+# there are and what the page is answered stay Chromium's, and the page's answer
+# never waits for the report. What counts is decided in
+# clair::KeySystemRequested, in the overlay.
+# - key_systems_impl.cc: UpdateIfNeeded is the one lookup that both
+#   requestMediaKeySystemAccess() and mediaCapabilities.decodingInfo() reach
+#   (through WebEncryptedMediaClientImpl::RequestMediaKeySystemAccess), before
+#   Chromium has decided anything, so a refused key system is seen too.
+# - key_systems_support_registration.h, key_system_support.{mojom,cc}: the way
+#   from there to the browser, over the connection the frame already has for key
+#   systems' updates. Chromium dropped its end once it had set the observer; the
+#   registration now keeps it.
+# - key_system_support_impl.{h,cc}: the browser's end, one for each document,
+#   so it knows the frame.
+# - content_browser_client.h, chrome_content_browser_client.{h,cc}: from
+#   content to Clair's code in chrome.
+# - render_frame_impl_browsertest.cc: its fake of the interface.
+
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -502,6 +502,7 @@
+ #elif BUILDFLAG(IS_MAC)
+ #include "base/apple/foundation_util.h"
+ #include "chrome/browser/browser_process_platform_part_mac.h"
++#include "chrome/browser/clair/window/clair_window_hooks.h"
+ #include "chrome/browser/enterprise/platform_auth/platform_auth_proxying_url_loader_factory.h"
+ #include "chrome/common/chrome_version.h"
+ #include "components/soda/constants.h"
+@@ -9751,6 +9752,14 @@
+          url == chrome::ChromeUINewTabPageURLAsGURL();
+ }
+ 
++void ChromeContentBrowserClient::OnKeySystemRequested(
++    content::RenderFrameHost* rfh,
++    const std::string& key_system) {
++#if BUILDFLAG(IS_MAC)
++  clair::KeySystemRequested(rfh, key_system);
++#endif
++}
++
+ void ChromeContentBrowserClient::ShowCaptionSettings(
+     content::RenderFrameHost* rfh) {
+   CHECK(rfh);
+--- a/chrome/browser/chrome_content_browser_client.h
++++ b/chrome/browser/chrome_content_browser_client.h
+@@ -1182,6 +1182,9 @@
+ 
+   void ShowCaptionSettings(content::RenderFrameHost* rfh) override;
+ 
++  void OnKeySystemRequested(content::RenderFrameHost* rfh,
++                            const std::string& key_system) override;
++
+   void BindAIManager(
+       content::BrowserContext* browser_context,
+       base::SupportsUserData* context_user_data,
+--- a/content/browser/media/key_system_support_impl.cc
++++ b/content/browser/media/key_system_support_impl.cc
+@@ -87,6 +87,12 @@
+   }
+ }
+ 
++// Clair: the embedder hears of the request. The answer doesn't wait for it.
++void KeySystemSupportImpl::OnKeySystemRequested(const std::string& key_system) {
++  GetContentClient()->browser()->OnKeySystemRequested(&render_frame_host(),
++                                                      key_system);
++}
++
+ // Initializes permissions values from the
+ // about://settings/content/protectedContent page. Namely, the default behaviour
+ // of protected content IDs, and the site specific settings.
+--- a/content/browser/media/key_system_support_impl.h
++++ b/content/browser/media/key_system_support_impl.h
+@@ -53,6 +53,7 @@
+   // media::mojom::KeySystemSupport implementation.
+   void SetObserver(mojo::PendingRemote<media::mojom::KeySystemSupportObserver>
+                        observer) final;
++  void OnKeySystemRequested(const std::string& key_system) final;
+ 
+  private:
+   friend class KeySystemSupportImplTest;
+--- a/content/public/browser/content_browser_client.h
++++ b/content/public/browser/content_browser_client.h
+@@ -3281,6 +3281,12 @@
+   // Called when a frame requests that the operating system's caption style
+   // settings be shown.
+   virtual void ShowCaptionSettings(RenderFrameHost* rfh);
++
++  // Clair: called when `rfh`'s page asked for the DRM key system
++  // `key_system`, through requestMediaKeySystemAccess() or decodingInfo(),
++  // whether or not it's supported. `key_system` is what the page wrote.
++  virtual void OnKeySystemRequested(RenderFrameHost* rfh,
++                                    const std::string& key_system) {}
+ 
+   // Binds the AIManager for a given `browser_context` to `receiver`. The
+   // created AIManager will be owned by the `context_user_data`. The
+--- a/content/public/renderer/key_system_support.cc
++++ b/content/public/renderer/key_system_support.cc
+@@ -36,8 +36,10 @@
+   KeySystemSupportObserverImpl(
+       media::KeySystemSupportCB cb,
+       mojo::PendingReceiver<media::mojom::KeySystemSupportObserver> receiver,
+-      scoped_refptr<base::SingleThreadTaskRunner> task_runner)
+-      : key_system_support_cb_(std::move(cb)),
++      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
++      mojo::Remote<media::mojom::KeySystemSupport> key_system_support)
++      : key_system_support_(std::move(key_system_support)),
++        key_system_support_cb_(std::move(cb)),
+         receiver_(this, std::move(receiver), std::move(task_runner)) {
+     // base::Unretained is safe because `this` owns `receiver_`.
+     receiver_.set_disconnect_handler(base::BindOnce(
+@@ -56,6 +58,11 @@
+     key_system_support_cb_.Run(key_system_capabilities);
+   }
+ 
++  // Clair: media::KeySystemSupportRegistration
++  void OnKeySystemRequested(const std::string& key_system) final {
++    key_system_support_->OnKeySystemRequested(key_system);
++  }
++
+  private:
+   // No more updates arrive after a disconnect, e.g. after the frame navigates
+   // away from its initial empty document. Report pending capabilities as
+@@ -68,6 +75,8 @@
+     key_system_support_cb_.Run(key_system_capabilities_);
+   }
+ 
++  // Clair: kept to report the frame's requests over.
++  mojo::Remote<media::mojom::KeySystemSupport> key_system_support_;
+   media::KeySystemSupportCB key_system_support_cb_;
+   // The last capabilities received from the browser.
+   KeySystemCapabilities key_system_capabilities_;
+@@ -91,14 +100,13 @@
+       key_system_support.BindNewPipeAndPassReceiver(task_runner));
+ 
+   mojo::PendingRemote<media::mojom::KeySystemSupportObserver> observer_remote;
+-  std::unique_ptr<media::KeySystemSupportRegistration>
+-      key_system_support_registration =
+-          std::make_unique<KeySystemSupportObserverImpl>(
+-              std::move(cb), observer_remote.InitWithNewPipeAndPassReceiver(),
+-              std::move(task_runner));
++  mojo::PendingReceiver<media::mojom::KeySystemSupportObserver>
++      observer_receiver = observer_remote.InitWithNewPipeAndPassReceiver();
+   key_system_support->SetObserver(std::move(observer_remote));
+ 
+-  return key_system_support_registration;
++  return std::make_unique<KeySystemSupportObserverImpl>(
++      std::move(cb), std::move(observer_receiver), std::move(task_runner),
++      std::move(key_system_support));
+ }
+ 
+ }  // namespace content
+--- a/content/renderer/render_frame_impl_browsertest.cc
++++ b/content/renderer/render_frame_impl_browsertest.cc
+@@ -1429,6 +1429,7 @@
+     observer_.Bind(std::move(observer));
+     observer_->OnKeySystemSupportUpdated(capabilities_);
+   }
++  void OnKeySystemRequested(const std::string& key_system) override {}
+ 
+  private:
+   const KeySystemCapabilities capabilities_;
+--- a/media/base/key_systems_impl.cc
++++ b/media/base/key_systems_impl.cc
+@@ -258,6 +258,12 @@
+ void KeySystemsImpl::UpdateIfNeeded(const std::string& key_system,
+                                     base::OnceClosure done_cb) {
+   DCHECK(thread_checker_.CalledOnValidThread());
++
++  // Clair: every request for a key system passes here, from
++  // requestMediaKeySystemAccess() and decodingInfo() alike.
++  if (key_system_support_registration_) {
++    key_system_support_registration_->OnKeySystemRequested(key_system);
++  }
+ 
+   if (has_updated_ && !IsKeySystemPending(key_system)) {
+     std::move(done_cb).Run();
+--- a/media/base/key_systems_support_registration.h
++++ b/media/base/key_systems_support_registration.h
+@@ -5,6 +5,8 @@
+ #ifndef MEDIA_BASE_KEY_SYSTEMS_SUPPORT_REGISTRATION_H_
+ #define MEDIA_BASE_KEY_SYSTEMS_SUPPORT_REGISTRATION_H_
+ 
++#include <string>
++
+ #include "base/containers/flat_map.h"
+ #include "base/functional/callback.h"
+ #include "media/base/key_system_capability.h"
+@@ -26,6 +28,9 @@
+   KeySystemSupportRegistration& operator=(const KeySystemSupportRegistration&) =
+       delete;
+   virtual ~KeySystemSupportRegistration();
++
++  // Clair: the frame's page asked for `key_system`, supported or not.
++  virtual void OnKeySystemRequested(const std::string& key_system) {}
+ };
+ 
+ }  // namespace media
+--- a/media/mojo/mojom/key_system_support.mojom
++++ b/media/mojo/mojom/key_system_support.mojom
+@@ -81,4 +81,9 @@
+   // browser process because the render process is sandboxed. KeySystemSupport
+   // clients run in the renderer process.
+   SetObserver(pending_remote<KeySystemSupportObserver> observer);
++
++  // Clair: tells the browser that the frame's page asked for `key_system`,
++  // which may be any text. It has no reply: the page's answer is the
++  // renderer's, as without it.
++  OnKeySystemRequested(string key_system);
+ };

@@ -49,7 +49,9 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/widevine/cdm/widevine_cdm_common.h"
 #include "ui/menus/simple_menu_model.h"
 #include "url/gurl.h"
 
@@ -447,6 +449,22 @@ void ApplyPasswordAndAutofillOverrides(Profile* profile) {
     if (prefs->HasPrefPath(pref)) {
       prefs->ClearPref(pref);
     }
+  }
+}
+
+void KeySystemRequested(content::RenderFrameHost* frame,
+                        const std::string& key_system) {
+  if (key_system != kWidevineKeySystem || !frame->IsActive()) {
+    return;
+  }
+  // In any frame: the click may be on a button beside an embedded player's. An
+  // activation is a press without an event, as VoiceOver's; Chromium keeps it
+  // for 5 seconds too, for its own frame and those above it.
+  content::WebContents* contents =
+      content::WebContents::FromRenderFrameHost(frame);
+  if (ClairSpaceTabs::HadRecentInteraction(contents) ||
+      frame->GetOutermostMainFrame()->HasTransientUserActivation()) {
+    NotifyProtectedMediaRequest(contents);
   }
 }
 

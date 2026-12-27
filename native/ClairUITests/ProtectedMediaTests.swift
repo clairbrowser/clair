@@ -135,7 +135,7 @@ struct ProtectedMediaLogicTests {
 
   /// It's off on all the site's pages, its sign-in too, and on no other's.
   @Test func theSettingCoversTheWholeSite() {
-    let media = ProtectedMediaModel()
+    let media = ProtectedMediaModel(siteOf: FakeHost.site)
     media.setOff(true, for: "spotify.com")
     for url in ["https://open.spotify.com/", "https://accounts.spotify.com/login", "https://spotify.com/"] {
       #expect(media.isOff(for: URL(string: url)), "\(url)")
@@ -168,9 +168,11 @@ struct ProtectedMediaLogicTests {
   @Test func theBalloonStaysOnTheSite() throws {
     let sites = ProtectedMediaSites()
     func stays(_ from: String, _ to: String?, tab: TabID = 1, isOff: Bool = false) throws -> Bool {
-      let message = ProtectedMediaMessage(tabID: 1, entry: try #require(sites.entry(for: URL(string: from))))
+      let entry = try #require(sites.entry(for: URL(string: from)))
+      let message = ProtectedMediaMessage(tabID: 1, site: entry.site, service: entry.service)
       let url = to.flatMap(URL.init(string:))
-      return ProtectedMediaLogic.stays(message, tabID: tab, url: url, entry: sites.entry(for: url), isOff: isOff)
+      return ProtectedMediaLogic.stays(
+        message, tabID: tab, site: url.flatMap(FakeHost.site), service: sites.entry(for: url)?.service, isOff: isOff)
     }
     #expect(try stays("https://www.netflix.com/", "https://www.netflix.com/browse"))
     #expect(try stays("https://max.com/", "https://www.hbomax.com/"))
@@ -179,6 +181,133 @@ struct ProtectedMediaLogicTests {
     #expect(try !stays("https://www.netflix.com/", "https://example.com/"))
     #expect(try !stays("https://www.netflix.com/", nil))
     #expect(try !stays("https://max.com/", "https://www.hbomax.com/", isOff: true))
+    // A page that is no service's, going to another that isn't.
+    let attempt = ProtectedMediaMessage(tabID: 1, site: "example.com")
+    #expect(ProtectedMediaLogic.stays(attempt, tabID: 1, site: "example.com", service: nil, isOff: false))
+    #expect(!ProtectedMediaLogic.stays(attempt, tabID: 1, site: "other.example", service: nil, isOff: false))
+  }
+
+  // MARK: A page that tries to play protected media
+
+  /// Each wait asked for, which `end` ends.
+  @MainActor
+  final class Clock {
+    var waits: [Duration] = []
+    private var timers: [AsyncStream<Void>.Continuation] = []
+
+    func install(in media: ProtectedMediaModel) {
+      media.wait = { [weak self] duration in
+        let (elapsed, done) = AsyncStream.makeStream(of: Void.self)
+        self?.waits.append(duration)
+        self?.timers.append(done)
+        for await _ in elapsed { return }
+      }
+    }
+
+    /// Ends the wait `task` is on, the model's for a tab, once it has started,
+    /// and returns once the model has heard of it. A task cancelled meanwhile
+    /// ends too.
+    func end(_ task: Task<Void, Never>?, sourceLocation: SourceLocation = #_sourceLocation) async {
+      guard let task else {
+        Issue.record("The model isn't waiting", sourceLocation: sourceLocation)
+        return
+      }
+      for _ in 0..<1000 where timers.isEmpty { await Task.yield() }
+      guard !timers.isEmpty else {
+        Issue.record("The wait didn't start", sourceLocation: sourceLocation)
+        return
+      }
+      for timer in timers { timer.finish() }
+      timers = []
+      await task.value
+    }
+  }
+
+  private let video = URL(string: "https://video.example.com/watch/1")
+  private let other = URL(string: "https://other.example/")
+
+  private func attempting(clock: Clock) -> ProtectedMediaModel {
+    let media = ProtectedMediaModel(siteOf: FakeHost.site)
+    clock.install(in: media)
+    media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
+    return media
+  }
+
+  /// The message shows 5 seconds after the page asked, and not before; then
+  /// not again on the site's pages, however often one asks, until the tab has
+  /// been to another site.
+  @Test func aFailedAttemptShowsItOnce() async {
+    let clock = Clock()
+    let media = attempting(clock: clock)
+    #expect(media.activeTabShows(video, in: 1) == nil)
+    await clock.end(media.waits[1])
+    #expect(clock.waits == [.seconds(5)])
+    #expect(media.activeTabShows(video, in: 1) == ProtectedMediaMessage(tabID: 1, site: "example.com"))
+    #expect(media.activeTabShows(video, in: 1) == nil)
+    media.tabChanged(1, url: example)
+    media.tabRequestedProtectedMedia(1, url: example, isPlaying: false)
+    #expect(media.waits.isEmpty && media.activeTabShows(example, in: 1) == nil)
+    media.tabChanged(1, url: other)
+    media.tabChanged(1, url: video)
+    media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
+    await clock.end(media.waits[1])
+    #expect(media.activeTabShows(video, in: 1) != nil)
+  }
+
+  /// Something plays, before the request or after it, and what played needn't
+  /// go on; the next request has a time of its own. What plays once that's up,
+  /// in a tab not selected yet, changes nothing.
+  @Test func aPageThatPlaysDidntFail() async {
+    let clock = Clock()
+    let media = attempting(clock: clock)
+    let first = media.waits[1]
+    media.tabChanged(1, url: video, isPlaying: true)
+    media.tabChanged(1, url: video, isPlaying: false)
+    await clock.end(first)
+    #expect(media.activeTabShows(video, in: 1) == nil)
+    media.tabRequestedProtectedMedia(1, url: video, isPlaying: true)
+    #expect(media.attempts.isEmpty)
+    media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
+    await clock.end(media.waits[1])
+    media.tabChanged(1, url: video, isPlaying: true)
+    #expect(media.activeTabShows(video, in: 1) != nil)
+  }
+
+  /// Leaving the site ends the wait, and coming back doesn't resume it. So
+  /// does going on to a known service's page, which has a message of its own.
+  @Test func leavingEndsTheAttempt() async {
+    let clock = Clock()
+    let media = attempting(clock: clock)
+    let first = media.waits[1]
+    media.tabChanged(1, url: other)
+    media.tabChanged(1, url: video)
+    await clock.end(first)
+    #expect(media.activeTabShows(video, in: 1) == nil)
+    let signIn = URL(string: "https://accounts.spotify.com/")
+    media.tabRequestedProtectedMedia(1, url: signIn, isPlaying: false)
+    let second = media.waits[1]
+    media.tabChanged(1, url: spotify)
+    await clock.end(second)
+    #expect(media.activeTabShows(spotify, in: 1)?.service == "Spotify")
+    #expect(media.activeTabShows(signIn, in: 1) == nil)
+  }
+
+  /// A known service's page and a site turned off, before the request or
+  /// during its wait, have no attempt; turned on again, the next one counts.
+  @Test func aKnownServiceAndASiteTurnedOffHaveNoAttempt() async {
+    let clock = Clock()
+    let media = attempting(clock: clock)
+    media.setOff(true, for: "example.com")
+    await clock.end(media.waits[1])
+    #expect(media.attempts.isEmpty)
+    media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
+    media.tabRequestedProtectedMedia(2, url: netflix, isPlaying: false)
+    #expect(media.attempts.isEmpty)
+    media.setOff(false, for: "example.com")
+    #expect(media.activeTabShows(video, in: 1) == nil)
+    media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
+    await clock.end(media.waits[1])
+    #expect(media.activeTabShows(video, in: 1) != nil)
   }
 }
 
@@ -202,7 +331,7 @@ struct ProtectedMediaWindowTests {
     toolbar.isOn = true
     browser = FakeBrowser(host: FakeHost())
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, protectedMedia: ProtectedMediaModel(),
+      browser: browser, spaces: browser.spaces, protectedMedia: ProtectedMediaModel(siteOf: FakeHost.site),
       preferences: SidebarPreferences(defaults: defaults), peekPreference: PeekPreference(defaults: defaults),
       pinsPreferences: PinsPreferences(defaults: defaults), toolbarPreference: toolbar)
     browser.clairWindow = controller
@@ -356,6 +485,37 @@ struct ProtectedMediaWindowTests {
     #expect(asks() > 0)
     runLoop(within: 2) { !popover.isShown }
     old.removeFromSuperview()
+  }
+
+  /// The engine's call reaches the model, and the end of the wait the window,
+  /// with nothing else changing; a tab left meanwhile, whose Space the window
+  /// no longer shows, has the message once it's selected.
+  @Test func aFailedAttemptShowsTheBalloon() async throws {
+    defer { close() }
+    let clock = ProtectedMediaLogicTests.Clock()
+    clock.install(in: model.protectedMedia)
+    let tab = browser.addTab(title: "Video", url: "https://video.example.com/")
+    let second = browser.addTab(title: "Second", url: "https://second.example/")
+    settle()
+    browser.host.requestProtectedMedia(in: second)
+    await clock.end(model.protectedMedia.waits[second.tabID])
+    settle()
+    #expect(message == ProtectedMediaMessage(tabID: second.tabID, site: "second.example"))
+    let work = try #require(browser.host.createSpace(named: "Work", icon: nil))
+    browser.showSpace(work)
+    settle()
+    #expect(!model.allTabs.contains { $0.tabID == tab.tabID })
+    browser.host.requestProtectedMedia(in: tab)
+    await clock.end(model.protectedMedia.waits[tab.tabID])
+    settle()
+    #expect(message == nil)
+    browser.showSpace(FakeHost.homeID)
+    browser.activate(tab: tab.tabID)
+    settle()
+    #expect(message?.tabID == tab.tabID)
+    browser.change(tab.with(url: "https://other.example/"))
+    settle()
+    #expect(model.siteControlsPopover == nil)
   }
 
   @Test func aBackgroundTabShowsItOnceSelected() {

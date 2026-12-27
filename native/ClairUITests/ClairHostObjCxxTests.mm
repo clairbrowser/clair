@@ -156,6 +156,9 @@
 - (NSString*)linkRuleText:(NSString*)text forMatch:(ClairLinkRuleMatch)match {
   return text;
 }
+- (NSString*)siteForURL:(NSURL*)url {
+  return url.host;
+}
 @synthesize warnsBeforeQuitting = _warnsBeforeQuitting;
 - (void)quitWithoutWarning {
 }
