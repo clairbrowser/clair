@@ -40,12 +40,22 @@ final class ProtectedMediaTests: NativeWindowTestCase {
       try require(arrived, "\(step): the tab didn't arrive")
     }
 
+    /// Chromium drops the clicks and keys a page gets before its first paint.
+    func waitForPaint(_ step: String) async {
+      let painted = await Harness.wait(for: 15) {
+        try await tab.evaluate("performance.getEntriesByType('paint').length > 0") as? Bool == true
+      }
+      XCTAssertTrue(painted, "\(step): the page didn't paint")
+    }
+    let page = browser.card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
+
     try await arrive("Arriving")
     XCTAssertTrue(balloon.waitForExistence(timeout: 10), "Arriving at the service shows no balloon")
 
     // A click on the page closes it, and is the page's too.
+    await waitForPaint("Arriving")
     _ = try await tab.evaluate("window.presses = 0; addEventListener('mousedown', () => presses++); true")
-    browser.card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)).click()
+    page.click()
     var closed = await Harness.wait(for: 10) { !balloon.exists }
     XCTAssertTrue(closed, "A click on the page left the balloon")
     let pressed = await Harness.wait(for: 5) { try await tab.evaluate("presses") as? Int == 1 }
@@ -60,6 +70,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     // Back after leaving, Esc closes it, and the page has the keyboard.
     try await arrive("Coming back")
     XCTAssertTrue(balloon.waitForExistence(timeout: 10), "Coming back to the service shows no balloon")
+    await waitForPaint("Coming back")
     _ = try await tab.evaluate("window.keys = ''; addEventListener('keydown', (e) => keys += e.key); true")
     browser.ui.typeKey(.escape, modifierFlags: [])
     closed = await Harness.wait(for: 10) { !balloon.exists }

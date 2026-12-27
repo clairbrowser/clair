@@ -40,6 +40,7 @@ extension PopoverAnchorView {
           return ProtectedMediaViewController(tabID: message.tabID, actions: actions(), dismiss: dismiss)
         }
       },
-      closed: { [weak model] in model?.siteControlsPopover = nil })
+      closed: { [weak model] in model?.siteControlsPopover = nil },
+      gone: { actions()?.returnKeyboardToPage() })
   }
 }

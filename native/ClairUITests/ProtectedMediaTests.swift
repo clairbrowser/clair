@@ -277,6 +277,18 @@ struct ProtectedMediaWindowTests {
     close()
   }
 
+  /// Its tab closed, the window showing no tab in its place.
+  @Test func itGoesAsTheWindowShowsNoTab() {
+    browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    #expect(message != nil)
+    browser.showNoTab(commandBar: false)
+    settle()
+    #expect(model.activeTab == nil)
+    #expect(model.siteControlsPopover == nil)
+    close()
+  }
+
   /// Esc and a click outside both ask the popover to close.
   @Test func thePersonClosesIt() {
     browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
@@ -285,6 +297,34 @@ struct ProtectedMediaWindowTests {
     #expect(model.siteControlsPopover == nil)
     settle()
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
+    close()
+  }
+
+  /// The balloon opens as another site's page starts to load, and Chromium
+  /// then hides the view that had the keyboard: the popover gives the keyboard
+  /// back to that one, and the page that shows had none after Esc.
+  @Test func thePageHasTheKeyboardOnceItGoes() async throws {
+    final class Page: NSView {
+      override var acceptsFirstResponder: Bool { true }
+    }
+    browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    let old = Page()
+    controller.pageArea.addSubview(old)
+    controller.browserWindow.makeFirstResponder(old)
+    let popover = try #require(controller.toolbar.siteControlsAnchor.popover)
+    func asks() -> Int { browser.commands.filter { $0 == "focusPage" }.count }
+    // A page that still shows keeps it.
+    controller.returnKeyboardToPage()
+    for _ in 0..<20 { await Task.yield() }
+    #expect(asks() == 0)
+    old.isHidden = true
+    controller.browserWindow.makeFirstResponder(old)
+    popover.performClose(nil)
+    controller.toolbar.siteControlsAnchor.leaving.first?.finishNow()
+    for _ in 0..<100 where asks() == 0 { await Task.yield() }
+    #expect(asks() == 1)
+    old.removeFromSuperview()
     close()
   }
 

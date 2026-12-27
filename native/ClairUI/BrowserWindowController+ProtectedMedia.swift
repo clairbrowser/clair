@@ -36,15 +36,15 @@ extension BrowserWindowController {
     _ = model.isWindowKey
     let isOff = model.protectedMedia.isOff(for: url)
     ModelEffect.untracked { [weak self] in
-      guard let self, let tab else { return }
+      guard let self else { return }
       let media = self.model.protectedMedia
       if case .protectedMedia(let message) = self.model.siteControlsPopover,
         !ProtectedMediaLogic.stays(
-          message, tabID: tab.tabID, url: url, entry: media.sites.entry(for: url), isOff: isOff)
+          message, tabID: tab?.tabID ?? ClairTabIDNone, url: url, entry: media.sites.entry(for: url), isOff: isOff)
       {
         self.model.siteControlsPopover = nil
       }
-      guard self.browserWindow.isVisible, let entry = media.activeTabShows(url, in: tab.tabID) else { return }
+      guard let tab, self.browserWindow.isVisible, let entry = media.activeTabShows(url, in: tab.tabID) else { return }
       self.showProtectedMedia(ProtectedMediaMessage(tabID: tab.tabID, entry: entry))
     }
   }

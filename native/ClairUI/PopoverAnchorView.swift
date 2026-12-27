@@ -33,6 +33,7 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
   private let shows: () -> AnyHashable?
   private let content: () -> NSViewController
   private let closed: () -> Void
+  private let gone: () -> Void
   private let motion: PopoverMotion?
   /// The system's Reduce Motion, which tests set.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -63,16 +64,20 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
   ///   - shows: names what it shows, for a popover with more than one content.
   ///   - content: the popover's content, made each time it shows.
   ///   - closed: tells the model the popover went.
+  ///   - gone: runs once a popover is off the screen, with none in its place,
+  ///     and has given the keyboard back.
   ///   - motion: how it comes and goes, in place of the system's animation.
   init(
     edge: NSRectEdge, wants: @escaping () -> Bool, shows: @escaping () -> AnyHashable? = { nil },
-    motion: PopoverMotion? = nil, content: @escaping () -> NSViewController, closed: @escaping () -> Void
+    motion: PopoverMotion? = nil, content: @escaping () -> NSViewController, closed: @escaping () -> Void,
+    gone: @escaping () -> Void = {}
   ) {
     self.edge = edge
     self.wants = wants
     self.shows = shows
     self.content = content
     self.closed = closed
+    self.gone = gone
     self.motion = motion
     super.init(frame: .zero)
   }
@@ -159,11 +164,13 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
   /// The person closed it: the model learns at once, so that no update of
   /// the anchor shows it again from the same request.
   func popoverDidClose(_ notification: Notification) {
-    guard let closed = notification.object as? NSPopover, closed === popover else { return }
-    appearing?.stop()
-    appearing = nil
-    popover = nil
-    if wants() { self.closed() }
+    if let closed = notification.object as? NSPopover, closed === popover {
+      appearing?.stop()
+      appearing = nil
+      popover = nil
+      if wants() { self.closed() }
+    }
+    if popover == nil { gone() }
   }
 
   // MARK: The motion

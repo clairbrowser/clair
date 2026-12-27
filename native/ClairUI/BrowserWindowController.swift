@@ -1549,7 +1549,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       guard let self else { return }
       let responder = self.browserWindow.firstResponder
       let isTheEditedField = edited != nil && (responder as? NSTextView)?.delegate === edited
-      guard responder === self.browserWindow || isTheEditedField else { return }
+      // A page's view Chromium has hidden for another's: a popover gives the
+      // keyboard back to the view that had it as it opened, and the balloon
+      // opens as another site's page starts to load, whose view is new.
+      let isAHiddenPage =
+        (responder as? NSView).map { $0.isDescendant(of: self.pageArea) && $0.isHiddenOrHasHiddenAncestor } ?? false
+      guard responder === self.browserWindow || isTheEditedField || isAHiddenPage else { return }
       self.browser?.focusPage()
     }
   }
