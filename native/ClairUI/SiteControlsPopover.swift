@@ -27,7 +27,7 @@ extension PopoverAnchorView {
     model: BrowserWindowModel, actions: @escaping () -> (any WindowActions)?, wants: @escaping () -> Bool
   ) -> PopoverAnchorView {
     PopoverAnchorView(
-      edge: .maxY, wants: wants, shows: { [weak model] in model?.siteControlsPopover },
+      edge: .maxY, wants: wants, shows: { [weak model] in model?.siteControlsPopover }, motion: .arrow,
       content: { [weak model] in
         guard let model, let popover = model.siteControlsPopover else { return NSViewController() }
         let dismiss = { [weak model] () -> Void in model?.siteControlsPopover = nil }

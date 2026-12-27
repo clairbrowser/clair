@@ -534,14 +534,14 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   private(set) var panel: FolderPopoverPanel?
   private(set) var view: FolderPopoverView?
   /// The showing panel's growing in, while it lasts.
-  private(set) var appearing: FolderPopoverAnimation?
+  private(set) var appearing: PopoverAnimation?
   /// A panel closed, to show the next popover in.
   private var spare: FolderPopoverPanel?
   /// The panel on the screen, transparent, while the pointer rests on a
   /// folder's row (`preparePopover(beside:)`).
   private(set) var prepared: FolderPopoverPanel?
   /// The panels shrinking away, each closed as its animation ends.
-  private(set) var leaving: [FolderPopoverAnimation] = []
+  private(set) var leaving: [PopoverAnimation] = []
   private weak var parentWindow: NSWindow?
   /// The row it shows beside, in screen coordinates, and the sidebar's
   /// trailing edge, as it showed.
@@ -645,7 +645,8 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
       takeKeyboard()
       return
     }
-    let animation = FolderPopoverAnimation(panel: panel, view: view, anchor: anchor(in: panel), showing: true, from: 0)
+    let animation = PopoverAnimation(
+      .folder, panel: panel, view: view, anchor: anchor(in: panel), showing: true, from: 0)
     animation.onEnd = { [weak self, weak animation] in
       guard let self, self.appearing === animation else { return }
       self.appearing = nil
@@ -823,8 +824,8 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     }
     // Shrinks back from where its growing in got to, and then gives the
     // browser window the keyboard back, for the reason it takes it late.
-    let animation = FolderPopoverAnimation(
-      panel: panel, view: view, anchor: anchor(in: panel), showing: false, from: shown)
+    let animation = PopoverAnimation(
+      .folder, panel: panel, view: view, anchor: anchor(in: panel), showing: false, from: shown)
     animation.onEnd = { [weak self, weak animation] in
       Self.giveKeyboardBack(from: panel, to: parent)
       Self.close(panel)
@@ -872,105 +873,5 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     panel.parent?.removeChildWindow(panel)
     panel.orderOut(nil)
     panel.contentView = nil
-  }
-}
-
-/// A folder's popover growing in from its row as it shows, or shrinking back
-/// as it goes, as in Arc: the panel's opacity and its content's scale about
-/// `anchor`, a frame at a time on the display link, with the window's shadow
-/// taken again each frame so it follows the content's shape, which a Core
-/// Animation transform alone wouldn't move. Its time starts at its first
-/// frame, so work on the main thread before that doesn't cut it short.
-@MainActor
-final class FolderPopoverAnimation: NSObject {
-  let panel: NSWindow
-  private let view: NSView
-  private let anchor: CGPoint
-  private let showing: Bool
-  private let from: CGFloat
-  private let duration: TimeInterval
-  private var started: CFTimeInterval?
-  private var link: CADisplayLink?
-  /// Ends it should the display stop sending frames, as for a view whose
-  /// window closed meanwhile: the link would hold it, and it the window.
-  private var deadline: Timer?
-  /// Runs once it has ended, not when it's stopped.
-  var onEnd: (() -> Void)?
-  /// How far the popover shows, from 0, transparent and small, to 1.
-  private(set) var shown: CGFloat
-
-  init(panel: NSWindow, view: NSView, anchor: CGPoint, showing: Bool, from: CGFloat) {
-    self.panel = panel
-    self.view = view
-    self.anchor = anchor
-    self.showing = showing
-    self.from = from
-    shown = from
-    // What's left of the way, as when it goes before it has fully shown.
-    let full = showing ? Metrics.FolderPopover.showDuration : Metrics.FolderPopover.hideDuration
-    duration = full * Double(showing ? 1 - from : from)
-  }
-
-  /// Draws its first state, and follows the display from the next frame.
-  func start() {
-    apply(from)
-    let link = view.displayLink(target: self, selector: #selector(step))
-    link.add(to: .main, forMode: .common)
-    self.link = link
-    let deadline = Timer(timeInterval: duration + Self.slack, repeats: false) { [weak self] _ in
-      MainActor.assumeIsolated { self?.finishNow() }
-    }
-    RunLoop.main.add(deadline, forMode: .common)
-    self.deadline = deadline
-  }
-
-  /// How long past its time it may go before the deadline ends it: well
-  /// past a first frame the engine's work holds back.
-  private static let slack: TimeInterval = 1
-
-  /// Ends at once, as its last frame would: for tests, which can't time a
-  /// frame against the run loop's other work.
-  func finishNow() {
-    guard link != nil else { return }
-    end()
-  }
-
-  /// Stops where it is, without ending.
-  func stop() {
-    link?.invalidate()
-    link = nil
-    deadline?.invalidate()
-    deadline = nil
-  }
-
-  @objc private func step(_ link: CADisplayLink) {
-    let now = link.timestamp
-    let started = self.started ?? now
-    self.started = started
-    let t = duration > 0 ? (now - started) / duration : 1
-    guard t < 1 else {
-      end()
-      return
-    }
-    let eased = Metrics.FolderPopover.eased(t, showing: showing)
-    apply(from + ((showing ? 1 : 0) - from) * eased)
-  }
-
-  private func end() {
-    stop()
-    apply(showing ? 1 : 0)
-    onEnd?()
-  }
-
-  private func apply(_ shown: CGFloat) {
-    self.shown = shown
-    panel.alphaValue = shown
-    if let layer = view.layer {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      layer.sublayerTransform = layer.scaling(Metrics.FolderPopover.scale(shown: shown), about: anchor)
-      CATransaction.commit()
-    }
-    panel.invalidateShadow()
   }
 }

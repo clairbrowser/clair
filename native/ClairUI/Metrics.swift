@@ -131,18 +131,6 @@ enum Metrics {
     /// Arc's. Arc was probed in Light Mode only: Dark Mode's is Clair's own.
     static let tintOpacity: CGFloat = 0.7
 
-    /// How far its animation has gone `t` of its way through its time, 0 to
-    /// 1: easing out as it shows, in as it goes.
-    static func eased(_ t: Double, showing: Bool) -> CGFloat {
-      let t = CGFloat(min(max(t, 0), 1))
-      return showing ? 1 - pow(1 - t, 3) : t * t
-    }
-
-    /// Its scale when it has shown `shown` of the way.
-    static func scale(shown: CGFloat) -> CGFloat {
-      startScale + (1 - startScale) * shown
-    }
-
     /// Its height for a folder of `tabCount` tabs, before the window has its
     /// say.
     static func height(tabCount: Int) -> CGFloat {
