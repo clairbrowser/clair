@@ -24,8 +24,11 @@ struct PinWindow {
     defaults.removePersistentDomain(forName: "PinsTests." + suite)
     browser = FakeBrowser(host: host, profileKind: profileKind)
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
-      peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults))
+      // Its own record of the protected media message: the native layer's,
+      // which another suite starts, is shared and kept in the real defaults.
+      browser: browser, spaces: browser.spaces, protectedMedia: ProtectedMediaModel(),
+      preferences: SidebarPreferences(defaults: defaults), peekPreference: PeekPreference(defaults: defaults),
+      pinsPreferences: PinsPreferences(defaults: defaults))
     browser.clairWindow = controller
   }
 
