@@ -19,10 +19,7 @@ See `proposal.md` for why. What shapes the approach:
   | Disney+, signed in, on pressing play | yes, then `waitingforkey` a second later | no |
 
   So a request alone says little: news and music sites ask as they load and play fine. The streaming services ask only at the moment the user presses play, and say nothing before that. No page fired an `encrypted` event: a player that is refused the key system never loads the media.
-- **What other browsers do** (read from their sources the same day):
-  - **Cra** keeps a list of 25 hosts plus Amazon's stores, and opens them in an embedded WebKit view. For other sites it injects a script that wraps the EME calls and acts when a licence fails; it ships the Widevine module, so pages get that far.
-  - **Ardia** keeps a list of 33 hosts and offers "Open in WebKit". It has no Widevine module on a Mac, as Clair. Its injected script treats a refused request as a hint, and offers only if no media progresses within 5 seconds, mostly only after a click.
-  - **Helium** keeps no list. A patch in `KeySystemsImpl::UpdateIfNeeded` reports each Widevine request to the browser over a method added to `media.mojom.KeySystemSupport`, which prompts the user to install Widevine.
+- **Helium,** another Chromium browser, notices these requests in the engine: a patch in `KeySystemsImpl::UpdateIfNeeded` reports each Widevine request to the browser over a method added to `media.mojom.KeySystemSupport`, which prompts the user to install Widevine.
 - **The window's pieces.** The site-controls button is in the toolbar (`PageHeaderView`, on by default), in a Peek's and a pane's header, and in the sidebar's URL field when the toolbar is hidden, where it shows on hover. The Site Control Center hangs from a `PopoverAnchorView` over each. The corner notice (`NoticePopup.swift`) shows one line with an optional share button and leaves after 5 seconds. A tab already reports whether it plays media (`ClairTab.mediaPlayback`).
 
 ## Goals / Non-Goals
@@ -56,7 +53,7 @@ The services are a Swift table in `ClairUI` (`ProtectedMediaSites`), each entry 
 
 - **Why not the engine:** every edit to the list would change the engine key. The list will change more often than Chromium does.
 - **Players, not whole domains.** `open.spotify.com` is listed and `spotify.com` isn't, so a sign-in or marketing page elsewhere on the domain shows nothing. Netflix and the other video services are listed whole, since the point is to tell the user before signing in.
-- **Where the entries come from:** the hosts both Cra's and Ardia's lists carry, plus Tidal, Deezer, Amazon's video and music, and YouTube TV. Left out for now: Cra's Joyn, Rakuten TV, SkyShowtime, NOW, WOW and Showmax, and Ardia's Audible, Canal+, OSN+, Anghami and U-NEXT, where only one source lists them and nothing was checked here. Adding one later is a one-line change with no engine build, and the detection covers them meanwhile.
+- **Which services:** the large video and music services known to need Widevine in a Chromium browser. Left out for now, with nothing checked here: Joyn, Rakuten TV, SkyShowtime, NOW, WOW, Showmax, Audible, Canal+, OSN+, Anghami and U-NEXT. Adding one later is a one-line change with no engine build, and the detection covers them meanwhile.
 - **For tests,** the environment variable `CLAIR_TEST_PROTECTED_MEDIA_SITES` adds entries (comma-separated, `host` or `host/path`), as `CLAIR_TEST_FEED_URL` overrides the update feed. Several listed domains are on the HSTS preload list, so a runtime test can't serve them from a local server.
 
 ### D3. The message's state is per tab, in `ClairUI`
@@ -112,7 +109,7 @@ The task that writes the patch first reads the three Chromium files at the pinne
 
 **Alternatives considered:**
 
-- **An injected script** that wraps the EME calls, as Cra and Ardia do. It needs no patch, but it's what `CLAUDE.md` rules out: working around Chromium to avoid one. It also can't see a player in a cross-site frame without more plumbing, and a page can tell it's there.
+- **An injected script** that wraps the EME calls. It needs no patch, but it's what `CLAUDE.md` rules out: working around Chromium to avoid one. It also can't see a player in a cross-site frame without more plumbing, and a page can tell it's there.
 - **Any request shows the message,** as Helium prompts. CNN and SoundCloud would show it on every visit.
 - **Waiting for an `encrypted` or `waitingforkey` event.** No page fired `encrypted`, and Netflix fires neither.
 - **Blink's use counter for EME** (`WebFeature::kEncryptedMediaSecureOrigin`), observed in the browser with no patch. It counts once per page, so a second attempt in a single-page app is invisible, and it doesn't say which key system was asked for.
@@ -131,7 +128,7 @@ The task that writes the patch first reads the three Chromium files at the pinne
 ## Risks / Trade-offs
 
 - **[The list goes stale, or lists a service that starts working]** → Entries are one line each with no engine build, and the user can turn the message off for a site.
-- **[Most entries are taken from other browsers' lists, not checked here]** → Netflix, Disney+ and Spotify were checked in Clair. Phase 1 checks what can be without an account (which hosts the players are served from) and drops an entry that turns out wrong.
+- **[Most entries weren't checked here]** → Netflix, Disney+ and Spotify were checked in Clair. Phase 1 checks what can be without an account (which hosts the players are served from) and drops an entry that turns out wrong.
 - **[A false message: a page asks after a click and then waits for another click to play]** → Shown once per page, and the switch turns it off for the site. The 5 seconds and the activation rule are in `ClairUI` and the overlay, each tunable alone.
 - **[A missed message: muted or very short media counts as playing, or `mediaPlayback` doesn't report media that is playing]** → Phase 2's runtime test with the silent video settles which way `mediaPlayback` errs; if it misses muted playback, the overlay reports the tab's players starting instead, on the same contract call.
 - **[The balloon on every visit annoys a user who knows]** → The switch, one click away in the Site Control Center, on the button the balloon hangs from.
