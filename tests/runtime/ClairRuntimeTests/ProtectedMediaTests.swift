@@ -45,9 +45,9 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     }
 
     /// Chromium drops the clicks and keys a page gets before its first paint.
-    func waitForPaint(_ step: String) async {
+    func waitForPaint(_ step: String, asUser: Bool = true) async {
       let painted = await Harness.wait(for: 15) {
-        try await tab.evaluate("performance.getEntriesByType('paint').length > 0") as? Bool == true
+        try await tab.evaluate("performance.getEntriesByType('paint').length > 0", asUser: asUser) as? Bool == true
       }
       XCTAssertTrue(painted, "\(step): the page didn't paint")
     }
@@ -134,58 +134,58 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     let typed = await Harness.wait(for: 5) { try await tab.evaluate("keys") as? String == "k" }
     XCTAssertTrue(typed, "After Esc, the page doesn't have the keyboard")
 
-    // A page that is no known service's: nothing for one that asks as it
-    // loads, nor for one that plays something else once refused, a video
-    // without sound. The load's would show during the video, on the same site.
+    // A page that is no known service's, on a click: a real one alone, as each
+    // evaluation as the user would count as another. Nothing for one that plays
+    // something else once refused, a video without sound.
     func openUnlisted(_ query: String, _ step: String) async throws {
-      try await tab.navigate(to: otherURL("protected-media.html" + query))
+      try await tab.navigate(to: otherURL("protected-media.html" + query), asUser: false)
       let opened = await browser.waitForTabs { $0.contains(Self.unlisted) }
       try require(opened, "\(step): the page didn't open")
+      await waitForPaint(step, asUser: false)
     }
-    func waitForAnswers(_ count: Int, _ step: String) async {
-      let answered = await Harness.wait(for: 10) { try await tab.evaluate("answers.length") as? Int == count }
-      XCTAssertTrue(answered, "\(step): the page has no answer to request \(count)")
+    /// Until the page's own clock is past the 5 seconds a request has.
+    func waitOut(_ expression: String, _ step: String) async throws {
+      let passed = await Harness.wait(for: 20) {
+        try await tab.evaluate(expression + " > 5500", asUser: false) as? Bool == true
+      }
+      try require(passed, "\(step): \(expression) stands still")
     }
-    try await openUnlisted("?load", "Asking as it loads")
-    await waitForAnswers(1, "Asking as it loads")
     try await openUnlisted("?plays", "Playing anyway")
-    await waitForPaint("Playing anyway")
     page.click()
-    let played = await Harness.wait(for: 20) { try await tab.evaluate("video.currentTime > 6") as? Bool == true }
-    try require(played, "The page's video didn't play")
-    XCTAssertFalse(balloon.exists, "The message shows on a page that asked as it loaded, or that plays")
+    try await waitOut("video.currentTime * 1000", "Playing anyway")
+    XCTAssertFalse(balloon.exists, "The message shows on a page that plays")
 
-    // Refused as Chromium refuses it, and nothing plays: the balloon, once.
-    try await openUnlisted("", "Failing to play")
-    await waitForPaint("Failing to play")
+    // Nor for one that asks as it loads. A click there asks again, and nothing
+    // plays: the balloon.
+    try await openUnlisted("?load", "Asking as it loads")
+    try await waitOut("performance.now()", "Asking as it loads")
+    XCTAssertFalse(balloon.exists, "The message shows on a page that asked as it loaded")
     page.click()
-    await waitForAnswers(1, "Failing to play")
     XCTAssertTrue(balloon.waitForExistence(timeout: 15), "No balloon on a page that couldn't play")
     browser.ui.typeKey(.escape, modifierFlags: [])
     closed = await Harness.wait(for: 10) { !balloon.exists }
     XCTAssertTrue(closed, "Esc left the balloon on a page that couldn't play")
-    page.click()
-    await waitForAnswers(2, "Asking again")
-    let answers = try await tab.evaluate("answers.join()") as? String
-    XCTAssertEqual(answers, "NotSupportedError,NotSupportedError", "The page got another answer than Chromium's")
-    let waited = await Harness.wait(for: 15) {
-      try await tab.evaluate("performance.now() - asked > 6000") as? Bool == true
-    }
-    XCTAssertTrue(waited, "The page's time stands still")
-    XCTAssertFalse(balloon.exists, "Asking again shows the balloon again")
 
-    // With the toolbar and the sidebar hidden, the corner's notice.
+    // Asking again shows nothing, neither the balloon nor, with the toolbar and
+    // the sidebar hidden meanwhile, the corner's notice.
+    page.click()
+    let notice = browser.element("clair.protectedMediaNotice")
     let view = browser.ui.menuBars.menuBarItems["View"]
     view.click()
     view.menuItems["Hide Toolbar"].click()
     browser.ui.typeKey("s", modifierFlags: .command)
     let hidden = await Harness.wait(for: 10) { !browser.isSidebarInWindow }
     try require(hidden, "Cmd+S left the sidebar")
+    try await waitOut("performance.now() - asked", "Asking again")
+    XCTAssertFalse(balloon.exists || notice.exists, "Asking again shows the message again")
+    let answers = try await tab.evaluate("answers.join()", asUser: false) as? String
+    XCTAssertEqual(
+      answers, "NotSupportedError,NotSupportedError,NotSupportedError", "The page got another answer than Chromium's")
+
+    // With them hidden, a known service has the notice.
     try await tab.navigate(to: otherURL("link.html"))
     try await tab.navigate(to: url("index.html"))
-    XCTAssertTrue(
-      browser.element("clair.protectedMediaNotice").waitForExistence(timeout: 5),
-      "With no button to hang from, no notice shows")
+    XCTAssertTrue(notice.waitForExistence(timeout: 5), "With no button to hang from, no notice shows")
     XCTAssertFalse(balloon.exists, "The balloon shows with no button to hang from")
   }
 }
