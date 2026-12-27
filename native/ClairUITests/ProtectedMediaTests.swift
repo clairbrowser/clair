@@ -265,6 +265,22 @@ struct ProtectedMediaWindowTests {
     #expect(controller.toolbar.siteControlsAnchor.popover?.contentViewController is SiteControlCenterViewController)
   }
 
+  /// Esc reaches a popover only while something in it has the keyboard, and
+  /// neither did with macOS's keyboard navigation off. That's the default, and
+  /// the hosted Macs' setting: with it on, this passed all the same.
+  @Test func bothTakeTheKeyboard() throws {
+    defer { close() }
+    browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    let anchor = controller.toolbar.siteControlsAnchor
+    let balloon = try #require(anchor.popover?.contentViewController?.view)
+    #expect(balloon.window?.firstResponder === balloon)
+    controller.toolbar.siteControls.onClick()
+    settle()
+    let controlCenter = try #require(anchor.popover?.contentViewController?.view as? SiteControlCenterView)
+    #expect(controlCenter.window?.firstResponder === controlCenter)
+  }
+
   @Test func itGoesWithTheTabAndTheSite() {
     defer { close() }
     let other = browser.addTab(title: "Other", url: "https://other.example/")

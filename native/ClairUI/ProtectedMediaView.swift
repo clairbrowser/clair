@@ -35,8 +35,7 @@ final class ProtectedMediaViewController: NSViewController {
     preferredContentSize = content.fittingSize
   }
 
-  /// With keyboard navigation on, the content has the keyboard, as the Site
-  /// Control Center's does.
+  /// The content has the keyboard, as the Site Control Center's does.
   override func viewWillAppear() {
     super.viewWillAppear()
     content.takeFocusAsPopoverOpens(initially: true)
@@ -76,9 +75,10 @@ final class ProtectedMediaView: ElementView {
   var onOpen: () -> Void = {}
   var onCopy: () -> Void = {}
 
-  /// It has the keyboard as the balloon opens, with no focus ring, and Tab goes
-  /// on to "Open in Safari".
-  override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled }
+  /// It has the keyboard as the balloon opens, with no focus ring, so that Esc
+  /// closes it whether or not keyboard navigation is on. With it on, Tab goes on
+  /// to "Open in Safari".
+  override var acceptsFirstResponder: Bool { true }
   override var canBecomeKeyView: Bool { false }
   override func keyDown(with event: NSEvent) {
     if !tabsThroughPopover(event) { super.keyDown(with: event) }
