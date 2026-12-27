@@ -457,14 +457,15 @@ void KeySystemRequested(content::RenderFrameHost* frame,
   if (key_system != kWidevineKeySystem || !frame->IsActive()) {
     return;
   }
-  // Chromium keeps an activation for 5 seconds. A click or key activates its
-  // own frame and those above it, so the main one always, but not the frame of
-  // an embedded player that a button beside it starts.
-  if (!frame->HasTransientUserActivation() &&
-      !frame->GetOutermostMainFrame()->HasTransientUserActivation()) {
-    return;
+  // In any frame: the click may be on a button beside an embedded player's. An
+  // activation is a press without an event, as VoiceOver's; Chromium keeps it
+  // for 5 seconds too, for its own frame and those above it.
+  content::WebContents* contents =
+      content::WebContents::FromRenderFrameHost(frame);
+  if (ClairSpaceTabs::HadRecentInteraction(contents) ||
+      frame->GetOutermostMainFrame()->HasTransientUserActivation()) {
+    NotifyProtectedMediaRequest(contents);
   }
-  NotifyProtectedMediaRequest(content::WebContents::FromRenderFrameHost(frame));
 }
 
 void InstallNativeWindowMenus() {

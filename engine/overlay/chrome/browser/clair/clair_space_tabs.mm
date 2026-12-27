@@ -68,6 +68,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/apple/url_conversions.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
@@ -87,6 +88,13 @@ const void* const kOpenedFromLinkKey = &kOpenedFromLinkKey;
 
 // Marks a window's placeholder tab.
 struct PlaceholderMark : public base::SupportsUserData::Data {};
+
+// When the user last clicked, touched or pressed a key in the page a tab shows.
+// It goes with the page: the next one may ask for protected media as it loads.
+const void* const kInteractionKey = &kInteractionKey;
+struct InteractionMark : public base::SupportsUserData::Data {
+  const base::TimeTicks time = base::TimeTicks::Now();
+};
 
 // Marks a link opened in a new tab, with the tab it was opened from and
 // whether it opened in the background, until it joins its Space's list.
@@ -667,6 +675,16 @@ class ClairSpaceTabs::ProgressObserver
   void LoadProgressChanged(double progress) override {
     owner_->TabChanged(web_contents());
   }
+  void DidGetUserInteraction(const blink::WebInputEvent& event) override {
+    // Scrolling isn't an attempt to play.
+    if (event.GetType() != blink::WebInputEvent::Type::kGestureScrollBegin) {
+      web_contents()->SetUserData(kInteractionKey,
+                                  std::make_unique<InteractionMark>());
+    }
+  }
+  void PrimaryPageChanged(content::Page& page) override {
+    web_contents()->RemoveUserData(kInteractionKey);
+  }
   // A video without sound changes no media session.
   void MediaStartedPlaying(const MediaPlayerInfo& info,
                            const content::MediaPlayerId& id) override {
@@ -973,6 +991,13 @@ void ClairSpaceTabs::MarkPlaceholder(content::WebContents* contents) {
 // static
 bool ClairSpaceTabs::IsPlaceholder(content::WebContents* contents) {
   return contents && contents->GetUserData(kPlaceholderKey);
+}
+
+// static
+bool ClairSpaceTabs::HadRecentInteraction(content::WebContents* contents) {
+  auto* mark =
+      static_cast<InteractionMark*>(contents->GetUserData(kInteractionKey));
+  return mark && base::TimeTicks::Now() - mark->time < base::Seconds(5);
 }
 
 // static
@@ -2880,12 +2905,18 @@ void NotifyTab(id<ClairTab> tab) {
 }
 
 void NotifyProtectedMediaRequest(content::WebContents* contents) {
-  const ClairTabID tab_id = TabIDOf(contents);
-  if (tab_id == ClairTabIDNone || ClairSpaceTabs::IsPlaceholder(contents)) {
+  tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
+  if (!tab || Observers().count == 0) {
     return;
   }
+  ClairSpaceTabs* lists = ClairSpaceTabs::ForProfile(
+      Profile::FromBrowserContext(contents->GetBrowserContext()));
+  if (!lists || !lists->IsListed(tab)) {
+    return;
+  }
+  id<ClairTab> snapshot = lists->Snapshot(contents);
   for (id<ClairSpacesObserver> observer in Observers().allObjects) {
-    [observer tabDidRequestProtectedMedia:tab_id];
+    [observer tabDidRequestProtectedMedia:snapshot];
   }
 }
 

@@ -982,9 +982,9 @@ NS_SWIFT_NAME(ClairSpacesObserver)
 - (void)tabDidChange:(id<ClairTab>)tab NS_SWIFT_NAME(tabDidChange(_:));
 // A frame of the tab's page asked for Widevine, which Clair doesn't have,
 // within 5 seconds of the user clicking or pressing a key in the page. Sent for
-// each request, as it's made: a page may ask several times for one video, and
-// may play something else instead.
-- (void)tabDidRequestProtectedMedia:(ClairTabID)tabID NS_SWIFT_NAME(tabDidRequestProtectedMedia(_:));
+// each request, as it's made, with the tab's state then: a page may ask several
+// times for one video, and may play something else instead.
+- (void)tabDidRequestProtectedMedia:(id<ClairTab>)tab NS_SWIFT_NAME(tabDidRequestProtectedMedia(_:));
 // Profiles were created, renamed or deleted. `profiles` is the new list, as
 // -[ClairHost profiles] returns it. A change of a Space's profile arrives
 // through -spacesDidChange:.
