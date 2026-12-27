@@ -78,7 +78,7 @@ The Site Control Center's popover is refactored into one the balloon uses too, b
 - **The refactor changes no behaviour** and lands as the first commit of phase 1, covered by the Site Control Center's existing unit and runtime tests before the balloon is built on it.
 - **No anchor, the corner notice.** When no site-controls button can show (toolbar and sidebar hidden, a full-screen page, a pane header too narrow to keep the button), the model shows a `Notice` instead. `Notice` gains an optional action button (a title and a closure) beside its optional share button; the notice keeps its 5 seconds.
 - **Closing** follows `protected-media`, "Closing the balloon". The popover closes on a click outside and on Esc; the shared state closes it on the rest, with the two the balloon adds: another tab becoming active, and the tab leaving the page's site.
-- **It doesn't take the keyboard** from the page when it opens: a user typing a password on a sign-in page keeps typing. `PopoverAnchorView` takes that as an option, off for the Site Control Center. VoiceOver announces the balloon, and it's reachable from the site-controls button.
+- **It takes the keyboard,** as the Site Control Center does, so Esc closes it and Tab reaches its buttons with nothing built for it. It shows on a service's landing page or when playback is tried, seldom while the user is typing. "Open in Safari" isn't the default button, so a stray Return doesn't press it.
 - **Layout and observation** follow `native/CLAUDE.md`: an `expectSoundLayout(of:sizes:)` test and an observation test for the balloon's view and for the Site Control Center's new section.
 
 **Alternative:** a second `PopoverAnchorView` over each button, with its own flag. It would repeat every rule the Site Control Center's popover already follows, and leave "only one shows" to be enforced by hand.
@@ -137,7 +137,7 @@ The task that writes the patch first reads the three Chromium files at the pinne
 - **[The balloon on every visit annoys a user who knows]** → The switch, one click away in the Site Control Center, on the button the balloon hangs from.
 - **[A Chromium update moves the hook]** → One small patch; the engine update pull request's patch check names it if it stops applying.
 - **[Safari is missing or isn't the user's choice]** → Safari ships with macOS and can't be removed on the versions Clair supports. Offering the default browser instead would often offer another Chromium without Widevine's licence.
-- **[The message arrives while the user is typing]** → The balloon doesn't take the keyboard (D4).
+- **[The message arrives while the user is typing, and takes the keyboard]** → Accepted: it shows on arrival or when playback is tried, not during sign-in, since it doesn't repeat within a service. "Open in Safari" isn't the default button, and Esc or a click returns the keyboard to the page (D4).
 
 ## Migration Plan
 
