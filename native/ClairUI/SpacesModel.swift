@@ -13,6 +13,8 @@ protocol SpacesModelListener: AnyObject {
   func spaceTabsDidChange(_ spaceID: SpaceID)
   /// One tab's state changed.
   func spaceTabDidChange(_ tab: any ClairTab)
+  /// A tab's page asked for protected media just after a click or a key in it.
+  func spaceTabDidRequestProtectedMedia(_ tabID: TabID)
   /// Spaces were added, removed, renamed, given an icon, reordered or given
   /// another profile.
   func spacesDidChange()
@@ -25,6 +27,7 @@ protocol SpacesModelListener: AnyObject {
 }
 
 extension SpacesModelListener {
+  func spaceTabDidRequestProtectedMedia(_ tabID: TabID) {}
   func profilesDidChange() {}
   func spacePinsDidChange(_ spaceID: SpaceID) {}
   func favoritesDidChange(_ profileID: ProfileID) {}
@@ -468,6 +471,12 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     }
     for listener in allListeners {
       listener.spaceTabDidChange(tab)
+    }
+  }
+
+  func tabDidRequestProtectedMedia(_ tabID: TabID) {
+    for listener in allListeners {
+      listener.spaceTabDidRequestProtectedMedia(tabID)
     }
   }
 

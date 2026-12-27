@@ -31,14 +31,14 @@ enum SiteControlCenterLogic {
   }
 
   /// The site whose protected media message the "Settings" section's switch
-  /// is for, or nil for no switch: a known service's, or one the user turned
-  /// it off for, on any of its pages.
+  /// is for, or nil for no switch: a known service's, or `site`, the page's
+  /// own, where the user turned the message off or where it showed because the
+  /// page tried to play protected media.
   static func safariSuggestionSite(
-    url: URL?, entry: ProtectedMediaSites.Entry?, offSites: Set<String>
+    site: String?, entry: ProtectedMediaSites.Entry?, isOff: Bool, showedForAttempt: Bool
   ) -> String? {
     if let entry { return entry.site }
-    guard let host = ProtectedMediaSites.webHost(of: url) else { return nil }
-    return offSites.first { ProtectedMediaSites.isHost(host, in: $0) }
+    return isOff || showedForAttempt ? site : nil
   }
 
   /// Whether this many tiles need more rows than the grid shows at once.
@@ -334,8 +334,10 @@ final class SiteControlCenterView: NSView {
   /// content's size with the tiles.
   var safariSuggestionSite: String? {
     let url = model.activeTab?.url
+    let media = model.protectedMedia
     return SiteControlCenterLogic.safariSuggestionSite(
-      url: url, entry: model.protectedMedia.sites.entry(for: url), offSites: model.protectedMedia.offSites)
+      site: media.site(for: url), entry: media.sites.entry(for: url), isOff: media.isOff(for: url),
+      showedForAttempt: media.showedForAttempt(in: model.activeTabID, url: url))
   }
 
   /// The content's size, laid out as the model has it.

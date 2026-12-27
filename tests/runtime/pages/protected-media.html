@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair protected media page</title>
+<style>button { position: fixed; inset: 0; width: 100%; }</style>
+<button>Play</button>
+<script>
+  // Asks for Widevine on a click anywhere, or with ?load as it loads, and
+  // keeps each answer's error name, or "supported". With ?plays, a click also
+  // plays the video below: 10 s of grey with no sound track, which Chromium
+  // gives no media session.
+  const query = new URLSearchParams(location.search);
+  window.answers = [];
+  const ask = () => navigator.requestMediaKeySystemAccess("com.widevine.alpha", [{
+    initDataTypes: ["cenc"],
+    videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }],
+  }]).then(() => answers.push("supported"), (error) => answers.push(error.name));
+  const video = document.createElement("video");
+  video.src = "data:video/mp4;base64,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";
+  window.video = video;
+  document.querySelector("button").onclick = () => {
+    window.asked = performance.now();
+    ask().then(() => query.has("plays") && video.play());
+  };
+  if (query.has("load")) ask();
+</script>

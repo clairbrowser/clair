@@ -315,6 +315,30 @@ struct SiteControlCenterViewTests {
     #expect(controller.preferredContentSize == plain)
   }
 
+  /// On a page that is no known service's, the switch shows once the message
+  /// has, on, and where the site was turned off earlier, off.
+  @Test func aPageThatTriedHasTheSwitch() async {
+    let clock = ProtectedMediaLogicTests.Clock()
+    clock.install(in: w.model.protectedMedia)
+    let tab = w.browser.addTab(title: "Video", url: "https://video.example.com/")
+    w.browser.host.requestProtectedMedia(in: tab.tabID)
+    settle()
+    #expect(content.suggestSafari.isHidden)
+    await clock.end()
+    // As the window does, which isn't on the screen here.
+    #expect(w.model.protectedMedia.activeTabShows(tab.url, in: tab.tabID) != nil)
+    settle()
+    #expect(!content.suggestSafari.isHidden && content.suggestSafari.isOn)
+    content.suggestSafari.toggle.performClick(nil)
+    #expect(w.model.protectedMedia.offSites == ["example.com"])
+    w.browser.addTab(title: "Page", url: "https://a.com/")
+    settle()
+    #expect(content.suggestSafari.isHidden)
+    w.browser.addTab(title: "Another page", url: "https://www.example.com/")
+    settle()
+    #expect(!content.suggestSafari.isHidden && !content.suggestSafari.isOn)
+  }
+
   /// The switch turns the message off for the page's site and on again, and
   /// leaves the popover open and the page alone.
   @Test func theSwitchIsTheSites() {

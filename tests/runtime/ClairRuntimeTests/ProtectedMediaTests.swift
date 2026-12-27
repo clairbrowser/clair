@@ -8,13 +8,16 @@ import XCTest
 /// The protected media message (protected-media spec). A runtime test because
 /// a real page's address, a click and the keyboard cross between the page and
 /// `ClairUI`'s popover: the click that closes the balloon has to reach the
-/// page, and the keyboard go back to it. The unit tests cover every service,
-/// each place the balloon hangs from, and Open in Safari, which this doesn't
-/// press: it would open Safari on the test machine.
+/// page, and the keyboard go back to it. And because only the engine says that
+/// a page asked for Widevine, just after a click, and whether it plays. The
+/// unit tests cover every service, each place the balloon hangs from, what
+/// becomes of a page's attempt, and Open in Safari, which this doesn't press:
+/// it would open Safari on the test machine.
 @MainActor
 final class ProtectedMediaTests: NativeWindowTestCase {
   private static let service = "Clair runtime test page"
   private static let other = "Clair link page"
+  private static let unlisted = "Clair protected media page"
 
   /// The suite's server under a name that isn't a known service's.
   private func otherURL(_ page: String) -> String {
@@ -22,8 +25,9 @@ final class ProtectedMediaTests: NativeWindowTestCase {
   }
 
   /// One launch walks the message through a tab's life: arriving, moving on
-  /// and coming back, a tab in the background, the switch, and a window with
-  /// no button to hang it from.
+  /// and coming back, a tab in the background, the switch, a page of no known
+  /// service that asks for Widevine, and a window with no button to hang it
+  /// from.
   func testTheMessageOnAKnownService() async throws {
     let browser = try await startBrowser(environment: ["CLAIR_TEST_PROTECTED_MEDIA_SITES": "localhost"])
     let tab = try await browser.open(otherURL("link.html"))
@@ -129,6 +133,46 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     browser.ui.typeKey("k", modifierFlags: [])
     let typed = await Harness.wait(for: 5) { try await tab.evaluate("keys") as? String == "k" }
     XCTAssertTrue(typed, "After Esc, the page doesn't have the keyboard")
+
+    // A page that is no known service's: nothing for one that asks as it
+    // loads, nor for one that plays something else once refused, a video
+    // without sound. The load's would show during the video, on the same site.
+    func openUnlisted(_ query: String, _ step: String) async throws {
+      try await tab.navigate(to: otherURL("protected-media.html" + query))
+      let opened = await browser.waitForTabs { $0.contains(Self.unlisted) }
+      try require(opened, "\(step): the page didn't open")
+    }
+    func waitForAnswers(_ count: Int, _ step: String) async {
+      let answered = await Harness.wait(for: 10) { try await tab.evaluate("answers.length") as? Int == count }
+      XCTAssertTrue(answered, "\(step): the page has no answer to request \(count)")
+    }
+    try await openUnlisted("?load", "Asking as it loads")
+    await waitForAnswers(1, "Asking as it loads")
+    try await openUnlisted("?plays", "Playing anyway")
+    await waitForPaint("Playing anyway")
+    page.click()
+    let played = await Harness.wait(for: 20) { try await tab.evaluate("video.currentTime > 6") as? Bool == true }
+    try require(played, "The page's video didn't play")
+    XCTAssertFalse(balloon.exists, "The message shows on a page that asked as it loaded, or that plays")
+
+    // Refused as Chromium refuses it, and nothing plays: the balloon, once.
+    try await openUnlisted("", "Failing to play")
+    await waitForPaint("Failing to play")
+    page.click()
+    await waitForAnswers(1, "Failing to play")
+    XCTAssertTrue(balloon.waitForExistence(timeout: 15), "No balloon on a page that couldn't play")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    closed = await Harness.wait(for: 10) { !balloon.exists }
+    XCTAssertTrue(closed, "Esc left the balloon on a page that couldn't play")
+    page.click()
+    await waitForAnswers(2, "Asking again")
+    let answers = try await tab.evaluate("answers.join()") as? String
+    XCTAssertEqual(answers, "NotSupportedError,NotSupportedError", "The page got another answer than Chromium's")
+    let waited = await Harness.wait(for: 15) {
+      try await tab.evaluate("performance.now() - asked > 6000") as? Bool == true
+    }
+    XCTAssertTrue(waited, "The page's time stands still")
+    XCTAssertFalse(balloon.exists, "Asking again shows the balloon again")
 
     // With the toolbar and the sidebar hidden, the corner's notice.
     let view = browser.ui.menuBars.menuBarItems["View"]

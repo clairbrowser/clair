@@ -1805,6 +1805,23 @@ final class FakeHost: NSObject, ClairHost {
     openedURLsInProfiles.append((url, profileID))
   }
 
+  // MARK: ClairHost: Sites
+
+  /// The last two labels of a name, or the last three under "co.uk", as far as
+  /// the tests' addresses need Chromium's public suffix list.
+  static func site(of url: URL) -> String? {
+    guard let host = url.host(percentEncoded: false)?.lowercased() else { return nil }
+    let labels = host.split(separator: ".")
+    return labels.suffix(host.hasSuffix(".co.uk") ? 3 : 2).joined(separator: ".")
+  }
+
+  func site(for url: URL) -> String? { Self.site(of: url) }
+
+  /// A frame of the tab's page asks for Widevine just after a click.
+  func requestProtectedMedia(in tabID: TabID) {
+    for observer in allObservers { observer.tabDidRequestProtectedMedia(tabID) }
+  }
+
   // MARK: ClairHost: Link rules
 
   var linkRules: [any ClairLinkRule] { rules }

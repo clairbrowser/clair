@@ -66,7 +66,7 @@ final class NativeLayer {
     spaces = SpacesModel(host: host)
     protectedMedia = ProtectedMediaModel(
       sites: ProtectedMediaSites(environment: ProcessInfo.processInfo.environment),
-      preference: ProtectedMediaPreference())
+      preference: ProtectedMediaPreference(), siteOf: { host.site(for: $0) })
     onboarding = OnboardingWindowController(host: host)
     onboarding.onFinish = { [onboardingMenus] in onboardingMenus.end() }
   }
