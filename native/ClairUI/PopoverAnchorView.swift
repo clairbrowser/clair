@@ -56,8 +56,9 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
   ///   - shows: names what it shows, for a popover with more than one content.
   ///   - content: the popover's content, made each time it shows.
   ///   - closed: tells the model the popover went.
-  ///   - gone: runs once a popover is off the screen, with none in its place,
-  ///     and has given the keyboard back.
+  ///   - gone: runs as a popover goes, with none in its place: as it starts
+  ///     to, when it has given the keyboard back, and again once it's off the
+  ///     screen, up to half a second later.
   ///   - tellsAsItLeaves: whether `closed()` runs as the person's close starts
   ///     to show, not once it has. For a button that has to take the next click
   ///     meanwhile, and that ignores the press that closes the popover.
@@ -117,7 +118,7 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
     }
     let content = shows()
     guard popover == nil || content != shown else { return }
-    close(acknowledging: false)
+    close(acknowledging: false, replacing: true)
     shown = content
     let popover = NSPopover()
     popover.behavior = .transient
@@ -132,10 +133,11 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
 
   /// Closes the popover. Unless the model closed it, the model learns it's
   /// closed: left open, its flag would keep the button from taking clicks.
-  private func close(acknowledging: Bool) {
+  private func close(acknowledging: Bool, replacing: Bool = false) {
     guard let popover else { return }
     self.popover = nil
     popover.close()
+    if !replacing { gone() }
     if acknowledging { acknowledgeClosed() }
   }
 
@@ -171,6 +173,7 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
     if tellsAsItLeaves, popover === self.popover {
       self.popover = nil
       if wants() { closed() }
+      gone()
     }
     return true
   }

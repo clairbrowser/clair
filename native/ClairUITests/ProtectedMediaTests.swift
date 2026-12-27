@@ -302,7 +302,9 @@ struct ProtectedMediaWindowTests {
 
   /// The balloon opens as another site's page starts to load, and Chromium
   /// then hides the view that had the keyboard: the popover gives the keyboard
-  /// back to that one, and the page that shows had none after Esc.
+  /// back to that one, and the page that shows had none after Esc. It gets
+  /// it as the popover starts to close: keys typed during the closing
+  /// animation were lost.
   @Test func thePageHasTheKeyboardOnceItGoes() async throws {
     final class Page: NSView {
       override var acceptsFirstResponder: Bool { true }
@@ -321,9 +323,10 @@ struct ProtectedMediaWindowTests {
     old.isHidden = true
     controller.browserWindow.makeFirstResponder(old)
     popover.performClose(nil)
-    runLoop(within: 2) { !popover.isShown }
     for _ in 0..<100 where asks() == 0 { await Task.yield() }
+    #expect(popover.isShown, "The popover had closed before the page got the keyboard")
     #expect(asks() == 1)
+    runLoop(within: 2) { !popover.isShown }
     old.removeFromSuperview()
     close()
   }
