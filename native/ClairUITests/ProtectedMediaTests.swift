@@ -31,7 +31,7 @@ struct ProtectedMediaSitesTests {
     ("https://tv.youtube.com/", "YouTube TV", "youtube.com"),
     ("https://open.spotify.com/track/abc", "Spotify", "spotify.com"),
     ("https://music.apple.com/us/new", "Apple Music", "apple.com"),
-    ("https://listen.tidal.com/", "Tidal", "tidal.com"),
+    ("https://tidal.com/album/1", "Tidal", "tidal.com"),
     ("https://www.deezer.com/en/", "Deezer", "deezer.com"),
   ])
   func aServicesPageMatches(url: String, service: String, site: String) {

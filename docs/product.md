@@ -8,6 +8,7 @@ What Clair is meant to be, what it leaves out, and where it differs from Arc on 
 - **Chromium's own UI stays until a native version replaces it:** permission prompts, extension popups, DevTools, file pickers and `chrome://` pages. WebUI is only for Chromium's internal pages.
 - **No archive.** Closing a tab closes it, and history is the only record. Arc's Archive menu is Clair's History menu.
 - **No password manager and no autofill.** Both are turned off in the engine.
+- **No protected media.** Clair doesn't download Widevine, so Netflix, Spotify and the like don't play. It says so as a tab arrives at one and offers to open the page in Safari, which every Mac has.
 - **No sync yet.** iCloud sync of Spaces, favorites, pinned tabs and folders is planned after 1.0.0, and the saved data is already shaped for it ([ADR 008](adrs/008-saved-sidebar-data-is-shaped-for-sync.md)).
 - **Version 1.0.0 is the MVP:** the vertical sidebar with folders, pinned tabs, favorites for each profile, Spaces that share profiles many to one, the command bar on Chromium's `AutocompleteController`, resetting a pinned tab to its URL, a split view of two panes, Peek, and the update banners.
 
@@ -25,6 +26,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **Remove always deletes.** Remove Pin, Remove Pins and Remove take the item out of the sidebar and close its page; Unpin Tab, which moves it to Today, is only in the Tabs menu.
 - **Two of Arc's site searches are left out.** Clair adds Arc's list of sites to every profile's search engines, without `twitter.com`, which is defunct (X stays, as `x.com`), and without Asana. As in Arc, a site Chromium collects by itself stays inactive until the user activates it.
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
+- **The system's switch in the Site Control Center.** A setting for the page's site is a row with a standard macOS switch, where Arc draws a control of its own.
 
 ## Left out
 

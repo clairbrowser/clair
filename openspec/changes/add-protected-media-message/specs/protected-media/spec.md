@@ -18,7 +18,7 @@ Clair SHALL treat these video services as needing protected media: Netflix (`net
 - **THEN** only the first counts as one that needs protected media
 
 ### Requirement: Music services known to need protected media
-Clair SHALL treat these music services as needing protected media: Spotify (`open.spotify.com`), Apple Music (`music.apple.com`), Tidal (`listen.tidal.com`), Deezer (`www.deezer.com`) and Amazon Music (`music.` followed by one of Amazon's stores, as `music.amazon.com`).
+Clair SHALL treat these music services as needing protected media: Spotify (`open.spotify.com`), Apple Music (`music.apple.com`), Tidal (`tidal.com`), Deezer (`www.deezer.com`) and Amazon Music (`music.` followed by one of Amazon's stores, as `music.amazon.com`).
 
 #### Scenario: Spotify's player
 - **WHEN** a tab loads `https://open.spotify.com/track/abc`

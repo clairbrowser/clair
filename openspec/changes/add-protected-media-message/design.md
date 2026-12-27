@@ -49,19 +49,25 @@ Each phase is one pull request with its own tests, documentation and Changie fra
 
 ### D2. The list lives in `ClairUI`
 
-The services are a Swift table in `ClairUI` (`ProtectedMediaSites`), each entry a host, an optional path, and the site its setting is kept under. Matching is a pure function, tested entry by entry against `protected-media`'s scenarios.
+The services are a Swift table in `ClairUI` (`ProtectedMediaSites`), each entry a service, a host, an optional path, and the site its setting is kept under. Several entries may be one service, as `max.com` and `hbomax.com`. Matching is a pure function, tested entry by entry against `protected-media`'s scenarios.
 
 - **Why not the engine:** every edit to the list would change the engine key. The list will change more often than Chromium does.
-- **Players, not whole domains.** `open.spotify.com` is listed and `spotify.com` isn't, so a sign-in or marketing page elsewhere on the domain shows nothing. Netflix and the other video services are listed whole, since the point is to tell the user before signing in.
+- **Players, not whole domains.** `open.spotify.com` is listed and `spotify.com` isn't, so a sign-in or marketing page elsewhere on the domain shows nothing. Tidal is the exception: its player's old host, `listen.tidal.com`, now redirects every address to `tidal.com`, so that is listed. Netflix and the other video services are listed whole, since the point is to tell the user before signing in.
 - **Which services:** the large video and music services known to need Widevine in a Chromium browser. Left out for now, with nothing checked here: Joyn, Rakuten TV, SkyShowtime, NOW, WOW, Showmax, Audible, Canal+, OSN+, Anghami and U-NEXT. Adding one later is a one-line change with no engine build, and the detection covers them meanwhile.
+- **What was checked,** on 26 December 2026 from the United States, signed out, by loading each service's front page in a test copy and reading the address it ended at:
+  - *Checked, and matching its entry:* Netflix, Disney+, HBO Max (`max.com` redirects to `hbomax.com`), Prime Video (`primevideo.com`, and `/gp/video` on `amazon.com` and `amazon.de`), Hulu, Apple TV, Peacock, Paramount+, Crunchyroll, JioHotstar (`jiohotstar.com` redirects to `hotstar.com` there), Tencent Video, YouTube TV, Spotify, Apple Music, Deezer and Amazon Music (`music.amazon.com` and `music.amazon.de`).
+  - *Checked, and corrected:* Tidal, from `listen.tidal.com` to `tidal.com`.
+  - *Not checked:* Amazon's ten other stores, for Prime Video and Amazon Music, which are taken to be laid out as those two; and `jiohotstar.com` from India.
+  - Only Netflix, Disney+ and Spotify were seen failing to play in Clair.
 - **For tests,** the environment variable `CLAIR_TEST_PROTECTED_MEDIA_SITES` adds entries (comma-separated, `host` or `host/path`), as `CLAIR_TEST_FEED_URL` overrides the update feed. Several listed domains are on the HSTS preload list, so a runtime test can't serve them from a local server.
 
 ### D3. The message's state is per tab, in `ClairUI`
 
-A `ProtectedMediaModel` holds, for each tab, the site the message last showed for. The pure rule (`ProtectedMediaLogic`) takes the tab's previous and new page, whether it's the active tab, the site's setting and that record, and answers show or not.
+A `ProtectedMediaModel`, one for the app since a tab can move between windows, holds for each tab the service the message last showed for. The pure rule (`ProtectedMediaLogic`) takes the page's service, whether it's the active tab, the site's setting and that record, and answers show or not.
 
-- **Arrival** is judged when the tab's URL changes: the new page matches an entry whose site differs from the record. A background tab is judged again when it becomes active.
-- **The record clears** when the tab's page leaves the site, so coming back shows the message again (`protected-media`, "Message on arriving at a known service").
+- **Arrival** is judged when the tab's URL changes: the new page matches an entry whose service differs from the record. The service and not the site: Apple TV and Apple Music are two arrivals on one site, and a redirect from `max.com` to `hbomax.com` is one arrival on two. A background tab is judged again when it becomes active.
+- **While the site's setting is off,** an arrival is recorded without showing, so turning the switch on again shows nothing until the next one.
+- **The record clears** when the tab's page leaves the service, so coming back shows the message again (`protected-media`, "Message on arriving at a known service").
 - **Nothing is persisted:** a tab restored at launch shows the message when first selected, like a tab that arrives.
 
 ### D4. One site-controls popover, which shows the Site Control Center or the balloon
@@ -69,12 +75,12 @@ A `ProtectedMediaModel` holds, for each tab, the site the message last showed fo
 The Site Control Center's popover is refactored into one the balloon uses too, before the balloon is added.
 
 - **Today.** `PopoverAnchorView` is already a general presenter: it shows a transient `NSPopover` from a button while the model wants one. What is particular to the Site Control Center is around it: the model's `isSiteControlCenterOpen` and `siteControlCenterPlace`, and their uses in `PageHeaderView`, `URLFieldView`, `PageToolbar` and the window controller, which build the content, keep the sidebar's button shown while the popover is open, make the button ignore the click that closed it, close it when its pane loses the focus or its Peek goes, and keep a revealed sidebar revealed.
-- **The refactor.** The flag becomes what the site-controls button shows: `siteControlsPopover`, nil or a case of an enum (`.controlCenter`, `.protectedMedia`), with `siteControlsPopoverPlace` for the button it hangs from. Each anchor's `wants` holds while a popover is set for its place, and its content is built from the case, in one function both anchors call. Every rule above reads the new state, so the balloon gets them with no code of its own: where it hangs (the toolbar's, the Peek's, the pane's or the sidebar URL field's button), the sidebar's button staying shown, and closing when the button goes.
+- **The refactor.** The flag becomes what the site-controls button shows: `siteControlsPopover`, nil or a case of an enum (`.controlCenter`, or `.protectedMedia` with the tab and the service it's for), with `siteControlsPopoverPlace` for the button it hangs from. Each anchor's `wants` holds while a popover is set for its place, and its content is built from the case, in one function both anchors call. Every rule above reads the new state, so the balloon gets them with no code of its own: where it hangs (the toolbar's, the Peek's, the pane's or the sidebar URL field's button), the sidebar's button staying shown, and closing when the button goes.
 - **One at a time.** There is one state, so the two can't show together. `PopoverAnchorView` learns to replace its popover when the content it's asked for changes while one shows, which today it never has to.
 - **The button's click.** The button ignores clicks only while the Site Control Center is open, as now: that is what makes a second click close it. While the balloon is open, a click on the button closes the balloon, as any click outside it does, and opens the Site Control Center.
 - **The refactor changes no behaviour** and lands as the first commit of phase 1, covered by the Site Control Center's existing unit and runtime tests before the balloon is built on it.
 - **No anchor, the corner notice.** When no site-controls button can show (toolbar and sidebar hidden, a full-screen page, a pane header too narrow to keep the button), the model shows a `Notice` instead. `Notice` gains an optional action button (a title and a closure) beside its optional share button; the notice keeps its 5 seconds.
-- **Closing** follows `protected-media`, "Closing the balloon". The popover closes on a click outside and on Esc; the shared state closes it on the rest, with the two the balloon adds: another tab becoming active, and the tab leaving the page's site.
+- **Closing** follows `protected-media`, "Closing the balloon". The popover closes on a click outside and on Esc; the shared state closes it on the rest, with the two the balloon adds: another tab becoming active, and the tab leaving the page's site, unless the service itself took it to another of its own.
 - **It takes the keyboard,** as the Site Control Center does, so Esc closes it and Tab reaches its buttons with nothing built for it. It shows on a service's landing page or when playback is tried, seldom while the user is typing. "Open in Safari" isn't the default button, so a stray Return doesn't press it.
 - **Layout and observation** follow `native/CLAUDE.md`: an `expectSoundLayout(of:sizes:)` test and an observation test for the balloon's view and for the Site Control Center's new section.
 
@@ -116,7 +122,7 @@ The task that writes the patch first reads the three Chromium files at the pinne
 
 ### D8. The Site Control Center's section
 
-`SiteControlCenterView` gains, between the grid and the divider above the footer, a heading label "Settings" styled as "Extensions" is, and a row of a label and an `NSSwitch`. `SiteControlCenterLogic` gains the pure rule for whether the row shows. The section's views are hidden together when no row shows, so the popover's height is what it is today on an ordinary page.
+`SiteControlCenterView` gains, between the grid and the divider above the footer, a heading label "Settings" styled as "Extensions" is, and a row of a label and an `NSSwitch`. `SiteControlCenterLogic` gains the pure rule for whether the row shows. The section's views are hidden together when no row shows, so the popover's height is what it is today on an ordinary page. A page of a site turned off shows the row even where it isn't a listed page, as `accounts.spotify.com`; turned on again there, the row stays until the page is another host's, so it doesn't vanish under the click.
 
 `add-content-blocking` adds its "Block Ads & Trackers" row in the same place. The two don't depend on each other. Whichever lands second puts its row with the other's: both are settings for the page's site, so the natural result is one "Settings" section with both rows, and that change's spec delta would then say "in the Settings section" where it says "below the grid".
 
@@ -143,7 +149,7 @@ The shared popover (D4), so both the Site Control Center and the balloon, opens 
 ## Risks / Trade-offs
 
 - **[The list goes stale, or lists a service that starts working]** → Entries are one line each with no engine build, and the user can turn the message off for a site.
-- **[Most entries weren't checked here]** → Netflix, Disney+ and Spotify were checked in Clair. Phase 1 checks what can be without an account (which hosts the players are served from) and drops an entry that turns out wrong.
+- **[Most services weren't seen failing in Clair]** → Netflix, Disney+ and Spotify were. For the rest, D2 says which hosts were checked without an account, and an entry that turns out wrong is one line.
 - **[A false message: a page asks after a click and then waits for another click to play]** → Shown once per page, and the switch turns it off for the site. The 5 seconds and the activation rule are in `ClairUI` and the overlay, each tunable alone.
 - **[A missed message: muted or very short media counts as playing, or `mediaPlayback` doesn't report media that is playing]** → Phase 2's runtime test with the silent video settles which way `mediaPlayback` errs; if it misses muted playback, the overlay reports the tab's players starting instead, on the same contract call.
 - **[The balloon on every visit annoys a user who knows]** → The switch, one click away in the Site Control Center, on the button the balloon hangs from.

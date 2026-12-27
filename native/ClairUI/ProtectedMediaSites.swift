@@ -43,7 +43,7 @@ struct ProtectedMediaSites {
   ]
 
   /// The whole of a video service, so that the user learns before signing
-  /// in, but only a music service's player.
+  /// in, but only a music service's player, where it has a host of its own.
   static let known: [Entry] =
     [
       Entry("Netflix", "netflix.com"),
@@ -62,7 +62,7 @@ struct ProtectedMediaSites {
       Entry("YouTube TV", "tv.youtube.com", site: "youtube.com"),
       Entry("Spotify", "open.spotify.com", site: "spotify.com"),
       Entry("Apple Music", "music.apple.com", site: "apple.com"),
-      Entry("Tidal", "listen.tidal.com", site: "tidal.com"),
+      Entry("Tidal", "tidal.com"),
       Entry("Deezer", "www.deezer.com", site: "deezer.com"),
     ]
     + amazonStores.map { Entry("Amazon Music", "music." + $0, site: $0) }
