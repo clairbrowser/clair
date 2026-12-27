@@ -321,7 +321,7 @@ struct ProtectedMediaWindowTests {
     old.isHidden = true
     controller.browserWindow.makeFirstResponder(old)
     popover.performClose(nil)
-    controller.toolbar.siteControlsAnchor.leaving.first?.finishNow()
+    runLoop(within: 2) { !popover.isShown }
     for _ in 0..<100 where asks() == 0 { await Task.yield() }
     #expect(asks() == 1)
     old.removeFromSuperview()
@@ -421,7 +421,7 @@ struct ProtectedMediaWindowTests {
 
   /// The balloon shows nothing of the model's, so it has no observation
   /// test.
-  @Test func theBalloonsLayoutIsSound() {
+  @Test func theBalloonsLayoutIsSound() throws {
     let controller = ProtectedMediaViewController(tabID: 1, actions: nil) {}
     _ = controller.view
     let size = controller.preferredContentSize
@@ -429,6 +429,14 @@ struct ProtectedMediaWindowTests {
     // The popover's size, which the content's own has to be.
     #expect(controller.view.fittingSize == size)
     expectSoundLayout(of: ProtectedMediaView(), sizes: [size])
+    // "Open in Safari" fills the row up to the copy-link button, at its end.
+    let view = try #require(controller.view as? ProtectedMediaView)
+    view.setFrameSize(size)
+    view.layoutSubtreeIfNeeded()
+    let open = view.convert(view.open.bounds, from: view.open), copy = view.convert(view.copy.bounds, from: view.copy)
+    let padding = ProtectedMediaView.Metrics.padding
+    #expect(open.minX == padding && copy.maxX == size.width - padding)
+    #expect(copy.size == PopoverButton.Metrics.tile && copy.minX - open.maxX == PopoverButton.Metrics.gap)
   }
 
   @Test func theNoticesLayoutIsSoundWithItsButton() throws {

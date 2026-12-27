@@ -816,8 +816,7 @@ struct FolderPopoverPresenterTests {
     panel.isReleasedWhenClosed = false
     let view = NSView()
     view.wantsLayer = true
-    let animation = PopoverAnimation(
-      .folder, panel: panel, view: view, anchor: .zero, showing: false, from: 1)
+    let animation = FolderPopoverAnimation(panel: panel, view: view, anchor: .zero, showing: false, from: 1)
     var ended = false
     animation.onEnd = { ended = true }
     animation.start()

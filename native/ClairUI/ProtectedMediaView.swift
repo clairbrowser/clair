@@ -49,8 +49,9 @@ final class ProtectedMediaViewController: NSViewController {
 }
 
 /// The balloon's content: a column of the title, the text and a row of its
-/// two buttons. "Open in Safari" isn't the default button: the balloon can
-/// open while the user types, and a Return meant for the page would press it.
+/// two buttons, "Open in Safari" as wide as the copy-link button leaves it.
+/// "Open in Safari" isn't the default button: the balloon can open while the
+/// user types, and a Return meant for the page would press it.
 final class ProtectedMediaView: ElementView {
   static let title = String(
     localized: "Can't play protected media", bundle: #bundle,
@@ -70,39 +71,28 @@ final class ProtectedMediaView: ElementView {
     static let padding: CGFloat = 14
     static let titleGap: CGFloat = 4
     static let buttonsGap: CGFloat = 12
-    static let buttonGap: CGFloat = 6
-    static let copySize: CGFloat = 26
   }
 
   var onOpen: () -> Void = {}
   var onCopy: () -> Void = {}
 
-  let open = NSButton()
-  let copy = IconButton(
-    glyph: .symbol("link", size: 13, weight: .medium),
-    size: NSSize(width: Metrics.copySize, height: Metrics.copySize))
+  let open = PopoverButton(title: ProtectedMediaView.openInSafari)
+  let copy = PopoverButton(symbol: "link", help: PinsLogic.copyLinkTitle)
 
   init() {
     super.init(.group, identifier: "clair.protectedMedia")
     let titleLabel = WrappingLabel.make(Self.title, font: .systemFont(ofSize: 13.5, weight: .bold), maximumLines: 2)
     let textLabel = WrappingLabel.make(
       Self.text, font: .systemFont(ofSize: NSFont.systemFontSize), maximumLines: 0, color: .secondaryLabelColor)
-    open.title = Self.openInSafari
-    open.bezelStyle = .push
-    open.target = self
-    open.action = #selector(openPressed)
+    open.onClick = { [weak self] in self?.onOpen() }
     open.setAccessibilityIdentifier("clair.openInSafari")
-    open.setContentCompressionResistancePriority(.control, for: .horizontal)
-    open.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-    copy.help = PinsLogic.copyLinkTitle
-    copy.dimsWhenInactive = false
     copy.onClick = { [weak self] in self?.onCopy() }
     copy.setAccessibilityIdentifier("clair.copyProtectedMediaLink")
     let buttons = NSStackView()
     buttons.orientation = .horizontal
     buttons.alignment = .centerY
     buttons.distribution = .fill
-    buttons.spacing = Metrics.buttonGap
+    buttons.spacing = PopoverButton.Metrics.gap
     buttons.hugsItsViewsAcross()
     for button in [open, copy] as [NSView] {
       buttons.addArrangedSubview(button)
@@ -125,10 +115,9 @@ final class ProtectedMediaView: ElementView {
       column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -pad),
       column.topAnchor.constraint(equalTo: topAnchor, constant: pad),
       column.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -pad),
+      buttons.widthAnchor.constraint(equalTo: column.widthAnchor),
       titleLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
       textLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
     ])
   }
-
-  @objc private func openPressed() { onOpen() }
 }

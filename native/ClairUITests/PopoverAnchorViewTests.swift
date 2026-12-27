@@ -167,14 +167,12 @@ struct PopoverAnchorViewTests {
     window.orderOut(nil)
   }
 
-  // MARK: The motion
-
-  /// Another anchor over the same place, with the motion of a popover with an
-  /// arrow, in place of the suite's.
-  private func movingAnchor(reducesMotion: Bool = false) -> PopoverAnchorView {
+  /// An anchor whose model learns of the person's close as it starts, in
+  /// place of the suite's.
+  private func promptAnchor(reducesMotion: Bool = false) -> PopoverAnchorView {
     let model = model
-    let moving = PopoverAnchorView(
-      edge: .maxY, wants: { model.isOpen }, motion: .arrow,
+    let prompt = PopoverAnchorView(
+      edge: .maxY, wants: { model.isOpen }, tellsAsItLeaves: true,
       content: {
         let controller = NSViewController()
         controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
@@ -184,97 +182,41 @@ struct PopoverAnchorViewTests {
         model.closes += 1
         model.isOpen = false
       })
-    moving.reducesMotion = { reducesMotion }
-    moving.frame = anchor.frame
+    prompt.reducesMotion = { reducesMotion }
+    prompt.frame = anchor.frame
     anchor.removeFromSuperview()
-    owner.addSubview(moving)
-    return moving
+    owner.addSubview(prompt)
+    return prompt
   }
 
-  /// It starts transparent and a little small, and ends whole.
-  @Test func growsInFromItsArrow() throws {
-    let anchor = movingAnchor()
-    model.isOpen = true
-    runLoop(within: 2) { anchor.popover != nil }
-    let popover = try #require(anchor.popover)
-    let panel = try #require(popover.contentViewController?.view.window)
-    let growing = try #require(anchor.appearing)
-    #expect(!popover.animates)
-    #expect(panel.alphaValue < 1)
-    growing.finishNow()
-    #expect(anchor.appearing == nil)
-    #expect(panel.alphaValue == 1)
-    let frame = try #require(panel.contentView?.superview?.layer)
-    #expect(CATransform3DIsIdentity(frame.sublayerTransform))
-    popover.close()
-    window.orderOut(nil)
-  }
-
-  /// The person closes it before it has grown: the model learns at once, and
-  /// only once, and the popover shrinks from where it had got to, taking no
-  /// clicks, and then closes.
-  @Test func shrinksAwayOnceTheModelKnows() throws {
-    let anchor = movingAnchor()
-    model.isOpen = true
-    runLoop(within: 2) { anchor.popover != nil }
-    let popover = try #require(anchor.popover)
-    let shown = try #require(anchor.appearing).shown
-    popover.performClose(nil)
-    #expect(anchor.popover == nil && anchor.appearing == nil)
+  /// The model learns before the closing animation, only once, and another
+  /// popover can show while the first still leaves.
+  @Test func canTellAsItStartsToLeave() throws {
+    let anchor = promptAnchor()
+    open()
+    let first = try #require(anchor.popover)
+    #expect(first.animates)
+    first.performClose(nil)
+    #expect(anchor.popover == nil)
     #expect(model.closes == 1 && !model.isOpen)
-    let going = try #require(anchor.leaving.first)
-    #expect(going.shown == shown)
-    #expect(going.panel.ignoresMouseEvents)
-    // Asked again on its way out, it doesn't start again.
-    popover.performClose(nil)
-    #expect(anchor.leaving.count == 1)
-    going.finishNow()
-    #expect(anchor.leaving.isEmpty)
-    #expect(!popover.isShown)
+    open()
+    #expect(anchor.popover != nil && anchor.popover !== first)
+    runLoop(within: 2) { !first.isShown }
     settle()
+    #expect(anchor.popover?.isShown == true, "The first popover's end closed the second")
     #expect(model.closes == 1)
     window.orderOut(nil)
   }
 
-  /// The model closes it: it shrinks away too, and the model isn't told.
-  @Test func shrinksAwayWhenItsConditionStops() throws {
-    let anchor = movingAnchor()
-    model.isOpen = true
-    runLoop(within: 2) { anchor.popover != nil }
-    let popover = try #require(anchor.popover)
-    anchor.appearing?.finishNow()
-    model.isOpen = false
-    runLoop(within: 2) { anchor.popover == nil && anchor.leaving.isEmpty }
-    #expect(anchor.popover == nil && anchor.leaving.isEmpty)
-    #expect(!popover.isShown)
-    #expect(model.closes == 0)
-    window.orderOut(nil)
-  }
-
-  /// With Reduce Motion, it shows whole and goes at once.
+  /// With Reduce Motion, it shows and goes at once.
   @Test func reduceMotionShowsAndClosesAtOnce() throws {
-    let anchor = movingAnchor(reducesMotion: true)
-    model.isOpen = true
-    runLoop(within: 2) { anchor.popover != nil }
+    let anchor = promptAnchor(reducesMotion: true)
+    open()
     let popover = try #require(anchor.popover)
-    #expect(!popover.animates && anchor.appearing == nil)
-    #expect(popover.contentViewController?.view.window?.alphaValue == 1)
+    #expect(!popover.animates)
     popover.performClose(nil)
     #expect(!popover.isShown)
-    #expect(anchor.popover == nil && anchor.leaving.isEmpty)
-    #expect(model.closes == 1)
+    #expect(anchor.popover == nil && model.closes == 1)
     window.orderOut(nil)
-  }
-
-  /// The tip is where the popover is nearest the button's middle, whichever
-  /// side it opened on.
-  @Test func theTipFollowsTheAnchor() {
-    let button = NSRect(x: 100, y: 200, width: 28, height: 28)
-    let below = NSRect(x: 60, y: 50, width: 200, height: 148)
-    #expect(PopoverMotion.tip(of: below, pointingAt: button) == CGPoint(x: 54, y: 148))
-    let above = NSRect(x: 60, y: 230, width: 200, height: 148)
-    #expect(PopoverMotion.tip(of: above, pointingAt: button) == CGPoint(x: 54, y: 0))
-    let beside = NSRect(x: 130, y: 150, width: 200, height: 148)
-    #expect(PopoverMotion.tip(of: beside, pointingAt: button) == CGPoint(x: 0, y: 64))
   }
 }
