@@ -8,9 +8,9 @@ import ClairHost
 /// The toolbar above a page, a split's pane header or the Peek's toolbar, in
 /// AppKit: the sidebar's browser controls, moved. Its blank areas move the
 /// window and act as a title bar whatever the window dragging preference, and
-/// right-clicking them, or the host, offers Copy URL and Hide Toolbar. Its
-/// card pins it across its top; it's as tall as its controls and their
-/// insets.
+/// right-clicking them, or the host, offers Copy URL, Show Full URL and Hide
+/// Toolbar. Its card pins it across its top; it's as tall as its controls and
+/// their insets.
 ///
 /// Three parts in a row: the leading group, the host centred on the card, and
 /// the trailing group. Each group is one stack view, which leaves out the
@@ -915,8 +915,7 @@ final class PageHeaderView: TitleBarAreaView {
   override func otherMouseDown(with event: NSEvent) {}
   override func otherMouseUp(with event: NSEvent) {}
 
-  /// Copy URL and Hide Toolbar, over a blank part, a disabled button or the
-  /// host. A right click on an enabled button, which passes it on, and on
+  /// The toolbar's menu, over a blank part, a disabled button or the host. A right click on an enabled button, which passes it on, and on
   /// the not-secure lock does nothing.
   override func menu(for event: NSEvent) -> NSMenu? {
     let point = convert(event.locationInWindow, from: nil)
@@ -931,23 +930,25 @@ final class PageHeaderView: TitleBarAreaView {
     return toolbarMenu()
   }
 
-  /// The toolbar's menu: Copy URL and Hide Toolbar, as in Arc.
+  /// The toolbar's menu: Copy URL, Show Full URL and Hide Toolbar, as in Arc.
   private func toolbarMenu() -> NSMenu {
     let paneTabID = pane.tabID
     let items = Self.menuItems(
-      canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar,
+      canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar, showsFullURL: model.showsFullURL,
       copy: { [weak self] in
         if let paneTabID { self?.actions?.copyURL(of: paneTabID) } else { self?.actions?.copyURL() }
       },
+      setFullURL: { [weak self] in self?.actions?.setFullURLShown($0) },
       hide: { [weak self] in self?.actions?.setToolbarShown(false) })
     return MenuBuilder.menu(items)
   }
 
-  /// Copy URL when there's one to copy, and Hide Toolbar only while the
-  /// preference is on: a split's pane headers show with it off, and hiding
-  /// them would do nothing.
+  /// Copy URL when there's one to copy, and Show Full URL and Hide Toolbar
+  /// only while the toolbar preference is on: a split's pane headers show with
+  /// it off, and neither would do anything to them.
   static func menuItems(
-    canCopy: Bool, showsToolbar: Bool, copy: @escaping () -> Void, hide: @escaping () -> Void
+    canCopy: Bool, showsToolbar: Bool, showsFullURL: Bool, copy: @escaping () -> Void,
+    setFullURL: @escaping (Bool) -> Void, hide: @escaping () -> Void
   ) -> [MenuBuilder.Entry] {
     var items: [MenuBuilder.Entry] = []
     if canCopy {
@@ -960,6 +961,7 @@ final class PageHeaderView: TitleBarAreaView {
     }
     if showsToolbar {
       if !items.isEmpty { items.append(.separator) }
+      items.append(.action(ToolbarPreference.fullURLMenuTitle(isOn: showsFullURL), { setFullURL(!showsFullURL) }))
       items.append(.action(ToolbarPreference.menuTitle(isOn: true), hide))
     }
     return items

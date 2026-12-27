@@ -130,6 +130,17 @@ While the full URL preference (`settings-window`, "Full URL toggle") and the too
 - **WHEN** the preference is on and the active tab shows the new tab page
 - **THEN** the toolbar shows "Search or Enter URL…"
 
+### Requirement: Full URL from the toolbar's menu
+The toolbar's context menu SHALL offer "Show Full URL", as in Arc, reading "Hide Full URL" while the full URL preference is on. Choosing it SHALL change that preference, which Settings › Advanced shows too, for every open window at once.
+
+#### Scenario: Showing it
+- **WHEN** the toolbar shows a page's host and the user right-clicks it and chooses "Show Full URL"
+- **THEN** every window's toolbar shows its page's full URL, the toggle in Settings › Advanced is on, and the menu's item reads "Hide Full URL"
+
+#### Scenario: Hiding it
+- **WHEN** the user then chooses "Hide Full URL"
+- **THEN** every window's toolbar shows its page's host, and the toggle is off
+
 ### Requirement: A long URL in the toolbar
 A full URL too long for the room between the toolbar's controls SHALL be cut at its end with an ellipsis. The toolbar SHALL leave a control out only when the URL's part up to the end of the host would come too close to it, in the order of "Toolbar in a narrow window".
 
@@ -231,7 +242,7 @@ While the toolbar shows, the strip at the top of the page that moves the window 
 - **THEN** the drag reaches the page and the window stays in place
 
 ### Requirement: Turning the toolbar on and off
-View SHALL offer "Hide Toolbar", reading "Show Toolbar" while the toolbar is off, with ⇧⌘D, as in Arc. While the toolbar shows, right-clicking it, on its host or a blank area, SHALL open a menu with Copy URL and "Hide Toolbar". While it's off, the sidebar's URL field SHALL have that menu instead, with "Show as Toolbar", and a split's pane headers only Copy URL. The toolbar's buttons SHALL keep their own menus. Each item SHALL change the toolbar preference.
+View SHALL offer "Hide Toolbar", reading "Show Toolbar" while the toolbar is off, with ⇧⌘D, as in Arc. While the toolbar shows, right-clicking it, on its host or a blank area, SHALL open a menu with Copy URL, "Show Full URL" and "Hide Toolbar". While it's off, the sidebar's URL field SHALL have one with Copy URL and "Show as Toolbar", and a split's pane headers only Copy URL. The toolbar's buttons SHALL keep their own menus. Each of the "Toolbar" items SHALL change the toolbar preference.
 
 #### Scenario: Menu bar
 - **WHEN** the toolbar is shown and the user presses ⇧⌘D
@@ -239,7 +250,7 @@ View SHALL offer "Hide Toolbar", reading "Show Toolbar" while the toolbar is off
 
 #### Scenario: Toolbar's context menu
 - **WHEN** the toolbar is shown and the user right-clicks its host, or blank space in it
-- **THEN** the menu offers Copy URL and "Hide Toolbar"
+- **THEN** the menu offers Copy URL, "Show Full URL" and "Hide Toolbar", in that order
 
 #### Scenario: A pane header with the toolbar off
 - **WHEN** the toolbar is off, the window shows a split, and the user right-clicks a pane header's host

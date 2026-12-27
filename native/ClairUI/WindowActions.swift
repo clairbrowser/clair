@@ -56,6 +56,8 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func plusMenuPress(_ press: IconButton.Press, on button: NSView)
   /// Shows or hides the toolbar in every window.
   func setToolbarShown(_ shown: Bool)
+  /// Shows the page's full URL in every window's toolbar, or only its host.
+  func setFullURLShown(_ shown: Bool)
   // The media player's cards.
   /// Resumes or pauses the media of a card's tab.
   func setMediaPlaying(_ playing: Bool, tab: TabID)

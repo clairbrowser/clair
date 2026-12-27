@@ -826,7 +826,26 @@ struct PageHeaderTests {
 
   // MARK: Menus
 
-  /// Copy URL and Hide Toolbar over a blank part, a disabled button and the
+  /// Show Full URL changes the preference Settings shows, and turns into
+  /// Hide Full URL.
+  @Test func theHeadersMenuShowsAndHidesTheFullURL() throws {
+    browser.addTab(title: "Example", url: "https://example.com/docs")
+    settle()
+    let header = controller.toolbar
+    func choose(_ title: String) throws {
+      let menu = try #require(header.menu(for: try event(.rightMouseDown, at: NSPoint(x: header.host.frame.midX, y: 16), in: header)))
+      menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == title }))
+      layOut(header)
+    }
+    try choose("Show Full URL")
+    #expect(controller.toolbarPreference.showsFullURL)
+    #expect(header.host.label.stringValue == "https://example.com/docs")
+    try choose("Hide Full URL")
+    #expect(!controller.toolbarPreference.showsFullURL)
+    #expect(header.host.label.stringValue == "example.com")
+  }
+
+  /// Copy URL, Show Full URL and Hide Toolbar over a blank part, a disabled button and the
   /// host; nothing over an enabled button or the not-secure lock.
   @Test func theHeadersMenu() throws {
     let tab = browser.addTab(title: "Example", url: "http://example.com/")
@@ -841,10 +860,10 @@ struct PageHeaderTests {
       return NSPoint(x: frame.midX, y: frame.midY)
     }
     let blank = NSPoint(x: header.reload.convert(header.reload.bounds, to: header).maxX + 30, y: 16)
-    #expect(try titles(at: blank) == ["Copy URL", "", "Hide Toolbar"])
-    #expect(try titles(at: middle(header.host)) == ["Copy URL", "", "Hide Toolbar"])
+    #expect(try titles(at: blank) == ["Copy URL", "", "Show Full URL", "Hide Toolbar"])
+    #expect(try titles(at: middle(header.host)) == ["Copy URL", "", "Show Full URL", "Hide Toolbar"])
     #expect(!header.back.isEnabled)
-    #expect(try titles(at: middle(header.back)) == ["Copy URL", "", "Hide Toolbar"])
+    #expect(try titles(at: middle(header.back)) == ["Copy URL", "", "Show Full URL", "Hide Toolbar"])
     #expect(try titles(at: middle(header.reload)) == nil)
     #expect(header.isShown(header.notSecure))
     #expect(try titles(at: middle(header.notSecure)) == nil)

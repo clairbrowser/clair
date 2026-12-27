@@ -25,7 +25,10 @@ struct ToolbarPreference {
     nonmutating set { defaults.set(newValue, forKey: Self.key) }
   }
 
-  var showsFullURL: Bool { defaults.bool(forKey: Self.fullURLKey) }
+  var showsFullURL: Bool {
+    get { defaults.bool(forKey: Self.fullURLKey) }
+    nonmutating set { defaults.set(newValue, forKey: Self.fullURLKey) }
+  }
 
   /// The View menu's and the context menus' titles for the change.
   static func menuTitle(isOn: Bool) -> String {
@@ -36,6 +39,17 @@ struct ToolbarPreference {
       : String(
         localized: "Show Toolbar", bundle: #bundle,
         comment: "View menu and page menu item. Shows the toolbar above the page.")
+  }
+
+  /// The toolbar's context menu's titles for the change.
+  static func fullURLMenuTitle(isOn: Bool) -> String {
+    isOn
+      ? String(
+        localized: "Hide Full URL", bundle: #bundle,
+        comment: "Toolbar context menu item. Makes the toolbar show only the host of the page's address.")
+      : String(
+        localized: "Show Full URL", bundle: #bundle,
+        comment: "Toolbar context menu item. Makes the toolbar show the page's whole address, not only its host.")
   }
 }
 

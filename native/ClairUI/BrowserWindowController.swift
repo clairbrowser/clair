@@ -1470,6 +1470,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     refreshToolbarPreference()
   }
 
+  func setFullURLShown(_ shown: Bool) {
+    toolbarPreference.showsFullURL = shown
+    refreshToolbarPreference()
+  }
+
   // MARK: SpaceActions
 
   func showSpace(_ spaceID: SpaceID) {

@@ -96,13 +96,16 @@ struct SplitLogicTests {
   }
 
   /// A split's pane headers show with the toolbar off, where Hide Toolbar
-  /// would do nothing.
+  /// and Show Full URL would do nothing.
   @Test(arguments: [true, false])
   func theHeadersMenuOffersHideToolbarOnlyWhileItsOn(showsToolbar: Bool) {
-    let titles = PageHeaderView.menuItems(canCopy: true, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
-    #expect(titles == (showsToolbar ? ["Copy URL", nil, "Hide Toolbar"] : ["Copy URL"]))
-    let blank = PageHeaderView.menuItems(canCopy: false, showsToolbar: showsToolbar, copy: {}, hide: {}).map(\.title)
-    #expect(blank == (showsToolbar ? ["Hide Toolbar"] : []))
+    func titles(canCopy: Bool) -> [String?] {
+      PageHeaderView.menuItems(
+        canCopy: canCopy, showsToolbar: showsToolbar, showsFullURL: false, copy: {}, setFullURL: { _ in }, hide: {}
+      ).map(\.title)
+    }
+    #expect(titles(canCopy: true) == (showsToolbar ? ["Copy URL", nil, "Show Full URL", "Hide Toolbar"] : ["Copy URL"]))
+    #expect(titles(canCopy: false) == (showsToolbar ? ["Show Full URL", "Hide Toolbar"] : []))
   }
 
   @Test func paneHeadersExpandWhileFocusedOrHovered() {

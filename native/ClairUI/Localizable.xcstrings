@@ -15446,6 +15446,9 @@
         }
       }
     },
+    "Hide Full URL" : {
+      "comment" : "Toolbar context menu item. Makes the toolbar show only the host of the page's address."
+    },
     "Hide Sidebar" : {
       "comment" : "Item in the … menu at the top of a narrow sidebar. Hides the sidebar.\nView menu item, while the window's sidebar shows. Hides it.",
       "localizations" : {
@@ -27362,6 +27365,9 @@
           }
         }
       }
+    },
+    "Show Full URL" : {
+      "comment" : "Toolbar context menu item. Makes the toolbar show the page's whole address, not only its host."
     },
     "Show full URL when Toolbar is enabled" : {
       "comment" : "Settings › Advanced: a switch. When on, the toolbar above the page shows the page's whole address, not only its host. \"Toolbar\" is the choice in Settings › General › Location bar."
