@@ -103,6 +103,17 @@ The message SHALL be a balloon attached below the site-controls button of the ta
 - **WHEN** the message shows while the toolbar is hidden and the sidebar is shown
 - **THEN** the sidebar's site-controls button shows, wherever the pointer is, and the balloon hangs from it for as long as it's open
 
+### Requirement: The balloon's motion
+The balloon SHALL open and close with the Site Control Center's motion (`site-control-center`), and with Reduce Motion on, it SHALL show and go at once.
+
+#### Scenario: Opening and closing
+- **WHEN** the balloon opens, and the user then clicks the page
+- **THEN** it fades in growing from its arrow's tip, and fades out shrinking back there
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the balloon opens
+- **THEN** it shows at once, without a fade or a change of size
+
 ### Requirement: Closing the balloon
 The balloon SHALL stay until the user clicks outside it, presses Esc or chooses one of its buttons. It SHALL also close when the Site Control Center opens, when another tab becomes the active one, when the tab leaves the page's site, and when its site-controls button stops showing. It SHALL NOT close after a time.
 

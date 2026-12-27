@@ -122,8 +122,23 @@ The task that writes the patch first reads the three Chromium files at the pinne
 
 ### D9. Tests
 
-- **Unit, `ClairUI`:** `ProtectedMediaSitesTests` (every entry, and each matching scenario); `ProtectedMediaLogicTests` (arrival, background tabs, coming back, the setting, the 5-second wait with a fake clock, media starting during it); view tests for the balloon and the Site Control Center's section with a fake host and a fake opener; the notice's action button.
+- **Unit, `ClairUI`:** `ProtectedMediaSitesTests` (every entry, and each matching scenario); `ProtectedMediaLogicTests` (arrival, background tabs, coming back, the setting, the 5-second wait with a fake clock, media starting during it); view tests for the balloon and the Site Control Center's section with a fake host and a fake opener; the notice's action button; the shared popover's motion (it grows in, the model learns of a close as it starts to leave, and with Reduce Motion it shows and goes at once).
 - **Runtime:** `ProtectedMediaTests`, with a page in `tests/probe/pages/` that asks for `com.widevine.alpha` when a button is clicked, and one that asks as it loads. Phase 1 covers arrival, closing, Copy Link, the switch and the corner notice, with `localhost` added through `CLAIR_TEST_PROTECTED_MEDIA_SITES`. Phase 2 adds the click, the load-time request, and a page that plays a silent video after asking. Open in Safari isn't driven in the runtime suite, which would launch Safari on the test machine: the unit test covers what is opened, and it's tried once by hand.
+
+### D10. The site-controls popover moves as Arc's does
+
+The shared popover (D4), so both the Site Control Center and the balloon, opens and closes with Arc's popover motion, measured on its plus menu (`docs/reference/arc-spaces-and-profiles.md`, "Motion"): over about 3 frames it fades in, growing from a little smaller at the arrow's tip, and it fades out shrinking back there. Clair's plus menu already has it: 0.05 s, from 0.96 of the size.
+
+- **Which of Arc's two.** The folder's popover (`docs/reference/arc-folders.md`, "The popover's motion") grows from three quarters over 0.15 s, but it has no arrow and grows out of the sidebar's row. The Site Control Center hangs from a button by an arrow, as the plus menu does, so it takes the plus menu's. Arc's Site Control Center itself wasn't recorded.
+- **`NSPopover` stays.** Its own animation can't be changed, only turned off (`animates`). With it off, `PopoverAnchorView` moves the popover itself: the window's opacity, and the scale of its frame view's layer about the arrow's tip, which carries the surface, the arrow and the content together. So the surface, the arrow, the keyboard and what closes it stay the system's, and no requirement changes but the motion. Tried in a prototype on macOS 27.3:
+  - *Opening.* `popoverWillShow` gives the window before it's on the screen, where it's made transparent, so no frame shows it whole.
+  - *Closing.* A click outside, Esc and another app coming forward all ask `popoverShouldClose`. The presenter answers no, tells the model, plays the motion and then calls `close()`, which doesn't ask. A click outside still goes on to what it pressed, as with the stock popover. A popover on its way out takes no clicks.
+  - *The shadow* is the window's and keeps the full size while the content is a little smaller. At 0.96, transparent and for 3 frames, it doesn't show.
+- **The animation is the folder popover's.** `FolderPopoverAnimation` already steps a window's opacity and a layer's scale on the display link, and ends by a timer when the display sends no frames. It takes its times and its starting scale as a value, `PopoverMotion`, with one for the folder's popover and one for a popover with an arrow, which reads the plus menu's numbers.
+- **Reduce Motion:** the popover shows and goes at once, as the plus menu and the folder's popover do.
+- **The downloads list** keeps the system's animation: it uses `PopoverAnchorView` too, but wasn't asked for. The motion is a parameter of the presenter, so giving it one is a one-line change.
+
+**Alternative:** a panel of Clair's own, as the plus menu's. It would have to draw the surface, the arrow and the shadow, and rebuild taking the keyboard and closing by the system's rules, for a motion `NSPopover` can be given.
 
 ## Risks / Trade-offs
 
@@ -133,6 +148,7 @@ The task that writes the patch first reads the three Chromium files at the pinne
 - **[A missed message: muted or very short media counts as playing, or `mediaPlayback` doesn't report media that is playing]** → Phase 2's runtime test with the silent video settles which way `mediaPlayback` errs; if it misses muted playback, the overlay reports the tab's players starting instead, on the same contract call.
 - **[The balloon on every visit annoys a user who knows]** → The switch, one click away in the Site Control Center, on the button the balloon hangs from.
 - **[A Chromium update moves the hook]** → One small patch; the engine update pull request's patch check names it if it stops applying.
+- **[The popover's motion relies on how `NSPopover` builds its window: its content view's superview is what's scaled]** → If a macOS version builds it otherwise, only the scale is lost: the fade is the window's own. The surface was tried on macOS 27 only, since nothing here runs macOS 15.
 - **[Safari is missing or isn't the user's choice]** → Safari ships with macOS and can't be removed on the versions Clair supports. Offering the default browser instead would often offer another Chromium without Widevine's licence.
 - **[The message arrives while the user is typing, and takes the keyboard]** → Accepted: it shows on arrival or when playback is tried, not during sign-in, since it doesn't repeat within a service. "Open in Safari" isn't the default button, and Esc or a click returns the keyboard to the page (D4).
 

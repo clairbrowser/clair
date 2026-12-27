@@ -2,6 +2,21 @@
 
 ## ADDED Requirements
 
+### Requirement: The Site Control Center's motion
+As it opens, the Site Control Center SHALL fade in while it grows from a little smaller, from its arrow's tip, and as it closes, it SHALL fade out while it shrinks back there, each over about 0.05 seconds, as Arc's popovers and the plus menu (`sidebar`) do. With Reduce Motion on, it SHALL show and go at once.
+
+#### Scenario: Opening
+- **WHEN** the user clicks the site-controls button
+- **THEN** the Site Control Center fades in, growing from its arrow's tip
+
+#### Scenario: Closing
+- **WHEN** the Site Control Center is open and the user presses Esc or clicks the page
+- **THEN** it fades out, shrinking towards its arrow's tip, and the click acts on the page without waiting for it
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on and the user opens the Site Control Center and closes it
+- **THEN** it shows at once and goes at once, without a fade or a change of size
+
 ### Requirement: Settings section
 After the grid of extensions and above the footer, the Site Control Center SHALL show a section headed "Settings", which holds the settings Clair keeps for the site of the active tab's page. The section SHALL be hidden while it has no row to show.
 
