@@ -91,6 +91,14 @@ enum Metrics {
     static let iconLead: CGFloat = 1
   }
 
+  /// The site-controls popovers: the Site Control Center and the protected
+  /// media balloon.
+  enum SiteControlsPopover {
+    /// Between the popover's edge and its content, all round. Clair's own:
+    /// Arc's Site Control Center has 10.
+    static let padding: CGFloat = 14
+  }
+
   /// A closed folder's popover: its width, gap and field, with the sidebar's
   /// rows, six at most before it scrolls.
   enum FolderPopover {

@@ -5690,6 +5690,9 @@
         }
       }
     },
+    "Can't play protected media" : {
+      "comment" : "Title of the balloon, and text of the notice, shown on a page such as Netflix, whose video or audio is protected against copying (DRM), which Clair can't play."
+    },
     "Cancel" : {
       "comment" : "Button that closes a dialog without acting.\nTooltip of the button that cancels a download in the sidebar's downloads list.",
       "localizations" : {
@@ -7075,6 +7078,9 @@
           }
         }
       }
+    },
+    "Clair can't play copyright-protected video or audio on this page. Open it in Safari instead." : {
+      "comment" : "Text of the balloon titled Can't play protected media, above an Open in Safari button."
     },
     "Clair couldn't check for updates" : {
       "comment" : "Title of the alert Check for Updates… shows when the check failed, above the updater's reason.",
@@ -21082,6 +21088,9 @@
         }
       }
     },
+    "Open in Safari" : {
+      "comment" : "Button on the message that Clair can't play a page's protected media. Opens the page in Safari."
+    },
     "Open Link in Peek" : {
       "comment" : "New tab page: what Shift-clicking a link does, which opens it in a Peek, a preview over the page.",
       "localizations" : {
@@ -26963,6 +26972,9 @@
         }
       }
     },
+    "Settings" : {
+      "comment" : "Heading in the Site Control Center, above the settings Clair keeps for the page's website."
+    },
     "Settings…" : {
       "comment" : "Application menu item that opens Clair's Settings window.",
       "localizations" : {
@@ -28736,6 +28748,9 @@
           }
         }
       }
+    },
+    "Suggest Opening in Safari" : {
+      "comment" : "Label of a switch in the Site Control Center. While it's on, Clair says on this website that it can't play its protected video or audio, and offers to open the page in Safari."
     },
     "Switch it up" : {
       "comment" : "Button in the dialog that confirms a Space's new profile. Switches the Space to it.",

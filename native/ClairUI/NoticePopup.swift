@@ -13,7 +13,18 @@ struct Notice: Equatable, Identifiable {
   var text: String
   /// The URL the share button shares, or nil for no share button.
   var shareURL: URL?
+  /// The button before it, or nil for none.
+  var action: NoticeAction?
   var identifier: String
+}
+
+/// A notice's own button: its title and what it does.
+struct NoticeAction: Equatable {
+  let title: String
+  let identifier: String
+  let perform: () -> Void
+
+  static func == (a: NoticeAction, b: NoticeAction) -> Bool { a.title == b.title && a.identifier == b.identifier }
 }
 
 /// What the popup shows, and whether it's in (for its animation).
@@ -194,7 +205,8 @@ final class NoticePopupView: ElementView {
 }
 
 /// The popup itself: its tinted gradient with a hairline and a shadow, and a
-/// row of the message, its words and its keys, and the share button. Its
+/// row of the message, its words and its keys, its action and the share
+/// button. Its
 /// width is its content's.
 final class NoticeBubbleView: ElementView {
   enum Metrics {
@@ -205,6 +217,8 @@ final class NoticeBubbleView: ElementView {
     /// The gap after the message, and the share button's room at the end.
     static let spacing: CGFloat = 13
     static let shareTrailing: CGFloat = 8
+    /// The gap between two buttons.
+    static let buttonSpacing: CGFloat = 8
     /// The gap between the message's words and its keys.
     static let partSpacing: CGFloat = 4
     static let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
@@ -231,6 +245,8 @@ final class NoticeBubbleView: ElementView {
   /// Its words and its keys.
   private let parts = NSStackView()
   private let shareButton = NoticeShareButton()
+  /// The notice's own button, made for each notice that has one.
+  private(set) var actionButton: NoticeShareButton?
 
   init(notice: Notice) {
     self.notice = notice
@@ -286,8 +302,8 @@ final class NoticeBubbleView: ElementView {
 
   override var mouseDownCanMoveWindow: Bool { false }
 
-  /// The message's words and keys, and the share button while the notice
-  /// has a URL.
+  /// The message's words and keys, its action's button, and the share button
+  /// while the notice has a URL.
   private func showContent() {
     parts.arrangedSubviews.forEach { $0.removeFromSuperview() }
     let pieces = NoticePopupView.parts(of: notice.text)
@@ -311,12 +327,24 @@ final class NoticeBubbleView: ElementView {
     parts.spacing = Metrics.partSpacing
     let hasShare = notice.shareURL != nil
     row.edgeInsets = NSEdgeInsets(
-      top: 0, left: Metrics.leading, bottom: 0, right: hasShare ? Metrics.shareTrailing : Metrics.trailing)
+      top: 0, left: Metrics.leading, bottom: 0, right: hasShare || notice.action != nil ? Metrics.shareTrailing : Metrics.trailing)
+    showAction(notice.action)
     message.setAccessibilityIdentifier(notice.identifier)
     message.setAccessibilityValue(notice.text.replacingOccurrences(of: "|", with: ""))
     // A press on Share for the notice before doesn't share this one's page.
     shareButton.cancelPress()
     shareButton.isHidden = !hasShare
+  }
+
+  private func showAction(_ action: NoticeAction?) {
+    actionButton?.removeFromSuperview()
+    actionButton = nil
+    guard let action else { return }
+    let button = NoticeShareButton(title: action.title, identifier: action.identifier)
+    button.onClick = action.perform
+    row.insertArrangedSubview(button, at: 1)
+    row.setCustomSpacing(Metrics.buttonSpacing, after: button)
+    actionButton = button
   }
 
   /// White in Dark Mode, the label colour in Light Mode.
@@ -420,11 +448,14 @@ final class NoticeBubbleView: ElementView {
 }
 
 /// The share button: a key cap of its own, as Arc draws it, with the share
-/// glyph a point above the middle of its face. A press dims all of it, as
+/// glyph a point above the middle of its face, or a notice's own button, the
+/// same key as wide as its title. A press dims all of it, as
 /// the window's other plain buttons do. Clair's own: no system button is
 /// drawn as a raised key.
 final class NoticeShareButton: NSView {
   static let size = CGSize(width: 31, height: 31)
+  /// Each side of a title.
+  static let titlePadding: CGFloat = 10
   /// The face, above the key's 2 pt depth.
   static let faceHeight: CGFloat = 29
   static let depth: CGFloat = 2
@@ -436,7 +467,8 @@ final class NoticeShareButton: NSView {
   private let content = FlippedView()
   private let depthLayer = CALayer()
   private let faceLayer = CALayer()
-  private let glyph = NSImageView.symbol("square.and.arrow.up", size: 14, weight: .medium)
+  private let glyph: NSView
+  private let hasTitle: Bool
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.updateTooltip() }
   private var isTracking = false
   private var isPressed = false {
@@ -444,14 +476,33 @@ final class NoticeShareButton: NSView {
   }
 
   /// The tooltip, and what VoiceOver reads.
-  private let label = String(
+  private let label: String
+  private static let share = String(
     localized: "Share", bundle: #bundle,
     comment: """
       The share button on the popup that says the page's address was copied: its tooltip and VoiceOver label.
       """)
 
-  override init(frame: NSRect) {
-    super.init(frame: frame)
+  init() {
+    label = Self.share
+    glyph = NSImageView.symbol("square.and.arrow.up", size: 14, weight: .medium)
+    hasTitle = false
+    super.init(frame: .zero)
+    setUp()
+  }
+
+  init(title: String, identifier: String) {
+    label = title
+    let text = NSTextField.label(title, font: .systemFont(ofSize: 13, weight: .medium), isElement: false)
+    text.setContentCompressionResistancePriority(.control, for: .horizontal)
+    glyph = text
+    hasTitle = true
+    super.init(frame: .zero)
+    setUp()
+    setAccessibilityIdentifier(identifier)
+  }
+
+  private func setUp() {
     wantsLayer = true
     content.wantsLayer = true
     for shape in [depthLayer, faceLayer] {
@@ -471,7 +522,7 @@ final class NoticeShareButton: NSView {
       content.topAnchor.constraint(equalTo: topAnchor),
       content.bottomAnchor.constraint(equalTo: bottomAnchor),
       glyph.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-      glyph.centerYAnchor.constraint(equalTo: content.topAnchor, constant: Self.faceHeight / 2 - 1),
+      glyph.centerYAnchor.constraint(equalTo: content.topAnchor, constant: Self.faceHeight / 2 - (hasTitle ? 0 : 1)),
     ])
     for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
       setContentHuggingPriority(.defaultHigh, for: orientation)
@@ -485,7 +536,10 @@ final class NoticeShareButton: NSView {
 
   override var isFlipped: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
-  override var intrinsicContentSize: NSSize { Self.size }
+  override var intrinsicContentSize: NSSize {
+    guard hasTitle else { return Self.size }
+    return NSSize(width: glyph.intrinsicContentSize.width.rounded(.up) + 2 * Self.titlePadding, height: Self.size.height)
+  }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
@@ -495,7 +549,9 @@ final class NoticeShareButton: NSView {
   /// In Dark Mode, Arc's translucent light key with a white glyph.
   private func updateColors() {
     let isDark = effectiveAppearance.isDark
-    glyph.contentTintColor = isDark ? .white : .labelColor
+    let color = isDark ? NSColor.white : .labelColor
+    (glyph as? NSImageView)?.contentTintColor = color
+    (glyph as? NSTextField)?.textColor = color
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
@@ -544,7 +600,7 @@ final class NoticeShareButton: NSView {
   }
 
   private func updateTooltip() {
-    TooltipCenter.shared.pointer(isOver: hover.isHovered, self, tooltip: Tooltip(text: label))
+    TooltipCenter.shared.pointer(isOver: hover.isHovered && !hasTitle, self, tooltip: Tooltip(text: label))
   }
 
   // MARK: Clicks

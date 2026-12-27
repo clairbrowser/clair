@@ -20,6 +20,10 @@ final class NativeLayer {
   /// Every Space and its tabs, as the host reports them.
   let spaces: SpacesModel
 
+  /// The protected media message: the services, the sites it's off for and
+  /// where it has shown.
+  let protectedMedia: ProtectedMediaModel
+
   /// Sparkle, once the layer is running inside Clair.app.
   private(set) var updates: UpdateController?
 
@@ -60,6 +64,9 @@ final class NativeLayer {
   init(host: any ClairHost) {
     self.host = host
     spaces = SpacesModel(host: host)
+    protectedMedia = ProtectedMediaModel(
+      sites: ProtectedMediaSites(environment: ProcessInfo.processInfo.environment),
+      preference: ProtectedMediaPreference())
     onboarding = OnboardingWindowController(host: host)
     onboarding.onFinish = { [onboardingMenus] in onboardingMenus.end() }
   }

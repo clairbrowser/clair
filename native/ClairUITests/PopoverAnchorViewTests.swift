@@ -16,7 +16,10 @@ struct PopoverAnchorViewTests {
   @Observable
   final class Model {
     var isOpen = false
+    var shows = "first"
     var closes = 0
+    /// How many times the anchor said its popover goes.
+    var goes = 0
   }
 
   private static var windows: [NSWindow] = []
@@ -29,9 +32,10 @@ struct PopoverAnchorViewTests {
   init() {
     let model = model
     anchor = PopoverAnchorView(
-      edge: .maxY, wants: { model.isOpen },
+      edge: .maxY, wants: { model.isOpen }, shows: { model.shows },
       content: {
         let controller = NSViewController()
+        controller.title = model.shows
         controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
         return controller
       },
@@ -146,6 +150,78 @@ struct PopoverAnchorViewTests {
     #expect(anchor.popover?.isShown == true)
     #expect(model.closes == 0)
     #expect(model.isOpen)
+    window.orderOut(nil)
+  }
+
+  /// Asked for other content while it shows, it gives its place to a new
+  /// popover, and the model isn't told of the old one's close.
+  @Test func showsOtherContentInItsPlace() {
+    open()
+    let first = anchor.popover
+    model.shows = "second"
+    settle()
+    #expect(anchor.popover?.contentViewController?.title == "second")
+    #expect(anchor.popover?.isShown == true)
+    #expect(runLoop(within: 2, until: { first?.isShown == false }), "The first popover didn't finish closing")
+    settle()
+    #expect(model.closes == 0)
+    #expect(model.isOpen)
+    window.orderOut(nil)
+  }
+
+  /// An anchor whose model learns of the person's close as it starts, in
+  /// place of the suite's.
+  private func promptAnchor(reducesMotion: Bool = false) -> PopoverAnchorView {
+    let model = model
+    let prompt = PopoverAnchorView(
+      edge: .maxY, wants: { model.isOpen }, tellsAsItLeaves: true,
+      content: {
+        let controller = NSViewController()
+        controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
+        return controller
+      },
+      closed: {
+        model.closes += 1
+        model.isOpen = false
+      }, gone: { model.goes += 1 })
+    prompt.reducesMotion = { reducesMotion }
+    prompt.frame = anchor.frame
+    anchor.removeFromSuperview()
+    owner.addSubview(prompt)
+    return prompt
+  }
+
+  /// The model learns before the closing animation, only once, and another
+  /// popover can show while the first still leaves. The anchor says at once
+  /// that it goes, too, which gives the page the keyboard: keys typed during
+  /// the animation were lost.
+  @Test func canTellAsItStartsToLeave() throws {
+    let anchor = promptAnchor()
+    open()
+    let first = try #require(anchor.popover)
+    #expect(first.animates)
+    first.performClose(nil)
+    #expect(anchor.popover == nil)
+    #expect(model.closes == 1 && !model.isOpen)
+    #expect(model.goes == 1)
+    open()
+    #expect(anchor.popover != nil && anchor.popover !== first)
+    #expect(runLoop(within: 2, until: { !first.isShown }), "The first popover didn't finish closing")
+    settle()
+    #expect(anchor.popover?.isShown == true, "The first popover's end closed the second")
+    #expect(model.closes == 1)
+    window.orderOut(nil)
+  }
+
+  /// With Reduce Motion, it shows and goes at once.
+  @Test func reduceMotionShowsAndClosesAtOnce() throws {
+    let anchor = promptAnchor(reducesMotion: true)
+    open()
+    let popover = try #require(anchor.popover)
+    #expect(!popover.animates)
+    popover.performClose(nil)
+    #expect(!popover.isShown)
+    #expect(anchor.popover == nil && model.closes == 1)
     window.orderOut(nil)
   }
 }

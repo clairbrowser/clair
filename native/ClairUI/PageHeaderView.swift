@@ -131,23 +131,16 @@ final class PageHeaderView: TitleBarAreaView {
     glyph: .symbol(
       "slider.horizontal.2.square", size: Metrics.IconButton.toolbarSiteControlsGlyph, weight: .regular),
     size: PageHeaderView.buttonSize)
-  /// Where the Site Control Center hangs, over the site-controls button,
-  /// while this header's button opened it and its pane is the focused one,
-  /// or its Peek shows. It closes the popover when the button is left out or
+  /// Where the site-controls popover hangs, over the site-controls button,
+  /// while it's this header's button's and its pane is the focused one, or
+  /// its Peek shows. It closes the popover when the button is left out or
   /// the header is hidden or leaves its window.
-  private(set) lazy var siteControlsAnchor = PopoverAnchorView(
-    edge: .maxY,
+  private(set) lazy var siteControlsAnchor = PopoverAnchorView.siteControls(
+    model: model, actions: { [weak self] in self?.actions },
     wants: { [weak self] in
       guard let self else { return false }
-      return Self.presentsSiteControlCenter(model: self.model, slot: self.slot)
-    },
-    content: { [weak self] in
-      guard let self else { return NSViewController() }
-      return SiteControlCenterViewController(model: self.model, actions: self.actions) { [weak model = self.model] in
-        model?.isSiteControlCenterOpen = false
-      }
-    },
-    closed: { [weak model = self.model] in model?.isSiteControlCenterOpen = false })
+      return Self.presentsSiteControls(model: self.model, slot: self.slot)
+    })
   let split = SplitButtonView()
   let close = IconButton(
     glyph: .symbol("xmark", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
@@ -302,8 +295,7 @@ final class PageHeaderView: TitleBarAreaView {
       self.onPane { _ in
         // This button presents it, from the turn it's clicked: the header
         // focused a moment ago never shows it.
-        self.model.siteControlCenterPlace = Self.siteControlCenterPlace(for: self.slot)
-        self.model.isSiteControlCenterOpen = true
+        self.model.siteControlsClicked(at: Self.siteControlsPlace(for: self.slot))
       }
     }
     siteControls.setAccessibilityIdentifier("clair.siteControls")
@@ -383,17 +375,16 @@ final class PageHeaderView: TitleBarAreaView {
     }
   }
 
-  /// Whether the header's site-controls button shows the Site Control
-  /// Center: it opened it, and its pane is the focused one, or its Peek
-  /// shows.
-  static func presentsSiteControlCenter(model: BrowserWindowModel, slot: PageHeaderSlot) -> Bool {
-    guard model.isSiteControlCenterOpen, model.siteControlCenterPlace == siteControlCenterPlace(for: slot) else {
+  /// Whether the header's site-controls button shows the popover: it's this
+  /// button's, and its pane is the focused one, or its Peek shows.
+  static func presentsSiteControls(model: BrowserWindowModel, slot: PageHeaderSlot) -> Bool {
+    guard model.siteControlsPopover != nil, model.siteControlsPopoverPlace == siteControlsPlace(for: slot) else {
       return false
     }
-    return holdsSiteControlCenter(model: model, slot: slot)
+    return holdsSiteControls(model: model, slot: slot)
   }
 
-  private static func siteControlCenterPlace(for slot: PageHeaderSlot) -> SiteControlCenterPlace {
+  static func siteControlsPlace(for slot: PageHeaderSlot) -> SiteControlsPopoverPlace {
     switch slot {
     case .pane(let index): .pane(index)
     case .peek: .peek
@@ -402,7 +393,7 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// Whether the header in `slot` is the one whose button may show it: the
   /// focused pane's, or the Peek's while it shows.
-  private static func holdsSiteControlCenter(model: BrowserWindowModel, slot: PageHeaderSlot) -> Bool {
+  private static func holdsSiteControls(model: BrowserWindowModel, slot: PageHeaderSlot) -> Bool {
     switch slot {
     case .pane(let index): (model.shownSplit?.focusedIndex ?? 0) == index
     case .peek: model.shownPeek != nil
@@ -717,8 +708,8 @@ final class PageHeaderView: TitleBarAreaView {
       siteControls.isEnabled = state.hasTab
       // With no tab, there's none to split.
       split.isEnabled = state.hasTab
-      // A click while the popover is open only closes it: the transient
-      // popover takes the press, and no button may open it again.
+      // A click while the Site Control Center is open only closes it: the
+      // transient popover takes the press, and no button may open it again.
       siteControls.ignoresClicks = state.isSiteControlCenterOpen
       for button in [sidebarToggle, back, forward, reload, link, siteControls, split, close] as [IconButton] {
         button.isWindowKey = state.isWindowKey
@@ -768,16 +759,16 @@ final class PageHeaderView: TitleBarAreaView {
   }
 
   /// The pane's focus and the pointer, as `PageHeaderContent` reads them: a
-  /// change fades the pane header's controls in and out. Also closes the Site
-  /// Control Center when its pane stops being the focused one, or its Peek
-  /// goes; nothing hands it over.
+  /// change fades the pane header's controls in and out. Also closes the
+  /// site-controls popover when its pane stops being the focused one, or its
+  /// Peek goes; nothing hands it over.
   private func followContent() {
     let content = PageHeaderState.content(model: model, slot: slot)
     let paneIDs = model.shownSplit?.paneIDs
-    if model.isSiteControlCenterOpen, model.siteControlCenterPlace == Self.siteControlCenterPlace(for: slot),
-      !Self.holdsSiteControlCenter(model: model, slot: slot)
+    if model.siteControlsPopover != nil, model.siteControlsPopoverPlace == Self.siteControlsPlace(for: slot),
+      !Self.holdsSiteControls(model: model, slot: slot)
     {
-      model.isSiteControlCenterOpen = false
+      model.siteControlsPopover = nil
     }
     ModelEffect.untracked { [weak self] in self?.fade(to: content, paneIDs: paneIDs) }
   }

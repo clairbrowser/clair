@@ -905,15 +905,29 @@ struct PageHeaderTests {
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
-    #expect(model.isSiteControlCenterOpen)
-    #expect(model.siteControlCenterPlace == .pane(0))
+    #expect(model.siteControlsPopover == .controlCenter)
+    #expect(model.siteControlsPopoverPlace == .pane(0))
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     #expect(controller.toolbar.siteControls.ignoresClicks)
     controller.toolbar.siteControlsAnchor.popover?.close()
     // After the popover's closing animation.
-    runLoop(within: 2) { !model.isSiteControlCenterOpen }
+    runLoop(within: 2) { model.siteControlsPopover == nil }
     settle()
-    #expect(!model.isSiteControlCenterOpen)
+    #expect(model.siteControlsPopover == nil)
+  }
+
+  /// Quick clicks, which count as a double click, reach the button with the
+  /// popover open: each did nothing, and the popover stayed.
+  @Test func quickClicksOpenAndCloseIt() {
+    browser.addTab(title: "Example", url: "https://example.com/")
+    controller.browserWindow.orderFront(nil)
+    defer { controller.browserWindow.orderOut(nil) }
+    settle()
+    for isOpen in [true, false, true, false] {
+      openSiteControlCenter(from: controller.toolbar)
+      #expect((model.siteControlsPopover == .controlCenter) == isOpen)
+      #expect((controller.toolbar.siteControlsAnchor.popover != nil) == isOpen)
+    }
   }
 
   /// View › Hide Toolbar: it closes, and one click on the sidebar's button
@@ -928,14 +942,14 @@ struct PageHeaderTests {
     settle()
     settle()
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
-    #expect(!model.isSiteControlCenterOpen)
+    #expect(model.siteControlsPopover == nil)
     let sidebarButton = try #require(
       Self.find("clair.siteControls", in: controller.sidebar.view) as? IconButton)
     sidebarButton.onClick()
     settle()
-    #expect(model.isSiteControlCenterOpen && model.siteControlCenterPlace == .sidebar)
+    #expect(model.siteControlsPopover == .controlCenter && model.siteControlsPopoverPlace == .sidebar)
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
-    model.isSiteControlCenterOpen = false
+    model.siteControlsPopover = nil
     settle()
   }
 
@@ -950,7 +964,7 @@ struct PageHeaderTests {
     settle()
     #expect(controller.toolbar.isHidden)
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
-    #expect(!model.isSiteControlCenterOpen)
+    #expect(model.siteControlsPopover == nil)
     controller.pageFullscreenDidChange(false)
     settle()
     openSiteControlCenter(from: controller.toolbar)
@@ -973,7 +987,7 @@ struct PageHeaderTests {
     settle()
     #expect(controller.secondToolbar.siteControlsAnchor.popover == nil)
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
-    #expect(!model.isSiteControlCenterOpen)
+    #expect(model.siteControlsPopover == nil)
   }
 
   /// The other pane's button focuses its pane and presents it at once: the
@@ -1003,7 +1017,7 @@ struct PageHeaderTests {
     settle()
     let peek = controller.peekToolbar
     openSiteControlCenter(from: peek)
-    #expect(model.isSiteControlCenterOpen && model.siteControlCenterPlace == .peek)
+    #expect(model.siteControlsPopover == .controlCenter && model.siteControlsPopoverPlace == .peek)
     #expect(peek.siteControlsAnchor.popover?.isShown == true)
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
     switch how {
@@ -1016,7 +1030,7 @@ struct PageHeaderTests {
     #expect(model.shownPeek == nil)
     #expect(peek.siteControlsAnchor.popover == nil)
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
-    #expect(!model.isSiteControlCenterOpen)
+    #expect(model.siteControlsPopover == nil)
     openSiteControlCenter(from: controller.toolbar)
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     controller.toolbar.siteControlsAnchor.popover?.close()
@@ -1032,10 +1046,10 @@ struct PageHeaderTests {
     #expect(controller.toolbar.siteControlsAnchor.popover?.isShown == true)
     // Chromium tells the window it's closing, then closes it.
     browser.closeWindow()
-    runLoop(within: 2) { controller.toolbar.siteControlsAnchor.popover == nil && !model.isSiteControlCenterOpen }
+    runLoop(within: 2) { controller.toolbar.siteControlsAnchor.popover == nil && model.siteControlsPopover == nil }
     settle()
     #expect(controller.toolbar.siteControlsAnchor.popover == nil)
-    #expect(!model.isSiteControlCenterOpen)
+    #expect(model.siteControlsPopover == nil)
   }
 
   private static func find(_ identifier: String, in view: NSView) -> NSView? {

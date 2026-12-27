@@ -125,6 +125,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// Ends the selection of rows as the active tab or the Space changes.
   private var selectionEffect: ModelEffect?
   var selectionPlace: SelectionPlace?
+  /// Shows the protected media message as the active tab arrives at a
+  /// service, and closes its balloon as the tab leaves.
+  private var protectedMediaEffect: ModelEffect?
+  /// The site the protected media notice last showed for.
+  var protectedMediaNoticeSite: String?
+  /// Opens a page in Safari; tests set it.
+  var pageOpener: any PageOpener = WorkspacePageOpener()
   /// How the find view opens, once updateOverlays makes it.
   private struct FindOpening {
     /// Whether the field takes the keyboard.
@@ -135,10 +142,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
   private var findOpening = FindOpening()
 
-  /// `spaces` is the app's model of Spaces, and `updateBanner` its update
-  /// banner, the running native layer's when nil.
+  /// `spaces` is the app's model of Spaces, `updateBanner` its update banner
+  /// and `protectedMedia` its record of the protected media message, the
+  /// running native layer's when nil.
   init(
     browser: any ClairBrowser, spaces: SpacesModel? = nil, updateBanner: UpdateBannerState? = nil,
+    protectedMedia: ProtectedMediaModel? = nil,
     preferences: SidebarPreferences = SidebarPreferences(),
     dragPreference: WindowDragPreference = WindowDragPreference(),
     peekPreference: PeekPreference = PeekPreference(), pinsPreferences: PinsPreferences = PinsPreferences(),
@@ -160,6 +169,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       shownSpaceID: browser.shownSpaceID, spaces: spaces, updateBanner: updateBanner,
       showsToolbar: toolbarPreference.isOn)
     model.spaceShortcutModifier = spaceShortcutPreference.modifier
+    if let protectedMedia = protectedMedia ?? NativeLayer.current?.protectedMedia {
+      model.protectedMedia = protectedMedia
+    }
     self.model = model
     folderPopover = FolderPopoverController(model: model)
     sidebar = SidebarViewController(model: model)
@@ -238,6 +250,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.reloadTabs()
     // The tabs that play already.
     model.mediaPlayers.tabsChanged(Array(switcherTabs.values))
+    protectedMediaEffect = ModelEffect { [weak self] in self?.followProtectedMedia() }
     refreshPinPreferences()
     observers.append(
       NotificationCenter.default.addObserver(
@@ -669,6 +682,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   func spaceTabDidChange(_ tab: any ClairTab) {
     // A tab in any Space and window.
     model.mediaPlayers.tabChanged(tab)
+    model.protectedMedia.tabChanged(tab.tabID, url: tab.url)
     guard model.lists(tab) else { return }
     tabChanged(tab)
   }
@@ -1212,9 +1226,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // The pages belong to Chromium; let go of them and of the browser.
     model.spaces.removeListener(self)
     model.commandBar?.cancel()
-    // The Site Control Center closes with its button: its anchor stays in the
-    // window that's closing.
-    model.isSiteControlCenterOpen = false
+    // The site-controls popover closes with its button: its anchor stays in
+    // the window that's closing.
+    model.siteControlsPopover = nil
     closeExtensionPopup()
     dialogs.cancelAll()
     pageArea.card.show(page: nil)
@@ -1537,7 +1551,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       guard let self else { return }
       let responder = self.browserWindow.firstResponder
       let isTheEditedField = edited != nil && (responder as? NSTextView)?.delegate === edited
-      guard responder === self.browserWindow || isTheEditedField else { return }
+      // A page's view Chromium has hidden for another's: a popover gives the
+      // keyboard back to the view that had it as it opened, and the balloon
+      // opens as another site's page starts to load, whose view is new.
+      let isAHiddenPage =
+        (responder as? NSView).map { $0.isDescendant(of: self.pageArea) && $0.isHiddenOrHasHiddenAncestor } ?? false
+      guard responder === self.browserWindow || isTheEditedField || isAHiddenPage else { return }
       self.browser?.focusPage()
     }
   }

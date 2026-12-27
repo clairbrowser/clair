@@ -84,10 +84,10 @@ final class URLFieldView: NSView {
   private let siteControls = IconButton(
     glyph: .symbol("slider.horizontal.2.square", size: URLFieldView.siteControlsGlyphSize, weight: .regular),
     size: NSSize(width: URLFieldView.buttonSize, height: URLFieldView.buttonSize))
-  /// Where the Site Control Center hangs, below the field, where the
+  /// Where the site-controls popover hangs, below the field, where the
   /// site-controls button shows on hover; it holds the popover in the
   /// accessibility tree, after the buttons, where XCUITest finds it. It
-  /// shows the popover only when this button opened it, and closes it when
+  /// shows the popover only when it's this button's, and closes it when
   /// the field goes away: nothing hands it to the toolbar.
   private let anchor: PopoverAnchorView
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
@@ -108,15 +108,9 @@ final class URLFieldView: NSView {
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
     self.actions = actions
-    anchor = PopoverAnchorView(
-      edge: .maxY,
-      wants: { [weak model] in model.map { $0.isSiteControlCenterOpen && $0.siteControlCenterPlace == .sidebar } ?? false },
-      content: { [model, weak actions] in
-        SiteControlCenterViewController(model: model, actions: actions) { [weak model] in
-          model?.isSiteControlCenterOpen = false
-        }
-      },
-      closed: { [weak model] in model?.isSiteControlCenterOpen = false })
+    anchor = .siteControls(
+      model: model, actions: { [weak actions] in actions },
+      wants: { [weak model] in model.map(Self.presentsSiteControls) ?? false })
     super.init(frame: .zero)
     wantsLayer = true
     text.onAccessibilityPress = { [weak actions] in actions?.editURL() }
@@ -133,8 +127,7 @@ final class URLFieldView: NSView {
     siteControls.onClick = { [weak self] in
       guard let self else { return }
       self.model.usedSidebarControls = true
-      self.model.siteControlCenterPlace = .sidebar
-      self.model.isSiteControlCenterOpen = true
+      self.model.siteControlsClicked(at: .sidebar)
     }
     siteControls.setAccessibilityIdentifier("clair.siteControls")
     for button in [copy, siteControls] {
@@ -230,18 +223,24 @@ final class URLFieldView: NSView {
   override func layout() {
     let isWindowKey = model.isWindowKey
     for button in [copy, siteControls] + indicators.map(\.1) { button.isWindowKey = isWindowKey }
-    // A click while the popover is open only closes it: the transient
-    // popover takes the press, and the button must not then open it again.
-    siteControls.ignoresClicks = model.isSiteControlCenterOpen
+    // A click while the Site Control Center is open only closes it: the
+    // transient popover takes the press, and the button must not then open it
+    // again.
+    siteControls.ignoresClicks = model.siteControlsPopover == .controlCenter
     super.layout()
   }
 
   /// Whether the buttons show, whichever of them applies: under the
-  /// pointer in the key window, and while the Site Control Center hangs
+  /// pointer in the key window, and while the site-controls popover hangs
   /// from the field.
   private var showsButtons: Bool {
-    let siteControlCenterShown = model.isSiteControlCenterOpen && model.siteControlCenterPlace == .sidebar
-    return (isSidebarHovered && model.isWindowKey) || siteControlCenterShown
+    let presents = Self.presentsSiteControls(model: model)
+    return (isSidebarHovered && model.isWindowKey) || presents
+  }
+
+  /// Whether the site-controls popover hangs from the field's button.
+  private static func presentsSiteControls(model: BrowserWindowModel) -> Bool {
+    model.siteControlsPopover != nil && model.siteControlsPopoverPlace == .sidebar
   }
 
   /// Fades the buttons in or out as they come and go.

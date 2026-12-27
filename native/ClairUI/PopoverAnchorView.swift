@@ -13,7 +13,11 @@ import AppKit
 /// layout. When the popover goes because the person closed it, because the
 /// view was hidden or because it left its window, `closed()` tells the model,
 /// once, unless `wants()` no longer holds by then. When `wants()` stops
-/// holding, the popover closes without it.
+/// holding, the popover closes without it. When what `shows()` names changes
+/// while it's wanted, a popover with the new content takes the old one's place.
+///
+/// It opens and closes with the system's own animation, growing out of its
+/// arrow's tip and shrinking back there, or at once with Reduce Motion.
 ///
 /// While the popover shows, the view is an accessibility element, so that
 /// AppKit lists the popover in it, after the controls before it, where the
@@ -22,15 +26,24 @@ import AppKit
 final class PopoverAnchorView: NSView, NSPopoverDelegate {
   private let edge: NSRectEdge
   private let wants: () -> Bool
+  private let shows: () -> AnyHashable?
   private let content: () -> NSViewController
   private let closed: () -> Void
+  private let gone: () -> Void
+  private let tellsAsItLeaves: Bool
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// Follows `wants()` while the view is in a window. What showing the
   /// popover lays out and reads isn't followed.
   private lazy var effect = ModelEffect(starts: false) { [weak self] in
     guard let self else { return }
     _ = self.wants()
+    _ = self.shows()
     ModelEffect.untracked { [weak self] in self?.update() }
   }
+
+  /// What the popover shows, as `shows()` named it.
+  private var shown: AnyHashable?
 
   /// The popover, while it shows.
   private(set) var popover: NSPopover? {
@@ -40,16 +53,27 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
   /// - Parameters:
   ///   - edge: the anchor's edge the popover shows from.
   ///   - wants: whether the popover should show here.
+  ///   - shows: names what it shows, for a popover with more than one content.
   ///   - content: the popover's content, made each time it shows.
   ///   - closed: tells the model the popover went.
+  ///   - gone: runs as a popover goes, with none in its place: as it starts
+  ///     to, when it has given the keyboard back, and again once it's off the
+  ///     screen, up to half a second later.
+  ///   - tellsAsItLeaves: whether `closed()` runs as the person's close starts
+  ///     to show, not once it has. For a button that has to take the next click
+  ///     meanwhile, and that ignores the press that closes the popover.
   init(
-    edge: NSRectEdge, wants: @escaping () -> Bool, content: @escaping () -> NSViewController,
-    closed: @escaping () -> Void
+    edge: NSRectEdge, wants: @escaping () -> Bool, shows: @escaping () -> AnyHashable? = { nil },
+    tellsAsItLeaves: Bool = false, content: @escaping () -> NSViewController, closed: @escaping () -> Void,
+    gone: @escaping () -> Void = {}
   ) {
     self.edge = edge
     self.wants = wants
+    self.shows = shows
     self.content = content
     self.closed = closed
+    self.gone = gone
+    self.tellsAsItLeaves = tellsAsItLeaves
     super.init(frame: .zero)
   }
 
@@ -87,17 +111,20 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
 
   /// Shows the popover while it's wanted here, or closes it.
   private func update() {
-    let shows = wants() && window != nil && !isHiddenOrHasHiddenAncestor
-    guard shows != (popover != nil) else { return }
-    guard shows else {
+    guard wants(), window != nil, !isHiddenOrHasHiddenAncestor else {
       // The model closed it, or another presenter takes it over.
       close(acknowledging: false)
       return
     }
+    let content = shows()
+    guard popover == nil || content != shown else { return }
+    close(acknowledging: false, replacing: true)
+    shown = content
     let popover = NSPopover()
     popover.behavior = .transient
+    popover.animates = !reducesMotion()
     popover.delegate = self
-    popover.contentViewController = content()
+    popover.contentViewController = self.content()
     self.popover = popover
     // Once the owner has laid out the anchor where it shows.
     superview?.layoutSubtreeIfNeeded()
@@ -106,10 +133,11 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
 
   /// Closes the popover. Unless the model closed it, the model learns it's
   /// closed: left open, its flag would keep the button from taking clicks.
-  private func close(acknowledging: Bool) {
+  private func close(acknowledging: Bool, replacing: Bool = false) {
     guard let popover else { return }
     self.popover = nil
     popover.close()
+    if !replacing { gone() }
     if acknowledging { acknowledgeClosed() }
   }
 
@@ -131,8 +159,22 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
   /// The person closed it: the model learns at once, so that no update of
   /// the anchor shows it again from the same request.
   func popoverDidClose(_ notification: Notification) {
-    guard let closed = notification.object as? NSPopover, closed === popover else { return }
-    popover = nil
-    if wants() { self.closed() }
+    if let closed = notification.object as? NSPopover, closed === popover {
+      popover = nil
+      if wants() { self.closed() }
+    }
+    if popover == nil { gone() }
+  }
+
+  /// A click outside, Esc or another app coming forward: with
+  /// `tellsAsItLeaves`, the model learns now, as the popover starts to go,
+  /// rather than a third of a second later, once it has.
+  func popoverShouldClose(_ popover: NSPopover) -> Bool {
+    if tellsAsItLeaves, popover === self.popover {
+      self.popover = nil
+      if wants() { closed() }
+      gone()
+    }
+    return true
   }
 }
