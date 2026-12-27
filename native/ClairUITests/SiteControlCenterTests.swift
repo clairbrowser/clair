@@ -321,10 +321,10 @@ struct SiteControlCenterViewTests {
     let clock = ProtectedMediaLogicTests.Clock()
     clock.install(in: w.model.protectedMedia)
     let tab = w.browser.addTab(title: "Video", url: "https://video.example.com/")
-    w.browser.host.requestProtectedMedia(in: tab.tabID)
+    w.browser.host.requestProtectedMedia(in: tab)
     settle()
     #expect(content.suggestSafari.isHidden)
-    await clock.end()
+    await clock.end(w.model.protectedMedia.waits[tab.tabID])
     // As the window does, which isn't on the screen here.
     #expect(w.model.protectedMedia.activeTabShows(tab.url, in: tab.tabID) != nil)
     settle()

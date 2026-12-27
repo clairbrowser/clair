@@ -1818,8 +1818,8 @@ final class FakeHost: NSObject, ClairHost {
   func site(for url: URL) -> String? { Self.site(of: url) }
 
   /// A frame of the tab's page asks for Widevine just after a click.
-  func requestProtectedMedia(in tabID: TabID) {
-    for observer in allObservers { observer.tabDidRequestProtectedMedia(tabID) }
+  func requestProtectedMedia(in tab: FakeTab) {
+    for observer in allObservers { observer.tabDidRequestProtectedMedia(tab) }
   }
 
   // MARK: ClairHost: Link rules

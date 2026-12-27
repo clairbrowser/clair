@@ -25,7 +25,8 @@ final class FakeTab: NSObject, ClairTab {
   let isAudible: Bool
   let isMuted: Bool
   let mediaPlayback: MediaPlayback
-  let isPlayingMedia: Bool
+  let playsSilentVideo: Bool
+  var isPlayingMedia: Bool { playsSilentVideo || isAudible || mediaPlayback == .playing }
   let mediaActions: MediaActions
   let isCrashed: Bool
   let indicators: TabIndicators
@@ -52,7 +53,7 @@ final class FakeTab: NSObject, ClairTab {
   ) {
     tabID = id
     self.mediaPlayback = mediaPlayback
-    isPlayingMedia = playsSilentVideo || isAudible || mediaPlayback == .playing
+    self.playsSilentVideo = playsSilentVideo
     // The engine reports no actions for a page without controllable media.
     self.mediaActions = mediaPlayback == .none ? [] : mediaActions
     self.splitName = splitPartnerID != ClairTabIDNone ? splitName : nil
@@ -92,7 +93,7 @@ final class FakeTab: NSObject, ClairTab {
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
     splitRatio: Double? = nil, splitName: String?? = nil, infobars: [any ClairInfobar]? = nil,
     favicon: NSImage?? = nil, mediaPlayback: MediaPlayback? = nil, mediaActions: MediaActions? = nil,
-    playsSilentVideo: Bool = false
+    playsSilentVideo: Bool? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -108,7 +109,7 @@ final class FakeTab: NSObject, ClairTab {
       isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio,
       splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon,
       mediaPlayback: mediaPlayback ?? self.mediaPlayback, mediaActions: mediaActions ?? self.mediaActions,
-      playsSilentVideo: playsSilentVideo)
+      playsSilentVideo: playsSilentVideo ?? self.playsSilentVideo)
   }
 
   /// A copy outside any split.
@@ -1784,8 +1785,8 @@ final class RecordingSpacesObserver: NSObject, ClairSpacesObserver {
     calls.append("tab \(tab.tabID)")
   }
 
-  func tabDidRequestProtectedMedia(_ tabID: TabID) {
-    calls.append("protectedMedia \(tabID)")
+  func tabDidRequestProtectedMedia(_ tab: any ClairTab) {
+    calls.append("protectedMedia \(tab.tabID)")
   }
 
   func profilesDidChange(_ profiles: [any ClairProfile]) {

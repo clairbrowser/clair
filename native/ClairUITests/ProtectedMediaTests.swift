@@ -190,6 +190,7 @@ struct ProtectedMediaLogicTests {
   // MARK: A page that tries to play protected media
 
   /// Each wait asked for, which `end` ends.
+  @MainActor
   final class Clock {
     var waits: [Duration] = []
     private var timers: [AsyncStream<Void>.Continuation] = []
@@ -203,13 +204,22 @@ struct ProtectedMediaLogicTests {
       }
     }
 
-    /// Ends the waits, once `count` in all have started, and lets the model
-    /// hear of it.
-    func end(after count: Int = 1) async {
-      for _ in 0..<1000 where waits.count < count { await Task.yield() }
+    /// Ends the wait `task` is on, the model's for a tab, once it has started,
+    /// and returns once the model has heard of it. A task cancelled meanwhile
+    /// ends too.
+    func end(_ task: Task<Void, Never>?, sourceLocation: SourceLocation = #_sourceLocation) async {
+      guard let task else {
+        Issue.record("The model isn't waiting", sourceLocation: sourceLocation)
+        return
+      }
+      for _ in 0..<1000 where timers.isEmpty { await Task.yield() }
+      guard !timers.isEmpty else {
+        Issue.record("The wait didn't start", sourceLocation: sourceLocation)
+        return
+      }
       for timer in timers { timer.finish() }
       timers = []
-      for _ in 0..<100 { await Task.yield() }
+      await task.value
     }
   }
 
@@ -230,34 +240,36 @@ struct ProtectedMediaLogicTests {
     let clock = Clock()
     let media = attempting(clock: clock)
     #expect(media.activeTabShows(video, in: 1) == nil)
-    await clock.end()
+    await clock.end(media.waits[1])
     #expect(clock.waits == [.seconds(5)])
     #expect(media.activeTabShows(video, in: 1) == ProtectedMediaMessage(tabID: 1, site: "example.com"))
     #expect(media.activeTabShows(video, in: 1) == nil)
     media.tabChanged(1, url: example)
     media.tabRequestedProtectedMedia(1, url: example, isPlaying: false)
-    await clock.end()
-    #expect(clock.waits.count == 1 && media.activeTabShows(example, in: 1) == nil)
+    #expect(media.waits.isEmpty && media.activeTabShows(example, in: 1) == nil)
     media.tabChanged(1, url: other)
     media.tabChanged(1, url: video)
     media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
-    await clock.end(after: 2)
+    await clock.end(media.waits[1])
     #expect(media.activeTabShows(video, in: 1) != nil)
   }
 
   /// Something plays, before the request or after it, and what played needn't
-  /// go on; the next request has a time of its own.
+  /// go on; the next request has a time of its own. What plays once that's up,
+  /// in a tab not selected yet, changes nothing.
   @Test func aPageThatPlaysDidntFail() async {
     let clock = Clock()
     let media = attempting(clock: clock)
+    let first = media.waits[1]
     media.tabChanged(1, url: video, isPlaying: true)
     media.tabChanged(1, url: video, isPlaying: false)
-    await clock.end()
+    await clock.end(first)
     #expect(media.activeTabShows(video, in: 1) == nil)
     media.tabRequestedProtectedMedia(1, url: video, isPlaying: true)
     #expect(media.attempts.isEmpty)
     media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
-    await clock.end(after: 2)
+    await clock.end(media.waits[1])
+    media.tabChanged(1, url: video, isPlaying: true)
     #expect(media.activeTabShows(video, in: 1) != nil)
   }
 
@@ -266,14 +278,16 @@ struct ProtectedMediaLogicTests {
   @Test func leavingEndsTheAttempt() async {
     let clock = Clock()
     let media = attempting(clock: clock)
+    let first = media.waits[1]
     media.tabChanged(1, url: other)
     media.tabChanged(1, url: video)
-    await clock.end()
+    await clock.end(first)
     #expect(media.activeTabShows(video, in: 1) == nil)
     let signIn = URL(string: "https://accounts.spotify.com/")
     media.tabRequestedProtectedMedia(1, url: signIn, isPlaying: false)
+    let second = media.waits[1]
     media.tabChanged(1, url: spotify)
-    await clock.end(after: 2)
+    await clock.end(second)
     #expect(media.activeTabShows(spotify, in: 1)?.service == "Spotify")
     #expect(media.activeTabShows(signIn, in: 1) == nil)
   }
@@ -284,7 +298,7 @@ struct ProtectedMediaLogicTests {
     let clock = Clock()
     let media = attempting(clock: clock)
     media.setOff(true, for: "example.com")
-    await clock.end()
+    await clock.end(media.waits[1])
     #expect(media.attempts.isEmpty)
     media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
     media.tabRequestedProtectedMedia(2, url: netflix, isPlaying: false)
@@ -292,7 +306,7 @@ struct ProtectedMediaLogicTests {
     media.setOff(false, for: "example.com")
     #expect(media.activeTabShows(video, in: 1) == nil)
     media.tabRequestedProtectedMedia(1, url: video, isPlaying: false)
-    await clock.end(after: 2)
+    await clock.end(media.waits[1])
     #expect(media.activeTabShows(video, in: 1) != nil)
   }
 }
@@ -474,23 +488,28 @@ struct ProtectedMediaWindowTests {
   }
 
   /// The engine's call reaches the model, and the end of the wait the window,
-  /// with nothing else changing; a tab left meanwhile has the message once
-  /// it's selected.
-  @Test func aFailedAttemptShowsTheBalloon() async {
+  /// with nothing else changing; a tab left meanwhile, whose Space the window
+  /// no longer shows, has the message once it's selected.
+  @Test func aFailedAttemptShowsTheBalloon() async throws {
     defer { close() }
     let clock = ProtectedMediaLogicTests.Clock()
     clock.install(in: model.protectedMedia)
     let tab = browser.addTab(title: "Video", url: "https://video.example.com/")
     let second = browser.addTab(title: "Second", url: "https://second.example/")
     settle()
-    browser.host.requestProtectedMedia(in: second.tabID)
-    await clock.end()
+    browser.host.requestProtectedMedia(in: second)
+    await clock.end(model.protectedMedia.waits[second.tabID])
     settle()
     #expect(message == ProtectedMediaMessage(tabID: second.tabID, site: "second.example"))
-    browser.host.requestProtectedMedia(in: tab.tabID)
-    await clock.end(after: 2)
+    let work = try #require(browser.host.createSpace(named: "Work", icon: nil))
+    browser.showSpace(work)
     settle()
-    #expect(message?.tabID == second.tabID)
+    #expect(!model.allTabs.contains { $0.tabID == tab.tabID })
+    browser.host.requestProtectedMedia(in: tab)
+    await clock.end(model.protectedMedia.waits[tab.tabID])
+    settle()
+    #expect(message == nil)
+    browser.showSpace(FakeHost.homeID)
     browser.activate(tab: tab.tabID)
     settle()
     #expect(message?.tabID == tab.tabID)

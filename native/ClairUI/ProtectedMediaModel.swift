@@ -91,7 +91,7 @@ final class ProtectedMediaModel {
   /// By tab; one that closed leaves its own, as no other tab takes its ID.
   @ObservationIgnored private var records: [TabID: String] = [:]
   private(set) var attempts: [TabID: ProtectedMediaAttempt] = [:]
-  @ObservationIgnored private var waits: [TabID: Task<Void, Never>] = [:]
+  @ObservationIgnored private(set) var waits: [TabID: Task<Void, Never>] = [:]
 
   /// Waits out an attempt's time; tests replace it so they don't depend on the
   /// clock.
@@ -119,11 +119,13 @@ final class ProtectedMediaModel {
   }
 
   /// A tab's page changed, wherever the tab is: one that left its service or
-  /// its site has the message to show again, and one that plays after all, or
-  /// moved on to a known service's page, didn't fail.
+  /// its site has the message to show again. One that plays before its time is
+  /// up didn't fail, and one that moved on to a known service's page before its
+  /// message showed has that service's.
   func tabChanged(_ tabID: TabID, url: URL?, isPlaying: Bool = false) {
     if let attempt = attempts[tabID],
-      site(for: url) != attempt.site || (attempt.state != .shown && (isPlaying || sites.entry(for: url) != nil))
+      site(for: url) != attempt.site || (attempt.state == .waiting && isPlaying)
+        || (attempt.state != .shown && sites.entry(for: url) != nil)
     {
       endAttempt(in: tabID)
     }
