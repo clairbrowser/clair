@@ -64,6 +64,11 @@ final class PopoverButton: IconButton {
 
   override func hoverChanged(_ isHovered: Bool) {
     super.hoverChanged(isHovered)
+    showHover(isHovered)
+  }
+
+  /// Lights and grows the face under the pointer, or puts it back.
+  func showHover(_ isHovered: Bool) {
     let isLit = isHovered && isEnabled
     face.show(lit: isLit, grown: isLit && !reducesMotion(), animated: window != nil && !reducesMotion())
   }

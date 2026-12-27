@@ -11,14 +11,6 @@ import Testing
 @MainActor
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct PopoverButtonTests {
-  private func hover(_ button: PopoverButton, _ isOver: Bool) throws {
-    let event = try #require(
-      NSEvent.mouseEvent(
-        with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-        eventNumber: 0, clickCount: 0, pressure: 0))
-    if isOver { button.hover.mouseEntered(with: event) } else { button.hover.mouseExited(with: event) }
-  }
-
   /// A tile, and a title's button at the width it asks for and stretched.
   @Test func itsLayoutIsSound() {
     expectSoundLayout(of: PopoverButton(symbol: "link", help: "Copy Link"), sizes: [PopoverButton.Metrics.tile])
@@ -28,21 +20,22 @@ struct PopoverButtonTests {
   }
 
   /// Under the pointer it lights and grows, a wide one's edges by as many
-  /// points as a tile's, and with Reduce Motion it only lights.
+  /// points as a tile's, and with Reduce Motion it only lights. Without the
+  /// pointer itself, whose tooltip is the app's one, which other suites read.
   @Test func itAnswersThePointer() throws {
     let wide = PopoverButton(title: "Open in Safari")
     wide.setFrameSize(NSSize(width: 192, height: 32))
     wide.layoutSubtreeIfNeeded()
     wide.reducesMotion = { false }
-    try hover(wide, true)
+    wide.showHover(true)
     #expect(wide.face.isLit && wide.face.isGrown)
     let transform = try #require(wide.face.layer).sublayerTransform
     #expect(abs(transform.m11 - 1.005) < 0.0001 && abs(transform.m22 - 1.02) < 0.0001)
-    try hover(wide, false)
+    wide.showHover(false)
     #expect(!wide.face.isLit && !wide.face.isGrown)
     #expect(CATransform3DIsIdentity(try #require(wide.face.layer).sublayerTransform))
     wide.reducesMotion = { true }
-    try hover(wide, true)
+    wide.showHover(true)
     #expect(wide.face.isLit && !wide.face.isGrown)
   }
 

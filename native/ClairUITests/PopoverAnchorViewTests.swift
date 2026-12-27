@@ -18,6 +18,8 @@ struct PopoverAnchorViewTests {
     var isOpen = false
     var shows = "first"
     var closes = 0
+    /// How many times the anchor said its popover goes.
+    var goes = 0
   }
 
   private static var windows: [NSWindow] = []
@@ -181,7 +183,7 @@ struct PopoverAnchorViewTests {
       closed: {
         model.closes += 1
         model.isOpen = false
-      })
+      }, gone: { model.goes += 1 })
     prompt.reducesMotion = { reducesMotion }
     prompt.frame = anchor.frame
     anchor.removeFromSuperview()
@@ -190,7 +192,9 @@ struct PopoverAnchorViewTests {
   }
 
   /// The model learns before the closing animation, only once, and another
-  /// popover can show while the first still leaves.
+  /// popover can show while the first still leaves. The anchor says at once
+  /// that it goes, too, which gives the page the keyboard: keys typed during
+  /// the animation were lost.
   @Test func canTellAsItStartsToLeave() throws {
     let anchor = promptAnchor()
     open()
@@ -199,6 +203,7 @@ struct PopoverAnchorViewTests {
     first.performClose(nil)
     #expect(anchor.popover == nil)
     #expect(model.closes == 1 && !model.isOpen)
+    #expect(model.goes == 1)
     open()
     #expect(anchor.popover != nil && anchor.popover !== first)
     #expect(runLoop(within: 2, until: { !first.isShown }), "The first popover didn't finish closing")
