@@ -42,6 +42,16 @@ struct ToolbarPreferenceTests {
     #expect(first.model.showsPageHeader && second.model.showsPageHeader)
   }
 
+  /// Off until turned on, as in Arc. The key is a stored format.
+  @Test func theFullURLReachesEveryWindow() {
+    let first = makeWindow()
+    let second = makeWindow()
+    #expect(!first.model.showsFullURL && !second.model.showsFullURL)
+    defaults.set(true, forKey: "ClairShowsFullURLInToolbar")
+    #expect(first.model.showsFullURL && second.model.showsFullURL)
+    #expect(makeWindow().model.showsFullURL)
+  }
+
   @Test(arguments: [true, false])
   func onePaneFollowsThePreference(showsToolbar: Bool) {
     let policy = PageHeaderPolicy(showsToolbar: showsToolbar, paneCount: 1)

@@ -404,6 +404,33 @@ struct PageHeaderTests {
     test.expectEachChangesOnce(widening)
   }
 
+  /// A URL longer than the toolbar is cut and every control stays; only once
+  /// the controls come to its host do they leave, in the same order as for
+  /// the host alone, and each comes back (`page-toolbar`, "A long URL in the
+  /// toolbar").
+  @Test func aLongURLIsCutBeforeAnyControlLeaves() throws {
+    model.prefersFullURL = true
+    browser.addTab(title: "Example", url: "https://example.com/" + String(repeating: "path/", count: 80))
+    controller.extensionActionsDidChange([
+      FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
+    ])
+    let test = header(width: 700)
+    let narrowing = test.walk(from: 700, to: 0)
+    for step in narrowing { test.expectWhole(step) }
+    let first = narrowing[0]
+    #expect(first.names == ["toggle", "back", "forward", "reload", "link", "host", "ext:one", "ext:two", "site", "split"])
+    // Cut, and filling the room between the two groups.
+    let host = try #require(first["host"])
+    #expect(host.width < test.header.host.label.intrinsicContentSize.width)
+    #expect(host.width > first.wholeHostWidth + 50)
+    #expect(Array(test.order(ofLeaving: narrowing).prefix(3)) == ["reload+link", "ext:one", "ext:two"])
+    let widening = test.walk(from: 0, to: 700)
+    for step in widening { test.expectWhole(step) }
+    test.expectEachChangesOnce(narrowing)
+    test.expectEachChangesOnce(widening)
+    #expect(widening.last!.names == first.names)
+  }
+
   /// A pinned extension the toolbar leaves out is in the Site Control
   /// Center, opened from the toolbar's button, and its tile runs it
   /// (`page-toolbar` delta, "Left-out extension").
@@ -535,6 +562,23 @@ struct PageHeaderTests {
     layOut(header)
     #expect(header.host.label.stringValue == "other.example")
     #expect(header.host.accessibilityLabel() == "other.example")
+  }
+
+  /// The full URL shows and goes with its preference, and only while the
+  /// toolbar is on: a split's pane headers show without it too.
+  @Test func theHostFollowsTheFullURLPreference() {
+    let (mail, _) = split()
+    browser.change(current(mail).with(url: "https://mail.example/inbox?page=2"))
+    let header = controller.toolbar
+    layOut(header)
+    #expect(header.host.label.stringValue == "mail.example")
+    model.prefersFullURL = true
+    layOut(header)
+    #expect(header.host.label.stringValue == "https://mail.example/inbox?page=2")
+    #expect(header.host.accessibilityLabel() == "https://mail.example/inbox?page=2")
+    model.showsToolbar = false
+    layOut(header)
+    #expect(header.host.label.stringValue == "mail.example")
   }
 
   @Test func aPinnedExtensionComesAndGoes() {
@@ -782,7 +826,26 @@ struct PageHeaderTests {
 
   // MARK: Menus
 
-  /// Copy URL and Hide Toolbar over a blank part, a disabled button and the
+  /// Show Full URL changes the preference Settings shows, and turns into
+  /// Hide Full URL.
+  @Test func theHeadersMenuShowsAndHidesTheFullURL() throws {
+    browser.addTab(title: "Example", url: "https://example.com/docs")
+    settle()
+    let header = controller.toolbar
+    func choose(_ title: String) throws {
+      let menu = try #require(header.menu(for: try event(.rightMouseDown, at: NSPoint(x: header.host.frame.midX, y: 16), in: header)))
+      menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == title }))
+      layOut(header)
+    }
+    try choose("Show Full URL")
+    #expect(controller.toolbarPreference.showsFullURL)
+    #expect(header.host.label.stringValue == "https://example.com/docs")
+    try choose("Hide Full URL")
+    #expect(!controller.toolbarPreference.showsFullURL)
+    #expect(header.host.label.stringValue == "example.com")
+  }
+
+  /// Copy URL, Show Full URL and Hide Toolbar over a blank part, a disabled button and the
   /// host; nothing over an enabled button or the not-secure lock.
   @Test func theHeadersMenu() throws {
     let tab = browser.addTab(title: "Example", url: "http://example.com/")
@@ -797,10 +860,10 @@ struct PageHeaderTests {
       return NSPoint(x: frame.midX, y: frame.midY)
     }
     let blank = NSPoint(x: header.reload.convert(header.reload.bounds, to: header).maxX + 30, y: 16)
-    #expect(try titles(at: blank) == ["Copy URL", "", "Hide Toolbar"])
-    #expect(try titles(at: middle(header.host)) == ["Copy URL", "", "Hide Toolbar"])
+    #expect(try titles(at: blank) == ["Copy URL", "", "Show Full URL", "Hide Toolbar"])
+    #expect(try titles(at: middle(header.host)) == ["Copy URL", "", "Show Full URL", "Hide Toolbar"])
     #expect(!header.back.isEnabled)
-    #expect(try titles(at: middle(header.back)) == ["Copy URL", "", "Hide Toolbar"])
+    #expect(try titles(at: middle(header.back)) == ["Copy URL", "", "Show Full URL", "Hide Toolbar"])
     #expect(try titles(at: middle(header.reload)) == nil)
     #expect(header.isShown(header.notSecure))
     #expect(try titles(at: middle(header.notSecure)) == nil)
@@ -1127,10 +1190,9 @@ struct HeaderUnderTest {
     return controls
   }
 
-  /// The host's width with its whole text and its background's padding.
-  var wholeHostWidth: CGFloat {
-    header.host.label.intrinsicContentSize.width + 2 * Metrics.PageHeader.hostPadding
-  }
+  /// The host's width with its background's padding and its whole text, or a
+  /// full URL's up to the end of the host.
+  var wholeHostWidth: CGFloat { header.host.wholeWidth }
 
   /// Resizes the header and lays its window out, as AppKit does before it
   /// draws: again while what a pass did asks for another.

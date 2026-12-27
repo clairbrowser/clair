@@ -31,6 +31,32 @@ struct URLDisplayTests {
     #expect(URLDisplay.text(for: tab) == "chrome://settings/")
   }
 
+  @Test func theFullURLIsSplitAroundItsHost() {
+    func address(_ url: String, _ host: String) -> URLDisplay.Address {
+      URLDisplay.fullAddress(urlText: url, host: host)
+    }
+    #expect(address("https://www.example.com/docs?page=2#top", "example.com")
+      == .init(lead: "https://www.", host: "example.com", tail: "/docs?page=2#top"))
+    #expect(address("http://localhost:3000/", "localhost") == .init(lead: "http://", host: "localhost", tail: ":3000/"))
+    // Its scheme holds the host's text too.
+    #expect(address("https://https.example/https.example", "https.example")
+      == .init(lead: "https://", host: "https.example", tail: "/https.example"))
+    // An @ after the host is the path's; the user name could pass for a site.
+    #expect(address("https://example.com/@user", "example.com")
+      == .init(lead: "https://", host: "example.com", tail: "/@user"))
+    #expect(address("https://bank.example:pw@evil.example/", "evil.example")
+      == .init(lead: "https://", host: "evil.example", tail: "/"))
+  }
+
+  @Test func onlyAWebPageHasMoreThanItsHost() {
+    let page = FakeTab(id: 1, url: "https://example.com/a")
+    #expect(URLDisplay.address(for: page, full: true)?.text == "https://example.com/a")
+    #expect(URLDisplay.address(for: page, full: false) == .init(host: "example.com"))
+    let settings = FakeTab(id: 1, url: "chrome://settings/")
+    #expect(URLDisplay.address(for: settings, full: true) == .init(host: "chrome://settings/"))
+    #expect(URLDisplay.address(for: FakeTab(id: 1, url: "chrome://newtab/"), full: true) == nil)
+  }
+
   @Test func newTabPageShowsThePlaceholder() {
     let tab = FakeTab(id: 1, url: "chrome://newtab/")
     #expect(URLDisplay.text(for: tab) == nil)

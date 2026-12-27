@@ -45,6 +45,41 @@ enum URLDisplay {
     }
   }
 
+  /// What the toolbar shows for a tab: a URL's host, or with `full` a web
+  /// page's whole URL around it. `lead` and `tail` are dimmed, and `tail` is
+  /// cut short before anything beside it gives way.
+  struct Address: Equatable {
+    var lead = ""
+    var host: String
+    var tail = ""
+
+    var text: String { lead + host + tail }
+  }
+
+  /// The toolbar's text, or nil for the placeholder.
+  static func address(for tab: (any ClairTab)?, full: Bool) -> Address? {
+    guard let text = text(for: tab) else { return nil }
+    guard full, let tab, ["http", "https"].contains(tab.url?.scheme?.lowercased()) else { return Address(host: text) }
+    return fullAddress(urlText: tab.urlText, host: text)
+  }
+
+  /// `urlText` in its three parts, `host` as `text(for:)` gives it. The user
+  /// name and password are left out: they're private, and
+  /// "https://bank.example@evil.example/" reads as the bank's.
+  static func fullAddress(urlText: String, host: String) -> Address {
+    guard let scheme = urlText.range(of: "://") else { return Address(host: host) }
+    let rest = urlText[scheme.upperBound...]
+    var authority = rest.prefix { !"/?#".contains($0) }
+    let tail = rest[authority.endIndex...]
+    if let at = authority.lastIndex(of: "@") { authority = authority[authority.index(after: at)...] }
+    let lead = String(urlText[..<scheme.upperBound])
+    guard !host.isEmpty, let site = authority.range(of: host) else {
+      return Address(lead: lead, host: String(authority), tail: String(tail))
+    }
+    return Address(
+      lead: lead + authority[..<site.lowerBound], host: host, tail: String(authority[site.upperBound...] + tail))
+  }
+
   /// The host without a leading "www.", as Arc shows it, unless nothing
   /// would be left but a public suffix's worth ("www.com").
   static func withoutWWW(_ host: String) -> String {

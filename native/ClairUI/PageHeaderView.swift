@@ -8,9 +8,9 @@ import ClairHost
 /// The toolbar above a page, a split's pane header or the Peek's toolbar, in
 /// AppKit: the sidebar's browser controls, moved. Its blank areas move the
 /// window and act as a title bar whatever the window dragging preference, and
-/// right-clicking them, or the host, offers Copy URL and Hide Toolbar. Its
-/// card pins it across its top; it's as tall as its controls and their
-/// insets.
+/// right-clicking them, or the host, offers Copy URL, Show Full URL and Hide
+/// Toolbar. Its card pins it across its top; it's as tall as its controls and
+/// their insets.
 ///
 /// Three parts in a row: the leading group, the host centred on the card, and
 /// the trailing group. Each group is one stack view, which leaves out the
@@ -49,6 +49,10 @@ final class PageHeaderView: TitleBarAreaView {
   /// apart: a group overflowing by a point weighs more than the host cut
   /// by two.
   enum Priority {
+    /// How hard what follows the host in a full URL resists being cut: less
+    /// than anything beside it. Cutting it by two points gives each side one,
+    /// so twice this is still below `optional`.
+    static let urlTail = NSLayoutConstraint.Priority(15)
     /// How hard a group keeps to its controls' width: hardly. A group fills
     /// the room beside the host, and what it doesn't use is no one's.
     static let groupHugging = NSLayoutConstraint.Priority(20)
@@ -190,6 +194,8 @@ final class PageHeaderView: TitleBarAreaView {
   private var laidOut = LaidOut()
   /// Whether the host showed its whole text as it last laid out.
   private var hostWasWhole = false
+  /// The width a full URL took past the end of its host as it last laid out.
+  private var hostSlack: CGFloat = 0
   /// The controls the header shows, by arranged view, with how readily
   /// their group leaves each out, as last set.
   private var wanted: [ObjectIdentifier: Float] = [:]
@@ -597,7 +603,9 @@ final class PageHeaderView: TitleBarAreaView {
       // By the least widths: reload with the link icon stretches over what
       // its group doesn't use.
       let used = held.reduce(0) { $0 + $1.fittingSize.width } + spacing * CGFloat(max(0, held.count - 1))
-      var room = group.bounds.width - used
+      // What follows the host in a full URL gives its room up, to both sides
+      // alike.
+      var room = group.bounds.width - used + hostSlack / 2
       // Within a point: a pixel or two on the screen.
       if room < 1 { laidOut.tight.insert(ObjectIdentifier(group)) }
       let next = group.arrangedSubviews
@@ -668,6 +676,13 @@ final class PageHeaderView: TitleBarAreaView {
       hostWasWhole = isWhole
       needsUpdateConstraints = true
     }
+    // A full URL takes up a change of width by itself: the groups beside it
+    // keep theirs and don't lay out, but the room they could have changes.
+    let slack = max(0, host.frame.width - host.wholeWidth)
+    if slack != hostSlack {
+      hostSlack = slack
+      groupsDidLayout()
+    }
     controlsDidLayout()
   }
 
@@ -715,7 +730,7 @@ final class PageHeaderView: TitleBarAreaView {
         button.isWindowKey = state.isWindowKey
       }
       for (_, button) in indicators { button.isWindowKey = state.isWindowKey }
-      host.show(text: state.hostText, isPlaceholder: state.isPlaceholder)
+      host.show(state.address, isPlaceholder: state.isPlaceholder)
     }
     if !sameActions || state.isWindowKey != self.state?.isWindowKey {
       showExtensions(actions, isWindowKey: state.isWindowKey)
@@ -900,8 +915,7 @@ final class PageHeaderView: TitleBarAreaView {
   override func otherMouseDown(with event: NSEvent) {}
   override func otherMouseUp(with event: NSEvent) {}
 
-  /// Copy URL and Hide Toolbar, over a blank part, a disabled button or the
-  /// host. A right click on an enabled button, which passes it on, and on
+  /// The toolbar's menu, over a blank part, a disabled button or the host. A right click on an enabled button, which passes it on, and on
   /// the not-secure lock does nothing.
   override func menu(for event: NSEvent) -> NSMenu? {
     let point = convert(event.locationInWindow, from: nil)
@@ -916,23 +930,25 @@ final class PageHeaderView: TitleBarAreaView {
     return toolbarMenu()
   }
 
-  /// The toolbar's menu: Copy URL and Hide Toolbar, as in Arc.
+  /// The toolbar's menu: Copy URL, Show Full URL and Hide Toolbar, as in Arc.
   private func toolbarMenu() -> NSMenu {
     let paneTabID = pane.tabID
     let items = Self.menuItems(
-      canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar,
+      canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar, showsFullURL: model.showsFullURL,
       copy: { [weak self] in
         if let paneTabID { self?.actions?.copyURL(of: paneTabID) } else { self?.actions?.copyURL() }
       },
+      setFullURL: { [weak self] in self?.actions?.setFullURLShown($0) },
       hide: { [weak self] in self?.actions?.setToolbarShown(false) })
     return MenuBuilder.menu(items)
   }
 
-  /// Copy URL when there's one to copy, and Hide Toolbar only while the
-  /// preference is on: a split's pane headers show with it off, and hiding
-  /// them would do nothing.
+  /// Copy URL when there's one to copy, and Show Full URL and Hide Toolbar
+  /// only while the toolbar preference is on: a split's pane headers show with
+  /// it off, and neither would do anything to them.
   static func menuItems(
-    canCopy: Bool, showsToolbar: Bool, copy: @escaping () -> Void, hide: @escaping () -> Void
+    canCopy: Bool, showsToolbar: Bool, showsFullURL: Bool, copy: @escaping () -> Void,
+    setFullURL: @escaping (Bool) -> Void, hide: @escaping () -> Void
   ) -> [MenuBuilder.Entry] {
     var items: [MenuBuilder.Entry] = []
     if canCopy {
@@ -945,6 +961,7 @@ final class PageHeaderView: TitleBarAreaView {
     }
     if showsToolbar {
       if !items.isEmpty { items.append(.separator) }
+      items.append(.action(ToolbarPreference.fullURLMenuTitle(isOn: showsFullURL), { setFullURL(!showsFullURL) }))
       items.append(.action(ToolbarPreference.menuTitle(isOn: true), hide))
     }
     return items
@@ -1031,7 +1048,8 @@ final class HeaderSlotView: NSView {
 ///
 /// It's as wide as its text and the background's padding, and its text is
 /// cut short with an ellipsis before the controls beside it leave
-/// (`PageHeaderView.Priority.host`).
+/// (`PageHeaderView.Priority.host`). With the full URL, what follows the host
+/// is cut before any control leaves (`PageHeaderView.Priority.urlTail`).
 final class PageHeaderHostView: NSControl {
   /// How far a press may move, and how long it may last, and still click:
   /// a press that moves 4 pt or lasts 0.7 s clicks, one that moves 5 pt or
@@ -1045,6 +1063,12 @@ final class PageHeaderHostView: NSControl {
   var contextMenu: () -> NSMenu? = { nil }
 
   private let fill = FadingFillView(cornerRadius: PageHeaderHostView.cornerRadius)
+  /// Keeps a full URL's text up to the end of its host, while something follows.
+  private lazy var keepsHost: NSLayoutConstraint = {
+    let constraint = label.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
+    constraint.priority = PageHeaderView.Priority.host
+    return constraint
+  }()
   let label = NSTextField.label(font: Metrics.PageHeader.hostFont, isElement: false)
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
   private var press: (point: NSPoint, time: TimeInterval)?
@@ -1112,14 +1136,52 @@ final class PageHeaderHostView: NSControl {
   /// one opens the command bar.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
 
-  func show(text: String, isPlaceholder: Bool) {
-    label.stringValue = text
-    label.textColor = isPlaceholder ? .secondaryLabelColor : .primary(opacity: 0.75)
-    setAccessibilityLabel(text)
+  func show(_ address: URLDisplay.Address, isPlaceholder: Bool) {
+    let color: NSColor = isPlaceholder ? .secondaryLabelColor : .primary(opacity: 0.75)
+    if address.lead.isEmpty, address.tail.isEmpty {
+      label.stringValue = address.text
+      label.textColor = color
+    } else {
+      label.attributedStringValue = Self.attributed(address, color: color)
+    }
+    setAccessibilityLabel(address.text)
+    let whole = label.intrinsicContentSize.width
+    if address.tail.isEmpty {
+      textWidth = whole
+    } else {
+      // Up to the end of the host, with the ellipsis that follows it.
+      let cut = Self.attributed(.init(lead: address.lead, host: address.host, tail: "…"), color: color)
+      let inset = whole - label.attributedStringValue.size().width
+      textWidth = min(whole, (cut.size().width + inset).rounded(.up))
+    }
+    keepsHost.constant = textWidth
+    keepsHost.isActive = !address.tail.isEmpty
+    label.setContentCompressionResistancePriority(
+      address.tail.isEmpty ? PageHeaderView.Priority.host : PageHeaderView.Priority.urlTail, for: .horizontal)
   }
 
-  /// Its width with its whole text and the background's padding.
-  var wholeWidth: CGFloat { label.intrinsicContentSize.width + 2 * Metrics.PageHeader.hostPadding }
+  /// The URL with what's around its host dimmed. The paragraph style says how
+  /// it's cut: an attributed string doesn't take the label's.
+  private static func attributed(_ address: URLDisplay.Address, color: NSColor) -> NSAttributedString {
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.lineBreakMode = .byTruncatingTail
+    let text = NSMutableAttributedString()
+    for (part, color) in [
+      (address.lead, .secondaryLabelColor), (address.host, color), (address.tail, .secondaryLabelColor),
+    ] {
+      text.append(
+        NSAttributedString(
+          string: part,
+          attributes: [.font: Metrics.PageHeader.hostFont, .foregroundColor: color, .paragraphStyle: paragraph]))
+    }
+    return text
+  }
+
+  /// Its text's width as far as controls make way for it: all of it, or a
+  /// full URL's up to the end of its host.
+  private var textWidth: CGFloat = 0
+  /// The same with the background's padding.
+  var wholeWidth: CGFloat { textWidth + 2 * Metrics.PageHeader.hostPadding }
 
   override func hitTest(_ point: NSPoint) -> NSView? {
     super.hitTest(point) != nil ? self : nil
