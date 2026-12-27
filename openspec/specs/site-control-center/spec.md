@@ -39,6 +39,17 @@ The Site Control Center SHALL open and close with macOS's own popover animation,
 - **WHEN** Reduce Motion is on and the user opens the Site Control Center and closes it
 - **THEN** it shows at once and goes at once, without a fade or a change of size
 
+### Requirement: The keyboard in the Site Control Center
+While macOS's keyboard navigation is on, the Site Control Center SHALL open with no control focused, so that no focus ring shows. Tab SHALL then focus its first control, and each further Tab the next, going round to the first after the last; Shift+Tab SHALL go the other way. Esc SHALL close it whether or not a control is focused.
+
+#### Scenario: Opening
+- **WHEN** keyboard navigation is on and the user clicks the site-controls button
+- **THEN** the Site Control Center opens with no focus ring
+
+#### Scenario: Tab
+- **WHEN** it has just opened and the user presses Tab twice
+- **THEN** the first control shows a focus ring, and then the second one instead
+
 ### Requirement: Button stays while the Site Control Center is open
 While the Site Control Center is open, the site-controls button SHALL stay shown, wherever the pointer is.
 

@@ -67,10 +67,6 @@ final class PopoverButton: IconButton {
     let isLit = isHovered && isEnabled
     face.show(lit: isLit, grown: isLit && !reducesMotion(), animated: window != nil && !reducesMotion())
   }
-
-  override func drawFocusRingMask() {
-    NSBezierPath(roundedRect: bounds, xRadius: Metrics.cornerRadius, yRadius: Metrics.cornerRadius).fill()
-  }
 }
 
 /// The button's colours, for the appearance they're drawn in.

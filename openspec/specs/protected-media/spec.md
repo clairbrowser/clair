@@ -95,6 +95,13 @@ The balloon SHALL open and close with the Site Control Center's motion (`site-co
 - **WHEN** Reduce Motion is on and the balloon opens
 - **THEN** it shows at once, without a fade or a change of size
 
+### Requirement: The keyboard in the balloon
+The balloon SHALL take the keyboard as the Site Control Center does (`site-control-center`): it opens with no control focused, and Tab goes through its two buttons.
+
+#### Scenario: Opening and Tab
+- **WHEN** keyboard navigation is on, the balloon opens and the user presses Tab
+- **THEN** no focus ring shows until Tab is pressed, and then one shows on "Open in Safari"
+
 ### Requirement: Closing the balloon
 The balloon SHALL stay until the user clicks outside it, presses Esc or chooses one of its buttons. It SHALL also close when the Site Control Center opens, when another tab becomes the active one, when the tab leaves the page's site, and when its site-controls button stops showing. It SHALL NOT close after a time.
 

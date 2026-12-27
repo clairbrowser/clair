@@ -431,7 +431,9 @@ class IconButton: NSButton {
   }
 
   override var focusRingMaskBounds: NSRect { bounds }
-  override func drawFocusRingMask() { bounds.fill() }
+  override func drawFocusRingMask() {
+    NSBezierPath(roundedRect: bounds, xRadius: cornerRadius, yRadius: cornerRadius).fill()
+  }
 
   override func performClick(_ sender: Any?) {
     if let onPress {

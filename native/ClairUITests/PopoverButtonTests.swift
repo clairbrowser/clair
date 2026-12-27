@@ -54,3 +54,46 @@ struct PopoverButtonTests {
     #expect(titled.accessibilityLabel() == "Open in Safari" && !titled.showsTooltip)
   }
 }
+
+/// Tab from a popover's content, which has the keyboard as the popover opens.
+@MainActor
+struct PopoverTabTests {
+  private final class Control: NSView {
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { true }
+  }
+
+  private func press(_ keyCode: UInt16, _ modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
+    try #require(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
+        characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: keyCode))
+  }
+
+  /// Through the controls that show, however deep, round the ends, and back
+  /// with Shift; any other key is left alone. Tab used to stay at the first.
+  @Test func itGoesToTheControls() throws {
+    let content = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+    let window = NSWindow(contentRect: content.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView = content
+    defer { window.close() }
+    #expect(try !content.tabsThroughPopover(press(48)), "With no control, Tab went somewhere")
+    let hidden = NSView(), row = NSView(), first = Control(), last = Control()
+    hidden.isHidden = true
+    hidden.addSubview(Control())
+    row.addSubview(first)
+    for view in [hidden, row, last] { content.addSubview(view) }
+    #expect(try content.tabsThroughPopover(press(48)))
+    #expect(window.firstResponder === first)
+    #expect(try content.tabsThroughPopover(press(48)))
+    #expect(window.firstResponder === last)
+    #expect(try content.tabsThroughPopover(press(48)))
+    #expect(window.firstResponder === first)
+    #expect(try content.tabsThroughPopover(press(48, .shift)))
+    #expect(window.firstResponder === last)
+    #expect(try !content.tabsThroughPopover(press(53)))
+    #expect(try !content.tabsThroughPopover(press(48, .control)))
+    #expect(window.firstResponder === last)
+  }
+}

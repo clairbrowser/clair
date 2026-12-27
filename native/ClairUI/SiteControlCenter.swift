@@ -123,17 +123,17 @@ final class SiteControlCenterViewController: NSViewController {
     if preferredContentSize != size { preferredContentSize = size }
   }
 
-  /// With Full Keyboard Access, the first tile has the keyboard, so Tab
-  /// starts from it: the window gives it as it becomes key, or the view
-  /// takes it as it appears.
+  /// With keyboard navigation on, the content has the keyboard, so Esc closes
+  /// the popover and Tab goes to its first control: the window gives it as it
+  /// becomes key, or the view takes it as it appears.
   override func viewWillAppear() {
     super.viewWillAppear()
-    (view as? SiteControlCenterView)?.focusFirstControl(initially: true)
+    (view as? SiteControlCenterView)?.takeFocusAsPopoverOpens(initially: true)
   }
 
   override func viewDidAppear() {
     super.viewDidAppear()
-    (view as? SiteControlCenterView)?.focusFirstControl(initially: false)
+    (view as? SiteControlCenterView)?.takeFocusAsPopoverOpens(initially: false)
   }
 }
 
@@ -349,11 +349,13 @@ final class SiteControlCenterView: NSView {
     actions?.openInNewTab(url)
   }
 
-  /// Gives the keyboard to the first tile while Full Keyboard Access is on,
-  /// so the keyboard can work the popover from the start.
-  func focusFirstControl(initially: Bool) {
-    let first: NSView = grid.tiles.first?.button ?? grid.addTile
-    first.takeFocusAsPopoverOpens(initially: initially)
+  /// It has the keyboard as the popover opens, rather than its first control,
+  /// which would show a focus ring before anyone pressed a key. Tab doesn't
+  /// stop at it.
+  override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled }
+  override var canBecomeKeyView: Bool { false }
+  override func keyDown(with event: NSEvent) {
+    if !tabsThroughPopover(event) { super.keyDown(with: event) }
   }
 
   private func moreMenu() -> NSMenu {
@@ -891,13 +893,34 @@ private final class MoreGlyph: NSView, TintedGlyph {
 }
 
 extension NSView {
-  /// Takes the keyboard in a popover that opens, as its first control, while
-  /// Full Keyboard Access is on and nothing else has it; Tab goes on from it
-  /// in the order the controls show. `initially`, before the popover shows,
-  /// it's the window's first responder for when it's first made key, which
-  /// draws its focus ring as the popover appears; else, as
-  /// the popover appears, it takes the keyboard if the window didn't give it,
-  /// and its ring is drawn again as the window becomes key.
+  /// For a popover's content: Tab gives the keyboard to the next control that
+  /// takes it, or the first when the content itself has it, and Shift+Tab to
+  /// the one before, or the last, going round the ends. AppKit doesn't move it
+  /// between a popover's controls on its own. Answers whether `event` was one
+  /// of them.
+  func tabsThroughPopover(_ event: NSEvent) -> Bool {
+    let modifiers = event.modifierFlags.intersection([.shift, .command, .control, .option])
+    guard event.keyCode == 48, modifiers.isEmpty || modifiers == .shift else { return false }
+    func controls(in view: NSView) -> [NSView] {
+      view.subviews.filter { !$0.isHidden }.flatMap { ($0.canBecomeKeyView ? [$0] : []) + controls(in: $0) }
+    }
+    let controls = controls(in: self)
+    guard let window, !controls.isEmpty else { return false }
+    let isBack = modifiers == .shift
+    var next = isBack ? controls.count - 1 : 0
+    if let current = controls.firstIndex(where: { $0 === window.firstResponder }) {
+      next = (current + (isBack ? controls.count - 1 : 1)) % controls.count
+    }
+    return window.makeFirstResponder(controls[next])
+  }
+
+  /// Takes the keyboard in a popover that opens, as its content or its first
+  /// control, while keyboard navigation is on and nothing else has it.
+  /// `initially`, before the popover shows, it's the window's first responder
+  /// for when it's first made key, which draws a control's focus ring as the
+  /// popover appears; else, as the popover appears, it takes the keyboard if
+  /// the window didn't give it, and a control's ring is drawn again as the
+  /// window becomes key.
   func takeFocusAsPopoverOpens(initially: Bool) {
     guard let window, acceptsFirstResponder else { return }
     window.autorecalculatesKeyViewLoop = true

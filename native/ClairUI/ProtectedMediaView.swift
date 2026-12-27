@@ -35,16 +35,16 @@ final class ProtectedMediaViewController: NSViewController {
     preferredContentSize = content.fittingSize
   }
 
-  /// With Full Keyboard Access, "Open in Safari" has the keyboard, as the
-  /// first control of the Site Control Center has.
+  /// With keyboard navigation on, the content has the keyboard, as the Site
+  /// Control Center's does.
   override func viewWillAppear() {
     super.viewWillAppear()
-    content.open.takeFocusAsPopoverOpens(initially: true)
+    content.takeFocusAsPopoverOpens(initially: true)
   }
 
   override func viewDidAppear() {
     super.viewDidAppear()
-    content.open.takeFocusAsPopoverOpens(initially: false)
+    content.takeFocusAsPopoverOpens(initially: false)
   }
 }
 
@@ -75,6 +75,14 @@ final class ProtectedMediaView: ElementView {
 
   var onOpen: () -> Void = {}
   var onCopy: () -> Void = {}
+
+  /// It has the keyboard as the balloon opens, with no focus ring, and Tab goes
+  /// on to "Open in Safari".
+  override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled }
+  override var canBecomeKeyView: Bool { false }
+  override func keyDown(with event: NSEvent) {
+    if !tabsThroughPopover(event) { super.keyDown(with: event) }
+  }
 
   let open = PopoverButton(title: ProtectedMediaView.openInSafari)
   let copy = PopoverButton(symbol: "link", help: PinsLogic.copyLinkTitle)
