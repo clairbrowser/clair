@@ -168,6 +168,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       profileKind: browser.profileKind, sidebar: preferences.initialState, browserID: browser.browserID,
       shownSpaceID: browser.shownSpaceID, spaces: spaces, updateBanner: updateBanner,
       showsToolbar: toolbarPreference.isOn)
+    model.prefersFullURL = toolbarPreference.showsFullURL
     model.spaceShortcutModifier = spaceShortcutPreference.modifier
     if let protectedMedia = protectedMedia ?? NativeLayer.current?.protectedMedia {
       model.protectedMedia = protectedMedia
@@ -289,11 +290,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-  /// Reads the toolbar preference again; only a change touches the model.
+  /// Reads the toolbar's preferences again; only a change touches the model.
   func refreshToolbarPreference() {
     let isOn = toolbarPreference.isOn
     if model.showsToolbar != isOn {
       model.showsToolbar = isOn
+    }
+    let showsFullURL = toolbarPreference.showsFullURL
+    if model.prefersFullURL != showsFullURL {
+      model.prefersFullURL = showsFullURL
     }
   }
 

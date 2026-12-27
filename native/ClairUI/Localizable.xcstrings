@@ -27363,6 +27363,9 @@
         }
       }
     },
+    "Show full URL when Toolbar is enabled" : {
+      "comment" : "Settings › Advanced: a switch. When on, the toolbar above the page shows the page's whole address, not only its host. \"Toolbar\" is the choice in Settings › General › Location bar."
+    },
     "Show in Finder" : {
       "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads popover.",
       "localizations" : {

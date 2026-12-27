@@ -215,6 +215,10 @@ final class BrowserWindowModel {
   // --- where the browser controls show ---
   /// The toolbar preference, as the window last read it.
   var showsToolbar = true
+  /// The full URL preference, as the window last read it. It counts only
+  /// while the toolbar is on: a split's pane headers show without it too.
+  var prefersFullURL = false
+  var showsFullURL: Bool { showsToolbar && prefersFullURL }
   /// The modifier of the Spaces' number shortcut, as the window last read
   /// it, for the Space switcher's tooltip.
   var spaceShortcutModifier = SpaceShortcutModifier.control

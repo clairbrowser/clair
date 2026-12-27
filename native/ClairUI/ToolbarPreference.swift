@@ -9,6 +9,9 @@ import Foundation
 /// reaches every open window at once.
 struct ToolbarPreference {
   static let key = "ClairShowsToolbar"
+  /// Whether the toolbar shows a page's full URL, not only its host: off
+  /// unless the user turned it on.
+  static let fullURLKey = "ClairShowsFullURLInToolbar"
 
   let defaults: UserDefaults
 
@@ -21,6 +24,8 @@ struct ToolbarPreference {
     get { defaults.bool(forKey: Self.key) }
     nonmutating set { defaults.set(newValue, forKey: Self.key) }
   }
+
+  var showsFullURL: Bool { defaults.bool(forKey: Self.fullURLKey) }
 
   /// The View menu's and the context menus' titles for the change.
   static func menuTitle(isOn: Bool) -> String {

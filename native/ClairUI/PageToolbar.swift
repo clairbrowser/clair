@@ -133,8 +133,10 @@ struct PageHeaderState: Equatable {
   /// the focused pane's, or the page's.
   var isFocusedPane: Bool
   var hasTab: Bool
-  /// The host as the URL field shows it, or the placeholder.
-  var hostText: String
+  /// The host as the URL field shows it, the full URL around it while the
+  /// preference is on, or the placeholder.
+  var address: URLDisplay.Address
+  var hostText: String { address.text }
   var isPlaceholder: Bool
   var showsNotSecure: Bool
   /// The tab's permission indicators, in the order they show.
@@ -172,8 +174,8 @@ struct PageHeaderState: Equatable {
       case .pane(let index): split == nil ? model.toolbarTab : model.paneTab(index)
       }
     hasTab = tab != nil
-    let display = URLDisplay.text(for: tab)
-    hostText = display ?? URLDisplay.placeholder
+    let display = URLDisplay.address(for: tab, full: model.showsFullURL)
+    address = display ?? URLDisplay.Address(host: URLDisplay.placeholder)
     isPlaceholder = display == nil
     showsNotSecure = URLDisplay.showsNotSecure(for: tab)
     let tabIndicators = tab?.indicators ?? []

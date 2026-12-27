@@ -378,6 +378,7 @@ struct AdvancedSettingsView: View {
     comment: "Settings › Advanced: the button that deletes all of Clair's data and quits, after asking.")
 
   @AppStorage(WindowDragPreference.key) private var dragFromPageTop = true
+  @AppStorage(ToolbarPreference.fullURLKey) private var showsFullURL = false
   @AppStorage(RestoreWindowsPreference.key) private var restoreWindows = false
 
   var body: some View {
@@ -388,6 +389,15 @@ struct AdvancedSettingsView: View {
             localized: "Allow window dragging from the top of webpages", bundle: #bundle,
             comment: "Settings › Advanced: a switch. When on, dragging the top strip of a page moves the window."),
           isOn: $dragFromPageTop)
+        Toggle(
+          String(
+            localized: "Show full URL when Toolbar is enabled", bundle: #bundle,
+            comment: """
+              Settings › Advanced: a switch. When on, the toolbar above the page shows the page's whole address, not \
+              only its host. "Toolbar" is the choice in Settings › General › Location bar.
+              """),
+          isOn: $showsFullURL)
+          .accessibilityIdentifier("clair.fullURLToggle")
         Toggle(
           String(
             localized: "Warn before quitting", bundle: #bundle,
