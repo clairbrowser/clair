@@ -51,7 +51,7 @@ final class ProtectedMediaViewController: NSViewController {
 /// The balloon's content: a column of the title, the text and a row of its
 /// two buttons. "Open in Safari" isn't the default button: the balloon can
 /// open while the user types, and a Return meant for the page would press it.
-final class ProtectedMediaView: NSView {
+final class ProtectedMediaView: ElementView {
   static let title = String(
     localized: "Can't play protected media", bundle: #bundle,
     comment: """
@@ -83,7 +83,7 @@ final class ProtectedMediaView: NSView {
     size: NSSize(width: Metrics.copySize, height: Metrics.copySize))
 
   init() {
-    super.init(frame: .zero)
+    super.init(.group, identifier: "clair.protectedMedia")
     let titleLabel = WrappingLabel.make(Self.title, font: .systemFont(ofSize: 13.5, weight: .bold), maximumLines: 2)
     let textLabel = WrappingLabel.make(
       Self.text, font: .systemFont(ofSize: NSFont.systemFontSize), maximumLines: 0, color: .secondaryLabelColor)
@@ -118,7 +118,9 @@ final class ProtectedMediaView: NSView {
     addSubview(constrained: column)
     let pad = Metrics.padding
     NSLayoutConstraint.activate([
-      widthAnchor.constraint(equalToConstant: Metrics.width),
+      // On the column: a view controller replaces a width on its own view with
+      // its preferred size's, which the text's own width would beat.
+      column.widthAnchor.constraint(equalToConstant: Metrics.width - 2 * pad),
       column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
       column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -pad),
       column.topAnchor.constraint(equalTo: topAnchor, constant: pad),
@@ -126,15 +128,7 @@ final class ProtectedMediaView: NSView {
       titleLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
       textLabel.widthAnchor.constraint(equalTo: column.widthAnchor),
     ])
-    setAccessibilityElement(true)
-    setAccessibilityRole(.group)
-    setAccessibilityIdentifier("clair.protectedMedia")
   }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override var isFlipped: Bool { true }
 
   @objc private func openPressed() { onOpen() }
 }

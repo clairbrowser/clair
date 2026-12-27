@@ -386,6 +386,8 @@ struct ProtectedMediaWindowTests {
     _ = controller.view
     let size = controller.preferredContentSize
     #expect(size.width == ProtectedMediaView.Metrics.width)
+    // The popover's size, which the content's own has to be.
+    #expect(controller.view.fittingSize == size)
     expectSoundLayout(of: ProtectedMediaView(), sizes: [size])
   }
 
