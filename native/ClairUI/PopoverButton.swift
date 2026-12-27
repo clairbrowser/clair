@@ -58,6 +58,8 @@ final class PopoverButton: IconButton {
     hasHoverBackground = false
     dimsWhenPressed = false
     cornerRadius = Metrics.cornerRadius
+    // Its hairline grows past its edge.
+    for view in [self, face] as [NSView] { view.clipsToBounds = false }
   }
 
   override func hoverChanged(_ isHovered: Bool) {

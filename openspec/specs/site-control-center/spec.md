@@ -21,7 +21,7 @@ Clicking the URL field's site-controls button SHALL open the Site Control Center
 - **THEN** it closes
 
 ### Requirement: The Site Control Center's motion
-As it opens, the Site Control Center SHALL fade in while it grows from a little smaller, from its arrow's tip, and as it closes, it SHALL fade out while it shrinks back there, each over about 0.05 seconds, as Arc's popovers and the plus menu (`sidebar`) do. With Reduce Motion on, it SHALL show and go at once.
+The Site Control Center SHALL open and close with macOS's own popover animation, as Arc's does: it fades in while it grows out of its arrow's tip, and fades out while it shrinks back there. With Reduce Motion on, it SHALL show and go at once. The site-controls button SHALL take a click while the popover is still closing.
 
 #### Scenario: Opening
 - **WHEN** the user clicks the site-controls button
@@ -30,6 +30,10 @@ As it opens, the Site Control Center SHALL fade in while it grows from a little 
 #### Scenario: Closing
 - **WHEN** the Site Control Center is open and the user presses Esc or clicks the page
 - **THEN** it fades out, shrinking towards its arrow's tip, and the click acts on the page without waiting for it
+
+#### Scenario: Quick clicks
+- **WHEN** the user clicks the site-controls button four times as fast as a double click
+- **THEN** the Site Control Center opens, closes, opens and closes
 
 #### Scenario: Reduce Motion
 - **WHEN** Reduce Motion is on and the user opens the Site Control Center and closes it

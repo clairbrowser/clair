@@ -74,7 +74,7 @@ When the active tab's page comes to match a known service that the page before i
 - **THEN** the message shows when the tab is selected, and not before
 
 ### Requirement: The message's balloon
-The message SHALL be a balloon attached below the site-controls button of the tab's page, with its arrow pointing at the button. It SHALL show the title "Can't play protected media", the text "Clair can't play copyright-protected video or audio on this page. Open it in Safari instead.", a button "Open in Safari" and, at that button's trailing side, a small button with the Copy URL icon, whose tooltip and VoiceOver label are "Copy Link".
+The message SHALL be a balloon attached below the site-controls button of the tab's page, with its arrow pointing at the button. It SHALL show the title "Can't play protected media", the text "Clair can't play copyright-protected video or audio on this page. Open it in Safari instead.", and a row of two raised buttons, as Arc's Site Control Center has: "Open in Safari", which fills the row, and at its trailing end one with the Copy URL icon, whose tooltip and VoiceOver label are "Copy Link".
 
 #### Scenario: What it shows
 - **WHEN** the message shows while the toolbar is shown

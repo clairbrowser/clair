@@ -68,7 +68,8 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     browser.ui.descendants(matching: .any).matching(identifier: "clair.copyProtectedMediaLink").firstMatch.click()
     XCTAssertTrue(browser.element("clair.copiedURL").waitForExistence(timeout: 5), "Copy Link shows no notice")
     XCTAssertEqual(NSPasteboard.general.string(forType: .string), url("index.html"), "Copy Link copied something else")
-    XCTAssertFalse(balloon.exists, "Copy Link left the balloon")
+    closed = await Harness.wait(for: 5) { !balloon.exists }
+    XCTAssertTrue(closed, "Copy Link left the balloon")
 
     // A tab that arrives in the background, once it's selected.
     let session = try await browser.browserSession()
@@ -90,7 +91,8 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     let toggle = browser.ui.descendants(matching: .any).matching(identifier: "clair.suggestSafari").firstMatch
     browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
     try require(toggle.waitForExistence(timeout: 10), "The Site Control Center has no switch for the site")
-    XCTAssertFalse(balloon.exists, "The balloon shows with the Site Control Center")
+    closed = await Harness.wait(for: 5) { !balloon.exists }
+    XCTAssertTrue(closed, "The balloon shows with the Site Control Center")
     toggle.click()
     XCTAssertEqual(PeekTests.isOn(toggle), false, "The switch didn't turn off")
     browser.ui.typeKey(.escape, modifierFlags: [])
