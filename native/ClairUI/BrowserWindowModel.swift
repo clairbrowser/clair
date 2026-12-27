@@ -435,6 +435,8 @@ final class BrowserWindowModel {
   /// Confirm on the Peek's Close button.
   let peekConfirm = PeekConfirmState()
   var isPageFullscreen = false
+  /// The app's record of the protected media message.
+  @ObservationIgnored var protectedMedia = ProtectedMediaModel()
   /// What hangs from a site-controls button, if anything.
   var siteControlsPopover: SiteControlsPopover?
   /// The site-controls button it hangs from, which alone shows it.

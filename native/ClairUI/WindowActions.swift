@@ -38,6 +38,8 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func copyURL(of tabID: TabID)
   func showSiteControls(indicator: TabIndicators)
   func openInNewTab(_ url: URL)
+  /// Opens the page `tabID` shows in Safari, leaving the tab as it is.
+  func openInSafari(_ tabID: TabID)
   // Extensions and downloads.
   func runExtension(_ extensionID: String, pinned: Bool)
   func setExtension(_ extensionID: String, pinned: Bool)

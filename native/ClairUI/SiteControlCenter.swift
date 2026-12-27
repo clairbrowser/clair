@@ -30,6 +30,17 @@ enum SiteControlCenterLogic {
     return !["chrome", "devtools", "view-source", "file"].contains(scheme)
   }
 
+  /// The site whose protected media message the "Settings" section's switch
+  /// is for, or nil for no switch: a known service's, or one the user turned
+  /// it off for, on any of its pages.
+  static func safariSuggestionSite(
+    url: URL?, entry: ProtectedMediaSites.Entry?, offSites: Set<String>
+  ) -> String? {
+    if let entry { return entry.site }
+    guard let host = ProtectedMediaSites.webHost(of: url) else { return nil }
+    return offSites.first { ProtectedMediaSites.isHost(host, in: $0) }
+  }
+
   /// Whether this many tiles need more rows than the grid shows at once.
   nonisolated static func scrolls(tileCount: Int) -> Bool {
     (tileCount + columns - 1) / columns > maximumVisibleRows
@@ -95,11 +106,12 @@ final class SiteControlCenterViewController: NSViewController {
     let view = SiteControlCenterView(model: model, actions: actions, dismiss: dismiss)
     self.view = view
     // Before the popover reads it: a size set later shows as a jump. Then
-    // again as the tiles change, a turn after the model does, outside the
-    // view's layout.
+    // again as the tiles or the settings change, a turn after the model
+    // does, outside the view's layout.
     sizeEffect = ModelEffect { [weak self, weak view] in
       guard let view else { return }
       _ = view.tileCount
+      _ = view.safariSuggestionSite
       ModelEffect.untracked { self?.followContentSize() }
     }
   }
@@ -125,8 +137,9 @@ final class SiteControlCenterViewController: NSViewController {
   }
 }
 
-/// The Site Control Center's content: a column of the heading, the grid in a
-/// scroll view and the line, and the footer below it, 10 pt from the top and
+/// The Site Control Center's content: a column of the heading and the grid in
+/// a scroll view, one of the "Settings" section, while the page's site has a
+/// setting, and the line, and the footer below them, 10 pt from the top and
 /// the bottom, in the middle of the popover's 236 pt. The scroll view lies
 /// over the grid's place in the column and 3 pt beyond it each side, for the
 /// pin badges, and is as tall as the rows, eight at most. A scroller that
@@ -138,6 +151,15 @@ final class SiteControlCenterView: NSView {
   static let heading = String(
     localized: "Extensions", bundle: #bundle,
     comment: "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.")
+  static let settings = String(
+    localized: "Settings", bundle: #bundle,
+    comment: "Heading in the Site Control Center, above the settings Clair keeps for the page's website.")
+  static let suggestSafariTitle = String(
+    localized: "Suggest Opening in Safari", bundle: #bundle,
+    comment: """
+      Label of a switch in the Site Control Center. While it's on, Clair says on this website that it can't play \
+      its protected video or audio, and offers to open the page in Safari.
+      """)
   static let moreOptions = String(
     localized: "More options", bundle: #bundle,
     comment: """
@@ -155,6 +177,14 @@ final class SiteControlCenterView: NSView {
   private let gridPlace = NSView()
   let scrollView = NSScrollView()
   let grid = SiteControlCenterGridView()
+  /// The settings for the page's site and the line, below the grid.
+  private let lower = NSStackView()
+  let settingsHeading = NSTextField.label(
+    SiteControlCenterView.settings, font: .systemFont(ofSize: 13.5, weight: .bold), color: .labelColor)
+  let suggestSafari = SiteSettingRowView(SiteControlCenterView.suggestSafariTitle)
+  /// The site the switch is for, and the page's host it showed for: a switch
+  /// turned on again stays while the popover shows the same host.
+  private var suggestion: (site: String, host: String?)?
   private let divider = NSBox()
   private let footer = NSView()
   let siteInfo = SiteInfoPillView()
@@ -200,10 +230,23 @@ final class SiteControlCenterView: NSView {
     column.alignment = .leading
     column.distribution = .fill
     column.spacing = SiteControlCenterMetrics.gap
-    for view in [headingLabel, gridPlace, divider] as [NSView] { column.addArrangedSubview(view) }
-    // In the order VoiceOver reads them: the heading, the tiles, the footer,
-    // which is below the column rather than in it, after the tiles.
-    for view in [column, scrollView, footer] as [NSView] { addSubview(constrained: view) }
+    for view in [headingLabel, gridPlace] as [NSView] { column.addArrangedSubview(view) }
+    lower.orientation = .vertical
+    lower.alignment = .leading
+    lower.distribution = .fill
+    lower.spacing = SiteControlCenterMetrics.gap
+    settingsHeading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    for view in [settingsHeading, suggestSafari, divider] as [NSView] { lower.addArrangedSubview(view) }
+    for view in [settingsHeading, suggestSafari] as [NSView] { view.isHidden = true }
+    suggestSafari.onChange = { [weak self] isOn in
+      guard let self, let suggestion = self.suggestion else { return }
+      self.model.protectedMedia.setOff(!isOn, for: suggestion.site)
+    }
+    suggestSafari.toggle.setAccessibilityIdentifier("clair.suggestSafari")
+    // In the order VoiceOver reads them: the heading, the tiles, the
+    // settings and the footer, which are below the column rather than in it,
+    // after the tiles.
+    for view in [column, scrollView, lower, footer] as [NSView] { addSubview(constrained: view) }
     let pad = SiteControlCenterMetrics.padding
     let overhang = SiteControlCenterMetrics.badgeOverhang
     // The rows' height, at most eight's.
@@ -212,11 +255,14 @@ final class SiteControlCenterView: NSView {
     // The line and the footer keep the grid's width beside a scroller.
     NSLayoutConstraint.activate(
       [headingLabel, gridPlace].map { $0.widthAnchor.constraint(equalTo: column.widthAnchor) }
-        + [divider, footer].map { $0.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth) } + [
+        + [settingsHeading, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
+        + [lower, footer].map { $0.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth) } + [
         widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.width),
         column.topAnchor.constraint(equalTo: topAnchor, constant: pad),
         column.centerXAnchor.constraint(equalTo: centerXAnchor), columnWidth,
-        footer.topAnchor.constraint(equalTo: column.bottomAnchor, constant: SiteControlCenterMetrics.gap),
+        lower.topAnchor.constraint(equalTo: column.bottomAnchor, constant: SiteControlCenterMetrics.gap),
+        lower.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+        footer.topAnchor.constraint(equalTo: lower.bottomAnchor, constant: SiteControlCenterMetrics.gap),
         footer.leadingAnchor.constraint(equalTo: column.leadingAnchor),
         footer.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -pad),
         scrollView.leadingAnchor.constraint(equalTo: gridPlace.leadingAnchor, constant: -overhang),
@@ -265,9 +311,31 @@ final class SiteControlCenterView: NSView {
     let scrolls = SiteControlCenterLogic.scrolls(tileCount: actions.count + 1)
     scrollView.hasVerticalScroller = scrolls
     scrollView.verticalScrollElasticity = scrolls ? .automatic : .none
+    showSettings()
     let scroller = scrolls ? Self.scrollerWidth : 0
     columnWidth.constant = SiteControlCenterMetrics.columnWidth + scroller
     super.updateConstraints()
+  }
+
+  /// The switch for the page's site, if it has one.
+  private func showSettings() {
+    let url = model.activeTab?.url
+    let host = ProtectedMediaSites.webHost(of: url)
+    if let site = safariSuggestionSite {
+      suggestion = (site, host)
+    } else if suggestion?.host != host {
+      suggestion = nil
+    }
+    for view in [settingsHeading, suggestSafari] as [NSView] { view.isHidden = suggestion == nil }
+    if let suggestion { suggestSafari.isOn = !model.protectedMedia.offSites.contains(suggestion.site) }
+  }
+
+  /// The site the switch is for, as the model has it: what else changes the
+  /// content's size with the tiles.
+  var safariSuggestionSite: String? {
+    let url = model.activeTab?.url
+    return SiteControlCenterLogic.safariSuggestionSite(
+      url: url, entry: model.protectedMedia.sites.entry(for: url), offSites: model.protectedMedia.offSites)
   }
 
   /// The content's size, laid out as the model has it.
@@ -308,6 +376,51 @@ final class SiteControlCenterView: NSView {
       ) { [weak self] in self?.open(SiteControlCenterLink.siteSettings) },
     ])
   }
+}
+
+/// A setting for the page's site: its label, and the system's switch at the
+/// trailing edge, which VoiceOver reads by the label.
+final class SiteSettingRowView: NSView {
+  let label: NSTextField
+  let toggle = NSSwitch()
+  var onChange: (Bool) -> Void = { _ in }
+
+  var isOn: Bool {
+    get { toggle.state == .on }
+    set { if newValue != isOn { toggle.state = newValue ? .on : .off } }
+  }
+
+  init(_ title: String) {
+    label = NSTextField.label(title, isElement: false)
+    super.init(frame: .zero)
+    // Cut short in a longer language, it's read whole under the pointer.
+    label.toolTip = title
+    toggle.controlSize = .small
+    toggle.target = self
+    toggle.action = #selector(toggled)
+    toggle.setAccessibilityLabel(title)
+    toggle.setContentCompressionResistancePriority(.control, for: .horizontal)
+    let row = NSStackView()
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.hugsItsViewsAcross()
+    label.setContentHuggingPriority(.init(1), for: .horizontal)
+    for view in [label, toggle] as [NSView] {
+      row.addArrangedSubview(view)
+      row.holds(view)
+    }
+    addSubview(constrained: row)
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  @objc private func toggled() { onChange(isOn) }
 }
 
 /// The grid's tiles, in what scrolls: one for each extension, in order, then

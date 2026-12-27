@@ -9,6 +9,8 @@ import AppKit
 enum SiteControlsPopover: Hashable {
   /// The Site Control Center, which a click on the button opens.
   case controlCenter
+  /// The balloon that says Clair can't play the page's protected media.
+  case protectedMedia(ProtectedMediaMessage)
 }
 
 /// The site-controls button the popover hangs from: the sidebar's, a page
@@ -34,6 +36,8 @@ extension PopoverAnchorView {
         switch popover {
         case .controlCenter:
           return SiteControlCenterViewController(model: model, actions: actions(), dismiss: dismiss)
+        case .protectedMedia(let message):
+          return ProtectedMediaViewController(tabID: message.tabID, actions: actions(), dismiss: dismiss)
         }
       },
       closed: { [weak model] in model?.siteControlsPopover = nil })

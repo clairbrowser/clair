@@ -251,14 +251,19 @@ struct SiteControlCenterViewTests {
     #expect(badge == CGRect(x: first.minX + 37, y: first.minY + 21, width: 14, height: 14))
   }
 
-  /// With no extension, and with more rows than show, which scroll.
+  /// With no extension, and with more rows than show, which scroll, each
+  /// without the "Settings" section and with it.
   @Test(arguments: [0, 40])
   func itsLayoutIsSound(extensions: Int) {
     w.browser.setExtensionActions(
       (0..<extensions).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: $0 == 1) })
-    let view = SiteControlCenterView(model: w.model, actions: nil) {}
-    let size = view.contentSize()
-    expectSoundLayout(of: view, sizes: [size])
+    for url in ["https://a.com/", "https://www.netflix.com/"] {
+      w.browser.addTab(title: "Page", url: url)
+      let view = SiteControlCenterView(model: w.model, actions: nil) {}
+      let size = view.contentSize()
+      #expect(view.suggestSafari.isHidden == (url == "https://a.com/"))
+      expectSoundLayout(of: view, sizes: [size])
+    }
   }
 
   /// The tiles and Site Info follow the model with nothing telling them, in
@@ -275,9 +280,71 @@ struct SiteControlCenterViewTests {
     view.layoutSubtreeIfNeeded()
     #expect(view.grid.tiles.map(\.extensionID) == ["n"])
     #expect(!view.siteInfo.isHidden)
+    w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    view.layoutSubtreeIfNeeded()
+    #expect(!view.suggestSafari.isHidden && view.suggestSafari.isOn)
+    w.model.protectedMedia.setOff(true, for: "netflix.com")
+    view.layoutSubtreeIfNeeded()
+    #expect(!view.suggestSafari.isOn)
     w.browser.addTab(title: "Settings", url: "chrome://settings/")
     view.layoutSubtreeIfNeeded()
     #expect(view.siteInfo.isHidden)
+  }
+
+  /// The "Settings" section shows for a known service's page alone, and for
+  /// any page of a site it's off for, and the popover is as tall as it was
+  /// without it.
+  @Test func theSettingsShowForTheSitesThatHaveOne() {
+    let plain = controller.preferredContentSize
+    #expect(content.settingsHeading.isHidden && content.suggestSafari.isHidden)
+    w.browser.addTab(title: "Spotify", url: "https://open.spotify.com/")
+    settle()
+    #expect(!content.settingsHeading.isHidden && !content.suggestSafari.isHidden)
+    #expect(content.suggestSafari.isOn)
+    #expect(controller.preferredContentSize.height > plain.height)
+    w.browser.addTab(title: "Sign in", url: "https://accounts.spotify.com/")
+    settle()
+    #expect(content.suggestSafari.isHidden)
+    w.model.protectedMedia.setOff(true, for: "spotify.com")
+    settle()
+    #expect(!content.suggestSafari.isHidden && !content.suggestSafari.isOn)
+    w.browser.addTab(title: "Page", url: "https://a.com/")
+    settle()
+    #expect(content.settingsHeading.isHidden && content.suggestSafari.isHidden)
+    #expect(controller.preferredContentSize == plain)
+  }
+
+  /// The switch turns the message off for the page's site and on again, and
+  /// leaves the popover open and the page alone.
+  @Test func theSwitchIsTheSites() {
+    w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/browse")
+    settle()
+    let commands = w.browser.commands
+    content.suggestSafari.toggle.performClick(nil)
+    #expect(w.model.protectedMedia.offSites == ["netflix.com"])
+    w.browser.addTab(title: "Help", url: "https://help.netflix.com/")
+    settle()
+    #expect(!content.suggestSafari.isHidden && !content.suggestSafari.isOn)
+    content.suggestSafari.toggle.performClick(nil)
+    settle()
+    #expect(w.model.protectedMedia.offSites.isEmpty)
+    #expect(content.suggestSafari.isOn)
+    #expect(log.dismissed == 0)
+    #expect(w.browser.commands == commands)
+  }
+
+  /// Turned on again on a page that isn't the service's own, the switch stays
+  /// for as long as the popover shows that site.
+  @Test func aSwitchTurnedOnAgainStays() {
+    w.model.protectedMedia.setOff(true, for: "spotify.com")
+    w.browser.addTab(title: "Sign in", url: "https://accounts.spotify.com/")
+    settle()
+    content.suggestSafari.toggle.performClick(nil)
+    settle()
+    #expect(!content.suggestSafari.isHidden && content.suggestSafari.isOn)
+    w.browser.addTab(title: "Page", url: "https://a.com/")
+    settle()
+    #expect(content.suggestSafari.isHidden)
   }
 
   /// Pinning moves a tile to the front without taking it out of its window,
