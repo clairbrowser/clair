@@ -227,6 +227,16 @@ ClairMediaPlayback MediaPlaybackOf(content::WebContents* contents) {
              : ClairMediaPlaybackPaused;
 }
 
+// Whether the page plays anything. Chromium gives a video without sound, or
+// muted since it began, no media session, and counts it among the playing
+// videos. The last check is for a sound too short for a controllable session, or
+// from no player.
+bool IsPlayingMedia(content::WebContents* contents) {
+  return contents->GetCurrentlyPlayingVideoCount() > 0 ||
+         MediaPlaybackOf(contents) == ClairMediaPlaybackPlaying ||
+         contents->IsCurrentlyAudible();
+}
+
 // The track actions the page registered handlers for.
 ClairMediaActions MediaActionsOf(content::WebContents* contents) {
   ClairMediaActions actions = ClairMediaActionsNone;
@@ -356,6 +366,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize isAudible = _isAudible;
 @synthesize isMuted = _isMuted;
 @synthesize mediaPlayback = _mediaPlayback;
+@synthesize isPlayingMedia = _isPlayingMedia;
 @synthesize mediaActions = _mediaActions;
 @synthesize isCrashed = _isCrashed;
 @synthesize indicators = _indicators;
@@ -425,6 +436,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     _isAudible = IsAudible(contents);
     _isMuted = contents->IsAudioMuted();
     _mediaPlayback = MediaPlaybackOf(contents);
+    _isPlayingMedia = IsPlayingMedia(contents);
     _mediaActions = MediaActionsOf(contents);
     _isCrashed = contents->IsCrashed();
     _indicators = IndicatorsOf(contents);
@@ -613,7 +625,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 
 // Tells the lists when a tab's load progress or security state changes, so it
 // rides the tab's coalesced push, when a bound tab's title, icon or URL
-// changes, and when its media session's state or actions change.
+// changes, when its media session's state or actions change, and when a player
+// in it starts or stops.
 class ClairSpaceTabs::ProgressObserver
     : public content::WebContentsObserver,
       public favicon::FaviconDriverObserver,
@@ -652,6 +665,16 @@ class ClairSpaceTabs::ProgressObserver
 
   // content::WebContentsObserver:
   void LoadProgressChanged(double progress) override {
+    owner_->TabChanged(web_contents());
+  }
+  // A video without sound changes no media session.
+  void MediaStartedPlaying(const MediaPlayerInfo& info,
+                           const content::MediaPlayerId& id) override {
+    owner_->TabChanged(web_contents());
+  }
+  void MediaStoppedPlaying(const MediaPlayerInfo& info,
+                           const content::MediaPlayerId& id,
+                           MediaStoppedReason reason) override {
     owner_->TabChanged(web_contents());
   }
   void DidStartNavigation(content::NavigationHandle* handle) override {
@@ -2853,6 +2876,16 @@ void NotifyTabsInSpace(const std::string& space) {
 void NotifyTab(id<ClairTab> tab) {
   for (id<ClairSpacesObserver> observer in Observers().allObjects) {
     [observer tabDidChange:tab];
+  }
+}
+
+void NotifyProtectedMediaRequest(content::WebContents* contents) {
+  const ClairTabID tab_id = TabIDOf(contents);
+  if (tab_id == ClairTabIDNone || ClairSpaceTabs::IsPlaceholder(contents)) {
+    return;
+  }
+  for (id<ClairSpacesObserver> observer in Observers().allObjects) {
+    [observer tabDidRequestProtectedMedia:tab_id];
   }
 }
 

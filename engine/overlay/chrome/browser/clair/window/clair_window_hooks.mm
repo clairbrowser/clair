@@ -49,7 +49,9 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/widevine/cdm/widevine_cdm_common.h"
 #include "ui/menus/simple_menu_model.h"
 #include "url/gurl.h"
 
@@ -448,6 +450,21 @@ void ApplyPasswordAndAutofillOverrides(Profile* profile) {
       prefs->ClearPref(pref);
     }
   }
+}
+
+void KeySystemRequested(content::RenderFrameHost* frame,
+                        const std::string& key_system) {
+  if (key_system != kWidevineKeySystem || !frame->IsActive()) {
+    return;
+  }
+  // Chromium keeps an activation for 5 seconds. A click or key activates its
+  // own frame and those above it, so the main one always, but not the frame of
+  // an embedded player that a button beside it starts.
+  if (!frame->HasTransientUserActivation() &&
+      !frame->GetOutermostMainFrame()->HasTransientUserActivation()) {
+    return;
+  }
+  NotifyProtectedMediaRequest(content::WebContents::FromRenderFrameHost(frame));
 }
 
 void InstallNativeWindowMenus() {

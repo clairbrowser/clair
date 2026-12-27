@@ -434,6 +434,14 @@ NS_SWIFT_NAME(ClairHost)
 - (NSString *)linkRuleText:(NSString *)text
                   forMatch:(ClairLinkRuleMatch)match NS_SWIFT_NAME(linkRuleText(_:for:));
 
+// --- Sites ---
+// The site of `url`, which a setting kept by site goes under: its registrable
+// domain by Chromium's public suffix list, private registries included, so
+// "example.co.uk" for www.example.co.uk and "a.github.io" for a.github.io. Its
+// host when it has none, as localhost, an IP address or a public suffix. Nil
+// for a URL without a host.
+- (nullable NSString *)siteForURL:(NSURL *)url NS_SWIFT_NAME(site(for:));
+
 // --- App settings ---
 
 // Whether Cmd+Q and Clair > Quit Clair ask first, in a dialog on the window
@@ -755,6 +763,10 @@ NS_SWIFT_NAME(ClairTab)
 // Whether the page plays or has paused media the browser can control, audio
 // or video alike.
 @property(nonatomic, readonly) ClairMediaPlayback mediaPlayback;
+// Whether the page plays any media now: also what `mediaPlayback` leaves out as
+// the browser can't control it, a video without sound or muted from its start
+// and a sound of a few seconds.
+@property(nonatomic, readonly) BOOL isPlayingMedia;
 // The track actions the page offers. None while `mediaPlayback` is none.
 @property(nonatomic, readonly) ClairMediaActions mediaActions;
 // Whether the page's renderer crashed or was killed; the card shows the
@@ -968,6 +980,11 @@ NS_SWIFT_NAME(ClairSpacesObserver)
     NS_SWIFT_NAME(tabsDidChange(_:inSpace:));
 // One tab's state changed.
 - (void)tabDidChange:(id<ClairTab>)tab NS_SWIFT_NAME(tabDidChange(_:));
+// A frame of the tab's page asked for Widevine, which Clair doesn't have,
+// within 5 seconds of the user clicking or pressing a key in the page. Sent for
+// each request, as it's made: a page may ask several times for one video, and
+// may play something else instead.
+- (void)tabDidRequestProtectedMedia:(ClairTabID)tabID NS_SWIFT_NAME(tabDidRequestProtectedMedia(_:));
 // Profiles were created, renamed or deleted. `profiles` is the new list, as
 // -[ClairHost profiles] returns it. A change of a Space's profile arrives
 // through -spacesDidChange:.

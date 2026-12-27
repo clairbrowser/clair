@@ -423,6 +423,9 @@ NSArray<id<ClairTab>>* TabsInSpace(const std::string& space);
 void NotifyTabsInSpace(const std::string& space);
 // Pushes one tab's snapshot to the observers.
 void NotifyTab(id<ClairTab> tab);
+// Tells the observers that a frame of `contents`' page asked for protected
+// media. Does nothing for one that isn't a tab ClairUI knows.
+void NotifyProtectedMediaRequest(content::WebContents* contents);
 // Pushes the profiles to the observers.
 void NotifyProfiles(NSArray<id<ClairProfile>>* profiles);
 // (spaces spec, "Deleting a Space")

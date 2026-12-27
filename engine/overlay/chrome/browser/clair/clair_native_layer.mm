@@ -55,6 +55,8 @@
 #include "components/version_info/version_info.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/web_contents.h"
+#include "net/base/apple/url_conversions.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
@@ -676,6 +678,19 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   return base::SysUTF8ToNSString(
       clair::LinkRuleText(utf8, engine_match.value_or(
                                     clair::LinkRuleMatch::kContains)));
+}
+
+// --- Sites ---
+
+- (NSString*)siteForURL:(NSURL*)url {
+  CHECK([NSThread isMainThread]);
+  const GURL gurl = net::GURLWithNSURL(url);
+  std::string site = net::registry_controlled_domains::GetDomainAndRegistry(
+      gurl, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+  if (site.empty()) {
+    site = gurl.HostNoBrackets();
+  }
+  return site.empty() ? nil : base::SysUTF8ToNSString(site);
 }
 
 // --- App settings ---
