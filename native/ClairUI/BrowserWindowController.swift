@@ -1212,9 +1212,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // The pages belong to Chromium; let go of them and of the browser.
     model.spaces.removeListener(self)
     model.commandBar?.cancel()
-    // The Site Control Center closes with its button: its anchor stays in the
-    // window that's closing.
-    model.isSiteControlCenterOpen = false
+    // The site-controls popover closes with its button: its anchor stays in
+    // the window that's closing.
+    model.siteControlsPopover = nil
     closeExtensionPopup()
     dialogs.cancelAll()
     pageArea.card.show(page: nil)

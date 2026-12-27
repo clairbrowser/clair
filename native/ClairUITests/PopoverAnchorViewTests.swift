@@ -16,6 +16,7 @@ struct PopoverAnchorViewTests {
   @Observable
   final class Model {
     var isOpen = false
+    var shows = "first"
     var closes = 0
   }
 
@@ -29,9 +30,10 @@ struct PopoverAnchorViewTests {
   init() {
     let model = model
     anchor = PopoverAnchorView(
-      edge: .maxY, wants: { model.isOpen },
+      edge: .maxY, wants: { model.isOpen }, shows: { model.shows },
       content: {
         let controller = NSViewController()
+        controller.title = model.shows
         controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 80))
         return controller
       },
@@ -144,6 +146,22 @@ struct PopoverAnchorViewTests {
     owner.isHidden = false
     settle()
     #expect(anchor.popover?.isShown == true)
+    #expect(model.closes == 0)
+    #expect(model.isOpen)
+    window.orderOut(nil)
+  }
+
+  /// Asked for other content while it shows, it gives its place to a new
+  /// popover, and the model isn't told of the old one's close.
+  @Test func showsOtherContentInItsPlace() {
+    open()
+    let first = anchor.popover
+    model.shows = "second"
+    settle()
+    #expect(anchor.popover?.contentViewController?.title == "second")
+    #expect(anchor.popover?.isShown == true)
+    runLoop(within: 2) { first?.isShown == false }
+    settle()
     #expect(model.closes == 0)
     #expect(model.isOpen)
     window.orderOut(nil)

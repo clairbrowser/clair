@@ -435,10 +435,10 @@ final class BrowserWindowModel {
   /// Confirm on the Peek's Close button.
   let peekConfirm = PeekConfirmState()
   var isPageFullscreen = false
-  var isSiteControlCenterOpen = false
-  /// The site-controls button that opened the Site Control Center, which
-  /// alone shows it.
-  var siteControlCenterPlace = SiteControlCenterPlace.sidebar
+  /// What hangs from a site-controls button, if anything.
+  var siteControlsPopover: SiteControlsPopover?
+  /// The site-controls button it hangs from, which alone shows it.
+  var siteControlsPopoverPlace = SiteControlsPopoverPlace.sidebar
   var isDownloadsListOpen = false
   /// Whether the user last used the sidebar's controls rather than a pane
   /// header's, while both show them: a split with the toolbar off.
@@ -455,7 +455,7 @@ final class BrowserWindowModel {
   /// A revealed sidebar stays revealed while one of its popovers is open,
   /// a folder's and the plus menu too.
   var isSidebarPopoverOpen: Bool {
-    isSiteControlCenterOpen || isDownloadsListOpen || isFolderPopoverShown || isPlusMenuOpen
+    siteControlsPopover != nil || isDownloadsListOpen || isFolderPopoverShown || isPlusMenuOpen
   }
   var isWindowKey = true
   /// Whether the window is in macOS full screen, where the top row has no

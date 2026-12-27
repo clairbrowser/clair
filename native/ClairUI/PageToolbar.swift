@@ -93,14 +93,6 @@ enum PageHeaderSlot: Equatable {
   case peek
 }
 
-/// The site-controls button that opened the Site Control Center: the
-/// sidebar's, a page header's by its pane, or the Peek's toolbar's.
-enum SiteControlCenterPlace: Equatable {
-  case sidebar
-  case pane(Int)
-  case peek
-}
-
 /// The toolbar's fills: Arc's fixed grey, the line over the page's top row,
 /// about 5% black, and the host's background under the pointer.
 enum ToolbarFill {
@@ -196,7 +188,7 @@ struct PageHeaderState: Equatable {
     canReload = tab != nil && (isOtherPane || reloadStop.isEnabled)
     isSidebarHidden = model.sidebar.isHidden
     isWindowKey = model.isWindowKey
-    isSiteControlCenterOpen = model.isSiteControlCenterOpen
+    isSiteControlCenterOpen = model.siteControlsPopover == .controlCenter
   }
 
   /// Which of the toolbar's groups the header in `slot` shows, from the
