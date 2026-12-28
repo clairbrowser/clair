@@ -25,6 +25,8 @@ extension CALayer {
     animation.fromValue = start
     animation.toValue = value
     animation.duration = spring.settlingDuration
+    // A frame can show before the animation begins, and would show its end.
+    animation.fillMode = .backwards
     add(animation, forKey: key)
   }
 }

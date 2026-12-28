@@ -459,6 +459,8 @@ final class PageCardView: NSView {
     case .none:
       peekOrigin = isPeeking ? peekOrigin : nil
     }
+    // A closing Peek's is in what shrinks away by now.
+    if transition != .close { peekPicture?.removeFromSuperlayer() }
     peekPicture = nil
   }
 
@@ -466,7 +468,13 @@ final class PageCardView: NSView {
   /// without a copy of it.
   func peekWillClose(page: NSImage?) {
     guard isPeeking else { return }
-    peekPicture = peek.picture(page: page)
+    peekPicture?.removeFromSuperlayer()
+    let picture = peek.picture(page: page)
+    peekPicture = picture
+    // Over the page at once, on the screen before the page's view goes: that
+    // goes blank as its page does, without waiting for the card to change.
+    peek.container.layer?.addSublayer(picture)
+    CATransaction.flush()
   }
 
   /// Puts DevTools, the infobars, the new tab page and the crashed view in
@@ -693,6 +701,9 @@ final class PageCardView: NSView {
         fade.values = [1, 1, 0]
         fade.keyTimes = [0, 0.33, 0.66]
         fade.duration = PeekLayout.closeDuration
+        // A frame can show before the animations begin, and would show their
+        // end: no card.
+        fade.fillMode = .backwards
         layer.add(fade, forKey: "peekFade")
         let shrink = CABasicAnimation(keyPath: "transform")
         shrink.fromValue = CATransform3DIdentity
@@ -700,6 +711,7 @@ final class PageCardView: NSView {
           from: origin, position: layer.position, scale: PeekLayout.startScale)
         shrink.duration = PeekLayout.closeDuration
         shrink.timingFunction = PeekLayout.timing(PeekLayout.openTiming)
+        shrink.fillMode = .backwards
         layer.transform = shrink.toValue as? CATransform3D ?? CATransform3DIdentity
         layer.add(shrink, forKey: "peekShrink")
       }
