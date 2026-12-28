@@ -220,6 +220,7 @@ final class SiteControlCenterView: NSView {
     siteInfo.setAccessibilityIdentifier("clair.siteInfo")
     // Arc's round button, filled like the tiles.
     more.cornerRadius = SiteControlCenterMetrics.moreSize / 2
+    more.foreground = VibrantSymbolView.grey
     more.help = Self.moreOptions
     more.setAccessibilityIdentifier("clair.siteControlsMore")
     more.makeMenu = { [weak self] in self?.moreMenu() }
@@ -744,6 +745,7 @@ final class AddExtensionTileView: IconButton {
       glyph: .view(content),
       size: NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight))
     content.symbol.show("plus", size: 14, weight: .medium)
+    foreground = VibrantSymbolView.grey
     hasHoverBackground = false
     // The fill and the + dim each on their own while pressed.
     showsPress = false
@@ -980,6 +982,10 @@ private final class FocusRingRedraw {
 /// through the popover, it darkens what's behind it rather than covering it. A colour of its own, such as the warning's
 /// orange, isn't vibrant. An image view.
 final class VibrantSymbolView: NSImageView {
+  /// A semantic grey, for a button whose glyph this is: the icon buttons' own
+  /// grey isn't one, and nearly vanishes over a page that shows through.
+  static let grey = NSColor.secondaryLabelColor
+
   /// Whether it's drawn with vibrancy.
   var isVibrant = true {
     didSet { if isVibrant != oldValue { needsDisplay = true } }
@@ -988,7 +994,7 @@ final class VibrantSymbolView: NSImageView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     imageScaling = .scaleNone
-    contentTintColor = .secondaryLabelColor
+    contentTintColor = Self.grey
     translatesAutoresizingMaskIntoConstraints = false
     for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
       setContentHuggingPriority(.defaultHigh, for: orientation)
