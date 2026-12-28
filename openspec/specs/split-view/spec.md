@@ -531,7 +531,7 @@ A pinned split SHALL show in the pinned section as a split row, with the titles 
 - **THEN** both pages close, the split leaves the pinned section, and the window keeps its tab
 
 ### Requirement: The pinned split's row as its pages close
-As the − on a pinned split's row is clicked, the row, named or not, SHALL jump to 90 % of its size about its centre and spring back without a bounce in about 0.24 seconds, which shows that it stays. With Reduce Motion on, it SHALL keep its size.
+As the − on a pinned split's row is clicked, the row, named or not, SHALL jump to 90 % of its size about its centre and spring back without a bounce in about a quarter of a second, which shows that it stays. With Reduce Motion on, it SHALL keep its size.
 
 #### Scenario: Clicking −
 - **WHEN** the window shows a pinned split and the user clicks its −

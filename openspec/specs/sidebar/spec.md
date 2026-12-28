@@ -1052,7 +1052,7 @@ A Today tab's or pinned tab's row SHALL select its tab when the primary mouse bu
 - **THEN** "Mail" is still the active tab, and "News" is selected with it
 
 ### Requirement: Pressing a row
-While the primary mouse button is down on a Today tab's, a pinned tab's or a split's row, the "New Tab" row or a favorite's tile, it SHALL be drawn slightly smaller about its centre, until the button is released or a drag of it starts: a row at 0.992 of its size, springing there and back with a small bounce, a tile at 0.99. With Reduce Motion on, a row SHALL change at once. A folder's row, a row whose button is pressed, and the divider and Clear above "New Tab" SHALL keep their size.
+While the primary mouse button is down on a Today tab's, a pinned tab's or a split's row, the "New Tab" row or a favorite's tile, it SHALL be drawn slightly smaller about its centre, until the button is released or a drag of it starts: a row at 0.992 of its size, a tile at 0.99, each springing there and back, a little past it each way. With Reduce Motion on, both SHALL change at once. A folder's row, a row whose button is pressed, and the divider and Clear above "New Tab" SHALL keep their size.
 
 #### Scenario: Pressing and releasing
 - **WHEN** the user presses the mouse button on a Today tab's row and releases it there
