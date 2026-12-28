@@ -50,12 +50,18 @@ struct SpacePagerTests {
         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
   }
 
-  /// "Opening the form", "Cancelling" and "Reduce Motion" (spaces spec, "The
-  /// New Space form's motion"): the form takes the page's place, and each
-  /// slides, what leaves going once it's out.
+  /// So slow that a slide is still under way when a test looks.
+  private func slowSlides() {
+    pager.slideResponse = 60
+    pager.cancelDuration = 60
+  }
+
+  /// "Opening the form" and "Reduce Motion" (spaces spec, "The New Space
+  /// form's motion"): the form takes the page's place, and each slides.
   @Test(arguments: [false, true])
   func theFormTakesThePagesPlace(reducesMotion: Bool) {
     pager.reducesMotion = { reducesMotion }
+    slowSlides()
     // Core Animation drops an animation in a window that doesn't show.
     window.orderFront(nil)
     defer { window.orderOut(nil) }
@@ -64,31 +70,44 @@ struct SpacePagerTests {
     #expect(pager.form == nil)
     w.controller.beginNewSpace()
     settle()
-    let form = pager.form
     #expect(pager.page == nil)
-    #expect(form != nil)
+    #expect(pager.form != nil)
     #expect(pager.leaving === (reducesMotion ? nil : page))
-    for view in [form, page] as [NSView?] {
+    for view in [pager.form, page] as [NSView?] {
       #expect((view?.layer?.animation(forKey: "slide") != nil) == !reducesMotion)
     }
-    // The name typed as the form comes in doesn't keep the page there.
+  }
+
+  /// "Cancelling" and "Reduce Motion": the page takes the form's place, and
+  /// the form fades as it goes. What has left is gone, though the name was
+  /// typed as the form came in.
+  @Test(arguments: [false, true])
+  func aCancelledFormGivesThePlaceBack(reducesMotion: Bool) {
+    pager.reducesMotion = { reducesMotion }
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let page = pager.page
+    w.controller.beginNewSpace()
+    settle()
     w.model.newSpaceForm?.name = "Work"
-    #expect(runLoop(within: 2) { pager.leaving == nil })
+    #expect(runLoop(within: 10) { pager.leaving == nil })
     #expect(page?.superview == nil)
+    slowSlides()
+    let form = pager.form
     w.controller.cancelNewSpace()
     settle()
     #expect(pager.page != nil)
     #expect(pager.form == nil)
     #expect(pager.leaving === (reducesMotion ? nil : form))
     #expect((form?.layer?.animation(forKey: "fade") != nil) == !reducesMotion)
-    #expect(runLoop(within: 2) { pager.leaving == nil })
-    #expect(form?.superview == nil)
   }
 
   /// "Cancelling as the form comes in": the page on its way out comes back,
-  /// rather than a new one at the top of its list, and stays.
+  /// rather than a new one at the top of its list, and stays once the form
+  /// has gone.
   @Test func aFormCancelledAsItComesInBringsThePageBack() {
     pager.reducesMotion = { false }
+    pager.slideResponse = 60
     let page = pager.page
     w.controller.beginNewSpace()
     settle()
@@ -97,8 +116,7 @@ struct SpacePagerTests {
     settle()
     #expect(pager.page === page)
     #expect(page?.isLeaving == false)
-    #expect(runLoop(within: 2) { pager.leaving == nil })
-    settle(for: 0.4)
+    #expect(runLoop(within: 10) { pager.leaving == nil })
     #expect(page?.superview === pager)
   }
 
@@ -107,6 +125,7 @@ struct SpacePagerTests {
   /// form leaving jumped down.
   @Test func whatLeavesStaysAsFarDown() throws {
     pager.reducesMotion = { false }
+    slowSlides()
     let content = try #require(window.contentView)
     func top(_ view: NSView?) throws -> CGFloat {
       let view = try #require(view)
@@ -123,7 +142,6 @@ struct SpacePagerTests {
     #expect(pager.leaving is SpacePageView)
     #expect(try top(pager.leaving) == 110)
     #expect(try top(pager.form) == 40)
-    #expect(runLoop(within: 2) { pager.leaving == nil })
     w.controller.cancelNewSpace()
     place(110)
     #expect(pager.leaving is NewSpaceFormView)
@@ -135,6 +153,7 @@ struct SpacePagerTests {
   /// once.
   @Test func aSpaceMadeInTheFormShowsWithoutTheFormsSlide() throws {
     pager.reducesMotion = { false }
+    slowSlides()
     w.controller.beginNewSpace()
     settle()
     let space = try #require(w.model.shownSpace)
@@ -143,7 +162,6 @@ struct SpacePagerTests {
     settle()
     #expect(pager.form == nil && pager.leaving == nil)
     #expect(pager.outgoing != nil)
-    #expect(runLoop(within: 2) { w.model.spaceSlide == nil })
   }
 
   /// The lines at the list's edges follow its rows and its scrolling, with

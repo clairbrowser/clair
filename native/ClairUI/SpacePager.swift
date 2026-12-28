@@ -15,10 +15,11 @@ import ClairHost
 /// `ModelEffect`.
 final class SpacePagerView: NSView {
   /// The slide to another Space and to the New Space form: a critically
-  /// damped spring, within 1 % of its end at about 0.2 s.
-  static let slideResponse: CGFloat = 0.205
+  /// damped spring, within 1 % of its end at about 0.2 s. Tests slow it, and
+  /// the next.
+  var slideResponse: CGFloat = 0.205
   /// The cancelled form's way out, eased out, and the Space's way back.
-  static let cancelDuration: CFTimeInterval = 0.12
+  var cancelDuration: CFTimeInterval = 0.12
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
@@ -165,11 +166,11 @@ final class SpacePagerView: NSView {
       (form, move(CABasicAnimation(), from: formStart, to: bounds.width)), (form, fade),
       (page, move(CABasicAnimation(), from: pageStart, to: 0)),
     ] as [(NSView, CABasicAnimation)] {
-      animation.duration = Self.cancelDuration
+      animation.duration = cancelDuration
       animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
       add(animation, to: view, stays: view === form)
     }
-    formTimer = timer(after: Self.cancelDuration) { [weak self] in self?.endFormSlide() }
+    formTimer = timer(after: cancelDuration) { [weak self] in self?.endFormSlide() }
   }
 
   /// What came with the form, or came back, is in its place, and what it
@@ -199,7 +200,7 @@ final class SpacePagerView: NSView {
   /// until it goes.
   @discardableResult
   private func spring(_ view: NSView, from: CGFloat, to: CGFloat) -> CFTimeInterval {
-    let spring = CASpringAnimation(perceptualDuration: Self.slideResponse, bounce: 0)
+    let spring = CASpringAnimation(perceptualDuration: slideResponse, bounce: 0)
     spring.duration = spring.settlingDuration
     add(move(spring, from: from, to: to), to: view, stays: to != 0)
     return spring.duration
