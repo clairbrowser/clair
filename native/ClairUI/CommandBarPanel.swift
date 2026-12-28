@@ -1209,9 +1209,17 @@ private final class RowIconView: NSView {
     }
     context.imageInterpolation = .high
     let inset = (metrics.tileSize - metrics.iconSize) / 2
-    image.draw(
-      in: bounds.insetBy(dx: inset, dy: inset), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true,
-      hints: nil)
+    let place = bounds.insetBy(dx: inset, dy: inset)
+    // A white glyph, lost on the tile, takes the row's colour.
+    let isLost = isSelected && IconColor.glyphTone(of: image) == .white
+    if isLost { context.cgContext.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
+    image.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    if isLost {
+      context.cgContext.setBlendMode(.sourceIn)
+      context.cgContext.setFillColor(OverlayStyle.accentColor.cgColor)
+      context.cgContext.fill(place)
+      context.cgContext.endTransparencyLayer()
+    }
   }
 }
 
