@@ -1043,11 +1043,12 @@ final class HeaderSlotView: NSView {
   }
 }
 
-/// The toolbar's host: the page's host as the URL field shows it, centred,
-/// with Arc's rounded background under the pointer, and the whole URL in a
-/// tooltip that goes along with it. A click opens the command bar; a press that moves or lasts doesn't, and doesn't move the window
-/// either. It's a control, with no cell: in the title bar, only an enabled
-/// control keeps the window server from dragging the window on a press.
+/// The toolbar's host: the page's host as the URL field shows it, centred, with
+/// Arc's rounded background under the pointer, and the whole URL in a tooltip
+/// that goes along with it. A click opens the command bar; a press that moves
+/// or lasts doesn't, and doesn't move the window either. It's a control, with
+/// no cell: in the title bar, only an enabled control keeps the window server
+/// from dragging the window on a press.
 ///
 /// It's as wide as its text and the background's padding, and its text is
 /// cut short with an ellipsis before the controls beside it leave

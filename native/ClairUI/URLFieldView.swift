@@ -276,7 +276,7 @@ final class URLFieldView: NSView {
     guard let shown, shown.isPlaceholder != isPlaceholder, window?.isVisible == true, !reducesMotion() else { return }
     let distance = shown.start - start
     label.layer?.add(Self.slide(from: distance, to: 0), forKey: Self.slideKey)
-    magnifierGlyph.slide(isPlaceholder ? distance : -distance)
+    magnifierGlyph.slide(isPlaceholder ? distance : -distance, in: isPlaceholder)
   }
 
   /// A slide along the row, on top of where the layer is.
@@ -555,12 +555,12 @@ final class URLFieldView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     /// Comes in from `distance` away, or goes out to it.
-    func slide(_ distance: CGFloat) {
-      let slide = shows ? URLFieldView.slide(from: distance, to: 0) : URLFieldView.slide(from: 0, to: distance)
+    func slide(_ distance: CGFloat, in comes: Bool) {
+      let slide = comes ? URLFieldView.slide(from: distance, to: 0) : URLFieldView.slide(from: 0, to: distance)
       let fade = CABasicAnimation(keyPath: "opacity")
-      fade.fromValue = shows ? 0 : 1
-      fade.toValue = shows ? 1 : 0
-      fade.duration = shows ? URLFieldView.magnifierFadeIn : URLFieldView.magnifierFadeOut
+      fade.fromValue = comes ? 0 : 1
+      fade.toValue = comes ? 1 : 0
+      fade.duration = comes ? URLFieldView.magnifierFadeIn : URLFieldView.magnifierFadeOut
       symbol.layer?.add(slide, forKey: URLFieldView.slideKey)
       symbol.layer?.add(fade, forKey: "fade")
     }

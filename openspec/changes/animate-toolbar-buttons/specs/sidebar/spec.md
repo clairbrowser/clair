@@ -7,6 +7,10 @@ While an icon button is pressed, its highlight SHALL shrink to 93 % of its size 
 - **WHEN** the user holds the mouse button down on a hovered tab's close button
 - **THEN** the highlight behind the × shrinks a little and the × darkens, without the button turning fainter
 
+#### Scenario: Letting go over an entry
+- **WHEN** the user holds back until the history menu opens, moves the pointer onto an entry and lets go
+- **THEN** the tab goes to that page
+
 #### Scenario: Press dragged off
 - **WHEN** the pointer leaves the button during a press
 - **THEN** the button goes back to its resting look
@@ -58,7 +62,7 @@ A click on the button that copies the URL, in the URL field or in the toolbar, S
 - **THEN** the "Copied Current URL" popup shows, and the toolbar's link icon doesn't change
 
 ### Requirement: Holding back or forward
-A press held on back or forward for 0.75 seconds SHALL open the button's history menu, as a right click does ("Navigation history menu"), and its release SHALL then do nothing to the tab. A press that leaves the button first SHALL open nothing.
+A press held on back or forward for 0.75 seconds SHALL open the button's history menu, as a right click does ("Navigation history menu"), and its release SHALL then do nothing, unless it's over an entry, which it chooses. A press that leaves the button first SHALL open nothing.
 
 #### Scenario: Press and hold
 - **WHEN** the user holds the mouse button down on back for 0.75 seconds, then lets go where it is

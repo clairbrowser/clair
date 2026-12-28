@@ -47,7 +47,7 @@ final class HistoryButtonView: IconButton {
     if event.modifierFlags.contains(.control) {
       showHistoryMenu()
     } else {
-      trackPress()
+      trackPress(from: event)
     }
   }
 
@@ -56,7 +56,7 @@ final class HistoryButtonView: IconButton {
   /// clicks, or until the press has rested on the button for `holdDelay`,
   /// which opens the history and leaves the release nothing to do. A press
   /// that leaves the button no longer opens it.
-  private func trackPress() {
+  private func trackPress(from press: NSEvent) {
     guard isEnabled, let window else { return }
     var holdEnds: Date? = Date(timeIntervalSinceNow: holdDelay)
     highlight(true)
@@ -77,16 +77,28 @@ final class HistoryButtonView: IconButton {
       return
     }
     highlight(false)
-    showHistoryMenu()
+    showHistoryMenu(under: press)
   }
 
   /// The history, as a menu: not AppKit's own context menu, which would
   /// open at the pointer.
   override func menu(for event: NSEvent) -> NSMenu? { nil }
 
-  private func showHistoryMenu() {
+  /// Opens the history, `under` a press that's still held if there's one. A
+  /// menu closes at the release of a press that has lasted, so it hears of one
+  /// as it opens, as from a click: the real one then leaves it open, or
+  /// chooses the entry it's over.
+  private func showHistoryMenu(under press: NSEvent? = nil) {
     guard isEnabled, let builder = makeHistoryMenu() else { return }
     openMenu = builder
+    if let press,
+      let release = NSEvent.mouseEvent(
+        with: .leftMouseUp, location: press.locationInWindow, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: press.windowNumber, context: nil,
+        eventNumber: press.eventNumber, clickCount: 1, pressure: 0)
+    {
+      NSApp.postEvent(release, atStart: true)
+    }
     let below = isFlipped ? bounds.maxY + 4 : -4
     builder.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: self)
     openMenu = nil
