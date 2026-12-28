@@ -63,7 +63,7 @@ Every icon control in the sidebar, buttons and menus alike, SHALL highlight unde
 - **THEN** the sidebar's icon controls dim, and a hovered tab's close button keeps its grey
 
 ### Requirement: A pressed icon button
-While an icon button is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL turn to 92 % opacity, both over 0.15 seconds, and back on release. The sidebar button, the button that copies the URL and the site-controls button SHALL shrink whole instead, their glyphs included, in the sidebar and in the toolbar. With Reduce Motion on, a press SHALL show at once. Tiles, pills and badges SHALL dim to three quarters instead; the Space switcher's items have a press of their own ("A pressed switcher item").
+While an icon button is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL turn to 92 % opacity, both over 0.15 seconds, and back on release. The sidebar button, the button that copies the URL and the site-controls button SHALL shrink whole instead, their glyphs included, in the sidebar and in the toolbar. With Reduce Motion on, a press SHALL show at once. Tiles, pills and badges SHALL dim to three quarters instead.
 
 #### Scenario: Press
 - **WHEN** the user holds the mouse button down on a hovered tab's close button
