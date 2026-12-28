@@ -221,6 +221,7 @@ final class SiteControlCenterView: NSView {
     // Arc's round button, filled like the tiles.
     more.cornerRadius = SiteControlCenterMetrics.moreSize / 2
     more.foreground = VibrantSymbolView.grey
+    more.pressedForeground = .labelColor
     more.help = Self.moreOptions
     more.setAccessibilityIdentifier("clair.siteControlsMore")
     more.makeMenu = { [weak self] in self?.moreMenu() }

@@ -71,6 +71,9 @@ class IconButton: NSButton {
   var foreground: NSColor? {
     didSet { if foreground != oldValue { updateGlyphColor() } }
   }
+  /// The glyph's colour while pressed, where making its resting one more
+  /// opaque won't do: a semantic colour, for a vibrant glyph.
+  var pressedForeground: NSColor?
   /// The tooltip, and what VoiceOver reads unless `accessibilityText` says
   /// otherwise.
   var help = "" {
@@ -250,7 +253,10 @@ class IconButton: NSButton {
   }
 
   /// The glyph's colour, `foreground` or the grey, as the press has it now.
-  var glyphColor: NSColor { GlyphInk.color(foreground ?? grey, press: press) }
+  var glyphColor: NSColor {
+    if let pressedForeground, press > 0 { return pressedForeground }
+    return GlyphInk.color(foreground ?? grey, press: press)
+  }
 
   private func updateGlyph(from old: Glyph?) {
     if case .view(let view)? = old { view.removeFromSuperview() }
