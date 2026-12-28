@@ -4,8 +4,8 @@
 
 import AppKit
 
-/// One line of text in a capsule over the page: the link status and the
-/// toast. VoiceOver reads it as a static text whose value is the text. The
+/// One line of text in a capsule over the page: the link status, a short
+/// confirmation and a split's drop label. VoiceOver reads it as a static text whose value is the text. The
 /// text is truncated in its middle, so a long address keeps its host and its
 /// end.
 ///
@@ -20,17 +20,15 @@ final class CapsuleLabelView: ElementView {
     static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.12, 4, 1)
   }
 
-  /// The link status's font, and the toast's.
+  /// The link status's font, and a confirmation's.
   static let statusFont = NSFont.systemFont(ofSize: 12)
   static let toastFont = NSFont.systemFont(ofSize: 13, weight: .medium)
 
   var text: String {
-    didSet {
-      guard text != oldValue else { return }
-      label.stringValue = text
-      setAccessibilityValue(text)
-    }
+    get { shown.text }
+    set { show(newValue) }
   }
+  private var shown: (text: String, address: String?)
   /// The fill, the hairline over it and the text, each with a shadow of its
   /// own: the shadow falls from every part of the capsule, so the
   /// hairline's and the text's shade the fill.
@@ -39,7 +37,7 @@ final class CapsuleLabelView: ElementView {
   let label: NSTextField
 
   init(text: String, font: NSFont, identifier: String) {
-    self.text = text
+    shown = (text, nil)
     label = .label(text, font: font, color: .labelColor, isElement: false)
     super.init(.staticText, identifier: identifier)
     wantsLayer = true
@@ -68,6 +66,27 @@ final class CapsuleLabelView: ElementView {
     updateColors()
   }
 
+  /// Shows `text`; the words around `address` in it, such as "Open" and "in
+  /// Peek", are dimmer than the address.
+  func show(_ text: String, address: String? = nil) {
+    guard shown != (text, address) else { return }
+    shown = (text, address)
+    if let address, text != address, let range = text.range(of: address) {
+      let paragraph = NSMutableParagraphStyle()
+      paragraph.lineBreakMode = label.lineBreakMode
+      let words = NSMutableAttributedString(
+        string: text,
+        attributes: [
+          .font: label.font as Any, .foregroundColor: OverlayStyle.secondaryColor, .paragraphStyle: paragraph,
+        ])
+      words.addAttribute(.foregroundColor, value: OverlayStyle.strongTextColor, range: NSRange(range, in: text))
+      label.attributedStringValue = words
+    } else {
+      label.stringValue = text
+    }
+    setAccessibilityValue(text)
+  }
+
   private static func castShadow(_ layer: CALayer) {
     layer.shadowColor = NSColor.black.cgColor
     layer.shadowOpacity = Metrics.shadow.opacity
@@ -75,15 +94,10 @@ final class CapsuleLabelView: ElementView {
     layer.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
   }
 
-  /// How far above and below the capsule a click is still its: 20 pt for
-  /// the toast.
-  var clickOutset: CGFloat = 0
-
   /// The capsule takes the clicks on it, and does nothing with them, so the
   /// page under it doesn't get them.
   override func hitTest(_ point: NSPoint) -> NSView? {
-    guard !isHidden else { return nil }
-    return frame.insetBy(dx: 0, dy: -clickOutset).contains(point) ? self : nil
+    !isHidden && frame.contains(point) ? self : nil
   }
 
   override var mouseDownCanMoveWindow: Bool { false }

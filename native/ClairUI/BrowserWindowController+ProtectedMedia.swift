@@ -35,23 +35,23 @@ extension BrowserWindowController {
     let url = tab?.url
     _ = model.isWindowKey
     let isOff = model.protectedMedia.isOff(for: url)
-    let offSites = model.protectedMedia.offSites
     _ = model.protectedMedia.attempts
     ModelEffect.untracked { [weak self] in
       guard let self else { return }
       let media = self.model.protectedMedia
-      if case .protectedMedia(let message) = self.model.siteControlsPopover,
-        !ProtectedMediaLogic.stays(
+      // The balloon and the notice go with the page they're about, or as its
+      // site is turned off, in another window too.
+      @MainActor func stays(_ message: ProtectedMediaMessage) -> Bool {
+        ProtectedMediaLogic.stays(
           message, tabID: tab?.tabID ?? ClairTabIDNone, site: media.site(for: url),
           service: media.sites.entry(for: url)?.service, isOff: isOff)
-      {
+      }
+      if case .protectedMedia(let message) = self.model.siteControlsPopover, !stays(message) {
         self.model.siteControlsPopover = nil
       }
-      // Turned off meanwhile, in another window.
-      if let site = self.protectedMediaNoticeSite, offSites.contains(site),
-        self.model.notice.notice?.identifier == Self.protectedMediaNoticeID
-      {
-        self.model.notice.hide()
+      if let message = self.protectedMediaNotice, !stays(message) {
+        self.protectedMediaNotice = nil
+        if self.model.notice.notice?.identifier == Self.protectedMediaNoticeID { self.model.notice.hide() }
       }
       guard let tab, self.browserWindow.isVisible, let message = media.activeTabShows(url, in: tab.tabID)
       else { return }
@@ -65,14 +65,14 @@ extension BrowserWindowController {
       model.siteControlsPopover = .protectedMedia(message)
       return
     }
-    protectedMediaNoticeSite = message.site
+    protectedMediaNotice = message
     model.notice.show(
       Notice(
         text: ProtectedMediaView.title,
         action: NoticeAction(title: ProtectedMediaView.openInSafari, identifier: "clair.openInSafari") { [weak self] in
           self?.model.notice.hide()
           self?.openInSafari(message.tabID)
-        }, identifier: Self.protectedMediaNoticeID))
+        }, stays: true, identifier: Self.protectedMediaNoticeID))
   }
 
   /// The site-controls button of the active tab's page that can show now, if

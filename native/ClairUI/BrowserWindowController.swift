@@ -13,7 +13,6 @@ import os
 final class BrowserWindowController: NSWindowController, ClairWindow, WindowActions, OverlayActions, PeekActions,
   SpacesModelListener, SidebarToggling
 {
-  static let toastDuration: Duration = .seconds(3)
 
   /// Every window's controller, for app-wide menus such as Extensions.
   private static let all = NSHashTable<BrowserWindowController>.weakObjects()
@@ -131,12 +130,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private var selectionEffect: ModelEffect?
   var selectionPlace: SelectionPlace?
   /// Shows the protected media message as the active tab arrives at a
-  /// service, and closes its balloon as the tab leaves.
+  /// service, and closes its balloon or its notice as the tab leaves.
   private var protectedMediaEffect: ModelEffect?
   /// Reads the colours of the pages the window shows.
   private var pageColorsEffect: ModelEffect?
-  /// The site the protected media notice last showed for.
-  var protectedMediaNoticeSite: String?
+  /// What the protected media notice last showed for.
+  var protectedMediaNotice: ProtectedMediaMessage?
   /// Opens a page in Safari; tests set it.
   var pageOpener: any PageOpener = WorkspacePageOpener()
   /// How the find view opens, once updateOverlays makes it.
@@ -468,8 +467,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     settleSplitRatio()
     // The link status, worded with the modifier keys held.
     reportStatus(model.commandBar == nil ? model.wordedStatus : nil, commandBarOpen: model.commandBar != nil)
-    // Toasts.
-    overlays.toast = model.toast?.message
     // The active tab's infobars and crashed page, or each pane's while
     // split.
     let split = model.shownSplit
@@ -510,7 +507,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if commandBarOpen {
       statusState.reset()
     } else {
-      statusState.report(text, at: ProcessInfo.processInfo.systemUptime)
+      statusState.report(text, link: model.statusText, at: ProcessInfo.processInfo.systemUptime)
     }
     applyStatus()
   }
@@ -520,17 +517,19 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     statusTimer?.cancel()
     statusTimer = nil
     if let text = statusState.shownText {
-      if let capsule = overlays.statusView {
-        // New text, such as the words Option or Shift add, takes a new
-        // width, in the same pass.
-        capsule.text = text
-        fade(capsule, to: 1)
+      let capsule: CapsuleLabelView
+      if let shown = overlays.statusView {
+        capsule = shown
       } else {
-        let capsule = CapsuleLabelView(text: text, font: CapsuleLabelView.statusFont, identifier: "clair.status")
+        capsule = CapsuleLabelView(text: "", font: CapsuleLabelView.statusFont, identifier: "clair.status")
         capsule.alphaValue = 0
         overlays.statusView = capsule
-        fade(capsule, to: 1)
       }
+      // New text, such as the words Option or Shift add, and a whole address
+      // take a new width, in the same pass.
+      capsule.show(text, address: statusState.link)
+      overlays.showsWholeStatus = statusState.showsWhole
+      fade(capsule, to: 1)
     } else if let capsule = overlays.statusView {
       fade(capsule, to: 0) { [weak self, weak capsule] in
         guard let self, let capsule, self.statusState.shownText == nil, self.overlays.statusView === capsule else {
@@ -539,7 +538,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         self.overlays.statusView = nil
       }
     }
-    if let deadline = statusState.deadline {
+    if let deadline = statusState.nextDeadline {
       statusTimer = Task { [weak self] in
         try? await Task.sleep(for: .seconds(max(0, deadline - ProcessInfo.processInfo.systemUptime)))
         guard !Task.isCancelled, let self else { return }
@@ -1154,23 +1153,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.statusModifiers = NSEvent.modifierFlags
   }
 
-  /// Waits out a toast's time; tests replace it so they don't depend on the
-  /// clock.
-  var toastWait: (Duration) async -> Void = { duration in
-    try? await Task.sleep(for: duration)
+  /// A short confirmation, Clair's own or one Chromium shows as a toast: a
+  /// notice as any other, in a small capsule.
+  func showToast(_ message: String) {
+    model.notice.show(Notice(text: message, look: .capsule, identifier: Self.toastID))
   }
 
-  func showToast(_ message: String) {
-    let toast = Toast(message: message)
-    model.toast = toast
-    let wait = toastWait
-    Task { [weak self] in
-      await wait(Self.toastDuration)
-      if self?.model.toast?.id == toast.id {
-        self?.model.toast = nil
-      }
-    }
-  }
+  static let toastID = "clair.toast"
 
   func pageFullscreenDidChange(_ fullscreen: Bool) {
     model.isPageFullscreen = fullscreen
@@ -1206,8 +1195,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   static let fullscreenNoticeID = "clair.fullscreenNotice"
 
-  /// The page's zoom level alone, as Arc shows it, in place of a toast. A
-  /// further zoom updates the popup showing.
+  /// The page's zoom level alone. A further zoom updates the popup showing.
   func showZoomLevel(_ percent: Int) {
     model.notice.show(
       Notice(

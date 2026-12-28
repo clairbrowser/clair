@@ -8,7 +8,7 @@ import Testing
 @testable import ClairUI
 
 /// The popup in the card's top-trailing corner (browser-window spec, "Notice
-/// popup", "Zoom notice").
+/// popup", "Zoom notice", "Short confirmations").
 @MainActor
 struct NoticeTests {
   /// Replaces the popup's clock: each notice's wait is recorded, and ends when
@@ -56,7 +56,67 @@ struct NoticeTests {
     await settle { state.notice == nil }
     #expect(state.notice == nil, "Copy URL's notice didn't hide after its time")
 
-    #expect(clock.waits == [NoticeState.duration, NoticeState.duration])
+    // A short confirmation is a notice too, in the capsule.
+    controller.copyLink(of: try #require(controller.model.allTabs.first).tabID)
+    await settle { state.isShown && clock.timers.count == 3 }
+    #expect(state.notice?.text == "Copied Link" && state.notice?.look == .capsule)
+    clock.timers[2].yield()
+    await settle { state.notice == nil }
+    #expect(state.notice == nil, "Copy Link's notice didn't hide after its time")
+
+    #expect(clock.waits == [NoticeState.duration, NoticeState.duration, NoticeState.duration])
+  }
+
+  /// The pointer holds a notice with a button, which has its whole time once
+  /// it leaves; one without a button goes on time.
+  @Test func thePointerHoldsANoticeWithAButton() async throws {
+    let state = NoticeState()
+    let clock = install(state)
+    state.show(Notice(text: "Copied Current URL", shareURL: URL(string: "https://a.example/"), identifier: "a"))
+    await settle { clock.timers.count == 1 }
+    state.isPointerOver = true
+    clock.timers[0].yield()
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(state.isShown, "The notice went from under the pointer")
+    // Another in its place, under the pointer, is held from the start.
+    state.show(Notice(text: "Copied Current URL", shareURL: URL(string: "https://b.example/"), identifier: "a"))
+    #expect(clock.timers.count == 1)
+    state.isPointerOver = false
+    await settle { clock.timers.count == 2 }
+    #expect(clock.waits.last == NoticeState.duration)
+    clock.timers[1].yield()
+    await settle { !state.isShown }
+    #expect(!state.isShown)
+    state.isPointerOver = true
+    state.show(Notice(text: "110%", identifier: "b"))
+    await settle { clock.timers.count == 3 }
+    clock.timers[2].yield()
+    await settle { !state.isShown }
+    #expect(!state.isShown, "The pointer held a notice with no button")
+  }
+
+  /// One that stays has no time, until another takes its place.
+  @Test func aNoticeThatStaysHasNoTime() async {
+    let state = NoticeState()
+    let clock = install(state)
+    state.show(Notice(text: "Can't play protected media", stays: true, identifier: "a"))
+    state.isPointerOver = true
+    state.isPointerOver = false
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(state.isShown && clock.waits.isEmpty)
+    state.show(Notice(text: "110%", identifier: "b"))
+    await settle { clock.waits.count == 1 }
+    #expect(clock.waits.count == 1)
+  }
+
+  /// 16 pt towards the edge or up, and more that way than any other.
+  @Test func aSwipeTowardsTheEdgeOrUpSendsThePopupAway() {
+    for (x, y, sends) in [
+      (16, 0, true), (0, 16, true), (15, 15, false), (-40, 0, false), (0, -40, false), (20, -30, false),
+      (30, 20, true), (-30, 20, false),
+    ] as [(CGFloat, CGFloat, Bool)] {
+      #expect(NoticeSwipe.sendsAway(CGVector(dx: x, dy: y)) == sends, "\(x), \(y)")
+    }
   }
 
   @Test func nilHidesOnlyTheExclusiveAccessNotice() async throws {
@@ -81,7 +141,7 @@ struct NoticeTests {
     #expect(state.notice == nil, "The end of full screen left its notice")
   }
 
-  @Test func zoomShowsTheLevelInThePopupAndNoToast() async {
+  @Test func zoomShowsTheLevelInThePopup() async {
     let (_, _, controller) = spacesWindow()
     let state = controller.model.notice
     let clock = install(state)
@@ -89,7 +149,6 @@ struct NoticeTests {
     controller.showZoomLevel(110)
     #expect(state.notice?.text == "110%")
     #expect(state.notice?.identifier == BrowserWindowController.zoomNoticeID)
-    #expect(controller.model.toast == nil)
     await settle { state.isShown }
 
     // A second zoom updates the popup showing, with a time of its own.
@@ -100,6 +159,5 @@ struct NoticeTests {
     clock.timers[0].yield()
     try? await Task.sleep(for: .milliseconds(50))
     #expect(state.notice?.text == "125%", "The first zoom's time hid the second's")
-    #expect(controller.model.toast == nil)
   }
 }

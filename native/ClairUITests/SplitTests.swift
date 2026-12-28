@@ -420,10 +420,10 @@ struct SplitWindowTests {
     try expectACopy(beside: news.tabID, at: newsRow, leading: true)
   }
 
-  @Test func addSplitViewWhileSplitShowsAToast() {
+  @Test func addSplitViewWhileSplitSaysItCant() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     controller.addSplitView()
-    #expect(controller.model.toast?.message == "Cannot Add New Pane")
+    #expect(controller.model.notice.notice?.text == "Cannot Add New Pane")
   }
 
   @Test func addSplitViewOpensTheCommandBarOnTheNewPane() {

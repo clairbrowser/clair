@@ -21,6 +21,11 @@ enum FindKey: Equatable {
     case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
       // Return finds the next match, Shift+Return the previous.
       return isRepeat ? .nothing : .find(forward: !modifiers.contains(.shift))
+    // The arrows step too, held down as well, and the caret stays.
+    case #selector(NSResponder.moveUp(_:)):
+      return .find(forward: false)
+    case #selector(NSResponder.moveDown(_:)):
+      return .find(forward: true)
     case #selector(NSResponder.insertLineBreak(_:)):
       return .nothing
     case #selector(NSResponder.cancelOperation(_:)):

@@ -42,7 +42,7 @@ enum ProtectedMediaLogic {
     return Arrival(record: service, shows: !isOff)
   }
 
-  /// Whether the balloon of `message` stays while `tabID`, showing a page of
+  /// Whether the balloon or the notice of `message` stays while `tabID`, showing a page of
   /// `site` and of `service`, if a known one's, is the active tab: on the same
   /// site, or where the service took the page, as from `max.com` to
   /// `hbomax.com`, unless its message is off there.

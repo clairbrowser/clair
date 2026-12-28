@@ -68,7 +68,7 @@ final class BrowserRootViewController: NSViewController {
 
   var pageArea: PageAreaView { split.pageArea.pageArea }
   /// Where the cards go: the page area's `cardGuide`, on the root, for what
-  /// shows over the page area, as the toast.
+  /// shows over the page area, such as the link status.
   let pageAreaGuide = NSLayoutGuide()
   /// The focused pane's page: its card below the header, or the single
   /// page's, for what shows in its corner, as find and the notice.

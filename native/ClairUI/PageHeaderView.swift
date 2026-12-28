@@ -1294,7 +1294,7 @@ final class PageHeaderHostView: NSControl {
 
   private func updateTooltip() {
     TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self, tooltip: fullURL.map { Tooltip(text: $0, wraps: true) })
+      isOver: hover.isHovered, self, tooltip: fullURL.map { Tooltip(text: $0, isAddress: true) })
   }
 
   // MARK: Clicks

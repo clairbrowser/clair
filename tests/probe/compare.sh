@@ -629,7 +629,7 @@ shoot() {
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
   screencapture -x -R "$rect" "$dir/$state.1.png"
   # The tree is read as the second capture waits, not after it: what shows
-  # for a moment, as a toast, is still there (reading it takes a second or
+  # for a moment, as a notice, is still there (reading it takes a second or
   # two).
   probe tree | elements >"$dir/$state.tree" &
   local reading=$!
@@ -732,11 +732,11 @@ plus_menu() {
   away
 }
 # Presses the key `$1` with the modifiers `$2` and captures at once what
-# shows only for a moment, such as a toast, then waits for it to go.
+# shows only for a moment, such as a notice, then waits for it to go.
 key_shot() {
   probe "key $1 ${2-}" "sleep 0.5" >/dev/null
   shoot
-  sleep 3
+  sleep 5
 }
 # The popup in the page's corner: presses the key `$1` with the modifiers `$2`,
 # captures the popup once its spring has settled, and waits for it to go, 5 s
@@ -797,12 +797,12 @@ fullscreen_notice() {
   tree
   sleep 2
 }
-# A toast: Copy Link in the menu of the tab shown.
+# The confirmation in the page's corner: Copy Link in the menu of the tab shown.
 toast_link() {
   find_spot clair.tabRow 4
   probe "rclick $x $y" "sleep 0.8" "menu Copy Link" "hover $away_x $away_y" "sleep 0.5" >/dev/null
   shoot
-  sleep 3
+  sleep 5
 }
 # The link's address in the capsule at the page's bottom-leading corner, on
 # colour.html: the pointer rests on its first link.
