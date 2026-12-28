@@ -2,7 +2,7 @@
 
 - [x] 1.1 Count only an Esc nothing used, and leave full screen on a second one while the notice shows
 - [x] 1.2 Patch the first window's size and place
-- [ ] 1.3 Build the engine
+- [x] 1.3 Build the engine
 
 ## 2. ClairUI
 
@@ -14,6 +14,6 @@
 
 ## 3. Checks
 
-- [ ] 3.1 Unit tests
-- [ ] 3.2 Runtime tests of full screen, run locally
-- [ ] 3.3 The window walked through its sizes, and full screen looked at
+- [x] 3.1 Unit tests
+- [x] 3.2 Runtime tests of full screen, run locally
+- [x] 3.3 The window walked through its sizes, and full screen looked at

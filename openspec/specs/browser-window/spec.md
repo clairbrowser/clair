@@ -483,7 +483,7 @@ The window controls SHALL move with the sidebar: they SHALL slide with it while 
 - **THEN** the window controls are hidden while it moves, appear at their place once it stops, and Clair's log says once that they can't follow the sidebar on this macOS
 
 ### Requirement: Window controls in full screen
-In full screen, the window's or a page's, the window controls SHALL be in the title bar macOS reveals while the pointer is at the top of the screen, with the sidebar shown or hidden. Over a page in full screen that title bar SHALL be opaque, in the system's window colour; otherwise it SHALL be transparent. As the window leaves full screen with the sidebar hidden, they SHALL be hidden from the start.
+In full screen, the window's or a page's, the window controls SHALL be in the title bar macOS reveals while the pointer is at the top of the screen, with the sidebar shown or hidden. Over a page in full screen that title bar SHALL be opaque, in a colour of the system's. As the window leaves full screen with the sidebar hidden, they SHALL be hidden from the start.
 
 #### Scenario: Window full screen with the sidebar hidden
 - **WHEN** the window is in macOS full screen with the sidebar hidden and the user moves the pointer to the top of the screen

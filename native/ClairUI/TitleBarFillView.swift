@@ -5,9 +5,10 @@
 import AppKit
 
 /// An opaque bar behind the window controls in the title bar macOS reveals at
-/// the top of a full-screen window, for a page in full screen. The title bar
-/// itself is transparent, over Clair's own top, so a video would show behind
-/// the controls.
+/// the top of a full-screen window, for a page in full screen. Clair's title
+/// bars are transparent, and whether AppKit fills one there itself is up to the
+/// macOS: it does on 27.3. Where it doesn't, a video would show behind the
+/// controls.
 ///
 /// It lies at the back of AppKit's title bar view, which AppKit moves into a
 /// window of its own in full screen. It takes no clicks: the controls and the

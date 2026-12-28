@@ -19,7 +19,7 @@ In macOS full screen, the page card SHALL keep its margins, corners and shadow b
 - **THEN** the sidebar shows over the card, which stays as it is
 
 ### Requirement: Window controls in full screen
-In full screen, the window's or a page's, the window controls SHALL be in the title bar macOS reveals while the pointer is at the top of the screen, with the sidebar shown or hidden. Over a page in full screen that title bar SHALL be opaque, in the system's window colour; otherwise it SHALL be transparent. As the window leaves full screen with the sidebar hidden, they SHALL be hidden from the start.
+In full screen, the window's or a page's, the window controls SHALL be in the title bar macOS reveals while the pointer is at the top of the screen, with the sidebar shown or hidden. Over a page in full screen that title bar SHALL be opaque, in a colour of the system's. As the window leaves full screen with the sidebar hidden, they SHALL be hidden from the start.
 
 #### Scenario: Window full screen with the sidebar hidden
 - **WHEN** the window is in macOS full screen with the sidebar hidden and the user moves the pointer to the top of the screen
