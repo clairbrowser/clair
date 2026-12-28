@@ -363,6 +363,12 @@ final class PageAreaView: NSView {
       insets.trailing.constant = -margins.others
     }
     for card in [card, secondCard] { card.edgeShown = margins.edgeShown }
+    // Over the toolbar once the card has no inset to hold the indicator
+    // above it, and black or white by what it's on.
+    let isOverCard = margins.others < LoadingIndicatorModel.topOffset + LoadingIndicatorModel.height
+    let indicatorAppearance =
+      isOverCard && model.showsPageHeader ? model.toolbarBackground(of: model.activeTab).appearance : nil
+    if loadingIndicator.appearance?.name != indicatorAppearance?.name { loadingIndicator.appearance = indicatorAppearance }
     dropZone.cornerRadius = PageCardView.cornerRadius * margins.edgeShown
     // A page slid to a half keeps to it as the page area resizes.
     if slideSide != nil, !isSlideMoving {

@@ -133,6 +133,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// Shows the protected media message as the active tab arrives at a
   /// service, and closes its balloon as the tab leaves.
   private var protectedMediaEffect: ModelEffect?
+  /// Reads the colours of the pages the window shows.
+  private var pageColorsEffect: ModelEffect?
   /// The site the protected media notice last showed for.
   var protectedMediaNoticeSite: String?
   /// Opens a page in Safari; tests set it.
@@ -147,12 +149,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
   private var findOpening = FindOpening()
 
-  /// `spaces` is the app's model of Spaces, `updateBanner` its update banner
-  /// and `protectedMedia` its record of the protected media message, the
-  /// running native layer's when nil.
+  /// `spaces` is the app's model of Spaces, `updateBanner` its update banner,
+  /// `protectedMedia` its record of the protected media message and
+  /// `pageColors` of the pages' colours, the running native layer's when nil.
   init(
     browser: any ClairBrowser, spaces: SpacesModel? = nil, updateBanner: UpdateBannerState? = nil,
-    protectedMedia: ProtectedMediaModel? = nil,
+    protectedMedia: ProtectedMediaModel? = nil, pageColors: PageColors? = nil,
     preferences: SidebarPreferences = SidebarPreferences(),
     dragPreference: WindowDragPreference = WindowDragPreference(),
     peekPreference: PeekPreference = PeekPreference(), pinsPreferences: PinsPreferences = PinsPreferences(),
@@ -178,6 +180,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if let protectedMedia = protectedMedia ?? NativeLayer.current?.protectedMedia {
       model.protectedMedia = protectedMedia
     }
+    if let pageColors = pageColors ?? NativeLayer.current?.pageColors { model.pageColors = pageColors }
     self.model = model
     folderPopover = FolderPopoverController(model: model)
     sidebar = SidebarViewController(model: model)
@@ -248,6 +251,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     browserWindow.setFrame(frame, display: false)
     LayoutCheck.current?.watch(browserWindow)
     model.isWindowKey = browserWindow.isKeyWindow
+    model.isWindowVisible = browserWindow.occlusionState.contains(.visible)
     observeWindow()
     overlaysEffect = ModelEffect { [weak self] in self?.updateOverlays() }
     selectionEffect = ModelEffect { [weak self] in self?.followSelection() }
@@ -257,6 +261,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // The tabs that play already.
     model.mediaPlayers.tabsChanged(Array(switcherTabs.values))
     protectedMediaEffect = ModelEffect { [weak self] in self?.followProtectedMedia() }
+    pageColorsEffect = ModelEffect { [weak self] in self?.followPageColors() }
     refreshPinPreferences()
     observers.append(
       NotificationCenter.default.addObserver(
@@ -324,6 +329,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
           MainActor.assumeIsolated { self?.windowKeyChanged() }
         })
     }
+    observers.append(
+      center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: browserWindow, queue: .main) {
+        [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          self.model.isWindowVisible = self.browserWindow.occlusionState.contains(.visible)
+        }
+      })
     observers.append(
       center.addObserver(forName: NSWindow.didMoveNotification, object: browserWindow, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated { self?.extensionPopup?.dismiss() }
@@ -750,6 +763,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // A tab in any Space and window.
     model.mediaPlayers.tabChanged(tab)
     model.protectedMedia.tabChanged(tab.tabID, url: tab.url, isPlaying: tab.isPlayingMedia)
+    model.pageColors.tabChanged(tab)
     guard model.lists(tab) else { return }
     tabChanged(tab)
   }

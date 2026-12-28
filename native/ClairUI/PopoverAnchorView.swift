@@ -125,6 +125,9 @@ final class PopoverAnchorView: NSView, NSPopoverDelegate {
     popover.animates = !reducesMotion()
     popover.delegate = self
     popover.contentViewController = self.content()
+    // As the window, not as a toolbar the anchor is in, which its page's colour
+    // makes light or dark.
+    popover.appearance = window?.effectiveAppearance
     self.popover = popover
     // Once the owner has laid out the anchor where it shows.
     superview?.layoutSubtreeIfNeeded()

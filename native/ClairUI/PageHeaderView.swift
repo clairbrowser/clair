@@ -218,6 +218,19 @@ final class PageHeaderView: TitleBarAreaView {
   /// Follows the pane's focus and the pointer, for the fade, and closes the
   /// Site Control Center when its pane stops being the focused one.
   private var contentEffect: ModelEffect?
+  /// Follows the colour of the page, for the background and its fade.
+  private var backgroundEffect: ModelEffect?
+  /// The background shown, and the tab it's of.
+  private(set) var background = ToolbarBackground.grey
+  private var backgroundTab: TabID?
+  /// How long the background takes to fade to its page's new colour.
+  static let backgroundFade: CFTimeInterval = 0.18
+  static let backgroundFadeKey = "background"
+  /// The line below the header, over the page, which is its card's and drawn
+  /// as the header is, for a light background or a dark one.
+  weak var line: NSView? {
+    didSet { line?.appearance = appearance }
+  }
 
   init(model: BrowserWindowModel, slot: PageHeaderSlot) {
     self.model = model
@@ -240,6 +253,7 @@ final class PageHeaderView: TitleBarAreaView {
     buildGroups()
     updateBackground()
     contentEffect = ModelEffect { [weak self] in self?.followContent() }
+    backgroundEffect = ModelEffect { [weak self] in self?.followBackground() }
   }
 
   @available(*, unavailable)
@@ -358,12 +372,7 @@ final class PageHeaderView: TitleBarAreaView {
   private func splitMenu() -> NSMenu {
     let pane = self.pane
     let paneTabID = pane.tabID
-    let tab: (any ClairTab)? =
-      switch slot {
-      case .peek: model.peekTab
-      case .pane(let index): model.shownSplit == nil ? model.toolbarTab : model.paneTab(index)
-      }
-    let tabID = paneTabID ?? tab?.tabID ?? ClairTabIDNone
+    let tabID = paneTabID ?? model.tab(inHeader: slot)?.tabID ?? ClairTabIDNone
     let entries =
       paneTabID != nil
       ? SplitLogic.paneMenu(isLeading: slot == .pane(0))
@@ -755,7 +764,11 @@ final class PageHeaderView: TitleBarAreaView {
       let button = kept.removeValue(forKey: id) ?? ToolbarExtensionButton(extensionID: id)
       button.isWindowKey = isWindowKey
       button.run = { [weak self] in self?.onPane { $0.runExtension(id, pinned: true) } }
-      button.contextMenu = { [weak self] in self?.actions?.contextMenu(forExtension: id) }
+      button.contextMenu = { [weak self] in
+        guard let self, let menu = self.actions?.contextMenu(forExtension: id) else { return nil }
+        menu.followWindow(of: self)
+        return menu
+      }
       button.show(action)
       shown.append(button)
     }
@@ -943,7 +956,9 @@ final class PageHeaderView: TitleBarAreaView {
       },
       setFullURL: { [weak self] in self?.actions?.setFullURLShown($0) },
       hide: { [weak self] in self?.actions?.setToolbarShown(false) })
-    return MenuBuilder.menu(items)
+    let menu = MenuBuilder.menu(items)
+    menu.followWindow(of: self)
+    return menu
   }
 
   /// Copy URL when there's one to copy, and Show Full URL and Hide Toolbar
@@ -990,12 +1005,45 @@ final class PageHeaderView: TitleBarAreaView {
     updateBackground()
   }
 
-  /// Arc's grey, a fixed colour.
+  /// The page's colour, as the model has it.
+  private func followBackground() {
+    let tab = model.tab(inHeader: slot)
+    let background = model.toolbarBackground(of: tab)
+    let tabID = tab?.tabID
+    ModelEffect.untracked { [weak self] in self?.show(background, of: tabID) }
+  }
+
+  /// Shows `background`, with the header's controls light or dark to suit it,
+  /// which every colour in the header follows through its appearance. It fades
+  /// from the one before when both are the same tab's, or changes at once.
+  private func show(_ background: ToolbarBackground, of tabID: TabID?) {
+    let isSameTab = tabID != nil && tabID == backgroundTab
+    backgroundTab = tabID
+    // Another tab's ends a fade even in the same colour.
+    if !isSameTab { layer?.removeAnimation(forKey: Self.backgroundFadeKey) }
+    guard background != self.background else { return }
+    let old = layer?.presentation()?.backgroundColor ?? layer?.backgroundColor
+    self.background = background
+    appearance = background.appearance
+    line?.appearance = appearance
+    updateBackground()
+    guard isSameTab, window?.isVisible == true, !reducesMotion() else {
+      layer?.removeAnimation(forKey: Self.backgroundFadeKey)
+      return
+    }
+    let fade = CABasicAnimation(keyPath: "backgroundColor")
+    fade.fromValue = old
+    fade.toValue = layer?.backgroundColor
+    fade.duration = Self.backgroundFade
+    fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    layer?.add(fade, forKey: Self.backgroundFadeKey)
+  }
+
   private func updateBackground() {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      layer?.backgroundColor = ToolbarFill.background.cgColor
+      layer?.backgroundColor = background.color.cgColor
       CATransaction.commit()
     }
   }

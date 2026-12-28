@@ -189,6 +189,7 @@ final class PeekView: NSView {
       if let oldValue, oldValue.superview === container { oldValue.removeFromSuperview() }
       if let toolbar {
         container.addSubview(constrained: toolbar, positioned: .below, relativeTo: toolbarLine)
+        (toolbar as? PageHeaderView)?.line = toolbarLine
         toolbarPlace = PageCardView.header(toolbar, in: container)
         NSLayoutConstraint.activate(toolbarPlace)
         surfaceBelowHeader = surface.topAnchor.constraint(equalTo: toolbar.bottomAnchor)
