@@ -158,7 +158,7 @@ As a card's tab closes, its card SHALL go at once, the next recent tab SHALL fil
 
 #### Scenario: The shown tab
 - **WHEN** the window shows "BBC", the first card, selected, and the user presses W with Ctrl held
-- **THEN** "BBC" closes, the window shows the tab it shows after any close, and the switcher stays open with that tab first
+- **THEN** "BBC" closes, the window shows the tab it shows after any close, and the switcher stays open without the card of "BBC"
 
 #### Scenario: The last card
 - **WHEN** the switcher shows "Docs" alone and the user presses W with Ctrl held
