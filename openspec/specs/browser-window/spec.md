@@ -40,7 +40,7 @@ The native window SHALL have no title bar. The sidebar SHALL sit at its leading 
 
 #### Scenario: Window not focused
 - **WHEN** another window becomes key
-- **THEN** the native window shows as inactive: the active tab's highlight lightens and loses its shadow, the sidebar's glyphs and the window controls dim, as other macOS windows do
+- **THEN** the native window shows as inactive: the sidebar's glyphs and the window controls dim, as other macOS windows do, and the active tab's highlight stays as it was
 
 ### Requirement: Page shown in the card
 The card SHALL show the active tab's page, resized with the window and the sidebar, and SHALL switch to the newly active tab's page as soon as the active tab changes. Hidden tabs' pages SHALL be reported to the page as hidden. When the active tab has a Peek, the card SHALL show the tab's page behind the Peek, as `peek` describes, and both pages SHALL be reported as visible.

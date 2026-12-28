@@ -1,19 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: Icon controls
-Every icon control in the sidebar, buttons and menus alike, SHALL highlight under the pointer, as in Arc, except while disabled, and SHALL dim while the window isn't key. While one is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL darken, or lighten in Dark Mode, to 92 % opacity, both over 0.15 seconds, and back on release; the sidebar button and the URL field's buttons SHALL shrink whole, their glyphs included. With Reduce Motion on, a press SHALL show at once. A tab's speaker and close buttons SHALL keep their grey while the window isn't key, as their row looks the same then, and a pinned extension keeps its own icon. Each icon control SHALL have a VoiceOver label in its tooltip's words.
+Every icon control in the sidebar, buttons and menus alike, SHALL highlight under the pointer, as in Arc, except while disabled, and SHALL dim while the window isn't key. A tab's speaker and close buttons SHALL keep their grey while the window isn't key, as their row looks the same then, and a pinned extension keeps its own icon. Each icon control SHALL have a VoiceOver label in its tooltip's words.
 
 #### Scenario: Highlight
 - **WHEN** the pointer rests on the downloads button, or on the back button while the tab can't go back
 - **THEN** a rounded highlight shows behind the downloads button, and none behind the disabled back button
-
-#### Scenario: Press
-- **WHEN** the user holds the mouse button down on a hovered tab's close button
-- **THEN** the highlight behind the × shrinks a little and the × darkens, without the button turning fainter
-
-#### Scenario: Press dragged off
-- **WHEN** the pointer leaves the button during a press
-- **THEN** the button goes back to its resting look
 
 #### Scenario: Window in the background
 - **WHEN** another window is key
@@ -41,3 +33,16 @@ Below the pinned section, the sidebar SHALL show a "New Tab" row and then every 
 #### Scenario: A tab opened in another window
 - **WHEN** two windows show "Home" and a tab is opened in the first
 - **THEN** the second window's list shows it too
+
+## ADDED Requirements
+
+### Requirement: A pressed icon button
+While an icon button is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL turn to 92 % opacity, both over 0.15 seconds, and back on release. The sidebar's sidebar button and its URL field's buttons SHALL shrink whole instead, their glyphs included. With Reduce Motion on, a press SHALL show at once. Tiles, pills, badges and the Space switcher's items SHALL dim to three quarters instead.
+
+#### Scenario: Press
+- **WHEN** the user holds the mouse button down on a hovered tab's close button
+- **THEN** the highlight behind the × shrinks a little and the × darkens, without the button turning fainter
+
+#### Scenario: Press dragged off
+- **WHEN** the pointer leaves the button during a press
+- **THEN** the button goes back to its resting look
