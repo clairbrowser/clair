@@ -156,15 +156,27 @@ struct CommandBarTests {
       id: 3, kind: .search, contents: "wiki", destination: "https://search.example/?q=wiki", keyword: "wiki",
       keywordName: "Wikipedia"),
   ]
+  /// A list whose first row offers Wikipedia's search, for "wiki".
+  let offer = FakeSuggestion(
+    id: 1, kind: .search, contents: "wiki", keyword: "wiki", keywordName: "Wikipedia",
+    keywordSearch: "https://en.wikipedia.org/w/index.php?search=x")
 
-  func open(_ mode: CommandBarMode, text: String = "") -> (FakeBrowser, CommandBarModel, Box) {
+  func open(
+    _ mode: CommandBarMode, text: String = "", pageIcon: NSImage? = nil, splitRoom: CommandBarSplitRoom = .noPage
+  ) -> (FakeBrowser, CommandBarModel, Box) {
     let browser = FakeBrowser()
     let closed = Box()
-    let model = CommandBarModel(mode: mode, text: text, browser: browser) { closed.value = $0 }
+    let model = CommandBarModel(
+      mode: mode, text: text, pageIcon: pageIcon, splitRoom: { splitRoom }, browser: browser,
+      onSplitFull: { closed.splitWasFull = true }
+    ) { closed.value = $0 }
     return (browser, model, closed)
   }
 
-  final class Box { var value: Bool? }
+  final class Box {
+    var value: Bool?
+    var splitWasFull = false
+  }
 
   @Test func opensASessionOnTheText() {
     let (browser, _, _) = open(.currentTab, text: "https://example.com/")
@@ -172,8 +184,9 @@ struct CommandBarTests {
     #expect(browser.autocomplete?.queries == ["https://example.com/"])
   }
 
-  /// Suggestions arriving leave the bar untouched; typing or moving the
-  /// selection touches it, and a launch then leaves it open.
+  /// Suggestions arriving and a pointer that crosses the bar leave it
+  /// untouched; typing or moving the selection with the keys touches it, and a
+  /// launch then leaves it open.
   @Test func typingOrMovingTouchesTheBar() {
     let (browser, model, _) = open(.currentTab)
     browser.autocomplete?.post(suggestions)
@@ -183,20 +196,54 @@ struct CommandBarTests {
 
     let (other, moved, _) = open(.newTab)
     other.autocomplete?.post(suggestions)
+    moved.hover(1)
     #expect(!moved.isTouched)
     moved.moveSelection(by: 1)
     #expect(moved.isTouched)
   }
 
-  @Test func firstRowIsSelectedAndArrowsMove() {
+  /// The arrow keys go round the list, and the field shows the address or the
+  /// query of the row they're on, and what was typed on the first.
+  @Test func arrowsGoRoundAndTheFieldFollows() {
     let (browser, model, _) = open(.newTab)
+    model.setText("exa")
     browser.autocomplete?.post(suggestions)
     #expect(model.selection == 0)
-    model.moveSelection(by: 1)
-    model.moveSelection(by: 1)
-    model.moveSelection(by: 1)
+    model.moveSelection(by: -1)
     #expect(model.selection == 2)
-    model.moveSelection(by: -5)
+    #expect(model.fieldText == "wiki")
+    model.moveSelection(by: -1)
+    #expect(model.selection == 1)
+    #expect(model.fieldText == "https://example.org")
+    model.moveSelection(by: -1)
+    #expect(model.fieldText == "exa")
+    model.moveSelection(by: 3)
+    #expect(model.selection == 0)
+    // Typing back what was typed, from a row's address, starts afresh.
+    model.moveSelection(by: 1)
+    model.setText("exa")
+    #expect(model.fieldText == "exa")
+    #expect(browser.autocomplete?.queries == ["", "exa", "exa"])
+    browser.autocomplete?.post(suggestions)
+    #expect(model.selection == 0)
+  }
+
+  /// The pointer selects a row and leaves the field alone; the row stays
+  /// selected in a later list that has it.
+  @Test func thePointerSelectsARow() {
+    let (browser, model, _) = open(.newTab)
+    model.setText("exa")
+    browser.autocomplete?.post(suggestions)
+    model.hover(1)
+    #expect(model.selection == 1)
+    #expect(model.fieldText == "exa")
+    let later = [FakeSuggestion(id: 11, contents: "Other")] + suggestions.map {
+      FakeSuggestion(
+        id: $0.suggestionID + 11, kind: $0.kind, contents: $0.contents, destination: $0.destination?.absoluteString)
+    }
+    browser.autocomplete?.post(later)
+    #expect(model.selectedSuggestion?.contents == "Example Domain")
+    browser.autocomplete?.post([FakeSuggestion(id: 20, contents: "Other"), FakeSuggestion(id: 21, contents: "More")])
     #expect(model.selection == 0)
   }
 
@@ -224,15 +271,36 @@ struct CommandBarTests {
     let (browser, model, _) = open(.newTab)
     browser.autocomplete?.post((1...8).map { FakeSuggestion(id: $0, kind: .openTab, contents: "Tab \($0)") })
     #expect(model.suggestions.map(\.suggestionID) == [1, 2, 3, 4, 5])
-    model.moveSelection(by: 10)
+    model.moveSelection(by: -1)
     #expect(model.selection == 4)
   }
 
-  @Test func newResultsSelectTheFirstRow() {
+  /// Once an arrow key moved, the session holds the list, and only a row that's
+  /// gone leaves: another's leaves the selection on its row, and the selected
+  /// row's gives it, and the field, to the row in its place. No row comes in.
+  @Test func anArrowKeyHoldsTheList() {
     let (browser, model, _) = open(.newTab)
-    browser.autocomplete?.post(suggestions)
-    model.moveSelection(by: 1)
-    browser.autocomplete?.post([FakeSuggestion(id: 9, contents: "Other"), FakeSuggestion(id: 10, contents: "More")])
+    let tabs = (1...7).map {
+      FakeSuggestion(id: $0, kind: .openTab, contents: "Tab \($0)", destination: "https://\($0).example/", hasTabMatch: true)
+    }
+    browser.autocomplete?.post(tabs)
+    #expect(browser.autocomplete?.isHeld == false)
+    model.moveSelection(by: 2)
+    #expect(browser.autocomplete?.isHeld == true)
+    browser.autocomplete?.post(tabs.filter { $0.suggestionID != 1 })
+    #expect(model.suggestions.map(\.suggestionID) == [2, 3, 4, 5])
+    #expect(model.selectedSuggestion?.suggestionID == 3)
+    browser.autocomplete?.post(tabs.filter { ![1, 3].contains($0.suggestionID) })
+    #expect(model.selectedSuggestion?.suggestionID == 4)
+    #expect(model.fieldText == "https://4.example")
+    // It becomes the first row, which stands for what was typed.
+    browser.autocomplete?.post(Array(tabs.suffix(4)))
+    #expect(model.selectedSuggestion?.suggestionID == 4)
+    #expect(model.fieldText == "")
+    model.setText("t")
+    #expect(browser.autocomplete?.isHeld == false)
+    browser.autocomplete?.post(tabs)
+    #expect(model.suggestions.count == 5)
     #expect(model.selection == 0)
   }
 
@@ -254,11 +322,45 @@ struct CommandBarTests {
     #expect(browser.autocomplete?.opened.first?.disposition == .currentTab)
   }
 
-  @Test func shiftOrCommandReturnOpensANewTabFromCurrentTabMode() {
-    let (browser, model, _) = open(.currentTab, text: "https://example.com/")
+  /// Command+Return opens rows behind the page, one after another, and the bar
+  /// stays as it is; Shift+Return then opens one in front.
+  @Test func commandReturnKeepsTheBarOpen() {
+    let (browser, model, closed) = open(.currentTab, text: "https://example.com/")
+    model.setText("exa")
     browser.autocomplete?.post(suggestions)
-    model.submit(newTab: true)
-    #expect(browser.autocomplete?.opened.first?.disposition == .newForegroundTab)
+    #expect(model.submit(.backgroundTab))
+    model.moveSelection(by: 1)
+    #expect(model.submit(.backgroundTab))
+    #expect(closed.value == nil)
+    #expect(browser.autocomplete?.isStopped == false)
+    #expect(model.text == "exa")
+    #expect(model.submit(.newTab))
+    #expect(browser.autocomplete?.opened.map(\.suggestionID) == [1, 2, 2])
+    #expect(
+      browser.autocomplete?.opened.map(\.disposition) == [.newBackgroundTab, .newBackgroundTab, .newForegroundTab])
+    #expect(closed.value == true)
+  }
+
+  /// Option+Return makes a split of the page and the row; with no page to split
+  /// it's Return, and on a split page it closes the bar and says why.
+  @Test func optionReturnMakesASplit() {
+    let (browser, model, closed) = open(.currentTab, text: "https://example.com/", splitRoom: .room)
+    browser.autocomplete?.post(suggestions)
+    #expect(model.submit(.split))
+    #expect(browser.autocomplete?.opened.first?.disposition == .split)
+    #expect(closed.value == true)
+
+    let (noPage, plain, _) = open(.newTab, splitRoom: .noPage)
+    noPage.autocomplete?.post(suggestions)
+    #expect(plain.submit(.split))
+    #expect(noPage.autocomplete?.opened.first?.disposition == .newForegroundTab)
+
+    let (split, full, fullClosed) = open(.newTab, splitRoom: .full)
+    split.autocomplete?.post(suggestions)
+    #expect(!full.submit(.split))
+    #expect(split.autocomplete?.opened.isEmpty == true)
+    #expect(fullClosed.value == false)
+    #expect(fullClosed.splitWasFull)
   }
 
   @Test func escapeOpensNothing() {
@@ -280,8 +382,13 @@ struct CommandBarTests {
   @Test func tabEntersKeywordModeAndDeleteLeavesIt() {
     let (browser, model, _) = open(.newTab)
     model.setText("wiki")
-    browser.autocomplete?.post(suggestions)
+    browser.autocomplete?.post([offer] + suggestions.dropFirst())
+    #expect(model.offeredKeywordName == "Wikipedia")
+    // Not while the arrow keys are on another row, even one with an engine.
     model.moveSelection(by: 2)
+    #expect(model.offeredKeywordName == nil)
+    #expect(!model.acceptKeyword())
+    model.moveSelection(by: -2)
     #expect(model.offeredKeywordName == "Wikipedia")
     #expect(model.acceptKeyword())
     #expect(model.keywordName == "Wikipedia")
@@ -314,45 +421,93 @@ struct CommandBarTests {
     #expect(browser.autocomplete?.queries.last == back)
   }
 
-  /// As in Arc, the engine's icon replaces the magnifier while its search is
-  /// offered and in keyword mode (command-bar spec, "Site search keywords").
-  @Test func fieldShowsTheOfferedEnginesIcon() {
-    let icon = NSImage(size: NSSize(width: 16, height: 16))
-    let rows = [
-      FakeSuggestion(id: 1, kind: .URL, contents: "wiki", destination: "https://wiki/"),
-      FakeSuggestion(
-        id: 2, kind: .search, contents: "wiki", destination: "https://search.example/?q=wiki", keyword: "wiki",
-        keywordName: "Wikipedia", keywordIcon: icon),
-    ]
-    let (browser, model, _) = open(.newTab)
+  /// Esc in a site search goes back to how the bar opened, and the next one
+  /// closes it.
+  @Test func escapeLeavesTheSiteSearchFirst() {
+    let (browser, model, closed) = open(.currentTab, text: "https://example.com/")
     model.setText("wiki")
-    browser.autocomplete?.post(rows)
-    #expect(model.fieldIcon == nil)
-    model.moveSelection(by: 1)
-    #expect(model.fieldIcon === icon)
+    browser.autocomplete?.post([offer])
+    #expect(!model.escapeKeywordMode())
     #expect(model.acceptKeyword())
-    #expect(model.fieldIcon === icon)
-    model.setText("")
-    #expect(model.deleteBackwardInEmptyField())
-    // The field reads "wiki" again, so its search is offered again.
-    #expect(model.keywordIcon == nil)
-    #expect(model.fieldIcon === icon)
-    browser.autocomplete?.post([rows[0]])
-    #expect(model.fieldIcon == nil)
+    model.setText("Arc")
+    #expect(model.escapeKeywordMode())
+    #expect(model.keywordName == nil)
+    #expect(model.text == "https://example.com/")
+    #expect(browser.autocomplete?.queries.last == "https://example.com/")
+    #expect(closed.value == nil)
+    #expect(!model.escapeKeywordMode())
   }
 
-  /// An engine icon that loads after Tab shows when the session next reports.
-  @Test func keywordModeIconArrivesLater() {
-    let (browser, model, _) = open(.newTab)
-    model.setText("wiki")
+  /// The icon before the field says what Return opens (command-bar spec, "The
+  /// icon before the field").
+  @Test func theFieldsIconFollowsTheRow() {
+    let icons = (0..<2).map { _ in NSImage(size: NSSize(width: 16, height: 16)) }
+    let (browser, model, _) = open(.currentTab, text: "https://example.com/", pageIcon: icons[0])
+    #expect(model.fieldIcon == .image(icons[0]))
+    // Cleared, Return no longer opens the page.
+    model.setText("")
+    browser.autocomplete?.post([suggestions[1]])
+    #expect(model.fieldIcon == .page)
+    model.setText("exa")
+    suggestions[1].icon = icons[1]
     browser.autocomplete?.post(suggestions)
-    model.moveSelection(by: 2)
+    #expect(model.fieldIcon == .page)
+    model.moveSelection(by: 1)
+    #expect(model.fieldIcon == .image(icons[1]))
+    model.moveSelection(by: 1)
+    #expect(model.fieldIcon == .search)
+    model.moveSelection(by: 1)
+    #expect(model.fieldIcon == .page)
+    // The pointer's row leaves it alone.
+    model.hover(1)
+    #expect(model.fieldIcon == .page)
+    // An engine's own icon never shows there.
+    model.setText("wiki")
+    offer.keywordIcon = icons[1]
+    browser.autocomplete?.post([offer])
     #expect(model.acceptKeyword())
-    #expect(model.fieldIcon == nil)
-    let icon = NSImage(size: NSSize(width: 16, height: 16))
-    browser.autocomplete?.keywordIcon = icon
+    #expect(model.fieldIcon == .search)
+
+    #expect(open(.currentTab, text: "https://example.com/").1.fieldIcon == .page)
+    #expect(open(.newTab, pageIcon: icons[0]).1.fieldIcon == .search)
+  }
+
+  /// A known site's colour comes first, by the address searched, then the
+  /// engine's icon's, which may load after Tab, then the accent.
+  @Test func aSiteSearchHasItsSitesColour() throws {
+    func color(_ search: String, _ icon: NSImage? = nil) -> NSColor {
+      SiteSearchColor.color(searchURL: URL(string: search), icon: icon)
+    }
+    func icon(_ color: NSColor) -> NSImage {
+      NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+        color.setFill()
+        rect.fill()
+        return true
+      }
+    }
+    let red = color("https://www.youtube.com/results?search_query=x")
+    #expect(red.redComponent == 1 && red.greenComponent == 0 && red.blueComponent == 0)
+    #expect(color("https://de.wikipedia.org/w/index.php?search=x") == color("https://wikipedia.org/"))
+    #expect(color("https://www.amazon.co.uk/s?k=x") == color("https://www.amazon.com/s?k=x"))
+    #expect(color("https://www.google.com/maps/search/x") != .controlAccentColor)
+    #expect(color("https://www.google.com/search?q=x") == .controlAccentColor)
+    #expect(color("https://notx.com/?q=x") == .controlAccentColor)
+    #expect(color("https://amazon.example.org/search?q=x") == .controlAccentColor)
+    let own = "https://search.example/?q=x"
+    #expect(color(own, icon(.black)) == .controlAccentColor)
+
+    let (browser, model, _) = open(.newTab)
+    model.setText("own")
+    browser.autocomplete?.post([
+      FakeSuggestion(id: 1, kind: .search, contents: "own", keyword: "own", keywordName: "Own", keywordSearch: own)
+    ])
+    #expect(model.siteSearchColor == nil)
+    #expect(model.acceptKeyword())
+    #expect(model.siteSearchColor == .controlAccentColor)
+    browser.autocomplete?.keywordIcon = icon(NSColor(srgbRed: 0, green: 0.6, blue: 0.2, alpha: 1))
     browser.autocomplete?.post([])
-    #expect(model.fieldIcon === icon)
+    let green = try #require(model.siteSearchColor?.usingColorSpace(.sRGB))
+    #expect(green.greenComponent > 0.5 && green.redComponent < 0.2)
   }
 
   @Test func tabWithoutAKeywordDoesNothing() {

@@ -1264,6 +1264,8 @@ bar_typed() {
     probe "hover $away_x $((wh - 40))" "sleep 1.2" >/dev/null
   fi
   shoot
+  # The first Esc only leaves keyword mode.
+  [[ "${2-}" == keyword ]] && probe "key escape" "sleep 0.5" >/dev/null
   probe "key escape" "sleep 0.8" >/dev/null
   away
 }

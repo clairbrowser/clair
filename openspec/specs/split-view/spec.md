@@ -40,7 +40,7 @@ The URL field, back, forward, reload and stop, Copy URL, find in page, DevTools,
 - **THEN** the leading pane loads the URL, and the trailing pane doesn't change
 
 ### Requirement: The command bar over the focused pane
-While the page is split, a command bar whose page loads in the focused pane (Cmd+L, a pane's host, or a split's new pane) SHALL open centred on that pane rather than on the window, and SHALL stay inside the window when the pane is narrower than it. One opened for a new tab (Cmd+T, File > New Tab or the sidebar's "New Tab" row) SHALL open centred on the window, as it does outside a split.
+While the page is split, a command bar whose page loads in the focused pane (Cmd+L, a pane's host, or a split's new pane) SHALL open centred on that pane rather than on the window, its top a fixed way above the pane's middle, and SHALL stay 80 points or more from the window's edges, or centred on a window too narrow for that. One opened for a new tab (Cmd+T, File > New Tab or the sidebar's "New Tab" row) SHALL open centred on the window, as it does outside a split.
 
 #### Scenario: Cmd+L in the trailing pane
 - **WHEN** a split's trailing pane is focused and the user presses Cmd+L
@@ -52,7 +52,7 @@ While the page is split, a command bar whose page loads in the focused pane (Cmd
 
 #### Scenario: A narrow pane
 - **WHEN** the focused pane is narrower than the command bar
-- **THEN** the command bar opens as near the pane's centre as it can while staying inside the window
+- **THEN** the command bar opens as near the pane's centre as it can while staying 80 points from the window's edge
 
 ### Requirement: Pane headers
 While the page is split, each pane SHALL have a header, whatever the toolbar preference, laid out as the toolbar (`page-toolbar`), holding back, forward, the link icon, the host and ×, with × nearest its trailing edge. With the toolbar on, the leading pane's SHALL also lead with the sidebar toggle. The focused pane's SHALL also show reload and, left of ×, spaced as the toolbar's controls, the split button, site controls, pinned extensions and indicators, as in Arc.

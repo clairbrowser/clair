@@ -18,12 +18,13 @@ struct CommandBarKeyTests {
     CommandBarKey.action(for: selector, arrow: arrow, modifiers: modifiers, isRepeat: isRepeat, fieldIsEmpty: empty)
   }
 
-  @Test func arrowsMoveTheSelectionWhateverTheirModifiers() {
-    #expect(action(#selector(NSResponder.moveUp(_:)), arrow: -1) == .moveSelection(-1))
+  @Test func onlyPlainArrowsMoveTheSelection() {
+    #expect(action(#selector(NSResponder.moveUp(_:)), arrow: -1, [.numericPad, .function]) == .moveSelection(-1))
     #expect(action(#selector(NSResponder.moveDown(_:)), arrow: 1) == .moveSelection(1))
-    #expect(action(#selector(NSResponder.moveDownAndModifySelection(_:)), arrow: 1, .shift) == .moveSelection(1))
-    #expect(action(#selector(NSResponder.moveToEndOfParagraph(_:)), arrow: 1, .option) == .moveSelection(1))
-    #expect(action(#selector(NSResponder.moveToBeginningOfDocument(_:)), arrow: -1, .command) == .moveSelection(-1))
+    // With modifiers they move the caret, or select.
+    #expect(action(#selector(NSResponder.moveDownAndModifySelection(_:)), arrow: 1, .shift) == .pass)
+    #expect(action(#selector(NSResponder.moveToEndOfParagraph(_:)), arrow: 1, .option) == .pass)
+    #expect(action(#selector(NSResponder.moveToBeginningOfDocument(_:)), arrow: -1, .command) == .pass)
     // Repeats too, while the key is held.
     #expect(action(#selector(NSResponder.moveDown(_:)), arrow: 1, isRepeat: true) == .moveSelection(1))
   }
@@ -41,10 +42,10 @@ struct CommandBarKeyTests {
 
   @Test func everyReturnButCtrlReturnSubmits() {
     let newline = #selector(NSResponder.insertNewline(_:))
-    #expect(action(newline) == .submit(newTab: false))
-    #expect(action(newline, .shift) == .submit(newTab: true))
-    #expect(action(newline, .command) == .submit(newTab: true))
-    #expect(action(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), .option) == .submit(newTab: false))
+    #expect(action(newline) == .submit(.usual))
+    #expect(action(newline, .shift) == .submit(.newTab))
+    #expect(action(newline, .command) == .submit(.backgroundTab))
+    #expect(action(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), .option) == .submit(.split))
     // Ctrl+Return does nothing.
     #expect(action(#selector(NSResponder.insertLineBreak(_:)), .control) == .nothing)
     // A held Return submits once.
@@ -61,8 +62,9 @@ struct CommandBarKeyTests {
 
   @Test func twoKeyEquivalents() {
     #expect(CommandBarKey.keyEquivalent(keyCode: 51, modifiers: [.option, .command]) == .deleteSelected)
-    #expect(CommandBarKey.keyEquivalent(keyCode: 36, modifiers: .command) == .submit(newTab: true))
-    #expect(CommandBarKey.keyEquivalent(keyCode: 76, modifiers: [.command, .numericPad]) == .submit(newTab: true))
+    #expect(CommandBarKey.keyEquivalent(keyCode: 36, modifiers: .command) == .submit(.backgroundTab))
+    #expect(CommandBarKey.keyEquivalent(keyCode: 76, modifiers: [.command, .numericPad]) == .submit(.backgroundTab))
+    #expect(CommandBarKey.keyEquivalent(keyCode: 36, modifiers: [.command, .shift]) == .submit(.newTab))
     #expect(CommandBarKey.keyEquivalent(keyCode: 51, modifiers: .option) == nil)
     #expect(CommandBarKey.keyEquivalent(keyCode: 51, modifiers: .command) == nil)
     #expect(CommandBarKey.keyEquivalent(keyCode: 36, modifiers: []) == nil)
@@ -148,19 +150,19 @@ struct CommandBarPanelTests {
     #expect(panel.field.accessibilityIdentifier() == "clair.commandBarField")
   }
 
-  /// The panel is 64 pt with no rows, then 77 + 50 for each, and keeps its
-  /// top as rows come and go.
+  /// The panel is 64 pt with no rows, then 82 and 46 for each with 4 between, and
+  /// keeps its top as rows come and go.
   @Test func theHeightFollowsTheRows() async throws {
     let panel = try await open()
     #expect(panel.frame.height == 64)
     let top = panel.frame.minY
     session?.post(suggestions)
     try await settle()
-    #expect(panel.frame.height == 277)
+    #expect(panel.frame.height == 278)
     #expect(panel.frame.minY == top)
     session?.post(Array(suggestions.prefix(1)))
     try await settle()
-    #expect(panel.frame.height == 127)
+    #expect(panel.frame.height == 128)
     #expect(panel.frame.minY == top)
     #expect(panel.rows.filter { !$0.isHidden }.count == 1)
   }
@@ -169,14 +171,18 @@ struct CommandBarPanelTests {
 
   /// Tab writes the rest of the text into the field before it returns, so
   /// what's typed next lands after it; Delete in the empty field puts the
-  /// keyword back at once.
-  @Test func tabAndDeleteWriteTheFieldAtOnce() async throws {
+  /// keyword back at once. So does an arrow key its row's text.
+  @Test func theKeysWriteTheFieldAtOnce() async throws {
     let panel = try await open()
     let editor = try editor(panel)
     editor.insertText("wiki Arc", replacementRange: editor.selectedRange)
-    session?.post(suggestions)
+    session?.post([suggestions[2], suggestions[1]])
     try await settle()
-    model?.moveSelection(by: 2)
+    panel.perform(.moveSelection(1), in: editor)
+    #expect(editor.string == "https://example.org")
+    panel.perform(.moveSelection(1), in: editor)
+    #expect(editor.string == "wiki Arc")
+    #expect(editor.selectedRange == NSRange(location: 8, length: 0))
     #expect(panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.insertTab(_:))))
     #expect(editor.string == "Arc")
     #expect(panel.field.text == "Arc")
@@ -188,6 +194,14 @@ struct CommandBarPanelTests {
     #expect(model?.keywordName == nil)
     #expect(editor.string == "wiki")
     #expect(editor.selectedRange == NSRange(location: 4, length: 0))
+    // Esc leaves the search too, with the field as the bar opened.
+    session?.post([suggestions[2]])
+    #expect(panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.insertTab(_:))))
+    #expect(panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+    #expect(editor.string == "")
+    #expect(model?.keywordName == nil)
+    #expect(panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))))
+    #expect(model == nil)
   }
 
   /// Tab with no keyword offered does nothing, and keeps the keyboard.
@@ -217,7 +231,7 @@ struct CommandBarPanelTests {
 
   /// Option+Command+Delete deletes the selected row, and is taken even when
   /// the row can't go, so the text is never edited; Command+Return opens in a
-  /// new tab; Option+Delete is the field's.
+  /// background tab, and the bar stays; Option+Delete is the field's.
   @Test func theKeyEquivalents() async throws {
     let panel = try await open(.currentTab)
     session?.post(suggestions)
@@ -229,8 +243,8 @@ struct CommandBarPanelTests {
     #expect(!panel.performKeyEquivalent(with: try key(51, "\u{7F}", .option)))
     #expect(!panel.performKeyEquivalent(with: try key(0, "a", .command)))
     #expect(panel.performKeyEquivalent(with: try key(36, "\r", .command)))
-    #expect(session?.opened.last?.disposition == .newForegroundTab)
-    #expect(model == nil)
+    #expect(session?.opened.last?.disposition == .newBackgroundTab)
+    #expect(model != nil)
   }
 
   /// While an input method composes in the field, both key equivalents are
@@ -263,14 +277,13 @@ struct CommandBarPanelTests {
     #expect(rows.prefix(4).allSatisfy { $0.accessibilityIdentifier() == "clair.suggestion" })
     #expect(rows[0].accessibilityLabel() == "example.com")
     #expect(rows[1].accessibilityLabel() == "Example Domain, example.org")
-    #expect(rows[3].accessibilityLabel() == "Open, open.example, Switch to Tab")
+    #expect(rows[3].accessibilityLabel() == "Open, Switch to Tab")
     #expect(rows[0].isAccessibilitySelected())
     #expect(!rows[1].isAccessibilitySelected())
     #expect(rows[0].accessibilityChildren()?.isEmpty == true)
     #expect(rows[0].accessibilityCustomActions() == nil)
     #expect(rows[1].accessibilityCustomActions()?.map(\.name) == ["Delete Suggestion"])
-    // The full 50 pt, from the rows' leading edge.
-    #expect(panel.convert(rows[1].bounds, from: rows[1]) == CGRect(x: 10, y: 119, width: 744, height: 50))
+    #expect(panel.convert(rows[1].bounds, from: rows[1]) == CGRect(x: 10, y: 120, width: 746, height: 46))
     model?.moveSelection(by: 1)
     try await settle()
     #expect(rows[1].isAccessibilitySelected())
@@ -281,6 +294,7 @@ struct CommandBarPanelTests {
     #expect(session?.deleted == [2])
     #expect(model != nil)
     // An action got before the row showed another suggestion deletes nothing.
+    model?.setText("e")
     session?.post(suggestions.map {
       FakeSuggestion(
         id: $0.suggestionID + 10, kind: $0.kind, contents: $0.contents, destination: $0.destination?.absoluteString,
@@ -328,8 +342,49 @@ struct CommandBarPanelTests {
     #expect(model != nil)
   }
 
-  /// Hover tints a row and leaves the selection; the × shows only on a
-  /// hovered row that can be deleted, and deletes without opening.
+  /// A row's address goes without its scheme and "www.", and is cut at 70
+  /// characters; it's left out when the title says it.
+  @Test func aRowsAddress() {
+    func address(_ contents: String, _ url: String, tab: Bool = false) -> String? {
+      SuggestionDisplay.address(of: FakeSuggestion(id: 1, contents: contents, destination: url, hasTabMatch: tab))
+    }
+    #expect(address("Clair", "https://www.example.com/a/b/?q=1") == "example.com/a/b/?q=1")
+    #expect(address("Clair", "https://example.com/a/") == "example.com/a")
+    #expect(address("Example.com/a", "https://www.example.com/a/") == nil)
+    #expect(address("Clair", "https://example.com/a", tab: true) == nil)
+    #expect(address("Clair", "https://e.com/" + String(repeating: "a", count: 64))?.count == 70)
+    let long = address("Clair", "https://e.com/" + String(repeating: "a", count: 65))
+    #expect(long == "e.com/" + String(repeating: "a", count: 61) + "…")
+  }
+
+  /// The pointer selects the row it moves over, once it has moved since the
+  /// rows changed, and none in the gap between two.
+  @Test func thePointerSelectsTheRowItMovesOver() async throws {
+    let panel = try await open()
+    var pointer = NSPoint(x: 1, y: 1)
+    panel.pointerLocation = { pointer }
+    session?.post(suggestions)
+    try await settle()
+    let row = panel.rows[2]
+    // The rows came under a pointer at rest.
+    panel.mouseMoved(with: try mouse(.mouseMoved, in: row))
+    #expect(model?.selection == 0)
+    pointer.x = 2
+    panel.mouseMoved(with: try mouse(.mouseMoved, in: row))
+    #expect(model?.selection == 2)
+    panel.mouseMoved(with: try mouse(.mouseMoved, in: row, at: NSPoint(x: 40, y: -2)))
+    #expect(model?.selection == 2)
+    let column = try #require(row.superview)
+    let gap = column.convert(NSPoint(x: 40, y: -2), from: row)
+    #expect(!panel.rows.contains { $0.hitTest(gap) != nil })
+    session?.post(Array(suggestions.prefix(3)))
+    try await settle()
+    panel.mouseMoved(with: try mouse(.mouseMoved, in: panel.rows[1]))
+    #expect(model?.selection == 2)
+  }
+
+  /// The × shows only on a row that can be deleted, under the pointer and
+  /// selected by it, and deletes without opening.
   @Test func hoverAndTheDeleteButton() async throws {
     let panel = try await open()
     session?.post(suggestions)
@@ -342,12 +397,15 @@ struct CommandBarPanelTests {
     #expect(other.hover.isHovered)
     #expect(other.deleteButton.isHidden)
     deletable.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    #expect(deletable.deleteButton.isHidden)
+    model?.hover(1)
+    try await settle()
+    deletable.hover.mouseEntered(with: try enterExit(.mouseEntered))
     deletable.layoutSubtreeIfNeeded()
     #expect(!deletable.deleteButton.isHidden)
-    #expect(model?.selection == 0)
-    // Its 24 pt, 15 pt inside the row's end.
+    // Its 24 pt, 12 pt inside the row's end.
     let button = deletable.deleteButton
-    #expect(deletable.convert(button.bounds, from: button) == CGRect(x: 744 - 15 - 24, y: 13, width: 24, height: 24))
+    #expect(deletable.convert(button.bounds, from: button) == CGRect(x: 746 - 12 - 24, y: 11, width: 24, height: 24))
     #expect(!button.isAccessibilityElement())
     // A view's hit test takes a point in its superview's coordinates: the
     // rows' column's.
@@ -368,6 +426,8 @@ struct CommandBarPanelTests {
     session?.post(suggestions)
     try await settle()
     let row = panel.rows[1]
+    model?.hover(1)
+    try await settle()
     row.hover.mouseEntered(with: try enterExit(.mouseEntered))
     row.layoutSubtreeIfNeeded()
     let button = row.deleteButton
@@ -404,15 +464,14 @@ struct CommandBarPanelTests {
     let panel = try await open()
     let editor = try editor(panel)
     editor.insertText("wiki", replacementRange: editor.selectedRange)
-    session?.post(suggestions)
-    model?.moveSelection(by: 2)
+    session?.post([suggestions[2]])
     try await settle()
     let hint = try #require(panel.subviewsOfType(NSView.self).first { $0.accessibilityValue() as? String == "Search Wikipedia, Tab" })
     #expect(!hint.isHidden)
     // The hint 20 pt from the end, the field's frame 2 pt into the 12 before
     // it.
     let frame = { (view: NSView) in panel.convert(view.bounds, from: view) }
-    #expect(frame(hint).maxX == 744)
+    #expect(frame(hint).maxX == 746)
     #expect(frame(panel.field).maxX == frame(hint).minX - 12 + 2)
     _ = panel.control(panel.field, textView: editor, doCommandBy: #selector(NSResponder.insertTab(_:)))
     try await settle()
@@ -420,8 +479,9 @@ struct CommandBarPanelTests {
     let chip = try #require(panel.subviewsOfType(NSView.self).first { $0.accessibilityIdentifier() == "clair.commandBarKeyword" })
     #expect(!chip.isHidden)
     #expect(chip.accessibilityValue() as? String == "Wikipedia")
-    // After the 18 pt icon, 20 pt from the start, and 12 pt before the field.
-    #expect(frame(chip).minX == 50)
+    #expect(frame(chip).height == 23)
+    // At the rows' titles' column, and 12 pt before the field.
+    #expect(frame(chip).minX == 52)
     #expect(frame(panel.field).minX == frame(chip).maxX + 12 - 2)
     #expect(panel.field.placeholderString == "Search…")
   }

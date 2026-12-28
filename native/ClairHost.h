@@ -571,6 +571,8 @@ typedef NS_ENUM(NSInteger, ClairOpenDisposition) {
   // Opens a new active tab, at the top of the tab list.
   ClairOpenDispositionNewForegroundTab = 1,
   // Opens a new tab at the top of the tab list, leaving the active tab active.
+  // A suggestion opens its page again rather than switch to an open tab, and
+  // its session goes on, so the command bar can stay open.
   ClairOpenDispositionNewBackgroundTab = 2,
   // Opens a new browser window.
   ClairOpenDispositionNewWindow = 3,
@@ -579,6 +581,13 @@ typedef NS_ENUM(NSInteger, ClairOpenDisposition) {
   // its new tab page. A suggestion that switches to an open tab instead closes
   // the active tab.
   ClairOpenDispositionReplacingCurrentPage = 4,
+  // For a suggestion alone: shows the page as the trailing, focused pane of a
+  // split with the row the window shows, as -[ClairBrowser
+  // splitTab:withTab:side:] makes it. A suggestion with a tab match brings that
+  // tab into the split. Where no split can be made, as with a tab of another
+  // Space, of another split or of another incognito window, it opens as with
+  // NewForegroundTab.
+  ClairOpenDispositionSplit = 5,
 } NS_SWIFT_NAME(OpenDisposition);
 
 // Why the command bar is open.
@@ -1016,6 +1025,11 @@ NS_SWIFT_NAME(ClairSuggestion)
 @property(nonatomic, readonly, copy) NSString *descriptionText;
 // Where choosing it goes, or nil if Chromium can't express it as an NSURL.
 @property(nonatomic, readonly, copy, nullable) NSURL *destination;
+// What the field shows while the arrow keys are on the row: a search's terms,
+// or a page's address as the omnibox writes it, readable, safe to show and
+// still meaning the same page typed back: "https://example.com/a", or
+// "example.com/a" for an http: page.
+@property(nonatomic, readonly, copy) NSString *fieldText;
 // The page's favicon or the engine's icon, or nil to use the kind's icon.
 @property(nonatomic, readonly, nullable) NSImage *icon;
 // Whether a tab of this profile already shows the destination; choosing the
@@ -1030,6 +1044,9 @@ NS_SWIFT_NAME(ClairSuggestion)
 // nil when the profile has none for it (yet: one that loads later comes in a
 // new update of the same suggestions).
 @property(nonatomic, readonly, nullable) NSImage *keywordIcon;
+// The address of a search with that engine, for made-up terms, which says what
+// site it searches; or nil.
+@property(nonatomic, readonly, copy, nullable) NSURL *keywordSearchURL;
 // Whether -deleteSuggestion: can delete it, such as a page from history or
 // an earlier search. Always NO in the empty-query list.
 @property(nonatomic, readonly) BOOL canDelete;
@@ -1154,6 +1171,12 @@ NS_SWIFT_NAME(ClairAutocomplete)
 // the window's tabs, most recently used first, then the most visited sites.
 - (void)queryText:(NSString *)text NS_SWIFT_NAME(query(_:));
 
+// Ends the running query and holds the list still, once the arrow keys move
+// through it, until the next query of any kind. Meanwhile only icons that
+// arrive are sent, and the list without a row that's gone: one deleted, or an
+// empty query's tab that closed. The rows left keep their IDs.
+- (void)holdSuggestions;
+
 // Enters keyword mode for the suggestion's engine, as Tab does in the omnibox,
 // and runs `text` against it.
 - (void)acceptKeywordOfSuggestion:(NSInteger)suggestionID text:(NSString *)text
@@ -1163,7 +1186,8 @@ NS_SWIFT_NAME(ClairAutocomplete)
 - (void)clearKeywordWithText:(NSString *)text NS_SWIFT_NAME(clearKeyword(text:));
 
 // Opens a suggestion from the latest results. A suggestion with a tab match
-// switches to that tab instead, in its window.
+// switches to that tab instead, in its window. Ends the session, but for
+// ClairOpenDispositionNewBackgroundTab.
 - (void)openSuggestion:(NSInteger)suggestionID disposition:(ClairOpenDisposition)disposition
     NS_SWIFT_NAME(open(suggestion:disposition:));
 

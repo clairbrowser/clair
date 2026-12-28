@@ -681,10 +681,10 @@ struct FolderPopoverViewTests {
     #expect(view.highlighted == 2)
     type("ki", in: view)
     #expect(view.highlighted == 0)
-    view.perform(.submit(newTab: false))
+    view.perform(.submit(.usual))
     #expect(actions.calls == ["openPin \(pins[1])"])
     type("ir", in: view)
-    view.perform(.submit(newTab: false))
+    view.perform(.submit(.usual))
     #expect(actions.calls == ["openPin \(pins[1])"])
     var escaped = false
     view.onEscape = { escaped = true }

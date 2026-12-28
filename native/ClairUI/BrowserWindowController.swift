@@ -1004,7 +1004,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       return self.model.allTabs.first { $0.tabID == newPane }?.isNewTabPage == true
     }
     model.commandBar = CommandBarModel(
-      mode: mode, text: text, replacesPage: replacesPage, browser: browser
+      mode: mode, text: text, pageIcon: mode == .currentTab ? model.activeTab?.favicon : nil,
+      replacesPage: replacesPage, splitRoom: { [weak self] in self?.commandBarSplitRoom ?? .noPage }, browser: browser,
+      onSplitFull: { [weak self] in self?.showToast(Self.cannotAddPane) }
     ) { [weak self] opened in
       guard let self else { return }
       self.model.commandBar = nil
@@ -1013,6 +1015,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       }
       if let newPane { self.commandBarClosed(onNewPane: newPane, opened: opened) }
     }
+  }
+
+  /// Whether Option+Return in the command bar can split the shown page. A new
+  /// tab page isn't one to keep beside another, a split's new pane's included.
+  private var commandBarSplitRoom: CommandBarSplitRoom {
+    guard shownRowTabID != ClairTabIDNone, model.activeTab?.isNewTabPage != true else { return .noPage }
+    return model.shownSplit == nil ? .room : .full
   }
 
   /// The command bar of the split's new pane `tabID` closed: the pane goes too,

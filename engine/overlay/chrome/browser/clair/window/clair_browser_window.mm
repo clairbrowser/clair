@@ -1883,6 +1883,10 @@ tabs::TabInterface* ClairBrowserWindow::OpenBackgroundTab(const GURL& url) {
 
 // --- Split view ---
 
+bool ClairBrowserWindow::CanBringHere(const tabs::TabInterface* tab) const {
+  return tab && (HolderOf(tab) == this || CanTake(tab));
+}
+
 void ClairBrowserWindow::BringHere(tabs::TabInterface* tab,
                                    base::OnceClosure then) {
   if (!tab) {

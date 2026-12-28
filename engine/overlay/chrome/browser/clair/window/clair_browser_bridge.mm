@@ -149,6 +149,8 @@ WindowOpenDisposition DispositionFor(ClairOpenDisposition disposition) {
     case ClairOpenDispositionReplacingCurrentPage:
       return WindowOpenDisposition::kCurrentTab;
     case ClairOpenDispositionNewForegroundTab:
+    // Only a suggestion makes a split.
+    case ClairOpenDispositionSplit:
       return WindowOpenDisposition::kNewForegroundTab;
     case ClairOpenDispositionNewBackgroundTab:
       return WindowOpenDisposition::kNewBackgroundTab;

@@ -1,0 +1,3 @@
+kind: Changed
+body: The command bar's rows show the page's full address, and the pointer selects the row it moves over. The arrow keys go round the list, and the field shows the address of the row they're on.
+time: 2026-12-27T23:11:19.547691-05:00

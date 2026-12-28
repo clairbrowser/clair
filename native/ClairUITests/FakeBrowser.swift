@@ -261,17 +261,20 @@ final class FakeSuggestion: NSObject, ClairSuggestion {
   let contents: String
   let descriptionText: String
   let destination: URL?
+  /// A search's terms or, near enough to Chromium's, the page's address.
+  let fieldText: String
   var icon: NSImage?
   let hasTabMatch: Bool
   let keyword: String?
   let keywordName: String?
   var keywordIcon: NSImage?
+  let keywordSearchURL: URL?
   let canDelete: Bool
 
   init(
     id: Int, kind: SuggestionKind = .history, contents: String, description: String = "",
     destination: String? = nil, hasTabMatch: Bool = false, keyword: String? = nil, keywordName: String? = nil,
-    keywordIcon: NSImage? = nil, canDelete: Bool = false
+    keywordIcon: NSImage? = nil, keywordSearch: String? = nil, canDelete: Bool = false
   ) {
     self.canDelete = canDelete
     suggestionID = id
@@ -279,6 +282,10 @@ final class FakeSuggestion: NSObject, ClairSuggestion {
     self.contents = contents
     descriptionText = description
     self.destination = destination.flatMap(URL.init(string:))
+    var address = destination ?? ""
+    if address.hasSuffix("/"), address.count(where: { $0 == "/" }) == 3 { address.removeLast() }
+    fieldText = kind == .search ? contents : address
+    keywordSearchURL = keywordSearch.flatMap(URL.init(string:))
     self.hasTabMatch = hasTabMatch
     self.keyword = keyword
     self.keywordName = keywordName
@@ -389,6 +396,8 @@ final class FakeAutocomplete: NSObject, ClairAutocomplete {
   /// Runs on each deletion, as Chromium sends the shorter list during the call.
   var onDelete: ((Int) -> Void)?
   private(set) var isStopped = false
+  /// Whether the arrow keys hold the list still.
+  private(set) var isHeld = false
   /// The suggestions most recently posted.
   private(set) var suggestions: [FakeSuggestion] = []
 
@@ -399,7 +408,12 @@ final class FakeAutocomplete: NSObject, ClairAutocomplete {
 
   func query(_ text: String) {
     guard !isStopped else { return }
+    isHeld = false
     queries.append(text)
+  }
+
+  func holdSuggestions() {
+    isHeld = true
   }
 
   func acceptKeyword(ofSuggestion suggestionID: Int, text: String) {
@@ -409,7 +423,7 @@ final class FakeAutocomplete: NSObject, ClairAutocomplete {
     keyword = suggestion.keyword
     keywordName = suggestion.keywordName
     keywordIcon = suggestion.keywordIcon
-    queries.append(text)
+    query(text)
   }
 
   func clearKeyword(text: String) {
@@ -417,7 +431,7 @@ final class FakeAutocomplete: NSObject, ClairAutocomplete {
     keyword = nil
     keywordName = nil
     keywordIcon = nil
-    queries.append(text)
+    query(text)
   }
 
   func open(suggestion suggestionID: Int, disposition: OpenDisposition) {
