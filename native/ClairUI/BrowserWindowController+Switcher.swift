@@ -47,6 +47,7 @@ extension BrowserWindowController: TabSwitcherHost {
   func tabDidOpen(_ tabID: TabID) {
     recents.open(tabID, in: switcherTabs)
     model.openedTab = tabID
+    model.pageColors.tabOpened(tabID)
   }
 
   /// Tabs or pins changed somewhere: closed pages leave the recents, and

@@ -24,6 +24,9 @@ final class NativeLayer {
   /// where it has shown.
   let protectedMedia: ProtectedMediaModel
 
+  /// The pages' colours, which their toolbars take.
+  let pageColors = PageColors()
+
   /// Sparkle, once the layer is running inside Clair.app.
   private(set) var updates: UpdateController?
 
@@ -77,6 +80,7 @@ final class NativeLayer {
     guard Bundle.main.bundleIdentifier == "com.clairbrowser.clair" else {
       return
     }
+    pageColors.followAppearance(of: NSApp)
     let about = AboutWindowController(host: host, info: AboutInfo(bundle: .main, host: host))
     about.install(in: NSApp.mainMenu)
     self.about = about

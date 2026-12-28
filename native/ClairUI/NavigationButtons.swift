@@ -100,6 +100,7 @@ final class HistoryButtonView: IconButton {
       NSApp.postEvent(release, atStart: true)
     }
     let below = isFlipped ? bounds.maxY + 4 : -4
+    builder.menu.followWindow(of: self)
     builder.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: self)
     openMenu = nil
     // The menu took the pointer's events.
@@ -338,6 +339,7 @@ final class SplitButtonView: IconButton {
 
   private func openMenu() {
     let menu = makeSplitMenu()
+    menu.followWindow(of: self)
     let x = min(0, bounds.width - menu.size.width)
     menu.popUp(positioning: nil, at: NSPoint(x: x, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
     // The menu took the pointer's events.

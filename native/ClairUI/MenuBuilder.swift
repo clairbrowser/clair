@@ -112,3 +112,11 @@ enum MenuBuilder {
     }
   }
 }
+
+extension NSMenu {
+  /// Light or dark as `view`'s window is. A menu takes the appearance of the
+  /// view it opens from, and a toolbar's is its page's (`ToolbarBackground`).
+  func followWindow(of view: NSView) {
+    appearance = view.window?.effectiveAppearance
+  }
+}

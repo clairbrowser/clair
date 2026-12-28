@@ -519,6 +519,7 @@ class IconButton: NSButton {
   private func openMenu() {
     guard let menu = makeMenu?(), let window else { return }
     menu.update()
+    menu.followWindow(of: self)
     let below = isFlipped ? bounds.maxY + Self.menuGap + Self.menuPadding : -Self.menuGap - Self.menuPadding
     let above =
       isFlipped

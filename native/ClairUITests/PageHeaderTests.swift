@@ -29,8 +29,12 @@ struct PageHeaderTests {
     let toolbar = ToolbarPreference(defaults: defaults)
     toolbar.isOn = true
     browser = FakeBrowser(host: host)
+    // And its own colours: once a test has started the native layer, windows
+    // share its record, and every fake host counts its tabs from the same ID,
+    // so a tab here would have the colour of another test's.
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
+      browser: browser, spaces: browser.spaces, pageColors: PageColors(),
+      preferences: SidebarPreferences(defaults: defaults),
       peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
       toolbarPreference: toolbar)
     browser.clairWindow = controller
@@ -161,6 +165,72 @@ struct PageHeaderTests {
     #expect(state.content.label == "Peek toolbar")
     // The page's toolbar behind it shows the parent.
     #expect(PageHeaderState(model: model, slot: .pane(0)).hostText == "parent.example")
+  }
+
+  // MARK: The page's colour
+
+  /// Gives the tab a page the engine can copy, with `color` at its top.
+  private func showPage(of tab: FakeTab, color: NSColor) {
+    browser.host.pageViews[tab.tabID] = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+    browser.host.previews[tab.tabID] = PageColorsTests.strip(width: 400, color: color, columns: 400)
+  }
+
+  /// The toolbar follows its page (page-toolbar spec, "The toolbar takes the
+  /// page's colour", "The toolbar's colour fades", "Light and dark toolbars"
+  /// and "What opens from a toolbar follows the window"): from the window
+  /// reading the page it shows, with nothing telling the header.
+  @Test func theToolbarTakesItsPagesColour() throws {
+    let header = header(width: 600).header
+    header.reducesMotion = { false }
+    let line = NSView()
+    header.line = line
+    #expect(header.background == .grey && header.appearance == nil)
+    let docs = browser.addTab(title: "Docs", url: "https://docs.example/")
+    showPage(of: docs, color: .black)
+    settle()
+    #expect(header.background == .page(.white))
+    #expect(header.appearance?.name == .aqua)
+    // Read once the window is on the screen.
+    model.isWindowVisible = true
+    settle()
+    settle()
+    #expect(header.background == .page(.black))
+    #expect(header.appearance?.name == .darkAqua && line.appearance?.name == .darkAqua)
+    #expect(header.back.effectiveAppearance.isDark)
+    let menu = try #require(header.menu(for: try event(.rightMouseDown, at: NSPoint(x: 220, y: 16), in: header)))
+    #expect(menu.appearance?.name == header.window?.effectiveAppearance.name)
+
+    let mail = browser.addTab(title: "Mail", url: "https://mail.example/")
+    showPage(of: mail, color: PageColorsTests.green)
+    settle()
+    settle()
+    #expect(header.background == .page(PageColorsTests.greenPage))
+    browser.addTab(url: "chrome://newtab/")
+    settle()
+    #expect(header.background == .newTabPage && header.appearance == nil)
+  }
+
+  /// A page's new colour fades in, and another tab's shows at once.
+  @Test func theToolbarsColourFadesOnlyWithinATab() throws {
+    model.isWindowVisible = true
+    let header = header(width: 600).header
+    header.reducesMotion = { false }
+    header.window?.orderFront(nil)
+    defer { header.window?.orderOut(nil) }
+    func fades() -> Bool { header.layer?.animation(forKey: PageHeaderView.backgroundFadeKey) != nil }
+    let docs = browser.addTab(title: "Docs", url: "https://docs.example/")
+    showPage(of: docs, color: .black)
+    settle()
+    model.pageColors.remember(PageColorsTests.greenPage, of: docs.tabID)
+    settle()
+    #expect(header.background == .page(PageColorsTests.greenPage) && fades())
+    browser.addTab(title: "Mail", url: "https://mail.example/")
+    settle()
+    #expect(header.background == .page(.white) && !fades())
+    header.reducesMotion = { true }
+    model.pageColors.remember(.black, of: try #require(model.activeTab).tabID)
+    settle()
+    #expect(header.background == .page(.black) && !fades())
   }
 
   // MARK: Order and alignment

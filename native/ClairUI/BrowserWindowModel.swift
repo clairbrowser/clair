@@ -442,6 +442,8 @@ final class BrowserWindowModel {
   var isPageFullscreen = false
   /// The app's record of the protected media message.
   @ObservationIgnored var protectedMedia = ProtectedMediaModel()
+  /// The app's record of the pages' colours.
+  @ObservationIgnored var pageColors = PageColors()
   /// What hangs from a site-controls button, if anything.
   var siteControlsPopover: SiteControlsPopover?
   /// The site-controls button it hangs from, which alone shows it.
@@ -472,6 +474,8 @@ final class BrowserWindowModel {
     return isSidebarPopoverOpen ? .popover : nil
   }
   var isWindowKey = true
+  /// Whether any of the window is on the screen, not covered or put away.
+  var isWindowVisible = false
   /// Whether the window is in macOS full screen, where the top row has no
   /// window controls to make room for.
   var isWindowFullscreen = false

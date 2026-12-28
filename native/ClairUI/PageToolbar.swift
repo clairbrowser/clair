@@ -93,8 +93,20 @@ enum PageHeaderSlot: Equatable {
   case peek
 }
 
-/// The toolbar's fills: Arc's fixed grey, the line over the page's top row,
-/// about 5% black, and the host's background under the pointer.
+extension BrowserWindowModel {
+  /// The tab whose page the header in `slot` is over: the parent page's behind
+  /// a Peek, and none while a still shows.
+  func tab(inHeader slot: PageHeaderSlot) -> (any ClairTab)? {
+    switch slot {
+    case .peek: peekTab
+    case .pane(let index): shownSplit == nil ? toolbarTab : paneTab(index)
+    }
+  }
+}
+
+/// The toolbar's fills: Clair's grey, for a toolbar with no page's colour
+/// (`ToolbarBackground`), the line over the page's top row, about 5% black, and
+/// the host's background under the pointer.
 enum ToolbarFill {
   static let background = NSColor(name: "clair.toolbar") { appearance in
     appearance.isDark ? NSColor(white: 0.17, alpha: 1) : NSColor(white: 238 / 255, alpha: 1)
@@ -169,12 +181,7 @@ struct PageHeaderState: Equatable {
       isOtherPane = false
       isFocusedPane = slot == .pane(0)
     }
-    let tab: (any ClairTab)? =
-      switch slot {
-      case .peek: model.peekTab
-      // The parent page's behind a Peek, nothing while a still shows.
-      case .pane(let index): split == nil ? model.toolbarTab : model.paneTab(index)
-      }
+    let tab = model.tab(inHeader: slot)
     hasTab = tab != nil
     let display = URLDisplay.address(for: tab, full: model.showsFullURL)
     address = display ?? URLDisplay.Address(host: URLDisplay.placeholder)

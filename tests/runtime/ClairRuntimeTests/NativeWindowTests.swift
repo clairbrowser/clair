@@ -13,6 +13,27 @@ import XCTest
 class NativeWindowTestCase: RuntimeTestCase {
   func url(_ page: String) -> String { "\(fixture.baseURL)/pages/\(page)" }
 
+  /// Whether the leading `width` points of `image` have a patch of magenta.
+  static func showsMagenta(_ image: NSImage, within width: CGFloat) -> Bool {
+    guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+      let bitmap = NSBitmapImageRep(cgImage: cgImage).converting(to: .sRGB, renderingIntent: .default)
+    else {
+      return false
+    }
+    let scale = CGFloat(bitmap.pixelsWide) / image.size.width
+    var count = 0
+    for x in 0..<min(bitmap.pixelsWide, Int(width * scale)) {
+      for y in 0..<bitmap.pixelsHigh {
+        guard let color = bitmap.colorAt(x: x, y: y) else { continue }
+        if color.redComponent > 0.8, color.blueComponent > 0.8, color.greenComponent < 0.25 {
+          count += 1
+        }
+      }
+    }
+    // At least a 6 pt square's worth, so stray antialiasing doesn't count.
+    return CGFloat(count) >= 36 * scale * scale
+  }
+
   /// Starts Clair with one tab showing `page`, and returns that tab.
   func startWithPage(
     _ page: String = "index.html", arguments: [String] = [], searchSuggestions: Bool = false
@@ -1522,26 +1543,6 @@ final class CommandBarTests: NativeWindowTestCase {
     }
     XCTAssertTrue(shown, "The favicon page's row doesn't show its favicon")
   }
-  /// Whether the leading `width` points of `image` have a patch of magenta.
-  private static func showsMagenta(_ image: NSImage, within width: CGFloat) -> Bool {
-    guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-      let bitmap = NSBitmapImageRep(cgImage: cgImage).converting(to: .sRGB, renderingIntent: .default)
-    else {
-      return false
-    }
-    let scale = CGFloat(bitmap.pixelsWide) / image.size.width
-    var count = 0
-    for x in 0..<min(bitmap.pixelsWide, Int(width * scale)) {
-      for y in 0..<bitmap.pixelsHigh {
-        guard let color = bitmap.colorAt(x: x, y: y) else { continue }
-        if color.redComponent > 0.8, color.blueComponent > 0.8, color.greenComponent < 0.25 {
-          count += 1
-        }
-      }
-    }
-    // At least a 6 pt square's worth, so stray antialiasing doesn't count.
-    return CGFloat(count) >= 36 * scale * scale
-  }
 }
 
 /// Turning the toolbar on and off.
@@ -1575,14 +1576,37 @@ final class ToolbarTests: NativeWindowTestCase {
   /// View's item then reads Show Toolbar, and the keys bring it back. Then,
   /// with the toolbar back as the launch showed it, choosing Sidebar on
   /// Settings › General moves the controls into the sidebar of every window,
-  /// and Toolbar brings them back.
+  /// and Toolbar brings them back. First, the toolbar takes the colour of its
+  /// page as each loads, and of one that loaded in the background once it
+  /// shows (`page-toolbar`, "The toolbar takes the page's colour").
   ///
   /// A runtime test for the engine: Chromium's Shift+Cmd+D, which Clair
-  /// takes from its bookmark command, and a preference reaching every window
-  /// of the running app.
+  /// takes from its bookmark command, a preference reaching every window
+  /// of the running app, and the engine's copy of what a page shows.
   func testTogglingTheToolbarWithTheKeysAndInSettings() async throws {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
+
+    let magenta = "data:text/html,<title>Magenta</title><body style='background:%23ff00ff'>"
+    func toolbarIsMagenta() -> Bool {
+      Self.showsMagenta(browser.element("clair.toolbar").screenshot().image, within: 60)
+    }
+    try await tab.navigate(to: magenta)
+    let taken = await Harness.wait(for: 10) { toolbarIsMagenta() }
+    XCTAssertTrue(taken, "The toolbar didn't take the page's colour")
+    try await tab.navigate(to: url("index.html?white"))
+    let white = await Harness.wait(for: 10) { !toolbarIsMagenta() }
+    XCTAssertTrue(white, "The toolbar kept the last page's colour")
+    let session = try await browser.browserSession()
+    defer { session.close() }
+    try await session.send("Target.createTarget", ["url": magenta, "background": true])
+    let listed = await browser.waitForTabs { $0.contains("Magenta") }
+    try require(listed, "The background tab isn't in the sidebar: \(browser.tabTitles)")
+    XCTAssertFalse(toolbarIsMagenta(), "The toolbar took a background tab's colour")
+    browser.tabRows.first { $0.label == "Magenta" }?.click()
+    let shownLater = await Harness.wait(for: 10) { toolbarIsMagenta() }
+    XCTAssertTrue(shownLater, "The toolbar didn't take the colour of a page that loaded in the background")
+
     let other = try await browser.open(url("index.html?second"), newWindow: true)
     defer { other.close() }
     let both = await waitForToolbar(true, in: browser)

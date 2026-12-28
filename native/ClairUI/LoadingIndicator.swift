@@ -180,7 +180,7 @@ final class LoadingIndicatorView: NSView {
     updateColors()
   }
 
-  /// White over Arc's dark inset, black over its light one.
+  /// White over a dark inset or toolbar, black over a light one.
   private func updateColors() {
     let color = (effectiveAppearance.isDark ? NSColor.white : NSColor.black).cgColor
     track.backgroundColor = color
