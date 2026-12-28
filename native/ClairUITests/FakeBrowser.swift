@@ -5,6 +5,7 @@
 import AppKit
 import ClairHost
 import Foundation
+import Testing
 
 @testable import ClairUI
 
@@ -1166,6 +1167,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   }
 
   func activate(tab tabID: TabID) {
+    #expect(!host.isPostingPins, "Tab \(tabID) activated as the engine changes the tab strip, which aborts")
     host.operation {
       record("activate \(tabID)")
       if tab(tabID) != nil {

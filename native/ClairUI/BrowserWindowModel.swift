@@ -418,7 +418,7 @@ final class BrowserWindowModel {
   /// It closes when the drag ends.
   var favoritesDropZoneOpen = false
   /// The slot a drag over the favorites would drop into, which the tiles make
-  /// room for.
+  /// room for: its place among them, a dragged one of them not counted.
   var favoritesDropSlot: Int?
   /// The New Space form, while it shows in place of the header and list.
   var newSpaceForm: NewSpaceFormState?

@@ -17,10 +17,14 @@ extension BrowserWindowController {
       model.renaming = nil
     }
     beginNamingNewFolder()
-    focusPendingSplitPage()
+    if pendingSplitPage != nil {
+      // The engine may be opening the split's tabs as it says that their pins
+      // changed, and aborts if a tab is activated meanwhile.
+      DispatchQueue.main.async { [weak self] in self?.focusPendingSplitPage() }
+    }
   }
 
-  // MARK: A split's page from a folder's popover
+  // MARK: A page of a split, from a folder's popover or a favorite's tile
 
   func openSplitPage(_ pinID: PinID) {
     pendingSplitPage = pinID
@@ -277,6 +281,44 @@ extension BrowserWindowController {
     PinDialogs.showRename(ofSplit: split, on: dialogs, spaces: model.spaces)
   }
 
+  func clickFavorite(_ pinID: PinID, _ click: FavoriteClick) {
+    // The pin as it is now: the first click of a double-click may have opened
+    // it, and the host reloads a page already at its pinned URL.
+    guard let pin = model.spaces.pin(pinID) else { return }
+    switch click {
+    case .open:
+      openFavorite(pin)
+    case .goBack:
+      openFavorite(pin)
+      goBackToPinnedURL(pin)
+    case .moveToToday:
+      // A copy, since the engine moves no page out of its pin and keeps the
+      // pin: it has the page's history, but loads again. It's made before the
+      // page goes back.
+      guard copy(ofPin: pinID) != nil else { return }
+      goBackToPinnedURL(pin)
+      openFavorite(pin)
+    case .split:
+      let shown = shownRowTabID
+      guard canAddSplitView, model.shownSplit == nil, shown != pin.tabID, let copy = copy(ofPin: pinID) else {
+        openFavorite(pin)
+        return
+      }
+      split(tab: shown, with: copy, side: .trailing)
+    case .nothing:
+      break
+    }
+  }
+
+  /// Shows a favorite's page, or a favorited split with the focus in `pin`'s.
+  private func openFavorite(_ pin: any ClairPin) {
+    if pin.pinnedSplitID == nil { openPin(pin.pinID) } else { openSplitPage(pin.pinID) }
+  }
+
+  private func goBackToPinnedURL(_ pin: any ClairPin) {
+    if PinsLogic.isNavigatedAway(pin) { returnToPinnedURL(pin.pinID) }
+  }
+
   func clearToday() {
     guard PinsLogic.hasClear(model.profileKind), TabListLogic.rowCount(model.tabs) > 0 else { return }
     browser?.clearToday()
@@ -326,15 +368,7 @@ extension BrowserWindowController {
       model.spaces.movePin(pinID, toSpace: model.shownSpaceID, folder: folderID, at: index)
     case (.pin(let pinID), .today(let index)):
       browser?.unpin(pinID, to: index)
-    case (.pin(let pinID), .favorites(var index)):
-      // A favorite moved within the grid lands where it was dropped, the
-      // others closing up behind it. The slot counts tiles, a split one, as
-      // the engine's index does.
-      if let from = model.favoriteItems.firstIndex(where: { item in
-        PinsLogic.allPins([item]).contains { $0.pinID == pinID }
-      }), from < index {
-        index -= 1
-      }
+    case (.pin(let pinID), .favorites(let index)):
       model.spaces.movePin(pinID, toFavoritesAt: index)
     // A folder moves only within the pinned section; dropped anywhere else,
     // it stays where it was.

@@ -560,18 +560,6 @@ struct SplitWindowTests {
     #expect(controller.model.commandTab == docs.tabID)
   }
 
-  @Test func aFavoriteDroppedInPlaceStaysThereAfterASplit() {
-    let host = browser.host
-    host.addSplit(("https://news.example/", "News"), ("https://docs.example/", "Docs"), inSpace: nil)
-    let c = host.addPin(url: "https://c.example/", title: "C", inSpace: nil)
-    host.addPin(url: "https://d.example/", title: "D", inSpace: nil)
-    host.addPin(url: "https://e.example/", title: "E", inSpace: nil)
-    // Slot 2, just after C's tile: where it is.
-    controller.drop(.pin(c), on: .favorites(2))
-    #expect(
-      host.favoriteRecords(ofProfile: FakeHost.defaultProfileID).map(\.title) == ["News", "Docs", "C", "D", "E"])
-  }
-
   @Test func aDraggedSplitShowsBothIcons() {
     browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
     #expect(controller.model.icons(of: .tab(mail.tabID)).count == 2)

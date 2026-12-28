@@ -39,6 +39,9 @@ protocol PinActions: AnyObject {
   func clearToday()
   func togglePinnedSection()
   func dismissFavoritesHint()
+  /// A click on a favorite's tile, or on the half of a favorited split's that
+  /// shows `pinID`'s page.
+  func clickFavorite(_ pinID: PinID, _ click: FavoriteClick)
   /// A row or tile dropped somewhere it moves to, or several rows selected
   /// together, which land there in the list's order.
   func drop(_ item: SidebarDragItem, on target: SidebarDropTarget)
@@ -141,6 +144,8 @@ enum SidebarDropTarget: Equatable {
   /// At this index among a folder's items.
   case folder(FolderID, Int)
   case today(Int)
+  /// At this index among the favorites, a dragged favorite's own place not
+  /// counted.
   case favorites(Int)
   /// On the middle of a tab's row, the Today tab's (`.tab`) or the pinned
   /// tab's (`.pin`): a split of the two, the dropped tab on `side`.
@@ -228,15 +233,9 @@ enum PinMenus {
 enum IconColor {
   private static let cache = NSCache<NSImage, NSColor>()
 
-  /// The selected tile's ring: the icon's main colour, lightened about 30%
-  /// toward white, as Arc's (Hacker News's orange 255 102 0 rings 254 144 93).
-  static func ring(of image: NSImage?) -> NSColor {
-    let main = Self.main(of: image) ?? .controlAccentColor
-    return main.blended(withFraction: 0.3, of: .white) ?? main
-  }
-
-  /// What the selected tile leans toward in Dark Mode: the icon's main
-  /// colour, or nil for an icon that's black, white or grey.
+  /// The colour of the selected tile's ring, which the tile leans toward in
+  /// Dark Mode: the icon's main colour, or nil for an icon that's black, white
+  /// or grey.
   static func tint(of image: NSImage?) -> NSColor? {
     guard let main = main(of: image)?.usingColorSpace(.sRGB), hasColor(main) else { return nil }
     return main

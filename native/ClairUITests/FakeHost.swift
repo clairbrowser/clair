@@ -653,7 +653,14 @@ final class FakeHost: NSObject, ClairHost {
     containerChanged(spaceID: record.spaceID, profileID: record.profileID)
   }
 
+  /// Whether it's telling its observers that pins changed. The engine does so
+  /// while it changes the tab strip, and aborts if a tab is activated then.
+  private(set) var isPostingPins = false
+
   private func containerChanged(spaceID: SpaceID?, profileID: ProfileID) {
+    let wasPosting = isPostingPins
+    isPostingPins = true
+    defer { isPostingPins = wasPosting }
     if let spaceID {
       let items = self.pinnedItems(inSpace: spaceID)
       for observer in allObservers {

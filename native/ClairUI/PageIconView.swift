@@ -47,6 +47,10 @@ final class PageIconView: ElementView {
   var adaptsFavicon = false {
     didSet { if adaptsFavicon != oldValue { needsDisplay = true } }
   }
+  /// Whether what's behind it is light in Dark Mode too.
+  var isOnLightFill = false {
+    didSet { if isOnLightFill != oldValue { needsDisplay = true } }
+  }
   /// A clipped favicon's corner radius, as a share of its side.
   private static let faviconCornerShare: CGFloat = 0.22
 
@@ -113,7 +117,12 @@ final class PageIconView: ElementView {
   override func draw(_ dirtyRect: NSRect) {
     switch icon {
     case .favicon(let favicon):
-      draw(favicon, in: centred(NSSize(width: faviconSize, height: faviconSize)))
+      let place = centred(NSSize(width: faviconSize, height: faviconSize))
+      if adaptsFavicon {
+        Self.drawAdapted(favicon, in: place, onDark: effectiveAppearance.isDark && !isOnLightFill)
+      } else {
+        Self.draw(favicon, in: place)
+      }
     case .blank(let blank):
       blank.draw(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe, .incognito:
@@ -127,23 +136,25 @@ final class PageIconView: ElementView {
     }
   }
 
-  private func draw(_ favicon: NSImage, in place: NSRect) {
-    guard let current = NSGraphicsContext.current else { return }
-    let context = current.cgContext
+  private static func draw(_ favicon: NSImage, in place: NSRect) {
+    NSGraphicsContext.current?.imageInterpolation = .high
+    favicon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+  }
+
+  /// Draws a favicon as `adaptsFavicon` says, on something dark or light, in
+  /// the current context.
+  static func drawAdapted(_ favicon: NSImage, in place: NSRect, onDark: Bool) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
     context.saveGState()
     defer { context.restoreGState() }
-    current.imageInterpolation = .high
-    if adaptsFavicon {
-      context.addPath(
-        CGPath.continuousRoundedRect(place, cornerRadius: place.width * Self.faviconCornerShare))
-      context.clip()
-    }
-    let isLost = adaptsFavicon && IconColor.glyphTone(of: favicon) == (effectiveAppearance.isDark ? .black : .white)
+    context.addPath(CGPath.continuousRoundedRect(place, cornerRadius: place.width * faviconCornerShare))
+    context.clip()
+    let isLost = IconColor.glyphTone(of: favicon) == (onDark ? .black : .white)
     if isLost { context.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
-    favicon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    draw(favicon, in: place)
     if isLost {
       context.setBlendMode(.sourceIn)
-      context.setFillColor(FaviconFill.inkColor.cgColor)
+      context.setFillColor(FaviconFill.inkColor(onDark: onDark).cgColor)
       context.fill(place)
       context.endTransparencyLayer()
     }

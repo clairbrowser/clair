@@ -11,7 +11,9 @@ import ClairHost
 ///
 /// It takes the drags of rows and tiles: over it a drag turns into the tile
 /// it would become, the size of the slot it would take, as in Arc, and the
-/// tiles make room for it. Its tiles' drags start here too.
+/// tiles make room for it. Its tiles' drags start here too: a favorite dragged
+/// over its own grid hides, and the slot stands in for it, so the grid keeps
+/// its size.
 ///
 /// The tiles are a grid view, whose columns follow the width and how many
 /// tiles there are: `layout()` takes the column count from `FavoritesLayout`
@@ -60,8 +62,8 @@ final class FavoritesView: NSView, NSDraggingSource {
   /// How long the tiles take to make room, with ease-out. Tests lengthen
   /// it.
   static var roomDuration: CGFloat = 0.15
-  /// How long a dropped favorite may take to arrive before the zone closes
-  /// anyway.
+  /// How long a dropped favorite may take to arrive before the zone closes,
+  /// or the tiles go back, anyway.
   static let dropWait: TimeInterval = 1
   /// How firmly the view keeps its content's height: below the list's least
   /// room, which the sidebar keeps at 999, so the favorites give way before
@@ -87,17 +89,25 @@ final class FavoritesView: NSView, NSDraggingSource {
   private var noHeight: NSLayoutConstraint!
   /// What makes each cell as wide as the first, for the rows built.
   private var equalWidths: [NSLayoutConstraint] = []
-  /// The column count, the tiles and the slot the grid's rows were built
-  /// for.
-  private var built: (columns: Int, tiles: [ObjectIdentifier], slot: Int?)?
-  /// The slot the tiles show, among the tiles there are, which
+  /// The column count and the cells the grid's rows were built for.
+  private var built: (columns: Int, cells: [ObjectIdentifier])?
+  /// The tiles in the order they show, with the slot's cell, which
   /// `updateConstraints()` finds and `layout()` builds.
-  private var shownSlot: Int?
+  private var cells: [NSView] = []
   /// How many times the rows were built, for tests.
   private(set) var builds = 0
-  /// The slot the tiles make room for, which the room's effect sets as the
-  /// model's changes, so it can animate.
-  private var roomSlot: Int?
+  /// The room the tiles make for a drag: its slot among the other tiles, and
+  /// the favorite it carries, as its tile's content names it, when it's one of
+  /// them.
+  private struct Room {
+    let slot: Int
+    let favorite: String?
+    /// Whether the favorite was dropped there: its tile shows in the slot
+    /// until the favorites come in that order, which the engine posts later.
+    var isDropped = false
+  }
+  /// Set by the room's effect as the model's slot changes, so it can animate.
+  private var room: Room?
   /// Follows the model for what isn't drawing or layout.
   private var effect: ModelEffect?
   /// Whether the effect has run since the view joined its window: the room
@@ -114,8 +124,10 @@ final class FavoritesView: NSView, NSDraggingSource {
   private var originals: [Int: (offset: CGPoint, size: CGSize, components: [NSDraggingImageComponent])] = [:]
   /// The tile the drag shows, by slot size, so it's drawn once per size.
   private var lifted: (size: CGSize, image: NSImage)?
-  /// A drop on the favorites, until its favorite arrives.
+  /// A drop on the drop zone, until its favorite arrives.
   private var dropTimer: Timer?
+  /// A favorite dropped on its own grid, until it's in its place.
+  private var moveTimer: Timer?
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
@@ -176,12 +188,12 @@ final class FavoritesView: NSView, NSDraggingSource {
     } else {
       showTiles([])
     }
-    // The slot the room effect last set, among the tiles there are. New
-    // tiles or a new slot are built at once, for the width the view has, so
-    // the grid never keeps a cell whose tile is gone: its empty column would
-    // ask for no width, against the grid's. `layout()` builds again if the
-    // width then allows another count.
-    shownSlot = roomSlot.map { min($0, tiles.count) }
+    // With the slot the room effect last set. New tiles or a new slot are
+    // built at once, for the width the view has, so the grid never keeps a
+    // cell whose tile is gone: its empty column would ask for no width,
+    // against the grid's. `layout()` builds again if the width then allows
+    // another count.
+    arrangeCells()
     buildIfNeeded()
     grid.isHidden = tiles.isEmpty
     switch section {
@@ -206,15 +218,40 @@ final class FavoritesView: NSView, NSDraggingSource {
     super.layout()
   }
 
-  /// Builds the rows again when the columns the width allows, the tiles or
-  /// the slot changed.
+  /// The tile the slot is for: the dragged or just dropped favorite's own.
+  private var roomTile: FavoriteTileView? {
+    room?.favorite.flatMap { favorite in tiles.first { $0.content?.id == favorite } }
+  }
+
+  /// The tile the slot stands in for: the dragged favorite's own.
+  private var hiddenTile: FavoriteTileView? { room?.isDropped == true ? nil : roomTile }
+
+  /// Puts the tiles in order, with the slot's cell among them, or the dragged
+  /// favorite's own tile there.
+  private func arrangeCells() {
+    let tile = roomTile
+    if let room, room.isDropped, tile == nil || tiles.firstIndex(where: { $0 === tile }) == room.slot {
+      // It's there, or gone.
+      self.room = nil
+    }
+    cells = tiles
+    guard let room else { return }
+    cells.removeAll { $0 === tile }
+    cells.insert(tile ?? slotCell, at: min(room.slot, cells.count))
+  }
+
+  /// Builds the rows again when the columns the width allows or the cells
+  /// changed.
   private func buildIfNeeded() {
-    let slot = shownSlot
-    let columns = FavoritesLayout(count: tiles.count + (slot == nil ? 0 : 1), width: bounds.width).columns
-    let ids = tiles.map(ObjectIdentifier.init)
-    guard built?.columns != columns || built?.tiles != ids || built?.slot != slot else { return }
-    build(columns: columns, slot: slot)
-    built = (columns, ids, slot)
+    let columns = FavoritesLayout(count: cells.count, width: bounds.width).columns
+    let ids = cells.map(ObjectIdentifier.init)
+    if built?.columns != columns || built?.cells != ids {
+      build(columns: columns)
+      built = (columns, ids)
+    }
+    // Last: the grid view shows a view it's given.
+    let hidden = hiddenTile
+    for tile in tiles { tile.setHidden(tile === hidden) }
   }
 
   /// What isn't drawing or layout: the zone closes once a favorite is there,
@@ -240,7 +277,8 @@ final class FavoritesView: NSView, NSDraggingSource {
         self.endDropWait()
       }
       if !isGrid && dropSlot != nil { self.model.favoritesDropSlot = nil }
-      if slot != self.roomSlot { self.moveRoom(to: slot, animated: self.hasFollowed) }
+      let roomSlot = self.room.flatMap { $0.isDropped ? nil : $0.slot }
+      if slot != roomSlot { self.moveRoom(to: slot, animated: self.hasFollowed) }
       self.hasFollowed = true
     }
   }
@@ -251,7 +289,8 @@ final class FavoritesView: NSView, NSDraggingSource {
   /// end: a change during it, or the view leaving its window, lays them out
   /// where the model says.
   private func moveRoom(to slot: Int?, animated: Bool) {
-    roomSlot = slot
+    let hidden = hiddenTile
+    room = slot.map { Room(slot: $0, favorite: draggedIndex.flatMap { tiles[$0].content?.id }) }
     needsUpdateConstraints = true
     guard animated, window?.isVisible == true, !reducesMotion() else { return }
     NSAnimationContext.runAnimationGroup { context in
@@ -260,6 +299,11 @@ final class FavoritesView: NSView, NSDraggingSource {
       context.allowsImplicitAnimation = true
       // The list below moves with the room.
       (superview ?? self).layoutSubtreeIfNeeded()
+    }
+    // The dragged favorite's tile hides, and shows where it goes, at once: it
+    // neither fades (AppKit's "transition") nor slides there.
+    for tile in [hidden, hiddenTile] {
+      for key in ["transition", "position", "bounds"] { tile?.layer?.removeAnimation(forKey: key) }
     }
   }
 
@@ -294,16 +338,14 @@ final class FavoritesView: NSView, NSDraggingSource {
     tiles = shown
   }
 
-  /// Puts the tiles in rows of `columns`, with an empty cell at `slot`, in
-  /// order, which is also VoiceOver's, each cell as wide as the first.
-  private func build(columns: Int, slot: Int?) {
+  /// Puts the cells in rows of `columns`, in order, which is also
+  /// VoiceOver's, each as wide as the first.
+  private func build(columns: Int) {
     builds += 1
     NSLayoutConstraint.deactivate(equalWidths)
     equalWidths = []
     while tileGrid.numberOfRows > 0 { tileGrid.removeRow(at: 0) }
     while tileGrid.numberOfColumns > 0 { tileGrid.removeColumn(at: 0) }
-    var cells: [NSView] = tiles
-    if let slot { cells.insert(slotCell, at: slot) }
     for view in [slotCell] + tiles where view.superview != nil && !cells.contains(where: { $0 === view }) {
       view.removeFromSuperview()
     }
@@ -320,6 +362,7 @@ final class FavoritesView: NSView, NSDraggingSource {
 
   private func makeTile() -> FavoriteTileView {
     let tile = FavoriteTileView()
+    tile.reducesMotion = { [weak self] in self?.reducesMotion() ?? true }
     tile.onDrag = { [weak self] tile, event in self?.beginDrag(of: tile, with: event) }
     return tile
   }
@@ -345,9 +388,10 @@ final class FavoritesView: NSView, NSDraggingSource {
       return FavoriteTileView.Content(
         id: PinsLogic.itemID(item),
         pages: chipPages.map { FavoriteTileView.Page(title: $0.title, icon: $0.icon, menu: menu) },
-        isSelected: shownPage != nil, shownPage: shownPage ?? 0, isLoading: false, peek: nil,
+        isSelected: shownPage != nil, shownPage: shownPage ?? 0, peek: nil,
         dragItem: .pin(pins.first?.pinID ?? ""),
-        open: { [weak actions] in SplitRows.open(split, actions: actions) })
+        open: { [weak actions] in SplitRows.open(split, actions: actions) },
+        onClick: { [weak actions] click, page in actions?.clickFavorite(pins[page].pinID, click) })
     }
     guard let pin = item.pin else { return nil }
     let tab = model.tab(ofPin: pin)
@@ -361,21 +405,17 @@ final class FavoritesView: NSView, NSDraggingSource {
           title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab),
           menu: { [weak actions] in
             PinMenus.items(
-              PinsLogic.favoriteMenu(isOpen: tab != nil, isMuted: tab?.isMuted == true), pin: pin, actions: actions)
+              PinsLogic.favoriteMenu(isAudible: tab?.isAudible == true, isMuted: tab?.isMuted == true), pin: pin,
+              actions: actions)
           })
       ],
-      isSelected: isSelected, isLoading: tab?.isLoading == true, peek: peek,
+      isSelected: isSelected, peek: peek,
       indicators: tab?.indicators ?? [],
       // Where its page is now, not where it's pinned.
       playsMusic: tab.map { $0.mediaPlayback == .playing && MusicSites.contains($0.url) } ?? false,
       dragItem: .pin(pinID),
       open: { [weak actions] in actions?.openPin(pinID) },
-      goBack: { [weak model, weak actions] in
-        // The pin as it is now: the first click may have opened it, and the
-        // host reloads a page already at its pinned URL.
-        guard let pin = model?.spaces.pin(pinID), PinsLogic.isNavigatedAway(pin) else { return }
-        actions?.returnToPinnedURL(pinID)
-      })
+      onClick: { [weak actions] click, _ in actions?.clickFavorite(pinID, click) })
   }
 
   // MARK: Clicks
@@ -394,7 +434,7 @@ final class FavoritesView: NSView, NSDraggingSource {
 
   /// Where a drop at a point lands.
   private enum DropPlace: Equatable {
-    /// Among the tiles, at this slot.
+    /// Among the tiles, a dragged one of them not counted, at this slot.
     case slot(Int)
     /// The box, or the open drop zone, as the first favorite.
     case box
@@ -403,15 +443,24 @@ final class FavoritesView: NSView, NSDraggingSource {
     case opener
   }
 
+  /// The place among the tiles of the one the drag carries, if it's one.
+  private var draggedIndex: Int? {
+    dragItem.flatMap { item in tiles.firstIndex { $0.content?.dragItem == item } }
+  }
+
+  /// How many of the tiles the drag doesn't carry.
+  private var otherCount: Int { tiles.count - (draggedIndex == nil ? 0 : 1) }
+
   private func place(at point: NSPoint) -> DropPlace? {
     switch section {
-    case .grid(let count, _):
+    case .grid:
       guard grid.frame.contains(point) else { return nil }
-      // Through the cells as they show, the open slot's among them.
+      // Through the cells as they show, the open slot's among them. A
+      // favorite's own place is one before its slot opens there.
       return .slot(
         FavoritesLayout.dropIndex(
-          at: CGPoint(x: point.x - grid.frame.minX, y: point.y - grid.frame.minY), count: count, openSlot: shownSlot,
-          width: bounds.width))
+          at: CGPoint(x: point.x - grid.frame.minX, y: point.y - grid.frame.minY), count: otherCount,
+          openSlot: room.map { min($0.slot, otherCount) } ?? draggedIndex, width: bounds.width))
     case .hint:
       guard let box, box.frame.contains(point) else { return nil }
       return .box
@@ -469,6 +518,7 @@ final class FavoritesView: NSView, NSDraggingSource {
     setTarget(nil)
     switch place {
     case .slot(let slot):
+      if let from = draggedIndex { holdMove(of: tiles[from], to: slot) }
       actions?.drop(item, on: .favorites(slot))
     case .box, .opener:
       // The zone stays until its favorite arrives, or a while.
@@ -485,8 +535,7 @@ final class FavoritesView: NSView, NSDraggingSource {
     setTarget(place)
     switch place {
     case .slot(let slot):
-      guard case .grid(let count, _) = section else { return [] }
-      let size = FavoritesLayout(count: count + 1, width: bounds.width).frame(of: slot).size
+      let size = FavoritesLayout(count: otherCount + 1, width: bounds.width).frame(of: slot).size
       morph(sender, at: point, into: liftedImage(of: item, size: size))
     case .box:
       // Over the drop zone, Arc's drag shows a square tile.
@@ -566,6 +615,24 @@ final class FavoritesView: NSView, NSDraggingSource {
     if dropTimer == nil, model.favoritesDropZoneOpen { model.favoritesDropZoneOpen = false }
   }
 
+  /// Shows `tile`'s dropped favorite at `slot`, and keeps it there until the
+  /// favorites come in that order, or a while.
+  private func holdMove(of tile: FavoriteTileView, to slot: Int) {
+    room = Room(slot: slot, favorite: tile.content?.id, isDropped: true)
+    needsUpdateConstraints = true
+    // Before the drag's image goes, or the slot would show empty.
+    layoutSubtreeIfNeeded()
+    moveTimer?.invalidate()
+    let timer = Timer(timeInterval: Self.dropWait, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, self.room?.isDropped == true else { return }
+        self.moveRoom(to: nil, animated: true)
+      }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    moveTimer = timer
+  }
+
   private func waitForDrop() {
     dropTimer?.invalidate()
     let timer = Timer(timeInterval: Self.dropWait, repeats: false) { [weak self] _ in
@@ -586,8 +653,8 @@ final class FavoritesView: NSView, NSDraggingSource {
 
   // MARK: Dragging a tile
 
-  /// Lifts `tile`: the view is the drag source, the tile stays where it is
-  /// until the drop, and the image is the tile as it's drawn.
+  /// Lifts `tile`: the view is the drag source, and the image is the tile as
+  /// it's drawn, until the drag is over the grid.
   private func beginDrag(of tile: FavoriteTileView, with event: NSEvent) {
     guard let content = tile.content else { return }
     let pasteboardItem = NSPasteboardItem()

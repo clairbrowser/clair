@@ -11,6 +11,9 @@ enum TabListPress {
   /// How much smaller a pressed row draws, about its centre: Arc's, about
   /// 1 pt each side of a row.
   static let scale: CGFloat = 0.99
+  /// How a pressed favorite's tile goes to that size and back, a little past
+  /// it each way.
+  static let spring = SpringCurve(response: 0.2, dampingRatio: 0.5)
 
   /// A row of the list, as a press sees it.
   enum RowKind: Equatable {

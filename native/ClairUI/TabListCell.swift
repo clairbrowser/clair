@@ -331,7 +331,7 @@ final class TabListRowBox: ElementView {
 final class PillView: NSView {
   private let fillLayer = CALayer()
   /// The active row's shadow, for a pill that has been one.
-  private var rowShadow: RowShadowView?
+  private var rowShadow: SurroundingShadowView?
 
   var cornerRadius: CGFloat = 0 {
     didSet {
@@ -393,8 +393,8 @@ final class PillView: NSView {
     hasShadow = isActive
   }
 
-  private func addRowShadow() -> RowShadowView {
-    let shadow = RowShadowView()
+  private func addRowShadow() -> SurroundingShadowView {
+    let shadow = SurroundingShadowView(color: SidebarFill.activeShadowColor, radius: 0.8)
     shadow.cornerRadius = cornerRadius
     addSubview(constrained: shadow)
     NSLayoutConstraint.activate([
@@ -441,24 +441,27 @@ final class PillView: NSView {
   }
 }
 
-/// The active row's shadow, tight and just below it. It shows only around the
-/// row: under the row's translucent fill, it would tint it grey.
-private final class RowShadowView: NSView {
-  /// Room around the row for all of the shadow.
-  private static let margin: CGFloat = 5
+/// The shadow of a rounded shape as large as the view, 1 pt down: the active
+/// row's, and the shown favorite's tile's. It shows only around the shape:
+/// under its translucent fill, it would tint it grey.
+final class SurroundingShadowView: NSView {
+  /// Room around the shape for all of the shadow.
+  private static let margin: CGFloat = 8
 
+  private let color: NSColor
   private let around = CAShapeLayer()
   var cornerRadius: CGFloat = 0 {
     didSet { if cornerRadius != oldValue { needsLayout = true } }
   }
 
-  init() {
+  init(color: NSColor, radius: CGFloat) {
+    self.color = color
     super.init(frame: .zero)
     wantsLayer = true
     clipsToBounds = false
     around.fillRule = .evenOdd
     layer?.mask = around
-    layer?.shadowRadius = 0.8
+    layer?.shadowRadius = radius
     // Down, as the view's coordinates run.
     layer?.shadowOffset = CGSize(width: 0, height: 1)
   }
@@ -472,19 +475,19 @@ private final class RowShadowView: NSView {
 
   /// AppKit runs it again when the appearance changes.
   override func updateLayer() {
-    layer?.setShadowColor(SidebarFill.activeShadowColor)
+    layer?.setShadowColor(color)
   }
 
-  /// The shadow's shape, with a hole in its mask where the row is.
+  /// The shadow's shape, with a hole in its mask where the shape is.
   override func layout() {
     super.layout()
-    let row = CGPath.continuousRoundedRect(bounds, cornerRadius: cornerRadius)
+    let shape = CGPath.continuousRoundedRect(bounds, cornerRadius: cornerRadius)
     let withHole = CGMutablePath()
     withHole.addRect(bounds.insetBy(dx: -Self.margin, dy: -Self.margin))
-    withHole.addPath(row)
+    withHole.addPath(shape)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    layer?.shadowPath = row
+    layer?.shadowPath = shape
     around.path = withHole
     CATransaction.commit()
   }

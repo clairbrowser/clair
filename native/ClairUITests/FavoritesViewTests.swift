@@ -257,6 +257,114 @@ struct FavoritesViewTests {
     #expect(view.frame.height == 118)
   }
 
+  /// favorites, "Reordering keeps the grid's size": over its own grid, a
+  /// favorite's tile hides and the slot stands in for it, so the grid keeps
+  /// its rows and the others move along. It lands where the slot is, which
+  /// counts a favorited split as one tile.
+  @Test func aDraggedFavoritesSlotStandsInForItsTile() {
+    w.host.addSplit(("https://news.example/", "News"), ("https://docs.example/", "Docs"), inSpace: nil)
+    let pins = ["C", "D", "E"].map {
+      w.host.addPin(url: "https://\($0).example/", title: $0, inSpace: nil)
+    }
+    settle()
+    let places = view.tiles.map(frame(of:))
+    let tile = view.tiles[1], drag = FakeDrag(.pin(pins[0]), over: view)
+    func titles() -> [String] { w.host.favoriteRecords(ofProfile: FakeHost.defaultProfileID).map(\.title) }
+
+    // As the drag starts, over either half of its own place.
+    for x in [places[1].minX + 5, places[1].maxX - 5] {
+      drag.point = NSPoint(x: x, y: places[1].midY)
+      #expect(view.draggingEntered(drag) == .move)
+      settle()
+      #expect(w.model.favoritesDropSlot == 1)
+      #expect(tile.isHidden)
+      #expect(view.tiles.map(frame(of:)) == places)
+    }
+    // Off the grid, its tile is back.
+    view.draggingExited(drag)
+    settle()
+    #expect(!tile.isHidden)
+    // Dropped where it was, it stays there.
+    _ = view.draggingEntered(drag)
+    #expect(view.performDragOperation(drag))
+    view.draggingEnded(drag)
+    settle()
+    #expect(titles() == ["News", "Docs", "C", "D", "E"])
+
+    _ = view.draggingEntered(drag)
+    settle()
+    drag.point = NSPoint(x: places[3].maxX - 5, y: places[3].midY)
+    _ = view.draggingUpdated(drag)
+    settle()
+    #expect(w.model.favoritesDropSlot == 3)
+    #expect(tile.isHidden)
+    #expect([0, 2, 3].map { frame(of: view.tiles[$0]) } == Array(places.prefix(3)))
+    #expect(view.frame.height == 63)
+    #expect(view.performDragOperation(drag))
+    view.draggingEnded(drag)
+    settle()
+    #expect(titles() == ["News", "Docs", "D", "E", "C"])
+    #expect(!tile.isHidden && view.tiles.last === tile)
+    #expect(view.tiles.map(frame(of:)) == places)
+  }
+
+  /// The engine posts a dropped favorite's new order a moment after the drop:
+  /// until then its tile shows where it was dropped, or the tiles would jump
+  /// back and forth. One that never moves goes back.
+  @Test(arguments: [true, false])
+  func aDroppedFavoriteStaysWhereItLands(moves: Bool) throws {
+    let pins = (0..<3).map { w.host.addPin(url: "https://\($0).example/", title: "\($0)", inSpace: nil) }
+    let superview = try #require(view.superview)
+    // One that asks nobody to move it: the test does, later.
+    let view = FavoritesView(model: w.model, actions: nil)
+    superview.addSubview(constrained: view)
+    defer { view.removeFromSuperview() }
+    view.widthAnchor.constraint(equalToConstant: SidebarState.defaultWidth).isActive = true
+    settle()
+    func places() -> [CGFloat] { view.tiles.map { $0.convert($0.bounds, to: view).minX } }
+    let before = places(), tile = view.tiles[0]
+    let drag = FakeDrag(.pin(pins[0]), over: view)
+    drag.point = NSPoint(x: before[2] + tile.bounds.width - 5, y: view.bounds.midY)
+    _ = view.draggingEntered(drag)
+    settle()
+    #expect(view.performDragOperation(drag))
+    view.draggingEnded(drag)
+    SidebarDragItem.endDrag()
+    settle()
+    #expect(!tile.isHidden && places() == [before[2], before[0], before[1]])
+    if moves {
+      w.controller.drop(.pin(pins[0]), on: .favorites(2))
+      settle()
+      #expect(view.tiles[2] === tile && places() == before)
+    } else {
+      settle { places() == before }
+      #expect(view.tiles[0] === tile && places() == before)
+    }
+  }
+
+  /// In a window that shows it, the dragged favorite's tile hides at once as
+  /// the others slide, and shows again at once: it once faded both times.
+  @Test func aDraggedFavoritesTileDoesntFade() throws {
+    let pins = (0..<2).map { w.host.addPin(url: "https://\($0).example/", title: "\($0)", inSpace: nil) }
+    let window = try #require(view.window)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    settle()
+    let duration = FavoritesView.roomDuration
+    FavoritesView.roomDuration = 5
+    defer { FavoritesView.roomDuration = duration }
+    let tile = view.tiles[0], other = view.tiles[1], place = frame(of: other)
+    func isMoving(_ tile: NSView) -> Bool { tile.layer?.animationKeys()?.isEmpty == false }
+    let drag = FakeDrag(.pin(pins[0]), over: view)
+    drag.point = NSPoint(x: place.maxX - 5, y: place.midY)
+    _ = view.draggingEntered(drag)
+    settle(for: 0.02)
+    #expect(tile.isHidden && isMoving(other) && !isMoving(tile), "\(tile.layer?.animationKeys() ?? [])")
+    view.draggingExited(drag)
+    settle(for: 0.02)
+    #expect(!tile.isHidden && !isMoving(tile), "\(tile.layer?.animationKeys() ?? [])")
+  }
+
   /// In a window that shows it, the tiles slide to make room; under Reduce
   /// Motion they're there at once.
   @Test(arguments: [false, true])
@@ -432,7 +540,7 @@ struct FavoritesViewTests {
     tile.show(
       FavoriteTileView.Content(
         id: "mail", pages: [FavoriteTileView.Page(title: "Mail", icon: nil, menu: { [] })], isSelected: true,
-        isLoading: false, peek: nil, indicators: isRecording ? .camera : [], dragItem: .pin("mail"), open: {}))
+        peek: nil, indicators: isRecording ? .camera : [], dragItem: .pin("mail"), open: {}))
     return tile
   }
 
@@ -516,7 +624,7 @@ struct FavoritesViewTests {
     tile.show(
       FavoriteTileView.Content(
         id: "music", pages: [FavoriteTileView.Page(title: "Music", icon: nil, menu: { [] })], isSelected: false,
-        isLoading: false, peek: nil, playsMusic: playsMusic, dragItem: .pin("music"), open: {}))
+        peek: nil, playsMusic: playsMusic, dragItem: .pin("music"), open: {}))
     return tile
   }
 
@@ -619,32 +727,138 @@ struct FavoritesViewTests {
         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1))
   }
 
-  /// favorites, "Double-clicking a favorite goes back to its pinned URL": a
-  /// double-click sends a favorite navigated away back, once, and neither a
-  /// favorite at its pinned URL, which the host would reload, nor a
-  /// favorited split, which has no Back to Pinned URL.
-  @Test(arguments: [(false, true, 1), (false, false, 0), (true, true, 0)])
-  func aDoubleClickGoesBackToThePinnedURL(isSplit: Bool, isNavigatedAway: Bool, goesBack: Int) throws {
-    let pinID =
-      isSplit
-      ? w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)[0]
-      : w.host.addPin(url: "https://a.example/", title: "A", inSpace: nil)
+  /// A quick run of `count` clicks at `x`, a share of the tile's width.
+  private func click(
+    _ tile: FavoriteTileView, at x: CGFloat = 0.5, count: Int = 1, modifiers: NSEvent.ModifierFlags = []
+  ) throws {
+    let point = NSPoint(x: tile.bounds.width * x, y: tile.bounds.midY)
+    for clickCount in 1...count {
+      tile.mouseDown(with: try event(.leftMouseDown, at: point, of: tile, modifiers: modifiers, clickCount: clickCount))
+      tile.mouseUp(with: try event(.leftMouseUp, at: point, of: tile, modifiers: modifiers, clickCount: clickCount))
+    }
     settle()
+  }
+
+  /// Opens the favorite and takes its page to another of its site's.
+  private func navigateAway(_ pinID: PinID) throws {
     w.controller.openPin(pinID)
+    w.browser.change(try #require(w.host.boundTab(of: pinID)).with(url: "https://away.example/settings"))
+    // The engine posts the pins again once the navigation commits.
+    w.host.rebind(pinID, to: try #require(w.host.boundTab(of: pinID)))
     settle()
-    if isNavigatedAway {
-      w.browser.change(try #require(w.host.boundTab(of: pinID)).with(url: "https://a.example/settings"))
-      // The engine posts the pins again once the navigation commits.
-      w.host.rebind(pinID, to: try #require(w.host.boundTab(of: pinID)))
-      settle()
-    }
+  }
+
+  private func goesBack(_ pinID: PinID) -> Int {
+    w.host.commands.count { $0 == "returnToPinnedURL \(pinID)" }
+  }
+
+  /// favorites, "Double-clicking a favorite goes back to its pinned URL": a
+  /// double-click sends a favorite navigated away back, once, and not one at
+  /// its pinned URL, which the host would reload.
+  @Test(arguments: [true, false])
+  func aDoubleClickGoesBackToThePinnedURL(isNavigatedAway: Bool) throws {
+    let pinID = w.host.addPin(url: "https://a.example/", title: "A", inSpace: nil)
+    settle()
+    if isNavigatedAway { try navigateAway(pinID) }
+    try click(try #require(view.tiles.first), count: 2)
+    #expect(goesBack(pinID) == (isNavigatedAway ? 1 : 0))
+  }
+
+  /// split-view, "Clicking the favorite split tile": a click opens the split
+  /// with the focus in the page clicked, whether its pages are open or not,
+  /// and a double-click sends back that page alone.
+  @Test func aClickOnASplitsTileIsOnThePageUnderIt() throws {
+    let pins = w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)
+    settle()
     let tile = try #require(view.tiles.first)
-    let middle = NSPoint(x: tile.bounds.midX, y: tile.bounds.midY)
-    for clickCount in 1...2 {
-      tile.mouseDown(with: try event(.leftMouseDown, at: middle, of: tile, clickCount: clickCount))
-      tile.mouseUp(with: try event(.leftMouseUp, at: middle, of: tile, clickCount: clickCount))
+    for (x, pin) in [(0.75, pins[1]), (0.25, pins[0]), (0.75, pins[1])] {
+      try click(tile, at: x)
+      #expect(w.model.activeTabID == w.host.boundTab(of: pin)?.tabID)
     }
-    #expect(w.host.commands.filter { $0 == "returnToPinnedURL \(pinID)" }.count == goesBack)
+    for pin in pins { try navigateAway(pin) }
+    try click(tile, at: 0.25, count: 2)
+    #expect(goesBack(pins[0]) == 1 && goesBack(pins[1]) == 0)
+    #expect(w.model.activeTabID == w.host.boundTab(of: pins[0])?.tabID)
+  }
+
+  /// favorites, "Cmd+click on a favorite": the page is left in a new Today
+  /// tab, behind the favorite, which goes back to its pinned URL.
+  @Test func aCmdClickLeavesThePageInToday() throws {
+    let pinID = w.host.addPin(url: "https://a.example/", title: "A", inSpace: nil)
+    settle()
+    try navigateAway(pinID)
+    let old = w.model.tabs.map(\.tabID)
+    try click(try #require(view.tiles.first), modifiers: .command)
+    let new = w.model.tabs.filter { !old.contains($0.tabID) }
+    #expect(new.map(\.urlText) == ["https://away.example/settings"])
+    let page = try #require(w.host.boundTab(of: pinID))
+    #expect(page.urlText == "https://a.example/")
+    #expect(w.model.activeTabID == page.tabID)
+  }
+
+  /// favorites, "Option+click on a favorite": the open tab is split with a
+  /// copy of the favorite's page, once however many clicks. The favorite opens
+  /// where there's no such split to make: over a split, or over itself.
+  @Test func anOptionClickSplitsTheOpenTab() throws {
+    let pinID = w.host.addPin(url: "https://a.example/", title: "A", inSpace: nil)
+    let news = w.browser.addTab(title: "News", url: "https://news.example/")
+    w.browser.setActive(news.tabID)
+    settle()
+    let tile = try #require(view.tiles.first)
+    try click(tile, count: 2, modifiers: .option)
+    let split = try #require(w.model.shownSplit)
+    #expect(split.paneIDs.first == news.tabID && split.focusedIndex == 1)
+    #expect(w.model.allTabs.first { $0.tabID == split.paneIDs[1] }?.urlText == "https://a.example/")
+    // Its own page is still closed, and a click over the split opens it.
+    #expect(w.host.boundTab(of: pinID) == nil)
+    try click(tile, modifiers: .option)
+    #expect(w.model.activeTabID == w.host.boundTab(of: pinID)?.tabID)
+    try click(tile, modifiers: .option)
+    #expect(w.model.shownSplit == nil)
+    #expect(w.model.activeTabID == w.host.boundTab(of: pinID)?.tabID)
+  }
+
+  /// favorites, "Favorite tiles show their Peek" and "A pressed favorite
+  /// springs": the badge and the press move, or change at once under Reduce
+  /// Motion, and a badge on its way out is gone in the end.
+  @Test(arguments: [false, true])
+  func thePeeksBadgeAndThePressMoveUnlessReduceMotionIsOn(reducesMotion: Bool) throws {
+    let superview = try #require(view.superview), window = try #require(view.window)
+    let tile = FavoriteTileView()
+    tile.reducesMotion = { reducesMotion }
+    superview.addSubview(constrained: tile)
+    NSLayoutConstraint.activate([
+      tile.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
+      tile.bottomAnchor.constraint(equalTo: superview.bottomAnchor), tile.widthAnchor.constraint(equalToConstant: 47),
+    ])
+    window.orderFront(nil)
+    defer {
+      window.orderOut(nil)
+      tile.removeFromSuperview()
+    }
+    func show(peek: FakeTab?) {
+      tile.show(
+        FavoriteTileView.Content(
+          id: "mail", pages: [FavoriteTileView.Page(title: "Mail", icon: nil, menu: { [] })], isSelected: true,
+          peek: peek, dragItem: .pin("mail"), open: {}))
+    }
+    let badge = try #require(tile.subviews.first { $0 is PeekBadgeView })
+    func isMoving(_ view: NSView) -> Bool { view.layer?.animationKeys()?.isEmpty == false }
+
+    // There before the tile was, as in a window that opens: it's in place.
+    show(peek: FakeTab(id: 1, title: "Peek"))
+    superview.layoutSubtreeIfNeeded()
+    #expect(!badge.isHidden && !isMoving(badge))
+    show(peek: nil)
+    #expect(badge.isHidden == reducesMotion)
+    settle { badge.isHidden }
+    #expect(badge.isHidden && !isMoving(badge))
+    show(peek: FakeTab(id: 1, title: "Peek"))
+    #expect(!badge.isHidden && isMoving(badge) == !reducesMotion)
+
+    let middle = NSPoint(x: tile.bounds.midX, y: tile.bounds.midY)
+    tile.mouseDown(with: try event(.leftMouseDown, at: middle, of: tile))
+    #expect((tile.layer?.animation(forKey: "press") != nil) == !reducesMotion)
   }
 
   /// A pressed tile draws smaller about its middle, as a pressed row does,
@@ -691,6 +905,40 @@ struct FavoritesViewTests {
     #expect(abs(segments[1].maxX - tile.maxX) < 0.001)
     #expect(segments.allSatisfy { $0.height == 47 })
   }
+}
+
+/// A drag of one of Clair's rows or tiles over `view`, at `point` of it, with
+/// no picture.
+@MainActor
+private final class FakeDrag: NSObject, @MainActor NSDraggingInfo {
+  private let view: NSView
+  var point = NSPoint.zero
+  let draggingPasteboard = NSPasteboard.withUniqueName()
+
+  init(_ item: SidebarDragItem, over view: NSView) {
+    self.view = view
+    draggingPasteboard.setString(item.payload, forType: SidebarDragItem.pasteboardType)
+  }
+
+  var draggingDestinationWindow: NSWindow? { view.window }
+  var draggingSourceOperationMask: NSDragOperation { [.move, .generic] }
+  var draggingLocation: NSPoint { view.convert(point, to: nil) }
+  var draggedImageLocation: NSPoint { draggingLocation }
+  var draggedImage: NSImage? { nil }
+  var draggingSource: Any? { view }
+  let draggingSequenceNumber = 1
+  var draggingFormation = NSDraggingFormation.none
+  var animatesToDestination = false
+  var numberOfValidItemsForDrop = 1
+  let springLoadingHighlight = NSSpringLoadingHighlight.none
+
+  func slideDraggedImage(to screenPoint: NSPoint) {}
+  func enumerateDraggingItems(
+    options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass],
+    searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+    using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void
+  ) {}
+  func resetSpringLoading() {}
 }
 
 /// A container whose top is the top, as the sidebar's.

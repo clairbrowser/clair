@@ -2,8 +2,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
-import CoreGraphics
-import Foundation
+import QuartzCore
 
 /// A damped spring of mass 1, given by its response (the period it would
 /// swing with undamped) and its damping ratio, with the closed forms of its
@@ -95,5 +94,16 @@ struct SpringCurve: Equatable {
       time += 0.1
     }
     return time
+  }
+}
+
+extension CASpringAnimation {
+  /// An animation of `keyPath` along `curve`, until it settles.
+  convenience init(keyPath: String, curve: SpringCurve) {
+    self.init(keyPath: keyPath)
+    mass = 1
+    stiffness = curve.stiffness
+    damping = curve.damping
+    duration = curve.settlingDuration
   }
 }
