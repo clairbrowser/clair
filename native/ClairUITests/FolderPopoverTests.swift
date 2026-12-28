@@ -712,7 +712,7 @@ struct FolderPopoverViewTests {
     #expect(icons.count == 2 && icons[1] - icons[0] == 20)
     let widths = row.titleLabels.map(\.frame.width)
     // As wide as the rest of the row, less the line between them.
-    #expect(widths[0] + widths[1] > 140, "\(widths)")
+    #expect(widths[0] + widths[1] > 115, "\(widths)")
     #expect(widths[0] >= row.titleLabels[0].intrinsicContentSize.width - 0.5 && widths[1] > widths[0], "\(widths)")
     try click(0, in: view)
     #expect(actions.calls == ["showSplit \(tab.tabID)"])

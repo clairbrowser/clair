@@ -458,10 +458,6 @@ final class FolderPopoverRowView: ElementView {
     button.isHidden = true
     button.onClick = { [weak self] in self?.onButton?() }
     let inset = Metrics.FolderPopover.rowInset
-    // Up to the row's end, or to the button while it shows.
-    titlesToEnd = titles.trailingAnchor.constraint(
-      equalTo: pill.trailingAnchor, constant: -Metrics.Row.horizontalPadding)
-    titlesToButton = titles.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -4)
     NSLayoutConstraint.activate([
       pill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
       pill.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
@@ -470,14 +466,14 @@ final class FolderPopoverRowView: ElementView {
       icons.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: Metrics.Row.horizontalPadding),
       icons.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
       titles.leadingAnchor.constraint(equalTo: icons.trailingAnchor, constant: Metrics.Row.titleGap),
-      titles.centerYAnchor.constraint(equalTo: pill.centerYAnchor), titlesToEnd,
+      titles.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+      // Clear of the button while it's hidden too, so no title is cut anew
+      // under the pointer.
+      titles.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -4),
       button.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.Row.closeTrailing),
       button.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
     ])
   }
-
-  private var titlesToEnd: NSLayoutConstraint!
-  private var titlesToButton: NSLayoutConstraint!
 
   /// An icon view for each of the row's pages.
   private func makeIcons(_ count: Int) {
@@ -551,10 +547,6 @@ final class FolderPopoverRowView: ElementView {
       row.button.systemImage, help: row.button.help,
       identifier: row.button == .closeKeepingPin ? "clair.folderPopoverClose" : "clair.folderPopoverRemove")
     button.setHidden(!isHovered)
-    // Off first, so the two never hold at once.
-    let (off, on) = isHovered ? (titlesToEnd!, titlesToButton!) : (titlesToButton!, titlesToEnd!)
-    if off.isActive { off.isActive = false }
-    if !on.isActive { on.isActive = true }
     setAccessibilitySelected(isHighlighted)
     onAccessibilityPress = { [weak self] in self?.onClick?() }
   }
