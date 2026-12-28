@@ -310,7 +310,6 @@ popover-controls-badge LD relaunched --extensions,--more-extensions,1 in_control
 popover-controls-menu L relaunched --extensions,--more-extensions,1 in_controls click_open clair.siteControlsMore
 popover-controls-nine LD relaunched --extensions,--more-extensions,7 in_controls rest
 popover-controls-many LD relaunched --extensions,--more-extensions,31 in_controls rest
-popover-controls-scrolled LD relaunched --extensions,--more-extensions,31 in_controls scrolled clair.siteControlsExtension -2000
 popover-controls-internal LD in_new_tab chrome://version in_controls rest
 [toolbar]
 toolbar           LD  rest
@@ -932,14 +931,6 @@ in_controls() {
   probe "key escape" "sleep 0.8" >/dev/null
   away
   tree
-}
-# Scrolls by `$3` over the `$2`th element with the identifier `$1`, and
-# captures what shows once it has settled.
-scrolled() {
-  find_spot "$1" "${3:+$2}"
-  probe "hover $x $y" "sleep 0.5" "scroll $x $y ${3:-$2}" "sleep 1.5" >/dev/null
-  shoot
-  away
 }
 inactive() {
   osascript -e 'tell application "Finder" to activate'

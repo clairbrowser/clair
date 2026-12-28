@@ -78,14 +78,13 @@ enum ExtensionBadgeColors {
 /// An extension action's icon in a square box, its badge at the box's
 /// bottom-trailing corner, and dimmed while its action is off for the tab.
 /// The sidebar's tile, the toolbar's button and the Site Control Center's
-/// tile draw it, the last without the badge. Without an icon it shows a
-/// puzzle piece in the button's grey. Its pieces are placed by constraints
-/// around the box, in the middle of the glyph.
+/// tile draw it. Without an icon it shows a puzzle piece in the button's
+/// grey, filled in the Site Control Center. Its pieces are placed by
+/// constraints around the box, in the middle of the glyph.
 final class ExtensionGlyphView: NSView, TintedGlyph {
   private let icon = ImageView()
-  private let puzzle = NSImageView.symbol("puzzlepiece.extension", size: 13)
+  private let puzzle: NSImageView
   private let badge = BadgeView()
-  private let showsBadge: Bool
 
   var tint = NSColor.secondaryLabelColor {
     didSet { puzzle.contentTintColor = tint }
@@ -97,8 +96,8 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
   }
   private var isActionEnabled = true
 
-  init(iconSize: CGFloat, boxSize: CGFloat, showsBadge: Bool = true) {
-    self.showsBadge = showsBadge
+  init(iconSize: CGFloat, boxSize: CGFloat, puzzleSymbol: String = "puzzlepiece.extension") {
+    puzzle = NSImageView.symbol(puzzleSymbol, size: 13)
     super.init(frame: .zero)
     wantsLayer = true
     puzzle.contentTintColor = tint
@@ -127,7 +126,7 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
     icon.isHidden = action.icon == nil
     puzzle.isHidden = action.icon != nil
     badge.show(
-      text: showsBadge ? action.badgeText : "",
+      text: action.badgeText,
       background: ExtensionBadgeColors.background(action.badgeBackgroundColor),
       foreground: ExtensionBadgeColors.text(action.badgeTextColor, background: action.badgeBackgroundColor))
     isActionEnabled = action.isEnabled
@@ -223,11 +222,11 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
   }
 }
 
-/// Any extension's tile in the Site Control Center: 48 × 32 pt, without its
-/// badge's text, whose fill darkens with the pointer over the tile's view,
-/// badge included. A left click does nothing while the action is off for the
-/// tab, but its highlight and menu still work. A right click or a
-/// Control-click opens the extension's menu. The sidebar's is
+/// Any extension's tile in the Site Control Center: 48 × 32 pt, with the
+/// action's badge on its icon, whose fill darkens with the pointer over the
+/// tile's view, pin badge included. A left click does nothing while the
+/// action is off for the tab, but its highlight and menu still work. A right
+/// click or a Control-click opens the extension's menu. The sidebar's is
 /// `PinnedExtensionTile`, the page header's `ToolbarExtensionButton`; all
 /// three are on `IconButton`.
 final class ExtensionButtonView: IconButton {
@@ -242,15 +241,17 @@ final class ExtensionButtonView: IconButton {
   /// Runs the action.
   var run: () -> Void = {}
   private var isActionEnabled = true
+  private var badgeText = ""
   /// Whether the pointer is over the grid's tile's view, which darkens its
   /// fill.
   private var isFieldHovered = false
 
   init(extensionID: String) {
     self.extensionID = extensionID
-    // The icon alone, in a box of its size in the middle of the tile.
+    // The toolbar's box, whose badge ends short of the pin badge.
     glyphView = ExtensionGlyphView(
-      iconSize: PinnedExtensionsGrid.iconSize, boxSize: PinnedExtensionsGrid.iconSize, showsBadge: false)
+      iconSize: PinnedExtensionsGrid.iconSize, boxSize: Metrics.IconButton.toolbarHeight,
+      puzzleSymbol: "puzzlepiece.extension.fill")
     super.init(
       glyph: .view(ExtensionTileContent(fill: tileFill, glyph: glyphView)),
       size: NSSize(width: SiteControlCenterLogic.tileWidth, height: SiteControlCenterLogic.tileHeight))
@@ -273,6 +274,7 @@ final class ExtensionButtonView: IconButton {
   /// Shows the action as it is for the tab.
   func show(_ action: any ClairExtensionAction) {
     isActionEnabled = action.isEnabled
+    badgeText = action.badgeText
     help = action.title
     glyphView.show(action)
   }
@@ -320,8 +322,8 @@ final class ExtensionButtonView: IconButton {
   /// Whether the tile has the keyboard, which VoiceOver and XCUITest read.
   override func isAccessibilityFocused() -> Bool { window?.firstResponder === self }
 
-  /// No value: the tile doesn't show the badge's text.
-  override func accessibilityValue() -> Any? { nil }
+  /// The badge's text.
+  override func accessibilityValue() -> Any? { badgeText }
 }
 
 /// A tile's fill, under its glyph, each filling the tile.

@@ -20552,6 +20552,9 @@
         }
       }
     },
+    "Not Secure" : {
+      "comment" : "Button in the Site Control Center, beside a crossed-out lock: the page's connection isn't secure. Shows the page's connection, cookies and permissions."
+    },
     "Note: This only affects Favorites and Pinned tabs" : {
       "comment" : "Settings › Links: the note under the switch that opens links to other sites in Peek.",
       "localizations" : {
@@ -26359,6 +26362,9 @@
         }
       }
     },
+    "Secure" : {
+      "comment" : "Button in the Site Control Center, beside a closed lock: the page came over a secure connection. Shows the page's connection, cookies and permissions."
+    },
     "See What's New" : {
       "comment" : "Sidebar update banner: the link that opens the release notes of the update just installed.",
       "localizations" : {
@@ -27681,7 +27687,7 @@
       }
     },
     "Site Info" : {
-      "comment" : "Button in the Site Control Center. Shows the page's connection, cookies and permissions.",
+      "comment" : "Button in the Site Control Center. Shows the page's connection, cookies and permissions. Also VoiceOver's hint for the button while it reads \"Secure\" or \"Not Secure\" instead.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

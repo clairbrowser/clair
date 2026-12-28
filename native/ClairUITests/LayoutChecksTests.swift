@@ -249,6 +249,17 @@ struct SoundLayoutTests {
     #expect(unmarked.count == 1 && unmarked[0].contains("marks"), "\(unmarked)")
   }
 
+  /// Regression: the merge queue failed `failsOnAnAmbiguousView` on a log with
+  /// "6 of the helper's 3 marks". The log can return its newest entries twice.
+  @Test func anEntryTheLogReturnsTwiceCountsOnce() {
+    let error = LayoutLogEntry(date: Date(timeIntervalSince1970: 1), message: "conflict")
+    let later = LayoutLogEntry(date: Date(timeIntervalSince1970: 2), message: "conflict")
+    let read: [LayoutLogRecord] = [
+      .mark("a 0"), .mark("a 0"), .error(error), .error(error), .error(later), .mark("a 1"), .mark("a 1"),
+    ]
+    #expect(withoutRepeats(read) == [.mark("a 0"), .error(error), .error(later), .mark("a 1")])
+  }
+
   /// The helper records an issue for each fault.
   @Test func recordsEachFault() {
     let container = NSView()

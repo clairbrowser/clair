@@ -11,9 +11,6 @@ enum SiteControlCenterLogic {
   nonisolated static let tileWidth: CGFloat = 48
   nonisolated static let tileHeight: CGFloat = 32
   nonisolated static let spacing: CGFloat = 8
-  /// The grid scrolls beyond this many rows, so the popover fits a small
-  /// display.
-  nonisolated static let maximumVisibleRows = 8
 
   /// Pinned extensions first, in their pinned order, then the others A to Z.
   static func ordered(_ actions: [any ClairExtensionAction]) -> [any ClairExtensionAction] {
@@ -40,17 +37,6 @@ enum SiteControlCenterLogic {
     if let entry { return entry.site }
     return isOff || showedForAttempt ? site : nil
   }
-
-  /// Whether this many tiles need more rows than the grid shows at once.
-  nonisolated static func scrolls(tileCount: Int) -> Bool {
-    (tileCount + columns - 1) / columns > maximumVisibleRows
-  }
-
-  /// The height of the rows the grid shows at once.
-  nonisolated static var scrollingGridHeight: CGFloat {
-    let rows = CGFloat(maximumVisibleRows)
-    return rows * tileHeight + (rows - 1) * spacing
-  }
 }
 
 /// Where the Site Control Center's links go.
@@ -60,21 +46,27 @@ enum SiteControlCenterLink {
   static let siteSettings = URL(string: "chrome://settings/content")!
 }
 
-/// The Site Control Center's sizes, Arc's but for the padding: a column of
-/// 216 pt; the heading; the grid of 48 × 32 pt tiles, four to a row, 8 pt apart,
-/// which scrolls past eight rows; a line; and the footer, with the Site Info
-/// pill at its leading end and "…" at its trailing end, each 10 pt apart.
+/// The Site Control Center's sizes: a column of
+/// 216 pt; the headings, each 10 pt above what it heads; the grid of 48 × 32 pt
+/// tiles, four to a row, 8 pt apart; the settings; a line; and the footer, with
+/// the connection's pill at its leading end and "…" at its trailing end.
 enum SiteControlCenterMetrics {
   static let padding = Metrics.SiteControlsPopover.padding
   static var width: CGFloat { columnWidth + 2 * padding }
-  /// Between the heading, the grid, the line and the footer.
+  /// Between a heading and what it heads.
   static let gap: CGFloat = 10
+  /// Between the grid and the next section.
+  static let sectionGap: CGFloat = 15
+  /// Above the line, whatever is there, and between it and the footer.
+  static let lineGapAbove: CGFloat = 13
+  static let lineGapBelow: CGFloat = 12
   static let footerHeight: CGFloat = 32
   /// A tile's pin badge reaches this far past its trailing and bottom edges,
-  /// which the scroll view leaves room for.
+  /// and so does the grid past its tiles.
   static let badgeOverhang: CGFloat = 3
-  /// The Site Info pill's room each side of its text.
+  /// The pill's room each side of its lock and text, and between the two.
   static let pillPadding: CGFloat = 12
+  static let pillGap: CGFloat = 6
   static let moreSize: CGFloat = 32
   /// The column of the heading, the grid, the line and the footer.
   static let columnWidth: CGFloat = 216
@@ -82,8 +74,8 @@ enum SiteControlCenterMetrics {
 
 /// The popover the site-controls button opens: every extension as a tile, and
 /// a footer with Chromium's page info and a menu. A new one each time it
-/// opens, which also starts the grid at its top. Its size is its content's
-/// fitting size, set before the popover shows and again as the tiles change.
+/// opens. Its size is its content's fitting size, set before the popover shows
+/// and again as the tiles change.
 final class SiteControlCenterViewController: NSViewController {
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
@@ -137,17 +129,15 @@ final class SiteControlCenterViewController: NSViewController {
   }
 }
 
-/// The Site Control Center's content: a column of the heading and the grid in
-/// a scroll view, one of the "Settings" section, while the page's site has a
-/// setting, and the line, and the footer below them, with
-/// the same padding all round. The scroll view lies
-/// over the grid's place in the column and 3 pt beyond it each side, for the
-/// pin badges, and is as tall as the rows, eight at most. A scroller that
-/// takes room, as the system's do while they always show, widens the column
-/// by its width, still centred. It reads the model as it updates its
+/// The Site Control Center's content, one under the other with the same
+/// padding all round: the heading, the grid, the "Settings" section while the
+/// page's site has a setting, the line and the footer. It's as tall as every
+/// row of the grid needs. The grid reaches past the column and over the gap
+/// below it, for the pin badges. It reads the model as it updates its
 /// constraints; tiles are kept by extension, so one under the pointer keeps
 /// its hover and its press as the actions change.
 final class SiteControlCenterView: NSView {
+  private static let headingFont = NSFont.systemFont(ofSize: 14, weight: .bold)
   static let heading = String(
     localized: "Extensions", bundle: #bundle,
     comment: "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.")
@@ -171,16 +161,12 @@ final class SiteControlCenterView: NSView {
   private let dismiss: () -> Void
 
   let headingLabel = NSTextField.label(
-    SiteControlCenterView.heading, font: .systemFont(ofSize: 13.5, weight: .bold), color: .labelColor)
-  private let column = NSStackView()
-  /// The grid's place in the column, which the scroll view lies over.
-  private let gridPlace = NSView()
-  let scrollView = NSScrollView()
+    SiteControlCenterView.heading, font: SiteControlCenterView.headingFont, color: .labelColor)
   let grid = SiteControlCenterGridView()
   /// The settings for the page's site and the line, below the grid.
   private let lower = NSStackView()
   let settingsHeading = NSTextField.label(
-    SiteControlCenterView.settings, font: .systemFont(ofSize: 13.5, weight: .bold), color: .labelColor)
+    SiteControlCenterView.settings, font: SiteControlCenterView.headingFont, color: .labelColor)
   let suggestSafari = SiteSettingRowView(SiteControlCenterView.suggestSafariTitle)
   /// The site the switch is for, and the page's host it showed for: a switch
   /// turned on again stays while the popover shows the same host.
@@ -191,21 +177,15 @@ final class SiteControlCenterView: NSView {
   let more = IconButton(
     glyph: .view(MoreGlyph()),
     size: NSSize(width: SiteControlCenterMetrics.moreSize, height: SiteControlCenterMetrics.moreSize))
-  /// The column's width: the grid's, and a scroller's that takes room.
-  private let columnWidth: NSLayoutConstraint
+  /// From the grid to the settings or, without any, to the line.
+  private let belowGrid: NSLayoutConstraint
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?, dismiss: @escaping () -> Void) {
     self.model = model
     self.actions = actions
     self.dismiss = dismiss
-    columnWidth = column.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth)
+    belowGrid = lower.topAnchor.constraint(equalTo: grid.bottomAnchor)
     super.init(frame: .zero)
-    scrollView.drawsBackground = false
-    scrollView.borderType = .noBorder
-    scrollView.hasHorizontalScroller = false
-    scrollView.horizontalScrollElasticity = .none
-    scrollView.automaticallyAdjustsContentInsets = false
-    scrollView.documentView = grid
     grid.run = { [weak self] id in
       self?.dismiss()
       self?.actions?.runExtension(id, pinned: false)
@@ -228,55 +208,37 @@ final class SiteControlCenterView: NSView {
     divider.boxType = .separator
     headingLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     for view in [siteInfo, more] as [NSView] { footer.addSubview(constrained: view) }
-    column.orientation = .vertical
-    column.alignment = .leading
-    column.distribution = .fill
-    column.spacing = SiteControlCenterMetrics.gap
-    for view in [headingLabel, gridPlace] as [NSView] { column.addArrangedSubview(view) }
     lower.orientation = .vertical
     lower.alignment = .leading
     lower.distribution = .fill
     lower.spacing = SiteControlCenterMetrics.gap
     settingsHeading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     for view in [settingsHeading, suggestSafari, divider] as [NSView] { lower.addArrangedSubview(view) }
+    lower.setCustomSpacing(SiteControlCenterMetrics.lineGapAbove, after: suggestSafari)
     for view in [settingsHeading, suggestSafari] as [NSView] { view.isHidden = true }
     suggestSafari.onChange = { [weak self] isOn in
       guard let self, let suggestion = self.suggestion else { return }
       self.model.protectedMedia.setOff(!isOn, for: suggestion.site)
     }
     suggestSafari.toggle.setAccessibilityIdentifier("clair.suggestSafari")
-    // In the order VoiceOver reads them: the heading, the tiles, the
-    // settings and the footer, which are below the column rather than in it,
-    // after the tiles.
-    for view in [column, scrollView, lower, footer] as [NSView] { addSubview(constrained: view) }
+    // In the order VoiceOver reads them.
+    for view in [headingLabel, grid, lower, footer] as [NSView] { addSubview(constrained: view) }
     let pad = SiteControlCenterMetrics.padding
-    let overhang = SiteControlCenterMetrics.badgeOverhang
-    // The rows' height, at most eight's.
-    let rowsHeight = gridPlace.heightAnchor.constraint(equalTo: grid.heightAnchor, constant: -2 * overhang)
-    rowsHeight.priority = .defaultHigh
-    // The line and the footer keep the grid's width beside a scroller.
     NSLayoutConstraint.activate(
-      [headingLabel, gridPlace].map { $0.widthAnchor.constraint(equalTo: column.widthAnchor) }
-        + [settingsHeading, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
-        + [lower, footer].map { $0.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth) } + [
+      [settingsHeading, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
+        + [headingLabel, lower, footer].flatMap {
+          [
+            $0.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
+            $0.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth),
+          ]
+        } + [
         widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.width),
-        column.topAnchor.constraint(equalTo: topAnchor, constant: pad),
-        column.centerXAnchor.constraint(equalTo: centerXAnchor), columnWidth,
-        lower.topAnchor.constraint(equalTo: column.bottomAnchor, constant: SiteControlCenterMetrics.gap),
-        lower.leadingAnchor.constraint(equalTo: column.leadingAnchor),
-        footer.topAnchor.constraint(equalTo: lower.bottomAnchor, constant: SiteControlCenterMetrics.gap),
-        footer.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+        headingLabel.topAnchor.constraint(equalTo: topAnchor, constant: pad),
+        grid.topAnchor.constraint(equalTo: headingLabel.bottomAnchor, constant: SiteControlCenterMetrics.gap),
+        grid.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
+        belowGrid,
+        footer.topAnchor.constraint(equalTo: lower.bottomAnchor, constant: SiteControlCenterMetrics.lineGapBelow),
         footer.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -pad),
-        scrollView.leadingAnchor.constraint(equalTo: gridPlace.leadingAnchor, constant: -overhang),
-        scrollView.trailingAnchor.constraint(equalTo: gridPlace.trailingAnchor, constant: overhang),
-        scrollView.topAnchor.constraint(equalTo: gridPlace.topAnchor, constant: -overhang),
-        scrollView.bottomAnchor.constraint(equalTo: gridPlace.bottomAnchor, constant: overhang),
-        // The tiles fill the clip view's width, from its top.
-        grid.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
-        grid.trailingAnchor.constraint(equalTo: scrollView.contentView.trailingAnchor),
-        grid.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
-        rowsHeight,
-        gridPlace.heightAnchor.constraint(lessThanOrEqualToConstant: SiteControlCenterLogic.scrollingGridHeight),
         divider.heightAnchor.constraint(equalToConstant: 1),
         footer.heightAnchor.constraint(equalToConstant: SiteControlCenterMetrics.footerHeight),
         siteInfo.leadingAnchor.constraint(equalTo: footer.leadingAnchor),
@@ -294,28 +256,20 @@ final class SiteControlCenterView: NSView {
 
   // MARK: The model
 
-  /// The room the grid's scroller takes: none while the system's scrollers
-  /// show only as they scroll.
-  static var scrollerWidth: CGFloat {
-    NSScroller.preferredScrollerStyle == .legacy
-      ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
-  }
-
   /// The tiles, the + tile among them, as the model has them.
   var tileCount: Int { model.extensionActions.count + 1 }
 
-  /// The model's extensions and the active tab's Site Info, read where
+  /// The model's extensions and the active tab's connection, read where
   /// AppKit follows them: what the grid holds changes its rows.
   override func updateConstraints() {
-    let actions = SiteControlCenterLogic.ordered(model.extensionActions)
-    grid.show(actions)
-    siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: model.activeTab?.url)
-    let scrolls = SiteControlCenterLogic.scrolls(tileCount: actions.count + 1)
-    scrollView.hasVerticalScroller = scrolls
-    scrollView.verticalScrollElasticity = scrolls ? .automatic : .none
+    grid.show(SiteControlCenterLogic.ordered(model.extensionActions))
+    let tab = model.activeTab
+    siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: tab?.url)
+    siteInfo.level = tab?.securityLevel ?? .none
     showSettings()
-    let scroller = scrolls ? Self.scrollerWidth : 0
-    columnWidth.constant = SiteControlCenterMetrics.columnWidth + scroller
+    let gap = suggestion == nil ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.sectionGap
+    // Measured from the tiles, which end short of the grid.
+    belowGrid.constant = gap - SiteControlCenterMetrics.badgeOverhang
     super.updateConstraints()
   }
 
@@ -386,7 +340,8 @@ final class SiteControlCenterView: NSView {
 }
 
 /// A setting for the page's site: its label, and the system's switch at the
-/// trailing edge, which VoiceOver reads by the label.
+/// trailing edge, which VoiceOver reads by the label. A click on the label
+/// turns the switch as one on the switch does.
 final class SiteSettingRowView: NSView {
   let label: NSTextField
   let toggle = NSSwitch()
@@ -398,10 +353,11 @@ final class SiteSettingRowView: NSView {
   }
 
   init(_ title: String) {
-    label = NSTextField.label(title, isElement: false)
+    label = NSTextField.label(title, isElement: false, takesClicks: false)
     super.init(frame: .zero)
-    // Cut short in a longer language, it's read whole under the pointer.
-    label.toolTip = title
+    // Cut short in a longer language, the label is read whole under the
+    // pointer. The row's, since the label takes no events.
+    toolTip = title
     toggle.controlSize = .small
     toggle.target = self
     toggle.action = #selector(toggled)
@@ -428,16 +384,30 @@ final class SiteSettingRowView: NSView {
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
   @objc private func toggled() { onChange(isOn) }
+
+  // MARK: The label's click
+
+  /// The row's, but for the switch.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard let hit = super.hitTest(point) else { return nil }
+    return hit.isDescendant(of: toggle) ? hit : self
+  }
+
+  /// Takes the press, for its release to be this view's.
+  override func mouseDown(with event: NSEvent) {}
+
+  override func mouseUp(with event: NSEvent) {
+    if bounds.contains(convert(event.locationInWindow, from: nil)) { toggle.performClick(nil) }
+  }
 }
 
-/// The grid's tiles, in what scrolls: one for each extension, in order, then
-/// the + tile, four to a row. Each cell is a tile and its badge's overhang,
-/// 51 × 35 pt, 5 pt apart, so the tiles are 8 pt apart, 3 pt in from the
-/// edges; the rows are built again only when the tiles change. A tile stays
-/// in the grid, and in its window, as its place changes, which would
-/// otherwise end its hover, its press and its keyboard focus. A cell's
-/// `contentView` is never set to a view another cell still holds, which
-/// throws.
+/// The grid's tiles: one for each extension, in order, then the + tile, four
+/// to a row. Each cell is a tile and its badge's overhang, 51 × 35 pt, 5 pt
+/// apart, so the tiles are 8 pt apart; the rows are built again only when the
+/// tiles change. A tile stays in the grid, and in its window, as its place
+/// changes, which would otherwise end its hover, its press and its keyboard
+/// focus. A cell's `contentView` is never set to a view another cell still
+/// holds, which throws.
 final class SiteControlCenterGridView: NSView {
   /// A cell: a tile and its badge's overhang.
   static let cellSize = NSSize(
@@ -467,12 +437,10 @@ final class SiteControlCenterGridView: NSView {
     gridView.yPlacement = .top
     addTile.onClick = { [weak self] in self?.addExtension() }
     addSubview(constrained: gridView)
-    let overhang = SiteControlCenterMetrics.badgeOverhang
     NSLayoutConstraint.activate([
-      gridView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: overhang),
-      gridView.topAnchor.constraint(equalTo: topAnchor, constant: overhang),
-      gridView.bottomAnchor.constraint(equalTo: bottomAnchor),
-      gridView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+      gridView.leadingAnchor.constraint(equalTo: leadingAnchor),
+      gridView.trailingAnchor.constraint(equalTo: trailingAnchor),
+      gridView.topAnchor.constraint(equalTo: topAnchor), gridView.bottomAnchor.constraint(equalTo: bottomAnchor),
     ])
   }
 
@@ -774,30 +742,67 @@ final class AddExtensionTileView: IconButton {
   }
 }
 
-/// The footer's pill, which opens Chromium's page info: its text on the
-/// tiles' fill, darker under the pointer, 12 pt each side of the text, as
-/// high as the footer. On `IconButton`, as big as its content.
+/// The footer's pill, which opens Chromium's page info and says how secure
+/// Chromium rates the page: a closed lock and "Secure", the red crossed-out
+/// lock (`NotSecureMark`) and "Not Secure", or, for a page it rates neither
+/// way, "Site Info" alone. On the tiles' fill, darker under the pointer, with
+/// 12 pt each side of what it shows, as high as the footer. On `IconButton`,
+/// as big as its content.
 final class SiteInfoPillView: IconButton {
-  static let title = String(
+  static let secure = String(
+    localized: "Secure", bundle: #bundle,
+    comment: """
+      Button in the Site Control Center, beside a closed lock: the page came over a secure connection. Shows the \
+      page's connection, cookies and permissions.
+      """)
+  static let notSecure = String(
+    localized: "Not Secure", bundle: #bundle,
+    comment: """
+      Button in the Site Control Center, beside a crossed-out lock: the page's connection isn't secure. Shows the \
+      page's connection, cookies and permissions.
+      """)
+  static let siteInfo = String(
     localized: "Site Info", bundle: #bundle,
-    comment: "Button in the Site Control Center. Shows the page's connection, cookies and permissions.")
+    comment: """
+      Button in the Site Control Center. Shows the page's connection, cookies and permissions. Also VoiceOver's \
+      hint for the button while it reads "Secure" or "Not Secure" instead.
+      """)
 
+  private static let color = NSColor.primary(opacity: 0.85)
   private let content = FieldContent(cornerRadius: ExtensionButtonView.tileCornerRadius)
+  let lock = VibrantSymbolView()
   let label = NSTextField.label(
-    SiteInfoPillView.title, font: .systemFont(ofSize: 13, weight: .medium), color: .primary(opacity: 0.85),
-    isElement: false, takesClicks: false)
+    font: .systemFont(ofSize: 13, weight: .medium), color: SiteInfoPillView.color, isElement: false, takesClicks: false)
+
+  /// How secure Chromium rates the page, which the lock and the text say.
+  var level = SecurityLevel.none {
+    didSet { if level != oldValue { showLevel() } }
+  }
 
   init() {
     super.init(glyph: .view(content), size: .zero)
     content.symbol.isHidden = true
-    // The text is whole: the pill is as wide as it.
+    // The text is whole: the pill is as wide as it and the lock.
     label.setContentCompressionResistancePriority(.control, for: .horizontal)
-    content.addSubview(constrained: label)
+    // Of one colour with the text over what shows through the popover.
+    lock.isVibrant = label.allowsVibrancy
+    // It leaves the lock out while that's hidden.
+    let row = NSStackView()
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.spacing = SiteControlCenterMetrics.pillGap
+    row.hugsItsViewsAcross()
+    for view in [lock, label] as [NSView] {
+      row.addArrangedSubview(view)
+      row.holds(view)
+    }
+    content.addSubview(constrained: row)
     let padding = SiteControlCenterMetrics.pillPadding
     NSLayoutConstraint.activate([
-      label.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
-      label.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
-      label.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+      row.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
+      row.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
+      row.centerYAnchor.constraint(equalTo: content.centerYAnchor),
       heightAnchor.constraint(equalToConstant: SiteControlCenterMetrics.footerHeight),
     ])
     hasHoverBackground = false
@@ -805,8 +810,28 @@ final class SiteInfoPillView: IconButton {
     cornerRadius = ExtensionButtonView.tileCornerRadius
     // It has no tooltip.
     showsTooltip = false
-    accessibilityText = Self.title
     content.showFill(hovered: false, animated: false)
+    showLevel()
+  }
+
+  private func showLevel() {
+    switch level {
+    case .secure: show(Self.secure, lock: "lock.fill", color: Self.color)
+    case .warning, .dangerous: show(Self.notSecure, lock: NotSecureMark.symbolName, color: NotSecureMark.color)
+    default: show(Self.siteInfo)
+    }
+  }
+
+  private func show(_ text: String, lock name: String? = nil, color: NSColor? = nil) {
+    lock.isHidden = name == nil
+    if let name {
+      lock.show(name, size: 12, weight: .semibold)
+      lock.contentTintColor = color
+    }
+    label.stringValue = text
+    accessibilityText = text
+    // What a click shows, where the text says something else.
+    setAccessibilityHelp(text == Self.siteInfo ? nil : Self.siteInfo)
   }
 
   /// Its content's size, not a fixed one.
@@ -819,7 +844,7 @@ final class SiteInfoPillView: IconButton {
 
   override func pressChanged() {
     content.isPressed = isPressed
-    label.alphaValue = isPressed ? IconButton.pressedOpacity : 1
+    for view in [lock, label] as [NSView] { view.alphaValue = isPressed ? IconButton.pressedOpacity : 1 }
   }
 
   override func drawFocusRingMask() {

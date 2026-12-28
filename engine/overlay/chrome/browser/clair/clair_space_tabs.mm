@@ -214,6 +214,19 @@ bool IsAudible(content::WebContents* contents) {
          (audible && audible->WasRecentlyAudible());
 }
 
+ClairSecurityLevel SecurityLevelOf(security_state::SecurityLevel level) {
+  switch (level) {
+    case security_state::SECURE:
+      return ClairSecurityLevelSecure;
+    case security_state::WARNING:
+      return ClairSecurityLevelWarning;
+    case security_state::DANGEROUS:
+      return ClairSecurityLevelDangerous;
+    default:
+      return ClairSecurityLevelNone;
+  }
+}
+
 // Whether the page's media session is one Chromium's own media controls would
 // list, and whether it plays. A sound too short to control and a page without
 // media have a session that isn't controllable or is inactive.
@@ -366,6 +379,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize displayHost = _displayHost;
 @synthesize isNewTabPage = _isNewTabPage;
 @synthesize isNotSecure = _isNotSecure;
+@synthesize securityLevel = _securityLevel;
 @synthesize favicon = _favicon;
 @synthesize isLoading = _isLoading;
 @synthesize loadProgress = _loadProgress;
@@ -426,6 +440,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
         chrome_security_state::GetSecurityLevel(contents);
     _isNotSecure = security_level == security_state::WARNING ||
                    security_level == security_state::DANGEROUS;
+    _securityLevel = SecurityLevelOf(security_level);
     std::u16string title = contents->GetTitle();
     _title = base::SysUTF16ToNSString(title.empty() ? url_formatter::FormatUrl(url)
                                                     : title);

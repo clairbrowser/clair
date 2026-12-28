@@ -18,8 +18,12 @@ final class NotSecureMark: ElementView {
     case centred
   }
 
+  /// Its symbol and colour, which the Site Control Center's pill shows too.
+  static let symbolName = "lock.slash.fill"
+  static let color = NSColor.systemRed
+
   private let text: String
-  private let symbol = NSImageView.symbol("lock.slash.fill", size: 11, color: .systemRed)
+  private let symbol = NSImageView.symbol(NotSecureMark.symbolName, size: 11, color: NotSecureMark.color)
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] isOver in
     guard let self else { return }
     TooltipCenter.shared.pointer(isOver: isOver, self, tooltip: Tooltip(text: self.text))

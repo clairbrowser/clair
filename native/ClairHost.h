@@ -539,6 +539,19 @@ typedef NS_OPTIONS(NSUInteger, ClairTabIndicators) {
   ClairTabIndicatorsShared = 1 << 5,
 } NS_SWIFT_NAME(TabIndicators);
 
+// How secure Chromium rates a tab's page.
+typedef NS_ENUM(NSInteger, ClairSecurityLevel) {
+  // Neither secure nor insecure: Clair's own pages, a page this Mac serves over
+  // HTTP, a page that failed to load, one that hasn't arrived yet.
+  ClairSecurityLevelNone = 0,
+  // HTTPS with a valid certificate and nothing insecure on the page.
+  ClairSecurityLevelSecure = 1,
+  // Plain HTTP, or insecure content on the page.
+  ClairSecurityLevelWarning = 2,
+  // A certificate error, malware or phishing.
+  ClairSecurityLevelDangerous = 3,
+} NS_SWIFT_NAME(SecurityLevel);
+
 // Whether a tab's page has media the browser can control: what Chromium's own
 // media controls would list. A sound of a few seconds at most, such as a
 // notification's, and a page that only captures the microphone or camera have
@@ -751,6 +764,8 @@ NS_SWIFT_NAME(ClairTab)
 // Whether Chromium rates the page as not secure (its WARNING and DANGEROUS
 // security levels): plain HTTP, certificate errors, active mixed content.
 @property(nonatomic, readonly) BOOL isNotSecure;
+// Chromium's rating of the page, for what `isNotSecure` can't tell apart.
+@property(nonatomic, readonly) ClairSecurityLevel securityLevel;
 // The page's favicon, or nil while it has none, as on the new tab page.
 @property(nonatomic, readonly, nullable) NSImage *favicon;
 // Whether the tab is loading a new document in its main frame, the state in

@@ -92,13 +92,6 @@ struct SiteControlCenterLogicTests {
     #expect(!SiteControlCenterLogic.showsSiteInfo(url: URL(string: url)))
   }
 
-  @Test func theGridScrollsBeyondEightRows() {
-    #expect(!SiteControlCenterLogic.scrolls(tileCount: 1))
-    #expect(!SiteControlCenterLogic.scrolls(tileCount: 32))
-    #expect(SiteControlCenterLogic.scrolls(tileCount: 33))
-    #expect(SiteControlCenterLogic.scrollingGridHeight == 312)
-  }
-
   @Test func theNotSecureIconFollowsChromium() {
     #expect(URLDisplay.showsNotSecure(for: FakeTab(id: 1, url: "http://a.com/", isNotSecure: true)))
     #expect(!URLDisplay.showsNotSecure(for: FakeTab(id: 1, url: "http://localhost/")))
@@ -149,7 +142,7 @@ struct SiteControlCenterViewTests {
   init() {
     w.browser.addTab(title: "Page", url: "https://a.com/")
     w.browser.setExtensionActions([
-      FakeExtensionAction(id: "z", name: "Zebra", pinned: false),
+      FakeExtensionAction(id: "z", name: "Zebra", badge: "3", pinned: false),
       FakeExtensionAction(id: "p", name: "Pinned", pinned: true),
       FakeExtensionAction(id: "off", name: "Off", pinned: false, enabled: false),
     ])
@@ -194,16 +187,17 @@ struct SiteControlCenterViewTests {
     #expect(
       buttons == [
         "clair.siteControlsExtension Pinned", "pin.fill Unpin", "clair.siteControlsExtension Off",
-        "clair.siteControlsExtension Zebra", "clair.addExtension Add Extension", "clair.siteInfo Site Info",
+        "clair.siteControlsExtension Zebra", "clair.addExtension Add Extension", "clair.siteInfo Secure",
         "clair.siteControlsMore More options",
       ])
     #expect(elements.last?.accessibilityRole() == .menuButton)
-    // The tiles show no badge's text.
-    #expect(tiles.allSatisfy { $0.button.accessibilityValue() == nil })
+    #expect(content.siteInfo.accessibilityHelp() == "Site Info")
+    // A tile's value is its badge's text.
+    #expect(tiles.map { $0.button.accessibilityValue() as? String } == ["", "", "3"])
   }
 
   /// 244 pt wide, and a row taller for each four tiles, the + tile among
-  /// them, up to eight rows, past which the grid scrolls.
+  /// them, however many there are.
   @Test func itsSizeFollowsTheExtensions() {
     let one = controller.preferredContentSize
     #expect(one.width == 244)
@@ -211,29 +205,24 @@ struct SiteControlCenterViewTests {
     settle()
     #expect(controller.preferredContentSize == CGSize(width: 244, height: one.height + 40))
     let add = content.grid.addTile
-    #expect(content.grid.convert(add.bounds, from: add).origin == CGPoint(x: 3, y: 43))
-    w.browser.setExtensionActions((0..<31).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
-    settle()
-    #expect(controller.preferredContentSize.height == one.height + 7 * 40)
-    #expect(!content.scrollView.hasVerticalScroller)
+    #expect(content.grid.convert(add.bounds, from: add).origin == CGPoint(x: 0, y: 40))
     w.browser.setExtensionActions((0..<40).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
     settle()
-    #expect(controller.preferredContentSize.height == one.height + 7 * 40)
-    #expect(content.scrollView.hasVerticalScroller)
-    // Every row scrolls, with the badges' room above and below.
-    #expect(content.grid.frame.height == CGFloat(11 * 40 - 2))
+    #expect(controller.preferredContentSize.height == one.height + 10 * 40)
   }
 
-  /// Arc's places but for the padding: the heading, the grid and the footer
-  /// 14 pt in, as the protected media balloon's content is, and 10 pt
-  /// apart with the line between, the pill around its text, "…" at the
+  /// Where each piece is: the heading, the grid and the footer
+  /// 14 pt in, as the protected media balloon's content is, the line 13 pt
+  /// below the grid or the settings and 12 pt above the footer, the settings
+  /// 15 pt below the grid, the pill around its lock and text, "…" at the
   /// trailing end, the tiles on a 56 × 40 pt pitch, four to a row.
-  @Test func thePiecesAreWhereArcHasThemButForThePadding() throws {
+  @Test func thePiecesAreInTheirPlaces() throws {
     w.browser.setExtensionActions((0..<5).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
     settle()
     func frame(_ view: NSView) -> CGRect { content.convert(view.bounds, from: view) }
-    let heading = content.convert(
-      content.headingLabel.alignmentRect(forFrame: content.headingLabel.bounds), from: content.headingLabel)
+    /// A label's text, or a symbol's ink.
+    func ink(_ view: NSView) -> CGRect { content.convert(view.alignmentRect(forFrame: view.bounds), from: view) }
+    let heading = ink(content.headingLabel)
     #expect(heading.minX == 14 && heading.minY >= 14)
     let first = frame(tiles[0].button), fifth = frame(tiles[4].button), second = frame(tiles[1].button)
     #expect(first.minX == 14 && first.size == CGSize(width: 48, height: 32))
@@ -242,18 +231,23 @@ struct SiteControlCenterViewTests {
     let add = frame(content.grid.addTile)
     #expect(add.minX == first.minX + 56 && add.minY == fifth.minY)
     let pill = frame(content.siteInfo), more = frame(content.more)
-    #expect(pill.minX == 14 && pill.height == 32 && pill.minY == add.maxY + 21)
-    let text = content.siteInfo.label.intrinsicContentSize.width
-    #expect(abs(pill.width - (text + 24)) <= 0.5, "\(pill) for \(text)")
+    #expect(pill.minX == 14 && pill.height == 32 && pill.minY == add.maxY + 13 + 1 + 12)
+    let text = ink(content.siteInfo.label), lock = ink(content.siteInfo.lock)
+    #expect(nearly(lock.minX - pill.minX, 12, in: content) && nearly(pill.maxX - text.maxX, 12, in: content))
+    #expect(nearly(text.minX - lock.maxX, 6, in: content), "\(lock) and \(text)")
     #expect(more.maxX == 230 && more.size == CGSize(width: 32, height: 32) && more.midY == pill.midY)
     #expect(content.bounds.maxY - pill.maxY == 14)
     // The badge at the tile's bottom-trailing corner, 3 pt past it.
     let badge = frame(tiles[0].badge)
     #expect(badge == CGRect(x: first.minX + 37, y: first.minY + 21, width: 14, height: 14))
+    w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    #expect(nearly(ink(content.settingsHeading).minY - frame(content.grid.addTile).maxY, 15, in: content))
+    #expect(nearly(frame(content.siteInfo).minY - frame(content.suggestSafari).maxY, 13 + 1 + 12, in: content))
   }
 
-  /// With no extension, and with more rows than show, which scroll, each
-  /// without the "Settings" section and with it.
+  /// With no extension, and with many rows, each without the "Settings"
+  /// section and with it.
   @Test(arguments: [0, 40])
   func itsLayoutIsSound(extensions: Int) {
     w.browser.setExtensionActions(
@@ -280,7 +274,11 @@ struct SiteControlCenterViewTests {
     w.browser.setExtensionActions([FakeExtensionAction(id: "n", name: "New", pinned: false)])
     view.layoutSubtreeIfNeeded()
     #expect(view.grid.tiles.map(\.extensionID) == ["n"])
-    #expect(!view.siteInfo.isHidden)
+    #expect(!view.siteInfo.isHidden && view.siteInfo.label.stringValue == "Secure")
+    let tab = try #require(w.model.activeTab as? FakeTab)
+    w.browser.change(tab.with(isNotSecure: true))
+    view.layoutSubtreeIfNeeded()
+    #expect(view.siteInfo.label.stringValue == "Not Secure" && view.siteInfo.accessibilityLabel() == "Not Secure")
     w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     view.layoutSubtreeIfNeeded()
     #expect(!view.suggestSafari.isHidden && view.suggestSafari.isOn)
@@ -356,6 +354,39 @@ struct SiteControlCenterViewTests {
     #expect(content.suggestSafari.isOn)
     #expect(log.dismissed == 0)
     #expect(w.browser.commands == commands)
+  }
+
+  /// "Suggest Opening in Safari switch": a click on the label turns the
+  /// switch as one on the switch does, and one let go of outside doesn't.
+  @Test func theLabelsClickIsTheSwitchs() throws {
+    w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    let row = content.suggestSafari
+    let superview = try #require(content.superview)
+    func click(releasedAt release: NSPoint) throws {
+      let start = NSPoint(x: row.label.bounds.midX, y: row.label.bounds.midY)
+      let point = row.label.convert(start, to: nil)
+      // Where the window would send it.
+      let hit = try #require(content.hitTest(superview.convert(point, from: nil)))
+      #expect(hit === row)
+      for (type, location) in [(NSEvent.EventType.leftMouseDown, point), (.leftMouseUp, release)] {
+        let event = try #require(
+          NSEvent.mouseEvent(
+            with: type, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        if type == .leftMouseDown { hit.mouseDown(with: event) } else { hit.mouseUp(with: event) }
+      }
+    }
+    let inside = row.convert(NSPoint(x: 5, y: row.bounds.midY), to: nil)
+    try click(releasedAt: inside)
+    #expect(!row.isOn && w.model.protectedMedia.offSites == ["netflix.com"])
+    try click(releasedAt: NSPoint(x: -50, y: -50))
+    #expect(!row.isOn)
+    try click(releasedAt: inside)
+    #expect(row.isOn && w.model.protectedMedia.offSites.isEmpty)
+    // The switch takes its own clicks.
+    let middle = NSPoint(x: row.toggle.bounds.midX, y: row.toggle.bounds.midY)
+    #expect(content.hitTest(superview.convert(middle, from: row.toggle))?.isDescendant(of: row.toggle) == true)
   }
 
   /// Turned on again on a page that isn't the service's own, the switch stays
@@ -456,6 +487,25 @@ struct SiteControlCenterViewTests {
         "open https://chromewebstore.google.com/ \(open)", "open chrome://settings/content \(open)",
       ])
     #expect(log.dismissed == 4)
+  }
+
+  /// "The connection in the pill": a lock and its words for a level that says
+  /// something, else "Site Info" alone, with no room left for the lock.
+  @Test(arguments: [
+    (SecurityLevel.secure, "Secure", true), (.warning, "Not Secure", true), (.dangerous, "Not Secure", true),
+    (.none, "Site Info", false),
+  ])
+  func thePillFollowsChromiumsLevel(level: SecurityLevel, text: String, hasLock: Bool) {
+    let tab = w.browser.addTab(title: "Other", url: "https://other.example/")
+    w.browser.change(tab.with(securityLevel: level))
+    settle()
+    let pill = content.siteInfo
+    #expect(pill.label.stringValue == text && pill.accessibilityLabel() == text)
+    #expect(pill.accessibilityHelp() == (hasLock ? "Site Info" : nil))
+    #expect(pill.lock.isHidden != hasLock)
+    let label = pill.convert(pill.label.alignmentRect(forFrame: pill.label.bounds), from: pill.label)
+    #expect(hasLock ? label.minX > 24 : nearly(label.minX, 12, in: content), "\(label)")
+    #expect(nearly(pill.bounds.maxX - label.maxX, 12, in: content))
   }
 
   @Test func siteInfoOpensThePageInfoAndCloses() {
