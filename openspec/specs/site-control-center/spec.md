@@ -191,7 +191,7 @@ The Site Control Center's footer SHALL have a pill for the page's site. Clicking
 - **THEN** its footer shows no pill
 
 ### Requirement: The connection in the pill
-The pill SHALL say whether the page's connection is secure, with a closed lock and "Secure" or an open lock and "Not Secure", and SHALL follow the page as that changes. It SHALL say "Secure" for an `https:` page that Chromium doesn't rate as not secure and for an extension's own page, and "Not Secure" for any other.
+The pill SHALL say whether the page's connection is secure, with a closed lock and "Secure" or an open lock and "Not Secure", and SHALL follow the page as that changes. It SHALL say "Secure" when Chromium rates the page as secure and, of the pages Chromium rates neither way, for one this Mac serves itself over HTTP (from `localhost` or another loopback address) and for one of Clair's or an extension's own. It SHALL say "Not Secure" for every other page.
 
 #### Scenario: A secure page
 - **WHEN** the active tab shows `https://example.com/` and the Site Control Center opens
@@ -202,7 +202,15 @@ The pill SHALL say whether the page's connection is secure, with a closed lock a
 - **THEN** the pill reads "Not Secure" beside an open lock
 
 #### Scenario: Plain HTTP
-- **WHEN** the active tab shows `http://example.com/`, or a page from this Mac such as `http://localhost:3000/`
+- **WHEN** the active tab shows `http://example.com/`
+- **THEN** the pill reads "Not Secure" beside an open lock
+
+#### Scenario: A page from this Mac
+- **WHEN** the active tab shows a page a server on this Mac sends, such as `http://localhost:3000/`
+- **THEN** the pill reads "Secure" beside a closed lock
+
+#### Scenario: A page that failed to load
+- **WHEN** the active tab shows Chromium's error page for `https://example.com/`, or for `http://localhost:3000/` with no server running
 - **THEN** the pill reads "Not Secure" beside an open lock
 
 ### Requirement: More menu

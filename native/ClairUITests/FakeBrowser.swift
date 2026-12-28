@@ -18,6 +18,8 @@ final class FakeTab: NSObject, ClairTab {
   let displayHost: String?
   let isNewTabPage: Bool
   let isNotSecure: Bool
+  let securityLevel: SecurityLevel
+  let isLocalHTTPPage: Bool
   let favicon: NSImage?
   let isLoading: Bool
   let loadProgress: Double
@@ -50,7 +52,8 @@ final class FakeTab: NSObject, ClairTab {
     peekParentID: TabID = ClairTabIDNone, peekID: TabID = ClairTabIDNone, spaceID: SpaceID = FakeHost.homeID,
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
     isLeadingPane: Bool = false, splitRatio: Double = 0.5, splitName: String? = nil, favicon: NSImage? = nil,
-    mediaPlayback: MediaPlayback = .none, mediaActions: MediaActions = [], playsSilentVideo: Bool = false
+    mediaPlayback: MediaPlayback = .none, mediaActions: MediaActions = [], playsSilentVideo: Bool = false,
+    securityLevel: SecurityLevel? = nil, isLocalHTTPPage: Bool = false
   ) {
     tabID = id
     self.mediaPlayback = mediaPlayback
@@ -73,7 +76,11 @@ final class FakeTab: NSObject, ClairTab {
     urlText = url ?? ""
     displayHost = self.url?.host()
     isNewTabPage = url == "chrome://newtab/"
-    self.isNotSecure = isNotSecure
+    // The engine's two agree; without a level, an HTTPS page is secure.
+    let level = securityLevel ?? (isNotSecure ? .warning : self.url?.scheme == "https" ? .secure : .none)
+    self.securityLevel = level
+    self.isNotSecure = level == .warning || level == .dangerous
+    self.isLocalHTTPPage = isLocalHTTPPage
     self.isLoading = isLoading
     self.loadProgress = loadProgress
     self.canGoBack = canGoBack
@@ -110,7 +117,9 @@ final class FakeTab: NSObject, ClairTab {
       isLeadingPane: isLeadingPane ?? self.isLeadingPane, splitRatio: splitRatio ?? self.splitRatio,
       splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon,
       mediaPlayback: mediaPlayback ?? self.mediaPlayback, mediaActions: mediaActions ?? self.mediaActions,
-      playsSilentVideo: playsSilentVideo ?? self.playsSilentVideo)
+      playsSilentVideo: playsSilentVideo ?? self.playsSilentVideo,
+      securityLevel: isNotSecure == nil && url == nil ? securityLevel : nil,
+      isLocalHTTPPage: url == nil && isLocalHTTPPage)
   }
 
   /// A copy outside any split.

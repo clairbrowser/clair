@@ -98,15 +98,16 @@ struct SiteControlCenterLogicTests {
     #expect(!URLDisplay.showsNotSecure(for: nil))
   }
 
-  /// "Site Info": secure is an encrypted connection Chromium doesn't rate as
-  /// not secure, or an extension's page. A page from this Mac over plain
-  /// HTTP, which Chromium doesn't rate, isn't.
+  /// "The connection in the pill": Chromium's level, and of the pages it rates
+  /// neither way, those that never leave this Mac are secure.
   @Test(arguments: [
-    ("https://a.com/", false, true), ("https://expired.example/", true, false), ("http://a.com/", true, false),
-    ("http://localhost:3000/", false, false), ("about:blank", false, false), ("chrome-extension://abc/a.html", false, true),
+    ("https://a.com/", SecurityLevel.secure, false, true), ("http://a.com/", .warning, false, false),
+    ("https://expired.example/", .dangerous, false, false), ("https://failed.example/", .none, false, false),
+    ("http://localhost:3000/", .none, true, true), ("http://localhost:3001/", .none, false, false),
+    ("chrome-extension://abc/a.html", .none, false, true), ("about:blank", .none, false, false),
   ])
-  func theConnectionIsSecureWhenEncryptedAndNotRatedOtherwise(url: String, isNotSecure: Bool, isSecure: Bool) {
-    let tab = FakeTab(id: 1, url: url, isNotSecure: isNotSecure)
+  func theConnectionFollowsChromiumsLevel(url: String, level: SecurityLevel, isLocal: Bool, isSecure: Bool) {
+    let tab = FakeTab(id: 1, url: url, securityLevel: level, isLocalHTTPPage: isLocal)
     #expect(SiteControlCenterLogic.isConnectionSecure(for: tab) == isSecure)
   }
 

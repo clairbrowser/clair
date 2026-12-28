@@ -27,13 +27,17 @@ enum SiteControlCenterLogic {
     return !["chrome", "devtools", "view-source", "file"].contains(scheme)
   }
 
-  /// Whether the pill says the tab's connection is secure: an encrypted one
-  /// that Chromium doesn't rate as not secure, or an extension's own page,
-  /// which comes over none. A plain HTTP page Chromium doesn't rate, such as
-  /// one from this Mac, isn't secure, as the page info the pill opens says.
+  /// Whether the pill says the tab's connection is secure. Chromium decides,
+  /// but for a page it rates neither way: that's secure when it never leaves
+  /// this Mac, as one a server on it sends or one of Clair's or an extension's
+  /// own, and isn't otherwise, as a page that failed to load.
   static func isConnectionSecure(for tab: (any ClairTab)?) -> Bool {
-    guard let tab, !tab.isNotSecure else { return false }
-    return ["https", "chrome-extension"].contains(tab.url?.scheme?.lowercased())
+    guard let tab else { return false }
+    return switch tab.securityLevel {
+    case .secure: true
+    case .none: tab.isLocalHTTPPage || ["chrome", "chrome-extension"].contains(tab.url?.scheme?.lowercased())
+    default: false
+    }
   }
 
   /// The site whose protected media message the "Settings" section's switch
