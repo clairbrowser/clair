@@ -662,27 +662,11 @@ bool ClairExclusiveAccessContext::DeferExitWhileEntering(NSEvent* event) {
   return true;
 }
 
-void ClairExclusiveAccessContext::EscapeReachesPage(NSEvent* event) {
-  if (!IsEscapeTap(event)) {
-    return;
-  }
-  // The page still has the Esc before this one: it used that one.
-  if (escape_with_page_ > 0) {
-    asked_for_escape_ = false;
-  }
-  escape_with_page_ = event.timestamp;
-}
-
 bool ClairExclusiveAccessContext::CountEscapeTap(NSEvent* event) {
   // Only the window's own full screen: a page's leaves on one Esc.
   if (page_fullscreen_ || !window_->IsFullscreen() || !IsEscapeTap(event)) {
     return false;
   }
-  // The page used an Esc since the notice, as to close a dialog of its own.
-  if (escape_with_page_ > 0 && escape_with_page_ != event.timestamp) {
-    asked_for_escape_ = false;
-  }
-  escape_with_page_ = 0;
   if (asked_for_escape_ &&
       window_->clair_window().showsExclusiveAccessNotice) {
     asked_for_escape_ = false;
@@ -703,7 +687,6 @@ bool ClairExclusiveAccessContext::CountEscapeTap(NSEvent* event) {
 void ClairExclusiveAccessContext::WindowFullscreenChanged(bool entered) {
   entering_window_fullscreen_ = false;
   asked_for_escape_ = false;
-  escape_with_page_ = 0;
   if (entered && exit_when_entered_) {
     exit_when_entered_ = false;
     if (auto* manager = ExclusiveAccessManager::From(window_->browser())) {
@@ -4046,12 +4029,6 @@ ClairBrowserWindow::PreHandleKeyboardEvent(
       return result;
     }
   }
-  // The page has an Esc before the count of those that leave the window's full
-  // screen. A Peek's Esc is the Peek's.
-  if (!peeks_ ||
-      !peeks_->ParentOf(browser_->tab_strip_model()->GetActiveTab())) {
-    exclusive_access_context_.EscapeReachesPage(event.os_event.Get());
-  }
   NSEvent* ns_event = event.os_event.Get();
   if (ns_event && EventUsesPerformKeyEquivalent(ns_event)) {
     int command = CommandForKeyEvent(ns_event).chrome_command;
@@ -4074,7 +4051,8 @@ bool ClairBrowserWindow::HandleKeyboardEvent(
   if (peeks_ && peeks_->HandleKeyboardEvent(event)) {
     return true;
   }
-  // One the page didn't use counts towards leaving the window's full screen.
+  // The page has an Esc first: only one it didn't use, which comes back here,
+  // counts towards leaving the window's full screen.
   if (exclusive_access_context_.CountEscapeTap(event.os_event.Get())) {
     return true;
   }

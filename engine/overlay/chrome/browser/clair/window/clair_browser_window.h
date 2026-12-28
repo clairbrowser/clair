@@ -206,10 +206,6 @@ class ClairExclusiveAccessContext : public ExclusiveAccessContext {
   // is in. Returns whether the key was taken.
   bool DeferExitWhileEntering(NSEvent* event);
 
-  // An Esc on its way to the page, which has it first: one the page uses
-  // never comes back to be counted, and ends the count.
-  void EscapeReachesPage(NSEvent* event);
-
   // An Esc key-down that nothing used, in the window's own full screen: the
   // first shows "esc again to exit fullscreen", and another while that notice
   // shows leaves full screen. Returns whether it counted, so the window doesn't
@@ -232,8 +228,6 @@ class ClairExclusiveAccessContext : public ExclusiveAccessContext {
   bool exit_when_entered_ = false;
   // Whether the last notice asked for another Esc.
   bool asked_for_escape_ = false;
-  // The timestamp of the Esc the page has, until it comes back unused, or 0.
-  NSTimeInterval escape_with_page_ = 0;
   // Whether Chromium's bubble would show, which it asks.
   bool notice_visible_ = false;
   // Whether ClairUI may still show the notice, until the mode ends.
