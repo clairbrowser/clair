@@ -261,8 +261,9 @@ final class PinsTests: NativeWindowTestCase {
 
   /// The pinned URL: another query is still it, a same-site link navigates,
   /// Back to Pinned URL returns, and Replace and Edit… change it. Links to
-  /// other sites open a Peek (clair_pinned_link_throttle.mm decides), but not
-  /// from a Today tab, from a script, or with the toggle off.
+  /// other sites (clair_pinned_link_throttle.mm decides) and links with a
+  /// target (clair_window_hooks.mm) open a Peek, but not from a Today tab, from
+  /// a script, or with the toggle off.
   func testPinnedURLAndPeeks() async throws {
     let (browser, tab) = try await startPinned()
     defer { tab.close() }
@@ -341,6 +342,16 @@ final class PinsTests: NativeWindowTestCase {
     browser.peekClose.click()
     let peekClosed = await Harness.wait(for: 10) { !browser.peek.exists }
     try require(peekClosed, "The subdomain's Peek didn't close")
+    // So does a link with a target, on the same site.
+    let rows = browser.tabTitles
+    try await tab.click("blank")
+    let targetOpened = await browser.waitForTarget("?blank")
+    XCTAssertTrue(targetOpened, "A link with a target opened nothing")
+    XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "A link with a target opened no Peek")
+    XCTAssertEqual(browser.tabTitles, rows, "A link with a target opened a tab")
+    browser.peekClose.click()
+    let targetClosed = await browser.waitForTarget("?blank", open: false)
+    try require(targetClosed, "The Peek of the link with a target didn't close")
     // Another site opens in a Peek, and the tab stays.
     try await tab.click("other")
     XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "A link to another site opened no Peek")

@@ -195,6 +195,8 @@ final class PageCardView: NSView {
   /// Where the shown Peek grew from, in the card's coordinates, which it
   /// shrinks back to.
   private var peekOrigin: CGPoint?
+  /// The Peek about to close, as it shows, for its card to shrink away with.
+  private var peekPicture: CALayer?
 
   /// The pane the card shows while split, for its accessibility identifier:
   /// `clair.pane.N`, or `clair.card` outside a split.
@@ -418,6 +420,7 @@ final class PageCardView: NSView {
     let oldPage = pageView
     let oldParent = parentPageView
     guard view !== oldPage || parent !== oldParent else { return }
+    layer?.removeAnimation(forKey: Self.swellKey)
     let wasPeeking = oldParent != nil
     let oldPeekFrame = peek.card.frame
     let transition: Transition =
@@ -450,9 +453,20 @@ final class PageCardView: NSView {
       animateOpening()
     case .close:
       animateClosing(from: oldPeekFrame)
-    case .expand, .none:
+    case .expand:
+      peekOrigin = nil
+      swell()
+    case .none:
       peekOrigin = isPeeking ? peekOrigin : nil
     }
+    peekPicture = nil
+  }
+
+  /// The Peek is about to close, `page` being its page as it shows, or nil
+  /// without a copy of it.
+  func peekWillClose(page: NSImage?) {
+    guard isPeeking else { return }
+    peekPicture = peek.picture(page: page)
   }
 
   /// Puts DevTools, the infobars, the new tab page and the crashed view in
@@ -619,18 +633,34 @@ final class PageCardView: NSView {
     layer.add(fade, forKey: "peekFade")
   }
 
-  /// The Peek's page has gone with its tab, so a plain card in its place
-  /// shrinks back toward where it grew from, fading out on the way, while the
-  /// parent page returns, as in Arc. The ghost card is the Peek's, at the
-  /// frame the Peek had, and the ghost wash the card's; both go once the
-  /// animation ends.
+  private static let swellKey = "peekSwell"
+
+  /// Swells the card, its page and shadow with it, and lets it settle, as a
+  /// Peek becomes the page it shows.
+  func swell() {
+    guard !reduceMotion, !isBare, window != nil, let layer else { return }
+    let swell = CAKeyframeAnimation(keyPath: "transform")
+    let peak = PeekLayout.growTransform(
+      from: CGPoint(x: layer.frame.midX, y: layer.frame.midY), position: layer.position, scale: PeekLayout.swellScale)
+    swell.values = [CATransform3DIdentity, peak, CATransform3DIdentity]
+    swell.keyTimes = [0, NSNumber(value: PeekLayout.swellPeak / PeekLayout.swellDuration), 1]
+    swell.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+    swell.duration = PeekLayout.swellDuration
+    layer.add(swell, forKey: Self.swellKey)
+  }
+
+  /// The Peek's page has gone with its tab, so a picture of its card, or a
+  /// plain card where there's none, as when its page closed itself, shrinks
+  /// back in its place toward where it grew from, fading out on the way, while
+  /// the parent page returns. The ghost card is the Peek's, at the frame the
+  /// Peek had, and the ghost wash the card's; both go once the animation ends.
   private func animateClosing(from frame: CGRect) {
     // The Peek grew from a point in the card; the ghost shrinks in the
     // Peek's coordinates, where its frame is.
     let origin = peekOrigin.map { peek.convert($0, from: self) } ?? CGPoint(x: frame.midX, y: frame.midY)
     peekOrigin = nil
     guard !frame.isEmpty else { return }
-    let ghost = NSView(frame: frame)
+    let ghost = FlippedView(frame: frame)
     ghost.wantsLayer = true
     ghost.layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
     ghost.layer?.cornerRadius = PeekLayout.cornerRadius
@@ -639,6 +669,7 @@ final class PageCardView: NSView {
     ghost.layer?.shadowOpacity = PeekLayout.shadowOpacity
     ghost.layer?.shadowRadius = PeekLayout.shadowRadius
     ghost.layer?.shadowOffset = .zero
+    if let peekPicture { ghost.layer?.addSublayer(peekPicture) }
     peek.addSubview(ghost)
     let wash = DynamicFillView(color: PeekWash.color)
     wash.frame = bounds

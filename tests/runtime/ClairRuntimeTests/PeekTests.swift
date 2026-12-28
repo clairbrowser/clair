@@ -369,14 +369,14 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Esc didn't close the Peek")
 
     // The page closes its own dialog on Esc and keeps the Peek; Close turns
-    // into Confirm, and Esc again closes the Peek.
+    // into Confirm half a second later, and Esc again closes the Peek.
     try await openPeek("esc", in: links, browser: browser, suffix: "?modal")
     var page = try await browser.session(endingWith: "?modal")
     browser.ui.typeKey(.escape, modifierFlags: [])
     var kept = await Harness.wait(for: 5) { try await page.evaluate("window.escapes") as? Int == 1 }
     try require(kept, "The page didn't get the first Esc")
-    XCTAssertTrue(
-      browser.peekClose.label.contains("Confirm"), "Close doesn't show Confirm: \(browser.peekClose.label)")
+    let confirming = await Harness.wait(for: 5) { browser.peekClose.label.contains("Confirm") }
+    XCTAssertTrue(confirming, "Close doesn't show Confirm: \(browser.peekClose.label)")
     browser.ui.typeKey(.escape, modifierFlags: [])
     closed = await browser.waitForTarget("?modal", open: false)
     XCTAssertTrue(closed, "Esc while Confirm showed didn't close the Peek")

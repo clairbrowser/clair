@@ -632,6 +632,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.peekConfirm.show(for: duration)
   }
 
+  func peekWillClose(_ peekID: TabID, picture: NSImage?) {
+    guard let shownPeek, shownPeek.peekID == peekID else { return }
+    pageArea.card(showing: shownPeek.parentID).peekWillClose(page: picture)
+  }
+
   // MARK: Spaces and their tabs
 
   func shownSpaceDidChange(
@@ -908,6 +913,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         peeking.peekToolbar = peekToolbar
       }
     } else {
+      // A trailing pane's Peek, expanded, becomes the first card's page.
+      let expands = pageArea.secondCard.isPeeking && pageArea.secondCard.pageView === pages[0].0
       pageArea.secondCard.show(page: nil)
       if let controls = pageArea.secondCard.peekControls {
         pageArea.secondCard.peekControls = nil
@@ -916,6 +923,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         pageArea.card.peekToolbar = peekToolbar
       }
       pageArea.card.show(page: pages[0].0, behind: pages[0].1)
+      if expands { pageArea.card.swell() }
     }
     pageArea.needsLayout = true
   }
