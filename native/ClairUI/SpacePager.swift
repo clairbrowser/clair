@@ -44,6 +44,12 @@ final class SpacePagerView: NSView {
   private var endTimer: Timer?
   /// Ends the form's slide.
   private var formTimer: Timer?
+  /// The top edge of each page and form in the pager.
+  private var tops: [(view: NSView, edge: NSLayoutConstraint)] = []
+  /// How far down the sidebar the pager last was without the form and with
+  /// it, which hides the URL field and the favorites above.
+  private var pagesTop: CGFloat?
+  private var formTop: CGFloat?
   private var effect: ModelEffect?
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
@@ -108,6 +114,8 @@ final class SpacePagerView: NSView {
   private func showForm() {
     endFormSlide()
     let form = NewSpaceFormView(model: model, actions: actions)
+    // A layer of its own at once, for the slide to move.
+    form.wantsLayer = true
     fill(with: form)
     self.form = form
     let page = page
@@ -209,7 +217,9 @@ final class SpacePagerView: NSView {
   /// Runs `animation` on the view's layer, which keeps its end until the view
   /// goes when it `stays`.
   private func add(_ animation: CABasicAnimation, to view: NSView, stays: Bool) {
-    animation.fillMode = .forwards
+    // From its start before it starts too: a view that has just joined the
+    // window would show in its place for a frame.
+    animation.fillMode = .both
     animation.isRemovedOnCompletion = !stays
     view.layer?.add(animation, forKey: animation.keyPath == "opacity" ? "fade" : Self.slideKey)
   }
@@ -219,10 +229,27 @@ final class SpacePagerView: NSView {
   /// Adds `view` across the pager, below `below` if given.
   private func fill(with view: NSView, below: NSView? = nil) {
     addSubview(constrained: view, positioned: .below, relativeTo: below)
+    let top = view.topAnchor.constraint(equalTo: topAnchor)
     NSLayoutConstraint.activate([
       view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
-      view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+      top, view.bottomAnchor.constraint(equalTo: bottomAnchor),
     ])
+    tops = tops.filter { $0.view.superview === self } + [(view, top)]
+    placeTops()
+  }
+
+  /// Keeps what leaves as far down the sidebar as it was: the pager's own top
+  /// moves as the form hides what's above it, and as it goes.
+  private func placeTops() {
+    guard let superview else { return }
+    let top = superview.isFlipped ? frame.minY : superview.bounds.maxY - frame.maxY
+    let showsForm = model.newSpaceForm != nil
+    if showsForm { formTop = top } else { pagesTop = top }
+    for (view, edge) in tops {
+      let isForm = view is NewSpaceFormView
+      let place = isForm == showsForm ? top : (isForm ? formTop : pagesTop) ?? top
+      if edge.constant != place - top { edge.constant = place - top }
+    }
   }
 
   /// Keeps the list's last tab in view, if it is, through the layout that
@@ -292,6 +319,7 @@ final class SpacePagerView: NSView {
 
   /// A slide that waited for the pager's width starts once it has one.
   override func layout() {
+    placeTops()
     super.layout()
     if slide != nil && !slideStarted {
       RunLoop.main.perform(inModes: [.common]) { [weak self] in

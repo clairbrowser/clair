@@ -56,6 +56,9 @@ struct SpacePagerTests {
   @Test(arguments: [false, true])
   func theFormTakesThePagesPlace(reducesMotion: Bool) {
     pager.reducesMotion = { reducesMotion }
+    // Core Animation drops an animation in a window that doesn't show.
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
     let page = pager.page
     #expect(page != nil)
     #expect(pager.form == nil)
@@ -65,7 +68,9 @@ struct SpacePagerTests {
     #expect(pager.page == nil)
     #expect(form != nil)
     #expect(pager.leaving === (reducesMotion ? nil : page))
-    #expect((page?.layer?.animation(forKey: "slide") != nil) == !reducesMotion)
+    for view in [form, page] as [NSView?] {
+      #expect((view?.layer?.animation(forKey: "slide") != nil) == !reducesMotion)
+    }
     // The name typed as the form comes in doesn't keep the page there.
     w.model.newSpaceForm?.name = "Work"
     #expect(runLoop(within: 2) { pager.leaving == nil })
@@ -95,6 +100,35 @@ struct SpacePagerTests {
     #expect(runLoop(within: 2) { pager.leaving == nil })
     settle(for: 0.4)
     #expect(page?.superview === pager)
+  }
+
+  /// The form hides the URL field and the favorites, which moves the pager's
+  /// top up: a regression, the page leaving for it jumped up too, and the
+  /// form leaving jumped down.
+  @Test func whatLeavesStaysAsFarDown() throws {
+    pager.reducesMotion = { false }
+    let content = try #require(window.contentView)
+    func top(_ view: NSView?) throws -> CGFloat {
+      let view = try #require(view)
+      return content.bounds.maxY - view.convert(view.bounds, to: content).maxY
+    }
+    /// The pager from `y` points down, as the sidebar's layout moves it.
+    func place(_ y: CGFloat) {
+      pager.frame = NSRect(x: 0, y: 0, width: 228, height: content.bounds.height - y)
+      settle()
+    }
+    place(110)
+    w.controller.beginNewSpace()
+    place(40)
+    #expect(pager.leaving is SpacePageView)
+    #expect(try top(pager.leaving) == 110)
+    #expect(try top(pager.form) == 40)
+    #expect(runLoop(within: 2) { pager.leaving == nil })
+    w.controller.cancelNewSpace()
+    place(110)
+    #expect(pager.leaving is NewSpaceFormView)
+    #expect(try top(pager.leaving) == 40)
+    #expect(try top(pager.page) == 110)
   }
 
   /// A Space made in the form shows by the Space's slide, the form going at
