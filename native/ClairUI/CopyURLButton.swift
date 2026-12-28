@@ -56,7 +56,7 @@ final class CopiedLinkView: NSView, TintedGlyph {
   static let checkKey = "check"
 
   /// Holds the link, which its layer's drawing shrinks.
-  private let link = NSView()
+  private let link = HolderView()
   private let symbol: NSImageView
   let check = CAShapeLayer()
   private let size: CGFloat
@@ -78,7 +78,8 @@ final class CopiedLinkView: NSView, TintedGlyph {
     link.addSubview(constrained: symbol)
     NSLayoutConstraint.activate(
       PageCardView.pin(link, to: self) + [
-        symbol.centerXAnchor.constraint(equalTo: link.centerXAnchor),
+        // A middle between two pixels rounds to the first, as in a button.
+        symbol.centerXAnchor.constraint(equalTo: link.centerXAnchor, constant: -0.1),
         symbol.centerYAnchor.constraint(equalTo: link.centerYAnchor),
       ])
     check.fillColor = nil
@@ -167,6 +168,11 @@ final class CopiedLinkView: NSView, TintedGlyph {
     group.animations = animations
     group.duration = animations.map { $0.beginTime + $0.duration }.max() ?? 0
     return group
+  }
+
+  /// Down from the top, as a button is, whose image it places the same.
+  private final class HolderView: NSView {
+    override var isFlipped: Bool { true }
   }
 
   // MARK: The checkmark's layer

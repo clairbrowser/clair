@@ -163,7 +163,9 @@ final class ReloadButtonView: IconButton {
     }
 
     init(size: CGFloat) {
-      reload = PressedGlyphView(symbol: "arrow.clockwise", size: size, spring: ReloadButtonView.turnSpring) {
+      reload = PressedGlyphView(
+        symbol: "arrow.clockwise", size: size, spring: ReloadButtonView.turnSpring, tieBreak: -0.1
+      ) {
         layer, symbol, press in
         let circle = ReloadButtonView.circle
         let middle = CGPoint(x: symbol.midX - circle.x * size, y: symbol.maxY - circle.y * size)
@@ -214,8 +216,10 @@ final class PressedGlyphView: NSView, TintedGlyph {
     didSet { symbol.contentTintColor = tint }
   }
 
+  /// `tieBreak` is how far below the middle the symbol is meant to be, less
+  /// than a pixel: it decides which pixel a middle between two rounds to.
   init(
-    symbol name: String, size: CGFloat, spring: SpringCurve,
+    symbol name: String, size: CGFloat, spring: SpringCurve, tieBreak: CGFloat = 0,
     transform: @escaping (CALayer, CGRect, CGFloat) -> CATransform3D
   ) {
     symbol = .symbol(name, size: size, weight: .medium)
@@ -225,7 +229,8 @@ final class PressedGlyphView: NSView, TintedGlyph {
     wantsLayer = true
     addSubview(constrained: symbol)
     NSLayoutConstraint.activate([
-      symbol.centerXAnchor.constraint(equalTo: centerXAnchor), symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
+      symbol.centerXAnchor.constraint(equalTo: centerXAnchor),
+      symbol.centerYAnchor.constraint(equalTo: centerYAnchor, constant: tieBreak),
     ])
   }
 

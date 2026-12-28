@@ -553,6 +553,8 @@ final class URLFieldView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    /// `MagnifierElement` is what VoiceOver reads.
+    override func accessibilityChildren() -> [Any]? { [] }
 
     /// Comes in from `distance` away, or goes out to it.
     func slide(_ distance: CGFloat, in comes: Bool) {
