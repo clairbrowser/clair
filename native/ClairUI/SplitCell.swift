@@ -400,47 +400,80 @@ final class SplitChipView: ElementView {
   }
 }
 
-/// The split a tab dropped on a row would make: two chips, the one on the
-/// dragged tab's side filled with the accent color, the other the row's own
-/// page, faint.
+/// The split a tab dropped on a row would make, in two halves: a slot for the
+/// dragged tab on its side, and the row's own page, faint, on the other. The
+/// slot fades in as the page makes room for it, and the two change places as
+/// the side changes.
 final class TabListSplitPreview: ElementView {
-  /// Arc's accent chip, the band's color, and its faint page.
-  static let accentOpacity: CGFloat = 0.5
   static let pageOpacity: CGFloat = 0.35
+  static let duration: TimeInterval = 0.15
 
-  private let accent = PillView()
+  private let slot = PillView()
   private let chip = SplitChipView(index: 0)
   private let halves = NSStackView()
   private var side: SplitSide?
 
   init() {
     super.init(identifier: "clair.splitPreview")
-    accent.cornerRadius = SplitChipView.cornerRadius
-    accent.fill = .accent(opacity: Self.accentOpacity)
+    slot.cornerRadius = SplitChipView.cornerRadius
+    slot.fill = SidebarFill.splitSlotColor
     chip.alphaValue = Self.pageOpacity
     halves.orientation = .horizontal
     halves.distribution = .fillEqually
     halves.spacing = Metrics.Split.chipGap
-    halves.setViews([accent, chip], in: .leading)
+    halves.setViews([slot, chip], in: .leading)
     addSubview(constrained: halves)
     chip.placeRecordingDot(in: self)
+    for view in [slot, chip] { view.wantsLayer = true }
     NSLayoutConstraint.activate([
       halves.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Split.inset),
       halves.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.Split.inset),
       halves.topAnchor.constraint(
         equalTo: topAnchor, constant: Metrics.Row.pillInset + (Metrics.Row.pillHeight - SplitChipView.height) / 2),
       halves.heightAnchor.constraint(equalToConstant: SplitChipView.height),
-      accent.heightAnchor.constraint(equalToConstant: SplitChipView.height),
+      slot.heightAnchor.constraint(equalToConstant: SplitChipView.height),
     ])
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  func show(_ page: SplitChipPage, side: SplitSide) {
+  /// Shows the row's `page` with the slot on `side`. A preview that `isNew`
+  /// starts with the page in the leading half, where the row had it.
+  func show(_ page: SplitChipPage, side: SplitSide, isNew: Bool, animated: Bool) {
     setAccessibilityLabel(page.title)
     chip.show(page)
-    guard side != self.side else { return }
+    let moves = isNew ? side == .leading : side != self.side
+    guard isNew || moves else { return }
     self.side = side
-    halves.setViews(side == .leading ? [accent, chip] : [chip, accent], in: .leading)
+    halves.setViews(side == .leading ? [slot, chip] : [chip, slot], in: .leading)
+    for view in [slot, chip, chip.recordingDot] { view.layer?.removeAnimation(forKey: Self.animationKey) }
+    guard animated else { return }
+    layoutSubtreeIfNeeded()
+    if isNew { slot.layer?.add(Self.animation("opacity", from: 0), forKey: Self.animationKey) }
+    guard moves else { return }
+    // From the other half to this one. The recording dot is beside the chip,
+    // not in it.
+    let distance = slot.frame.minX - chip.frame.minX
+    for view in [chip, chip.recordingDot] {
+      view.layer?.add(Self.animation("position.x", from: distance, isAdditive: true), forKey: Self.animationKey)
+    }
+    if !isNew {
+      slot.layer?.add(Self.animation("position.x", from: -distance, isAdditive: true), forKey: Self.animationKey)
+    }
+  }
+
+  static let animationKey = "clair.splitPreview"
+
+  /// An animation of `keyPath` to where it is: from a distance from there, or
+  /// up to a full opacity.
+  private static func animation(_ keyPath: String, from: CGFloat, isAdditive: Bool = false) -> CABasicAnimation {
+    let animation = CABasicAnimation(keyPath: keyPath)
+    animation.fromValue = from
+    animation.toValue = isAdditive ? 0 : 1
+    animation.isAdditive = isAdditive
+    animation.duration = duration
+    animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    animation.fillMode = .backwards
+    return animation
   }
 }

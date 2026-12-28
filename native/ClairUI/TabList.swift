@@ -87,6 +87,18 @@ struct TabList {
       }
     }
 
+    /// Whether the row is a tab's: its own, its pinned tab's, or that of a
+    /// split it's a pane of.
+    func isRow(of tabID: TabID) -> Bool {
+      guard tabID != ClairTabIDNone else { return false }
+      return switch self {
+      case .pinned(.pin(let pin, _)): pin.tabID == tabID
+      case .pinned(.split(let split, _)): split.pins.contains { $0.tabID == tabID }
+      case .pinned(.folder), .boundary: false
+      case .tab(let tab): tab.tabID == tabID || tab.splitPartnerID == tabID
+      }
+    }
+
     /// What a drag of the row carries, if it can be dragged.
     var dragItem: SidebarDragItem? {
       switch self {
@@ -136,7 +148,7 @@ struct TabList {
     let listed = isLive && !model.selection.isEmpty ? model.listedRows : nil
     let selected =
       listed.map {
-        TabSelectionLogic.selected(picked: model.selection.picked, activeRow: $0.active, listed: $0.rows)
+        TabSelectionLogic.selected(model.selection, activeRow: $0.active, listed: $0.rows)
       } ?? []
     let selectedSet = Set(selected.map(\.payload))
     let isSelected = { (item: Item) in item.dragItem.map { selectedSet.contains($0.payload) } ?? false }
@@ -188,7 +200,16 @@ struct TabList {
       selectionLead: listed?.active.flatMap { active in
         selected.contains(active) ? listItems.firstIndex { $0.dragItem == active } : nil
       },
-      isNewTabLit: opensNewTab)
+      isNewTabLit: opensNewTab, leavesOutActive: model.selection.leavesOutActive && !selected.isEmpty,
+      subjects: TabListReveal.Subjects(
+        active: TabListReveal.Subjects.Tab(
+          id: highlighted, row: listItems.first { $0.isRow(of: highlighted) }?.id),
+        opened: TabListReveal.Subjects.Tab(
+          id: model.openedTab, row: listItems.first { $0.isRow(of: model.openedTab) }?.id),
+        namedFolder: listItems.first { item in
+          if case .pinned(.folder) = item { return item.isRenamed(by: renaming, panes: []) }
+          return false
+        }?.id))
   }
 
   /// What a drag of the selected rows carries: a row listed under a selected
@@ -231,12 +252,11 @@ struct TabList {
     case .pinned(.pin): TabListDropPlace.Row(kind: .pinnedTab)
     case .pinned(.split): TabListDropPlace.Row(kind: .split)
     case .pinned(.folder(let folder, let place)):
-      // Closed or open, the folder's middle takes a drop while it lists
-      // nothing.
       TabListDropPlace.Row(
         kind: .folder(
           listsItems: folder.isOpen ? !folder.items.isEmpty : PinsLogic.listsTabs(folder), depth: place.depth + 1))
-    case .boundary: TabListDropPlace.Row(kind: .boundary)
+    case .boundary(let showsDivider):
+      TabListDropPlace.Row(kind: .boundary, dividerShare: showsDivider ? Metrics.Divider.height / item.height : 0)
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: TabListDropPlace.Row(kind: .split)
     case .tab: TabListDropPlace.Row(kind: .todayTab)
     }

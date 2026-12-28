@@ -200,12 +200,18 @@ extension BrowserWindowController: SplitActions {
 
   /// A tab, pinned tab or favorite dropped on the middle of a tab's row: a
   /// split of the row's page and the dropped one, which takes `side` and the
-  /// focus. A pinned tab's or favorite's page joins as a copy, its pin
-  /// keeping it, open or not; the list allows no pair of two pins.
+  /// focus. On a pinned tab's row the split is pinned in its place; a pinned
+  /// tab's or favorite's page joins a Today tab as a copy, its pin keeping
+  /// it, open or not. The list allows no pair of two pins.
   func split(dropping item: SidebarDragItem, onto target: SidebarDragItem, side: SplitSide) {
-    guard item != target, item.isTabOrPin, target.isTabOrPin,
-      let targetID = splitTab(of: target), let droppedID = splitTab(of: item)
-    else { return }
+    guard item != target, item.isTabOrPin, target.isTabOrPin else { return }
+    // Refused where the tab can't be pinned, and nothing has changed.
+    if case .tab(let tabID) = item, case .pin(let pinID) = target,
+      browser?.split(pin: pinID, with: tabID, side: side) == true
+    {
+      return
+    }
+    guard let targetID = splitTab(of: target), let droppedID = splitTab(of: item) else { return }
     browser?.split(tab: targetID, with: droppedID, side: side)
   }
 

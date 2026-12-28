@@ -30,16 +30,18 @@ enum TabListContent {
 }
 
 /// A row of the tab list: its box, which is inset from the list's edges and
-/// further in a folder, with the pill behind the row's content, all placed by
-/// constraints. A subclass per kind of row adds the content.
+/// further in a folder, with the pill behind it, all placed by constraints. A
+/// subclass per kind of row adds the content to the box.
 ///
 /// The table reuses a cell for another row as the list scrolls and changes:
 /// `show(_:id:indent:)` gives it the row it shows now, and a cell keeps
 /// nothing of the row it showed before (its press, its preview, its rename,
 /// its animations).
 class TabListCell: NSTableCellView {
-  /// What VoiceOver and the runtime suite find, and what hovers.
+  /// What the row holds: what VoiceOver and the runtime suite find, and what
+  /// hovers.
   let box = TabListRowBox()
+  /// The row's fill, behind the box, so the row's content fades without it.
   let pill = PillView()
   private var preview: TabListSplitPreview?
   private var boxLeading: NSLayoutConstraint!
@@ -70,16 +72,26 @@ class TabListCell: NSTableCellView {
     didSet { if yieldsToNewTab != oldValue && isActiveRow { hoverChanged() } }
   }
 
+  /// Whether the active tab's row was taken out of the selection: it's then
+  /// drawn as a row that isn't selected.
+  var isLeftOut = false {
+    didSet {
+      guard isLeftOut != oldValue, isActiveRow else { return }
+      hoverChanged()
+      updateAccessibilitySelected()
+    }
+  }
+
   /// Whether the row is drawn as the open tab.
-  final var showsActive: Bool { isActiveRow && !yieldsToNewTab }
+  final var showsActive: Bool { isActiveRow && !yieldsToNewTab && !isLeftOut }
 
   /// Whether animations are left out, as under Reduce Motion; tests say.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-  /// VoiceOver reads the active tab's row as selected, and the rows selected
-  /// with it.
+  /// VoiceOver reads the active tab's row as selected, unless it was taken
+  /// out of the selection, and the rows selected with it.
   func updateAccessibilitySelected() {
-    let selected = isActiveRow || isSelected
+    let selected = isActiveRow && !isLeftOut || isSelected
     if box.isAccessibilitySelected() != selected { box.setAccessibilitySelected(selected) }
   }
 
@@ -94,7 +106,7 @@ class TabListCell: NSTableCellView {
     box.onLayout = { [weak self] in self?.layoutRow() }
     box.onHover = { [weak self] _ in self?.hoverChanged() }
     pill.cornerRadius = Metrics.Row.cornerRadius
-    box.addSubview(constrained: pill)
+    addSubview(constrained: pill)
     addSubview(constrained: box)
     boxLeading = box.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.Row.inset)
     // A cell the table hasn't sized yet has no room: the box spills past it
@@ -132,6 +144,8 @@ class TabListCell: NSTableCellView {
       isPressed = false
       layer?.removeAnimation(forKey: CALayer.scaleKey)
       isSelected = false
+      isLeftOut = false
+      setDimmed(false, animated: false)
     }
     show(content, isSameRow: isSameRow)
   }
@@ -164,6 +178,10 @@ class TabListCell: NSTableCellView {
   /// under a pointer that rests.
   func updateHover() { box.hover.update() }
 
+  /// Ends the hover, as the row is lifted, until the pointer comes over it
+  /// again once the button is up.
+  final func endHover() { box.hover.end() }
+
   // MARK: The table's clicks, at points in the cell
 
   /// A click that ends on the row it began on.
@@ -184,16 +202,19 @@ class TabListCell: NSTableCellView {
   /// dragged tab, in place of the row, or the row again.
   func setSplitPreview(_ page: SplitChipPage?, side: SplitSide) {
     guard let page else {
-      if let preview {
+      if let preview, !preview.isHidden {
         preview.isHidden = true
         box.isHidden = false
+        pill.isHidden = false
       }
       return
     }
+    let isNew = preview?.isHidden ?? true
     let preview = self.preview ?? makePreview()
-    preview.show(page, side: side)
     preview.isHidden = false
     box.isHidden = true
+    pill.isHidden = true
+    preview.show(page, side: side, isNew: isNew, animated: window != nil && !reducesMotion())
   }
 
   /// The preview, over the box, made once.
@@ -208,6 +229,23 @@ class TabListCell: NSTableCellView {
     ])
     self.preview = preview
     return preview
+  }
+
+  // MARK: A row being dragged
+
+  static let dimmedOpacity: CGFloat = 0.4
+  static let dimDuration: TimeInterval = 0.25
+  private(set) var isDimmed = false
+
+  /// Fades what the row holds, not its fill, while a drag of it is over the
+  /// list.
+  final func setDimmed(_ dimmed: Bool, animated: Bool) {
+    guard dimmed != isDimmed else { return }
+    isDimmed = dimmed
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = animated && window != nil && !reducesMotion() ? Self.dimDuration : 0
+      box.animator().alphaValue = dimmed ? Self.dimmedOpacity : 1
+    }
   }
 
   /// Whether the row shows the split's preview.

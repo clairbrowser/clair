@@ -1119,6 +1119,40 @@ std::string ClairPinStore::CreateSplit(const PinContainer& container,
   return id;
 }
 
+std::string ClairPinStore::AddToNewSplit(std::string_view id,
+                                         const NewPin& added,
+                                         bool added_leading) {
+  auto found = pins_.find(std::string(id));
+  if (found == pins_.end() || !found->second.split.empty() ||
+      found->second.container.is_favorites() || !IsPinnableURL(added.url)) {
+    return std::string();
+  }
+  Pin& kept = found->second;
+  const PinContainer container = kept.container;
+  PinnedSplit split;
+  split.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  split.container = container;
+  // The split takes the pin's place and key.
+  split.order = kept.order;
+  kept.split = split.id;
+  kept.split_index = added_leading ? 1 : 0;
+  kept.order.clear();
+  Pin pin;
+  pin.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  pin.container = container;
+  pin.url = added.url;
+  pin.title = Clean(added.title, kMaxTitleLength);
+  pin.name = Clean(added.name, kMaxNameLength);
+  pin.split = split.id;
+  pin.split_index = added_leading ? 0 : 1;
+  const std::string pin_id = pin.id;
+  pins_[pin_id] = std::move(pin);
+  const std::string split_id = split.id;
+  splits_[split_id] = std::move(split);
+  Changed(container);
+  return pin_id;
+}
+
 void ClairPinStore::SeparateSplit(std::string_view id) {
   auto split = splits_.find(std::string(id));
   if (split == splits_.end()) {

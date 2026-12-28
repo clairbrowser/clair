@@ -1328,6 +1328,20 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
+  func split(pin pinID: PinID, with tabID: TabID, side: SplitSide) -> Bool {
+    var isMade = false
+    host.operation {
+      record("splitPin \(pinID) \(tabID) \(side.rawValue)")
+      guard profileKind == .regular, let tab = rowTab(tabID), tab.peekParentID == ClairTabIDNone else { return }
+      isMade = host.addToNewSplit(pinID, tab: tab, leading: side == .leading)
+      guard isMade else { return }
+      // The pinned tab's page opens if it isn't, and both show.
+      openPin(pinID)
+      setActive(tabID)
+    }
+    return isMade
+  }
+
   /// The tab, or for a pinned tab's or favorite's page a copy of it, a new
   /// Today tab at the top of the shown Space.
   private func copyOfPinned(_ tab: FakeTab) -> TabID {

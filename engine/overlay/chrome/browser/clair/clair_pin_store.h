@@ -293,6 +293,14 @@ class ClairPinStore {
                           const NewPin& leading,
                           const NewPin& trailing,
                           std::string_view name);
+  // Makes the pinned tab `id` a pane of a new split in its place, with equal
+  // panes, beside a new pin of `added`, the leading pane when `added_leading`.
+  // The pinned tab's own record stays as it is, but for its place. Returns the
+  // new pin's ID, or an empty string, with nothing changed, for an invalid
+  // URL, an unknown pin, a favorite or a pin already in a split.
+  std::string AddToNewSplit(std::string_view id,
+                            const NewPin& added,
+                            bool added_leading);
   // Separate Tabs: the split's pins take its place, in pane order.
   void SeparateSplit(std::string_view id);
   // One pane of the split holding `pin` closed (Arc's behaviour): the other

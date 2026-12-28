@@ -45,7 +45,7 @@ extension PinWindow {
   /// them: a window takes only its own selection.
   func dropSelected(_ rows: [SidebarDragItem], on target: SidebarDropTarget) {
     model.endSelection()
-    for row in rows { model.toggleSelection(of: row) }
+    for row in rows where !model.selectedRows.contains(row) { model.toggleSelection(of: row) }
     controller.drop(.rows(rows), on: target)
   }
 }

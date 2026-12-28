@@ -952,6 +952,33 @@ final class FakeHost: NSObject, ClairHost {
     bind(ids[1], to: trail)
   }
 
+  /// Makes a pinned tab and a Today tab a pinned split in the pinned tab's
+  /// place, whose record stays; false, with nothing changed, for a tab that
+  /// can't be pinned.
+  func addToNewSplit(_ pinID: PinID, tab: FakeTab, leading: Bool) -> Bool {
+    guard var kept = records[pinID], let spaceID = kept.spaceID, kept.splitID == nil, tab.pinID == nil,
+      tab.splitPartnerID == ClairTabIDNone, PinsLogic.isPinnable(tab.url)
+    else { return false }
+    let splitID = "split-\(nextSplit)", addedID = "pin-\(nextPin)"
+    nextSplit += 1
+    nextPin += 1
+    splitRecords[splitID] = SplitRecord(
+      id: splitID, spaceID: spaceID, profileID: kept.profileID, folderID: kept.folderID, ratio: 0.5)
+    kept.splitID = splitID
+    kept.splitIndex = leading ? 1 : 0
+    records[pinID] = kept
+    records[addedID] = PinRecord(
+      id: addedID, spaceID: spaceID, profileID: kept.profileID, url: tab.url?.absoluteString ?? tab.urlText,
+      title: tab.title, name: tab.name, folderID: kept.folderID, splitID: splitID, splitIndex: leading ? 0 : 1)
+    withOrder(spaceID: spaceID, profileID: kept.profileID, folderID: kept.folderID) { order in
+      order = order.map { $0 == pinID ? splitID : $0 }
+    }
+    setList(list(tab.spaceID).filter { ![tab.tabID, tab.peekID].contains($0.tabID) }, inSpace: tab.spaceID)
+    bind(addedID, to: tab)
+    containerChanged(spaceID: spaceID, profileID: kept.profileID)
+    return true
+  }
+
   // MARK: Open splits
 
   /// Makes `lead` and `trail` a split with `ratio`: their snapshots name

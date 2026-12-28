@@ -194,6 +194,11 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
                        tabs::TabInterface* trail,
                        const clair::PinContainer& container,
                        size_t index);
+  // Makes the Today row `tab` a pin beside the pinned tab `pin`, as a pinned
+  // split in its place, `tab` the leading pane when `leading`, keeping its
+  // page, its Peek and its name. Returns whether it did; if not, nothing
+  // changed.
+  bool PinBeside(tabs::TabInterface* tab, const std::string& pin, bool leading);
   // The pin bound to `tab` is going: `tab`, with its Peek, joins `space`'s
   // Today list at `index`, keeping its name.
   void UnbindToToday(tabs::TabInterface* tab,
@@ -486,6 +491,14 @@ void SetPinName(const std::string& pin, const std::string& name);
 // The browser's pin calls, for `window`.
 void OpenPin(ClairBrowserWindow* window, const std::string& pin);
 void Unpin(ClairBrowserWindow* window, const std::string& pin, int index);
+// Makes a pinned split of the pinned tab `pin` and the Today tab `tab` in the
+// pinned tab's place, `tab` leading when `tab_leading`, and shows it in
+// `window` with `tab` focused, the pinned tab's page opening if it isn't.
+// Returns false, with nothing changed, when they can't be one.
+bool SplitPinWithTab(ClairBrowserWindow* window,
+                     const std::string& pin,
+                     tabs::TabInterface* tab,
+                     bool tab_leading);
 // Restore Last Closed Tab in `window`: puts back the pin removed last, if
 // that's newer than the newest entry Chromium would restore. Returns whether
 // it did.

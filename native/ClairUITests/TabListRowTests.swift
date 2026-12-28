@@ -390,6 +390,73 @@ struct TabListRowLayoutTests {
     #expect(CATransform3DIsIdentity(try #require(cell.layer).sublayerTransform))
   }
 
+  /// pinned-tabs, "Closing a pinned tab keeps it pinned": the − that keeps
+  /// the row kicks it, and the × that takes it away doesn't.
+  @Test(arguments: [true, false])
+  func theMinusKicksThePinnedTabsRow(isActive: Bool) {
+    let cell = PinCell(frame: .zero)
+    let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail", tab: FakeTab(id: 1))
+    cell.show(.pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: isActive)), id: "pin", indent: 0)
+    let window = laidOut(cell, width: 228)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    cell.reducesMotion = { false }
+    cell.setButtonHidden(false)
+    cell.button.performClick(nil)
+    #expect((cell.layer?.animation(forKey: CALayer.scaleKey) != nil) == isActive)
+  }
+
+  /// split-view, "The split preview while dragging": the slot fades in and the
+  /// row's page moves over to make room, they change places with the side, and
+  /// all at once under Reduce Motion.
+  @Test func theSplitPreviewSlides() throws {
+    let cell = fullTabCell()
+    let window = laidOut(cell, width: 228)
+    defer {
+      window.contentView = nil
+      window.close()
+    }
+    let page = SplitChipPage(title: "A", icon: nil, tab: nil, pin: nil)
+    func animated() throws -> (slot: String?, chip: String?) {
+      let preview = try #require(view("clair.splitPreview", in: cell))
+      let chip = try #require(view("clair.splitChip.0", in: preview))
+      let slot = try #require(chip.superview?.subviews.first { $0 is PillView })
+      let path = { (view: NSView) in
+        (view.layer?.animation(forKey: TabListSplitPreview.animationKey) as? CABasicAnimation)?.keyPath
+      }
+      return (path(slot), path(chip))
+    }
+    cell.reducesMotion = { false }
+    cell.setSplitPreview(page, side: .trailing)
+    #expect(try animated() == ("opacity", nil))
+    #expect(cell.pill.isHidden)
+    cell.setSplitPreview(page, side: .leading)
+    #expect(try animated() == ("position.x", "position.x"))
+    cell.setSplitPreview(nil, side: .leading)
+    #expect(!cell.pill.isHidden)
+    cell.setSplitPreview(page, side: .leading)
+    #expect(try animated() == ("opacity", "position.x"))
+    cell.reducesMotion = { true }
+    cell.setSplitPreview(page, side: .trailing)
+    #expect(try animated() == (nil, nil))
+  }
+
+  /// tab-selection, "Cmd+click on the active tab's row": taken out, it's drawn
+  /// and read as a row that isn't selected.
+  @Test func theActiveRowLeftOutLooksUnselected() {
+    let cell = TabCell(frame: .zero)
+    let content = TabListContent.tab(TabCell.Content(tab: FakeTab(id: 1, title: "Mail"), isActive: true))
+    cell.show(content, id: "tab", indent: 0)
+    #expect(cell.pill.fill != nil && cell.box.isAccessibilitySelected())
+    cell.isLeftOut = true
+    #expect(cell.pill.fill == nil && !cell.box.isAccessibilitySelected())
+    // Nor does a cell given another row keep it.
+    cell.show(content, id: "other", indent: 0)
+    #expect(cell.pill.fill != nil && cell.box.isAccessibilitySelected())
+  }
+
   /// A press springs the row smaller and back, at once under Reduce Motion,
   /// and a cell given another row drops the spring.
   @Test func aPressSpringsUnlessMotionIsReduced() throws {
@@ -858,7 +925,7 @@ struct TabListObservationTests {
     w.browser.change(mail.with(indicators: [.camera, .shared]))
     settle()
     let ring = try #require(cell.sharedRing)
-    #expect(!dot.isHidden && !ring.isHidden && ring.frame == cell.pill.frame)
+    #expect(!dot.isHidden && !ring.isHidden && ring.frame == cell.box.convert(cell.pill.frame, from: cell))
     #expect(ring.accessibilityLabel() == "This tab is being shared")
     w.browser.change(mail.with(indicators: .shared))
     settle()

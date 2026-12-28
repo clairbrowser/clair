@@ -105,7 +105,8 @@ final class SelectionTests: NativeWindowTestCase {
     browser.commandClick(try row("c", in: browser))
     selected = await browser.waitForSelection(titles("e", "c"))
     try require(selected, "Cmd+click didn't select the row: \(browser.selectedTabTitles)")
-    browser.drag(try row("c", in: browser), to: browser.element("clair.newTabRow"), fraction: 0.05)
+    // The upper half of the divider, which is 17 pt tall, over "New Tab", 41.
+    browser.drag(try row("c", in: browser), to: browser.element("clair.newTabRow"), fraction: -0.34)
     let pinned = await browser.waitForPins { $0 == self.titles("e", "c") }
     XCTAssertTrue(pinned, "The two rows weren't pinned in order: \(browser.pinTitles)")
     listed = await browser.waitForCounters(self.titles("d", "b", "a", "home"))

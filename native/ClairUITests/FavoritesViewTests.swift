@@ -910,7 +910,7 @@ struct FavoritesViewTests {
 /// A drag of one of Clair's rows or tiles over `view`, at `point` of it, with
 /// no picture.
 @MainActor
-private final class FakeDrag: NSObject, @MainActor NSDraggingInfo {
+final class FakeDrag: NSObject, @MainActor NSDraggingInfo {
   private let view: NSView
   var point = NSPoint.zero
   let draggingPasteboard = NSPasteboard.withUniqueName()
