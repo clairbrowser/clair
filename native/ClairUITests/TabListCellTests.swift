@@ -54,10 +54,10 @@ struct TabListCellTests {
     #expect(cell.box.frame == NSRect(x: 8, y: 0, width: 212, height: 41))
     let title = try #require(element("clair.tabTitle", in: cell) as? NSTextField)
     #expect(title.stringValue == "News")
-    // 9 pt to the favicon, 18 pt wide, 8 pt to the title, which ends 17 pt
+    // 9 pt to the favicon, 18 pt wide, 8 pt to the title, which ends 21 pt
     // before the pill's end.
     #expect(frame(of: title, in: cell).minX == 35)
-    #expect(frame(of: title, in: cell).maxX == 195)
+    #expect(frame(of: title, in: cell).maxX == 191)
     #expect(element("clair.tabSpeaker", in: cell) == nil)
     #expect(element("clair.tabClose", in: cell) == nil)
     #expect(element("clair.peekBadge", in: cell) == nil)
@@ -128,15 +128,15 @@ struct TabListCellTests {
         TabCell.self,
         .tab(TabCell.Content(tab: news, isActive: true, canPin: canPin, actions: w.controller)))
     }
-    cell(canPin: false).doubleClick(at: NSPoint(x: 100, y: 20))
+    cell(canPin: false).doubleClick(at: NSPoint(x: 100, y: 20), after: nil)
     #expect(w.model.renaming == nil)
-    cell(canPin: true).doubleClick(at: NSPoint(x: 43, y: 20))
+    cell(canPin: true).doubleClick(at: NSPoint(x: 43, y: 20), after: nil)
     #expect(w.model.renaming?.row == .tab(news.tabID))
     let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail")
     let pinned = self.cell(
       PinCell.self,
       .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: false, actions: w.controller)))
-    pinned.doubleClick(at: NSPoint(x: 43, y: 20))
+    pinned.doubleClick(at: NSPoint(x: 43, y: 20), after: nil)
     #expect(w.model.renaming?.row == .pin("mail"))
   }
 
@@ -216,19 +216,18 @@ struct TabListCellTests {
     #expect(FolderIconView.front(isOpen: false) != FolderIconView.front(isOpen: true))
   }
 
-  /// The outline and the front trade places between Light and Dark Mode, and
-  /// every colour follows the tint.
+  /// Tinted in Light Mode; in Dark Mode, the sidebar's own colour, opaque and
+  /// lighter, whatever the tint.
   @Test func theIconIsTintedForLightAndDarkMode() {
     typealias Colors = FolderIconView.Colors
     let blue = NSColor(srgbRed: 0.05, green: 0.09, blue: 1, alpha: 1)
     let light = Colors(tint: blue, isDark: false)
     let dark = Colors(tint: blue, isDark: true)
-    #expect(light.outline == blue)
-    #expect(dark.front == blue)
-    #expect(light.front == dark.outline)
-    #expect(light.front != blue)
-    #expect(light.back == dark.back)
+    #expect(light.outline == blue && light.front != blue && light.back != light.front)
     #expect(Colors(tint: .systemGreen, isDark: false) != light)
+    #expect(dark.front == dark.back && dark.front.alphaComponent == 1)
+    #expect(dark.outline.brightnessComponent > dark.front.brightnessComponent)
+    #expect(Colors(tint: .systemGreen, isDark: true) == dark)
   }
 
   /// The icon animates as its own folder opens or closes in a window, and
@@ -246,7 +245,7 @@ struct TabListCellTests {
     window.isReleasedWhenClosed = false
     window.contentView?.addSubview(cell)
     let icon = try #require(element("clair.folderIcon", in: cell) as? FolderIconView)
-    func animates() -> Bool { icon.front.animation(forKey: FolderIconView.animationKey) != nil }
+    func animates() -> Bool { icon.front.isAnimating }
     cell.reducesMotion = { false }
     cell.show(content(open: true), id: "row", indent: 0)
     #expect(animates())
@@ -299,6 +298,25 @@ struct TabListCellTests {
     lay(out: cell)
     #expect(element("clair.tabSpeaker", in: cell) == nil)
     #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 37)
+  }
+
+  /// A middle click does what the row's button does: − on the selected pinned
+  /// tab, × on any other.
+  @Test func aMiddleClickOnAPinnedTab() throws {
+    let w = PinWindow()
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+    w.controller.openPin(mail)
+    func middleClick(isActive: Bool) throws {
+      let pin = try #require(w.model.spaces.pin(mail))
+      let content = PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: isActive, actions: w.controller)
+      let cell = self.cell(PinCell.self, .pin(content))
+      let action = try #require(cell.middleClickAction(at: NSPoint(x: 60, y: 20)))
+      action()
+    }
+    try middleClick(isActive: true)
+    #expect(w.model.spaces.pin(mail).map { $0.tabID == ClairTabIDNone } == true)
+    try middleClick(isActive: false)
+    #expect(w.model.spaces.pin(mail) == nil)
   }
 
   /// At the narrowest sidebar, seven folders deep.
@@ -453,7 +471,7 @@ struct TabListTableMouseTests {
       TabListTable(
         space: "home", pinsCollapsed: false, rows: rows, isLive: true, dragged: { _ in nil }, target: { _, _, _ in nil },
         onDrop: { _, _ in }, onPress: { row, _ in log.pressed.append(row) },
-        menuItems: [.action("New Space", {})], onOverflow: nil))
+        menuItems: [.action("New Space", {})]))
     let scroll = coordinator.makeView()
     scroll.frame = NSRect(x: 0, y: 0, width: 228, height: 400)
     window = NSWindow(contentRect: scroll.frame, styleMask: .borderless, backing: .buffered, defer: true)
@@ -471,14 +489,14 @@ struct TabListTableMouseTests {
   /// An event at a point of row `row`.
   private func event(
     _ type: NSEvent.EventType, row: Int, x: CGFloat = 100, y: CGFloat = 20, clicks: Int = 1,
-    modifiers: NSEvent.ModifierFlags = []
+    modifiers: NSEvent.ModifierFlags = [], time: TimeInterval = 0
   ) throws -> NSEvent {
     _ = try cell(row)
     let rect = table.rect(ofRow: row)
     return try #require(
       NSEvent.mouseEvent(
         with: type, location: table.convert(NSPoint(x: rect.minX + x, y: rect.minY + y), to: nil),
-        modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+        modifierFlags: modifiers, timestamp: time, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
         clickCount: clicks, pressure: 1))
   }
 
@@ -512,7 +530,7 @@ struct TabListTableMouseTests {
     #expect(coordinator.isOnNewTab(try event(.leftMouseDown, row: 1, y: 40)))
     #expect(!coordinator.isOnNewTab(try event(.leftMouseDown, row: 1, y: 8)))
     _ = coordinator.mouseDown(try event(.leftMouseDown, row: 1, y: 40), isFirstClick: false)
-    #expect(boundary.isPressed && boundary.isNewTabPressed)
+    #expect(boundary.isPressed)
     // Only "New Tab" draws smaller, not the divider and Clear above it.
     func newTabRow(in view: NSView) -> NewTabRowView? {
       view as? NewTabRowView ?? view.subviews.lazy.compactMap(newTabRow).first
@@ -524,11 +542,11 @@ struct TabListTableMouseTests {
     #expect(w.model.commandBar == nil)
     // Out of it and back.
     coordinator.mouseDragged(try event(.leftMouseDragged, row: 1, y: 8))
-    #expect(!boundary.isNewTabPressed)
+    #expect(!newTab.isShrunk)
     coordinator.mouseDragged(try event(.leftMouseDragged, row: 1, y: 40))
-    #expect(boundary.isNewTabPressed)
+    #expect(newTab.isShrunk)
     coordinator.mouseUp(try event(.leftMouseUp, row: 1, y: 40))
-    #expect(!boundary.isPressed && !boundary.isNewTabPressed && !newTab.isShrunk)
+    #expect(!boundary.isPressed && !newTab.isShrunk)
     #expect(CATransform3DIsIdentity(try #require(newTab.layer).sublayerTransform))
     #expect(w.model.commandBar?.mode == .newTab)
   }
@@ -556,6 +574,19 @@ struct TabListTableMouseTests {
     _ = coordinator.mouseDown(try event(.leftMouseDown, row: 2, clicks: 2), isFirstClick: false)
     coordinator.mouseUp(try event(.leftMouseUp, row: 2, clicks: 2))
     #expect(w.model.renaming != nil)
+  }
+
+  /// Two quick clicks on a folder's name rename it and leave it as it was.
+  /// Slower ones, or on its icon, open and close it.
+  @Test(arguments: [(100.0, 0.2, true), (100, 0.3, false), (20, 0.1, false)])
+  func twoClicksOnAFolder(x: CGFloat, interval: TimeInterval, renames: Bool) throws {
+    for (clicks, time) in [(1, 1), (2, 1 + interval)] {
+      _ = coordinator.mouseDown(try event(.leftMouseDown, row: 0, x: x, clicks: clicks, time: time), isFirstClick: false)
+      coordinator.mouseUp(try event(.leftMouseUp, row: 0, x: x, clicks: clicks, time: time))
+    }
+    let folder = try #require(w.model.pinnedItems.compactMap(\.folder).first)
+    #expect(folder.isOpen)
+    #expect((w.model.renaming?.row == .folder(folder.folderID)) == renames)
   }
 
   @Test func aPressBelowTheRowsIsTheWindows() throws {
@@ -657,7 +688,7 @@ struct TabListSlideTests {
             showsDivider: true, showsClear: false, isHighlighted: false, menuItems: nil, actions: actions))))
     return TabListTable(
       space: "home", pinsCollapsed: false, rows: rows, isLive: true, dragged: { _ in nil }, target: { _, _, _ in nil },
-      onDrop: { _, _ in }, onPress: { _, _ in }, menuItems: nil, onOverflow: nil)
+      onDrop: { _, _ in }, onPress: { _, _ in }, menuItems: nil)
   }
 
   private func show(open: Bool) {

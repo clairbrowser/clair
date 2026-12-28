@@ -9,7 +9,12 @@ extension TabIndicators {
   /// Whether the page uses the camera, the microphone or both, or another
   /// page shares it, which shows the recording dot on its tab. A page's own
   /// screen capture and location don't.
-  var isRecording: Bool { !intersection([.camera, .microphone, .shared]).isEmpty }
+  var isRecording: Bool { usesCameraOrMicrophone || contains(.shared) }
+
+  /// Whether the page uses the camera or the microphone, which shows the dot
+  /// on a tab's row: there, a tab that's shared has a ring of its own
+  /// (`SharedRowRingView`).
+  var usesCameraOrMicrophone: Bool { !intersection([.camera, .microphone]).isEmpty }
 }
 
 /// The recording dot on a tab's row, a split's chip or a favorite's tile,

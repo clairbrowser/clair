@@ -409,9 +409,6 @@ final class BrowserWindowModel {
     new.trim(to: listedRows.rows)
     if new != selection { selection = new }
   }
-  /// Whether the tab list's rows overflow it, so it scrolls, which shows the
-  /// line above the footer.
-  var tabListOverflows = false
   /// Whether the empty favorites box shows, for a profile with none.
   var showsFavoritesHint = false
   /// Whether a drag above the Space header opened the favorites' drop zone.
@@ -630,9 +627,6 @@ struct RowRename: Equatable {
   }
 
   let row: Row
-  /// Whether the row's button stays beside the field, as a double-click
-  /// leaves it; Rename…'s field takes its room.
-  var keepsButton = false
   let id = UUID()
 }
 

@@ -812,22 +812,6 @@ struct SidebarFooterTests {
     #expect(!button.ignoresClicks)
   }
 
-  /// The line shows while the list scrolls, and goes while the update
-  /// banner shows its own.
-  @Test func theLineFollowsTheListAndTheBanner() {
-    let line = footer.layer?.sublayers?.first
-    #expect(line?.isHidden ?? false)
-    w.model.tabListOverflows = true
-    settle()
-    #expect(line?.isHidden == false)
-    w.model.updateBanner.banner = .complete(version: "1.2.3")
-    settle()
-    #expect(line?.isHidden == true)
-    w.model.updateBanner.banner = .none
-    settle()
-    #expect(line?.isHidden == false)
-  }
-
   /// The downloads button's frame, which Chromium's bubbles may hang from,
   /// as it's laid out when asked.
   @Test func answersTheDownloadsButtonsFrame() throws {

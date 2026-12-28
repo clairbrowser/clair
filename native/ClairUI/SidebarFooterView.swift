@@ -11,8 +11,7 @@ import ClairHost
 /// switcher has Arc's room, from 1 pt after the downloads button up to the
 /// plus, and its items narrow so that nine Spaces fit in the narrowest
 /// sidebar; more than fit at their narrowest scroll in that room, and the
-/// buttons keep their places. The line above the footer shows while the list
-/// scrolls, unless the update banner, which has its own, shows.
+/// buttons keep their places.
 ///
 /// It reads the Spaces and the profiles, whose names the switcher's tooltips
 /// show.
@@ -36,7 +35,6 @@ final class SidebarFooterView: NSView {
   /// while it shows, it's an accessibility element, so that AppKit lists the
   /// popover in it, after the button and before the switcher.
   private let anchor: PopoverAnchorView
-  private let line = CALayer()
   /// The downloads list, while it shows.
   var popover: NSPopover? { anchor.popover }
   /// The system's Reduce Motion, which tests set.
@@ -61,7 +59,6 @@ final class SidebarFooterView: NSView {
       closed: { [weak model] in model?.isDownloadsListOpen = false })
     super.init(frame: .zero)
     wantsLayer = true
-    layer?.addSublayer(line)
     downloads.onClick = { [weak self] in
       guard let self else { return }
       self.model.isDownloadsListOpen.toggle()
@@ -112,7 +109,6 @@ final class SidebarFooterView: NSView {
       row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
       row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
     ])
-    updateLine()
     plusEffect = ModelEffect { [weak self] in self?.followPlusMenu() }
   }
 
@@ -153,16 +149,6 @@ final class SidebarFooterView: NSView {
     // takes the press, and the button must not then open it again.
     downloads.ignoresClicks = model.isDownloadsListOpen
     switcher.isWindowKey = isWindowKey
-    // The line shows while the list scrolls, here unless the banner or a
-    // media player's card shows it above itself.
-    let showsLine =
-      model.tabListOverflows && model.updateBanner.banner == .none && model.mediaPlayers.cards.isEmpty
-    if showsLine != !line.isHidden {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      line.isHidden = !showsLine
-      CATransaction.commit()
-    }
   }
 
   /// The plus turns into a × as its menu opens, after the popover starts
@@ -185,14 +171,6 @@ final class SidebarFooterView: NSView {
     super.updateConstraints()
   }
 
-  override func layout() {
-    super.layout()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    line.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
-    CATransaction.commit()
-  }
-
   /// Where the downloads button is, in the footer's coordinates, for the
   /// popups that hang from it; the window asks when it needs one.
   func controlFrames() -> [AnchorControl: CGRect] {
@@ -202,20 +180,6 @@ final class SidebarFooterView: NSView {
   /// A download's glyph lands on the downloads button, which catches it.
   func catchDownloadLanding() {
     downloads.catchLanding()
-  }
-
-  override func viewDidChangeEffectiveAppearance() {
-    super.viewDidChangeEffectiveAppearance()
-    updateLine()
-  }
-
-  private func updateLine() {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      line.backgroundColor = SidebarFill.overflowLineColor.cgColor
-    }
-    CATransaction.commit()
   }
 
   /// The footer's empty space moves the window, as the rest of the sidebar's.

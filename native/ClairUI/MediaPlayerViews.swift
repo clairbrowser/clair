@@ -371,8 +371,7 @@ final class MediaPlayerCardView: ElementView {
 /// upward, one expanded card per tab, the newest at the bottom, as many as
 /// its height has room for. Its height is its `intrinsicContentSize`, which
 /// gives way before the list's least height and the favorites', so the list
-/// ends above it; it includes 8 pt above the topmost card, where the line
-/// shows while the list scrolls.
+/// ends above it; it includes 8 pt above the topmost card.
 ///
 /// It reads the window's cards in `updateConstraints()`, and its cards'
 /// tabs, for the notes, in `layout()`. A card comes and goes at once, as in
@@ -387,7 +386,6 @@ final class MediaPlayerStackView: NSView {
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
-  private let line = CALayer()
   /// The cards that show, the front one first.
   private(set) var cards: [MediaPlayerCardView] = []
   private var placements: [ObjectIdentifier: Placement] = [:]
@@ -396,9 +394,6 @@ final class MediaPlayerStackView: NSView {
   /// Where the pointer fans the stack out: the cards and what's between them.
   let area = HoverArea()
   private var areaTop: NSLayoutConstraint?
-
-  /// Whether its line shows: while the list scrolls above its cards.
-  var showsLine: Bool { !line.isHidden }
 
   /// Whether the pointer fanned it out.
   private(set) var isFanned = false
@@ -428,7 +423,6 @@ final class MediaPlayerStackView: NSView {
     super.init(frame: .zero)
     wantsLayer = true
     layer?.masksToBounds = false
-    layer?.addSublayer(line)
     setAccessibilityElement(false)
     setContentHuggingPriority(Self.heightPriority, for: .vertical)
     setContentCompressionResistancePriority(Self.heightPriority, for: .vertical)
@@ -445,7 +439,6 @@ final class MediaPlayerStackView: NSView {
     self.areaTop = areaTop
     area.onHover = { [weak self] in self?.hoverChanged($0) }
     notes.isHidden = true
-    updateLine()
   }
 
   @available(*, unavailable)
@@ -482,13 +475,6 @@ final class MediaPlayerStackView: NSView {
 
   override func updateConstraints() {
     sync(with: model.mediaPlayers.cards)
-    let showsLine = model.tabListOverflows && !cards.isEmpty
-    if showsLine != !line.isHidden {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      line.isHidden = !showsLine
-      CATransaction.commit()
-    }
     super.updateConstraints()
   }
 
@@ -616,24 +602,6 @@ final class MediaPlayerStackView: NSView {
     if notes.isHidden == showsNotes { notes.isHidden = !showsNotes }
     notes.isPlaying = showsNotes
     super.layout()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    line.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
-    CATransaction.commit()
-  }
-
-  override func viewDidChangeEffectiveAppearance() {
-    super.viewDidChangeEffectiveAppearance()
-    updateLine()
-  }
-
-  private func updateLine() {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      line.backgroundColor = SidebarFill.overflowLineColor.cgColor
-    }
-    CATransaction.commit()
   }
 
   // MARK: Motion

@@ -63,6 +63,27 @@ struct SpacePagerTests {
     #expect(pager.form == nil)
   }
 
+  /// The lines at the list's edges follow its rows and its scrolling, with
+  /// nothing telling them: each shows only while rows are hidden past it.
+  @Test func theEdgeLinesFollowTheList() throws {
+    let page = try #require(pager.page)
+    func lines() -> [Bool] { [page.topLine.isShown, page.bottomLine.isShown] }
+    #expect(lines() == [false, false])
+    for index in 0..<20 { w.browser.addTab(title: "Tab \(index)") }
+    settle()
+    #expect(lines() == [false, true])
+    let scroll = try #require(page.subviews.lazy.compactMap { $0 as? TabListScrollView }.first)
+    let table = try #require(scroll.documentView)
+    func move(to y: CGFloat) {
+      scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+      scroll.reflectScrolledClipView(scroll.contentView)
+    }
+    move(to: 100)
+    #expect(lines() == [true, true])
+    move(to: table.frame.height + TabListTable.slack - scroll.contentView.bounds.height)
+    #expect(lines() == [true, false])
+  }
+
   /// A pager with no width yet still ends its slide, however many layouts
   /// come before it has one.
   @Test func aSlideWithoutAWidthStillEnds() throws {

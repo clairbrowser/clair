@@ -339,17 +339,14 @@ final class SidebarRootView: NSView {
   /// than in a layout pass.
   private func followBanner() {
     let shown = model.updateBanner.banner
-    // Under a player card, the cards show the list's line, and the banner
-    // keeps its open card's room from the moment it starts to open until it
-    // has closed, so the cards jump.
+    // Under a player card, the banner keeps its open card's room from the
+    // moment it starts to open until it has closed, so the cards jump.
     let hasPlayers = !model.mediaPlayers.cards.isEmpty
-    let showsLine = model.tabListOverflows && !hasPlayers
     let animated = hasShownBanner && window?.isVisible == true
     hasShownBanner = true
     ModelEffect.untracked { [weak self] in
       guard let self else { return }
       self.showBanner(shown, animated: animated)
-      self.banner?.showsLine = showsLine
       self.banner?.reservesOpenRoom = hasPlayers
     }
   }

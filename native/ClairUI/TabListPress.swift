@@ -8,12 +8,18 @@ import Foundation
 /// and to the rows selected with Cmd+click and Shift+click. The table takes
 /// the press.
 enum TabListPress {
-  /// How much smaller a pressed row draws, about its centre: Arc's, about
-  /// 1 pt each side of a row.
+  /// How much smaller a pressed row draws, about its centre: about 1 pt each
+  /// side.
+  static let rowScale: CGFloat = 0.992
+  /// A pressed favorite's tile, the same way.
   static let scale: CGFloat = 0.99
-  /// How a pressed favorite's tile goes to that size and back, a little past
-  /// it each way.
+  /// How a pressed row or tile goes to that size and back, a little past it
+  /// each way.
   static let spring = SpringCurve(response: 0.2, dampingRatio: 0.5)
+  /// A row whose − closes its page and keeps the row jumps to this size, and
+  /// comes back without a bounce.
+  static let kickScale: CGFloat = 0.9
+  static let kickSpring = SpringCurve(response: 0.576, dampingRatio: 1)
 
   /// A row of the list, as a press sees it.
   enum RowKind: Equatable {

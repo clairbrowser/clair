@@ -145,16 +145,18 @@ final class SplitCell: TabListCell {
     }
     makeChips(content.pages.count)
     for (index, page) in content.pages.enumerated() {
-      chips[index].show(page, isActive: content.isActive)
+      chips[index].show(page)
       chips[index].close.onClick = { content.onChipClose?(index) }
       chips[index].close.shortcut = content.focusedIndex == index ? ["⌘", "W"] : []
     }
-    for divider in dividers { divider.setHidden(content.isActive) }
     if let button = content.button {
       self.button.show(
         button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier,
         animated: isSameRow)
-      self.button.onClick = content.onButton
+      self.button.onClick = { [weak self] in
+        if button == .closeKeepingPins { self?.kick() }
+        content.onButton()
+      }
     }
     updateAccessibilitySelected()
     box.onAccessibilityPress = content.onActivate
@@ -229,9 +231,13 @@ final class SplitCell: TabListCell {
   /// and its button or its chips' ×s.
   func showHover(_ isHovered: Bool) {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: isHovered, isSelected: isSelected)
+    pill.showRow(isActive: showsActive, isHovered: isHovered, isSelected: isSelected)
     button.setHidden(!isHovered || content.button == nil)
-    for chip in chips { chip.showsClose = isHovered && content.onChipClose != nil }
+    for divider in dividers { divider.setHidden(showsActive) }
+    for chip in chips {
+      chip.showsPill = showsActive
+      chip.showsClose = isHovered && content.onChipClose != nil
+    }
   }
 
   private static let dividerHeight: CGFloat = 16
@@ -264,6 +270,9 @@ final class SplitChipView: ElementView {
   static let height: CGFloat = 28
   static let cornerRadius: CGFloat = 7
   static let inset: CGFloat = 6
+  /// From the title to the chip's end without a ×; the text ends 2 points
+  /// further in.
+  static let titleTrailing: CGFloat = 2
   /// From the × to the chip's end.
   static let closeTrailing: CGFloat = 1
 
@@ -277,8 +286,12 @@ final class SplitChipView: ElementView {
       close.setHidden(!showsClose)
       // Room for the chip's ×, which then covers the title's end, and the
       // same gap after the title as before it.
-      row.edgeInsets.right = showsClose ? Metrics.Row.closeSize + Self.inset : Self.inset
+      row.edgeInsets.right = showsClose ? Metrics.Row.closeSize + Self.inset : Self.titleTrailing
     }
+  }
+  /// Whether it shows as a pill of its own, on the open split's row.
+  var showsPill = false {
+    didSet { pill.fill = showsPill ? SidebarFill.chipColor : nil }
   }
 
   private let pill = PillView()
@@ -302,7 +315,8 @@ final class SplitChipView: ElementView {
     row.alignment = .centerY
     row.distribution = .fill
     row.spacing = Self.inset
-    row.edgeInsets = NSEdgeInsets(top: 0, left: Self.inset, bottom: 0, right: Self.inset)
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Self.inset, bottom: 0, right: Self.titleTrailing)
+    icon.adaptsFavicon = true
     row.addArrangedSubview(icon)
     row.addArrangedSubview(titleLabel)
     for view in [pill, row] {
@@ -343,7 +357,7 @@ final class SplitChipView: ElementView {
     ])
   }
 
-  func show(_ page: SplitChipPage, isActive: Bool) {
+  func show(_ page: SplitChipPage) {
     let previous = self.page
     self.page = page
     if previous?.state !== page.state
@@ -354,7 +368,6 @@ final class SplitChipView: ElementView {
       needsLayout = true
       needsUpdateConstraints = true
     }
-    pill.fill = isActive ? SidebarFill.chipColor : nil
   }
 
   /// Shows the recording dot, and starts the icon after it, while the page
@@ -425,7 +438,7 @@ final class TabListSplitPreview: ElementView {
 
   func show(_ page: SplitChipPage, side: SplitSide) {
     setAccessibilityLabel(page.title)
-    chip.show(page, isActive: false)
+    chip.show(page)
     guard side != self.side else { return }
     self.side = side
     halves.setViews(side == .leading ? [accent, chip] : [chip, accent], in: .leading)

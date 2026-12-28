@@ -171,7 +171,6 @@ struct TabList {
         if listItems.indices.contains(index) { select(listItems[index]) }
       },
       menuItems: model.showsSpaces && isLive ? sidebarMenuItems : nil,
-      onOverflow: isLive ? { [model] in model.tabListOverflows = $0 } : nil,
       onSelect: { [model] change in
         switch change {
         case .toggle(let index):
@@ -188,7 +187,8 @@ struct TabList {
       selectionCount: selected.count,
       selectionLead: listed?.active.flatMap { active in
         selected.contains(active) ? listItems.firstIndex { $0.dragItem == active } : nil
-      })
+      },
+      isNewTabLit: opensNewTab)
   }
 
   /// What a drag of the selected rows carries: a row listed under a selected
@@ -357,11 +357,16 @@ struct TabList {
 
   // MARK: Rows
 
-  /// Whether the row's tab, or its pinned tab's, shows the recording dot.
+  /// Whether the command bar is open for a new tab, which draws "New Tab" as
+  /// the open tab in place of the active one's row.
+  private var opensNewTab: Bool { model.commandBar?.mode == .newTab }
+
+  /// Whether the row of the tab, or of the pinned tab, shows the recording
+  /// dot.
   private func isRecording(_ item: Item) -> Bool {
     switch item {
-    case .pinned(.pin(let pin, _)): model.tab(ofPin: pin)?.indicators.isRecording == true
-    case .tab(let tab): tab.indicators.isRecording
+    case .pinned(.pin(let pin, _)): model.tab(ofPin: pin)?.indicators.usesCameraOrMicrophone == true
+    case .tab(let tab): tab.indicators.usesCameraOrMicrophone
     default: false
     }
   }
@@ -382,7 +387,7 @@ struct TabList {
     case .pinned(.pin(let pin, _)):
       let tab = model.tab(ofPin: pin)
       return SplitChipPage(
-        title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab), tab: tab, pin: pin)
+        title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.rowIcon(of: pin, tab: tab), tab: tab, pin: pin)
     case .tab(let tab):
       return SplitChipPage(
         title: tab.name.flatMap { $0.isEmpty ? nil : $0 } ?? tab.title, icon: tab.favicon, tab: tab, pin: nil)
@@ -420,7 +425,7 @@ struct TabList {
           showsClear: PinsLogic.showsClear(
             todayRowCount: TabListLogic.rowCount(tabs), showsPins: model.showsPins,
             isSidebarHovered: isSidebarHovered),
-          isHighlighted: model.commandBar?.mode == .newTab,
+          isHighlighted: opensNewTab,
           menuItems: model.showsSpaces && actions != nil ? sidebarMenuItems : nil, actions: actions))
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
       // A split's row, its chips in pane order.

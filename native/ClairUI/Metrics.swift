@@ -27,6 +27,10 @@ enum Metrics {
     static let speakerLeading: CGFloat = 4.5
     static let speakerTrailing: CGFloat = 5.5
     static let titleGap: CGFloat = 8
+    /// Where the title ends: before the pill's end, or before the row's
+    /// button while that shows.
+    static let titleTrailing: CGFloat = 21
+    static let titleBeforeButton: CGFloat = 15
     /// The recording dot, where the favicon's frame starts without it, and
     /// from it to the favicon's frame, which moves 14 pt in as in Arc.
     static let recordingDotSize = RecordingDotView.size
@@ -82,13 +86,13 @@ enum Metrics {
 
   /// A folder's row.
   enum Folder {
-    /// Arc's folder name: the row's font, bold.
-    static let nameFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    /// A folder's name: the row's font, a little heavier.
+    static let nameFont = NSFont.systemFont(ofSize: 14, weight: .medium)
     /// How far a folder's tabs are indented, as Arc's.
     static let indent: CGFloat = 16
-    /// How far the icon sits before a favicon's middle, towards the leading
-    /// edge, which puts it as far from the name as Arc's.
-    static let iconLead: CGFloat = 1
+    /// How close two clicks on a folder's name come to rename it. Two slower
+    /// ones open and close it.
+    static let renameInterval: TimeInterval = 0.25
   }
 
   /// The site-controls popovers: the Site Control Center and the protected
@@ -280,7 +284,7 @@ enum Metrics {
   /// A split's row.
   enum Split {
     /// The gap between the chips.
-    static let chipGap: CGFloat = 3
+    static let chipGap: CGFloat = 4
     /// The row's inset around its chips.
     static let inset: CGFloat = 4
     /// The recording dot's place in a chip, as in Arc; the icon starts the
@@ -383,7 +387,7 @@ enum Metrics {
     static let titleFontSize: CGFloat = 13
     /// Between the title and the close button.
     static let titleGap: CGFloat = 4
-    /// Between the tab list's end, where its line shows, and the topmost
+    /// Between the tab list's end, where its line may show, and the topmost
     /// card.
     static let topRoom: CGFloat = 8
     /// How much of the card behind shows above the front card at rest, and

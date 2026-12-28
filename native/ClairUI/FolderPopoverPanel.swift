@@ -9,7 +9,7 @@ import ClairHost
 @MainActor
 protocol FolderPopoverActions: AnyObject {
   func openPin(_ pinID: PinID)
-  func activate(tab: TabID)
+  func showSplit(of tabID: TabID)
   /// Opens the split of `pinID`, which isn't open, with the keyboard in its
   /// page.
   func openSplitPage(_ pinID: PinID)
@@ -17,6 +17,7 @@ protocol FolderPopoverActions: AnyObject {
   func closeKeepingPin(_ pinID: PinID)
   func closeSplit(of tabID: TabID)
   func copyLink(ofPin pinID: PinID)
+  func copyLinks(ofPins pinIDs: [PinID])
 }
 
 extension BrowserWindowController: FolderPopoverActions {}
@@ -62,8 +63,9 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   let model: BrowserWindowModel
   let folderID: FolderID
   private weak var actions: (any FolderPopoverActions)?
-  /// The field's text changed; whether it's empty.
-  var onTextChange: ((Bool) -> Void)?
+  /// It's used: something was typed or deleted, an arrow moved the highlight,
+  /// or a row's menu opened.
+  var onUse: (() -> Void)?
   var onEscape: (() -> Void)?
   /// A row was chosen and its tab shown.
   var onChoose: (() -> Void)?
@@ -253,17 +255,13 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   // MARK: The field
 
   func controlTextDidChange(_ notification: Notification) {
-    // The list hears of the text once an input method has committed it;
-    // meanwhile the text being composed holds the popover.
-    guard !field.hasMarkedText else {
-      onTextChange?(false)
-      return
-    }
+    onUse?()
+    // The list hears of the text once an input method has committed it.
+    guard !field.hasMarkedText else { return }
     text = field.text
     highlightsFirst = true
     needsUpdateConstraints = true
     updateConstraintsForSubtreeIfNeeded()
-    onTextChange?(text.isEmpty)
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -285,6 +283,7 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   func perform(_ action: CommandBarKey) -> Bool {
     switch action {
     case .moveSelection(let delta):
+      onUse?()
       moveHighlight(by: delta)
     case .submit:
       if let highlighted { choose(highlighted) }
@@ -323,7 +322,7 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     guard rows.indices.contains(index) else { return }
     switch rows[index].choice {
     case .openPin(let pinID): actions?.openPin(pinID)
-    case .activate(let tabID): actions?.activate(tab: tabID)
+    case .showSplit(let tabID): actions?.showSplit(of: tabID)
     case .openSplitPage(let pinID): actions?.openSplitPage(pinID)
     }
     onChoose?()
@@ -342,7 +341,12 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
 
   func copyLink(_ index: Int) {
     guard rows.indices.contains(index) else { return }
-    actions?.copyLink(ofPin: rows[index].id)
+    let pins = rows[index].pins.map(\.pinID)
+    if pins.count > 1 {
+      actions?.copyLinks(ofPins: pins)
+    } else {
+      actions?.copyLink(ofPin: rows[index].id)
+    }
   }
 
   private func rowHovered(_ index: Int, isHovered: Bool) {
@@ -390,6 +394,7 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
       let index = self.table.row(for: view)
       if index >= 0 { self.copyLink(index) }
     }
+    view.onMenu = { [weak self] in self?.onUse?() }
     if rows.indices.contains(row) {
       view.show(rows[row], isHighlighted: row == highlighted, isHovered: row == hoveredRow)
     }
@@ -406,7 +411,8 @@ final class FolderPopoverTableView: NSTableView {
 
 /// A row of the popover: the tab's icon and title in the sidebar's row's
 /// pill, highlighted while it's the one Return chooses, and the tab's button
-/// under the pointer. VoiceOver reads it as its title, with its button
+/// under the pointer. A split has an icon for each page and both titles, with a
+/// line between them, unless it has a name. VoiceOver reads it as its title, with its button
 /// inside.
 final class FolderPopoverRowView: ElementView {
   static let reuseIdentifier = NSUserInterfaceItemIdentifier("clair.folderPopoverRow")
@@ -415,10 +421,23 @@ final class FolderPopoverRowView: ElementView {
   var onClick: (() -> Void)?
   var onButton: (() -> Void)?
   var onCopyLink: (() -> Void)?
+  /// Its menu opens.
+  var onMenu: (() -> Void)?
+
+  /// Between two icons, which are as far apart as their size and this.
+  private static let iconGap: CGFloat = 2
+  /// The line between two titles, in the middle of the gap between them.
+  private static let lineSize = NSSize(width: 1, height: 12)
+  private static let lineGap: CGFloat = 6
 
   private let pill = PillView()
-  private let icon = PageIconView()
-  let titleLabel = NSTextField.label(font: Metrics.Row.titleFont, isElement: false, takesClicks: false)
+  private let icons = NSStackView()
+  private(set) var iconViews: [PageIconView] = []
+  /// The titles, side by side in the room between the icons and the button.
+  private let titles = NSStackView()
+  private(set) var titleLabels: [NSTextField] = []
+  /// What the row shows, which its menu is for.
+  private var pageCount = 1
   let button = RowButton()
   private(set) var isHighlighted = false
   private var isPressed = false
@@ -427,31 +446,87 @@ final class FolderPopoverRowView: ElementView {
   init() {
     super.init(.group, identifier: "clair.folderPopoverRow")
     pill.cornerRadius = Metrics.Row.cornerRadius
+    icons.distribution = .fill
+    icons.spacing = Self.iconGap
+    titles.spacing = Self.lineGap
+    // The titles share its width, and the last takes what's over.
+    titles.distribution = .fill
     addSubview(constrained: pill)
-    addSubview(constrained: icon)
-    addSubview(constrained: titleLabel)
+    addSubview(constrained: icons)
+    addSubview(constrained: titles)
     addSubview(constrained: button)
     button.isHidden = true
     button.onClick = { [weak self] in self?.onButton?() }
     let inset = Metrics.FolderPopover.rowInset
-    let title = titleLabel.trailingAnchor.constraint(
-      lessThanOrEqualTo: pill.trailingAnchor, constant: -Metrics.Row.horizontalPadding)
+    // Up to the row's end, or to the button while it shows.
+    titlesToEnd = titles.trailingAnchor.constraint(
+      equalTo: pill.trailingAnchor, constant: -Metrics.Row.horizontalPadding)
+    titlesToButton = titles.trailingAnchor.constraint(equalTo: button.leadingAnchor, constant: -4)
     NSLayoutConstraint.activate([
       pill.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
       pill.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
       pill.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.Row.pillInset),
       pill.heightAnchor.constraint(equalToConstant: Metrics.Row.pillHeight),
-      icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
-      icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
-      icon.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: Metrics.Row.horizontalPadding),
-      icon.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-      titleLabel.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.Row.titleGap),
-      titleLabel.centerYAnchor.constraint(equalTo: pill.centerYAnchor), title,
+      icons.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: Metrics.Row.horizontalPadding),
+      icons.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+      titles.leadingAnchor.constraint(equalTo: icons.trailingAnchor, constant: Metrics.Row.titleGap),
+      titles.centerYAnchor.constraint(equalTo: pill.centerYAnchor), titlesToEnd,
       button.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -Metrics.Row.closeTrailing),
       button.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-      titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: button.leadingAnchor, constant: -4).withPriority(
-        .defaultHigh),
     ])
+  }
+
+  private var titlesToEnd: NSLayoutConstraint!
+  private var titlesToButton: NSLayoutConstraint!
+
+  /// An icon view for each of the row's pages.
+  private func makeIcons(_ count: Int) {
+    guard iconViews.count != count else { return }
+    for view in iconViews { view.removeFromSuperview() }
+    iconViews = (0..<count).map { _ in
+      let icon = PageIconView()
+      icon.adaptsFavicon = true
+      icons.addArrangedSubview(icon)
+      NSLayoutConstraint.activate([
+        icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
+        icon.heightAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
+      ])
+      return icon
+    }
+  }
+
+  /// A label for each of the row's titles, with a line between two. Each has
+  /// the room it needs, and where they don't fit, the longer is cut first,
+  /// down to an equal share.
+  private func makeTitles(_ count: Int) {
+    guard titleLabels.count != count else { return }
+    for view in titles.arrangedSubviews { view.removeFromSuperview() }
+    titleLabels = []
+    for index in 0..<count {
+      if index > 0 {
+        let line = PillView()
+        line.fill = PinFill.dividerColor
+        titles.addArrangedSubview(line)
+        NSLayoutConstraint.activate([
+          line.widthAnchor.constraint(equalToConstant: Self.lineSize.width),
+          line.heightAnchor.constraint(equalToConstant: Self.lineSize.height),
+        ])
+      }
+      let label = NSTextField.label(font: Metrics.Row.titleFont, isElement: false, takesClicks: false)
+      label.setContentHuggingPriority(.init(751), for: .horizontal)
+      titles.addArrangedSubview(label)
+      titleLabels.append(label)
+      let taken = CGFloat(count - 1) * (Self.lineSize.width + 2 * Self.lineGap)
+      label.widthAnchor.constraint(
+        greaterThanOrEqualTo: titles.widthAnchor, multiplier: 1 / CGFloat(count), constant: -taken / CGFloat(count)
+      ).withPriority(.init(600)).isActive = true
+    }
+    // What the titles leave.
+    let rest = NSView()
+    rest.setContentHuggingPriority(.init(1), for: .horizontal)
+    rest.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+    titles.addArrangedSubview(rest)
+    if let last = titleLabels.last { titles.setCustomSpacing(0, after: last) }
   }
 
   override var mouseDownCanMoveWindow: Bool { false }
@@ -461,16 +536,25 @@ final class FolderPopoverRowView: ElementView {
   /// on it.
   func show(_ row: FolderPopoverRow, isHighlighted: Bool, isHovered: Bool) {
     self.isHighlighted = isHighlighted
-    icon.icon = .pin(
-      row.icon, isLoading: row.isLoading,
-      placeholder: .globe(size: Metrics.Row.faviconSize * PageIconView.pinGlobeShare))
-    if titleLabel.stringValue != row.title { titleLabel.stringValue = row.title }
+    pageCount = row.pins.count
+    makeIcons(row.icons.count)
+    for (view, icon) in zip(iconViews, row.icons) {
+      view.icon = .pin(
+        icon.image, isLoading: icon.isLoading,
+        placeholder: .globe(size: Metrics.Row.faviconSize * PageIconView.pinGlobeShare))
+    }
+    makeTitles(row.titles.count)
+    for (label, title) in zip(titleLabels, row.titles) where label.stringValue != title { label.stringValue = title }
     if accessibilityLabel() != row.title { setAccessibilityLabel(row.title) }
     pill.showRow(isActive: false, isHovered: isHighlighted)
     button.show(
       row.button.systemImage, help: row.button.help,
       identifier: row.button == .closeKeepingPin ? "clair.folderPopoverClose" : "clair.folderPopoverRemove")
     button.setHidden(!isHovered)
+    // Off first, so the two never hold at once.
+    let (off, on) = isHovered ? (titlesToEnd!, titlesToButton!) : (titlesToButton!, titlesToEnd!)
+    if off.isActive { off.isActive = false }
+    if !on.isActive { on.isActive = true }
     setAccessibilitySelected(isHighlighted)
     onAccessibilityPress = { [weak self] in self?.onClick?() }
   }
@@ -497,10 +581,13 @@ final class FolderPopoverRowView: ElementView {
     onClick?()
   }
 
-  /// The row's menu: Copy Link, as the tab's in the sidebar has.
+  /// The row's menu: Copy Link, as the tab's in the sidebar has, or a split's
+  /// Copy Links, for all its pages.
   override func menu(for event: NSEvent) -> NSMenu? {
+    onMenu?()
     let menu = NSMenu()
-    let item = NSMenuItem(title: PinsLogic.copyLinkTitle, action: #selector(copyLink), keyEquivalent: "")
+    let title = pageCount > 1 ? PinsLogic.copyLinksTitle : PinsLogic.copyLinkTitle
+    let item = NSMenuItem(title: title, action: #selector(copyLink), keyEquivalent: "")
     item.target = self
     menu.addItem(item)
     return menu
@@ -607,7 +694,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     stopPassingKeys()
     removePanel()
     let view = FolderPopoverView(model: model, folderID: folderID, actions: actions)
-    view.onTextChange = { [weak controller] isEmpty in controller?.textChanged(isEmpty: isEmpty) }
+    view.onUse = { [weak controller] in controller?.hold() }
     view.onEscape = { [weak controller] in controller?.escape() }
     view.onChoose = { [weak controller] in controller?.dismiss() }
     view.onPointerInside = { [weak controller] isInside in controller?.pointerInPopoverChanged(isInside) }
