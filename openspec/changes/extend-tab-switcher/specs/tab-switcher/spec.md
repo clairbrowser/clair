@@ -3,8 +3,6 @@
 ### Requirement: Closing a tab from the switcher
 While the switcher is open, W with Ctrl held, alone or with Cmd, SHALL close the highlighted card's tab as closing its row does: both tabs of a split, and a pinned tab's or favorite's page, whose pin stays. The switcher SHALL stay open: the card SHALL go at once, the next recent tab SHALL fill the row, and the highlight SHALL stay in its place, or move to the last card when the card closed was the last. Holding W down SHALL close one tab. With no card left, the switcher SHALL close. A page that asks before it closes SHALL close the switcher as it asks.
 
-While the panel shows, what is on the later cards SHALL slide one place left into theirs in 0.22 s, fast at first, cut off at the panel's edge, while the highlight stays still. With Reduce Motion on, it SHALL be in its new place at once.
-
 #### Scenario: The next tab fills the row
 - **WHEN** the recent tabs are "BBC", "Example", "MDN", "Cat", "Hacker News" and "GitHub", "Example" is selected, and the user presses W with Ctrl held
 - **THEN** "Example" closes, the switcher shows "BBC", "MDN", "Cat", "Hacker News" and "GitHub", and "MDN" is selected
@@ -16,6 +14,13 @@ While the panel shows, what is on the later cards SHALL slide one place left int
 #### Scenario: The last card
 - **WHEN** the switcher shows "Docs" alone and the user presses W with Ctrl held
 - **THEN** "Docs" closes, and so does the switcher
+
+### Requirement: The cards slide as one closes
+When a card's tab closes while the panel shows, what is on the later cards SHALL slide one place left into theirs in 0.22 s, fast at first, cut off at the panel's edge, while the highlight stays still. With Reduce Motion on, it SHALL be in its new place at once.
+
+#### Scenario: The highlight stays still
+- **WHEN** the second of five cards is selected and its tab closes
+- **THEN** the third card's preview, favicon and title slide into the second place, under a highlight that doesn't move
 
 #### Scenario: Reduce Motion
 - **WHEN** Reduce Motion is on and the user closes a card's tab
@@ -122,7 +127,7 @@ While the panel shows, moving the pointer onto a card SHALL highlight it, so tha
 - **THEN** the window shows "Cat"
 
 #### Scenario: A pointer at rest
-- **WHEN** the panel appears with "Example" selected and its card of "Cat" under the pointer, which doesn't move
+- **WHEN** the panel appears with "Example" selected and the card of "Cat" under the pointer, which doesn't move
 - **THEN** "Example" stays selected
 
 #### Scenario: Tab after pointing
@@ -189,6 +194,10 @@ A split's card SHALL show each page as a thumbnail of its own, with rounded corn
 - **WHEN** one page of a split has no preview yet and the split's card shows
 - **THEN** its thumbnail is blank, and both thumbnails keep their widths
 
+#### Scenario: A very narrow pane has no preview
+- **WHEN** a pane's thumbnail is blank and narrower than a favicon
+- **THEN** it keeps its width and shows nothing, and the pane's favicon is centred below it
+
 ### Requirement: Page previews
 A card's preview SHALL show the page as it was when the window last showed it, and the shown tab's card the page as it is. A tab with no preview yet SHALL show a blank preview, without its favicon in it. A crashed tab's card SHALL show a blank preview too.
 
@@ -206,3 +215,7 @@ Where a card shows the favicon of a page that has none, it SHALL show a rounded 
 #### Scenario: Below the preview
 - **WHEN** a page without a favicon has a card
 - **THEN** the card shows the square before the title, and the title starts where it does on the other cards
+
+#### Scenario: A blank preview
+- **WHEN** a page with neither a preview nor a favicon has a card
+- **THEN** the card's preview is blank, and the square is below it

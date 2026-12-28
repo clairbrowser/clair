@@ -206,6 +206,34 @@ struct RecentTabsTests {
   }
 }
 
+/// "Closing a tab from the switcher", with the window as the engine drives it.
+@MainActor
+struct SwitcherClosingTests {
+  let window = PinWindow()
+
+  private var recents: [TabID] { window.controller.recentTabIDs }
+
+  /// A Today tab, a pinned one, whose pin stays, and a split, both of whose
+  /// tabs close; the shown one's place in the recents goes to the tab the
+  /// window shows next.
+  @Test func theTabClosesAsItsRowDoes() throws {
+    let mail = window.browser.addTab(title: "Mail")
+    let news = window.browser.addTab(title: "News")
+    let docs = window.browser.addTab(title: "Docs")
+    let pinID = window.host.addPin(url: "https://calendar.example/", title: "Calendar")
+    window.browser.openPin(pinID)
+    let calendar = window.controller.model.activeTabID
+    #expect(window.controller.shownRow == calendar)
+    window.controller.closeFromSwitcher(calendar)
+    #expect(window.model.spaces.pin(pinID)?.tabID == ClairTabIDNone)
+    #expect(!recents.contains(calendar) && window.controller.shownRow == recents.first)
+    window.browser.makeSplit(news.tabID, with: docs.tabID)
+    let split = try #require(recents.first { [news.tabID, docs.tabID].contains($0) })
+    window.controller.closeFromSwitcher(split)
+    #expect(recents == [mail.tabID])
+  }
+}
+
 // MARK: The switcher's state
 
 struct SwitcherStateTests {
@@ -228,17 +256,60 @@ struct SwitcherStateTests {
     #expect(state.selectedTab == 5)
   }
 
-  /// "Two recent tabs" and "One tab".
-  @Test func itNeedsTwoRecentTabs() {
+  /// "One tab", either way round and stepping, and none.
+  @Test func itNeedsOneRecentTab() {
     var state = SwitcherState()
-    state.open(recents: [1, 2], forward: true, at: t0)
-    #expect(state.entries == [1, 2] && state.selectedTab == 2)
-    state.cancel()
-    let r2 = state.open(recents: [1], forward: true, at: t0)
-    #expect(!r2)
+    for forward in [true, false] {
+      let opened = state.open(recents: [1], forward: forward, at: t0)
+      #expect(opened && state.entries == [1] && state.selectedTab == 1)
+      state.step(forward: forward)
+      #expect(state.selectedTab == 1)
+      state.cancel()
+    }
     let r3 = state.open(recents: [], forward: true, at: t0)
     #expect(!r3)
     #expect(!state.isOpen)
+  }
+
+  /// "Choosing a card with the pointer": the highlight follows the pointer,
+  /// and the next key goes on from the keys' own card.
+  @Test func theKeysKeepTheirPlaceUnderThePointer() {
+    var state = SwitcherState()
+    state.open(recents: recents, forward: true, at: t0)
+    // Not before the panel shows.
+    state.point(at: 3)
+    #expect(state.selectedTab == 2)
+    state.update(at: t0.advanced(by: .milliseconds(100)))
+    state.point(at: 3)
+    #expect(state.selectedTab == 4)
+    state.step(forward: true)
+    #expect(state.selectedTab == 3)
+    state.point(at: 4)
+    let chosen = state.commit(shown: 1)
+    #expect(chosen == 5)
+  }
+
+  /// "Closing a tab from the switcher": the highlight stays in its place, or
+  /// moves to the new last card, and the switcher closes with no card left.
+  @Test func theHighlightStaysAsACardCloses() {
+    var state = SwitcherState()
+    state.open(recents: recents, forward: true, at: t0)
+    state.replaceEntries(with: [1, 3, 4, 5, 6, 7])
+    #expect(state.entries == [1, 3, 4, 5, 6] && state.selectedTab == 3)
+    state.replaceEntries(with: [1])
+    #expect(state.selectedTab == 1)
+    state.replaceEntries(with: [])
+    #expect(!state.isOpen)
+  }
+
+  /// "Closing a tab from the switcher", "The next tab fills the row": how far
+  /// each card's contents slide.
+  @Test func theLaterCardsSlideOnePlace() {
+    #expect(SwitcherSlide.places(from: [1, 2, 3, 4, 5], to: [1, 3, 4, 5, 6]) == [0, 1, 1, 1, 1])
+    #expect(SwitcherSlide.places(from: [1, 2, 3], to: [1, 2]) == [0, 0])
+    // The first card's tab closed and the window shows the third's, which
+    // comes first: the second card stays where it is.
+    #expect(SwitcherSlide.places(from: [1, 2, 3, 4], to: [3, 2, 4]) == [2, 0, 1])
   }
 
   /// "Moving the selection": "Stepping" and "Wrapping".
@@ -261,15 +332,19 @@ struct SwitcherStateTests {
     var state = SwitcherState()
     state.open(recents: recents, forward: true, at: t0)
     state.step(forward: true)
-    let r4 = state.commit()
+    let r4 = state.commit(shown: 1)
     #expect(r4 == 3)
     #expect(!state.isOpen)
     state.open(recents: recents, forward: true, at: t0)
     state.step(forward: false)
-    let r5 = state.commit()
+    let r5 = state.commit(shown: 1)
     #expect(r5 == nil)
-    let r6 = state.commit()
+    let r6 = state.commit(shown: 1)
     #expect(r6 == nil)
+    // The first card isn't the shown tab when the window shows none.
+    state.open(recents: [1], forward: true, at: t0)
+    let r7 = state.commit(shown: nil)
+    #expect(r7 == 1)
   }
 
   /// "A quick Ctrl+Tab shows no panel", "Holding Ctrl" and "Two quick Tabs".
@@ -285,7 +360,7 @@ struct SwitcherStateTests {
     #expect(state.panelDeadline == nil)
     // A quick tap: released before the panel is due.
     state.open(recents: recents, forward: true, at: t0)
-    let r8 = state.commit()
+    let r8 = state.commit(shown: 1)
     #expect(r8 == 2)
     #expect(!state.isPanelShown)
     // A second Tab within the delay shows it at once, on the third card.
@@ -305,9 +380,14 @@ final class StubSwitcherHost: TabSwitcherHost {
     defer: true)
   var switcherMayAct = true
   var recentTabIDs: [TabID] = [1, 2, 3, 4]
+  var shownRow: TabID? = 1
   /// The tabs whose pages use the camera or the microphone.
   var recording: Set<TabID> = []
   private(set) var shown: [TabID] = []
+  private(set) var closed: [TabID] = []
+  /// When set, a tab the switcher closes stays open, as one whose page takes
+  /// its time.
+  var keepsClosedTabs = false
   private(set) var previewRequests: [TabID] = []
   /// When set, previews wait here instead of arriving at once.
   var holdsPreviews = false
@@ -341,6 +421,11 @@ final class StubSwitcherHost: TabSwitcherHost {
   func showFromSwitcher(_ tabID: TabID) {
     shown.append(tabID)
   }
+
+  func closeFromSwitcher(_ tabID: TabID) {
+    closed.append(tabID)
+    if !keepsClosedTabs { recentTabIDs.removeAll { $0 == tabID } }
+  }
 }
 
 @MainActor
@@ -352,6 +437,8 @@ struct TabSwitcherKeyTests {
     switcher = TabSwitcher(host: host)
     // The panel's delay never ends on its own here; a second Tab shows it.
     switcher.wait = { _ in try? await Task.sleep(for: .seconds(3600)) }
+    switcher.pointerLocation = { .zero }
+    switcher.reducesMotion = { true }
   }
 
   private func key(
@@ -425,6 +512,133 @@ struct TabSwitcherKeyTests {
     #expect(host.shown.isEmpty)
   }
 
+  /// "Moving the selection", "Arrows and `".
+  @Test(arguments: [(124, false, 3), (123, false, 1), (50, false, 1), (10, false, 1), (50, true, 3)])
+  func arrowsAndGraveStep(code: UInt16, shift: Bool, selected: TabID) {
+    switcher.handle(key(48, .control))
+    #expect(switcher.handle(key(code, shift ? [.control, .shift] : .control)))
+    #expect(switcher.state.isPanelShown && switcher.state.selectedTab == selected)
+    switcher.cancel()
+  }
+
+  /// "Choosing a tab", "Return": one that repeats from before the switcher
+  /// opened chooses nothing.
+  @Test(arguments: [36, 76]) func returnShowsTheSelectedTab(code: UInt16) {
+    switcher.handle(key(48, .control))
+    #expect(switcher.handle(key(code, .control, repeat: true)))
+    #expect(switcher.state.isOpen)
+    #expect(switcher.handle(key(code, .control)))
+    #expect(!switcher.state.isOpen)
+    switcher.handle(flags([]))
+    #expect(host.shown == [2])
+  }
+
+  /// "Closing a tab from the switcher": with Ctrl or Cmd, once however long
+  /// the key is held, and the panel stays; the tab that fills the row gets a
+  /// preview, and the others keep theirs.
+  @Test(arguments: [NSEvent.ModifierFlags.control.rawValue, NSEvent.ModifierFlags([.control, .command]).rawValue])
+  func wClosesTheHighlightedCardsTab(modifiers: UInt) {
+    let modifiers = NSEvent.ModifierFlags(rawValue: modifiers)
+    host.recentTabIDs = [1, 2, 3, 4, 5, 6]
+    switcher.handle(key(48, .control))
+    switcher.handle(key(48, .control))
+    #expect(switcher.handle(key(13, modifiers)))
+    #expect(switcher.handle(key(13, modifiers, repeat: true)))
+    #expect(switcher.handle(key(13, modifiers.union(.shift))))
+    #expect(host.closed == [3])
+    #expect(switcher.state.isPanelShown && switcher.state.selectedTab == 4)
+    #expect(switcher.panelModel.cards.map(\.id) == [1, 2, 4, 5, 6])
+    #expect(host.previewRequests == [1, 2, 3, 4, 5, 6])
+    switcher.handle(flags([]))
+    #expect(host.shown == [4])
+  }
+
+  /// The first card's tab, the shown one, closes with the switcher open; one
+  /// that takes its time to close, and says so later, has no card meanwhile.
+  @Test func closingTheShownTabKeepsTheSwitcher() {
+    host.keepsClosedTabs = true
+    switcher.handle(key(48, .control))
+    switcher.handle(key(123, .control))
+    switcher.handle(key(13, .control))
+    #expect(switcher.panelModel.cards.map(\.id) == [2, 3, 4])
+    switcher.tabsDidChange(open: [2, 3, 4])
+    #expect(switcher.state.isOpen)
+    // The page asks before it closes, and the user stays on it.
+    switcher.cancel()
+    switcher.handle(key(48, .control))
+    #expect(switcher.panelModel.cards.map(\.id) == [1, 2, 3, 4])
+    switcher.cancel()
+  }
+
+  @Test func closingTheLastCardClosesTheSwitcher() {
+    host.recentTabIDs = [1]
+    switcher.handle(key(48, .control))
+    switcher.handle(key(48, .control))
+    #expect(switcher.handle(key(13, .control)))
+    #expect(!switcher.state.isOpen && !switcher.panel.isVisible)
+    switcher.handle(flags([]))
+    #expect(host.shown.isEmpty)
+  }
+
+  /// "Closing a tab from the switcher", "Reduce Motion", and what slides
+  /// without it: the later cards' contents, never the highlight.
+  @Test(arguments: [false, true]) func theLaterCardsSlide(reducesMotion: Bool) {
+    switcher.reducesMotion = { reducesMotion }
+    switcher.handle(key(48, .control))
+    switcher.handle(key(48, [.control, .shift]))
+    switcher.handle(key(48, .control))
+    switcher.handle(key(13, .control))
+    let cards = switcher.panel.content.cardViews
+    #expect(cards.map { $0.preview.layer?.animationKeys()?.isEmpty == false } == [false, !reducesMotion, !reducesMotion])
+    #expect(cards.allSatisfy { $0.layer?.animationKeys() == nil })
+    switcher.cancel()
+  }
+
+  private func middle(of card: Int) -> NSPoint {
+    let view = switcher.panel.content.cardViews[card]
+    return view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+  }
+
+  /// "Choosing a card with the pointer": a pointer that rests where the panel
+  /// opens, or where a card closes, highlights nothing until it moves.
+  @Test func thePointerHighlightsTheCardItMovesOnto() {
+    switcher.handle(key(48, .control))
+    switcher.handle(key(48, .control))
+    switcher.pointerMoved(to: middle(of: 3))
+    #expect(switcher.state.selectedTab == 3)
+    switcher.pointerLocation = { NSPoint(x: 1, y: 0) }
+    switcher.pointerMoved(to: middle(of: 3))
+    #expect(switcher.state.selectedTab == 4 && switcher.panelModel.selection == 3)
+    // Between the cards and the panel's edge, the highlight stays.
+    switcher.pointerMoved(to: NSPoint(x: 5, y: 100))
+    #expect(switcher.state.selectedTab == 4)
+    switcher.handle(key(13, .control))
+    switcher.pointerMoved(to: middle(of: 0))
+    #expect(switcher.state.selectedTab == 3)
+    switcher.pointerLocation = { NSPoint(x: 2, y: 0) }
+    switcher.pointerMoved(to: middle(of: 1))
+    switcher.handle(flags([]))
+    #expect(host.shown == [2])
+  }
+
+  /// "Cancelling the switcher", "A click outside": also before the panel
+  /// shows, and the click isn't taken; one on the panel beside the cards
+  /// changes nothing.
+  @Test func aClickOutsideCloses() {
+    for type in [NSEvent.EventType.leftMouseDown, .rightMouseDown] {
+      switcher.handle(key(48, .control))
+      #expect(!switcher.press(type, at: NSPoint(x: 5, y: 5), in: host.switcherWindow))
+      #expect(!switcher.state.isOpen)
+    }
+    switcher.handle(key(48, .control))
+    switcher.handle(key(48, .control))
+    #expect(!switcher.press(.leftMouseDown, at: NSPoint(x: 5, y: 5), in: switcher.panel))
+    #expect(!switcher.press(.rightMouseDown, at: middle(of: 1), in: switcher.panel))
+    #expect(switcher.state.isOpen)
+    #expect(switcher.press(.leftMouseDown, at: middle(of: 1), in: switcher.panel))
+    #expect(host.shown == [2])
+  }
+
   @Test func clickingACardShowsItsTab() throws {
     switcher.handle(key(48, .control))
     switcher.handle(key(48, .control))
@@ -489,8 +703,8 @@ struct TabSwitcherKeyTests {
     #expect(!switcher.state.isOpen)
   }
 
-  @Test func oneRecentTabOpensNothingButCtrlTabIsStillTaken() {
-    host.recentTabIDs = [1]
+  @Test func noRecentTabOpensNothingButCtrlTabIsStillTaken() {
+    host.recentTabIDs = []
     #expect(switcher.handle(key(48, .control)))
     #expect(!switcher.state.isOpen)
   }
@@ -513,8 +727,8 @@ struct TabSwitcherKeyTests {
 // MARK: The panel's place
 
 struct SwitcherLayoutTests {
-  /// tab-switcher, "Five cards": about 938 by 189 points.
-  static let fiveCards = CGSize(width: 937.5, height: 189)
+  /// tab-switcher, "Five cards".
+  static let fiveCards = CGSize(width: 940, height: 190)
 
   /// Kept on screen: a five-card panel over a narrow window at the screen's
   /// edge moves inside the visible frame, 40 from its sides, as Arc's does.
@@ -533,7 +747,7 @@ struct SwitcherLayoutTests {
     #expect(right.maxX == 1880)
     #expect(right.midY == 150)
     let low = SwitcherLayout.panelFrame(
-      size: CGSize(width: 393, height: 189), window: CGRect(x: 0, y: -50, width: 600, height: 100), visible: visible)
+      size: CGSize(width: 394, height: 190), window: CGRect(x: 0, y: -50, width: 600, height: 100), visible: visible)
     #expect(low.minY == 0)
     // Wider than the screen: its leading edge stays on it.
     let narrow = SwitcherLayout.panelFrame(
@@ -559,9 +773,9 @@ struct SwitcherCardTests {
       let docs = FakeTab(id: 2, title: "Docs", splitPartnerID: 1, splitRatio: ratio)
       return SwitcherCard.make(row, in: [1: news, 2: docs])?.pageSizes.map(\.width)
     }
-    #expect(widths(0.5) == [72.5, 72.5])
-    #expect(widths(0.7) == [101.5, 43.5])
-    #expect(widths(0.7, row: 2) == [101.5, 43.5])
+    #expect(widths(0.5) == [73, 73])
+    #expect(widths(0.7) == [102, 43.5])
+    #expect(widths(0.7, row: 2) == [102, 43.5])
   }
 
   @Test func aSplitShowsBothPagesInPaneOrderWithNoTitle() {
@@ -606,6 +820,29 @@ struct SwitcherCardTests {
   }
 }
 
+// MARK: A card's favicon
+
+struct FaviconToneTests {
+  /// "A favicon on a card": only a glyph of one near-black or near-white
+  /// colour on nothing has a tone; not a coloured one, nor a filled square,
+  /// which shows on any background.
+  @Test func onlyAOneColourGlyphHasATone() {
+    func icon(_ color: NSColor, inset: CGFloat = 4) -> NSImage {
+      NSImage(size: NSSize(width: 16, height: 16), flipped: false) { place in
+        color.setFill()
+        place.insetBy(dx: inset, dy: inset).fill()
+        return true
+      }
+    }
+    #expect(FaviconTone.of(icon(NSColor(white: 0.1, alpha: 1))) == .dark)
+    #expect(FaviconTone.of(icon(NSColor(white: 0.95, alpha: 1))) == .light)
+    #expect(FaviconTone.of(icon(NSColor(white: 0.5, alpha: 1))) == nil)
+    #expect(FaviconTone.of(icon(NSColor(srgbRed: 0.4, green: 0, blue: 0, alpha: 1))) == nil)
+    #expect(FaviconTone.of(icon(NSColor(white: 0.1, alpha: 1), inset: 0)) == nil)
+    #expect(FaviconTone.of(icon(.clear)) == nil)
+  }
+}
+
 // MARK: The panel's content
 
 /// The cards the panel draws from `TabSwitcherPanelModel`.
@@ -641,14 +878,14 @@ struct TabSwitcherContentTests {
     return content
   }
 
-  /// tab-switcher, "Switcher panel": cards about 157 points wide with about
-  /// 24 between them and 27 of padding each side, 189 points high; "Five
-  /// cards" is about 938 by 189.
-  @Test(arguments: [(1, 211.5), (5, 937.5)])
+  /// tab-switcher, "Switcher panel": previews 158 points wide with 24 between
+  /// them and 27 of padding each side, 190 points high; "Five cards" is 940 by
+  /// 190.
+  @Test(arguments: [(1, 212), (5, 940)])
   func thePanelIsAsBigAsItsCards(cards: Int, width: Double) {
     let content = show((1...cards).map { card(TabID($0), "Tab \($0)") }, selection: 0)
     let size = content.panelSize()
-    #expect(nearly(size.width, width, in: content) && nearly(size.height, 189, in: content), "\(size)")
+    #expect(nearly(size.width, width, in: content) && nearly(size.height, 190, in: content), "\(size)")
     #expect(nearly(panel.frame.width, width, in: content))
   }
 
@@ -661,11 +898,11 @@ struct TabSwitcherContentTests {
     for (index, view) in cards.enumerated() {
       let frame = content.convert(view.bounds, from: view)
       let preview = content.convert(view.preview.bounds, from: view.preview)
-      #expect(nearly(frame.minX, 15 + CGFloat(index) * 181.5, in: content), "\(frame)")
-      #expect(nearly(frame.minY, 15, in: content) && nearly(frame.height, 157.5, in: content), "\(frame)")
+      #expect(nearly(frame.minX, 15 + CGFloat(index) * 182, in: content), "\(frame)")
+      #expect(nearly(frame.minY, 16, in: content) && nearly(frame.height, 158, in: content), "\(frame)")
       #expect(nearly(preview.minX - frame.minX, 12, in: content) && nearly(frame.maxX - preview.maxX, 12, in: content))
       #expect(nearly(preview.minY - frame.minY, 12, in: content))
-      #expect(nearly(preview.width, 157.5, in: content) && nearly(preview.height, 105, in: content))
+      #expect(nearly(preview.width, 158, in: content) && nearly(preview.height, 105, in: content))
     }
     #expect(content.card(at: content.convert(NSPoint(x: 20, y: 100), to: nil)) == 0)
     #expect(content.card(at: content.convert(NSPoint(x: 200, y: 100), to: nil)) == 1)
@@ -703,7 +940,7 @@ struct TabSwitcherContentTests {
       #expect(nearly(text.minX - iconFrame.maxX, 8, in: view), "\(iconFrame) \(text)")
       #expect(nearly(iconFrame.minX - view.preview.frame.minX, 2, in: view), "\(iconFrame)")
       #expect(text.maxX <= view.preview.frame.maxX + 0.5)
-      // In the middle of the 40.5 pt below the preview: the row is placed on
+      // In the middle of the 41 pt below the preview: the row is placed on
       // the window's pixels, and the icon in it again, so at 1x the two
       // roundings can put it more than a pixel from the quarter point.
       let room = view.preview.frame.maxY + SwitcherLayout.labelHeight / 2
@@ -775,7 +1012,7 @@ struct TabSwitcherContentTests {
     #expect(content.cardViews[1] === view)
     #expect(!view.recordingDot.isHidden && content.cardViews[0].recordingDot.isHidden)
     let place = view.recordingDot.frame
-    model.previews[2] = NSImage(size: NSSize(width: 157.5, height: 105))
+    model.previews[2] = NSImage(size: NSSize(width: 158, height: 105))
     content.layoutSubtreeIfNeeded()
     #expect(!view.recordingDot.isHidden && view.recordingDot.frame == place)
     model.cards = [card(1, "One"), card(2, "Two")]
@@ -818,13 +1055,12 @@ struct TabSwitcherContentTests {
   @Test func aPreviewReplacesThePlaceholderInPlace() throws {
     let content = show([card(1, "One"), card(2, "Two")], selection: 1)
     let page = try #require(content.cardViews[1].preview.pages.first)
-    #expect(page.preview == nil && !page.icon.isHidden)
-    #expect(page.icon.icon == .blank(.switcher))
-    let image = NSImage(size: NSSize(width: 157.5, height: 105))
+    #expect(page.preview == nil)
+    let image = NSImage(size: NSSize(width: 158, height: 105))
     model.previews[2] = image
     content.layoutSubtreeIfNeeded()
     #expect(content.cardViews[1].preview.pages.first === page)
-    #expect(page.preview === image && page.icon.isHidden)
+    #expect(page.preview === image)
   }
 
   @Test func aSplitsCardShowsItsTwoPagesAndFavicons() throws {
@@ -836,8 +1072,8 @@ struct TabSwitcherContentTests {
     // Two thumbnails in the frame, 4 pt in and about 4 apart, each over its
     // favicon.
     let first = try #require(split.preview.pages.first), second = try #require(split.preview.pages.last)
-    #expect(nearly(first.frame.minX, 4, in: split) && nearly(second.frame.maxX, 153.5, in: split))
-    #expect(nearly(first.frame.width, 72.5, in: split) && nearly(second.frame.width, 72.5, in: split))
+    #expect(nearly(first.frame.minX, 4, in: split) && nearly(second.frame.maxX, 154, in: split))
+    #expect(nearly(first.frame.width, 73, in: split) && nearly(second.frame.width, 73, in: split))
     #expect(nearly(first.frame.minY, 4, in: split) && nearly(first.frame.maxY, 101, in: split))
     let tabIcon = try #require(content.cardViews[0].icons.first)
     let row = content.convert(tabIcon.bounds, from: tabIcon).midY
@@ -851,15 +1087,6 @@ struct TabSwitcherContentTests {
     content.layoutSubtreeIfNeeded()
     #expect(content.cardViews[1] === split && split.icons.count == 1 && !split.title.isHiddenOrHasHiddenAncestor)
     #expect(split.preview.pages.map(\.frame) == [split.preview.bounds])
-  }
-
-  /// "A split's thumbnails": the icon of a page with no preview fits a pane's
-  /// thumbnail narrower than it, 18 pt here.
-  @Test func aNarrowThumbnailsIconFits() {
-    var split = card(1, "", panes: [1, 2])
-    split.leadingShare = 0.125
-    let pages = show([split, card(3, "Three")], selection: 0).cardViews[0].preview.pages
-    #expect(pages.map(\.icon.faviconSize) == [14, 24])
   }
 
   /// "What a split's thumbnail shows": the page's top, filling the thumbnail;

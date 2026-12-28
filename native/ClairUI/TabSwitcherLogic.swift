@@ -82,7 +82,11 @@ struct SwitcherState: Equatable {
   /// The recent tabs the cards stand for, the shown tab first; empty while
   /// the switcher is closed.
   private(set) var entries: [TabID] = []
+  /// The highlighted card, which releasing Ctrl chooses.
   private(set) var selection = 0
+  /// The card the keys last selected, which the next key goes on from: the
+  /// pointer moves only the highlight.
+  private var keySelection = 0
   private(set) var isPanelShown = false
   private var openedAt: ContinuousClock.Instant?
 
@@ -90,13 +94,13 @@ struct SwitcherState: Equatable {
   var selectedTab: TabID? { entries.indices.contains(selection) ? entries[selection] : nil }
 
   /// Ctrl+Tab (`forward`) or Ctrl+Shift+Tab: opens on the window's first
-  /// recent tabs with the second card or the last selected. With fewer than
-  /// two, it stays closed and returns false.
+  /// recent tabs with the second card or the last selected, or the only one.
+  /// With none, it stays closed and returns false.
   @discardableResult
   mutating func open(recents: [TabID], forward: Bool, at now: ContinuousClock.Instant) -> Bool {
-    guard recents.count >= 2 else { return false }
+    guard !recents.isEmpty else { return false }
     entries = Array(recents.prefix(Self.maxCards))
-    selection = forward ? 1 : entries.count - 1
+    select(forward ? min(1, entries.count - 1) : entries.count - 1)
     isPanelShown = false
     openedAt = now
     return true
@@ -115,60 +119,107 @@ struct SwitcherState: Equatable {
     }
   }
 
-  /// Tab or Shift+Tab, Ctrl still held: the next card or the previous one,
-  /// wrapping; the panel shows at once if it hadn't.
+  private mutating func select(_ card: Int) {
+    selection = card
+    keySelection = card
+  }
+
+  /// A key that steps, Ctrl still held: the next card or the previous one
+  /// from the one the keys were on, wrapping; the panel shows at once if it
+  /// hadn't.
   mutating func step(forward: Bool) {
     guard isOpen else { return }
-    selection = (selection + (forward ? 1 : -1) + entries.count) % entries.count
+    select((keySelection + (forward ? 1 : -1) + entries.count) % entries.count)
     isPanelShown = true
   }
 
+  /// The pointer moved onto `card`: highlights it, and the keys keep their
+  /// place.
+  mutating func point(at card: Int) {
+    guard isPanelShown, entries.indices.contains(card) else { return }
+    selection = card
+  }
+
+  /// The highlighted card's tab closed: the cards are `recents`' first now,
+  /// and the highlight stays in its place, or on the last card when there are
+  /// fewer. With none left, the switcher closes.
+  mutating func replaceEntries(with recents: [TabID]) {
+    guard isOpen else { return }
+    guard !recents.isEmpty else { return cancel() }
+    entries = Array(recents.prefix(Self.maxCards))
+    select(min(selection, entries.count - 1))
+  }
+
   /// Ends the switcher on the selected card, or on `card` when the pointer
-  /// chose it, and returns its tab; nil for the first card, the shown tab,
-  /// which leaves the window as it is.
-  mutating func commit(card: Int? = nil) -> TabID? {
+  /// chose it, and returns its tab; nil for the tab the window shows, which
+  /// leaves the window as it is.
+  mutating func commit(card: Int? = nil, shown: TabID?) -> TabID? {
     guard isOpen else { return nil }
     if let card, entries.indices.contains(card) {
       selection = card
     }
-    let chosen = selection == 0 ? nil : selectedTab
+    let chosen = selectedTab == shown ? nil : selectedTab
     cancel()
     return chosen
   }
 
-  /// Esc, another app, or the shown tab closing: closes without switching.
+  /// Closes without switching.
   mutating func cancel() {
     entries = []
-    selection = 0
+    select(0)
     isPanelShown = false
     openedAt = nil
   }
 }
 
-/// The switcher panel's sizes, from Arc's measurements
-/// (docs/reference/arc-tab-switcher.md), in points. The panel lays its cards
-/// out by them, and is as big as its cards.
+/// How the cards' contents move when the highlighted card's tab closes: the
+/// panel has its new size at once and the highlight stays in its place, and
+/// what is on the later cards slides one place left into theirs.
+enum SwitcherSlide {
+  static let duration: TimeInterval = 0.22
+  static let timing = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
+
+  /// How many places to the right of its own each card of `after` starts,
+  /// from the cards `before`; 0 for one that doesn't move left. A tab that
+  /// comes into the row now starts past the last card there was.
+  static func places(from before: [TabID], to after: [TabID]) -> [Int] {
+    var entering = before.count
+    return after.enumerated().map { place, tabID in
+      guard let old = before.firstIndex(of: tabID) else {
+        entering += 1
+        return entering - 1 - place
+      }
+      return max(0, old - place)
+    }
+  }
+}
+
+/// The switcher panel's sizes, in points. The panel lays its cards out by
+/// them, and is as big as its cards. `docs/reference/arc-tab-switcher.md` has
+/// the measurements they come from.
 enum SwitcherLayout {
   /// A card's preview of its page, 3:2.
-  static let previewSize = CGSize(width: 157.5, height: 105)
-  /// From the panel's edge to a preview.
+  static let previewSize = CGSize(width: 158, height: 105)
+  /// From the panel's sides to a preview.
   static let padding: CGFloat = 27
   /// Between two previews.
   static let gap: CGFloat = 24
   /// The selection's highlight around a preview and its label: the card,
   /// 12 pt around the preview, which makes the gap between two previews.
   static let highlightInset: CGFloat = 12
-  static let highlightHeight: CGFloat = 157.5
+  static let highlightHeight: CGFloat = 158
   /// The room for the favicons and the title, from the preview to the
   /// highlight's bottom edge: they're in its middle.
   static var labelHeight: CGFloat { highlightHeight - highlightInset - previewSize.height }
   static let highlightRadius: CGFloat = 12
-  static let height: CGFloat = 189
-  /// Around the row of cards, in the panel: the padding less the highlight's
-  /// inset, above them and at each side.
+  /// Above and below the cards, in the panel.
+  static let verticalInset: CGFloat = 16
+  static var height: CGFloat { highlightHeight + 2 * verticalInset }
+  /// Around the row of cards, in the panel: at each side, the padding less
+  /// the highlight's inset.
   static var cardInsets: NSEdgeInsets {
     let side = padding - highlightInset
-    return NSEdgeInsets(top: side, left: side, bottom: 0, right: side)
+    return NSEdgeInsets(top: verticalInset, left: side, bottom: verticalInset, right: side)
   }
   static let cornerRadius: CGFloat = 22
   static let previewRadius: CGFloat = 6.5

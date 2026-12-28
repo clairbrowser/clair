@@ -41,6 +41,15 @@ final class PageIconView: ElementView {
     }
   }
 
+  /// Whether a favicon's corners are clipped, and one of a single colour that
+  /// would be lost on what's behind it, dark in Dark Mode or light in Light
+  /// Mode, is drawn in an ink that shows.
+  var adaptsFavicon = false {
+    didSet { if adaptsFavicon != oldValue { needsDisplay = true } }
+  }
+  /// A clipped favicon's corner radius, as a share of its side.
+  private static let faviconCornerShare: CGFloat = 0.22
+
   /// The symbol it draws, in its colour, for `.globe` and `.incognito`.
   private var symbol: (image: NSImage, color: NSColor)?
   private var spinner: NSProgressIndicator?
@@ -104,10 +113,7 @@ final class PageIconView: ElementView {
   override func draw(_ dirtyRect: NSRect) {
     switch icon {
     case .favicon(let favicon):
-      NSGraphicsContext.current?.imageInterpolation = .high
-      favicon.draw(
-        in: centred(NSSize(width: faviconSize, height: faviconSize)), from: .zero, operation: .sourceOver,
-        fraction: 1, respectFlipped: true, hints: nil)
+      draw(favicon, in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .blank(let blank):
       blank.draw(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe, .incognito:
@@ -118,6 +124,28 @@ final class PageIconView: ElementView {
         scale: scale, context: context)
     case .spinner, nil:
       break
+    }
+  }
+
+  private func draw(_ favicon: NSImage, in place: NSRect) {
+    guard let current = NSGraphicsContext.current else { return }
+    let context = current.cgContext
+    context.saveGState()
+    defer { context.restoreGState() }
+    current.imageInterpolation = .high
+    if adaptsFavicon {
+      context.addPath(
+        CGPath.continuousRoundedRect(place, cornerRadius: place.width * Self.faviconCornerShare))
+      context.clip()
+    }
+    let isLost = adaptsFavicon && FaviconTone.of(favicon) == (effectiveAppearance.isDark ? .dark : .light)
+    if isLost { context.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
+    favicon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    if isLost {
+      context.setBlendMode(.sourceIn)
+      context.setFillColor(FaviconFill.inkColor.cgColor)
+      context.fill(place)
+      context.endTransparencyLayer()
     }
   }
 
@@ -156,6 +184,59 @@ final class PageIconView: ElementView {
   }
 }
 
+/// Whether a favicon is a glyph of one colour, near black or near white, on
+/// nothing: one that can't be seen on a background of its own tone. Worked out
+/// once per image.
+enum FaviconTone: Int {
+  case dark, light
+
+  private static let cache = NSCache<NSImage, NSNumber>()
+  /// In the cache, for an image that has no such tone.
+  private static let none = -1
+
+  static func of(_ image: NSImage) -> FaviconTone? {
+    if let cached = cache.object(forKey: image) { return FaviconTone(rawValue: cached.intValue) }
+    let tone = compute(image)
+    cache.setObject(NSNumber(value: tone?.rawValue ?? none), forKey: image)
+    return tone
+  }
+
+  /// Counts the image's visible pixels at 32 by 32. A glyph leaves at least
+  /// 15 % of the square clear, and nearly all of it is a dark grey or a light
+  /// one: a few edge pixels may be anything.
+  private static func compute(_ image: NSImage) -> FaviconTone? {
+    let side = 32
+    guard
+      let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+      let context = NSGraphicsContext(bitmapImageRep: bitmap)
+    else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+    NSGraphicsContext.restoreGraphicsState()
+    guard let data = bitmap.bitmapData else { return nil }
+    var visible = 0, dark = 0, light = 0
+    for y in 0..<side {
+      for x in 0..<side {
+        let pixel = data + y * bitmap.bytesPerRow + x * 4
+        let alpha = Double(pixel[3])
+        guard alpha > 128 else { continue }
+        visible += 1
+        // The bitmap's colours are premultiplied.
+        let rgb = (0..<3).map { Double(pixel[$0]) / alpha }
+        guard let low = rgb.min(), let high = rgb.max(), high - low < 0.15 else { continue }
+        let luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+        if luminance < 0.3 { dark += 1 } else if luminance > 0.75 { light += 1 }
+      }
+    }
+    guard visible > 20, Double(visible) < 0.85 * Double(side * side) else { return nil }
+    let most = 0.92 * Double(visible)
+    return Double(dark) > most ? .dark : Double(light) > most ? .light : nil
+  }
+}
+
 /// The faint rounded square that stands for a page without a favicon, as in
 /// Arc, in the middle of the favicon's place. Each place has its own look.
 struct BlankPageIcon: Equatable {
@@ -165,7 +246,7 @@ struct BlankPageIcon: Equatable {
   let cornerShare: CGFloat
   let color: NSColor
 
-  /// A card of the tab switcher, below its preview and in a blank one.
+  /// A card of the tab switcher, below its preview.
   static let switcher = BlankPageIcon(sizeShare: 1, cornerShare: 4.5 / 16, color: BlankIconFill.switcherColor)
   /// A tab's row, a pinned tab's, and a split's chips.
   static let row = BlankPageIcon(sizeShare: 14 / 16, cornerShare: 3 / 16, color: BlankIconFill.rowColor)

@@ -15,33 +15,64 @@ protocol TabSwitcherHost: AnyObject {
   var switcherMayAct: Bool { get }
   /// The window's recent tabs of the profile it shows, most recent first.
   var recentTabIDs: [TabID] { get }
+  /// The row of the tab the window shows, or nil while it shows none.
+  var shownRow: TabID? { get }
   /// The cards for `entries`.
   func switcherCards(for entries: [TabID]) -> [SwitcherCard]
   /// Asks for a preview of `tabID`'s page, `size` in points.
   func requestSwitcherPreview(of tabID: TabID, size: NSSize, completion: @escaping (NSImage?) -> Void)
   /// Shows the tab chosen, as selecting its row or tile does.
   func showFromSwitcher(_ tabID: TabID)
+  /// Closes the tab, or both of a split's, as closing its row does: the pin
+  /// of a pinned one stays.
+  func closeFromSwitcher(_ tabID: TabID)
   /// The switcher is about to open: what holds the window's keyboard, such
   /// as a folder's popover, goes.
   func switcherWillOpen()
 }
 
 /// Ctrl+Tab's switcher for one window: a local key monitor, a mouse monitor
-/// while the panel shows, and the panel. The rules are `SwitcherState`'s;
+/// while the switcher is open, and the panel. The rules are `SwitcherState`'s;
 /// this is the glue.
 @MainActor
 final class TabSwitcher {
-  private static let tabKey: UInt16 = 48
-  private static let escapeKey: UInt16 = 53
+  /// The keys the switcher knows by their key codes. ` is the key above Tab,
+  /// which has another code on an ISO keyboard.
+  private enum Key: UInt16 {
+    case tab = 48
+    case escape = 53
+    case grave = 50
+    case isoGrave = 10
+    case leftArrow = 123
+    case rightArrow = 124
+    case returnKey = 36
+    case enter = 76
+  }
+
+  /// What a key does while the switcher is open.
+  private enum Action {
+    case step(forward: Bool)
+    case choose
+    case close
+    case cancel
+  }
 
   weak var host: (any TabSwitcherHost)?
   private(set) var state = SwitcherState()
   let panelModel = TabSwitcherPanelModel()
-  private(set) lazy var panel = TabSwitcherPanel(model: panelModel)
+  private(set) lazy var panel: TabSwitcherPanel = {
+    let panel = TabSwitcherPanel(model: panelModel)
+    panel.content.onPointerMove = { [weak self] in self?.pointerMoved(to: $0) }
+    return panel
+  }()
 
   /// The clock and the wait for the panel's delay, injected by tests.
   var now: () -> ContinuousClock.Instant = { .now }
   var wait: (Duration) async -> Void = { duration in try? await Task.sleep(for: duration) }
+  /// The pointer's place on screen and the system's Reduce Motion, which
+  /// tests set.
+  var pointerLocation: () -> NSPoint = { NSEvent.mouseLocation }
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   private var keyMonitor: Any?
   private var mouseMonitor: Any?
@@ -50,6 +81,12 @@ final class TabSwitcher {
   private var opening = 0
   /// The keys whose key-down the switcher took, whose key-up it takes too.
   private var takenKeys: Set<UInt16> = []
+  /// Where the pointer rested as the panel appeared or its cards moved: it
+  /// highlights a card only once it leaves that place.
+  private var restingPointer: NSPoint?
+  /// The tabs this opening closed. A page may take a while to go, or ask
+  /// first, and its card is gone meanwhile.
+  private var closing: Set<TabID> = []
 
   init(host: any TabSwitcherHost) {
     self.host = host
@@ -100,7 +137,7 @@ final class TabSwitcher {
     }
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     if !state.isOpen {
-      guard event.keyCode == Self.tabKey, flags.contains(.control),
+      guard event.keyCode == Key.tab.rawValue, flags.contains(.control),
         flags.isDisjoint(with: [.command, .option]), host?.switcherMayAct == true
       else { return false }
       take(event)
@@ -109,16 +146,41 @@ final class TabSwitcher {
       return true
     }
     take(event)
-    switch event.keyCode {
-    case Self.tabKey:
-      state.step(forward: !flags.contains(.shift))
+    switch Self.action(of: event) {
+    case .step(let forward):
+      state.step(forward: forward)
       render()
-    case Self.escapeKey:
+    // A key held down chooses or closes one card, not one for each repeat.
+    case .choose where !event.isARepeat:
+      commit()
+    case .close where !event.isARepeat:
+      closeSelectedCard()
+    case .cancel:
       cancel()
-    default:
+    case .choose, .close, nil:
       break
     }
     return true
+  }
+
+  /// What `event`, a key pressed while the switcher is open, does. W closes
+  /// with Ctrl alone or with Cmd too, as Close Tab. It's the key that types W
+  /// with Cmd, as for a menu's shortcut, so that a layout with no W has one.
+  private static func action(of event: NSEvent) -> Action? {
+    let shift = event.modifierFlags.contains(.shift)
+    switch Key(rawValue: event.keyCode) {
+    case .tab: return .step(forward: !shift)
+    case .grave, .isoGrave: return .step(forward: shift)
+    case .rightArrow: return .step(forward: true)
+    case .leftArrow: return .step(forward: false)
+    case .returnKey, .enter: return .choose
+    case .escape: return .cancel
+    case nil:
+      let isClose =
+        event.modifierFlags.isDisjoint(with: [.shift, .option])
+        && event.characters(byApplyingModifiers: .command) == "w"
+      return isClose ? .close : nil
+    }
   }
 
   /// The key's release is the switcher's too, unless the key was down
@@ -141,7 +203,9 @@ final class TabSwitcher {
     panelModel.cards = cards
     panelModel.previews = [:]
     opening += 1
+    closing = []
     requestPreviews(for: cards, opening: opening)
+    startMouseMonitor()
     render()
     let wait = self.wait
     delay = Task { [weak self] in
@@ -152,11 +216,12 @@ final class TabSwitcher {
     }
   }
 
-  /// A preview arriving after its opening ended is dropped, so it can't land
-  /// in a later one.
-  private func requestPreviews(for cards: [SwitcherCard], opening: Int) {
+  /// Asks for the cards' previews, but those of the pages `known`. A preview
+  /// arriving after its opening ended is dropped, so it can't land in a later
+  /// one.
+  private func requestPreviews(for cards: [SwitcherCard], known: Set<TabID> = [], opening: Int) {
     for card in cards {
-      for (paneID, size) in zip(card.paneIDs, card.pageSizes) {
+      for (paneID, size) in zip(card.paneIDs, card.pageSizes) where !known.contains(paneID) {
         host?.requestSwitcherPreview(of: paneID, size: size) { [weak self] image in
           guard let self, self.state.isOpen, self.opening == opening, let image else { return }
           // A preview arriving late replaces the placeholder in place.
@@ -168,34 +233,66 @@ final class TabSwitcher {
 
   // MARK: Choosing and cancelling
 
-  /// Releasing Ctrl: shows the selected tab, unless it's the shown one.
+  /// Releasing Ctrl, or Return: shows the selected tab, unless it's the shown
+  /// one.
   func commit() {
-    finish(state.commit())
+    finish(state.commit(shown: host?.shownRow))
   }
 
   /// A click on card `index` while the panel shows.
   func choose(card index: Int) {
     guard state.isPanelShown else { return }
-    finish(state.commit(card: index))
+    finish(state.commit(card: index, shown: host?.shownRow))
   }
 
-  /// Esc, the window resigning key, or the shown tab closing.
+  /// Esc, a click outside the panel, the window resigning key, as when a page
+  /// asks before it closes, or the shown tab closing by itself.
   func cancel() {
     guard state.isOpen else { return }
     state.cancel()
     finish(nil)
   }
 
-  /// The shown tab, the first card, is gone: the switcher closes.
+  /// The first card's tab, the shown one, is gone, and the switcher didn't
+  /// close it: the switcher closes.
   func tabsDidChange(open: Set<TabID>) {
-    if let shown = state.entries.first, !open.contains(shown) {
+    if let shown = state.entries.first, !open.contains(shown), !closing.contains(shown) {
       cancel()
+    }
+  }
+
+  /// Closes the highlighted card's tab. The cards are then the window's
+  /// recent tabs as they are now, the next one filling the row.
+  private func closeSelectedCard() {
+    guard let host, panelModel.cards.indices.contains(state.selection) else { return }
+    let old = panelModel.cards
+    let closed = old[state.selection]
+    closing.formUnion(closed.paneIDs)
+    host.closeFromSwitcher(closed.id)
+    // Closing the window's last tab may have closed the window.
+    guard state.isOpen else { return }
+    let before = state.entries
+    state.replaceEntries(with: host.recentTabIDs.filter { !closing.contains($0) })
+    let cards = host.switcherCards(for: state.entries)
+    guard state.isOpen, cards.count == state.entries.count else {
+      state.cancel()
+      finish(nil)
+      return
+    }
+    panelModel.cards = cards
+    requestPreviews(for: cards, known: Set(old.flatMap(\.paneIDs)), opening: opening)
+    // The cards moved under a pointer that didn't.
+    restingPointer = pointerLocation()
+    render()
+    if state.isPanelShown, !reducesMotion() {
+      panel.content.slide(from: SwitcherSlide.places(from: before, to: state.entries))
     }
   }
 
   private func finish(_ chosen: TabID?) {
     delay?.cancel()
     delay = nil
+    stopMouseMonitor()
     render()
     if let chosen {
       host?.showFromSwitcher(chosen)
@@ -217,30 +314,52 @@ final class TabSwitcher {
     let size = panel.content.panelSize()
     panel.setFrame(SwitcherLayout.panelFrame(size: size, window: window.frame, visible: visible), display: false)
     if panel.parent == nil {
+      restingPointer = pointerLocation()
       window.addChildWindow(panel, ordered: .above)
     }
     panel.orderFront(nil)
-    startMouseMonitor()
   }
 
   private func hidePanel() {
-    stopMouseMonitor()
     guard panel.parent != nil || panel.isVisible else { return }
     panel.parent?.removeChildWindow(panel)
     panel.orderOut(nil)
   }
 
+  // MARK: The pointer
+
   /// A click on a card, Ctrl held, chooses it before AppKit can take the
-  /// Control-click for a secondary click. No other mouse event.
+  /// Control-click for a secondary click.
   private func startMouseMonitor() {
     guard mouseMonitor == nil else { return }
-    mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+    mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
       let taken = MainActor.assumeIsolated {
-        guard let self, event.window === self.panel else { return false }
-        return self.click(at: event.locationInWindow)
+        self?.press(event.type, at: event.locationInWindow, in: event.window) ?? false
       }
       return taken ? nil : event
     }
+  }
+
+  /// A press while the switcher is open, at `point` in `window`: on a card, it
+  /// chooses it; outside the panel, it closes the switcher and goes on to
+  /// what it's on. Returns whether the switcher takes it.
+  @discardableResult
+  func press(_ type: NSEvent.EventType, at point: CGPoint, in window: NSWindow?) -> Bool {
+    guard window === panel else {
+      cancel()
+      return false
+    }
+    return type == .leftMouseDown && click(at: point)
+  }
+
+  /// The pointer moved in the panel, to `point` in its window: highlights the
+  /// card under it, if there is one.
+  func pointerMoved(to point: CGPoint) {
+    guard state.isPanelShown, pointerLocation() != restingPointer else { return }
+    restingPointer = nil
+    guard let index = panel.content.card(at: point), index != state.selection else { return }
+    state.point(at: index)
+    panelModel.selection = state.selection
   }
 
   private func stopMouseMonitor() {
@@ -299,12 +418,15 @@ final class TabSwitcherPanel: NSPanel {
 /// preview and label, and the panel as big as the stack. It reads
 /// `TabSwitcherPanelModel` as it updates its constraints, and stays in the
 /// panel, so it keeps following it; the cards are kept from one update to the
-/// next. Clicks are the switcher's mouse monitor's, not the cards'.
+/// next. Clicks are the switcher's mouse monitor's, not the cards', and the
+/// pointer's moves are the switcher's too.
 final class TabSwitcherContentView: ElementView {
   private let model: TabSwitcherPanelModel
   private let background = CALayer()
   private let stack = NSStackView()
   private(set) var cardViews: [TabSwitcherCardView] = []
+  /// Hears the pointer's moves over the panel, in its window's coordinates.
+  var onPointerMove: ((CGPoint) -> Void)?
 
   init(model: TabSwitcherPanelModel) {
     self.model = model
@@ -322,17 +444,20 @@ final class TabSwitcherContentView: ElementView {
     stack.spacing = 0
     stack.edgeInsets = SwitcherLayout.cardInsets
     addSubview(constrained: stack)
-    // The panel is the stack's width and Arc's height. The stack is centred
-    // in it rather than pinned to both sides: the cards' widths are half
-    // points, which a window on a 1x display rounds.
     NSLayoutConstraint.activate([
-      stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-      stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
+      stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
       stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
       heightAnchor.constraint(equalToConstant: SwitcherLayout.height),
     ])
     updateColors()
+    // The panel is never key, and the browser window is while it shows.
+    addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
   }
+
+  override func mouseMoved(with event: NSEvent) { onPointerMove?(event.locationInWindow) }
+  override func mouseEntered(with event: NSEvent) { onPointerMove?(event.locationInWindow) }
 
   /// The panel's size for the model's cards: theirs and their insets, which
   /// the window takes.
@@ -360,6 +485,15 @@ final class TabSwitcherContentView: ElementView {
       cardViews[index].show(card, previews: card.paneIDs.map { previews[$0] }, isSelected: index == selection)
     }
     super.updateConstraints()
+  }
+
+  /// Slides what is on each card from `places` places to the right into its
+  /// own. The panel's window cuts it off at the panel's edge.
+  func slide(from places: [Int]) {
+    layoutSubtreeIfNeeded()
+    for (card, places) in zip(cardViews, places) where places > 0 {
+      card.slideContent(from: CGFloat(places) * card.frame.width)
+    }
   }
 
   /// The card at `point`, in the panel's window, or nil.
@@ -421,10 +555,6 @@ final class TabSwitcherCardView: ElementView {
   static let titleColor = NSColor.textColor.faded(by: 0.72)
   /// Between the favicon and the title.
   static let labelSpacing: CGFloat = 8
-  /// The favicon in the middle of a page with no preview yet, and the least
-  /// room at each side of it, which makes it smaller in a narrow thumbnail.
-  static let placeholderIconSize: CGFloat = 24
-  static let placeholderIconMargin: CGFloat = 2
 
   private let highlight = CALayer()
   /// The preview's shadow, a layer of its own under it: the preview clips
@@ -443,6 +573,8 @@ final class TabSwitcherCardView: ElementView {
     font: TabSwitcherCardView.titleFont, color: TabSwitcherCardView.titleColor, isElement: false, takesClicks: false)
   let recordingDot = RecordingDotView(style: .card)
   private(set) var isSelected = false
+  /// Counts the slides, for a key of each one's own.
+  private var slides = 0
 
   init() {
     super.init(.button, identifier: "clair.tabSwitcherCard")
@@ -468,6 +600,7 @@ final class TabSwitcherCardView: ElementView {
     for view in [preview, border, label] + paneIcons + [recordingDot] as [NSView] { addSubview(constrained: view) }
     for icon in [tabIcon] + paneIcons {
       icon.faviconSize = SwitcherLayout.faviconSize
+      icon.adaptsFavicon = true
       icon.translatesAutoresizingMaskIntoConstraints = false
       NSLayoutConstraint.activate([
         icon.widthAnchor.constraint(equalToConstant: SwitcherLayout.faviconSize),
@@ -516,7 +649,7 @@ final class TabSwitcherCardView: ElementView {
       updateColors()
     }
     let favicons = card.paneIDs.indices.map { card.favicons.indices.contains($0) ? card.favicons[$0] : nil }
-    preview.show(previews, favicons: favicons, sizes: card.pageSizes)
+    preview.show(previews, sizes: card.pageSizes)
     let isSplit = card.paneIDs.count > 1
     label.isHidden = isSplit
     for icon in paneIcons { icon.isHidden = !isSplit }
@@ -541,6 +674,22 @@ final class TabSwitcherCardView: ElementView {
       highlight.isHidden = !isSelected
       previewShadow.shadowOpacity = SwitcherLayout.previewShadowOpacity(isDark: effectiveAppearance.isDark)
       CATransaction.commit()
+    }
+  }
+
+  /// Everything on the card but its highlight comes from `distance` to the
+  /// right. A slide that starts during another adds to it.
+  func slideContent(from distance: CGFloat) {
+    slides += 1
+    let views = [preview, border, label] + paneIcons + [recordingDot] as [NSView]
+    for layer in [previewShadow] + views.compactMap(\.layer) {
+      let slide = CABasicAnimation(keyPath: "position.x")
+      slide.isAdditive = true
+      slide.fromValue = distance
+      slide.toValue = 0
+      slide.duration = SwitcherSlide.duration
+      slide.timingFunction = SwitcherSlide.timing
+      layer.add(slide, forKey: "slide \(slides)")
     }
   }
 
@@ -603,8 +752,7 @@ final class TabSwitcherCardView: ElementView {
 
 /// A card's preview: one page, or a split's two as thumbnails with rounded
 /// corners in a frame, clipped to the preview's own. A page shows from its
-/// top and fills its room; one with no preview yet shows its favicon in the
-/// middle.
+/// top and fills its room; one with no preview yet is blank.
 final class SwitcherPreviewView: NSView {
   /// The pages shown: one, or a split's two.
   private(set) var pages: [Page] = []
@@ -641,9 +789,9 @@ final class SwitcherPreviewView: NSView {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// The pages' previews, nil where none has come, their favicons, and the
-  /// size each page is drawn at.
-  func show(_ previews: [NSImage?], favicons: [NSImage?], sizes: [CGSize]) {
+  /// The pages' previews, nil where none has come, and the size each page is
+  /// drawn at.
+  func show(_ previews: [NSImage?], sizes: [CGSize]) {
     let wasSplit = isSplit
     pages = Array(slots.prefix(max(1, min(sizes.count, slots.count))))
     if isSplit != wasSplit {
@@ -656,9 +804,7 @@ final class SwitcherPreviewView: NSView {
       let width = index < pages.count ? sizes[index].width : 0
       if widths[index].constant != width { widths[index].constant = width }
       guard index < pages.count else { continue }
-      page.show(
-        previews.indices.contains(index) ? previews[index] : nil,
-        favicon: favicons.indices.contains(index) ? favicons[index] : nil, width: width)
+      page.show(previews.indices.contains(index) ? previews[index] : nil)
     }
   }
 
@@ -681,38 +827,21 @@ final class SwitcherPreviewView: NSView {
       x: bounds.midX - width / 2, y: bounds.minY, width: width, height: max(bounds.height, bounds.width / aspect))
   }
 
-  /// One page: its preview, or a blank page with the favicon.
+  /// One page: its preview, or blank.
   final class Page: NSView {
     private let image = CALayer()
-    /// The favicon while there's no preview: a layer scales it, which keeps
-    /// its edges sharper than drawing it would.
-    private let favicon = CALayer()
-    /// The blank square, for a page without a favicon.
-    let icon = PageIconView()
     private(set) var preview: NSImage?
-    private var shownFavicon: NSImage?
-    /// The favicon's size in the middle.
-    private var iconSize = TabSwitcherCardView.placeholderIconSize
 
     override init(frame: NSRect) {
       super.init(frame: frame)
       wantsLayer = true
       layer?.masksToBounds = true
       layer?.cornerCurve = .continuous
-      for shape in [image, favicon] {
-        shape.contentsGravity = .resize
-        shape.magnificationFilter = .linear
-        shape.minificationFilter = .linear
-        shape.isHidden = true
-        layer?.addSublayer(shape)
-      }
-      icon.faviconSize = iconSize
-      // Placed by constraints over the page.
-      addSubview(constrained: icon)
-      NSLayoutConstraint.activate([
-        icon.leadingAnchor.constraint(equalTo: leadingAnchor), icon.trailingAnchor.constraint(equalTo: trailingAnchor),
-        icon.topAnchor.constraint(equalTo: topAnchor), icon.bottomAnchor.constraint(equalTo: bottomAnchor),
-      ])
+      image.contentsGravity = .resize
+      image.magnificationFilter = .linear
+      image.minificationFilter = .linear
+      image.isHidden = true
+      layer?.addSublayer(image)
       updateColors()
     }
 
@@ -722,29 +851,17 @@ final class SwitcherPreviewView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// Shows `preview`, or, while it's nil, `favicon` in the middle, or the
-    /// blank square without one, either as large as fits a page `width` wide.
-    func show(_ preview: NSImage?, favicon: NSImage?, width: CGFloat) {
-      let iconSize = min(
-        TabSwitcherCardView.placeholderIconSize, max(0, width - 2 * TabSwitcherCardView.placeholderIconMargin))
-      if preview !== self.preview || favicon !== shownFavicon || iconSize != self.iconSize { needsLayout = true }
-      self.iconSize = iconSize
-      icon.faviconSize = iconSize
+    /// Shows `preview`, or nothing while it's nil.
+    func show(_ preview: NSImage?) {
+      guard preview !== self.preview else { return }
+      needsLayout = true
       self.preview = preview
-      shownFavicon = favicon
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       image.contents = preview
       image.isHidden = preview == nil
-      self.favicon.contents = favicon
-      self.favicon.isHidden = preview != nil || favicon == nil
       CATransaction.commit()
-      icon.isHidden = preview != nil || favicon != nil
-      icon.icon = .blank(.switcher)
     }
-
-    /// Whether the favicon shows in the middle, for a page with no preview.
-    var showsFavicon: Bool { !favicon.isHidden }
 
     override func viewDidChangeEffectiveAppearance() {
       super.viewDidChangeEffectiveAppearance()
@@ -767,15 +884,12 @@ final class SwitcherPreviewView: NSView {
       return preview.size.height > 0 ? preview.size.width / preview.size.height : nil
     }
 
-    /// The preview and the favicon are layers in the page's own bounds.
+    /// The preview is a layer in the page's own bounds.
     override func layout() {
       super.layout()
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       image.frame = aspect.map { SwitcherPreviewView.imageFrame(aspect: $0, in: bounds) } ?? bounds
-      favicon.frame = backingAlignedRect(
-        CGRect(x: bounds.midX - iconSize / 2, y: bounds.midY - iconSize / 2, width: iconSize, height: iconSize),
-        options: .alignAllEdgesNearest)
       CATransaction.commit()
     }
   }
