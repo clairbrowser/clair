@@ -528,8 +528,7 @@ class PeekButtonView: IconButton {
     super.init(glyph: .view(face), size: PeekLayout.buttonSize)
     hasHoverBackground = false
     dimsWhenInactive = false
-    // AppKit clips a view whose own layer is rounded, and so the disc's
-    // shadow.
+    // The disc's shadow falls outside it.
     clipsToBounds = false
     setAccessibilityIdentifier(identifier)
   }
@@ -546,6 +545,10 @@ class PeekButtonView: IconButton {
   override func hoverChanged(_ isHovered: Bool) {
     super.hoverChanged(isHovered)
     face.isHovered = isHovered && isEnabled
+  }
+
+  override func pressChanged() {
+    face.shrinkHover(isPressed, animated: animatesPress)
   }
 }
 
@@ -624,7 +627,7 @@ final class PeekButtonFace: NSView {
   /// The disc, its hover and its hairline, which fade together.
   private let discGroup = CALayer()
   private let disc = CALayer()
-  /// The label colour at 8% over the disc, under the pointer, at once.
+  /// The icon buttons' hover fill over the disc, under the pointer, at once.
   private let hover = CALayer()
   private let hairline = CALayer()
   /// The red pill, with its shadow.
@@ -750,7 +753,7 @@ final class PeekButtonFace: NSView {
       // A grey in sRGB, as the window's greys are.
       disc.backgroundColor =
         (appearance.isDark ? NSColor(srgbRed: 0.22, green: 0.22, blue: 0.22, alpha: 1) : NSColor.white).cgColor
-      hover.backgroundColor = NSColor.primary(opacity: IconButton.hoverOpacity).cgColor
+      hover.backgroundColor = SidebarFill.hoverColor.cgColor
       hairline.borderColor = NSColor.primary(opacity: appearance.isDark ? 0.12 : 0.06).cgColor
       glyph.backgroundColor = glyphColor.cgColor
       if let image {
@@ -764,6 +767,11 @@ final class PeekButtonFace: NSView {
 
   /// The glyph's colour: the accent on the disc, white on the pill.
   private var glyphColor: NSColor { isConfirming ? .white : .controlAccentColor }
+
+  /// Shrinks the hover's fill on the disc while the button is pressed.
+  func shrinkHover(_ isPressed: Bool, animated: Bool) {
+    IconButton.shrink(hover, isPressed, animated: animated)
+  }
 
   /// The hover's fills, which change at once.
   private func updateFills() {
@@ -827,7 +835,9 @@ final class PeekButtonFace: NSView {
     CATransaction.setDisableActions(true)
     discGroup.frame = disc
     for shape in [self.disc, hover, hairline] {
-      shape.frame = discGroup.bounds
+      // By its middle: a press shrinks the hover's.
+      shape.bounds = CGRect(origin: .zero, size: discGroup.bounds.size)
+      shape.position = CGPoint(x: discGroup.bounds.midX, y: discGroup.bounds.midY)
       shape.cornerRadius = disc.height / 2
     }
     self.disc.shadowPath = CGPath.continuousRoundedRect(discGroup.bounds, cornerRadius: disc.height / 2)

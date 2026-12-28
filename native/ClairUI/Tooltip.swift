@@ -44,8 +44,8 @@ struct Tooltip: Equatable {
 final class TooltipCenter {
   static let shared = TooltipCenter()
 
-  /// Arc's: about 470 ms.
-  nonisolated static let delay: Duration = .milliseconds(470)
+  /// Every control's, but for a tab row's title (`Metrics.Row`).
+  nonisolated static let delay: Duration = .milliseconds(550)
   /// How long a showing tooltip with a group stays once the pointer has left
   /// its control: the pointer can leave one control of the group before it
   /// enters the next.

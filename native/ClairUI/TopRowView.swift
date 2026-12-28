@@ -92,6 +92,7 @@ final class TopRowView: TitleBarAreaView {
     super.init(frame: .zero)
     onDoubleClick = { [weak actions] in actions?.titleBarDoubleClicked() }
     hideSidebar.shortcut = ["⌘", "S"]
+    hideSidebar.shrinksWhole = true
     hideSidebar.onClick = { [weak actions] in actions?.toggleSidebar() }
     hideSidebar.setAccessibilityIdentifier("clair.hideSidebar")
     back.help = String(localized: "Go back", bundle: #bundle, comment: "Tooltip of the sidebar's back button.")

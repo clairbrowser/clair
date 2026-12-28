@@ -7,7 +7,8 @@ import AppKit
 /// An icon button in Clair's style, as in Arc, on `NSButton`: borderless and
 /// image only, with a rounded fill that fades in under the pointer, Clair's
 /// tooltip, and a grey glyph that dims while disabled or while the window
-/// isn't key (`sidebar`, "Icon controls"). `NSButton` gives it the press, the
+/// isn't key. Pressed, its fill shrinks a little and its glyph turns nearly
+/// opaque (`sidebar`, "Icon controls"). `NSButton` gives it the press, the
 /// action, the disabled state, the keyboard and what VoiceOver reads; its
 /// intrinsic size is the button's, which is Clair's design
 /// (`Metrics.IconButton`), not the glyph's.
@@ -44,11 +45,11 @@ class IconButton: NSButton {
     didSet { if buttonSize != oldValue { invalidateIntrinsicContentSize() } }
   }
   var cornerRadius: CGFloat = Metrics.IconButton.cornerRadius {
-    didSet { layer?.cornerRadius = cornerRadius }
+    didSet { fillLayer.cornerRadius = cornerRadius }
   }
   /// Whether the glyph dims while the window isn't key.
   var dimsWhenInactive = true {
-    didSet { if dimsWhenInactive != oldValue { updateLook() } }
+    didSet { if dimsWhenInactive != oldValue { updateGlyphColor() } }
   }
   /// Whether a fill fades in under the pointer.
   var hasHoverBackground = true {
@@ -56,18 +57,23 @@ class IconButton: NSButton {
   }
   /// Whether the hover fill fades in and out, or changes at once.
   var fadesHoverBackground = true
-  /// Whether the whole button dims while pressed.
-  var dimsWhenPressed = true {
-    didSet { if dimsWhenPressed != oldValue { updateLook() } }
-  }
+  /// Whether a press shrinks its fill and darkens its glyph. A subclass with
+  /// a pressed look of its own turns it off.
+  var showsPress = true
+  /// Whether a press shrinks the whole button, its glyph included, rather
+  /// than its fill alone.
+  var shrinksWhole = false
   /// Whether the window is key, as its owner reads it from the model.
   var isWindowKey = true {
-    didSet { if isWindowKey != oldValue { updateLook() } }
+    didSet { if isWindowKey != oldValue { updateGlyphColor() } }
   }
   /// A fixed colour in place of the dimming greys.
   var foreground: NSColor? {
-    didSet { if foreground != oldValue { updateLook() } }
+    didSet { if foreground != oldValue { updateGlyphColor() } }
   }
+  /// The glyph's colour while pressed, where making its resting one more
+  /// opaque won't do: a semantic colour, for a vibrant glyph.
+  var pressedForeground: NSColor?
   /// The tooltip, and what VoiceOver reads unless `accessibilityText` says
   /// otherwise.
   var help = "" {
@@ -112,13 +118,17 @@ class IconButton: NSButton {
   /// looks as it does.
   var ignoresClicks = false
 
-  /// How much of a disabled button, and of a pressed one, shows.
+  /// How much of a disabled button shows.
   static let disabledOpacity: CGFloat = 0.5
+  /// How much shows of a pressed control that dims rather than shrink its
+  /// fill: a tile, a pill or a badge, on `IconButton` or not.
   static let pressedOpacity: CGFloat = 0.75
-  /// The hover fill's share of the label colour.
-  static let hoverOpacity: CGFloat = 0.08
-  /// How fast it fades.
+  /// How fast the hover fill fades.
   static let hoverFade: CFTimeInterval = 0.15
+  /// The size of a pressed button's fill, about its middle, and how fast the
+  /// press comes and goes, the glyph's colour with it.
+  static let pressedScale: CGFloat = 0.93
+  static let pressDuration: CFTimeInterval = 0.15
   /// The gap between a pull-down and its menu, and the menu's own room
   /// around its items.
   static let menuGap: CGFloat = 3
@@ -131,14 +141,24 @@ class IconButton: NSButton {
   private(set) var isPressed = false {
     didSet {
       guard isPressed != oldValue else { return }
-      updateLook()
+      if showsPress { showPress() }
       pressChanged()
     }
   }
 
-  /// Called as the button is drawn pressed or not, for a subclass that dims
-  /// its parts on their own (`dimsWhenPressed` false).
+  /// Called as the button is drawn pressed or not, for a subclass that draws
+  /// some or all of the press itself.
   func pressChanged() {}
+
+  /// The hover fill, under what the button draws: a layer of its own, so it
+  /// shrinks while the glyph stays.
+  let fillLayer = CALayer()
+  /// How far the glyph's colour is from resting, at 0, to pressed, at 1.
+  @objc private dynamic var press: CGFloat = 0 {
+    didSet { if press != oldValue { updateGlyphColor() } }
+  }
+  /// The system's Reduce Motion, which tests set.
+  var pressReducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   init(glyph: Glyph, size: NSSize) {
     self.glyph = glyph
@@ -151,15 +171,18 @@ class IconButton: NSButton {
     imageScaling = .scaleNone
     setButtonType(.momentaryChange)
     if let cell = cell as? NSButtonCell {
-      // The button dims as a whole while pressed or disabled, below.
+      // The button shows its press, and dims while disabled, below.
       cell.highlightsBy = []
       cell.imageDimsWhenDisabled = false
     }
     target = self
     action = #selector(clicked)
     wantsLayer = true
-    layer?.cornerRadius = cornerRadius
-    layer?.cornerCurve = .continuous
+    fillLayer.cornerRadius = cornerRadius
+    fillLayer.cornerCurve = .continuous
+    // Under the glyph's view, wherever AppKit puts that among the layers.
+    fillLayer.zPosition = -1
+    layer?.addSublayer(fillLayer)
     translatesAutoresizingMaskIntoConstraints = false
     addSubview(dragAreaMarker)
     for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
@@ -223,13 +246,17 @@ class IconButton: NSButton {
   /// An empty view, for `refreshWindowDragArea`.
   private let dragAreaMarker = NSView(frame: .zero)
 
-  /// The glyph's grey, dimmed while disabled or in a window that isn't key.
+  /// The glyph's grey at rest, dimmed while disabled or in a window that
+  /// isn't key.
   private var grey: NSColor {
-    isEnabled && (isWindowKey || !dimsWhenInactive) ? .secondaryLabelColor : .tertiaryLabelColor
+    isEnabled && (isWindowKey || !dimsWhenInactive) ? GlyphInk.restingColor : .tertiaryLabelColor
   }
 
-  /// The glyph's colour: `foreground`, or the grey.
-  var glyphColor: NSColor { foreground ?? grey }
+  /// The glyph's colour, `foreground` or the grey, as the press has it now.
+  var glyphColor: NSColor {
+    if let pressedForeground, press > 0 { return pressedForeground }
+    return GlyphInk.color(foreground ?? grey, press: press)
+  }
 
   private func updateGlyph(from old: Glyph?) {
     if case .view(let view)? = old { view.removeFromSuperview() }
@@ -252,39 +279,113 @@ class IconButton: NSButton {
   var restingOpacity: CGFloat { isEnabled ? 1 : opacityWhenDisabled }
 
   private func updateLook() {
-    alphaValue = restingOpacity * (isPressed && dimsWhenPressed ? Self.pressedOpacity : 1)
-    contentTintColor = glyphColor
-    if case .view(let view as TintedGlyph) = glyph { view.tint = glyphColor }
+    alphaValue = restingOpacity
+    updateGlyphColor()
     updateFill(animated: false)
   }
 
-  /// The hover fill is the layer's background, under what the button draws.
+  private func updateGlyphColor() {
+    let color = glyphColor
+    contentTintColor = color
+    if case .view(let view as TintedGlyph) = glyph { view.tint = color }
+  }
+
   private func updateFill(animated: Bool) {
-    guard let layer else { return }
+    let isShown = hover.isHovered && isEnabled && hasHoverBackground && !isOpen
     var color: CGColor?
-    if hover.isHovered && isEnabled && hasHoverBackground && !isOpen {
-      effectiveAppearance.performAsCurrentDrawingAppearance {
-        color = NSColor.labelColor.withAlphaComponent(Self.hoverOpacity).cgColor
-      }
-    } else {
-      // The same colour at alpha 0, so the fade doesn't pass through grey.
-      effectiveAppearance.performAsCurrentDrawingAppearance {
-        color = NSColor.labelColor.withAlphaComponent(0).cgColor
-      }
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      // At alpha 0 otherwise, so the fade doesn't pass through grey.
+      color = isShown ? SidebarFill.hoverColor.cgColor : SidebarFill.hoverColor.cgColor.copy(alpha: 0)
     }
-    guard layer.backgroundColor != color else { return }
+    guard fillLayer.backgroundColor != color else { return }
     if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
       let fade = CABasicAnimation(keyPath: "backgroundColor")
-      fade.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+      fade.fromValue = fillLayer.presentation()?.backgroundColor ?? fillLayer.backgroundColor
       fade.toValue = color
       fade.duration = Self.hoverFade
       fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-      layer.add(fade, forKey: "hover")
+      fillLayer.add(fade, forKey: "hover")
     }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    layer.backgroundColor = color
+    fillLayer.backgroundColor = color
     CATransaction.commit()
+  }
+
+  // MARK: The press
+
+  /// Whether a change of the press is animated.
+  var animatesPress: Bool { window != nil && !pressReducesMotion() }
+
+  /// Shrinks the fill, or the whole button, and darkens the glyph, or puts
+  /// them back.
+  private func showPress() {
+    let animated = animatesPress
+    if shrinksWhole, let layer {
+      Self.change(layer, "sublayerTransform", to: NSValue(caTransform3D: wholeTransform), animated: animated)
+    } else {
+      Self.shrink(fillLayer, isPressed, animated: animated)
+    }
+    let end: CGFloat = isPressed ? 1 : 0
+    guard animated else {
+      press = end
+      return
+    }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = Self.pressDuration
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      animator().press = end
+    }
+  }
+
+  override class func defaultAnimation(forKey key: NSAnimatablePropertyKey) -> Any? {
+    key == #keyPath(press) ? CABasicAnimation() : super.defaultAnimation(forKey: key)
+  }
+
+  /// What draws the button's layers at the press's size, about its middle.
+  private var wholeTransform: CATransform3D {
+    layer?.scaling(isPressed ? Self.pressedScale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
+      ?? CATransform3DIdentity
+  }
+
+  /// Draws `layer` at a pressed fill's size about its anchor point, or at its
+  /// own, from the size it shows at now.
+  static func shrink(_ layer: CALayer, _ isPressed: Bool, animated: Bool) {
+    change(layer, "transform.scale", to: isPressed ? pressedScale : 1, animated: animated)
+  }
+
+  private static func change(_ layer: CALayer, _ keyPath: String, to value: Any, animated: Bool) {
+    if animated {
+      let animation = CABasicAnimation(keyPath: keyPath)
+      animation.fromValue = (layer.presentation() ?? layer).value(forKeyPath: keyPath)
+      animation.toValue = value
+      animation.duration = pressDuration
+      animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      layer.add(animation, forKey: "press")
+    } else {
+      layer.removeAnimation(forKey: "press")
+    }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.setValue(value, forKeyPath: keyPath)
+    CATransaction.commit()
+  }
+
+  /// The fill is a layer in the button's own bounds, placed by its middle, as
+  /// it may be shrunk; so is the whole button's press.
+  override func layout() {
+    super.layout()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    fillLayer.bounds = CGRect(origin: .zero, size: bounds.size)
+    fillLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+    if shrinksWhole { layer?.sublayerTransform = wholeTransform }
+    CATransaction.commit()
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
   }
 
   override func viewDidChangeEffectiveAppearance() {

@@ -115,6 +115,7 @@ final class URLFieldView: NSView {
     wantsLayer = true
     text.onAccessibilityPress = { [weak actions] in actions?.editURL() }
     text.addSubview(label)
+    for button in [copy, siteControls] { button.shrinksWhole = true }
     copy.help = Self.copyURL
     copy.shortcut = ["⇧", "⌘", "C"]
     copy.cornerRadius = Self.buttonCornerRadius

@@ -28,6 +28,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **Chromium's page info, not Arc's.** The Site Control Center's pill reads "Site Info" and opens Chromium's page info, and the pinned extensions always have their own row.
 - **More room in the Site Control Center.** Its content is 14 pt from the popover's edges, as the protected media balloon's is, where Arc's is 10 pt.
 - **The system's switch in the Site Control Center.** A setting for the page's site is a row with a standard macOS switch, where Arc draws a control of its own.
+- **Lighter rows, buttons and fields.** The active tab's row, a hovered row or button and, in Dark Mode, the URL field and the tiles are fainter than Arc's. The active row looks the same in a window that isn't key. Tooltips show after 0.55 seconds, where Arc's take about 0.47.
 
 ## Left out
 

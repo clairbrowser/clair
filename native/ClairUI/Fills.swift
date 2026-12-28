@@ -39,7 +39,7 @@ extension NSColor {
   /// `Color.opacity(_:)`: the colour as it is in `appearance`, with its alpha
   /// scaled. `withAlphaComponent` alone would keep a system colour as it is
   /// in whichever appearance is current when it's called.
-  nonisolated fileprivate func faded(_ opacity: CGFloat, in appearance: NSAppearance) -> NSColor {
+  nonisolated func faded(_ opacity: CGFloat, in appearance: NSAppearance) -> NSColor {
     var resolved = self
     appearance.performAsCurrentDrawingAppearance {
       resolved = usingColorSpace(.sRGB) ?? self
@@ -48,35 +48,29 @@ extension NSColor {
   }
 }
 
-/// The sidebar's fills, from Arc in Light and Dark Mode.
+/// The sidebar's fills, in Light and Dark Mode.
 enum SidebarFill {
-  /// The URL field, and the Site Control Center's tiles: a flat fill, no
-  /// border.
+  /// The URL field, the favorites, the pinned extensions and the Site Control
+  /// Center's tiles: a flat fill, no border.
   static func fieldColor(hovered: Bool) -> NSColor {
     NSColor(
-      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: NSColor(white: 1, alpha: hovered ? 0.2 : 0.15))
+      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: NSColor(white: 1, alpha: hovered ? 0.145 : 0.095))
   }
 
-  /// The active tab's pill, lighter while the window isn't key.
-  static func activePillColor(isWindowKey: Bool) -> NSColor {
-    NSColor(
-      light: { .controlBackgroundColor.faded(isWindowKey ? 0.9 : 0.7, in: $0) },
-      dark: { _ in NSColor(white: 1, alpha: isWindowKey ? 0.24 : 0.16) })
-  }
+  /// The active tab's pill and a showing split's, whether or not the window
+  /// is key.
+  static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: NSColor(white: 1, alpha: 0.13))
 
-  /// The active tab's shadow, the same whether the window is key or not.
-  static let activeShadowColor = NSColor(white: 0, alpha: 0.12)
+  /// That pill's shadow: none in Dark Mode.
+  static let activeShadowColor = NSColor(light: NSColor(white: 0, alpha: 0.2), dark: .clear)
 
-  /// A hovered row or button.
-  static let hoverColor = NSColor(light: .primary(opacity: 0.06), dark: NSColor(white: 1, alpha: 0.09))
+  /// A hovered row or icon button.
+  static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.07))
 
-  /// A row selected with Cmd+click or Shift+click: Arc's, about twice its
-  /// hover's, so a row under the pointer and a selected one can be told apart.
-  /// Arc's measures 11% in Light Mode against its hover's 6%. In Dark Mode it
-  /// sits halfway between the hover's 9% and the active tab's 24%: at twice
-  /// the hover's, it measured too close to the active tab's row to tell them
-  /// apart.
-  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.14))
+  /// A row selected with Cmd+click or Shift+click: about twice the hover's in
+  /// Light Mode, and halfway between the hover's and the active tab's in Dark
+  /// Mode, so the three can be told apart.
+  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.1))
 
   /// A chip of the split that shows.
   static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.06), dark: NSColor(white: 1, alpha: 0.1))
@@ -87,6 +81,26 @@ enum SidebarFill {
   /// Arc's line between a list that scrolls and what's below it: about 4%
   /// black in Light Mode and 8% white in Dark Mode, as measured.
   static let overflowLineColor = NSColor(light: .primary(opacity: 0.04), dark: .primary(opacity: 0.08))
+}
+
+/// An icon button's glyph.
+enum GlyphInk {
+  /// At rest.
+  static let restingColor = NSColor(light: NSColor(white: 0, alpha: 0.59), dark: .secondaryLabelColor)
+  /// How opaque a glyph is while its button is pressed, unless it already is
+  /// more so at rest.
+  static let pressedOpacity: CGFloat = 0.92
+
+  /// `color` on its way to its pressed opacity: as it is at a `press` of 0,
+  /// and all the way at 1.
+  static func color(_ color: NSColor, press: CGFloat) -> NSColor {
+    guard press > 0 else { return color }
+    return NSColor(name: nil) { appearance in
+      let resting = color.faded(1, in: appearance)
+      let opacity = resting.alphaComponent
+      return resting.withAlphaComponent(opacity + max(0, pressedOpacity - opacity) * min(press, 1))
+    }
+  }
 }
 
 /// The pinned section's fills, as contrasts against the sidebar

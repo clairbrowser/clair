@@ -321,9 +321,14 @@ final class TabListRowBox: ElementView {
 /// A rounded fill, with the active row's shadow or none.
 final class PillView: NSView {
   private let fillLayer = CALayer()
+  /// The active row's shadow, for a pill that has been one.
+  private var rowShadow: RowShadowView?
 
   var cornerRadius: CGFloat = 0 {
-    didSet { fillLayer.cornerRadius = cornerRadius }
+    didSet {
+      fillLayer.cornerRadius = cornerRadius
+      rowShadow?.cornerRadius = cornerRadius
+    }
   }
   var fill: NSColor? {
     didSet { if fill !== oldValue { updateColors() } }
@@ -336,10 +341,15 @@ final class PillView: NSView {
     .layerMinXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMinYCorner, .layerMaxXMaxYCorner,
   ]
   static let leadingCorners: CACornerMask = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
+  /// Whether it casts the active row's shadow, which only Light Mode has.
   var hasShadow = false {
-    didSet { if hasShadow != oldValue { updateColors() } }
+    didSet {
+      guard hasShadow != oldValue else { return }
+      let shadow = rowShadow ?? addRowShadow()
+      shadow.isHidden = !hasShadow
+    }
   }
-  /// A shadow of its own, in place of the active row's.
+  /// A shadow of its own, cast by the fill, whatever the row.
   private var customShadow: (color: NSColor, radius: CGFloat, y: CGFloat)?
 
   /// Casts a shadow `radius` across and `y` down.
@@ -362,10 +372,9 @@ final class PillView: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   /// The active row's pill, a selected row's, the hovered one's, or none.
-  func showRow(isActive: Bool, isHovered: Bool, isWindowKey: Bool, isSelected: Bool = false) {
+  func showRow(isActive: Bool, isHovered: Bool, isSelected: Bool = false) {
     if isActive {
-      // Lighter while the window isn't key, as in Arc.
-      fill = isWindowKey ? Self.activeFill : Self.inactiveWindowFill
+      fill = SidebarFill.activePillColor
     } else if isSelected {
       // Under the pointer or not, as in Arc.
       fill = SidebarFill.selectedColor
@@ -375,8 +384,17 @@ final class PillView: NSView {
     hasShadow = isActive
   }
 
-  private static let activeFill = SidebarFill.activePillColor(isWindowKey: true)
-  private static let inactiveWindowFill = SidebarFill.activePillColor(isWindowKey: false)
+  private func addRowShadow() -> RowShadowView {
+    let shadow = RowShadowView()
+    shadow.cornerRadius = cornerRadius
+    addSubview(constrained: shadow)
+    NSLayoutConstraint.activate([
+      shadow.leadingAnchor.constraint(equalTo: leadingAnchor), shadow.trailingAnchor.constraint(equalTo: trailingAnchor),
+      shadow.topAnchor.constraint(equalTo: topAnchor), shadow.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
+    rowShadow = shadow
+    return shadow
+  }
 
   /// The fill is a layer in the view's own bounds.
   override func layout() {
@@ -398,13 +416,10 @@ final class PillView: NSView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       withoutActions {
         fillLayer.backgroundColor = fill?.cgColor
-        let shadow = customShadow ?? (SidebarFill.activeShadowColor, 2, 1)
-        let color = shadow.color.usingColorSpace(.sRGB) ?? shadow.color
-        fillLayer.shadowColor = color.withAlphaComponent(1).cgColor
-        fillLayer.shadowOpacity = hasShadow || customShadow != nil ? Float(color.alphaComponent) : 0
-        fillLayer.shadowRadius = shadow.radius
-        // Down, as the layer's geometry runs.
-        fillLayer.shadowOffset = CGSize(width: 0, height: shadow.y)
+        guard let customShadow else { return }
+        fillLayer.setShadowColor(customShadow.color)
+        fillLayer.shadowRadius = customShadow.radius
+        fillLayer.shadowOffset = CGSize(width: 0, height: customShadow.y)
       }
     }
   }
@@ -414,6 +429,70 @@ final class PillView: NSView {
     CATransaction.setDisableActions(true)
     change()
     CATransaction.commit()
+  }
+}
+
+/// The active row's shadow, tight and just below it. It shows only around the
+/// row: under the row's translucent fill, it would tint it grey.
+private final class RowShadowView: NSView {
+  /// Room around the row for all of the shadow.
+  private static let margin: CGFloat = 5
+
+  private let around = CAShapeLayer()
+  var cornerRadius: CGFloat = 0 {
+    didSet { if cornerRadius != oldValue { needsLayout = true } }
+  }
+
+  init() {
+    super.init(frame: .zero)
+    wantsLayer = true
+    clipsToBounds = false
+    around.fillRule = .evenOdd
+    layer?.mask = around
+    layer?.shadowRadius = 0.8
+    // Down, as the view's coordinates run.
+    layer?.shadowOffset = CGSize(width: 0, height: 1)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override var wantsUpdateLayer: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// AppKit runs it again when the appearance changes.
+  override func updateLayer() {
+    layer?.setShadowColor(SidebarFill.activeShadowColor)
+  }
+
+  /// The shadow's shape, with a hole in its mask where the row is.
+  override func layout() {
+    super.layout()
+    let row = CGPath.continuousRoundedRect(bounds, cornerRadius: cornerRadius)
+    let withHole = CGMutablePath()
+    withHole.addRect(bounds.insetBy(dx: -Self.margin, dy: -Self.margin))
+    withHole.addPath(row)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer?.shadowPath = row
+    around.path = withHole
+    CATransaction.commit()
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
+  }
+}
+
+extension CALayer {
+  /// Gives the layer's shadow `color` as the current appearance has it, its
+  /// alpha as the shadow's opacity.
+  fileprivate func setShadowColor(_ color: NSColor) {
+    let color = color.usingColorSpace(.sRGB) ?? color
+    shadowColor = color.withAlphaComponent(1).cgColor
+    shadowOpacity = Float(color.alphaComponent)
   }
 }
 

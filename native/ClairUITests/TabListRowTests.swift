@@ -32,7 +32,7 @@ struct TabListRowLayoutTests {
       .tab(
         TabCell.Content(
           tab: FakeTab(id: 1, title: Self.long, isAudible: isAudible, indicators: indicators, peekID: 2),
-          isActive: true, isWindowKey: true,
+          isActive: true,
           peek: FakeTab(id: 2, title: "Story", peekParentID: 1))), id: "tab", indent: 0)
     cell.setButtonHidden(false)
     return cell
@@ -58,7 +58,7 @@ struct TabListRowLayoutTests {
     renaming.show(
       .tab(
         TabCell.Content(
-          tab: FakeTab(id: 1, title: Self.long), isActive: false, isWindowKey: true, canPin: true,
+          tab: FakeTab(id: 1, title: Self.long), isActive: false, canPin: true,
           rename: RowRename(row: .tab(1), keepsButton: true))), id: "tab", indent: 0)
     expectSoundLayout(of: renaming, sizes: sizes())
   }
@@ -70,8 +70,7 @@ struct TabListRowLayoutTests {
     cell.show(
       .split(
         SplitCell.Content(
-          pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-          isWindowKey: true, button: .closeSplit, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
+          pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false, button: .closeSplit, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
       indent: 0)
     cell.showHover(true)
     expectSoundLayout(of: cell, sizes: sizes())
@@ -91,7 +90,7 @@ struct TabListRowLayoutTests {
             PinCell.Content(
               pin: FakePin(
                 id: "song", url: "https://song.example/", title: Self.long, tab: song, isAtPinnedURL: !navigated),
-              tab: song, peek: peek, isActive: true, isWindowKey: true)), id: "pin", indent: deepest)
+              tab: song, peek: peek, isActive: true)), id: "pin", indent: deepest)
         cell.setButtonHidden(hidden)
         expectSoundLayout(of: cell, sizes: sizes())
       }
@@ -107,8 +106,7 @@ struct TabListRowLayoutTests {
     split.show(
       .split(
         SplitCell.Content(
-          pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-          isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
+          pages: [Self.long, "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })), id: "split",
       indent: deepest)
     expectSoundLayout(of: split, sizes: sizes())
     split.showHover(true)
@@ -127,7 +125,7 @@ struct TabListRowLayoutTests {
       .pin(
         PinCell.Content(
           pin: FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call, isAtPinnedURL: false),
-          tab: call, peek: nil, isActive: true, isWindowKey: true)), id: "pin", indent: 7 * Metrics.Folder.indent)
+          tab: call, peek: nil, isActive: true)), id: "pin", indent: 7 * Metrics.Folder.indent)
     // In a container with a frame of its own, as the table's row: a window
     // would grow to fit the row instead.
     let window = NSWindow(
@@ -166,7 +164,7 @@ struct TabListRowLayoutTests {
     func content(rename: RowRename?) -> TabListContent {
       .namedSplit(
         NamedSplitCell.Content(
-          name: Self.long, pageCount: 2, isActive: true, isWindowKey: true, button: .closeSplit, rename: rename,
+          name: Self.long, pageCount: 2, isActive: true, button: .closeSplit, rename: rename,
           renameRow: .split(1), onActivate: {}, onButton: {}, menuItems: { [] }, onRenameEnd: { _, _ in }))
     }
     cell.show(content(rename: nil), id: "split", indent: 0)
@@ -193,7 +191,7 @@ struct TabListRowLayoutTests {
     let call = FakeTab(id: 1, title: Self.long, indicators: .microphone)
     let pin = FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call)
     let cell = PinCell(frame: .zero)
-    cell.show(.pin(PinCell.Content(pin: pin, tab: call, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    cell.show(.pin(PinCell.Content(pin: pin, tab: call, peek: nil, isActive: false)), id: "pin", indent: 0)
     cell.setButtonHidden(false)
     expectSoundLayout(of: cell, sizes: sizes())
   }
@@ -271,7 +269,7 @@ struct TabListRowLayoutTests {
       .pin(
         PinCell.Content(
           pin: FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call), tab: call, peek: nil,
-          isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+          isActive: false)), id: "pin", indent: 0)
     let pinWindow = laidOut(pin, width: 300)
     defer { pinWindow.contentView = nil }
     let pinChildren = try #require(pin.box.accessibilityChildren()) as [Any]
@@ -289,7 +287,7 @@ struct TabListRowLayoutTests {
     cell.show(
       .split(
         SplitCell.Content(
-          pages: pages, isActive: false, isWindowKey: true, button: .removePin, onActivate: {}, onButton: {},
+          pages: pages, isActive: false, button: .removePin, onActivate: {}, onButton: {},
           onChipClose: { _ in }, menuItems: { [] })), id: "split", indent: 0)
     cell.showHover(true)
     return cell
@@ -349,7 +347,7 @@ struct TabListRowLayoutTests {
     cell.show(
       .split(
         SplitCell.Content(
-          pages: pages, isActive: true, isWindowKey: true, button: .closeKeepingPins, onActivate: {}, onButton: {},
+          pages: pages, isActive: true, button: .closeKeepingPins, onActivate: {}, onButton: {},
           menuItems: { [] })), id: "split", indent: 0)
     return cell
   }
@@ -404,7 +402,7 @@ struct TabListRowLayoutTests {
     let call = FakeTab(id: 1, title: "Elsewhere", indicators: .camera)
     let pin = FakePin(id: "call", url: "https://call.example/", title: "Call", tab: call, isAtPinnedURL: false)
     let cell = PinCell(frame: .zero)
-    cell.show(.pin(PinCell.Content(pin: pin, tab: call, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+    cell.show(.pin(PinCell.Content(pin: pin, tab: call, peek: nil, isActive: false)), id: "pin", indent: 0)
     let window = laidOut(cell, width: 300)
     defer { window.contentView = nil }
     let dot = frame(of: try #require(view("clair.recordingDot", in: cell)), in: cell)
@@ -424,7 +422,7 @@ struct TabListRowLayoutTests {
       .pin(
         PinCell.Content(
           pin: FakePin(id: "away", url: "https://away.example/", title: "Away", tab: away, isAtPinnedURL: false),
-          tab: away, peek: nil, isActive: false, isWindowKey: true)), id: "pin", indent: 0)
+          tab: away, peek: nil, isActive: false)), id: "pin", indent: 0)
     let plainWindow = laidOut(plain, width: 300)
     defer { plainWindow.contentView = nil }
     let plainBack = frame(of: try #require(view("clair.backToPinnedURL", in: plain)), in: plain)
@@ -491,7 +489,7 @@ struct TabListRowLayoutTests {
       contentRect: NSRect(x: 0, y: 0, width: 228, height: 41), styleMask: .borderless, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
     window.contentView = cell
-    cell.show(.tab(TabCell.Content(tab: FakeTab(id: 1, title: "Away"), isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    cell.show(.tab(TabCell.Content(tab: FakeTab(id: 1, title: "Away"), isActive: false)), id: "a", indent: 0)
     let line = NSTextField.label("Back to Pinned URL", font: .systemFont(ofSize: 11))
     line.isHidden = true
     let end = cell.addLine(line)
@@ -533,7 +531,7 @@ struct TabListRowLayoutTests {
     cell.show(
       .tab(
         TabCell.Content(
-          tab: song, isActive: true, isWindowKey: true, canPin: true,
+          tab: song, isActive: true, canPin: true,
           rename: RowRename(row: .tab(1)), state: songState)), id: "a", indent: 0)
     cell.isPressed = true
     cell.setSplitPreview(SplitChipPage(title: "Song", icon: nil, tab: nil, pin: nil), side: .leading)
@@ -543,7 +541,7 @@ struct TabListRowLayoutTests {
     let quiet = FakeTab(id: 2, title: "Quiet")
     let quietState = TabRowState(quiet)
     cell.show(
-      .tab(TabCell.Content(tab: quiet, isActive: false, isWindowKey: true, state: quietState)), id: "b", indent: 0)
+      .tab(TabCell.Content(tab: quiet, isActive: false, state: quietState)), id: "b", indent: 0)
     cell.layoutSubtreeIfNeeded()
     #expect(!cell.showsSpeaker && cell.speakerRoom == TabCell.roomWithoutSpeaker)
     #expect(view("clair.tabSpeaker", in: cell) == nil)
@@ -574,7 +572,7 @@ struct TabListRowLayoutTests {
     defer { window.orderOut(nil) }
     cell.reducesMotion = { false }
     func show(_ tab: FakeTab, id: String = "a") {
-      cell.show(.tab(TabCell.Content(tab: tab, isActive: false, isWindowKey: true)), id: id, indent: 0)
+      cell.show(.tab(TabCell.Content(tab: tab, isActive: false)), id: id, indent: 0)
     }
     let quiet = FakeTab(id: 1, title: "Song")
     show(quiet)
@@ -616,14 +614,14 @@ struct TabListRowLayoutTests {
     defer { window.orderOut(nil) }
     cell.reducesMotion = { false }
     let quiet = FakeTab(id: 1, title: "Call")
-    cell.show(.tab(TabCell.Content(tab: quiet, isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    cell.show(.tab(TabCell.Content(tab: quiet, isActive: false)), id: "a", indent: 0)
     cell.layoutSubtreeIfNeeded()
     let icon = try #require(view("clair.tabFavicon", in: cell))
     let start = icon.frame.minX
     cell.show(
       .tab(
         TabCell.Content(
-          tab: quiet.with(isAudible: true, indicators: .microphone), isActive: false, isWindowKey: true)), id: "a",
+          tab: quiet.with(isAudible: true, indicators: .microphone), isActive: false)), id: "a",
       indent: 0)
     // The speaker is under way, and the favicon is already in its place.
     #expect(cell.showsSpeaker && cell.recordingDot?.isHidden == false)
@@ -674,8 +672,7 @@ struct TabListRowLayoutTests {
       cell.show(
         .split(
           SplitCell.Content(
-            pages: titles.map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false,
-            isWindowKey: true, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })),
+            pages: titles.map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: false, button: .removePin, onActivate: {}, onButton: {}, menuItems: { [] })),
         id: "split", indent: 0)
       cell.layoutSubtreeIfNeeded()
     }
@@ -696,8 +693,8 @@ struct TabListRowLayoutTests {
     defer { window.orderOut(nil) }
     cell.reducesMotion = { true }
     let quiet = FakeTab(id: 1, title: "Song")
-    cell.show(.tab(TabCell.Content(tab: quiet, isActive: false, isWindowKey: true)), id: "a", indent: 0)
-    cell.show(.tab(TabCell.Content(tab: quiet.with(isAudible: true), isActive: false, isWindowKey: true)), id: "a", indent: 0)
+    cell.show(.tab(TabCell.Content(tab: quiet, isActive: false)), id: "a", indent: 0)
+    cell.show(.tab(TabCell.Content(tab: quiet.with(isAudible: true), isActive: false)), id: "a", indent: 0)
     #expect(cell.speakerRoom == TabCell.roomWithSpeaker)
     #expect(view("clair.tabSpeaker", in: cell)?.alphaValue == 1)
   }

@@ -463,7 +463,7 @@ final class FolderPopoverRowView: ElementView {
       placeholder: .globe(size: Metrics.Row.faviconSize * PageIconView.pinGlobeShare))
     if titleLabel.stringValue != row.title { titleLabel.stringValue = row.title }
     if accessibilityLabel() != row.title { setAccessibilityLabel(row.title) }
-    pill.showRow(isActive: false, isHovered: isHighlighted, isWindowKey: true)
+    pill.showRow(isActive: false, isHovered: isHighlighted)
     button.show(
       row.button.systemImage, help: row.button.help,
       identifier: row.button == .closeKeepingPin ? "clair.folderPopoverClose" : "clair.folderPopoverRemove")

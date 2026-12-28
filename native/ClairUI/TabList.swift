@@ -402,8 +402,8 @@ struct TabList {
       return .pin(
         PinCell.Content(
           pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted,
-          isWindowKey: model.isWindowKey, moveTargets: moveTargets,
-          rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil, actions: actions,
+          moveTargets: moveTargets, rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil,
+          actions: actions,
           tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:))))
     case .pinned(.split(let split, _)):
       return SplitRows.pinned(split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions)
@@ -428,7 +428,7 @@ struct TabList {
     case .tab(let tab):
       return .tab(
         TabCell.Content(
-          tab: tab, isActive: tab.tabID == highlighted, isWindowKey: model.isWindowKey,
+          tab: tab, isActive: tab.tabID == highlighted,
           isIncognito: model.profileKind == .incognito, canPin: model.showsPins, peek: peeks[tab.tabID],
           moveTargets: moveTargets, rename: model.renaming?.row == .tab(tab.tabID) ? model.renaming : nil,
           actions: actions, state: model.rowState(of: tab), peekState: peeks[tab.tabID].map(model.rowState(of:))))
