@@ -101,17 +101,6 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     tabs(inSpace: spaceID).filter { $0.browserID == browserID }
   }
 
-  /// The tabs of a Space as the engine has them now. It reports a change
-  /// some time after the call that makes it, too late for the calls after it.
-  func currentTabs(inSpace spaceID: SpaceID) -> [any ClairTab] {
-    host?.tabs(inSpace: spaceID) ?? []
-  }
-
-  /// The pinned tab bound to a tab, as the engine has it now.
-  func currentPin(ofTab tabID: TabID, inSpace spaceID: SpaceID) -> (any ClairPin)? {
-    PinsLogic.allPins(host?.pinnedItems(inSpace: spaceID) ?? []).first { $0.tabID == tabID }
-  }
-
   /// A Space's pinned items, pinned tabs and folders, in its order.
   func pinnedItems(inSpace spaceID: SpaceID) -> [any ClairPinnedItem] {
     if let items = itemsBySpace[spaceID] {

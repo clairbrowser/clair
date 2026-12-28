@@ -795,10 +795,22 @@ struct TabListMotionTests {
     window = NSWindow(contentRect: scroll.frame, styleMask: .borderless, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
     window.contentView?.addSubview(scroll)
-    table = try #require(scroll.documentView as? TabListTableView)
+    // Before the window is anyone's to close.
+    guard let table = scroll.documentView as? TabListTableView else {
+      window.close()
+      throw CancellationError()
+    }
+    self.table = table
     scroll.layoutSubtreeIfNeeded()
     table.layoutSubtreeIfNeeded()
     coordinator.reducesMotion = { false }
+  }
+
+  /// Runs the run loop until `condition`, for at most two seconds.
+  private func run(until condition: () -> Bool) -> Bool {
+    let deadline = Date.now + 2
+    while !condition(), Date.now < deadline { RunLoop.main.run(until: .now + 0.005) }
+    return condition()
   }
 
   private static func list(_ tabs: [TabID], active: TabID, selected: Set<TabID> = []) -> TabListTable {
@@ -839,15 +851,14 @@ struct TabListMotionTests {
   /// at once, and its picture fades over the rows that move up, until the
   /// timer takes it away.
   @Test func aRowThatGoesFadesOverThoseMovingUp() throws {
+    defer { window.close() }
     coordinator.update(Self.list([1, 3, 4, 5], active: 1))
     #expect(table.numberOfRows == 4)
     let picture = try #require(coordinator.fadingPictures.first)
     #expect(coordinator.fadingPictures.count == 1)
     #expect(picture.superview === table && picture.frame == NSRect(x: 0, y: 41, width: table.bounds.width, height: 41))
     #expect(!moves(0) && moves(1) && moves(2))
-    let deadline = Date.now + 2
-    while !coordinator.fadingPictures.isEmpty, Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
-    #expect(coordinator.fadingPictures.isEmpty && picture.superview == nil)
+    #expect(run { coordinator.fadingPictures.isEmpty } && picture.superview == nil)
     // Reduce Motion fades nothing.
     coordinator.reducesMotion = { true }
     coordinator.update(Self.list([1, 4, 5], active: 1))
@@ -857,6 +868,7 @@ struct TabListMotionTests {
   /// sidebar, "Scrolling to the active tab", but not under a press, whose row
   /// stays under the pointer until the release, nor under a drag.
   @Test func theListScrollsToTheActiveTab() throws {
+    defer { window.close() }
     let clip = try #require(table.enclosingScrollView?.contentView)
     #expect(clip.bounds.minY == 0)
     coordinator.update(Self.list([1, 2, 3, 4, 5], active: 5))
@@ -881,6 +893,7 @@ struct TabListMotionTests {
   /// sidebar, "Dragging a row": the rows a drag carries are faint while it's
   /// over the list, and a split shows only once the drag has rested.
   @Test func aDragDimsItsRowsAndRestsToSplit() throws {
+    defer { window.close() }
     var time: TimeInterval = 0
     coordinator.now = { time }
     let drag = FakeDrag(.tab(2), over: table)
@@ -897,5 +910,42 @@ struct TabListMotionTests {
     _ = coordinator.updateDrag(FakeDrag(.rows([.tab(1), .tab(3)]), over: table))
     #expect(try (0..<4).map { try cell($0).isDimmed } == [true, false, true, false])
     coordinator.dragEnded()
+  }
+
+  private func mouseEvent(_ type: NSEvent.EventType) throws -> NSEvent {
+    try #require(
+      NSEvent.mouseEvent(
+        with: type, location: table.convert(NSPoint(x: 100, y: table.visibleRect.minY + 60), to: nil),
+        modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+        clickCount: 1, pressure: 1))
+  }
+
+  /// Regressions, in a window that shows, where the layers move: a press
+  /// during a scroll to a row left the list moving under the pointer, and a
+  /// row closed while it was still moving up faded where it would have ended.
+  @Test func aPressStopsTheScrollAndAMovingRowFadesWhereItIs() throws {
+    defer { window.close() }
+    window.orderFront(nil)
+    let clip = try #require(table.enclosingScrollView?.contentView)
+    coordinator.update(Self.list(Array(1...30), active: 1))
+    coordinator.update(Self.list(Array(1...30), active: 30))
+    try #require(run { clip.bounds.minY > 0 }, "The scroll didn't start")
+    _ = coordinator.mouseDown(try mouseEvent(.leftMouseDown), isFirstClick: false)
+    let stopped = clip.bounds.minY
+    #expect(stopped < 30 * 41 - 164)
+    RunLoop.main.run(until: .now + TabListChange.fadeDuration + 0.1)
+    #expect(clip.bounds.minY == stopped)
+    coordinator.mouseUp(try mouseEvent(.leftMouseUp))
+
+    coordinator.update(Self.list([1, 2, 3, 4], active: 1))
+    #expect(run { coordinator.fadingPictures.isEmpty })
+    coordinator.update(Self.list([1, 3, 4], active: 1))
+    let row = try #require(table.rowView(atRow: 1, makeIfNecessary: false)?.layer)
+    // Under way: it starts 41 pt down.
+    try #require(
+      run { row.presentation().map { (1..<40).contains($0.position.y - row.position.y) } == true }, "Row 3 didn't move up")
+    coordinator.update(Self.list([1, 4], active: 1))
+    let picture = try #require(coordinator.fadingPictures.last)
+    #expect(picture.frame.minY > 41 && picture.frame.minY < 82)
   }
 }

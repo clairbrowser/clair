@@ -877,6 +877,16 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
 }
 
+- (BOOL)splitPin:(ClairPinID)pinID
+         withTab:(ClairTabID)tabID
+            side:(ClairSplitSide)side {
+  tabs::TabInterface* tab = [self rowTabWithID:tabID];
+  return _browserWindow && pinID && tab &&
+         clair::SplitPinWithTab(_browserWindow, base::SysNSStringToUTF8(pinID),
+                                tab,
+                                /*tab_leading=*/side == ClairSplitSideLeading);
+}
+
 - (void)splitTabWithNewTab:(ClairTabID)tabID {
   if (tabs::TabInterface* tab = [self rowTabWithID:tabID]) {
     _browserWindow->SplitWithNewTab(tab);

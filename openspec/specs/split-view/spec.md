@@ -611,7 +611,7 @@ A Today tab, pinned tab or favorite dropped on the middle of another Today tab's
 - **THEN** "Docs" is listed just above "News", and no split is made
 
 ### Requirement: Dropping a tab on a pinned tab's row
-A Today tab dropped on the middle of a pinned tab's row, once the drag has rested there, SHALL make a pinned split of the two ("The pinned split row") in the pinned tab's place, in the section or in a folder, with the dropped tab focused, on the pointer's side. The pinned tab SHALL keep its pinned URL, its name and its page, which opens if it's closed. When either page can't be pinned, the drop SHALL make a Today split with a copy of the pinned tab's page instead.
+A Today tab dropped on the middle of a pinned tab's row, once the drag has rested there, SHALL make a pinned split of the two ("The pinned split row") in the pinned tab's place, in the section or in a folder, with the dropped tab focused, on the pointer's side. The pinned tab SHALL keep its pinned URL, its name and its page, which opens if it's closed. When the dropped tab can't be pinned, the drop SHALL make a Today split with a copy of the pinned tab's page, which stays as it was.
 
 #### Scenario: A closed pinned tab
 - **WHEN** the pinned section lists "News", "Mail", whose page is closed, and "Wiki", and the user drops the Today tab "Docs" on the middle of the row of "Mail", in the trailing half of the sidebar

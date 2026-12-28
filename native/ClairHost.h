@@ -1451,6 +1451,16 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)splitTab:(ClairTabID)tabID
          withTab:(ClairTabID)otherID
             side:(ClairSplitSide)side NS_SWIFT_NAME(split(tab:with:side:));
+// Makes a pinned split of the pinned tab and the Today tab `tabID`, on `side`,
+// focused, with equal panes, in the pinned tab's place, and shows it. The
+// pinned tab keeps its ID, pinned URL, title, icon, name and page, which opens
+// if it isn't; the tab is pinned at its own URL. Returns NO, with nothing
+// changed, for a page that can't be pinned, a favorite, a pin or a tab already
+// in a split, a tab that has a pin or is a Peek, and in an incognito or guest
+// window.
+- (BOOL)splitPin:(ClairPinID)pinID
+         withTab:(ClairTabID)tabID
+            side:(ClairSplitSide)side NS_SWIFT_NAME(split(pin:with:side:));
 // Makes a split of the tab and a new tab page, the new tab trailing and
 // focused, for Add Split View and the menus' New Tab. The command bar doesn't
 // open: ClairUI opens it. Ignored for a tab in a split or a Peek.

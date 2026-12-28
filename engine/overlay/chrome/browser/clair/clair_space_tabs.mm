@@ -1915,6 +1915,25 @@ std::string ClairSpaceTabs::PinTab(tabs::TabInterface* tab,
   return pin;
 }
 
+bool ClairSpaceTabs::PinBeside(tabs::TabInterface* tab,
+                               const std::string& pin,
+                               bool leading) {
+  if (!tab || !is_regular() || IsPlaceholder(tab->GetContents()) ||
+      !PinOf(tab).empty() || SpaceOf(tab).empty() || PeekParentOf(tab)) {
+    return false;
+  }
+  SpaceTag* tag = EnsureTag(tab->GetContents());
+  const std::string added = clair::ClairPinStore::Get()->AddToNewSplit(
+      pin, NewPinFrom(tab, tag->name), leading);
+  if (added.empty()) {
+    return false;
+  }
+  TakeIcon(tab, added);
+  tag->name.clear();
+  Bind(tab, added);
+  return true;
+}
+
 void ClairSpaceTabs::UnbindToToday(tabs::TabInterface* tab,
                                    const std::string& space,
                                    int index) {
@@ -3950,6 +3969,38 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   store->Remove(pin, /*remember=*/false);
   lists->TabOpened(
       OpenTabInSpace(window, url, space, index, std::string(), name));
+}
+
+bool SplitPinWithTab(ClairBrowserWindow* window,
+                     const std::string& pin,
+                     tabs::TabInterface* tab,
+                     bool tab_leading) {
+  ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
+  ClairPinStore* store = ClairPinStore::Get();
+  const Pin* record = store->Find(pin);
+  if (!lists || !window->splits() || !tab || tab->IsSplit() || !record ||
+      store->ProfileOf(*record) != ClairProfiles::IDOf(lists->profile()) ||
+      ClairSpaceTabs::ForWebContents(tab->GetContents()) != lists) {
+    return false;
+  }
+  const GURL url = record->url;
+  // From here the pinned tab is a pane of the split, saved, whatever becomes
+  // of its page.
+  if (!lists->PinBeside(tab, pin, tab_leading)) {
+    return false;
+  }
+  const tabs::TabHandle handle = tab->GetHandle();
+  tabs::TabInterface* page = lists->BoundTab(pin);
+  if (!page) {
+    page = OpenTabInSpace(window, url, std::string(), -1, pin, std::string());
+  }
+  window->ShowPinnedSplit(tab_leading ? handle.Get() : page,
+                          tab_leading ? page : handle.Get(), /*ratio=*/0.5);
+  // The dropped tab's pane, whichever was focused last.
+  if (tabs::TabInterface* dropped = handle.Get()) {
+    window->ActivateTab(dropped);
+  }
+  return true;
 }
 
 bool RestoreRemovedPin(ClairBrowserWindow* window) {

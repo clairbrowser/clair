@@ -45,7 +45,7 @@ The selection SHALL hold rows of the tab list of the Space the window shows: Tod
 - **THEN** the tile does what a Cmd+click on it did before, and it isn't selected
 
 ### Requirement: The active tab's row is selected
-While a row is selected, the row of the window's active tab SHALL count as selected with it: a drag, the menu and Cmd+W include it. A Cmd+click on it SHALL take it out, and another, or a Shift+click's range over it, SHALL put it back; the tab stays active. While the active tab has no row in the list, as a favorite's, the selection SHALL be the picked rows alone.
+While a row is selected, the row of the window's active tab SHALL count as selected with it: a drag, the menu and Cmd+W include it, unless it was taken out. A Cmd+click on it SHALL take it out, and another, or a Shift+click's range over it, SHALL put it back; the tab stays active. While the active tab has no row in the list, as a favorite's, the selection SHALL be the picked rows alone.
 
 #### Scenario: Counted with the others
 - **WHEN** "Mail" is the active Today tab and the user Cmd+clicks "News" and "Docs", then right-clicks "News"
@@ -95,7 +95,7 @@ A selected row SHALL show a fill of its own, about twice as dark as the fill of 
 
 #### Scenario: The active tab's row taken out
 - **WHEN** "Mail" is active, "News" is selected, and the user Cmd+clicks the row of "Mail" and moves the pointer away
-- **THEN** the row of "Mail" has no fill, until the selection ends
+- **THEN** the row of "Mail" has no fill, until it's selected again or the selection ends
 
 #### Scenario: Beside a row under the pointer
 - **WHEN** "News" is selected and the pointer is over the row of "Blog", which isn't

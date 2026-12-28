@@ -573,15 +573,18 @@ struct TabListSplitDropTests {
     let split = try #require(items[1].split)
     #expect(split.pins.map(\.url.absoluteString) == ["https://mail.example/", "https://docs.example/"])
     #expect(split.pins[1].tabID == docs.tabID)
-    // It keeps the page it had.
+    // It's the pin it was, with the page it had.
+    #expect(split.pins[0].pinID == mail)
     if isOpen { #expect(split.pins[0].tabID == page) }
     #expect(w.browser.activeTabID == docs.tabID)
     #expect(w.model.tabs.isEmpty)
   }
 
-  /// The pinned tab away from its pinned URL is pinned there still, and a tab
-  /// that can't be pinned makes a Today split with a copy.
-  @Test func aPinnedSplitKeepsThePinnedURL() throws {
+  /// A regression: the pinned tab was unpinned before the split was pinned,
+  /// so one the engine refused to pin lost it. A refused drop leaves it as it
+  /// was, and makes a Today split with a copy. Away from its pinned URL, it's
+  /// pinned there still.
+  @Test func aRefusedPinnedSplitKeepsThePinnedTab() throws {
     let w = PinWindow()
     let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
     w.browser.openPin(mail)
@@ -590,6 +593,7 @@ struct TabListSplitDropTests {
     let blank = w.browser.addTab(title: "Blank", url: "about:blank")
     w.controller.drop(.tab(blank.tabID), on: .split(onto: .pin(mail), side: .leading))
     #expect(w.pinTitles == ["Mail"] && w.model.spaces.pin(mail)?.tabID == page)
+    #expect(!w.browser.commands.contains { $0.hasPrefix("unpin") })
     #expect(w.host.tab(blank.tabID)?.isLeadingPane == true)
     let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
     w.controller.drop(.tab(docs.tabID), on: .split(onto: .pin(mail), side: .leading))

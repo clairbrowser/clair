@@ -407,7 +407,7 @@ Folders SHALL nest up to 7 deep, counting the outermost folder, as in Arc and Di
 - **THEN** neither a band nor an insertion line shows, and a drop there leaves "Trip" where it was
 
 #### Scenario: Beside the seventh
-- **WHEN** "Trip" holds no folder, and the user moves the drag from the middle of the row of "G" to its upper or lower edge
+- **WHEN** "Trip" holds no folder, "G" lists nothing, and the user moves the drag from the middle of the row of "G" to its upper or lower edge
 - **THEN** the insertion line shows above or below "G", and a drop there puts "Trip" there, in "F"
 
 #### Scenario: A folder that holds folders

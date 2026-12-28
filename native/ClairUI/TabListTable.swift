@@ -225,6 +225,8 @@ struct TabListTable {
     private struct RowPicture {
       let row: Int
       let frame: NSRect
+      /// How far down from there it was drawn, still moving to its place.
+      let moved: CGFloat
       let image: NSImage
     }
 
@@ -441,6 +443,21 @@ struct TabListTable {
       }
     }
 
+    /// Stops a scroll to a row where it has got to, as a press or a drag
+    /// begins: what's under the pointer stays there.
+    private func stopReveal() {
+      guard revealTop != nil, let scroll else { return }
+      revealTop = nil
+      revealCount += 1
+      let clip = scroll.contentView
+      let origin = clip.bounds.origin
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0
+        clip.animator().setBoundsOrigin(origin)
+      }
+      scroll.reflectScrolledClipView(clip)
+    }
+
     /// Shows row `index` in `cell`, its indent following a slide that lasts
     /// `slide`.
     private func show(_ index: Int, in cell: TabListCell, slide: TimeInterval? = nil) {
@@ -559,7 +576,7 @@ struct TabListTable {
         Self.settle(rowView, from: distances[staying[index]] - shift)
       }
       for picture in fade.pictures {
-        let overlay = TabListSlideOverlay(frame: picture.frame.offsetBy(dx: 0, dy: -shift))
+        let overlay = TabListSlideOverlay(frame: picture.frame.offsetBy(dx: 0, dy: picture.moved - shift))
         overlay.addSubview(Self.imageView(of: picture, in: overlay.bounds))
         table.addSubview(overlay)
         fadingPictures.append(overlay)
@@ -627,7 +644,10 @@ struct TabListTable {
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let image = NSImage(size: view.bounds.size)
         image.addRepresentation(bitmap)
-        return RowPicture(row: row, frame: table.rect(ofRow: row), image: image)
+        let moved = view.layer.flatMap { layer in
+          layer.presentation().map { -Self.up($0.position.y - layer.position.y, for: layer) }
+        }
+        return RowPicture(row: row, frame: table.rect(ofRow: row), moved: moved ?? 0, image: image)
       }
     }
 
@@ -819,6 +839,7 @@ struct TabListTable {
         clearFeedback()
         return []
       }
+      if !isDropTargeted { stopReveal() }
       isDropTargeted = true
       show(drop.place, in: table)
       // A move, which every sidebar drag allows, draws no badge.
@@ -956,6 +977,7 @@ struct TabListTable {
     /// also brings its window forward.
     func mouseDown(_ event: NSEvent, isFirstClick: Bool) -> Bool {
       endPress()
+      stopReveal()
       guard let table, let row = row(at: point(of: event)) else {
         // The list's empty space ends the selection, before the press drags
         // the window.

@@ -398,7 +398,10 @@ struct TabListRowLayoutTests {
     let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail", tab: FakeTab(id: 1))
     cell.show(.pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: isActive)), id: "pin", indent: 0)
     let window = laidOut(cell, width: 228)
-    defer { window.contentView = nil }
+    defer {
+      window.contentView = nil
+      window.close()
+    }
     cell.reducesMotion = { false }
     cell.setButtonHidden(false)
     cell.button.performClick(nil)
@@ -411,7 +414,10 @@ struct TabListRowLayoutTests {
   @Test func theSplitPreviewSlides() throws {
     let cell = fullTabCell()
     let window = laidOut(cell, width: 228)
-    defer { window.contentView = nil }
+    defer {
+      window.contentView = nil
+      window.close()
+    }
     let page = SplitChipPage(title: "A", icon: nil, tab: nil, pin: nil)
     func animated() throws -> (slot: String?, chip: String?) {
       let preview = try #require(view("clair.splitPreview", in: cell))
