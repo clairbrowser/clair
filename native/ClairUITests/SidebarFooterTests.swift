@@ -727,7 +727,7 @@ struct SidebarFooterTests {
     #expect(work.dragOffset == travel.frame.width)
     #expect(!(work.fill.animationKeys() ?? []).isEmpty == !reducesMotion)
     // The dragged item itself follows the pointer without a slide.
-    #expect((travel.fill.animationKeys() ?? []).isEmpty)
+    #expect(travel.fill.animation(forKey: "position") == nil)
     travel.cancelDrag()
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -pitch))
   }

@@ -65,7 +65,7 @@ struct SpacePagerTests {
     #expect(pager.page == nil)
     #expect(form != nil)
     #expect(pager.leaving === (reducesMotion ? nil : page))
-    #expect((form?.layer?.animation(forKey: "slide") != nil) == !reducesMotion)
+    #expect((page?.layer?.animation(forKey: "slide") != nil) == !reducesMotion)
     // The name typed as the form comes in doesn't keep the page there.
     w.model.newSpaceForm?.name = "Work"
     #expect(runLoop(within: 2) { pager.leaving == nil })

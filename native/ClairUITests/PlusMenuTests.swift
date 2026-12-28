@@ -233,8 +233,8 @@ struct PlusMenuViewTests {
     #expect(view.rows.map { $0.isAccessibilityEnabled() } == [true, true, false, true])
   }
 
-  /// "Return", "Down from New Space", "Return with no row highlighted" and
-  /// "Esc with no row highlighted", as key events: the keys once reached no
+  /// "Return", "Down from New Space", "Return with no row highlighted",
+  /// "Down with no row highlighted" and Esc, as key events: the keys once reached no
   /// command, swallowed with the beep of the keys that do nothing.
   @Test func theKeys() throws {
     let view = view()
@@ -261,9 +261,10 @@ struct PlusMenuViewTests {
     view.pointerMoved(to: middle(of: 0, in: view))
     view.pointerMoved(to: nil)
     try press("\r", 36)
-    try press(down, 125)
     #expect(chosen == [.newFolder])
     #expect(view.highlight.row == nil)
+    try press(down, 125)
+    #expect(view.highlight.row == 0)
     try press("\u{1b}", 53)
     #expect(escaped == 1)
   }
