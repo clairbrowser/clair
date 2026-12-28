@@ -27,19 +27,6 @@ enum SiteControlCenterLogic {
     return !["chrome", "devtools", "view-source", "file"].contains(scheme)
   }
 
-  /// Whether the pill says the tab's connection is secure. Chromium decides,
-  /// but for a page it rates neither way: that's secure when it never leaves
-  /// this Mac, as one a server on it sends or one of Clair's or an extension's
-  /// own, and isn't otherwise, as a page that failed to load.
-  static func isConnectionSecure(for tab: (any ClairTab)?) -> Bool {
-    guard let tab else { return false }
-    return switch tab.securityLevel {
-    case .secure: true
-    case .none: tab.isLocalHTTPPage || ["chrome", "chrome-extension"].contains(tab.url?.scheme?.lowercased())
-    default: false
-    }
-  }
-
   /// The site whose protected media message the "Settings" section's switch
   /// is for, or nil for no switch: a known service's, or `site`, the page's
   /// own, where the user turned the message off or where it showed because the
@@ -278,7 +265,7 @@ final class SiteControlCenterView: NSView {
     grid.show(SiteControlCenterLogic.ordered(model.extensionActions))
     let tab = model.activeTab
     siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: tab?.url)
-    siteInfo.isSecure = SiteControlCenterLogic.isConnectionSecure(for: tab)
+    siteInfo.level = tab?.securityLevel ?? .none
     showSettings()
     let gap = suggestion == nil ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.sectionGap
     // Measured from the tiles, which end short of the grid.
@@ -755,10 +742,12 @@ final class AddExtensionTileView: IconButton {
   }
 }
 
-/// The footer's pill, which says whether the page's connection is secure and
-/// opens Chromium's page info: a lock, closed or open, and the text on the
-/// tiles' fill, darker under the pointer, with 12 pt each side of them, as high
-/// as the footer. On `IconButton`, as big as its content.
+/// The footer's pill, which opens Chromium's page info and says how secure
+/// Chromium rates the page: a closed lock and "Secure", the red crossed-out
+/// lock (`NotSecureMark`) and "Not Secure", or, for a page it rates neither
+/// way, "Site Info" alone. On the tiles' fill, darker under the pointer, with
+/// 12 pt each side of what it shows, as high as the footer. On `IconButton`,
+/// as big as its content.
 final class SiteInfoPillView: IconButton {
   static let secure = String(
     localized: "Secure", bundle: #bundle,
@@ -769,14 +758,14 @@ final class SiteInfoPillView: IconButton {
   static let notSecure = String(
     localized: "Not Secure", bundle: #bundle,
     comment: """
-      Button in the Site Control Center, beside an open lock: the page's connection isn't secure. Shows the page's \
-      connection, cookies and permissions.
+      Button in the Site Control Center, beside a crossed-out lock: the page's connection isn't secure. Shows the \
+      page's connection, cookies and permissions.
       """)
   static let siteInfo = String(
     localized: "Site Info", bundle: #bundle,
     comment: """
-      VoiceOver's hint for the Site Control Center's "Secure" or "Not Secure" button: what it shows, the page's \
-      connection, cookies and permissions.
+      Button in the Site Control Center. Shows the page's connection, cookies and permissions. Also VoiceOver's \
+      hint for the button while it reads "Secure" or "Not Secure" instead.
       """)
 
   private static let color = NSColor.primary(opacity: 0.85)
@@ -785,9 +774,9 @@ final class SiteInfoPillView: IconButton {
   let label = NSTextField.label(
     font: .systemFont(ofSize: 13, weight: .medium), color: SiteInfoPillView.color, isElement: false, takesClicks: false)
 
-  /// Whether the page's connection is secure, which the lock and the text say.
-  var isSecure = false {
-    didSet { if isSecure != oldValue { showConnection() } }
+  /// How secure Chromium rates the page, which the lock and the text say.
+  var level = SecurityLevel.none {
+    didSet { if level != oldValue { showLevel() } }
   }
 
   init() {
@@ -795,17 +784,25 @@ final class SiteInfoPillView: IconButton {
     content.symbol.isHidden = true
     // The text is whole: the pill is as wide as it and the lock.
     label.setContentCompressionResistancePriority(.control, for: .horizontal)
-    lock.contentTintColor = Self.color
-    // Of one colour over what shows through the popover.
+    // Of one colour with the text over what shows through the popover.
     lock.isVibrant = label.allowsVibrancy
-    for view in [lock, label] as [NSView] { content.addSubview(constrained: view) }
+    // It leaves the lock out while that's hidden.
+    let row = NSStackView()
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fill
+    row.spacing = SiteControlCenterMetrics.pillGap
+    row.hugsItsViewsAcross()
+    for view in [lock, label] as [NSView] {
+      row.addArrangedSubview(view)
+      row.holds(view)
+    }
+    content.addSubview(constrained: row)
     let padding = SiteControlCenterMetrics.pillPadding
     NSLayoutConstraint.activate([
-      lock.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
-      lock.centerYAnchor.constraint(equalTo: content.centerYAnchor),
-      label.leadingAnchor.constraint(equalTo: lock.trailingAnchor, constant: SiteControlCenterMetrics.pillGap),
-      label.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
-      label.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+      row.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
+      row.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
+      row.centerYAnchor.constraint(equalTo: content.centerYAnchor),
       heightAnchor.constraint(equalToConstant: SiteControlCenterMetrics.footerHeight),
     ])
     hasHoverBackground = false
@@ -813,15 +810,28 @@ final class SiteInfoPillView: IconButton {
     cornerRadius = ExtensionButtonView.tileCornerRadius
     // It has no tooltip.
     showsTooltip = false
-    setAccessibilityHelp(Self.siteInfo)
     content.showFill(hovered: false, animated: false)
-    showConnection()
+    showLevel()
   }
 
-  private func showConnection() {
-    lock.show(isSecure ? "lock.fill" : "lock.open.fill", size: 12, weight: .semibold)
-    label.stringValue = isSecure ? Self.secure : Self.notSecure
-    accessibilityText = label.stringValue
+  private func showLevel() {
+    switch level {
+    case .secure: show(Self.secure, lock: "lock.fill", color: Self.color)
+    case .warning, .dangerous: show(Self.notSecure, lock: NotSecureMark.symbolName, color: NotSecureMark.color)
+    default: show(Self.siteInfo)
+    }
+  }
+
+  private func show(_ text: String, lock name: String? = nil, color: NSColor? = nil) {
+    lock.isHidden = name == nil
+    if let name {
+      lock.show(name, size: 12, weight: .semibold)
+      lock.contentTintColor = color
+    }
+    label.stringValue = text
+    accessibilityText = text
+    // What a click shows, where the text says something else.
+    setAccessibilityHelp(text == Self.siteInfo ? nil : Self.siteInfo)
   }
 
   /// Its content's size, not a fixed one.

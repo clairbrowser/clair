@@ -98,19 +98,6 @@ struct SiteControlCenterLogicTests {
     #expect(!URLDisplay.showsNotSecure(for: nil))
   }
 
-  /// "The connection in the pill": Chromium's level, and of the pages it rates
-  /// neither way, those that never leave this Mac are secure.
-  @Test(arguments: [
-    ("https://a.com/", SecurityLevel.secure, false, true), ("http://a.com/", .warning, false, false),
-    ("https://expired.example/", .dangerous, false, false), ("https://failed.example/", .none, false, false),
-    ("http://localhost:3000/", .none, true, true), ("http://localhost:3001/", .none, false, false),
-    ("chrome-extension://abc/a.html", .none, false, true), ("about:blank", .none, false, false),
-  ])
-  func theConnectionFollowsChromiumsLevel(url: String, level: SecurityLevel, isLocal: Bool, isSecure: Bool) {
-    let tab = FakeTab(id: 1, url: url, securityLevel: level, isLocalHTTPPage: isLocal)
-    #expect(SiteControlCenterLogic.isConnectionSecure(for: tab) == isSecure)
-  }
-
   @Test func aBadgeColourGetsTheTextThatContrastsMore() {
     #expect(ExtensionBadgeColors.text(nil, background: .yellow) == .black)
     #expect(ExtensionBadgeColors.text(nil, background: NSColor(srgbRed: 0, green: 0, blue: 0.5, alpha: 1)) == .white)
@@ -500,6 +487,25 @@ struct SiteControlCenterViewTests {
         "open https://chromewebstore.google.com/ \(open)", "open chrome://settings/content \(open)",
       ])
     #expect(log.dismissed == 4)
+  }
+
+  /// "The connection in the pill": a lock and its words for a level that says
+  /// something, else "Site Info" alone, with no room left for the lock.
+  @Test(arguments: [
+    (SecurityLevel.secure, "Secure", true), (.warning, "Not Secure", true), (.dangerous, "Not Secure", true),
+    (.none, "Site Info", false),
+  ])
+  func thePillFollowsChromiumsLevel(level: SecurityLevel, text: String, hasLock: Bool) {
+    let tab = w.browser.addTab(title: "Other", url: "https://other.example/")
+    w.browser.change(tab.with(securityLevel: level))
+    settle()
+    let pill = content.siteInfo
+    #expect(pill.label.stringValue == text && pill.accessibilityLabel() == text)
+    #expect(pill.accessibilityHelp() == (hasLock ? "Site Info" : nil))
+    #expect(pill.lock.isHidden != hasLock)
+    let label = pill.convert(pill.label.alignmentRect(forFrame: pill.label.bounds), from: pill.label)
+    #expect(hasLock ? label.minX > 24 : nearly(label.minX, 12, in: content), "\(label)")
+    #expect(nearly(pill.bounds.maxX - label.maxX, 12, in: content))
   }
 
   @Test func siteInfoOpensThePageInfoAndCloses() {

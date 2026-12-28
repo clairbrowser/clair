@@ -19,7 +19,7 @@ final class FakeTab: NSObject, ClairTab {
   let isNewTabPage: Bool
   let isNotSecure: Bool
   let securityLevel: SecurityLevel
-  let isLocalHTTPPage: Bool
+  let isLocalHTTPPage = false
   let favicon: NSImage?
   let isLoading: Bool
   let loadProgress: Double
@@ -53,7 +53,7 @@ final class FakeTab: NSObject, ClairTab {
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
     isLeadingPane: Bool = false, splitRatio: Double = 0.5, splitName: String? = nil, favicon: NSImage? = nil,
     mediaPlayback: MediaPlayback = .none, mediaActions: MediaActions = [], playsSilentVideo: Bool = false,
-    securityLevel: SecurityLevel? = nil, isLocalHTTPPage: Bool = false
+    securityLevel: SecurityLevel? = nil
   ) {
     tabID = id
     self.mediaPlayback = mediaPlayback
@@ -80,7 +80,6 @@ final class FakeTab: NSObject, ClairTab {
     let level = securityLevel ?? (isNotSecure ? .warning : self.url?.scheme == "https" ? .secure : .none)
     self.securityLevel = level
     self.isNotSecure = level == .warning || level == .dangerous
-    self.isLocalHTTPPage = isLocalHTTPPage
     self.isLoading = isLoading
     self.loadProgress = loadProgress
     self.canGoBack = canGoBack
@@ -101,7 +100,7 @@ final class FakeTab: NSObject, ClairTab {
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
     splitRatio: Double? = nil, splitName: String?? = nil, infobars: [any ClairInfobar]? = nil,
     favicon: NSImage?? = nil, mediaPlayback: MediaPlayback? = nil, mediaActions: MediaActions? = nil,
-    playsSilentVideo: Bool? = nil
+    playsSilentVideo: Bool? = nil, securityLevel: SecurityLevel? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -118,8 +117,7 @@ final class FakeTab: NSObject, ClairTab {
       splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon,
       mediaPlayback: mediaPlayback ?? self.mediaPlayback, mediaActions: mediaActions ?? self.mediaActions,
       playsSilentVideo: playsSilentVideo ?? self.playsSilentVideo,
-      securityLevel: isNotSecure == nil && url == nil ? securityLevel : nil,
-      isLocalHTTPPage: url == nil && isLocalHTTPPage)
+      securityLevel: securityLevel ?? (isNotSecure == nil && url == nil ? self.securityLevel : nil))
   }
 
   /// A copy outside any split.

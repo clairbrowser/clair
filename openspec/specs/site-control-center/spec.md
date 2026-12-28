@@ -1,7 +1,7 @@
 # site-control-center Specification
 
 ## Purpose
-Defines the native Site Control Center that the site-controls button opens: the grid of extensions, their pin badges, the tile for adding extensions, the settings for the page's site, the pill that says whether its connection is secure, and the "…" menu, following Arc.
+Defines the native Site Control Center that the site-controls button opens: the grid of extensions, their pin badges, the tile for adding extensions, the settings for the page's site, the pill that says how secure it is, and the "…" menu, following Arc.
 
 ## Requirements
 
@@ -180,7 +180,7 @@ Turning the switch off SHALL turn the message off for the page's site, and turni
 - **THEN** no message shows then, and one shows the next time a tab arrives at Netflix
 
 ### Requirement: Site Info
-The Site Control Center's footer SHALL have a pill for the page's site. Clicking it SHALL close the Site Control Center and open Chromium's page info for the active tab, attached to the site-controls button, showing its connection security and permissions. The pill's VoiceOver hint SHALL be "Site Info". The pill SHALL be hidden for `chrome:`, `devtools:`, `view-source:` and `file:` pages.
+The Site Control Center's footer SHALL have a pill for the page's site. Clicking it SHALL close the Site Control Center and open Chromium's page info for the active tab, attached to the site-controls button, showing its connection security and permissions. While the pill reads anything but "Site Info", that SHALL be its VoiceOver hint. The pill SHALL be hidden for `chrome:`, `devtools:`, `view-source:` and `file:` pages.
 
 #### Scenario: HTTPS page
 - **WHEN** the active tab shows an HTTPS page and the user clicks the pill
@@ -191,7 +191,7 @@ The Site Control Center's footer SHALL have a pill for the page's site. Clicking
 - **THEN** its footer shows no pill
 
 ### Requirement: The connection in the pill
-The pill SHALL say whether the page's connection is secure, with a closed lock and "Secure" or an open lock and "Not Secure", and SHALL follow the page as that changes. It SHALL say "Secure" when Chromium rates the page as secure and, of the pages Chromium rates neither way, for one this Mac serves itself over HTTP (from `localhost` or another loopback address) and for one of Clair's or an extension's own. It SHALL say "Not Secure" for every other page.
+The pill SHALL say how secure Chromium rates the page: a closed lock and "Secure" where it rates the page as secure, the red crossed-out lock of the URL field and "Not Secure" where it warns about the page or rates it as dangerous, and "Site Info" with no lock where it does neither. It SHALL follow the page as that changes.
 
 #### Scenario: A secure page
 - **WHEN** the active tab shows `https://example.com/` and the Site Control Center opens
@@ -199,19 +199,15 @@ The pill SHALL say whether the page's connection is secure, with a closed lock a
 
 #### Scenario: A certificate error
 - **WHEN** the active tab shows an HTTPS page the user reached past a certificate warning
-- **THEN** the pill reads "Not Secure" beside an open lock
+- **THEN** the pill reads "Not Secure" beside a red crossed-out lock
 
 #### Scenario: Plain HTTP
 - **WHEN** the active tab shows `http://example.com/`
-- **THEN** the pill reads "Not Secure" beside an open lock
+- **THEN** the pill reads "Not Secure" beside a red crossed-out lock
 
-#### Scenario: A page from this Mac
-- **WHEN** the active tab shows a page a server on this Mac sends, such as `http://localhost:3000/`
-- **THEN** the pill reads "Secure" beside a closed lock
-
-#### Scenario: A page that failed to load
-- **WHEN** the active tab shows Chromium's error page for `https://example.com/`, or for `http://localhost:3000/` with no server running
-- **THEN** the pill reads "Not Secure" beside an open lock
+#### Scenario: A page Chromium rates neither way
+- **WHEN** the active tab shows `http://localhost:3000/`, `about:blank`, an extension's page or a page that failed to load
+- **THEN** the pill reads "Site Info" with no lock, and clicking it opens page info
 
 ### Requirement: More menu
 The footer's trailing end SHALL have a "…" button whose menu offers "Manage Extensions…", which opens Chromium's extensions page in a new tab, "Add Extension…", which opens the Chrome Web Store in a new tab, and "All Site Settings…", which opens Chromium's site settings in a new tab. Choosing an item SHALL close the Site Control Center.

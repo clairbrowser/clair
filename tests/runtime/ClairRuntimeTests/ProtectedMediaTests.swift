@@ -95,9 +95,6 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     let toggle = browser.ui.descendants(matching: .any).matching(identifier: "clair.suggestSafari").firstMatch
     browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
     try require(toggle.waitForExistence(timeout: 10), "The Site Control Center has no switch for the site")
-    // Plain HTTP from this Mac, which only the engine tells from a page that
-    // failed to load: both have Chromium's neutral level.
-    XCTAssertEqual(browser.ui.buttons["clair.siteInfo"].label, "Secure", "The pill doesn't call this Mac's page secure")
     closed = await Harness.wait(for: 5) { !balloon.exists }
     XCTAssertTrue(closed, "The balloon shows with the Site Control Center")
     toggle.click()
