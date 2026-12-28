@@ -54,8 +54,8 @@ enum SpaceHeaderEdit: Equatable {
 /// name alone slides aside for it, and a click anywhere on the header
 /// collapses or expands the pinned section; the More button opens its menu,
 /// as a right-click does. Rename Space… turns the name into a field, with
-/// "Done" where the More button is, until the keyboard leaves it. A row or tile dropped on it is pinned
-/// last, under Arc's band.
+/// "Done" where the More button is, until the keyboard leaves it. A row or tile
+/// dropped on it is pinned last, under Arc's band.
 ///
 /// Laid out by constraints: the icon and the name, or its field, in a row
 /// whose start slides aside for the chevron when there's no icon, the name cut
@@ -578,8 +578,8 @@ final class SpaceHeaderView: ElementView {
   }
 }
 
-/// The header but for the room under it: what hovers, and what VoiceOver reads as the
-/// Space's name.
+/// The header but for the room under it: what hovers, and what VoiceOver reads
+/// as the Space's name.
 final class SpaceHeaderStrip: ElementView {
   var onHover: ((Bool) -> Void)?
   /// The icon buttons keep their hover in a window that isn't key, and so
