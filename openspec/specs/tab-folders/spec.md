@@ -56,7 +56,7 @@ Tabs › New Folder… SHALL open a dialog titled "New Folder…" with a field, 
 - **THEN** no folder is added
 
 ### Requirement: The folder row
-A folder's row SHALL show a folder icon and its name, bold, as in Arc. Its items SHALL be listed under it while it's open, indented 16 pt from it. The icon SHALL be drawn open while the folder is open, closed while it's closed, and closed with "•••" while it's closed and lists a tab. The icon SHALL have Arc's closed and open shapes, filled and tinted with the Mac's accent colour, where Arc's takes its Space's colour.
+A folder's row SHALL show a folder icon and its name, in medium weight. Its items SHALL be listed under it while it's open, indented 16 pt from it. The icon SHALL be drawn open while the folder is open, closed while it's closed, and closed with "•••" while it's closed and lists a tab. The icon SHALL have Arc's closed and open shapes, 16 pt closed, shaded towards the bottom, tinted with the Mac's accent colour in Light Mode and drawn in greys in Dark Mode.
 
 #### Scenario: Open
 - **WHEN** the folder "Docs" holds "Spec" and "Plan" and is open
@@ -84,10 +84,10 @@ A folder's row SHALL show a folder icon and its name, bold, as in Arc. Its items
 
 #### Scenario: Dark Mode
 - **WHEN** the sidebar is in Dark Mode and the accent colour is blue
-- **THEN** a folder's icon has a nearly white outline, a lighter blue back and a blue front
+- **THEN** a folder's icon has a pale grey outline, and a back and a front of one dark grey, a little lighter than the sidebar
 
 #### Scenario: Another accent colour
-- **WHEN** the user changes the Mac's accent colour to green
+- **WHEN** the sidebar is in Light Mode and the user changes the Mac's accent colour to green
 - **THEN** every folder's icon is tinted green, without a relaunch
 
 ### Requirement: Opening and closing a folder
@@ -116,6 +116,21 @@ A click on a folder's row SHALL open it if it's closed, whether or not it lists 
 #### Scenario: Opening the outer folder again
 - **WHEN** "Docs" holds "Drafts", which is closed, and "Notes", which is open, and the user closes "Docs" and opens it again
 - **THEN** "Drafts" is closed and "Notes" is open
+
+### Requirement: Renaming a folder with a double-click
+Two clicks on a folder's name within 0.25 seconds SHALL turn the name into its field, selected, as Rename… does, and leave the folder open or closed as it was before them. Two slower clicks, or two on its icon, SHALL each open or close the folder.
+
+#### Scenario: Two quick clicks on the name
+- **WHEN** the user clicks the name of the closed folder "Docs" twice within 0.25 seconds, types "Specs" and presses Return
+- **THEN** the row reads "Specs", and the folder is closed
+
+#### Scenario: Two slower clicks
+- **WHEN** the user clicks the name of the closed folder "Docs" twice, 0.4 seconds apart
+- **THEN** the folder opens and closes, and no field shows
+
+#### Scenario: On the icon
+- **WHEN** the user clicks the icon of the closed folder "Docs" twice within 0.25 seconds
+- **THEN** the folder opens and closes, and no field shows
 
 ### Requirement: Folders in a collapsed pinned section
 Collapsing the pinned section SHALL hide its folders with its pinned tabs, except the active row, even when it's in a folder. A Space with folders and no other pinned tabs SHALL show the header's chevron. Expanding the section SHALL show each folder open or closed as it was.
@@ -526,7 +541,7 @@ While the pointer rests on a closed folder's row, a popover SHALL show beside th
 - **THEN** the popover shows beside the revealed sidebar
 
 ### Requirement: The popover's tabs
-The popover SHALL list every pinned tab in the folder, at any depth, in the sidebar's order, as one flat list without rows for the folders in it, and each page of a pinned split as a row of its own. Each row SHALL show the tab's icon and its name, or else its title. A tab without a favicon SHALL show a globe, or a spinner while its page loads.
+The popover SHALL list every pinned tab in the folder, at any depth, in the sidebar's order, as one flat list without rows for the folders in it, and each pinned split as one row. A row SHALL show the tab's icon and its name, or else its title. A split's SHALL show an icon for each page, 20 points apart, and its name, or else both titles with a line between, the longer cut first where they don't fit. A tab without a favicon SHALL show a globe, or a spinner while its page loads.
 
 #### Scenario: The order
 - **WHEN** "Docs" holds "Spec" and then "Plan", and "Plan" was shown last
@@ -538,14 +553,18 @@ The popover SHALL list every pinned tab in the folder, at any depth, in the side
 
 #### Scenario: A split
 - **WHEN** "Docs" holds a pinned split of "News" and "Plan"
-- **THEN** the popover lists "News" and "Plan" in a row each
+- **THEN** the popover lists them in one row, with both icons and then "News", a line and "Plan"
+
+#### Scenario: A named split
+- **WHEN** the user has named that split "Reading"
+- **THEN** its row shows both icons and "Reading"
 
 #### Scenario: A tab without a favicon
 - **WHEN** "Docs" holds "Spec", whose page has no favicon and isn't loading
 - **THEN** the row of "Spec" in the popover shows a globe before its name
 
 ### Requirement: Buttons on the popover's rows
-A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") on the selected tab and × ("Remove Pin") on any other, its page open or not, as `pinned-tabs` defines. On a split's page it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.
+A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") on the selected tab and × ("Remove Pin") on any other, its page open or not, as `pinned-tabs` defines. On a split it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.
 
 #### Scenario: A tab that isn't open
 - **WHEN** the popover of "Docs" shows "Spec" and "Plan", neither open, and the pointer is on "Plan"
@@ -564,8 +583,8 @@ A row under the pointer SHALL show the button its tab's row shows in the sidebar
 - **THEN** "Plan" leaves the folder and the popover, its page closes, and the window keeps its tab
 
 #### Scenario: A page of a split
-- **WHEN** the window shows the pinned split of "News" and "Plan", and the user clicks − on "News" in the popover
-- **THEN** both pages close, and both rows stay
+- **WHEN** the window shows the pinned split of "News" and "Plan", and the user clicks − on its row in the popover
+- **THEN** both pages close, and the row stays
 
 #### Scenario: While searching
 - **WHEN** the user has typed "pl", the popover lists "Plan" and "Planner", and the user clicks × on "Plan"
@@ -595,7 +614,7 @@ The popover SHALL be centred vertically on the folder's row, moved up or down as
 - **THEN** the popover shows that tab, at the size it had
 
 ### Requirement: Searching a folder
-The field SHALL have the keyboard as the popover shows, so typing searches at once. The list SHALL keep the tabs whose name, title or URL contains the text, in any case, in the same order. With none, it SHALL show "No tabs matching that search".
+The field SHALL have the keyboard as the popover shows, so typing searches at once. The list SHALL keep the tabs whose name, title or URL contains the text, in any case, in the same order, and a split when its name or either page's does. With none, it SHALL show "No tabs matching that search".
 
 #### Scenario: By title
 - **WHEN** "Docs" holds "Walnut" and "Kiwi", and the user types "WAL" in its popover
@@ -614,7 +633,7 @@ The field SHALL have the keyboard as the popover shows, so typing searches at on
 - **THEN** every tab is listed again
 
 ### Requirement: Choosing a tab in the popover
-The first row SHALL be highlighted as the popover shows and after each change of the text. Down and Up SHALL move the highlight and go round at the ends. Return, or a click on a row, SHALL show that tab, loading its page if it isn't open, and close the popover; a split's page SHALL show in its split. The folder SHALL stay closed and list the tab. The row under the pointer SHALL be highlighted too. A row's menu SHALL hold Copy Link, and rows SHALL NOT be draggable.
+The first row SHALL be highlighted as the popover shows and after each change of the text. Down and Up SHALL move the highlight and go round at the ends. Return, or a click on a row, SHALL show that tab, loading its page if it isn't open, and close the popover; a split's row SHALL show the split. The folder SHALL stay closed and list the tab. The row under the pointer SHALL be highlighted too. A row's menu SHALL hold Copy Link, or a split's Copy Links, and rows SHALL NOT be draggable.
 
 #### Scenario: A click
 - **WHEN** the popover of the closed folder "Docs" shows "Spec", whose page isn't open, and the user clicks it
@@ -629,8 +648,12 @@ The first row SHALL be highlighted as the popover shows and after each change of
 - **THEN** the third is highlighted
 
 #### Scenario: A page of a split
-- **WHEN** the user clicks "Plan", the trailing page of a split, in the popover
-- **THEN** the window shows the split, with the keyboard in the page of "Plan"
+- **WHEN** the user clicks the row of an open split whose trailing page had the keyboard last
+- **THEN** the window shows the split, with the keyboard in that page
+
+#### Scenario: A split that isn't open
+- **WHEN** the user clicks the row of a split of "News" and "Plan" whose pages aren't open
+- **THEN** both load as a split, with the keyboard in the page of "News"
 
 #### Scenario: Return with no match
 - **WHEN** the popover shows "No tabs matching that search", and the user presses Return
@@ -639,6 +662,10 @@ The first row SHALL be highlighted as the popover shows and after each change of
 #### Scenario: A row's menu
 - **WHEN** the user right-clicks "Spec" in the popover and chooses Copy Link
 - **THEN** the clipboard holds the link of "Spec", as Copy Link in the sidebar copies it
+
+#### Scenario: A split's menu
+- **WHEN** the user right-clicks a split's row in the popover and chooses Copy Links
+- **THEN** the clipboard holds both pages' links, a line each
 
 ### Requirement: When the popover shows
 The popover SHALL show once the pointer has rested on the row for about 0.4 seconds, also on a folder just closed under it, its first frame coming about 0.45 seconds after the pointer reached the row, as in Arc. It SHALL NOT show for an open folder, for one without tabs at any depth, in a window that isn't key, during a drag, while a menu is open, or while the folder is renamed. While it shows, the folder's row SHALL stay highlighted, as in Arc.
@@ -672,7 +699,7 @@ The popover SHALL show once the pointer has rested on the row for about 0.4 seco
 - **THEN** no popover shows
 
 ### Requirement: When the popover goes
-With nothing typed, the popover SHALL go about 0.1 seconds after the pointer has left the row, the popover and the room between them, as in Arc. With text typed, it SHALL stay wherever the pointer is. Esc, a click outside it, the window losing the keyboard to another window, and anything that keeps it from showing SHALL close it at once. After Esc it SHALL NOT show again until the pointer has left the row. As it goes, the keyboard SHALL go back to where it was, unless a tab was chosen.
+The popover SHALL go about 0.1 seconds after the pointer has left the row, the popover and the room between them, unless the user has typed in it, even if the field is empty again, pressed Up or Down or opened a row's menu. Esc, a click outside, the window losing the keyboard, and anything that keeps it from showing SHALL close it at once. After Esc it SHALL NOT show again until the pointer has left the row. As it goes, the keyboard SHALL go back to where it was, unless a tab was chosen.
 
 #### Scenario: Into the popover
 - **WHEN** the popover shows, and the pointer moves from the folder's row straight into it
@@ -689,6 +716,14 @@ With nothing typed, the popover SHALL go about 0.1 seconds after the pointer has
 #### Scenario: Leaving with text typed
 - **WHEN** the user has typed "wal" in the popover, and the pointer moves over the page
 - **THEN** the popover stays, and goes when the user presses Esc or clicks the page
+
+#### Scenario: Leaving after the field was cleared
+- **WHEN** the user has typed "wal" and deleted it, and the pointer moves over the page
+- **THEN** the popover stays
+
+#### Scenario: Leaving after an arrow key
+- **WHEN** the user has pressed Down in the popover, with nothing typed, and the pointer moves over the page
+- **THEN** the popover stays
 
 #### Scenario: Another folder
 - **WHEN** the popover of "Docs" shows with nothing typed, and the pointer moves to the row of the closed folder "Trip" and rests there

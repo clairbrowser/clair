@@ -340,7 +340,7 @@ Separate Tabs, in a pane's split menu, the split row's menu and View, SHALL end 
 - **THEN** the sidebar lists "News" and then "Docs" where the split's row was, and the window shows "Docs" alone
 
 ### Requirement: The split row
-In the sidebar, a split SHALL show as one row with a chip per tab, in pane order, each with the tab's favicon and title (or custom name), truncated to share the row, as in Arc. The chips SHALL be about 3 points apart, as in Arc. While the split isn't selected, a thin divider SHALL separate them, in that gap. While it's selected, the row SHALL be highlighted and each chip SHALL show as its own grey pill, in the same place as before, as in Arc.
+In the sidebar, a split SHALL show as one row with a chip per tab, in pane order, each with the tab's favicon and title (or custom name), truncated to share the row, as in Arc. The chips SHALL be 4 points apart. While the split isn't selected, a thin divider SHALL separate them, in that gap. While it's selected, the row SHALL be highlighted and each chip SHALL show as its own grey pill, in the same place as before, as in Arc.
 
 #### Scenario: A split in Today
 - **WHEN** a Space has the Today tabs "Mail" and a split of "News" and "Docs"
@@ -529,6 +529,17 @@ A pinned split SHALL show in the pinned section as a split row, with the titles 
 #### Scenario: Closing one that isn't selected
 - **WHEN** the pages of a pinned split are open, the window shows another tab, and the user clicks the split's ×
 - **THEN** both pages close, the split leaves the pinned section, and the window keeps its tab
+
+### Requirement: The pinned split's row as its pages close
+As the − on a pinned split's row is clicked, the row, named or not, SHALL jump to 90 % of its size about its centre and spring back without a bounce in about 0.24 seconds, which shows that it stays. With Reduce Motion on, it SHALL keep its size.
+
+#### Scenario: Clicking −
+- **WHEN** the window shows a pinned split and the user clicks its −
+- **THEN** the row jumps smaller and springs back, in its place
+
+#### Scenario: Clicking ×
+- **WHEN** the user clicks × on a pinned split that isn't selected
+- **THEN** the row goes without a jump
 
 ### Requirement: Pages of a pinned split
 A pinned or favorited split SHALL keep a pinned URL for each page. Selecting it SHALL open each page that isn't open, as a split. Its row or tile SHALL show no "/" and offer no Back to Pinned URL; a double-click on a favorited split's tile goes back to it ("Clicking the favorite split tile").
