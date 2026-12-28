@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <limits>
 #include <map>
-#include <memory>
 #include <set>
 #include <utility>
 
@@ -72,7 +71,6 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/apple/url_conversions.h"
-#include "net/base/url_util.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/image/image.h"
@@ -382,7 +380,6 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize isNewTabPage = _isNewTabPage;
 @synthesize isNotSecure = _isNotSecure;
 @synthesize securityLevel = _securityLevel;
-@synthesize isLocalHTTPPage = _isLocalHTTPPage;
 @synthesize favicon = _favicon;
 @synthesize isLoading = _isLoading;
 @synthesize loadProgress = _loadProgress;
@@ -439,15 +436,11 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                                         url_formatter::IDNToUnicode(url.host()))
                                   : nil;
     _isNewTabPage = clair::IsNewTabPageURL(url);
-    const std::unique_ptr<security_state::VisibleSecurityState> security =
-        chrome_security_state::GetVisibleSecurityState(contents);
     const security_state::SecurityLevel security_level =
-        security_state::GetSecurityLevel(*security);
+        chrome_security_state::GetSecurityLevel(contents);
     _isNotSecure = security_level == security_state::WARNING ||
                    security_level == security_state::DANGEROUS;
     _securityLevel = SecurityLevelOf(security_level);
-    _isLocalHTTPPage = url.SchemeIs(url::kHttpScheme) &&
-                       net::IsLocalhost(url) && !security->is_error_page;
     std::u16string title = contents->GetTitle();
     _title = base::SysUTF16ToNSString(title.empty() ? url_formatter::FormatUrl(url)
                                                     : title);

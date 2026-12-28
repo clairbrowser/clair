@@ -766,9 +766,6 @@ NS_SWIFT_NAME(ClairTab)
 @property(nonatomic, readonly) BOOL isNotSecure;
 // Chromium's rating of the page, for what `isNotSecure` can't tell apart.
 @property(nonatomic, readonly) ClairSecurityLevel securityLevel;
-// Whether this Mac served the page itself over plain HTTP: its host is
-// localhost or another loopback one, and it isn't an error page.
-@property(nonatomic, readonly) BOOL isLocalHTTPPage;
 // The page's favicon, or nil while it has none, as on the new tab page.
 @property(nonatomic, readonly, nullable) NSImage *favicon;
 // Whether the tab is loading a new document in its main frame, the state in

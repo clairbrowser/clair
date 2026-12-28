@@ -19,7 +19,6 @@ final class FakeTab: NSObject, ClairTab {
   let isNewTabPage: Bool
   let isNotSecure: Bool
   let securityLevel: SecurityLevel
-  let isLocalHTTPPage = false
   let favicon: NSImage?
   let isLoading: Bool
   let loadProgress: Double
