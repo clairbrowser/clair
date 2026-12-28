@@ -257,24 +257,28 @@ struct PageAreaTests {
     #expect(browser.host.tab(mail.tabID).map { $0.splitRatio > 0.5 } == true)
   }
 
-  /// Within 20 points of the centre the panes are equal; past it, not.
-  @Test func theDividerSnapsWithin20PointsOfTheCentre() {
+  /// Within 12 points of the centre the panes are equal; past it, not.
+  @Test func theDividerSnapsWithin12PointsOfTheCentre() {
     makeSplit(ratio: 0.3)
     let width = panes.panesView.bounds.width
-    panes.dragDivider(to: width / 2 + 19)
+    panes.dragDivider(to: width / 2 + 11)
     #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
-    panes.dragDivider(to: width / 2 + 25)
+    panes.dragDivider(to: width / 2 + 14)
     #expect(browser.host.tab(mail.tabID)?.splitRatio != 0.5)
   }
 
-  /// The panes keep their ratio as the window resizes, also in a window too
-  /// small for two 210-point pages.
-  @Test func theRatioHoldsAsTheWindowResizes() {
+  /// As the window resizes, the panes keep their ratio as far as each page
+  /// keeps 210 points, are equal in a window too small for two such pages, and
+  /// take one size for each of the window's, which Chromium draws the page at.
+  @Test func thePanesKeepTheirLeastWidthAsTheWindowResizes() throws {
     makeSplit(ratio: 0.3)
-    #expect(abs(shownRatio - 0.3) < 0.005)
-    for width: CGFloat in [900, 2000, 500, 1400] {
-      controller.resize(to: NSSize(width: width, height: 900))
-      #expect(abs(shownRatio - 0.3) < 0.01, "at \(width) pt: \(shownRatio)")
+    let page = try #require(browser.pageView(for: mail.tabID))
+    for (width, leading) in [(900.0, 210.0), (2000, nil), (500, nil), (1400, nil), (860, 210)] as [(CGFloat, CGFloat?)] {
+      let sizes = widths(of: page) { controller.resize(to: NSSize(width: width, height: 900)) }
+      let room = panes.panesView.bounds.width - SplitLogic.gap
+      let expected = leading ?? (room < 2 * SplitLogic.minimumPageWidth ? room / 2 : room * 0.3)
+      #expect(abs(frame(of: area.card).width - expected) <= 0.5, "at \(width) pt: \(frame(of: area.card).width)")
+      #expect(sizes.count <= 1, "at \(width) pt the page took \(sizes)")
     }
     // Nothing chose a ratio meanwhile.
     #expect(abs((browser.host.tab(mail.tabID)?.splitRatio ?? 0) - 0.3) < 0.001)
@@ -319,7 +323,7 @@ struct PageAreaTests {
     makeSplit(ratio: 0.3)
     browser.setSplitRatio(0.6, of: mail.tabID)
     settle()
-    controller.resize(to: NSSize(width: 700, height: 600))
+    controller.resize(to: NSSize(width: 900, height: 600))
     browser.swapSplit(of: docs.tabID)
     settle()
     controller.model.isPageFullscreen = true
@@ -344,6 +348,37 @@ struct PageAreaTests {
     settle()
     #expect(browser.host.tab(mail.tabID)?.splitRatio == 0.5)
     #expect(abs(shownRatio - 0.5) < 0.005)
+  }
+
+  // MARK: Swapping the panes
+
+  /// Each pane slides from where its page was, at the width it had there, the
+  /// focused one on top; with Reduce Motion, neither does.
+  @Test(arguments: [false, true])
+  func swappedPanesSlideToTheirNewPlaces(reducesMotion: Bool) throws {
+    makeSplit(ratio: 0.4)
+    showWindow()
+    panes.reducesMotion = { reducesMotion }
+    defer { controller.browserWindow.orderOut(nil) }
+    let old = [area.card, area.secondCard].map(frame(of:))
+    browser.swapSplit(of: docs.tabID)
+    func slides(_ layer: CALayer?) -> [String: CGFloat] {
+      let slides = (layer?.animationKeys() ?? []).compactMap { layer?.animation(forKey: $0) as? CABasicAnimation }
+      return slides.reduce(into: [:]) { found, slide in
+        if let path = slide.keyPath, let from = slide.fromValue as? CGFloat { found[path] = from }
+      }
+    }
+    for (index, card) in [area.card, area.secondCard].enumerated() {
+      let moved = slides(card.layer)["transform.translation.x"]
+      let width = slides(card.container.layer)["bounds.size.width"]
+      let onTop = slides(card.superview?.superview?.layer)["zPosition"]
+      if reducesMotion {
+        #expect(moved == nil && width == nil && onTop == nil)
+      } else {
+        #expect(moved == old[1 - index].minX - old[index].minX && width == old[1 - index].width)
+        #expect((onTop != nil) == card.showsFocusRing)
+      }
+    }
   }
 
   // MARK: The divider's slide, interrupted
@@ -388,21 +423,21 @@ struct PageAreaTests {
   /// Another split shown before the slide's next frame takes its own
   /// ratio, not the one the slide left.
   @Test func anotherSplitDuringTheSlideShowsItsRatio() throws {
-    makeSplit(ratio: 0.3)
+    makeSplit(ratio: 0.4)
     let news = browser.addTab(title: "News", url: "https://news.example/", activate: false)
     let plan = browser.addTab(title: "Plan", url: "https://plan.example/", activate: false)
     browser.split(tab: news.tabID, with: plan.tabID, side: .trailing)
-    browser.setSplitRatio(0.7, of: news.tabID)
+    browser.setSplitRatio(0.6, of: news.tabID)
     browser.setActive(mail.tabID)
     showWindow()
     defer { controller.browserWindow.orderOut(nil) }
-    #expect(abs(shownRatio - 0.3) < 0.01)
+    #expect(abs(shownRatio - 0.4) < 0.01)
     panes.centreDivider()
     #expect(panes.ratioAnimator.isRunning)
     browser.setActive(news.tabID)
     #expect(run(within: 1) { !panes.ratioAnimator.isRunning })
     settle()
-    #expect(abs(shownRatio - 0.7) < 0.01, "\(shownRatio)")
+    #expect(abs(shownRatio - 0.6) < 0.01, "\(shownRatio)")
     #expect(!browser.commands.contains { $0.hasPrefix("setSplitRatio 0.5") })
   }
 
@@ -506,11 +541,11 @@ struct PageAreaTests {
     #expect(frame(of: area.secondCard).maxX == area.paneArea.maxX)
   }
 
-  /// Over a split, the pane under the pointer is the zone, in front of it,
-  /// at an unequal ratio too, and nothing slides; a tab already in the split
-  /// makes none.
+  /// Over a split, the pane under the pointer takes the ring from the focused
+  /// one, at an unequal ratio too, behind its Peek too, with no zone and no
+  /// slide; a tab already in the split changes nothing.
   @Test(arguments: [0, 1])
-  func overASplitThePaneUnderThePointerIsTheZone(pane: Int) {
+  func overASplitThePaneUnderThePointerTakesTheRing(pane: Int) {
     makeSplit(ratio: 0.3)
     let other = browser.addTab(title: "Other", url: "https://other.example/", activate: false)
     settle()
@@ -522,14 +557,19 @@ struct PageAreaTests {
     #expect(drop.zone?(.tab(docs.tabID), point) == nil)
     controller.model.pageDrop = .pane(pane)
     settle()
-    #expect(frame(of: area.dropZone) == frame(of: card))
-    let order = area.subviews
-    #expect(order.firstIndex(of: area.dropZone)! > order.firstIndex(of: panes.view)!)
+    #expect(card.showsFocusRing && !(pane == 0 ? area.secondCard : area.card).showsFocusRing)
+    #expect(area.dropZone.isHidden)
     #expect(area.panesAtRest && panesFrame == area.paneArea)
     // Over the gap, the nearer pane.
     let gap = drop.convert(
       CGPoint(x: panes.panesView.dividerRect.midX + (pane == 0 ? -2 : 2), y: 100), from: panes.panesView)
     #expect(drop.zone?(.tab(other.tabID), gap) == .pane(pane))
+    browser.openPeek(of: docs.tabID, title: "Peek", url: "https://peek.example/")
+    settle()
+    #expect(card.showsFocusRing && card.container.layer?.borderColor?.alpha == 1)
+    controller.model.pageDrop = nil
+    settle()
+    #expect(area.secondCard.showsFocusRing && area.secondCard.container.layer?.borderColor?.alpha == 0)
   }
 
   /// In a window that shows, the slide animates; a drag leaving mid-slide
@@ -620,6 +660,13 @@ struct PageAreaTests {
     settle()
     #expect(area.card.showsFocusRing && !area.secondCard.showsFocusRing)
     #expect(area.card.container.layer?.borderWidth == 2 && area.secondCard.container.layer?.borderWidth == 0)
+    // The glow goes with the ring, in Dark Mode alone, under both panes.
+    for name in [NSAppearance.Name.aqua, .darkAqua] {
+      controller.browserWindow.appearance = NSAppearance(named: name)
+      settle()
+      #expect(area.card.glow.isHidden == (name == .aqua) && area.secondCard.glow.isHidden)
+    }
+    #expect(area.card.superview?.superview?.layer?.zPosition == -1)
     browser.separateSplit(of: mail.tabID)
     settle()
     #expect(!area.card.showsFocusRing)

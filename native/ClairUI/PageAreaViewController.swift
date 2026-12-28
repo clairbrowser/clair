@@ -62,23 +62,13 @@ final class PageAreaViewController: NSViewController {
   }
 
   /// Over a single page, the page slides to the half the pointer isn't
-  /// over, and the zone shows behind it in the freed half; over a split,
-  /// the pane under the pointer is the zone, in front of it, and nothing
-  /// slides (`split-view`, "Dragging a tab onto the page", "Dropping on a
-  /// split page"). A split the drop made, or page full screen, ends the
-  /// slide at once.
+  /// over, and the zone shows behind it in the freed half (`split-view`,
+  /// "Dragging a tab onto the page"). Over a split nothing slides and no zone
+  /// shows: the pane under the pointer takes the ring (`PaneViewController`).
+  /// A split the drop made, or page full screen, ends the slide at once.
   private func place(drop: SplitLogic.DropZone?, inSplit: Bool, fullScreen: Bool) {
-    var shown = fullScreen ? nil : drop
-    var side: SplitSide?
-    switch shown {
-    case .half(let half):
-      if inSplit { shown = nil } else { side = half }
-    case .pane:
-      if !inSplit { shown = nil }
-    case nil:
-      break
-    }
-    pageArea.showDropZone(shown)
+    let side: SplitSide? = if !inSplit, !fullScreen, case .half(let half) = drop { half } else { nil }
+    pageArea.showDropZone(side)
     guard pageArea.slideSide != side || isSliding && (inSplit || fullScreen) else { return }
     let animated = !inSplit && !fullScreen && pageArea.window?.isVisible == true && !reducesMotion()
     slideMotion += 1
@@ -183,7 +173,7 @@ final class PageAreaView: NSView {
   let secondCard: PageCardView
   /// Takes tabs dragged onto the page.
   let pageDrop = PageDropView()
-  /// The half or the pane a dragged tab would land in.
+  /// The half a dragged tab would land in.
   let dropZone = DropZoneView()
   /// Move the window from the top of the page: the leading card's page and
   /// the trailing card's.
@@ -206,13 +196,12 @@ final class PageAreaView: NSView {
   private var trailingPin: NSLayoutConstraint!
   /// Whether the pins move, which leaves their constants to the animation.
   var isSlideMoving = false
-  /// The drop zone's four places: the two halves behind the panes, and the
-  /// two panes in front of them, made once the cards are in the page area.
-  private var zonePlaces: [SplitLogic.DropZone: [NSLayoutConstraint]] = [:]
-  /// Whether what follows the cards themselves is made: the zone's places
-  /// on the panes, the indicator's centres on them and the strip.
+  /// The drop zone's places: the two halves.
+  private var zonePlaces: [SplitSide: [NSLayoutConstraint]] = [:]
+  /// Whether what follows the cards themselves is made: the indicator's
+  /// centres on them and the strip.
   private var followsCards = false
-  private var shownZone: SplitLogic.DropZone?
+  private var shownZone: SplitSide?
   /// The loading indicator, centred on the card, or a split's focused pane.
   private var indicatorCentres: [NSLayoutConstraint] = []
   private var indicatorCentre = 0
@@ -230,9 +219,9 @@ final class PageAreaView: NSView {
     wantsLayer = true
     addLayoutGuide(cardGuide)
     dropZone.isHidden = true
-    // In the order they're drawn: the drop zone behind the panes until it's
-    // a pane's, the strips over the panes' pages, the Peeks over both panes,
-    // and the indicator in the inset.
+    // In the order they're drawn: the drop zone behind the panes, the strips
+    // over the panes' pages, the Peeks over both panes, and the indicator in
+    // the inset.
     let content = paneHoverBands + [topInset, dropZone, panesRoot] + dragStrips
     for view in content + [pageDrop, card.peek, secondCard.peek, loadingIndicator] {
       addSubview(constrained: view)
@@ -264,7 +253,7 @@ final class PageAreaView: NSView {
         dropZone.bottomAnchor.constraint(equalTo: cardGuide.bottomAnchor),
       ]
     }
-    zonePlaces = [.half(.leading): half(.leading), .half(.trailing): half(.trailing)]
+    zonePlaces = [.leading: half(.leading), .trailing: half(.trailing)]
     indicatorCentres = [loadingIndicator.centerXAnchor.constraint(equalTo: cardGuide.centerXAnchor)]
     NSLayoutConstraint.activate(
       [
@@ -307,13 +296,10 @@ final class PageAreaView: NSView {
   }
 
   /// Makes what follows the cards, once the split view holds them: the
-  /// drop zone over each pane, the indicator over each, and the strip at the
-  /// top of each pane's page.
+  /// indicator over each, and the strip at the top of each pane's page.
   private func followCards() {
     guard !followsCards, card.isDescendant(of: self), secondCard.isDescendant(of: self) else { return }
     followsCards = true
-    zonePlaces[.pane(0)] = PageCardView.pin(dropZone, to: card)
-    zonePlaces[.pane(1)] = PageCardView.pin(dropZone, to: secondCard)
     indicatorCentres += [card.centerXAnchor, secondCard.centerXAnchor].map {
       loadingIndicator.centerXAnchor.constraint(equalTo: $0)
     }
@@ -413,19 +399,16 @@ final class PageAreaView: NSView {
     return view.convert(CGPoint(x: divider.midX, y: divider.midY), from: panesView).x
   }
 
-  /// Shows the drop zone in one of its places, or hides it: the halves
-  /// behind the panes, which slide away from them, and the panes in front.
-  func showDropZone(_ zone: SplitLogic.DropZone?) {
-    // A place not made yet shows nothing.
-    let zone = zone.flatMap { zonePlaces[$0] == nil ? nil : $0 }
-    guard zone != shownZone else { return }
+  /// Shows the drop zone in a half, behind the panes, which slide away from
+  /// it, or hides it.
+  func showDropZone(_ side: SplitSide?) {
+    guard side != shownZone else { return }
     if let shownZone { NSLayoutConstraint.deactivate(zonePlaces[shownZone] ?? []) }
-    shownZone = zone
-    dropZone.isHidden = zone == nil
-    guard let zone else { return }
-    NSLayoutConstraint.activate(zonePlaces[zone] ?? [])
-    let inFront: Bool = if case .pane = zone { true } else { false }
-    order(dropZone, inFrontOf: panesRoot, inFront)
+    shownZone = side
+    dropZone.isHidden = side == nil
+    guard let side else { return }
+    dropZone.side = side
+    NSLayoutConstraint.activate(zonePlaces[side] ?? [])
   }
 
   /// Moves the panes, as a whole, to the half `side` doesn't free, or back
@@ -450,15 +433,6 @@ final class PageAreaView: NSView {
 
   /// Whether the panes are on both edges of the page area, at rest.
   var panesAtRest: Bool { slideSide == nil && leadingPin.constant == 0 && trailingPin.constant == 0 }
-
-  /// Puts `view` just in front of `other`, or just behind it, without
-  /// taking it out of the view, which would drop its constraints.
-  private func order(_ view: NSView, inFrontOf other: NSView, _ inFront: Bool) {
-    var order = subviews.filter { $0 !== view }
-    guard let index = order.firstIndex(where: { $0 === other }) else { return }
-    order.insert(view, at: inFront ? index + 1 : index)
-    orderSubviews(order)
-  }
 }
 
 /// The top of a pane, from the window's top to a little below its header,

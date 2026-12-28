@@ -21,6 +21,29 @@ struct SplitLogicTests {
     #expect(uneven[0].width == 300 && uneven[1].width == 700)
   }
 
+  /// Each page keeps its least width, taken from the wider pane, and the
+  /// panes are equal where two such pages don't fit.
+  @Test(arguments: [
+    (width: 610.0, ratio: 0.3, leading: 210.0), (610, 0.8, 390), (430, 0.3, 210), (429, 0.3, 210), (310, 0.8, 150),
+  ])
+  func aNarrowAreaTakesFromTheWiderPane(width: Double, ratio: Double, leading: Double) {
+    let panes = SplitLogic.paneFrames(in: CGRect(x: 0, y: 0, width: width, height: 700), ratio: ratio)
+    #expect(panes[0].width == leading && panes[1].maxX == width)
+  }
+
+  /// Beside the docked sidebar a drag is still the sidebar's.
+  @Test func theSidebarsBandTakesNoDrop() {
+    #expect(SplitLogic.belongsToSidebar(CGPoint(x: 49, y: 10), in: area, sidebarIsDocked: true))
+    #expect(!SplitLogic.belongsToSidebar(CGPoint(x: 50, y: 10), in: area, sidebarIsDocked: true))
+    #expect(!SplitLogic.belongsToSidebar(CGPoint(x: 11, y: 10), in: area, sidebarIsDocked: false))
+  }
+
+  @Test func onlyTheSamePanesTheOtherWayRoundAreASwap() {
+    #expect(SplitLogic.isSwap(from: [1, 2], to: [2, 1]))
+    #expect(!SplitLogic.isSwap(from: [1, 2], to: [2, 3]))
+    #expect(!SplitLogic.isSwap(from: [], to: [2, 1]) && !SplitLogic.isSwap(from: [1, 2], to: []))
+  }
+
   @Test func theDividerKeepsEachPageWideEnough() {
     // 1000 pt beside the gap: each page at least 210 pt.
     #expect(SplitLogic.ratio(forDividerAt: 0, width: 1010, current: 0.5) == 0.21)
@@ -31,7 +54,7 @@ struct SplitLogicTests {
   }
 
   @Test func theDividerSnapsToEqualPanesNearTheCentre() {
-    #expect(SplitLogic.snappedRatio(forDividerAt: 520, width: 1010, current: 0.5) == 0.5)
+    #expect(SplitLogic.snappedRatio(forDividerAt: 516, width: 1010, current: 0.4) == 0.5)
     #expect(SplitLogic.snappedRatio(forDividerAt: 600, width: 1010, current: 0.5) != 0.5)
   }
 
@@ -282,6 +305,18 @@ private final class WidthRecorder: NSObject {
   }
 }
 
+/// Every width `view` takes while `body` runs.
+@MainActor
+func widths(of view: NSView, during body: () -> Void) -> Set<CGFloat> {
+  let recorder = WidthRecorder()
+  view.postsFrameChangedNotifications = true
+  NotificationCenter.default.addObserver(
+    recorder, selector: #selector(WidthRecorder.changed(_:)), name: NSView.frameDidChangeNotification, object: view)
+  body()
+  NotificationCenter.default.removeObserver(recorder)
+  return recorder.widths
+}
+
 /// The window's split view.
 @MainActor
 struct SplitWindowTests {
@@ -438,17 +473,6 @@ struct SplitWindowTests {
     #expect(controller.model.shownSplit == nil)
   }
 
-  /// Every width a view takes while `body` runs.
-  private func widths(of view: NSView, during body: () -> Void) -> Set<CGFloat> {
-    let recorder = WidthRecorder()
-    view.postsFrameChangedNotifications = true
-    NotificationCenter.default.addObserver(
-      recorder, selector: #selector(WidthRecorder.changed(_:)), name: NSView.frameDidChangeNotification, object: view)
-    body()
-    NotificationCenter.default.removeObserver(recorder)
-    return recorder.widths
-  }
-
   /// Switching between a split and a single tab resized pages to the other
   /// layout's width, the one arriving before the panes changed or the one
   /// leaving after, so each page a switch showed or brought back drew at
@@ -475,7 +499,7 @@ struct SplitWindowTests {
       }
     }
     var newsWidths: Set<CGFloat> = []
-    let mailWidths = widths(of: mailPage) { newsWidths = self.widths(of: newsPage, during: switches) }
+    let mailWidths = widths(of: mailPage) { newsWidths = widths(of: newsPage, during: switches) }
     #expect(mailWidths.subtracting([half]).isEmpty, "\(mailWidths) but \(half)")
     #expect(newsWidths.subtracting([whole]).isEmpty, "\(newsWidths) but \(whole)")
     #expect(mailPage.frame.width == half && newsPage.frame.width == whole)

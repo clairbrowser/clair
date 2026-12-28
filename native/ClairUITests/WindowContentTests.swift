@@ -104,8 +104,10 @@ struct WindowControlsMetricsTests {
 }
 
 struct SpringValueTests {
+  let spring = SpringCurve(response: 0.2, dampingRatio: 0.9)
+
   @Test func settlesOnItsTarget() {
-    var value = SpringValue(0)
+    var value = SpringValue(0, spring: spring)
     value.animate(to: 1, at: 0)
     #expect(value.isMoving)
     value.step(at: 0.05)
@@ -116,7 +118,7 @@ struct SpringValueTests {
   }
 
   @Test func turningAroundStartsFromWhereItIs() {
-    var value = SpringValue(0)
+    var value = SpringValue(0, spring: spring)
     value.animate(to: 1, at: 0)
     value.step(at: 0.05)
     let midway = value.value

@@ -99,16 +99,17 @@ struct PageDragTests {
     #expect(model.shownSplit?.paneIDs == [mail.tabID, docs.tabID])
   }
 
-  /// A drag that leaves the page shows the dragged tab again, and one that
-  /// moves on over the page keeps the stand-in without asking again.
+  /// A drag that leaves the page, for the sidebar's band at its edge too,
+  /// shows the dragged tab again, and one that moves on over the page keeps
+  /// the stand-in without asking again.
   @Test func leavingThePageShowsTheDraggedTabAgain() throws {
     try press("Docs")
     #expect(drop.zone?(.tab(docs.tabID), trailingHalf) != nil)
     settle()
     let activations = w.browser.commands.filter { $0.hasPrefix("activate") }.count
-    #expect(drop.zone?(.tab(docs.tabID), CGPoint(x: 20, y: 20)) == .half(.leading))
+    #expect(drop.zone?(.tab(docs.tabID), CGPoint(x: 60, y: 20)) == .half(.leading))
     #expect(w.browser.commands.filter { $0.hasPrefix("activate") }.count == activations)
-    drop.onLeave?()
+    #expect(drop.zone?(.tab(docs.tabID), CGPoint(x: 20, y: 20)) == nil)
     settle()
     #expect(model.activeTabID == docs.tabID)
     #expect(model.shownSplit == nil)

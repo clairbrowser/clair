@@ -7,21 +7,27 @@ import ClairHost
 
 // MARK: The divider
 
-/// Moves a split's divider to a ratio with the sidebar's spring, a frame at
-/// a time. `onStep` takes each ratio, `done` with the last, and returns
-/// whether to go on. The panes' split view doesn't animate its divider in
-/// an animation group, so this steps `setPosition` instead, and the pages
-/// resize in step.
+/// Moves a split's divider to a ratio, a frame at a time: most of the way at
+/// once, then settling, with no bounce. `onStep` takes each ratio, `done` with
+/// the last, and returns whether to go on. The panes' split view doesn't
+/// animate its divider in an animation group, so this steps `setPosition`
+/// instead, and the pages resize in step.
 final class SplitRatioAnimator: NSObject {
-  private var spring = SpringValue(0.5)
+  static let duration: TimeInterval = 0.2
+  static let timing = CAMediaTimingFunction(controlPoints: 0.2, 0.85, 0.25, 1)
+
+  private var start: CGFloat = 0.5
+  private var target: CGFloat = 0.5
+  private var startTime: TimeInterval = 0
   private var link: CADisplayLink?
   private var onStep: ((CGFloat, _ done: Bool) -> Bool)?
 
   func animate(
     in view: NSView, from start: CGFloat, to target: CGFloat, onStep: @escaping (CGFloat, _ done: Bool) -> Bool
   ) {
-    spring = SpringValue(start)
-    spring.animate(to: target, at: CACurrentMediaTime())
+    self.start = start
+    self.target = target
+    startTime = CACurrentMediaTime()
     self.onStep = onStep
     guard link == nil else { return }
     let link = view.displayLink(target: self, selector: #selector(step))
@@ -36,7 +42,7 @@ final class SplitRatioAnimator: NSObject {
   /// tests, which can't time a frame against the run loop's other work.
   func finishNow() {
     guard isRunning else { return }
-    _ = onStep?(spring.target, true)
+    _ = onStep?(target, true)
     stop()
   }
 
@@ -48,9 +54,11 @@ final class SplitRatioAnimator: NSObject {
   }
 
   @objc private func step(_ link: CADisplayLink) {
-    let moving = spring.step(at: CACurrentMediaTime())
-    let goesOn = onStep?(moving ? spring.value : spring.target, !moving) ?? false
-    if !moving || !goesOn {
+    let time = (CACurrentMediaTime() - startTime) / Self.duration
+    let done = time >= 1
+    let ratio = done ? target : start + (target - start) * CGFloat(Self.timing.value(at: Float(max(0, time))))
+    let goesOn = onStep?(ratio, done) ?? false
+    if done || !goesOn {
       stop()
     }
   }
@@ -59,7 +67,7 @@ final class SplitRatioAnimator: NSObject {
 // MARK: Dragging a tab onto the page
 
 /// Takes a sidebar row or tile dragged over the page: the half or pane under
-/// it becomes a drop zone, which `onTarget` reports and the page area shows,
+/// it is where it would land, which `onTarget` reports and the page area shows,
 /// the drag turns into Arc's portrait card, and a drop makes or changes the
 /// split. Clicks go through it to the page.
 final class PageDropView: NSView {
@@ -191,9 +199,19 @@ final class PageDropView: NSView {
 }
 
 /// The drop zone: the accent colour at low opacity with a 2 pt accent
-/// border, as Arc's (docs/reference/arc-page.md, "Split view"). The page area
-/// places it by constraints.
+/// border, as Arc's (docs/reference/arc-page.md, "Split view"), with what a
+/// drop does in a capsule in its middle, the toast's. The page area places it
+/// by constraints.
 final class DropZoneView: NSView {
+  /// The half it's in.
+  var side = SplitSide.trailing {
+    didSet { if side != oldValue { label.text = SplitLogic.dropLabel(for: side) } }
+  }
+  private let label = CapsuleLabelView(
+    text: SplitLogic.dropLabel(for: .trailing), font: CapsuleLabelView.toastFont, identifier: "clair.splitDropLabel")
+  /// The least room beside the capsule, at each end.
+  private static let labelMargin: CGFloat = 8
+
   /// The cards' own.
   var cornerRadius = PageCardView.cornerRadius {
     didSet { if cornerRadius != oldValue { layer?.cornerRadius = cornerRadius } }
@@ -206,6 +224,16 @@ final class DropZoneView: NSView {
     layer?.cornerCurve = .continuous
     layer?.borderWidth = 2
     updateColors()
+    addSubview(constrained: label)
+    // A place and a room it gives up last, so that it never holds the page
+    // area open.
+    let room = label.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Self.labelMargin)
+    room.priority = .overlayFit
+    NSLayoutConstraint.activate([
+      label.centerXAnchor.constraint(equalTo: centerXAnchor),
+      label.centerYAnchor.constraint(equalTo: centerYAnchor),
+      room,
+    ])
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityIdentifier("clair.splitDropZone")
@@ -232,7 +260,7 @@ final class DropZoneView: NSView {
 /// A tab dragged over the page, as Arc draws it: a white portrait card with
 /// the favicon above the title in bold, drawn into an image for the drag.
 enum DraggedPageCard {
-  static let cornerRadius: CGFloat = 14
+  static let cornerRadius: CGFloat = 22
   static let padding: CGFloat = 16
   /// The favicon's box, and the favicon in it.
   static let iconBox: CGFloat = 18
@@ -268,7 +296,7 @@ enum DraggedPageCard {
 
   private static func draw(icon: NSImage?, title: String, in card: CGRect, scale: CGFloat, context: CGContext) {
     let isDark = NSAppearance.currentDrawing().isDark
-    context.addPath(CGPath.continuousRoundedRect(card, cornerRadius: cornerRadius))
+    context.addPath(CGPath(roundedRect: card, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil))
     context.setFillColor((isDark ? NSColor.sRGBGrey(0.2) : .white).cgColor)
     context.fillPath()
     // The title, centred on up to three lines, then the favicon's box and

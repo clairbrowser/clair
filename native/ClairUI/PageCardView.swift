@@ -98,13 +98,26 @@ final class PageCardView: NSView {
   /// Whether a Peek shows over its parent.
   var isPeeking: Bool { parentPageView != nil }
 
-  /// The 2 pt ring of the focused pane, in the accent colour. It fades out
-  /// while a Peek of the pane's shows, as in Arc.
+  /// The 2 pt ring of the focused pane, in the accent colour, and in Dark
+  /// Mode the glow around it. Both fade out while a Peek of the pane's shows,
+  /// as in Arc.
   var showsFocusRing = false {
     didSet {
       if showsFocusRing != oldValue { updateFocusRing() }
     }
   }
+  /// Whether a tab dragged over the pane would replace its page: the ring
+  /// says so, behind a Peek of the pane's too.
+  var isDropTarget = false {
+    didSet {
+      if isDropTarget != oldValue { updateFocusRing() }
+    }
+  }
+  /// The focused pane's glow in Dark Mode, a white shadow around the card and
+  /// under it.
+  let glow = CALayer()
+  private static let glowOpacity: Float = 0.46
+  private static let glowRadius: CGFloat = 6.5
   /// Whether another page shares the card's tab, which draws the yellow
   /// border around it, but in page full screen.
   var isShared = false {
@@ -221,6 +234,11 @@ final class PageCardView: NSView {
       String(localized: "Page", bundle: #bundle, comment: "VoiceOver label of the card that holds the web page."))
     container.setAccessibilityIdentifier("clair.card")
     stillView.isHidden = true
+    glow.shadowColor = .white
+    glow.shadowOpacity = Self.glowOpacity
+    glow.shadowRadius = Self.glowRadius
+    glow.shadowOffset = .zero
+    layer?.addSublayer(glow)
     cardScaler.wantsLayer = true
     addSubview(constrained: cardScaler)
     cardScaler.addSubview(constrained: container)
@@ -275,6 +293,9 @@ final class PageCardView: NSView {
       if view.clipsToBounds { view.clipsToBounds = false }
       if view.layer?.masksToBounds == true { view.layer?.masksToBounds = false }
     }
+    // The glow falls on the window around the panes, not on the other pane.
+    let depth: CGFloat = glow.isHidden ? 0 : -1
+    if let layer = wrapper.layer, layer.zPosition != depth { layer.zPosition = depth }
   }
 
   /// `view` pinned to `container`'s edges.
@@ -331,7 +352,16 @@ final class PageCardView: NSView {
   private func updateFocusRing() {
     container.layer?.borderColor = focusRingColor(peeking: isPeeking)
     container.layer?.borderWidth = showsFocusRing && !isBare ? 2 : 0
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    glow.isHidden = !(showsFocusRing && !isBare && effectiveAppearance.isDark)
+    glow.opacity = Float(ringAlpha(peeking: isPeeking) * edgeShown)
+    CATransaction.commit()
+    needsLayout = true
   }
+
+  /// How much of the ring and its glow shows, behind a Peek or not.
+  private func ringAlpha(peeking: Bool) -> CGFloat { peeking && !isDropTarget ? 0 : 1 }
 
   /// The ring's colour: the accent, or nothing of it behind a Peek. The ring
   /// is the container's border, which is drawn over the wash, so the wash
@@ -339,12 +369,13 @@ final class PageCardView: NSView {
   private func focusRingColor(peeking: Bool) -> CGColor? {
     var color: CGColor?
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      color = NSColor.controlAccentColor.withAlphaComponent(peeking ? 0 : 1).cgColor
+      color = NSColor.controlAccentColor.withAlphaComponent(ringAlpha(peeking: peeking)).cgColor
     }
     return color
   }
 
-  /// Fades the ring out as a Peek opens, or back in as it closes.
+  /// Fades the ring and its glow out as a Peek opens, or back in as it
+  /// closes.
   private func animateFocusRing(duration: TimeInterval, timing: CAMediaTimingFunction) {
     guard let layer = container.layer, layer.borderWidth > 0 else { return }
     let fade = CABasicAnimation(keyPath: "borderColor")
@@ -353,6 +384,8 @@ final class PageCardView: NSView {
     fade.duration = duration
     fade.timingFunction = timing
     layer.add(fade, forKey: "peekRing")
+    guard !glow.isHidden else { return }
+    self.fade(glow, from: Float(ringAlpha(peeking: !isPeeking)), to: glow.opacity, duration: duration, timing: timing)
   }
 
   /// The card is the page's background colour under the page, so before a
@@ -532,7 +565,13 @@ final class PageCardView: NSView {
     super.layout()
     unclipWrapper()
     // The shadow follows the card, shrunk behind a Peek or not.
-    layer?.shadowPath = isBare ? nil : cardShadowPath(peeking: isPeeking)
+    let shadowPath = isBare ? nil : cardShadowPath(peeking: isPeeking)
+    layer?.shadowPath = shadowPath
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    glow.frame = bounds
+    glow.shadowPath = shadowPath
+    CATransaction.commit()
     if isPeeking, let scalerLayer = cardScaler.layer {
       scalerLayer.sublayerTransform = PeekLayout.parentTransform(
         size: cardScaler.bounds.size, anchor: scalerLayer.anchorPoint)
@@ -540,9 +579,69 @@ final class PageCardView: NSView {
   }
 
   /// The card's shadow, around the card shrunk behind a Peek or not.
-  private func cardShadowPath(peeking: Bool) -> CGPath {
-    let rect = peeking ? PeekLayout.parentFrame(in: bounds) : bounds
+  private func cardShadowPath(peeking: Bool, width: CGFloat? = nil) -> CGPath {
+    let card = CGRect(x: 0, y: 0, width: width ?? bounds.width, height: bounds.height)
+    let rect = peeking ? PeekLayout.parentFrame(in: card) : card
     return CGPath(roundedRect: rect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
+  }
+
+  // MARK: Sliding to another pane's place
+
+  private static let slideKey = "clair.paneSlide"
+  private static let slideShadowKey = "clair.paneSlideShadow"
+
+  /// Where the card shows across `view` now: midway through a slide, or its
+  /// own frame.
+  func shownPlace(in view: NSView) -> (x: CGFloat, width: CGFloat) {
+    var place = (x: view.convert(bounds, from: self).minX, width: bounds.width)
+    if layer?.animation(forKey: Self.slideKey) != nil,
+      let moved = layer?.presentation()?.value(forKeyPath: "transform.translation.x") as? CGFloat
+    {
+      place.x += moved
+    }
+    if container.layer?.animation(forKey: Self.slideKey) != nil, let shown = container.layer?.presentation() {
+      place.width = shown.bounds.width
+    }
+    return place
+  }
+
+  /// Slides the card from `place` in `view`, where its page was in the other
+  /// pane, to its own: the layers alone, so that the page takes its new size
+  /// once, clipped or with the card's background beside it on the way.
+  /// `isOnTop` puts it over the other pane meanwhile.
+  func slide(from place: (x: CGFloat, width: CGFloat), in view: NSView, isOnTop: Bool) {
+    guard let layer else { return }
+    endSlide()
+    let frame = view.convert(bounds, from: self)
+    animateSlide(of: layer, "transform.translation.x", from: place.x - frame.minX, to: CGFloat(0))
+    // Behind a Peek the card is scaled about its middle, and only moves.
+    if abs(place.width - frame.width) >= 1, !isPeeking {
+      if let card = container.layer { animateSlide(of: card, "bounds.size.width", from: place.width, to: frame.width) }
+      let path = cardShadowPath(peeking: false, width: place.width)
+      for caster in [layer, glow] {
+        guard let end = caster.shadowPath else { continue }
+        animateSlide(of: caster, "shadowPath", from: path, to: end, key: Self.slideShadowKey)
+      }
+    }
+    if isOnTop, let pane = superview?.superview?.layer { animateSlide(of: pane, "zPosition", from: 1, to: 1) }
+  }
+
+  /// Puts the card in its place at once, if it slides.
+  func endSlide() {
+    for layer in [layer, container.layer, glow, superview?.superview?.layer] {
+      for key in [Self.slideKey, Self.slideShadowKey] { layer?.removeAnimation(forKey: key) }
+    }
+  }
+
+  private func animateSlide(of layer: CALayer, _ keyPath: String, from: Any, to: Any, key: String = slideKey) {
+    let slide = CABasicAnimation(keyPath: keyPath)
+    slide.fromValue = from
+    slide.toValue = to
+    slide.duration = SplitLogic.slideDuration
+    slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    // A frame can show before the animations begin, and would show their end.
+    slide.fillMode = .backwards
+    layer.add(slide, forKey: key)
   }
 
   // MARK: Animation
@@ -626,6 +725,7 @@ final class PageCardView: NSView {
     move.duration = duration
     move.timingFunction = timing
     layer.add(move, forKey: "peekShadow")
+    glow.add(move, forKey: "peekShadow")
   }
 
   private func fade(
