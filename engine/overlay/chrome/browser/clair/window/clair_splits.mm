@@ -36,6 +36,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -514,28 +515,76 @@ bool ClairSplits::OpenLink(content::WebContents* source,
   if (IndexOf(source_tab) == TabStripModel::kNoTab) {
     return false;
   }
-  ClairPeeks* peeks = window_->peeks();
-  content::WebContents* target = nullptr;
-  if (peeks && peeks->ParentOf(source_tab)) {
-    // In a Peek, Option+click is a plain click.
-    target = source;
-  } else if (tabs::TabInterface* partner = PartnerOf(source_tab)) {
-    // In a split, the link loads in the other pane, which Back returns from.
-    target = partner->GetContents();
-  } else {
+  if (ClairPeeks* peeks = window_->peeks();
+      peeks && peeks->ParentOf(source_tab)) {
+    OpenBesideParent(source_tab, params, std::move(navigation_handle_callback));
+    *result = source;
+    return true;
+  }
+  return OpenBeside(source_tab, params, navigation_handle_callback, result);
+}
+
+void ClairSplits::OpenBesideParent(
+    tabs::TabInterface* peek,
+    const content::OpenURLParams& params,
+    base::OnceCallback<void(content::NavigationHandle&)>
+        navigation_handle_callback) {
+  // Once the current task is done: the Peek's page is still opening the link.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](base::WeakPtr<ClairSplits> splits, tabs::TabHandle peek,
+             content::OpenURLParams params,
+             base::OnceCallback<void(content::NavigationHandle&)> callback) {
+            ClairPeeks* peeks = splits ? splits->window_->peeks() : nullptr;
+            tabs::TabInterface* parent =
+                peeks ? peeks->ParentOf(peek.Get()) : nullptr;
+            if (!parent) {
+              return;
+            }
+            peeks->Close(
+                peek.Get(),
+                base::BindOnce(
+                    [](base::WeakPtr<ClairSplits> splits,
+                       tabs::TabHandle parent, content::OpenURLParams params,
+                       base::OnceCallback<void(content::NavigationHandle&)>
+                           callback) {
+                      tabs::TabInterface* page = parent.Get();
+                      if (splits &&
+                          splits->IndexOf(page) != TabStripModel::kNoTab) {
+                        content::WebContents* opened = nullptr;
+                        splits->OpenBeside(page, params, callback, &opened);
+                      }
+                    },
+                    splits, parent->GetHandle(), std::move(params),
+                    std::move(callback)));
+          },
+          weak_factory_.GetWeakPtr(), peek->GetHandle(), params,
+          std::move(navigation_handle_callback)));
+}
+
+bool ClairSplits::OpenBeside(
+    tabs::TabInterface* page,
+    const content::OpenURLParams& params,
+    base::OnceCallback<void(content::NavigationHandle&)>&
+        navigation_handle_callback,
+    content::WebContents** result) {
+  content::WebContents* source = page->GetContents();
+  tabs::TabInterface* partner = PartnerOf(page);
+  if (!partner) {
     // A new tab right after the page, in the background, then the trailing,
     // focused pane of a split with it. Its row keeps the page's place. A
     // pinned tab's or favorite's page stays with its pin, and a copy of it
     // leads.
-    source_tab = CopyOfPinned(source_tab);
-    if (!source_tab) {
+    page = CopyOfPinned(page);
+    if (!page) {
       return false;
     }
     NavigateParams nav_params(window_->browser(), params.url, params.transition);
     nav_params.FillNavigateParamsFromOpenURLParams(params);
     nav_params.source_contents = source;
     nav_params.disposition = WindowOpenDisposition::kNewBackgroundTab;
-    nav_params.tabstrip_index = IndexOf(source_tab) + 1;
+    nav_params.tabstrip_index = IndexOf(page) + 1;
     nav_params.tabstrip_add_types =
         AddTabTypes::ADD_FORCE_INDEX | AddTabTypes::ADD_INHERIT_OPENER;
     nav_params.window_action = NavigateParams::WindowAction::kNoAction;
@@ -544,18 +593,17 @@ bool ClairSplits::OpenLink(content::WebContents* source,
       std::move(navigation_handle_callback).Run(*handle);
     }
     *result = nav_params.navigated_or_inserted_contents;
-    SplitWithNewPage(source_tab, *result);
+    SplitWithNewPage(page, *result);
     return true;
   }
+  // In a split, the link loads in the other pane, which Back returns from.
   content::NavigationController::LoadURLParams load_params(params);
   base::WeakPtr<content::NavigationHandle> handle =
-      target->GetController().LoadURLWithParams(load_params);
+      partner->GetContents()->GetController().LoadURLWithParams(load_params);
   if (navigation_handle_callback && handle) {
     std::move(navigation_handle_callback).Run(*handle);
   }
-  if (target != source) {
-    ActivateTab(tabs::TabInterface::MaybeGetFromContents(target));
-  }
+  ActivateTab(partner);
   // The source, so WebContentsImpl::OpenURL() takes no new contents, as
   // Chromium's own split-pane navigation returns.
   *result = source;
@@ -571,13 +619,26 @@ bool ClairSplits::OpenLink(content::WebContents* source,
   if (IndexOf(source_tab) == TabStripModel::kNoTab) {
     return false;
   }
-  ClairPeeks* peeks = window_->peeks();
-  content::WebContents* target = nullptr;
-  if (peeks && peeks->ParentOf(source_tab)) {
-    target = source;
-  } else if (tabs::TabInterface* partner = PartnerOf(source_tab)) {
-    target = partner->GetContents();
-  } else if (new_contents) {
+  *result = nullptr;
+  if (ClairPeeks* peeks = window_->peeks();
+      peeks && peeks->ParentOf(source_tab)) {
+    if (target_url.is_valid()) {
+      content::OpenURLParams params(target_url, content::Referrer(),
+                                    WindowOpenDisposition::kNewSplitView,
+                                    ui::PAGE_TRANSITION_LINK,
+                                    /*is_renderer_initiated=*/true);
+      params.user_gesture = true;
+      params.initiator_origin =
+          source->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+      OpenBesideParent(source_tab, params, {});
+    }
+    return true;
+  }
+  tabs::TabInterface* partner = PartnerOf(source_tab);
+  if (!partner && !new_contents) {
+    return false;
+  }
+  if (!partner) {
     // As for a link without a target: its contents, right after the page.
     source_tab = CopyOfPinned(source_tab);
     if (!source_tab) {
@@ -597,17 +658,13 @@ bool ClairSplits::OpenLink(content::WebContents* source,
     *result = nav_params.navigated_or_inserted_contents;
     SplitWithNewPage(source_tab, *result);
     return true;
-  } else {
-    return false;
   }
   if (target_url.is_valid()) {
-    target->GetController().LoadURL(target_url, content::Referrer(),
-                                    ui::PAGE_TRANSITION_LINK, std::string());
+    partner->GetContents()->GetController().LoadURL(
+        target_url, content::Referrer(), ui::PAGE_TRANSITION_LINK,
+        std::string());
   }
-  if (target != source) {
-    ActivateTab(tabs::TabInterface::MaybeGetFromContents(target));
-  }
-  *result = nullptr;
+  ActivateTab(partner);
   return true;
 }
 
@@ -643,11 +700,29 @@ void ClairSplits::PaneFocused(content::WebContents* contents) {
             tabs::TabInterface* pane = handle.Get();
             tabs::TabInterface* now_active =
                 splits ? splits->model_->GetActiveTab() : nullptr;
-            if (splits && pane && pane->IsSplit() && !pane->IsActivated() &&
+            if (!splits || !pane || !pane->IsSplit() || pane->IsActivated() ||
                 (now_active ? now_active->GetHandle()
-                            : tabs::TabHandle::Null()) == was_active) {
-              splits->ActivateTab(pane);
+                            : tabs::TabHandle::Null()) != was_active) {
+              return;
             }
+            // A Peek open over the other pane closes first, while its page
+            // still shows and can be pictured.
+            ClairPeeks* peeks = splits->window_->peeks();
+            if (tabs::TabInterface* parent =
+                    peeks ? peeks->ParentOf(now_active) : nullptr;
+                parent && PartnerOf(parent) == pane) {
+              peeks->Close(now_active,
+                           base::BindOnce(
+                               [](base::WeakPtr<ClairSplits> splits,
+                                  tabs::TabHandle pane) {
+                                 if (splits) {
+                                   splits->ActivateTab(pane.Get());
+                                 }
+                               },
+                               splits, handle));
+              return;
+            }
+            splits->ActivateTab(pane);
           },
           weak_factory_.GetWeakPtr(), tab->GetHandle(),
           active ? active->GetHandle() : tabs::TabHandle::Null()));

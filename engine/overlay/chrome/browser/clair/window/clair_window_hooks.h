@@ -109,13 +109,18 @@ bool ContentsMouseEvent(content::WebContents* source, bool exited);
 // browser_web_contents_delegate.cc, at the start of OpenURLFromTab and
 // AddNewContents: a link Shift+clicked in a native window's page opens in a
 // Peek of its tab, or, from a Peek, in a new tab at the top. A link
-// Option+clicked there (kNewSplitView) loads in a Peek it was clicked in, or in
-// the other pane of a split, or becomes the trailing pane of a new split with
-// the page. False when that doesn't apply, and Chromium goes on:
+// Option+clicked there (kNewSplitView) loads in the other pane of a split, or
+// becomes the trailing pane of a new split with the page; one in a Peek closes
+// it and does so from the page under it. A link with a target, or
+// window.open(), from a pinned tab's or favorite's page (kNewForegroundTab, in
+// AddNewContents) opens in a Peek of its tab too. False when that doesn't
+// apply, and Chromium goes on:
 // - Shift+click (kNewWindow): another window, no user gesture, not from the
 //   page (the context menu), or the preference off.
 // - Option+click (kNewSplitView): another window, and for AddNewContents no
 //   user gesture. OpenURLFromTab takes it from the context menu too.
+// - A new foreground tab: no user gesture, not a pinned tab's or favorite's
+//   page, not an http or https URL, or the preference off.
 // True when it handled the link, with `*result` the contents it opened or
 // navigated, or null.
 bool MaybeOpenLink(BrowserWindowInterface* browser,

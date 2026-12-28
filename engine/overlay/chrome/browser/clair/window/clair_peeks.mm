@@ -10,7 +10,6 @@
 
 #include "base/auto_reset.h"
 #include "base/functional/bind.h"
-#include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/app/chrome_command_ids.h"
 #import "chrome/browser/clair/ClairHost.h"
@@ -29,17 +28,12 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
-#include "content/public/browser/page.h"
-#include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_widget_host.h"
-#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/referrer.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
-#include "third_party/blink/public/mojom/input/input_event_result.mojom-shared.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "url/gurl.h"
@@ -53,78 +47,12 @@ bool IsEscapeDown(const blink::WebKeyboardEvent& event) {
          !(event.GetModifiers() & blink::WebInputEvent::kKeyModifiers);
 }
 
+// A held key's press after its first.
+bool IsRepeat(const blink::WebKeyboardEvent& event) {
+  return event.GetModifiers() & blink::WebInputEvent::kIsAutoRepeat;
+}
+
 }  // namespace
-
-// Watches the Peek's main-frame widget for an Esc the page used, by
-// preventing its default action or because a text field took it.
-class ClairPeeks::EscapeWatcher
-    : public content::WebContentsObserver,
-      public content::RenderWidgetHost::InputEventObserver,
-      public content::RenderWidgetHostObserver {
- public:
-  EscapeWatcher(ClairPeeks* owner, content::WebContents* contents)
-      : content::WebContentsObserver(contents), owner_(owner) {
-    Watch(contents->GetPrimaryMainFrame()->GetRenderWidgetHost());
-  }
-
-  ~EscapeWatcher() override { Unwatch(); }
-
-  // content::WebContentsObserver:
-  void PrimaryPageChanged(content::Page& page) override {
-    Watch(page.GetMainDocument().GetRenderWidgetHost());
-  }
-
-  // content::RenderWidgetHost::InputEventObserver:
-  void OnInputEventAck(const content::RenderWidgetHost& widget,
-                       blink::mojom::InputEventResultSource source,
-                       blink::mojom::InputEventResultState state,
-                       const blink::WebInputEvent& event) override {
-    if (state != blink::mojom::InputEventResultState::kConsumed ||
-        !blink::WebInputEvent::IsKeyboardEventType(event.GetType()) ||
-        !IsEscapeDown(static_cast<const blink::WebKeyboardEvent&>(event))) {
-      return;
-    }
-    if (content::WebContents* contents = web_contents()) {
-      owner_->EscapeKept(contents);
-    }
-  }
-
-  // content::RenderWidgetHostObserver:
-  void RenderWidgetHostDestroyed(content::RenderWidgetHost* widget) override {
-    if (widget == widget_) {
-      Unwatch();
-    }
-  }
-
- private:
-  void Watch(content::RenderWidgetHost* widget) {
-    if (widget == widget_) {
-      return;
-    }
-    Unwatch();
-    if (!widget) {
-      return;
-    }
-    widget_ = widget;
-    widget_->AddInputEventObserver(this);
-    widget_observation_.Observe(widget_);
-  }
-
-  void Unwatch() {
-    if (!widget_) {
-      return;
-    }
-    widget_->RemoveInputEventObserver(this);
-    widget_observation_.Reset();
-    widget_ = nullptr;
-  }
-
-  const raw_ptr<ClairPeeks> owner_;
-  raw_ptr<content::RenderWidgetHost> widget_ = nullptr;
-  base::ScopedObservation<content::RenderWidgetHost,
-                          content::RenderWidgetHostObserver>
-      widget_observation_{this};
-};
 
 ClairPeeks::Pair::Pair(tabs::TabHandle parent, tabs::TabHandle peek)
     : parent(parent), peek(peek) {}
@@ -260,8 +188,6 @@ void ClairPeeks::Link(tabs::TabInterface* parent, tabs::TabInterface* peek) {
 
 void ClairPeeks::AddPair(tabs::TabInterface* parent, tabs::TabInterface* peek) {
   pairs_.emplace_back(parent->GetHandle(), peek->GetHandle());
-  pairs_.back().escape_watcher =
-      std::make_unique<EscapeWatcher>(this, peek->GetContents());
   // Session restore and Reopen Closed Window leave it out.
   clair::TagPeekInSession(window_->browser(), peek->GetContents(), true);
   Changed();
@@ -430,7 +356,7 @@ content::WebContents* ClairPeeks::AddContents(
 
 // --- Closing and expanding ---
 
-void ClairPeeks::Close(tabs::TabInterface* tab) {
+void ClairPeeks::Close(tabs::TabInterface* tab, base::OnceClosure then) {
   auto pair = FindByParent(tab);
   if (pair == pairs_.end()) {
     pair = FindByPeek(tab);
@@ -438,18 +364,56 @@ void ClairPeeks::Close(tabs::TabInterface* tab) {
   if (pair == pairs_.end() || !model_) {
     return;
   }
-  tabs::TabInterface* parent = pair->parent.Get();
-  tabs::TabInterface* peek = pair->peek.Get();
-  if (!peek) {
-    Unlink(pair);
+  if (then) {
+    pair->after_close.push_back(std::move(then));
+  }
+  if (pair->picturing) {
     return;
   }
-  BeginClosing(pair);
-  // The parent comes back, rather than whichever tab Chromium would pick.
-  if (parent && strip()->GetActiveTab() == peek) {
-    ActivateTab(parent);
+  tabs::TabInterface* peek = pair->peek.Get();
+  if (!peek || strip()->GetActiveTab() != peek || !window_->IsVisible()) {
+    FinishClose(pair->peek, SkBitmap());
+    return;
   }
-  RequestClose(peek, TabCloseTypes::CLOSE_USER_GESTURE);
+  // The page goes with its tab, and ClairUI shrinks a picture of it away.
+  pair->picturing = true;
+  window_->CopyPage(peek,
+                    base::BindOnce(&ClairPeeks::FinishClose,
+                                   weak_factory_.GetWeakPtr(), pair->peek),
+                    kPictureTimeout);
+}
+
+void ClairPeeks::FinishClose(tabs::TabHandle handle, const SkBitmap& picture) {
+  auto pair = std::ranges::find_if(
+      pairs_, [handle](const Pair& pair) { return pair.peek == handle; });
+  // Expanded, closed or moved to another window meanwhile.
+  if (pair == pairs_.end() || !model_) {
+    return;
+  }
+  pair->picturing = false;
+  std::vector<base::OnceClosure> after_close = std::move(pair->after_close);
+  pair->after_close.clear();
+  tabs::TabInterface* parent = pair->parent.Get();
+  tabs::TabInterface* peek = handle.Get();
+  if (!peek) {
+    Unlink(pair);
+  } else {
+    const bool shown = strip()->GetActiveTab() == peek;
+    if (shown && !pair->closing) {
+      [window_->clair_window() peekWillClose:handle.raw_value()
+                                     picture:window_->PageImageFrom(picture)];
+    }
+    BeginClosing(pair);
+    // The parent comes back, rather than whichever tab Chromium would pick.
+    if (parent && shown) {
+      ActivateTab(parent);
+    }
+  }
+  // While the Peek's page, which a link to open came from, is still there.
+  for (base::OnceClosure& then : after_close) {
+    std::move(then).Run();
+  }
+  RequestClose(handle.Get(), TabCloseTypes::CLOSE_USER_GESTURE);
 }
 
 void ClairPeeks::CloseSoon(tabs::TabInterface* peek) {
@@ -655,11 +619,22 @@ bool ClairPeeks::IsConfirmArmed(const tabs::TabInterface* peek) const {
 content::KeyboardEventProcessingResult ClairPeeks::PreHandleKeyboardEvent(
     const input::NativeWebKeyboardEvent& event) {
   tabs::TabInterface* peek = ActivePeek();
-  if (!IsEscapeDown(event) || !IsConfirmArmed(peek)) {
+  if (!peek || !IsEscapeDown(event) || IsRepeat(event)) {
+    return content::KeyboardEventProcessingResult::NOT_HANDLED;
+  }
+  const bool waiting =
+      escape_timer_.IsRunning() && escape_peek_ == peek->GetHandle();
+  if (!waiting && !IsConfirmArmed(peek)) {
+    // The page has it first, and for so long to hand it back.
+    escape_peek_ = peek->GetHandle();
+    escape_timer_.Start(FROM_HERE, kEscapeAnswerTime,
+                        base::BindOnce(&ClairPeeks::EscapeKept,
+                                       base::Unretained(this)));
     return content::KeyboardEventProcessingResult::NOT_HANDLED;
   }
   // The second Esc closes the Peek before the page sees it, once the Peek's
   // WebContents has finished with the key.
+  escape_timer_.Stop();
   confirm_peek_.reset();
   CloseSoon(peek);
   return content::KeyboardEventProcessingResult::HANDLED;
@@ -671,19 +646,24 @@ bool ClairPeeks::HandleKeyboardEvent(
   if (!peek || !IsEscapeDown(event)) {
     return false;
   }
-  // A focused text field keeps the Esc, as in Arc, even when it doesn't use
-  // it.
-  if (peek->GetContents()->IsFocusedElementEditable()) {
-    EscapeKept(peek->GetContents());
+  // A held Esc's repeats go where its first press went: to a page that may
+  // have closed a dialog of its own on it, and so doesn't use them.
+  if (IsRepeat(event)) {
     return true;
   }
+  // A focused text field keeps the Esc, as in Arc, even when it doesn't use
+  // it: `escape_timer_` runs on.
+  if (peek->GetContents()->IsFocusedElementEditable()) {
+    return true;
+  }
+  escape_timer_.Stop();
   CloseSoon(peek);
   return true;
 }
 
-void ClairPeeks::EscapeKept(content::WebContents* contents) {
+void ClairPeeks::EscapeKept() {
   tabs::TabInterface* peek = ActivePeek();
-  if (!peek || peek->GetContents() != contents) {
+  if (!peek || escape_peek_ != peek->GetHandle()) {
     return;
   }
   confirm_peek_ = peek->GetHandle();
@@ -744,14 +724,7 @@ void ClairPeeks::OnTabStripModelChanged(
       }
       break;
     }
-    case TabStripModelChange::kReplaced: {
-      const TabStripModelChange::Replace* replace = change.GetReplace();
-      if (auto pair = FindByPeek(replace->tab); pair != pairs_.end()) {
-        pair->escape_watcher =
-            std::make_unique<EscapeWatcher>(this, replace->new_contents);
-      }
-      break;
-    }
+    case TabStripModelChange::kReplaced:
     case TabStripModelChange::kSelectionOnly:
       break;
   }

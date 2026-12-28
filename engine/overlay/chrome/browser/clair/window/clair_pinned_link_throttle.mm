@@ -29,11 +29,7 @@
 
 namespace clair {
 
-namespace {
-
-// The window whose bound tab `contents` is, when its preference opens Peeks
-// for links to other sites; null otherwise.
-ClairBrowserWindow* PeekingWindowFor(content::WebContents* contents) {
+ClairBrowserWindow* PinnedPeekWindowFor(content::WebContents* contents) {
   ClairBrowserWindow* window = ClairBrowserWindow::FromWebContents(contents);
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   tabs::TabInterface* tab =
@@ -46,12 +42,14 @@ ClairBrowserWindow* PeekingWindowFor(content::WebContents* contents) {
   return clair_window && clair_window.opensPeekForOtherSites ? window : nullptr;
 }
 
+namespace {
+
 // Opens the link in a Peek of `source`, once the cancelled navigation is
 // done with.
 void OpenPeek(base::WeakPtr<content::WebContents> source,
               content::OpenURLParams params) {
   ClairBrowserWindow* window =
-      source ? PeekingWindowFor(source.get()) : nullptr;
+      source ? PinnedPeekWindowFor(source.get()) : nullptr;
   if (!window) {
     return;
   }
@@ -66,7 +64,7 @@ void ClairPinnedLinkThrottle::MaybeCreateAndAdd(
     content::NavigationThrottleRegistry& registry) {
   content::NavigationHandle& handle = registry.GetNavigationHandle();
   if (!handle.IsInPrimaryMainFrame() ||
-      !PeekingWindowFor(handle.GetWebContents())) {
+      !PinnedPeekWindowFor(handle.GetWebContents())) {
     return;
   }
   registry.AddThrottle(std::make_unique<ClairPinnedLinkThrottle>(registry));
@@ -95,7 +93,7 @@ ClairPinnedLinkThrottle::WillStartRequest() {
   const GURL& url = handle->GetURL();
   if (!url.SchemeIsHTTPOrHTTPS() ||
       !IsOtherSite(url, contents->GetLastCommittedURL()) ||
-      !PeekingWindowFor(contents)) {
+      !PinnedPeekWindowFor(contents)) {
     return PROCEED;
   }
   content::OpenURLParams params(url, content::Referrer(handle->GetReferrer()),

@@ -3019,11 +3019,11 @@ void ClairBrowserWindow::SetStillImage(tabs::TabHandle handle,
   if (still_tab_ != handle || still_image_ || copy.drawsNothing()) {
     return;
   }
-  still_image_ = StillImageFrom(copy);
+  still_image_ = PageImageFrom(copy);
   [bridge_ stillChanged];
 }
 
-NSImage* ClairBrowserWindow::StillImageFrom(const SkBitmap& copy) const {
+NSImage* ClairBrowserWindow::PageImageFrom(const SkBitmap& copy) const {
   if (copy.drawsNothing()) {
     return nil;
   }
@@ -3036,13 +3036,14 @@ NSImage* ClairBrowserWindow::StillImageFrom(const SkBitmap& copy) const {
 }
 
 void ClairBrowserWindow::CopyPage(
-    tabs::TabInterface* row,
-    base::OnceCallback<void(const SkBitmap&)> done) {
+    tabs::TabInterface* tab,
+    base::OnceCallback<void(const SkBitmap&)> done,
+    base::TimeDelta limit) {
   using Pending = base::RefCountedData<base::OnceCallback<void(const SkBitmap&)>>;
   auto pending = base::MakeRefCounted<Pending>(std::move(done));
   // The tab's own page, never its Peek's, which shows over it.
   content::RenderWidgetHostView* view =
-      row ? row->GetContents()->GetRenderWidgetHostView() : nullptr;
+      tab ? tab->GetContents()->GetRenderWidgetHostView() : nullptr;
   if (!view) {
     std::move(pending->data).Run(SkBitmap());
     return;
@@ -3060,7 +3061,7 @@ void ClairBrowserWindow::CopyPage(
                 .Run(result.has_value() ? result->bitmap : SkBitmap());
           },
           pending));
-  // Should the copy never answer, the take goes ahead without a still image.
+  // Should the copy not answer in time, what waits for it goes ahead without.
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
       base::BindOnce(
@@ -3070,7 +3071,7 @@ void ClairBrowserWindow::CopyPage(
             }
           },
           pending),
-      base::Milliseconds(400));
+      limit);
 }
 
 void ClairBrowserWindow::MoveFamilyHere(ClairBrowserWindow* from,
@@ -3161,7 +3162,7 @@ void ClairBrowserWindow::BeginStill(tabs::TabInterface* row,
     return;
   }
   still_tab_ = row->GetHandle();
-  still_image_ = StillImageFrom(copy);
+  still_image_ = PageImageFrom(copy);
   // ClairUI hears of the still before the placeholder under it becomes
   // active, so the card never shows the placeholder's page.
   [bridge_ stillChanged];

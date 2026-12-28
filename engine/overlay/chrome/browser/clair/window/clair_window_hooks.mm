@@ -29,6 +29,7 @@
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
+#include "chrome/browser/clair/window/clair_pinned_link_throttle.h"
 #include "chrome/browser/clair/window/clair_space_session.h"
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/headless/headless_mode_util.h"
@@ -328,8 +329,7 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
                    base::OnceCallback<void(content::NavigationHandle&)>&
                        navigation_handle_callback,
                    content::WebContents** result) {
-  // Option+click (split-on-option-click.patch). From a Peek or a split's pane
-  // it loads there or in the other pane; otherwise Chromium makes the split.
+  // Option+click (split-on-option-click.patch).
   if (params.disposition == WindowOpenDisposition::kNewSplitView) {
     ClairBrowserWindow* window = SplitWindowFor(browser, source);
     return window && window->splits()->OpenLink(
@@ -363,13 +363,22 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
     return window &&
            window->splits()->OpenLink(source, new_contents, target_url, result);
   }
-  // A link with a target, such as target="_blank", creates its contents
-  // first and arrives here.
-  if (disposition != WindowOpenDisposition::kNewWindow || !user_gesture ||
-      !new_contents) {
+  // A link with a target, such as target="_blank", and window.open() create
+  // their contents first and arrive here.
+  if (!user_gesture || !new_contents) {
     return false;
   }
-  ClairBrowserWindow* window = PeekWindowFor(browser, source);
+  ClairBrowserWindow* window = nullptr;
+  if (disposition == WindowOpenDisposition::kNewWindow) {
+    window = PeekWindowFor(browser, source);
+  } else if (disposition == WindowOpenDisposition::kNewForegroundTab &&
+             target_url.SchemeIsHTTPOrHTTPS()) {
+    // A plain click on such a link in a pinned tab's or favorite's page, or its
+    // window.open() without a popup's features, whatever the link's site. A
+    // click with other keys held asks for something else, and a page the
+    // opener's script fills in later isn't a link to preview.
+    window = PinnedPeekWindowFor(source);
+  }
   if (!window) {
     return false;
   }
