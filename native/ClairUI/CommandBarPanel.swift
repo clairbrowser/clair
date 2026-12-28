@@ -216,7 +216,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     /// the way down, as in Arc.
     static let topShare: CGFloat = 0.34
     /// Over a split's pane, the panel's top above the pane's middle.
-    static let topAboveMiddle: CGFloat = 168
+    static let riseOverPane: CGFloat = 168
     /// The panel's height with every row, which it opens with room for.
     static let tallest: CGFloat = {
       let rows = CGFloat(CommandBarModel.maxRows)

@@ -240,7 +240,7 @@ final class WindowOverlaysView: NSView {
       holding(view.topAnchor.constraint(greaterThanOrEqualTo: room.topAnchor), below: 0),
       holding(view.topAnchor.constraint(lessThanOrEqualTo: room.bottomAnchor, constant: -metrics.tallest), below: 10),
       holding(view.centerXAnchor.constraint(equalTo: pane.centerXAnchor), below: 20),
-      holding(view.topAnchor.constraint(equalTo: pane.centerYAnchor, constant: -metrics.topAboveMiddle), below: 20),
+      holding(view.topAnchor.constraint(equalTo: pane.centerYAnchor, constant: -metrics.riseOverPane), below: 20),
     ]
   }
 
