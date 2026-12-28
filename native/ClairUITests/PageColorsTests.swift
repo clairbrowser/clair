@@ -16,18 +16,15 @@ struct PageColorsTests {
   /// The top of a page at 2 pixels to the point, white but for `columns`
   /// pixels of `color` that end `inset` pixels from its trailing edge.
   static func strip(width: Int, height: Int = 24, color: NSColor, columns: Int, inset: Int = 0) -> NSImage {
-    let bitmap = NSBitmapImageRep(
-      bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
-      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-      .retagging(with: .sRGB)!
-    for y in 0..<height {
-      for x in 0..<width {
-        let isColored = (width - inset - columns..<width - inset).contains(x)
-        bitmap.setColor(isColored ? color : NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1), atX: x, y: y)
-      }
-    }
+    let context = CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    context.setFillColor(color.cgColor)
+    context.fill(CGRect(x: width - inset - columns, y: 0, width: columns, height: height))
     let image = NSImage(size: NSSize(width: width / 2, height: height / 2))
-    image.addRepresentation(bitmap)
+    image.addRepresentation(NSBitmapImageRep(cgImage: context.makeImage()!))
     return image
   }
 
