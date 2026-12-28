@@ -25,6 +25,7 @@
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
+#include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/history/top_sites_factory.h"
@@ -98,11 +99,13 @@ struct Destination {
 @property(nonatomic, copy) NSString* contents;
 @property(nonatomic, copy) NSString* descriptionText;
 @property(nonatomic, copy, nullable) NSURL* destination;
+@property(nonatomic, copy) NSString* fieldText;
 @property(nonatomic, nullable) NSImage* icon;
 @property(nonatomic) BOOL hasTabMatch;
 @property(nonatomic, copy, nullable) NSString* keyword;
 @property(nonatomic, copy, nullable) NSString* keywordName;
 @property(nonatomic, nullable) NSImage* keywordIcon;
+@property(nonatomic, copy, nullable) NSURL* keywordSearchURL;
 @property(nonatomic) BOOL canDelete;
 @end
 
@@ -118,11 +121,13 @@ struct Destination {
   suggestion.contents = _contents;
   suggestion.descriptionText = _descriptionText;
   suggestion.destination = _destination;
+  suggestion.fieldText = _fieldText;
   suggestion.icon = icon;
   suggestion.hasTabMatch = _hasTabMatch;
   suggestion.keyword = _keyword;
   suggestion.keywordName = _keywordName;
   suggestion.keywordIcon = keywordIcon;
+  suggestion.keywordSearchURL = _keywordSearchURL;
   suggestion.canDelete = _canDelete;
   return suggestion;
 }
@@ -238,6 +243,8 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
   BOOL _stopped;
   // Whether the query is empty, outside keyword mode.
   BOOL _showsEmptyQueryList;
+  // Whether the arrow keys hold the list still (-holdSuggestions).
+  BOOL _held;
   NSString* _keyword;
   NSString* _keywordName;
   NSImage* _keywordIcon;
@@ -485,6 +492,18 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
   return cached.AsNSImage();
 }
 
+// A page's address as the omnibox puts it in its field: without "http://" where
+// that changes nothing.
+- (NSString*)fieldTextOfURL:(const GURL&)url {
+  const std::u16string text = url_formatter::FormatUrl(url);
+  Profile* profile = self.profile;
+  return base::SysUTF16ToNSString(
+      profile ? AutocompleteInput::FormattedStringWithEquivalentMeaning(
+                    url, text, ChromeAutocompleteSchemeClassifier(profile),
+                    /*offset=*/nullptr)
+              : text);
+}
+
 - (NSInteger)rememberDestination:(Destination)destination {
   const NSInteger suggestionID = _nextSuggestionID++;
   _destinations.emplace_back(suggestionID, std::move(destination));
@@ -515,10 +534,42 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
   _controller->Start(input);
 }
 
+- (void)holdSuggestions {
+  if (_stopped || _held) {
+    return;
+  }
+  // First: the controller may report as it stops.
+  _held = YES;
+  _lastFinished = YES;
+  // An empty query's most visited sites may still be on their way.
+  ++_generation;
+  if (_controller) {
+    _controller->Stop(AutocompleteStopReason::kInteraction);
+  }
+}
+
+// Sends the held list without the rows `gone` names, the others keeping their
+// IDs.
+- (void)dropHeldSuggestions:(BOOL (^)(NSInteger, const Destination&))gone {
+  std::erase_if(_destinations, [&](const auto& entry) {
+    return gone(entry.first, entry.second);
+  });
+  NSMutableArray<id<ClairSuggestion>>* kept = [NSMutableArray array];
+  for (id<ClairSuggestion> suggestion in _lastSuggestions) {
+    if ([self destinationOf:suggestion.suggestionID]) {
+      [kept addObject:suggestion];
+    }
+  }
+  if (kept.count < _lastSuggestions.count) {
+    [self publish:kept finished:YES];
+  }
+}
+
 - (void)queryText:(NSString*)text {
   if (_stopped) {
     return;
   }
+  _held = NO;
   std::u16string query = base::SysNSStringToUTF16(text);
   if (!_startingText) {
     _startingText = query;
@@ -605,6 +656,7 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
       suggestion.descriptionText = base::SysUTF16ToNSString(
           url_formatter::FormatUrl(tab->GetLastCommittedURL()));
       suggestion.destination = net::NSURLWithGURL(tab->GetLastCommittedURL());
+      suggestion.fieldText = [self fieldTextOfURL:tab->GetLastCommittedURL()];
       suggestion.hasTabMatch = YES;
       if (auto* favicons = favicon::ContentFaviconDriver::FromWebContents(tab);
           favicons && favicons->FaviconIsValid()) {
@@ -644,6 +696,12 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
   if (_stopped || !_showsEmptyQueryList) {
     return;
   }
+  if (_held) {
+    [self dropHeldSuggestions:^BOOL(NSInteger, const Destination& destination) {
+      return destination.tab.get() == contents;
+    }];
+    return;
+  }
   if (std::ranges::any_of(_destinations, [&](const auto& entry) {
         return entry.second.tab.get() == contents;
       })) {
@@ -672,6 +730,7 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
     suggestion.descriptionText =
         base::SysUTF16ToNSString(url_formatter::FormatUrl(site.url));
     suggestion.destination = net::NSURLWithGURL(site.url);
+    suggestion.fieldText = [self fieldTextOfURL:site.url];
     if (!bookmarked) {
       suggestion.icon = [self faviconForPageURL:site.url];
     }
@@ -684,7 +743,7 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
 }
 
 - (void)resultChanged {
-  if (_stopped || !_controller) {
+  if (_stopped || _held || !_controller) {
     return;
   }
   _destinations.clear();
@@ -711,6 +770,9 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
     suggestion.descriptionText = base::SysUTF16ToNSString(
         swapped ? match.contents : match.description);
     suggestion.destination = net::NSURLWithGURL(match.destination_url);
+    suggestion.fieldText = AutocompleteMatch::IsSearchType(match.type)
+                               ? suggestion.contents
+                               : [self fieldTextOfURL:match.destination_url];
     suggestion.hasTabMatch = match.has_tab_match.value_or(false);
     // Searches keep the magnifier, as in Arc, and bookmarked pages show the
     // bookmark icon without waiting on the favicon database.
@@ -738,6 +800,8 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
       if (engine) {
         keywordSite = [self siteOfEngine:engine];
         suggestion.keywordIcon = [self iconForEngine:engine site:keywordSite];
+        suggestion.keywordSearchURL = net::NSURLWithGURL(
+            engine->GenerateSearchURL(service->search_terms_data()));
       }
     }
     suggestion.canDelete = match.SupportsDeletion();
@@ -778,6 +842,11 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
     }
   }
   _controller->DeleteMatch(match);
+  if (_held) {
+    [self dropHeldSuggestions:^BOOL(NSInteger rowID, const Destination&) {
+      return rowID == suggestionID;
+    }];
+  }
 }
 
 - (void)publish:(NSArray<id<ClairSuggestion>>*)suggestions finished:(BOOL)finished {
@@ -788,13 +857,13 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
                   finished:finished];
 }
 
-// Activates the tab of this profile showing `url`, in its window, but for
-// `except` and a window's placeholder, which shows nothing.
-- (BOOL)switchToTab:(const Destination&)destination
-             except:(content::WebContents*)except {
+// The open tab of this profile the row switches to, but for `except` and a
+// window's placeholder, which shows nothing; or null.
+- (tabs::TabInterface*)tabFor:(const Destination&)destination
+                       except:(content::WebContents*)except {
   content::WebContents* target = destination.tab.get();
   Profile* profile = self.profile;
-  bool switched = false;
+  tabs::TabInterface* found = nullptr;
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&](BrowserWindowInterface* browser) {
         if (browser->GetProfile() != profile) {
@@ -808,17 +877,73 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
           }
           if (target ? contents == target
                      : contents->GetLastCommittedURL() == destination.url) {
-            strip->ActivateTabAt(
-                i, TabStripUserGestureDetails(
-                       TabStripUserGestureDetails::GestureType::kOther));
-            browser->GetWindow()->Activate();
-            switched = true;
+            found = strip->GetTabAtIndex(i);
             return false;
           }
         }
         return true;
       });
-  return switched;
+  return found;
+}
+
+// Activates that tab, in its window. Returns whether there is one.
+- (BOOL)switchToTab:(const Destination&)destination
+             except:(content::WebContents*)except {
+  tabs::TabInterface* tab = [self tabFor:destination except:except];
+  if (!tab) {
+    return NO;
+  }
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  TabStripModel* strip = browser->GetTabStripModel();
+  strip->ActivateTabAt(strip->GetIndexOfTab(tab),
+                       TabStripUserGestureDetails(
+                           TabStripUserGestureDetails::GestureType::kOther));
+  browser->GetWindow()->Activate();
+  return YES;
+}
+
+// Opens the page beside the row the window shows, as the trailing, focused pane
+// of a split with it. With `hasTabMatch` the open tab joins the split, if it's
+// a favorite or in the Space shown, and in no split. Returns whether it made
+// one.
+- (BOOL)openInSplit:(const Destination&)destination
+        hasTabMatch:(BOOL)hasTabMatch {
+  ClairBrowserWindow* window = _browserWindow.get();
+  tabs::TabInterface* row = window->HighlightedRow();
+  if (!row || row->IsSplit() || !ClairSplits::CanSplit(row)) {
+    return NO;
+  }
+  ClairSpaceTabs* lists = window->space_tabs();
+  if (tabs::TabInterface* tab =
+          hasTabMatch ? [self tabFor:destination except:row->GetContents()]
+                      : nullptr) {
+    const std::string space = lists ? lists->SpaceOf(tab) : std::string();
+    if (tab->IsSplit() || !ClairSplits::CanSplit(tab) ||
+        (!space.empty() && space != window->shown_space())) {
+      return NO;
+    }
+    window->SplitTabs(row, tab, /*other_leading=*/false);
+    return YES;
+  }
+  // A new tab, in the background until the split shows it.
+  NavigateParams params(window->browser(), destination.url,
+                        destination.transition);
+  params.disposition = WindowOpenDisposition::kNewBackgroundTab;
+  params.window_action = NavigateParams::WindowAction::kNoAction;
+  Navigate(&params);
+  content::WebContents* contents = params.navigated_or_inserted_contents;
+  tabs::TabInterface* tab =
+      contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
+  if (!tab) {
+    // Nothing to put in a split, as for an address another app opens.
+    return YES;
+  }
+  // The split's row keeps the shown Today tab's place.
+  if (lists && lists->PinOf(row).empty()) {
+    ClairSplits::PlaceBeside(tab, row, /*after=*/true);
+  }
+  window->SplitTabs(row, tab, /*other_leading=*/false);
+  return YES;
 }
 
 - (void)openSuggestion:(NSInteger)suggestionID
@@ -839,13 +964,23 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
     }
   }
   Browser* browser = _browserWindow->browser();
-  [self stop];
+  // The command bar stays open on the session, and the page opens in a tab of
+  // its own, whatever tab already shows it.
+  const bool in_background =
+      disposition == ClairOpenDispositionNewBackgroundTab;
+  if (!in_background) {
+    [self stop];
+  }
+  if (disposition == ClairOpenDispositionSplit &&
+      [self openInSplit:destination hasTabMatch:hasTabMatch]) {
+    return;
+  }
   const bool replaces = disposition == ClairOpenDispositionReplacingCurrentPage;
   tabs::TabInterface* replaced =
       replaces ? browser->tab_strip_model()->GetActiveTab() : nullptr;
   const tabs::TabHandle replaced_tab =
       replaced ? replaced->GetHandle() : tabs::TabHandle::Null();
-  if (hasTabMatch &&
+  if (hasTabMatch && !in_background &&
       [self switchToTab:destination
                  except:replaced ? replaced->GetContents() : nullptr]) {
     // The page chosen shows in its own tab, and the one it was to take the
@@ -861,6 +996,8 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
       params.disposition = WindowOpenDisposition::kCurrentTab;
       break;
     case ClairOpenDispositionNewForegroundTab:
+    // No split could be made.
+    case ClairOpenDispositionSplit:
       params.disposition = WindowOpenDisposition::kNewForegroundTab;
       break;
     case ClairOpenDispositionNewBackgroundTab:
@@ -879,7 +1016,10 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
       clair::LeavesFavorite(_browserWindow.get(), destination.url)) {
     params.disposition = WindowOpenDisposition::kNewForegroundTab;
   }
-  params.window_action = NavigateParams::WindowAction::kShowWindow;
+  // A background tab leaves the keyboard with the command bar.
+  params.window_action = in_background
+                             ? NavigateParams::WindowAction::kNoAction
+                             : NavigateParams::WindowAction::kShowWindow;
   Navigate(&params);
 }
 
