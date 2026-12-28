@@ -130,6 +130,14 @@ final class WindowOverlaysView: NSView {
       commandBarTopGuide.widthAnchor.constraint(equalToConstant: 0),
       commandBarTopGuide.heightAnchor.constraint(
         equalTo: heightAnchor, multiplier: CommandBarPanelView.Metrics.topShare),
+      // The room's own, which outlive each command bar. Its width is below a
+      // command bar's, which may widen it.
+      commandBarRoomGuide.centerXAnchor.constraint(equalTo: centerXAnchor),
+      commandBarRoomGuide.topAnchor.constraint(equalTo: topAnchor, constant: Self.commandBarPaneMargin),
+      commandBarRoomGuide.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.commandBarPaneMargin),
+      Self.holding(
+        commandBarRoomGuide.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * Self.commandBarPaneMargin),
+        below: 10),
     ])
   }
 
@@ -222,26 +230,23 @@ final class WindowOverlaysView: NSView {
   /// window too short for that, its top keeps its distance.
   private func constraints(placingCommandBar view: NSView, over pane: NSLayoutGuide) -> [NSLayoutConstraint] {
     let metrics = CommandBarPanelView.Metrics.self
-    let margin = Self.commandBarPaneMargin
     let room = commandBarRoomGuide
-    func holding(_ constraint: NSLayoutConstraint, below fit: Float) -> NSLayoutConstraint {
-      constraint.priority = .init(NSLayoutConstraint.Priority.overlayFit.rawValue - fit)
-      return constraint
-    }
     return [
-      room.centerXAnchor.constraint(equalTo: centerXAnchor),
-      room.topAnchor.constraint(equalTo: topAnchor, constant: margin),
-      room.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin),
       room.widthAnchor.constraint(greaterThanOrEqualTo: view.widthAnchor),
-      // Below the command bar's own width.
-      holding(room.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * margin), below: 10),
-      holding(view.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor), below: 0),
-      holding(view.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor), below: 0),
-      holding(view.topAnchor.constraint(greaterThanOrEqualTo: room.topAnchor), below: 0),
-      holding(view.topAnchor.constraint(lessThanOrEqualTo: room.bottomAnchor, constant: -metrics.tallest), below: 10),
-      holding(view.centerXAnchor.constraint(equalTo: pane.centerXAnchor), below: 20),
-      holding(view.topAnchor.constraint(equalTo: pane.centerYAnchor, constant: -metrics.riseOverPane), below: 20),
+      Self.holding(view.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor), below: 0),
+      Self.holding(view.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor), below: 0),
+      Self.holding(view.topAnchor.constraint(greaterThanOrEqualTo: room.topAnchor), below: 0),
+      Self.holding(
+        view.topAnchor.constraint(lessThanOrEqualTo: room.bottomAnchor, constant: -metrics.tallest), below: 10),
+      Self.holding(view.centerXAnchor.constraint(equalTo: pane.centerXAnchor), below: 20),
+      Self.holding(view.topAnchor.constraint(equalTo: pane.centerYAnchor, constant: -metrics.riseOverPane), below: 20),
     ]
+  }
+
+  /// `constraint` held `below` under `.overlayFit`.
+  private static func holding(_ constraint: NSLayoutConstraint, below: Float) -> NSLayoutConstraint {
+    constraint.priority = .init(NSLayoutConstraint.Priority.overlayFit.rawValue - below)
+    return constraint
   }
 
   // MARK: Download flights

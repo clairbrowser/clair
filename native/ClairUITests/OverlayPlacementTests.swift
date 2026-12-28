@@ -224,6 +224,17 @@ struct OverlayPlacementTests {
     settle()
     #expect(frame(of: split).width == 420)
     #expect(near(frame(of: split).midX, 250))
+    // Each command bar takes its constraints with it: four once stayed.
+    controller.model.commandBar?.cancel()
+    settle()
+    let count = overlays.constraints.count
+    for mode in [CommandBarMode.currentTab, .newTab] {
+      controller.showCommandBar(mode: mode)
+      settle()
+      controller.model.commandBar?.cancel()
+      settle()
+    }
+    #expect(overlays.constraints.count == count)
   }
 
   /// A press in the sidebar level with a new pane's command bar reaches the

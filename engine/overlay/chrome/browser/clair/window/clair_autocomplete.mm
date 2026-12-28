@@ -904,13 +904,15 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
 
 // Opens the page beside the row the window shows, as the trailing, focused pane
 // of a split with it. With `hasTabMatch` the open tab joins the split, if it's
-// a favorite or in the Space shown, and in no split. Returns whether it made
-// one.
+// a favorite or in the Space shown, in no split, and in this window or one it
+// can be taken from. Returns whether it made one: all that could refuse it is
+// checked first, and the split is made before SplitTabs() returns.
 - (BOOL)openInSplit:(const Destination&)destination
         hasTabMatch:(BOOL)hasTabMatch {
   ClairBrowserWindow* window = _browserWindow.get();
   tabs::TabInterface* row = window->HighlightedRow();
-  if (!row || row->IsSplit() || !ClairSplits::CanSplit(row)) {
+  if (!row || row->IsSplit() || !ClairSplits::CanSplit(row) ||
+      !window->CanBringHere(row)) {
     return NO;
   }
   ClairSpaceTabs* lists = window->space_tabs();
@@ -919,6 +921,7 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
                       : nullptr) {
     const std::string space = lists ? lists->SpaceOf(tab) : std::string();
     if (tab->IsSplit() || !ClairSplits::CanSplit(tab) ||
+        !window->CanBringHere(tab) ||
         (!space.empty() && space != window->shown_space())) {
       return NO;
     }

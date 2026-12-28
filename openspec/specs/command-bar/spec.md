@@ -77,11 +77,15 @@ The command bar SHALL float over the window, horizontally centered on the whole 
 - **THEN** it shrinks to leave 40 points to the window's edge at each side
 
 ### Requirement: The icon before the field
-The icon before the field SHALL say what Return opens: the icon of the row the arrow keys are on, or else of the first row, being the page's favicon, a globe for an address without one, and a magnifier for a search. Until the user types or presses an arrow key, a command bar opened with Cmd+L on a page SHALL show the page's favicon, or a globe without one. A command bar for a new tab, and a site search, SHALL show the magnifier.
+The icon before the field SHALL say what Return opens: the icon of the row the arrow keys are on, or else of the first row, being the page's favicon, a globe for an address without one, and a magnifier for a search. While its text is what it opened with and no arrow key moved the selection, a command bar opened with Cmd+L on a page SHALL show the page's favicon, or a globe without one. A command bar for a new tab, and a site search, SHALL show the magnifier.
 
 #### Scenario: Cmd+L
 - **WHEN** the user presses Cmd+L on a page with a favicon
 - **THEN** the page's favicon is before its address
+
+#### Scenario: Clearing the address
+- **WHEN** the user presses Cmd+L on a page with a favicon and deletes the address, and the first row is another tab
+- **THEN** that tab's favicon is before the field, or a globe without one
 
 #### Scenario: Following the rows
 - **WHEN** the user types a query whose first row is a search and whose second is a visited page with a favicon, and presses Down
@@ -226,7 +230,7 @@ Shift+Return SHALL open the selected row in a new tab in front, also from a comm
 - **THEN** a new tab opens `https://example.org/` in front, and the tab that showed keeps its page
 
 ### Requirement: Opening a row in a split
-Option+Return SHALL open the selected row as the trailing pane of a split with the tab the window shows; a row for an open tab SHALL bring that tab into the split. With no page to split, being no tab or a new tab page, or for an open tab of another Space or split, it SHALL do what Return does. With the page already split, it SHALL close the command bar, open nothing and show "Cannot Add New Pane".
+Option+Return SHALL open the selected row as the trailing pane of a split with the tab the window shows; a row for an open tab SHALL bring that tab into the split. With no page to split, being no tab or a new tab page, or for an open tab of another Space, split or incognito window, it SHALL do what Return does. With the page already split, it SHALL close the command bar, open nothing and show "Cannot Add New Pane".
 
 #### Scenario: Beside the page
 - **WHEN** the window shows "News" and the user presses Cmd+T, types `example.org` and presses Option+Return

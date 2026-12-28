@@ -484,6 +484,9 @@ class ClairBrowserWindow : public BrowserWindow {
   // and its split's other pane.
   std::set<content::WebContents*> PagesShownWith(
       content::WebContents* active) const;
+  // Whether SplitTabs() can have `tab` here: it is, or this window can take it
+  // from the one that holds it. An incognito or guest window takes none.
+  bool CanBringHere(const tabs::TabInterface* tab) const;
   // Makes a split of `tab` and `other` here, `other` leading when
   // `other_leading` and focused, taking either from another window first.
   void SplitTabs(tabs::TabInterface* tab,

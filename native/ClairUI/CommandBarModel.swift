@@ -136,11 +136,11 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
 
   /// The icon before the field, which says what Return opens: the icon of the
   /// row the arrow keys are on, else the first row's, or a globe for an address
-  /// without one and a magnifier for a search. Before anything is typed, Cmd+L
-  /// shows the page's own.
+  /// without one and a magnifier for a search. While the text is what the bar
+  /// opened with, Cmd+L shows the page's own.
   var fieldIcon: CommandBarFieldIcon {
     if keyword != nil { return .search }
-    if arrowedID == nil, text.allSatisfy(\.isWhitespace) || text == openingText {
+    if arrowedID == nil, text == openingText {
       guard mode == .currentTab, !openingText.isEmpty else { return .search }
       return pageIcon.map { .image($0) } ?? .page
     }
@@ -200,7 +200,9 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     arrowedID = selection == 0 ? nil : suggestions[selection].suggestionID
   }
 
-  /// Selects the row the pointer moved over. The field keeps what it shows.
+  /// Selects the row the pointer moved over. The field keeps what it shows. The
+  /// bar isn't touched by it: a pointer that crosses the bar a launch opened
+  /// mustn't keep the last tab from showing.
   func hover(_ index: Int) {
     guard !isClosed, suggestions.indices.contains(index), index != selection else { return }
     isPickedByPointer = true
@@ -385,10 +387,11 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     suggestions = kept
     let place = rows.prefix(selection).count { byID[$0.suggestionID] != nil }
     selection = min(place, max(kept.count - 1, 0))
-    // The field follows the arrow keys' row, gone or not.
+    // The field follows the arrow keys' row, or the one in its place. The first
+    // row stands for what was typed, however it got there.
     if let arrowedID, byID[arrowedID] == nil {
-      self.arrowedID =
-        arrowedID == selectedID && selection > 0 ? kept[selection].suggestionID : nil
+      self.arrowedID = arrowedID == selectedID && !kept.isEmpty ? kept[selection].suggestionID : nil
     }
+    if arrowedID == kept.first?.suggestionID { arrowedID = nil }
   }
 }

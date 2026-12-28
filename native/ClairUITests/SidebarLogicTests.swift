@@ -184,8 +184,9 @@ struct CommandBarTests {
     #expect(browser.autocomplete?.queries == ["https://example.com/"])
   }
 
-  /// Suggestions arriving leave the bar untouched; typing or moving the
-  /// selection touches it, and a launch then leaves it open.
+  /// Suggestions arriving and a pointer that crosses the bar leave it
+  /// untouched; typing or moving the selection with the keys touches it, and a
+  /// launch then leaves it open.
   @Test func typingOrMovingTouchesTheBar() {
     let (browser, model, _) = open(.currentTab)
     browser.autocomplete?.post(suggestions)
@@ -195,6 +196,7 @@ struct CommandBarTests {
 
     let (other, moved, _) = open(.newTab)
     other.autocomplete?.post(suggestions)
+    moved.hover(1)
     #expect(!moved.isTouched)
     moved.moveSelection(by: 1)
     #expect(moved.isTouched)
@@ -291,6 +293,10 @@ struct CommandBarTests {
     browser.autocomplete?.post(tabs.filter { ![1, 3].contains($0.suggestionID) })
     #expect(model.selectedSuggestion?.suggestionID == 4)
     #expect(model.fieldText == "https://4.example")
+    // It becomes the first row, which stands for what was typed.
+    browser.autocomplete?.post(Array(tabs.suffix(4)))
+    #expect(model.selectedSuggestion?.suggestionID == 4)
+    #expect(model.fieldText == "")
     model.setText("t")
     #expect(browser.autocomplete?.isHeld == false)
     browser.autocomplete?.post(tabs)
@@ -438,6 +444,10 @@ struct CommandBarTests {
     let icons = (0..<2).map { _ in NSImage(size: NSSize(width: 16, height: 16)) }
     let (browser, model, _) = open(.currentTab, text: "https://example.com/", pageIcon: icons[0])
     #expect(model.fieldIcon == .image(icons[0]))
+    // Cleared, Return no longer opens the page.
+    model.setText("")
+    browser.autocomplete?.post([suggestions[1]])
+    #expect(model.fieldIcon == .page)
     model.setText("exa")
     suggestions[1].icon = icons[1]
     browser.autocomplete?.post(suggestions)
@@ -482,6 +492,7 @@ struct CommandBarTests {
     #expect(color("https://www.google.com/maps/search/x") != .controlAccentColor)
     #expect(color("https://www.google.com/search?q=x") == .controlAccentColor)
     #expect(color("https://notx.com/?q=x") == .controlAccentColor)
+    #expect(color("https://amazon.example.org/search?q=x") == .controlAccentColor)
     let own = "https://search.example/?q=x"
     #expect(color(own, icon(.black)) == .controlAccentColor)
 

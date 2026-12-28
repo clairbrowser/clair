@@ -22,12 +22,16 @@ enum SiteSearchColor {
     if host == "www.google.com" || host == "google.com" {
       return url.path().hasPrefix("/maps") ? color(0xFBBC05) : nil
     }
-    // Each country's store is on a domain of its own.
-    if host.hasPrefix("amazon.") || host.hasPrefix("www.amazon.") { return color(0xFF9900) }
     return sites.first { host == $0.host || host.hasSuffix(".\($0.host)") }.map { color($0.rgb) }
   }
 
-  private static let sites: [(host: String, rgb: Int)] = [
+  /// The domains of Amazon's stores, each a country's, after "amazon.".
+  private static let amazonStores = [
+    "ae", "ca", "co.jp", "co.uk", "co.za", "com", "com.au", "com.be", "com.br", "com.mx", "com.tr", "de", "eg", "es",
+    "fr", "ie", "in", "it", "nl", "pl", "sa", "se", "sg",
+  ]
+
+  private static let sites: [(host: String, rgb: Int)] = amazonStores.map { ("amazon.\($0)", 0xFF9900) } + [
     ("drive.google.com", 0x0F9D58),
     ("mail.google.com", 0xD44638),
     ("calendar.google.com", 0x9C27B0),

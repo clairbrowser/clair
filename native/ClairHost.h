@@ -585,7 +585,8 @@ typedef NS_ENUM(NSInteger, ClairOpenDisposition) {
   // split with the row the window shows, as -[ClairBrowser
   // splitTab:withTab:side:] makes it. A suggestion with a tab match brings that
   // tab into the split. Where no split can be made, as with a tab of another
-  // Space or of another split, it opens as with NewForegroundTab.
+  // Space, of another split or of another incognito window, it opens as with
+  // NewForegroundTab.
   ClairOpenDispositionSplit = 5,
 } NS_SWIFT_NAME(OpenDisposition);
 
