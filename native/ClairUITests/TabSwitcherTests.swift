@@ -695,6 +695,12 @@ struct TabSwitcherKeyTests {
     #expect(!switcher.handle(key(125, type: .keyUp)))
     // Esc, pressed inside the switcher, has its release taken.
     #expect(switcher.handle(key(53, type: .keyUp)))
+    // A key with Cmd, as Cmd+W, gets no release: a later press keeps its own.
+    switcher.handle(key(48, .control))
+    switcher.handle(key(0, [.control, .command]))
+    switcher.handle(key(53, .control))
+    #expect(!switcher.handle(key(0)))
+    #expect(!switcher.handle(key(0, type: .keyUp)))
   }
 
   @Test func nothingHappensWhileADialogIsUp() {

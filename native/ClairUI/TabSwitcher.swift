@@ -137,6 +137,9 @@ final class TabSwitcher {
     }
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     if !state.isOpen {
+      // macOS sends no release for a key let go while Cmd is down, as after
+      // Cmd+W here: the next press's release isn't the switcher's.
+      if !event.isARepeat { takenKeys.remove(event.keyCode) }
       guard event.keyCode == Key.tab.rawValue, flags.contains(.control),
         flags.isDisjoint(with: [.command, .option]), host?.switcherMayAct == true
       else { return false }
