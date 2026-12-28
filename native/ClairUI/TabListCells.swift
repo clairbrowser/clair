@@ -488,7 +488,6 @@ final class TabCell: TabListTitleCell {
   struct Content {
     let tab: any ClairTab
     let isActive: Bool
-    let isWindowKey: Bool
     var isIncognito = false
     /// Whether it can be renamed and its menu offers the pin items: not in
     /// incognito and guest windows.
@@ -628,8 +627,7 @@ final class TabCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(
-      isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
+    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isSelected: isSelected)
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
     // room.
     setButtonHidden(!box.isHovered || content.rename?.keepsButton == false)
@@ -678,7 +676,14 @@ class FadingIconButton: IconButton {
 /// crossed out while muted, 17.5 pt wide in mid-grey on a 26 pt button with a
 /// hover background. SF Symbols animates the change.
 final class SpeakerButtonView: FadingIconButton {
-  private let symbolView = NSImageView()
+  private final class Symbol: NSImageView, TintedGlyph {
+    var tint: NSColor {
+      get { contentTintColor ?? .labelColor }
+      set { contentTintColor = newValue }
+    }
+  }
+
+  private let symbolView = Symbol()
   private var isMuted: Bool?
 
   init() {
@@ -686,7 +691,7 @@ final class SpeakerButtonView: FadingIconButton {
     symbolView.imageScaling = .scaleNone
     symbolView.imageAlignment = .alignCenter
     // Arc's grey, which measures about 125 on the light pill.
-    symbolView.contentTintColor = .primary(opacity: 0.68)
+    foreground = .primary(opacity: 0.68)
     dimsWhenInactive = false
     setAccessibilityIdentifier("clair.tabSpeaker")
   }
@@ -790,7 +795,6 @@ final class PinCell: TabListTitleCell {
     let tab: (any ClairTab)?
     let peek: (any ClairTab)?
     let isActive: Bool
-    let isWindowKey: Bool
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any.
     var rename: RowRename?
@@ -981,8 +985,7 @@ final class PinCell: TabListTitleCell {
     guard let content else { return }
     let look = HoverLook(
       isActive: content.isActive, isAway: !backButton.isHidden, isHovered: box.isHovered, isBackHovered: isBackHovered)
-    pill.showRow(
-      isActive: content.isActive, isHovered: look.fillsPill, isWindowKey: content.isWindowKey, isSelected: isSelected)
+    pill.showRow(isActive: content.isActive, isHovered: look.fillsPill, isSelected: isSelected)
     // A selected row keeps the selection's fill under the pointer, whole.
     awayFill.fill = look.fillsAfterIcon && !isSelected ? SidebarFill.hoverColor : nil
     // A double-click's field leaves the button, as Arc's; Rename…'s takes its
@@ -1293,6 +1296,30 @@ final class ClearButtonView: FadingIconButton {
   static let badgeCornerRadius: CGFloat = 8
   private static let gap: CGFloat = 3
 
+  /// The arrow and the label, in the button's colour.
+  private final class Content: NSStackView, TintedGlyph {
+    private let arrow: NSImageView
+    private let label: NSTextField
+
+    var tint: NSColor {
+      didSet {
+        arrow.contentTintColor = tint
+        label.textColor = tint
+      }
+    }
+
+    init(arrow: NSImageView, label: NSTextField) {
+      self.arrow = arrow
+      self.label = label
+      tint = label.textColor ?? .labelColor
+      super.init(frame: .zero)
+      for view in [arrow, label] { addArrangedSubview(view) }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+  }
+
   private let place: Place
   private let arrow: NSImageView
   private let label: NSTextField
@@ -1316,12 +1343,13 @@ final class ClearButtonView: FadingIconButton {
           "Incognito" badge. Closes the unpinned tabs.
           """),
       font: .systemFont(ofSize: 11, weight: place == .divider ? .medium : .semibold), color: rest, isElement: false)
-    let content = NSStackView(views: [arrow, label])
+    let content = Content(arrow: arrow, label: label)
     content.orientation = .horizontal
     content.alignment = .centerY
     content.distribution = .fill
     content.spacing = Self.gap
     super.init(glyph: .view(content), size: .zero)
+    foreground = rest
     // The label's padding is the arrow's gap and the button's edge.
     label.setContentCompressionResistancePriority(.control, for: .horizontal)
     switch place {
@@ -1333,8 +1361,8 @@ final class ClearButtonView: FadingIconButton {
       cornerRadius = Self.badgeCornerRadius
       // As Arc's there: the fill and the label change at once.
       fadesHoverBackground = false
-      // The label turns white under a press, in place of the dimming.
-      dimsWhenPressed = false
+      // The label turns white under a press, at once.
+      showsPress = false
       heightAnchor.constraint(equalToConstant: Self.badgeHeight).isActive = true
     }
     help = String(
@@ -1355,13 +1383,12 @@ final class ClearButtonView: FadingIconButton {
     updateColor()
   }
 
-  override func pressChanged() { updateColor() }
+  override func pressChanged() {
+    if place == .incognitoBadge { updateColor() }
+  }
 
   private func updateColor() {
-    let color: NSColor =
-      place == .incognitoBadge && isPressed ? .primary(opacity: 1) : hover.isHovered ? Self.hovered : rest
-    arrow.contentTintColor = color
-    label.textColor = color
+    foreground = place == .incognitoBadge && isPressed ? .primary(opacity: 1) : hover.isHovered ? Self.hovered : rest
   }
 
   /// Shows it or puts it away, fading, with `alongside` in the same

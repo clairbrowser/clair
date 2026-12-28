@@ -43,7 +43,7 @@ struct TabListCellTests {
   private func tab(_ tab: FakeTab, isActive: Bool = false, canPin: Bool = true, rename: RowRename? = nil)
     -> TabListContent
   {
-    .tab(TabCell.Content(tab: tab, isActive: isActive, isWindowKey: true, canPin: canPin, rename: rename))
+    .tab(TabCell.Content(tab: tab, isActive: isActive, canPin: canPin, rename: rename))
   }
 
   @Test func aTodayTab() throws {
@@ -86,7 +86,7 @@ struct TabListCellTests {
 
   @Test func aPeekShowsItsBadge() throws {
     let content = TabCell.Content(
-      tab: FakeTab(id: 1, title: "News", peekID: 2), isActive: false, isWindowKey: true,
+      tab: FakeTab(id: 1, title: "News", peekID: 2), isActive: false,
       peek: FakeTab(id: 2, title: "Story", peekParentID: 1))
     let cell = cell(TabCell.self, .tab(content))
     let badge = try #require(element("clair.peekBadge", in: cell))
@@ -126,7 +126,7 @@ struct TabListCellTests {
     func cell(canPin: Bool) -> TabCell {
       self.cell(
         TabCell.self,
-        .tab(TabCell.Content(tab: news, isActive: true, isWindowKey: true, canPin: canPin, actions: w.controller)))
+        .tab(TabCell.Content(tab: news, isActive: true, canPin: canPin, actions: w.controller)))
     }
     cell(canPin: false).doubleClick(at: NSPoint(x: 100, y: 20))
     #expect(w.model.renaming == nil)
@@ -135,7 +135,7 @@ struct TabListCellTests {
     let pin = FakePin(id: "mail", url: "https://mail.example/", title: "Mail")
     let pinned = self.cell(
       PinCell.self,
-      .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: false, isWindowKey: true, actions: w.controller)))
+      .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: false, actions: w.controller)))
     pinned.doubleClick(at: NSPoint(x: 43, y: 20))
     #expect(w.model.renaming?.row == .pin("mail"))
   }
@@ -145,7 +145,7 @@ struct TabListCellTests {
     let news = w.browser.addTab(title: "News")
     let cell = cell(
       TabCell.self,
-      .tab(TabCell.Content(tab: news, isActive: true, isWindowKey: true, canPin: true, actions: w.controller)))
+      .tab(TabCell.Content(tab: news, isActive: true, canPin: true, actions: w.controller)))
     #expect(cell.menuEntries(at: NSPoint(x: 4, y: 20)) == nil)
     #expect(cell.menuEntries(at: NSPoint(x: 60, y: 20))?.contains { $0.title == "Copy Link" } == true)
     #expect(cell.middleClickAction(at: NSPoint(x: 4, y: 20)) == nil)
@@ -153,7 +153,7 @@ struct TabListCellTests {
     let action = cell.middleClickAction(at: NSPoint(x: 60, y: 20))
     // The tab that was pressed, though the row shows another by now.
     cell.show(
-      .tab(TabCell.Content(tab: FakeTab(id: 99), isActive: false, isWindowKey: true, actions: w.controller)), id: "row",
+      .tab(TabCell.Content(tab: FakeTab(id: 99), isActive: false, actions: w.controller)), id: "row",
       indent: 0)
     action?()
     #expect(w.host.tab(news.tabID) == nil)
@@ -162,7 +162,7 @@ struct TabListCellTests {
   @Test func aPinnedTab() throws {
     func cell(_ pin: FakePin, isActive: Bool) -> PinCell {
       self.cell(
-        PinCell.self, .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: isActive, isWindowKey: true)))
+        PinCell.self, .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: isActive)))
     }
     let closed = cell(FakePin(id: "mail", url: "https://mail.example/", title: "Mail"), isActive: false)
     #expect(closed.box.accessibilityIdentifier() == "clair.pinRow")
@@ -283,7 +283,7 @@ struct TabListCellTests {
       .pin(
         PinCell.Content(
           pin: FakePin(id: "song", url: "https://song.example/", title: "Song", tab: tab, isAtPinnedURL: !navigated),
-          tab: tab, peek: nil, isActive: false, isWindowKey: true))
+          tab: tab, peek: nil, isActive: false))
     }
     let cell = cell(PinCell.self, content(FakeTab(id: 1, title: "Song", isAudible: true)))
     let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
@@ -314,7 +314,7 @@ struct TabListCellTests {
       cell.topAnchor.constraint(equalTo: list.topAnchor), cell.bottomAnchor.constraint(equalTo: list.bottomAnchor),
     ])
     cell.show(
-      .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: true, isWindowKey: true)), id: "row",
+      .pin(PinCell.Content(pin: pin, tab: nil, peek: nil, isActive: true)), id: "row",
       indent: 7 * Metrics.Folder.indent)
     list.layoutSubtreeIfNeeded()
     let icon = try #require(element("clair.pageIcon", in: cell) ?? cell.box.subviews.first { $0 is PageIconView })
@@ -332,8 +332,7 @@ struct TabListCellTests {
     cell.show(
       .pin(
         PinCell.Content(
-          pin: pin, tab: parent, peek: FakeTab(id: 2, title: "Story", peekParentID: 1), isActive: true,
-          isWindowKey: true)), id: "row", indent: 7 * Metrics.Folder.indent)
+          pin: pin, tab: parent, peek: FakeTab(id: 2, title: "Story", peekParentID: 1), isActive: true)), id: "row", indent: 7 * Metrics.Folder.indent)
     cell.setButtonHidden(false)
     list.needsLayout = true
     list.layoutSubtreeIfNeeded()
@@ -347,8 +346,7 @@ struct TabListCellTests {
   @Test func aSplitsChips() throws {
     var middleClicks = 0
     let content = SplitCell.Content(
-      pages: ["A", "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: true,
-      isWindowKey: true, button: nil, onActivate: {}, onButton: {}, onChipClose: { _ in },
+      pages: ["A", "B"].map { SplitChipPage(title: $0, icon: nil, tab: nil, pin: nil) }, isActive: true, button: nil, onActivate: {}, onButton: {}, onChipClose: { _ in },
       onMiddleClick: { middleClicks += 1 }, menuItems: { [.action("Split", {})] })
     let cell = cell(SplitCell.self, .split(content))
     #expect(cell.box.accessibilityLabel() == "A, B")
@@ -449,7 +447,7 @@ struct TabListTableMouseTests {
         listRow: TabListRow(id: "tab", kind: .today), height: 41, indent: 0,
         dropRow: TabListDropPlace.Row(kind: .todayTab), pressKind: .todayTab(showsSpeaker: false), isRenaming: false,
         dragItem: .tab(tab.tabID), splitPage: nil,
-        content: .tab(TabCell.Content(tab: tab, isActive: true, isWindowKey: true, canPin: true, actions: w.controller))),
+        content: .tab(TabCell.Content(tab: tab, isActive: true, canPin: true, actions: w.controller))),
     ]
     coordinator = TabListTable.Coordinator(
       TabListTable(
@@ -645,7 +643,7 @@ struct TabListSlideTests {
             isRenaming: false, dragItem: nil, splitPage: nil,
             content: .tab(
               TabCell.Content(
-                tab: FakeTab(id: TabID(index + 1), title: title), isActive: false, isWindowKey: true, canPin: true,
+                tab: FakeTab(id: TabID(index + 1), title: title), isActive: false, canPin: true,
                 actions: actions))))
       }
     }

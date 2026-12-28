@@ -56,7 +56,7 @@ final class PopoverButton: IconButton {
 
   private func setUp() {
     hasHoverBackground = false
-    dimsWhenPressed = false
+    showsPress = false
     cornerRadius = Metrics.cornerRadius
     // Its hairline grows past its edge.
     for view in [self, face] as [NSView] { view.clipsToBounds = false }

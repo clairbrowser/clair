@@ -47,7 +47,6 @@ final class SplitCell: TabListCell {
   struct Content {
     let pages: [SplitChipPage]
     let isActive: Bool
-    let isWindowKey: Bool
     /// The row's button, or nil for a × on each chip.
     let button: Button?
     /// Shows the split, as a press on the row does; VoiceOver's action.
@@ -230,8 +229,7 @@ final class SplitCell: TabListCell {
   /// and its button or its chips' ×s.
   func showHover(_ isHovered: Bool) {
     guard let content else { return }
-    pill.showRow(
-      isActive: content.isActive, isHovered: isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
+    pill.showRow(isActive: content.isActive, isHovered: isHovered, isSelected: isSelected)
     button.setHidden(!isHovered || content.button == nil)
     for chip in chips { chip.showsClose = isHovered && content.onChipClose != nil }
   }

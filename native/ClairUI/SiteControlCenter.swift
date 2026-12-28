@@ -662,7 +662,7 @@ final class PinBadgeButton: IconButton {
     super.init(glyph: .view(glyphView), size: Self.size)
     hasHoverBackground = false
     // The circle and the pin dim each on its own, in `draw(_:)`.
-    dimsWhenPressed = false
+    showsPress = false
     cornerRadius = Self.size.height / 2
     help = Self.pin
     // Named after its image.
@@ -746,7 +746,7 @@ final class AddExtensionTileView: IconButton {
     content.symbol.show("plus", size: 14, weight: .medium)
     hasHoverBackground = false
     // The fill and the + dim each on their own while pressed.
-    dimsWhenPressed = false
+    showsPress = false
     cornerRadius = ExtensionButtonView.tileCornerRadius
     help = Self.title
     setAccessibilityIdentifier("clair.addExtension")
@@ -798,7 +798,7 @@ final class SiteInfoPillView: IconButton {
       heightAnchor.constraint(equalToConstant: SiteControlCenterMetrics.footerHeight),
     ])
     hasHoverBackground = false
-    dimsWhenPressed = false
+    showsPress = false
     cornerRadius = ExtensionButtonView.tileCornerRadius
     // It has no tooltip.
     showsTooltip = false
@@ -866,8 +866,8 @@ private final class FieldContent: NSView, TintedGlyph {
 }
 
 /// "…"'s glyph: the ellipsis on a circle of the tiles' fill, inside the
-/// button, so that it dims with it while the menu is open. Its fill doesn't
-/// darken: the button's own hover background shows over it.
+/// button. Its fill doesn't darken: the button's own hover background shows
+/// under it.
 private final class MoreGlyph: NSView, TintedGlyph {
   private let fill = FadingFillView(cornerRadius: SiteControlCenterMetrics.moreSize / 2)
   private let symbol = VibrantSymbolView()

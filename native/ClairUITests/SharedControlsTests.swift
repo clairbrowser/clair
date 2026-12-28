@@ -111,14 +111,81 @@ struct SharedControlsTests {
 
   @Test func anIconButtonDimsWhileItsWindowIsntKey() {
     let button = IconButton(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
-    #expect(button.contentTintColor == .secondaryLabelColor)
+    #expect(button.contentTintColor == GlyphInk.restingColor)
     button.isWindowKey = false
     #expect(button.contentTintColor == .tertiaryLabelColor)
     button.dimsWhenInactive = false
-    #expect(button.contentTintColor == .secondaryLabelColor)
+    #expect(button.contentTintColor == GlyphInk.restingColor)
     button.isEnabled = false
     #expect(button.contentTintColor == .tertiaryLabelColor)
     #expect(button.alphaValue == IconButton.disabledOpacity)
+  }
+
+  /// A press shrinks the fill, or the whole button, and darkens the glyph,
+  /// at once with Reduce Motion on. The button itself doesn't fade.
+  @Test func aPressShrinksTheFillAndDarkensTheGlyph() throws {
+    for shrinksWhole in [false, true] {
+      let button = IconButton(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
+      button.pressReducesMotion = { true }
+      button.shrinksWhole = shrinksWhole
+      let cell = try #require(button.cell as? NSButtonCell)
+      let layer = try #require(button.layer)
+      func opacity() throws -> CGFloat { try #require(button.contentTintColor?.usingColorSpace(.sRGB)).alphaComponent }
+      let resting = try opacity()
+
+      cell.highlight(true, withFrame: button.bounds, in: button)
+      #expect(button.isPressed && button.alphaValue == 1)
+      #expect(abs(button.fillLayer.transform.m11 - (shrinksWhole ? 1 : IconButton.pressedScale)) < 0.001)
+      #expect(abs(layer.sublayerTransform.m11 - (shrinksWhole ? IconButton.pressedScale : 1)) < 0.001)
+      #expect(try abs(opacity() - GlyphInk.pressedOpacity) < 0.01)
+
+      cell.highlight(false, withFrame: button.bounds, in: button)
+      #expect(CATransform3DIsIdentity(button.fillLayer.transform) && CATransform3DIsIdentity(layer.sublayerTransform))
+      #expect(try opacity() == resting)
+    }
+  }
+
+  /// In a window, the glyph gets there after a moment. One that's more opaque
+  /// than that at rest stays as it is.
+  @Test func aPressFadesTheGlyph() async throws {
+    let button = IconButton(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
+    button.pressReducesMotion = { false }
+    button.foreground = .black.withAlphaComponent(0.5)
+    let window = NSWindow(
+      contentRect: NSRect(x: -10_000, y: -10_000, width: 100, height: 100), styleMask: .borderless,
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(button)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    var seen: [CGFloat] = []
+    try #require(button.cell as? NSButtonCell).highlight(true, withFrame: button.bounds, in: button)
+    let end = ContinuousClock.now + .seconds(5)
+    while (seen.last ?? 0) < GlyphInk.pressedOpacity - 0.001, ContinuousClock.now < end {
+      seen.append(try #require(button.contentTintColor?.usingColorSpace(.sRGB)).alphaComponent)
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(seen.first == 0.5)
+    #expect(abs((seen.last ?? 0) - GlyphInk.pressedOpacity) < 0.001)
+    #expect(GlyphInk.color(.systemRed, press: 1).usingColorSpace(.sRGB)?.alphaComponent == 1)
+  }
+
+  /// A click on a button whose glyph turns releases the press as the turn
+  /// starts: the glyph's colour, on its way back, cut the turn short.
+  @Test func aNewTintLeavesATurnUnderWay() {
+    let glyph = RotatingGlyphView(symbol: "chevron.down", size: 12, weight: .bold)
+    glyph.frame = NSRect(x: 0, y: 0, width: 32, height: 32)
+    let window = NSWindow(
+      contentRect: NSRect(x: -10_000, y: -10_000, width: 100, height: 100), styleMask: .borderless,
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(glyph)
+    glyph.layoutSubtreeIfNeeded()
+    glyph.setAngle(-.pi / 2, duration: 10)
+    glyph.tint = .black
+    #expect(glyph.glyph.animation(forKey: RotatingGlyphView.turnKey) != nil)
+    glyph.setAngle(0, duration: nil)
+    #expect(glyph.glyph.animation(forKey: RotatingGlyphView.turnKey) == nil)
   }
 
   // MARK: ModelEffect

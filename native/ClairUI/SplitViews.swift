@@ -358,16 +358,15 @@ enum SplitRows {
     if name != nil || rename != nil {
       return .namedSplit(
         NamedSplitCell.Content(
-          name: name, pageCount: panes.count, isActive: isActive, isWindowKey: model.isWindowKey,
-          button: .closeSplit, rename: rename, renameRow: renameRow,
+          name: name, pageCount: panes.count, isActive: isActive, button: .closeSplit,
+          rename: rename, renameRow: renameRow,
           onActivate: { [weak actions] in actions?.showSplit(of: tabID) }, onButton: close, onMiddleClick: close,
           menuItems: menuItems,
           onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) }))
     }
     return .split(
       SplitCell.Content(
-        pages: pages, isActive: isActive, isWindowKey: model.isWindowKey,
-        button: isActive ? nil : .closeSplit,
+        pages: pages, isActive: isActive, button: isActive ? nil : .closeSplit,
         onActivate: { [weak actions] in actions?.showSplit(of: tabID) },
         onButton: close,
         // While selected, each chip's × closes its page only, as a pane's ×
@@ -423,14 +422,14 @@ enum SplitRows {
     if name != nil || rename != nil {
       return .namedSplit(
         NamedSplitCell.Content(
-          name: name, pageCount: pins.count, isActive: isActive, isWindowKey: model.isWindowKey, button: button,
+          name: name, pageCount: pins.count, isActive: isActive, button: button,
           rename: rename, renameRow: renameRow, onActivate: { [weak actions] in open(split, actions: actions) },
           onButton: onButton, onMiddleClick: close, menuItems: menuItems,
           onRenameEnd: { [weak actions] row, change in actions?.endRenaming(row, change: change) }))
     }
     return .split(
       SplitCell.Content(
-        pages: pages, isActive: isActive, isWindowKey: model.isWindowKey, button: button,
+        pages: pages, isActive: isActive, button: button,
         onActivate: { [weak actions] in open(split, actions: actions) }, onButton: onButton, onMiddleClick: close,
         menuItems: menuItems))
   }

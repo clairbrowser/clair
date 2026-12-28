@@ -20,7 +20,7 @@ final class RotatingGlyphView: NSView, TintedGlyph {
   /// replaced by another ends too, and would cut the new one short.
   private var turns = 0
   var tint = NSColor.secondaryLabelColor {
-    didSet { if tint != oldValue { redraw() } }
+    didSet { if tint != oldValue { recolor() } }
   }
   /// The turn's key on the glyph's layer, while it turns.
   static let turnKey = "turn"
@@ -100,6 +100,15 @@ final class RotatingGlyphView: NSView, TintedGlyph {
     redraw()
   }
 
+  /// Draws the glyph in a new colour, at the angle its layer already has: a
+  /// turn under way goes on.
+  private func recolor() {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    glyph.contents = drawing(at: drawnAngle, scale: glyph.contentsScale)
+    CATransaction.commit()
+  }
+
   /// Draws the glyph at its angle: in the middle, as `SymbolDrawing` places a
   /// symbol, turned.
   private func redraw() {
@@ -110,13 +119,13 @@ final class RotatingGlyphView: NSView, TintedGlyph {
     glyph.frame = bounds
     let scale = window?.backingScaleFactor ?? 2
     glyph.contentsScale = scale
-    glyph.contents = drawing(scale: scale)
+    glyph.contents = drawing(at: angle, scale: scale)
     drawnAngle = angle
     CATransaction.commit()
   }
 
-  /// The view's bitmap, with the glyph turned about its middle.
-  private func drawing(scale: CGFloat) -> CGImage? {
+  /// The view's bitmap, with the glyph turned to `angle` about its middle.
+  private func drawing(at angle: CGFloat, scale: CGFloat) -> CGImage? {
     guard let image, bounds.width > 0, bounds.height > 0 else { return nil }
     let width = Int((bounds.width * scale).rounded(.up)), height = Int((bounds.height * scale).rounded(.up))
     guard

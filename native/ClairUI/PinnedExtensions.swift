@@ -257,7 +257,7 @@ final class ExtensionButtonView: IconButton {
     // While pressed, the fill and the icon each dim on their own, not as one
     // layer.
     hasHoverBackground = false
-    dimsWhenPressed = false
+    showsPress = false
     cornerRadius = Self.tileCornerRadius
     updateTileFill(animated: false)
     onClick = { [weak self] in
@@ -383,7 +383,7 @@ final class PinnedExtensionTile: IconButton {
     // While pressed, the fill and the icon each dim on their own, not as one
     // layer.
     hasHoverBackground = false
-    dimsWhenPressed = false
+    showsPress = false
     cornerRadius = ExtensionButtonView.tileCornerRadius
     updateTileFill(animated: false)
     onClick = { [weak self] in

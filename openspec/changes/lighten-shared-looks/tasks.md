@@ -8,6 +8,6 @@
 
 ## 2. Checks
 
-- [ ] 2.1 Unit tests: the pressed look, a tint that changes during a turn, the row's shadow in each appearance
+- [ ] 2.1 Unit tests: the pressed look, and a tint that changes during a turn
 - [ ] 2.2 `resize-walk.sh` and `compare.sh` on the states and modes touched
 - [ ] 2.3 Sync the specs, the Changie fragment and `docs/`

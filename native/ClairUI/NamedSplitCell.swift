@@ -16,7 +16,6 @@ final class NamedSplitCell: TabListTitleCell {
     let name: String?
     let pageCount: Int
     let isActive: Bool
-    let isWindowKey: Bool
     let button: SplitCell.Button
     /// Its rename in progress, if any, and what that renames.
     var rename: RowRename?
@@ -105,8 +104,7 @@ final class NamedSplitCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(
-      isActive: content.isActive, isHovered: box.isHovered, isWindowKey: content.isWindowKey, isSelected: isSelected)
+    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isSelected: isSelected)
     setButtonHidden(!box.isHovered || content.rename != nil)
   }
 
