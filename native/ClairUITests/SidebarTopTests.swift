@@ -266,6 +266,50 @@ struct SidebarTopTests {
     #expect(try frame("clair.urlField").maxX == fieldFrame.maxX - URLFieldView.trailing)
   }
 
+  /// "Revealed sidebar": the buttons show for as long as a hidden sidebar is
+  /// out, wherever the pointer is.
+  @Test func theButtonsShowWhileAHiddenSidebarIsOut() {
+    resize(to: 300)
+    model.sidebar.isHidden = true
+    settle()
+    #expect(!shows("clair.copyURL") && !shows("clair.siteControls"))
+    model.sidebar.isRevealed = true
+    settle()
+    #expect(shows("clair.copyURL") && shows("clair.siteControls"))
+    model.sidebar.isRevealed = false
+    settle()
+    #expect(!shows("clair.copyURL") && !shows("clair.siteControls"))
+  }
+
+  /// A text fades out only where it's longer than its room, and a room
+  /// shorter than the fade is all fade.
+  @Test func aTextLongerThanItsRoomFadesOut() {
+    #expect(URLFieldView.fadeOut(textWidth: 100, room: 100) == nil)
+    #expect(URLFieldView.fadeOut(textWidth: 101, room: 100) == 82...98)
+    #expect(URLFieldView.fadeOut(textWidth: 101, room: 10) == 0...8)
+    #expect(URLFieldView.fadeOut(textWidth: 101, room: 1) == 0...0)
+  }
+
+  /// The text slides as the placeholder takes an address's place, and goes at
+  /// once with Reduce Motion on. Another page's address doesn't slide.
+  @Test(arguments: [false, true])
+  func theTextSlidesAsTheMagnifierComes(reducesMotion: Bool) throws {
+    resize(to: 300)
+    let field = try #require(view("clair.urlField")?.superview?.superview as? URLFieldView)
+    field.reducesMotion = { reducesMotion }
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let label = try #require(view("clair.urlField")?.subviews.first?.layer)
+    browser.change(tab.with(url: "https://other.example/"))
+    settle()
+    #expect(label.animation(forKey: URLFieldView.slideKey) == nil)
+    browser.change(tab.with(url: "chrome://newtab/"))
+    // Not a layout pass, whose end could come after the slide's.
+    runLoopTurn()
+    let slide = label.animation(forKey: URLFieldView.slideKey) as? CABasicAnimation
+    #expect(slide?.fromValue as? CGFloat == (reducesMotion ? nil : -21))
+  }
+
   /// A page sharing the screen shows its indicator between the text and
   /// the buttons; the window finds it where it is.
   @Test func theScreenSharingIndicatorShowsAndIsAControl() throws {

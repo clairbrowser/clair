@@ -137,6 +137,8 @@ struct PageHeaderState: Equatable {
   /// preference is on, or the placeholder.
   var address: URLDisplay.Address
   var hostText: String { address.text }
+  /// The page's whole URL, whichever the preference shows.
+  var fullURL: String?
   var isPlaceholder: Bool
   var showsNotSecure: Bool
   /// The tab's permission indicators, in the order they show.
@@ -176,6 +178,7 @@ struct PageHeaderState: Equatable {
     hasTab = tab != nil
     let display = URLDisplay.address(for: tab, full: model.showsFullURL)
     address = display ?? URLDisplay.Address(host: URLDisplay.placeholder)
+    fullURL = URLDisplay.address(for: tab, full: true)?.text
     isPlaceholder = display == nil
     showsNotSecure = URLDisplay.showsNotSecure(for: tab)
     let tabIndicators = tab?.indicators ?? []

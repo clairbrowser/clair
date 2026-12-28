@@ -67,10 +67,10 @@ final class TopRowView: TitleBarAreaView {
     glyph: .symbol("sidebar.left", size: Metrics.IconButton.glyphSize, weight: .medium),
     size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
   private let back = HistoryButtonView(
-    glyph: .symbol("arrow.left", size: Metrics.IconButton.glyphSize, weight: .medium),
+    .back, glyphSize: Metrics.IconButton.glyphSize,
     size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
   private let forward = HistoryButtonView(
-    glyph: .symbol("arrow.right", size: Metrics.IconButton.glyphSize, weight: .medium),
+    .forward, glyphSize: Metrics.IconButton.glyphSize,
     size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
   private let reload = ReloadButtonView(
     glyphSize: Metrics.IconButton.glyphSize,
@@ -98,12 +98,14 @@ final class TopRowView: TitleBarAreaView {
     back.help = String(localized: "Go back", bundle: #bundle, comment: "Tooltip of the sidebar's back button.")
     back.shortcut = ["⌘", "["]
     back.onClick = { [weak actions] in actions?.goBack() }
+    back.onCommandClick = { [weak actions] in actions?.openNearestPage(.back) }
     back.makeHistoryMenu = { [weak actions] in actions?.historyMenu(.back) }
     back.setAccessibilityIdentifier("clair.back")
     forward.help = String(
       localized: "Go forward", bundle: #bundle, comment: "Tooltip of the sidebar's forward button.")
     forward.shortcut = ["⌘", "]"]
     forward.onClick = { [weak actions] in actions?.goForward() }
+    forward.onCommandClick = { [weak actions] in actions?.openNearestPage(.forward) }
     forward.makeHistoryMenu = { [weak actions] in actions?.historyMenu(.forward) }
     forward.setAccessibilityIdentifier("clair.forward")
     reload.onClick = { [weak actions] in actions?.reloadOrStop() }

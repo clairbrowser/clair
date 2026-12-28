@@ -194,10 +194,28 @@ struct OverlaySizeTests {
     #expect(content.show(Tooltip(text: "Downloads")) == plain)
   }
 
-  /// Its layout holds for a line, keys and two lines.
+  /// A long URL goes on in more lines, up to a limit, in a capsule no wider
+  /// than its text may get; a short one is as wide as it.
+  @Test func aLongURLWrapsInTheTooltip() {
+    typealias Metrics = TooltipContentView.Metrics
+    let content = TooltipContentView()
+    let short = "https://example.com/"
+    #expect(content.show(Tooltip(text: short, wraps: true)) == content.show(Tooltip(text: short)))
+    let around = 2 * (Metrics.horizontalPadding + TooltipContentView.margin)
+    let long = content.show(Tooltip(text: short + String(repeating: "path/", count: 40), wraps: true))
+    #expect(long.width <= Metrics.wrappedWidth + around + 1)
+    #expect(long.height > 2 * TooltipContentView.margin + TooltipContentView.height)
+    let line = TextSize.of("x", font: Metrics.font).height
+    let longest = content.show(Tooltip(text: short + String(repeating: "path/", count: 4000), wraps: true))
+    #expect(longest.height > long.height)
+    #expect(longest.height < CGFloat(Metrics.wrappedLines + 2) * line + 2 * TooltipContentView.margin)
+  }
+
+  /// Its layout holds for a line, keys, two lines and a text that wraps.
   @Test(arguments: [
     Tooltip(text: "Go back"), Tooltip(text: "Close tab", shortcut: ["⌘", "W"]),
     Tooltip(text: "Counter\nDouble-click to rename"), Tooltip(text: "Work", shortcut: ["⌃", "2"], chip: "Office"),
+    Tooltip(text: "https://example.com/" + String(repeating: "path/", count: 40), wraps: true),
   ])
   func tooltipLayoutIsSound(_ tooltip: Tooltip) {
     let content = TooltipContentView()

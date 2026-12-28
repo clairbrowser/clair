@@ -1,0 +1,3 @@
+kind: Changed
+body: The sidebar's URL field fades out a long address instead of ending it with "…", and slides its text when you switch between a page and an empty tab.
+time: 2026-12-28T02:29:17.550131-05:00

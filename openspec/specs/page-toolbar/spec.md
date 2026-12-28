@@ -111,6 +111,17 @@ The toolbar SHALL show the active tab's host as the URL field shows it, centred 
 - **WHEN** the user clicks the link icon before the host
 - **THEN** the tab's URL is on the pasteboard, and the "Copied Current URL" popup shows
 
+### Requirement: The host's tooltip
+Resting the pointer on the toolbar's host SHALL show the page's whole URL, without a user name or password, in a tooltip that goes along with the pointer. The placeholder SHALL have none.
+
+#### Scenario: Whole URL
+- **WHEN** the toolbar shows `example.com` for `https://example.com/docs?page=2`, and the pointer rests on the host and then moves along it
+- **THEN** a tooltip reads `https://example.com/docs?page=2` and moves with the pointer until it leaves the host
+
+#### Scenario: A long URL
+- **WHEN** the pointer rests on the host of a page whose URL is far longer than the toolbar
+- **THEN** the tooltip shows the URL over several lines, on the screen
+
 ### Requirement: Full URL in the toolbar
 While the full URL preference (`settings-window`, "Full URL toggle") and the toolbar preference are both on, the toolbar, a split's pane headers and the Peek's toolbar SHALL show a web page's full URL in place of its host, from its scheme to its fragment, without a user name or password. The host SHALL keep its colour and the rest SHALL be dimmed. The sidebar's URL field SHALL keep showing the host.
 

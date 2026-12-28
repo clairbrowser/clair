@@ -88,6 +88,14 @@ final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelega
     session = nil
   }
 
+  /// Opens the page nearest the tab's own, the one back or forward goes to,
+  /// without showing the menu, and ends the session.
+  func openNearest(_ disposition: OpenDisposition) {
+    guard let nearest = menu.items.first else { return }
+    session?.open(item: nearest.tag, disposition: disposition)
+    session = nil
+  }
+
   func close() {
     session?.close()
     session = nil

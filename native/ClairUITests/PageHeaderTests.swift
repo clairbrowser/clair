@@ -581,6 +581,20 @@ struct PageHeaderTests {
     #expect(header.host.label.stringValue == "mail.example")
   }
 
+  /// The host's tooltip says the page's whole URL, whichever the toolbar
+  /// shows, without a user name or password; the placeholder has none.
+  @Test func theTooltipsURLIsWhole() {
+    let tab = browser.addTab(title: "Example", url: "https://me:secret@www.example.com/docs?page=2")
+    settle()
+    for full in [false, true] {
+      controller.setFullURLShown(full)
+      #expect(PageHeaderState(model: model, slot: .pane(0)).fullURL == "https://www.example.com/docs?page=2")
+    }
+    browser.change(tab.with(url: "chrome://newtab/"))
+    settle()
+    #expect(PageHeaderState(model: model, slot: .pane(0)).fullURL == nil)
+  }
+
   @Test func aPinnedExtensionComesAndGoes() {
     browser.addTab(title: "Example", url: "https://example.com/")
     settle()
