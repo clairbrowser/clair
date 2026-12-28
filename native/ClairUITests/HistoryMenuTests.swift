@@ -71,6 +71,16 @@ struct HistoryMenuTests {
     #expect(session.opened.map(\.disposition) == [.newBackgroundTab])
   }
 
+  /// Cmd+click on back: the page back goes to, in a new tab in front.
+  @Test func theNearestPageOpensWithoutTheMenu() throws {
+    let browser = browserWithBackHistory()
+    let builder = try #require(HistoryMenuBuilder(browser: browser, direction: .back))
+    builder.openNearest(.newForegroundTab)
+    let session = try #require(browser.historyMenu)
+    #expect(session.opened.map(\.itemID) == [0])
+    #expect(session.opened.map(\.disposition) == [.newForegroundTab])
+  }
+
   @Test func noMenuWhenTheTabCannotGoThatWay() {
     let browser = browserWithBackHistory()
     #expect(HistoryMenuBuilder(browser: browser, direction: .forward) == nil)

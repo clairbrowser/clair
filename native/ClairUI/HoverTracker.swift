@@ -31,6 +31,9 @@ final class HoverTracker: NSObject {
     didSet { if coveredLeading != oldValue { update() } }
   }
 
+  /// The pointer moved over the view, or may have.
+  var onMove: () -> Void = {}
+
   private(set) var isHovered = false {
     didSet {
       guard isHovered != oldValue else { return }
@@ -65,6 +68,7 @@ final class HoverTracker: NSObject {
       track(rect, in: view, activeAlways: activeAlways)
     }
     isHovered = isOver
+    if isOver { onMove() }
   }
 
   /// Whether the area hears the pointer in a window that isn't key: one

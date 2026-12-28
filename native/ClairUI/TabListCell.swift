@@ -228,6 +228,15 @@ extension CALayer {
     transform = CATransform3DScale(transform, scale, scale, 1)
     return transform
   }
+
+  /// The `sublayerTransform` that draws the layer's sublayers turned by
+  /// `angle` about `point` of its bounds.
+  func turning(_ angle: CGFloat, about point: CGPoint) -> CATransform3D {
+    let x = point.x - bounds.minX - anchorPoint.x * bounds.width
+    let y = point.y - bounds.minY - anchorPoint.y * bounds.height
+    let turn = CATransform3DRotate(CATransform3DMakeTranslation(x, y, 0), angle, 0, 0, 1)
+    return CATransform3DTranslate(turn, -x, -y, 0)
+  }
 }
 
 /// A row's box: it hovers, shows the row's tooltip, and is the row's

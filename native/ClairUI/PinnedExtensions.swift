@@ -83,7 +83,7 @@ enum ExtensionBadgeColors {
 /// around the box, in the middle of the glyph.
 final class ExtensionGlyphView: NSView, TintedGlyph {
   private let icon = ImageView()
-  private let puzzle = NSImageView.symbol("puzzlepiece", size: 13)
+  private let puzzle = NSImageView.symbol("puzzlepiece.extension", size: 13)
   private let badge = BadgeView()
   private let showsBadge: Bool
 

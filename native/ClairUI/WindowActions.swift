@@ -21,6 +21,9 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   // The top row and the URL field.
   func goBack()
   func goForward()
+  /// Opens the page back or forward goes to in a new tab in front, leaving
+  /// the tab where it is.
+  func openNearestPage(_ direction: HistoryDirection)
   /// Starts the back or forward history menu, or nil when the tab can't go
   /// that way.
   func historyMenu(_ direction: HistoryDirection) -> HistoryMenuBuilder?

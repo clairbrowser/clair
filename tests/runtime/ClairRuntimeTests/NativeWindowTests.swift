@@ -782,8 +782,8 @@ final class ZoomTests: NativeWindowTestCase {
   }
 }
 
-/// The top row's back and forward buttons, and the back button's history
-/// menu.
+/// The top row's back and forward buttons, and their history menu, from a
+/// right click and from a held press.
 @MainActor
 final class NavigationTests: NativeWindowTestCase {
   func testBackForwardAndTheBackMenu() async throws {
@@ -828,6 +828,27 @@ final class NavigationTests: NativeWindowTestCase {
     XCTAssertTrue(wentToFirst, "Choosing the first page didn't go there")
     let forwardAgain = await Harness.wait(for: 15) { forward.isEnabled }
     XCTAssertTrue(forwardAgain, "Forward isn't available after going back through the menu")
+
+    // A held press opens the menu under it, which takes the release: it stays
+    // open, and the tab stays where it is.
+    let middle = forward.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    middle.click(forDuration: 1.5, thenDragTo: middle)
+    let next = menu.menuItems["Clair runtime test page"]
+    XCTAssertTrue(next.waitForExistence(timeout: 10), "Holding forward left no menu open")
+    let stayed = (try await tab.evaluate("location.pathname") as? String)?.hasSuffix("link.html")
+    XCTAssertEqual(stayed, true, "Letting go of a held press went forward")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+
+    // Cmd+click opens the next page in a new tab in front, from Chromium's
+    // history, and leaves the tab.
+    let pages = browser.tabTitles.count
+    XCUIElement.perform(withKeyModifiers: .command) { forward.click() }
+    let opened = await Harness.wait(for: 15) {
+      browser.tabTitles.count == pages + 1 && browser.activeRow == "Clair runtime test page"
+    }
+    XCTAssertTrue(opened, "Cmd+click on forward opened no tab in front: \(browser.tabTitles)")
+    let unmoved = (try await tab.evaluate("location.pathname") as? String)?.hasSuffix("link.html")
+    XCTAssertEqual(unmoved, true, "Cmd+click on forward moved the tab")
   }
 }
 

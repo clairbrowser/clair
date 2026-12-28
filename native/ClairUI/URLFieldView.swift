@@ -7,14 +7,15 @@ import ClairHost
 
 /// The sidebar's URL field, as in Arc: the host or full URL, or a magnifier
 /// and the placeholder on a new tab page; the not-secure mark; the permission
-/// indicators; and, while the pointer is over the key window's sidebar, copy
-/// and site-controls buttons at its trailing end, which fade in. A click on
-/// the text opens the command bar on the current URL. Arc's flat fill darkens
-/// under the pointer.
+/// indicators; and, while the pointer is over the key window's sidebar or the
+/// sidebar is revealed, copy and site-controls buttons at its trailing end,
+/// which fade in. A click on the text opens the command bar on the current
+/// URL. Arc's flat fill darkens under the pointer.
 ///
-/// One row whose text takes the room the rest leave and truncates; it reads
-/// the model in `updateConstraints()` and `layout()`, and the buttons' fade,
-/// an animation, is an effect of the model and the sidebar's hover.
+/// One row whose text takes the room the rest leave, and fades out at its end
+/// where it's longer; it reads the model in `updateConstraints()` and
+/// `layout()`. The buttons' fade, and the text's slide as the magnifier comes
+/// or goes, are effects of the model and the sidebar's hover.
 final class URLFieldView: NSView {
   static let height: CGFloat = 36
   static let cornerRadius: CGFloat = 10
@@ -39,6 +40,18 @@ final class URLFieldView: NSView {
   static let magnifierSize: CGFloat = 24
   static let magnifierLeading: CGFloat = 6
   static let magnifierTrailing: CGFloat = 3
+  static let magnifierRoom = magnifierLeading + magnifierSize + magnifierTrailing
+  /// How long a text cut short takes to fade out, and how far before the end
+  /// of its room it's gone.
+  static let fadeOutLength: CGFloat = 16
+  static let fadeOutEnd: CGFloat = 2
+  /// The text's slide as the magnifier comes or goes, and the magnifier's
+  /// fade in and out.
+  static let slide: CFTimeInterval = 0.11
+  static let magnifierFadeIn: CFTimeInterval = 0.08
+  static let magnifierFadeOut: CFTimeInterval = 0.055
+  /// The slide's key on the text's and the magnifier's layers.
+  static let slideKey = "slide"
 
   /// The permission indicators, in the order they show, with their symbols
   /// and tooltips: screen sharing alone, since a tab that uses the camera or
@@ -73,13 +86,17 @@ final class URLFieldView: NSView {
   private let fill = FadingFillView(cornerRadius: URLFieldView.cornerRadius)
   private let row = NSStackView()
   private let notSecureMark = NotSecureMark(text: URLFieldView.notSecure)
+  /// The magnifier's room in the row, and its drawing, apart from it, so that
+  /// it can fade out once its room has gone.
   private let magnifier = MagnifierElement()
+  private let magnifierGlyph = MagnifierGlyph()
+  private var magnifierGlyphLeading: NSLayoutConstraint!
   private let text = TextElement(.button, identifier: "clair.urlField")
   private let label = NSTextField.label(font: .systemFont(ofSize: 13), isElement: false)
   private var labelLeading: NSLayoutConstraint!
   private var indicators: [(TabIndicators, IconButton)] = []
-  private let copy = IconButton(
-    glyph: .symbol("link", size: URLFieldView.linkGlyphSize, weight: .medium),
+  private let copy = CopyURLButton(
+    glyphSize: URLFieldView.linkGlyphSize,
     size: NSSize(width: URLFieldView.buttonSize, height: URLFieldView.buttonSize))
   private let siteControls = IconButton(
     glyph: .symbol("slider.horizontal.2.square", size: URLFieldView.siteControlsGlyphSize, weight: .regular),
@@ -94,6 +111,12 @@ final class URLFieldView: NSView {
   /// Fades the buttons in and out as the sidebar's hover, the window's key
   /// state and the page change.
   private var buttonsEffect: ModelEffect?
+  /// Slides the text as the page's address gives way to the placeholder, or
+  /// takes its place.
+  private var slideEffect: ModelEffect?
+  /// Where the text started when `slideEffect` last looked, and whether it was
+  /// the placeholder.
+  private var shownText: (isPlaceholder: Bool, start: CGFloat)?
 
   /// What the field last showed.
   private var display: String?
@@ -115,11 +138,14 @@ final class URLFieldView: NSView {
     wantsLayer = true
     text.onAccessibilityPress = { [weak actions] in actions?.editURL() }
     text.addSubview(label)
-    for button in [copy, siteControls] { button.shrinksWhole = true }
+    // Cut at the end of its room, where it has faded out, with no ellipsis.
+    label.lineBreakMode = .byClipping
+    label.cell?.truncatesLastVisibleLine = false
+    siteControls.shrinksWhole = true
     copy.help = Self.copyURL
     copy.shortcut = ["⇧", "⌘", "C"]
     copy.cornerRadius = Self.buttonCornerRadius
-    copy.onClick = { [weak actions] in actions?.copyURL() }
+    copy.onCopy = { [weak actions] in actions?.copyURL() }
     copy.setAccessibilityIdentifier("clair.copyURL")
     siteControls.help = String(
       localized: "Site Control Center", bundle: #bundle,
@@ -145,8 +171,10 @@ final class URLFieldView: NSView {
     // In the order VoiceOver reads them.
     for view in [notSecureMark, magnifier, text, copy, siteControls] { row.addArrangedSubview(view) }
     addSubview(constrained: fill)
+    addSubview(constrained: magnifierGlyph)
     addSubview(constrained: row)
     addSubview(constrained: anchor)
+    magnifierGlyphLeading = magnifierGlyph.leadingAnchor.constraint(equalTo: leadingAnchor)
     labelLeading = label.leadingAnchor.constraint(equalTo: text.leadingAnchor, constant: Self.textLeading)
     // Every indicator and both buttons in the narrowest sidebar make the row
     // longer than the field: its end gives way, past the field's edge, before
@@ -157,6 +185,8 @@ final class URLFieldView: NSView {
     NSLayoutConstraint.activate([
       fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
       fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
+      magnifierGlyphLeading, magnifierGlyph.topAnchor.constraint(equalTo: topAnchor),
+      magnifierGlyph.bottomAnchor.constraint(equalTo: bottomAnchor),
       row.leadingAnchor.constraint(equalTo: leadingAnchor), rowEnd,
       row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
       // The text and the magnifier's room are the field's height, which the
@@ -187,8 +217,11 @@ final class URLFieldView: NSView {
     hover.update()
     if window == nil {
       buttonsEffect = nil
+      slideEffect = nil
+      shownText = nil
     } else if buttonsEffect == nil {
       buttonsEffect = ModelEffect { [weak self] in self?.followButtons() }
+      slideEffect = ModelEffect { [weak self] in self?.followText() }
     }
   }
 
@@ -202,9 +235,13 @@ final class URLFieldView: NSView {
     let showsNotSecure = URLDisplay.showsNotSecure(for: tab)
     notSecureMark.isHidden = !showsNotSecure
     magnifier.isHidden = display != nil
+    magnifierGlyph.shows = display == nil
+    magnifierGlyphLeading.constant = markRoom(showsNotSecure)
     label.stringValue = display ?? URLDisplay.placeholder
     label.textColor = display == nil ? .secondaryLabelColor : .primary(opacity: 0.85)
     text.setAccessibilityLabel(display ?? URLDisplay.placeholder)
+    // Whether it fits can change with no change of its frame.
+    text.needsLayout = true
     showIndicators(tab?.indicators ?? [])
     // The text's room starts after the mark, or the magnifier's room, which
     // follows the mark.
@@ -221,6 +258,38 @@ final class URLFieldView: NSView {
     super.updateConstraints()
   }
 
+  /// The not-secure mark's room at the field's start, while it shows.
+  private func markRoom(_ showsNotSecure: Bool) -> CGFloat {
+    showsNotSecure ? Self.textLeading + notSecureMark.intrinsicContentSize.width : 0
+  }
+
+  /// Slides the text to its place from where the placeholder, or the address,
+  /// started before it, with the magnifier, which fades in or out.
+  private func followText() {
+    let isPlaceholder = model.urlFieldText == nil
+    let showsNotSecure = URLDisplay.showsNotSecure(for: model.activeTab)
+    let start =
+      markRoom(showsNotSecure)
+      + (isPlaceholder ? Self.magnifierRoom : showsNotSecure ? Self.notSecureGap : Self.textLeading)
+    let shown = shownText
+    shownText = (isPlaceholder, start)
+    guard let shown, shown.isPlaceholder != isPlaceholder, window?.isVisible == true, !reducesMotion() else { return }
+    let distance = shown.start - start
+    label.layer?.add(Self.slide(from: distance, to: 0), forKey: Self.slideKey)
+    magnifierGlyph.slide(isPlaceholder ? distance : -distance)
+  }
+
+  /// A slide along the row, on top of where the layer is.
+  fileprivate static func slide(from start: CGFloat, to end: CGFloat) -> CABasicAnimation {
+    let slide = CABasicAnimation(keyPath: "transform.translation.x")
+    slide.isAdditive = true
+    slide.fromValue = start
+    slide.toValue = end
+    slide.duration = Self.slide
+    slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    return slide
+  }
+
   override func layout() {
     let isWindowKey = model.isWindowKey
     for button in [copy, siteControls] + indicators.map(\.1) { button.isWindowKey = isWindowKey }
@@ -231,12 +300,15 @@ final class URLFieldView: NSView {
     super.layout()
   }
 
+  /// Whether the sidebar is hidden and out over the page.
+  private var isRevealed: Bool { model.sidebar.isHidden && model.sidebar.isRevealed }
+
   /// Whether the buttons show, whichever of them applies: under the
-  /// pointer in the key window, and while the site-controls popover hangs
-  /// from the field.
+  /// pointer in the key window, for as long as a hidden sidebar is out, and
+  /// while the site-controls popover hangs from the field.
   private var showsButtons: Bool {
     let presents = Self.presentsSiteControls(model: model)
-    return (isSidebarHovered && model.isWindowKey) || presents
+    return (isSidebarHovered && model.isWindowKey) || isRevealed || presents
   }
 
   /// Whether the site-controls popover hangs from the field's button.
@@ -249,17 +321,19 @@ final class URLFieldView: NSView {
     let showsButtons = showsButtons
     let showsCopy = showsButtons && model.urlFieldText != nil
     let showsSiteControls = showsButtons && model.activeTab != nil
+    // A sidebar that comes out has them already.
+    let animated = !(showsButtons && isRevealed)
     ModelEffect.untracked { [weak self] in
       guard let self else { return }
       // The trailing room follows the hover too.
       self.needsUpdateConstraints = true
       if showsCopy != self.showsCopy {
         self.showsCopy = showsCopy
-        self.fade(self.copy, in: showsCopy)
+        self.fade(self.copy, in: showsCopy, animated: animated)
       }
       if showsSiteControls != self.showsSiteControls {
         self.showsSiteControls = showsSiteControls
-        self.fade(self.siteControls, in: showsSiteControls)
+        self.fade(self.siteControls, in: showsSiteControls, animated: animated)
       }
     }
   }
@@ -293,9 +367,9 @@ final class URLFieldView: NSView {
   /// `IconButton.hoverFade`. Once it's out, it's hidden, which also takes it
   /// out of the row and of VoiceOver's way, unless it came back meanwhile.
   /// Out of sight, or under Reduce Motion, it shows or goes at once.
-  private func fade(_ button: IconButton, in shows: Bool) {
+  private func fade(_ button: IconButton, in shows: Bool, animated: Bool) {
     if shows { button.isHidden = false }
-    guard window?.isVisible == true, !reducesMotion() else {
+    guard animated, window?.isVisible == true, !reducesMotion() else {
       button.alphaValue = shows ? 1 : 0
       button.isHidden = !shows
       return
@@ -402,29 +476,93 @@ final class URLFieldView: NSView {
   /// The text, which VoiceOver and XCUITest find under its middle, and a
   /// press finds, rather than the label it holds.
   private final class TextElement: ElementView {
+    private let fade = CAGradientLayer()
+
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
     nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
+
+    /// A label longer than its room fades out at the end.
+    override func layout() {
+      super.layout()
+      guard let label = subviews.first else { return }
+      let start = label.alignmentRect(forFrame: label.frame).minX
+      let ends = URLFieldView.fadeOut(textWidth: label.intrinsicContentSize.width, room: bounds.width - start)
+      guard let ends else {
+        layer?.mask = nil
+        return
+      }
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      // From before the text's room, which it slides in from.
+      let before = URLFieldView.magnifierRoom
+      fade.frame = CGRect(x: -before, y: 0, width: before + bounds.width, height: bounds.height)
+      fade.startPoint = CGPoint(x: 0, y: 0.5)
+      fade.endPoint = CGPoint(x: 1, y: 0.5)
+      fade.colors = [NSColor.black.cgColor, NSColor.clear.cgColor]
+      fade.locations = [ends.lowerBound, ends.upperBound].map {
+        NSNumber(value: (before + start + $0) / fade.frame.width)
+      }
+      layer?.mask = fade
+      CATransaction.commit()
+    }
+  }
+
+  /// Where a text `textWidth` wide fades out in its `room`, from its start:
+  /// nowhere when it fits.
+  static func fadeOut(textWidth: CGFloat, room: CGFloat) -> ClosedRange<CGFloat>? {
+    guard textWidth > room else { return nil }
+    let end = max(0, room - fadeOutEnd)
+    return max(0, end - fadeOutLength)...end
   }
 
   /// The magnifier on a new tab page, which VoiceOver reads as the symbol's
-  /// image: its room, with the system's name for it, and the symbol in the
-  /// middle of its box.
+  /// image: its room, with the system's name for it. `MagnifierGlyph` draws it.
   private final class MagnifierElement: ElementView {
-    private let symbol = NSImageView.symbol("magnifyingglass", size: 13, weight: .medium)
-
     init() {
       super.init(.image, identifier: "magnifyingglass")
+      widthAnchor.constraint(equalToConstant: URLFieldView.magnifierRoom).isActive = true
+      let name =
+        NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?.accessibilityDescription ?? ""
+      setAccessibilityLabel(name.prefix(1).localizedUppercase + name.dropFirst())
+    }
+  }
+
+  /// The magnifier's drawing, in the middle of its box, cut at the start of its
+  /// room as it slides.
+  private final class MagnifierGlyph: NSView {
+    private let symbol = NSImageView.symbol("magnifyingglass", size: 13, weight: .medium)
+
+    var shows = true {
+      didSet { symbol.alphaValue = shows ? 1 : 0 }
+    }
+
+    init() {
+      super.init(frame: .zero)
+      wantsLayer = true
+      clipsToBounds = true
       addSubview(constrained: symbol)
       NSLayoutConstraint.activate([
-        widthAnchor.constraint(
-          equalToConstant: URLFieldView.magnifierLeading + URLFieldView.magnifierSize + URLFieldView.magnifierTrailing),
+        widthAnchor.constraint(equalToConstant: URLFieldView.magnifierRoom),
         symbol.centerXAnchor.constraint(
           equalTo: leadingAnchor, constant: URLFieldView.magnifierLeading + URLFieldView.magnifierSize / 2),
         symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
       ])
-      let name =
-        NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?.accessibilityDescription ?? ""
-      setAccessibilityLabel(name.prefix(1).localizedUppercase + name.dropFirst())
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// Comes in from `distance` away, or goes out to it.
+    func slide(_ distance: CGFloat) {
+      let slide = shows ? URLFieldView.slide(from: distance, to: 0) : URLFieldView.slide(from: 0, to: distance)
+      let fade = CABasicAnimation(keyPath: "opacity")
+      fade.fromValue = shows ? 0 : 1
+      fade.toValue = shows ? 1 : 0
+      fade.duration = shows ? URLFieldView.magnifierFadeIn : URLFieldView.magnifierFadeOut
+      symbol.layer?.add(slide, forKey: URLFieldView.slideKey)
+      symbol.layer?.add(fade, forKey: "fade")
     }
   }
 }

@@ -27,6 +27,9 @@ struct Tooltip: Equatable {
   /// user's, as a Space's profile.
   var chip: String?
   var placement = Placement.pointer
+  /// Whether a long text, such as a URL, goes on in more lines, rather than
+  /// make the capsule as wide as it.
+  var wraps = false
   /// Controls whose tooltips share a group pass a showing tooltip on: from
   /// one to another, it changes at once, without the delay.
   var group: String?
@@ -126,6 +129,12 @@ final class TooltipCenter {
     if wasOwner {
       scheduleOwner()
     }
+  }
+
+  /// The pointer moved over `view`: its tooltip, while it shows, goes along.
+  func follow(_ view: NSView) {
+    guard let current, currentOwner == ObjectIdentifier(view) else { return }
+    window?.show(current, over: view.window, at: NSEvent.mouseLocation)
   }
 
   /// Hides the tooltip until the pointer moves to another control.
@@ -324,7 +333,8 @@ final class TooltipWindow: NSPanel {
 /// in, and 18 pt key caps. Arc tints it with the Space's colour; Clair, with
 /// no Spaces yet, with the accent colour. A tooltip with a second line, as a
 /// row's "Double-click to rename", shows it lighter under the first, which
-/// is semibold. VoiceOver doesn't read it: the control says the same.
+/// is semibold. One that wraps goes on in as many lines as it needs, up to a
+/// limit. VoiceOver doesn't read it: the control says the same.
 ///
 /// A row of its text, one or two lines in a column, its chip and its key
 /// caps, in the middle of the capsule, which is as big as the row and its padding, at
@@ -343,6 +353,9 @@ final class TooltipContentView: NSView {
     static let keysSpacing: CGFloat = 6
     static let keySpacing: CGFloat = 3
     static let twoLineCornerRadius: CGFloat = 12
+    /// How wide a text that wraps gets, and how many lines of it show.
+    static let wrappedWidth: CGFloat = 400
+    static let wrappedLines = 10
     static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.22, 7, 3)
     static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
     static let titleFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
@@ -449,6 +462,9 @@ final class TooltipContentView: NSView {
       title.stringValue = lines.first ?? ""
       hint.stringValue = lines.count > 1 ? lines[1] : ""
       hint.isHidden = lines.count < 2
+      title.preferredMaxLayoutWidth = tooltip.wraps ? Metrics.wrappedWidth : 0
+      title.maximumNumberOfLines = tooltip.wraps ? Metrics.wrappedLines : 1
+      title.lineBreakMode = tooltip.wraps ? .byCharWrapping : .byTruncatingTail
       if keys.map(\.key) != tooltip.shortcut {
         keys.forEach { $0.removeFromSuperview() }
         keys = tooltip.shortcut.map(KeyCapView.init(key:))
@@ -502,7 +518,7 @@ final class TooltipContentView: NSView {
   override func layout() {
     super.layout()
     let rect = capsuleGuide.frame
-    let radius = hint.isHidden ? rect.height / 2 : Metrics.twoLineCornerRadius
+    let radius = rect.height > Self.height ? Metrics.twoLineCornerRadius : rect.height / 2
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     capsule.frame = rect

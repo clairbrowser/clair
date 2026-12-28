@@ -111,10 +111,10 @@ final class PageHeaderView: TitleBarAreaView {
     glyph: .symbol("sidebar.left", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
     size: PageHeaderView.buttonSize)
   let back = HistoryButtonView(
-    glyph: .symbol("arrow.left", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
+    .back, glyphSize: Metrics.IconButton.toolbarGlyph,
     size: PageHeaderView.buttonSize)
   let forward = HistoryButtonView(
-    glyph: .symbol("arrow.right", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
+    .forward, glyphSize: Metrics.IconButton.toolbarGlyph,
     size: PageHeaderView.buttonSize)
   let reload = ReloadButtonView(glyphSize: Metrics.IconButton.toolbarGlyph, size: PageHeaderView.buttonSize)
   /// The lock between the link icon and the host, while the page isn't secure.
@@ -123,8 +123,8 @@ final class PageHeaderView: TitleBarAreaView {
   /// left out: the lock stays (`page-toolbar`, "Host in the toolbar").
   let hostNotSecure = NotSecureMark(text: PageHeaderView.notSecureText, placement: .centred)
   let host = PageHeaderHostView()
-  let link = IconButton(
-    glyph: .symbol("link", size: Metrics.IconButton.toolbarLinkGlyph, weight: .medium),
+  let link = CopyURLButton(
+    glyphSize: Metrics.IconButton.toolbarLinkGlyph,
     size: NSSize(width: Metrics.PageHeader.linkWidth, height: Metrics.IconButton.toolbarHeight))
   /// A button for each permission indicator a tab can have, in the order
   /// they show; the tab's own show.
@@ -250,6 +250,7 @@ final class PageHeaderView: TitleBarAreaView {
   // MARK: The controls
 
   private func configureControls() {
+    for button in [sidebarToggle, siteControls] { button.shrinksWhole = true }
     sidebarToggle.shortcut = ["⌘", "S"]
     sidebarToggle.onClick = { [weak self] in self?.actions?.toggleSidebar() }
     sidebarToggle.setAccessibilityIdentifier("clair.hideSidebar")
@@ -258,6 +259,7 @@ final class PageHeaderView: TitleBarAreaView {
       comment: "Tooltip of the toolbar's back button. Goes to the previous page in the tab's history.")
     back.shortcut = ["⌘", "["]
     back.onClick = { [weak self] in self?.onPane { $0.goBack() } }
+    back.onCommandClick = { [weak self] in self?.onPane { $0.openNearestPage(.back) } }
     back.makeHistoryMenu = { [weak self] in self?.historyMenu(.back) }
     back.setAccessibilityIdentifier("clair.back")
     forward.help = String(
@@ -265,6 +267,7 @@ final class PageHeaderView: TitleBarAreaView {
       comment: "Tooltip of the toolbar's forward button. Goes to the next page in the tab's history.")
     forward.shortcut = ["⌘", "]"]
     forward.onClick = { [weak self] in self?.onPane { $0.goForward() } }
+    forward.onCommandClick = { [weak self] in self?.onPane { $0.openNearestPage(.forward) } }
     forward.makeHistoryMenu = { [weak self] in self?.historyMenu(.forward) }
     forward.setAccessibilityIdentifier("clair.forward")
     reload.onClick = { [weak self] in
@@ -289,7 +292,7 @@ final class PageHeaderView: TitleBarAreaView {
       localized: "Copy URL", bundle: #bundle,
       comment: "Toolbar button and toolbar context menu item. Copies the page's address.")
     link.shortcut = ["⇧", "⌘", "C"]
-    link.onClick = { [weak self] in self?.copyURL() }
+    link.onCopy = { [weak self] in self?.copyURL() }
     link.setAccessibilityIdentifier("clair.copyURL")
     siteControls.help = String(
       localized: "Site Control Center", bundle: #bundle,
@@ -730,7 +733,7 @@ final class PageHeaderView: TitleBarAreaView {
         button.isWindowKey = state.isWindowKey
       }
       for (_, button) in indicators { button.isWindowKey = state.isWindowKey }
-      host.show(state.address, isPlaceholder: state.isPlaceholder)
+      host.show(state.address, isPlaceholder: state.isPlaceholder, fullURL: state.fullURL)
     }
     if !sameActions || state.isWindowKey != self.state?.isWindowKey {
       showExtensions(actions, isWindowKey: state.isWindowKey)
@@ -1041,8 +1044,8 @@ final class HeaderSlotView: NSView {
 }
 
 /// The toolbar's host: the page's host as the URL field shows it, centred,
-/// with Arc's rounded background under the pointer. A click opens the command
-/// bar; a press that moves or lasts doesn't, and doesn't move the window
+/// with Arc's rounded background under the pointer, and the whole URL in a
+/// tooltip that goes along with it. A click opens the command bar; a press that moves or lasts doesn't, and doesn't move the window
 /// either. It's a control, with no cell: in the title bar, only an enabled
 /// control keeps the window server from dragging the window on a press.
 ///
@@ -1083,6 +1086,7 @@ final class PageHeaderHostView: NSControl {
     addSubview(constrained: fill)
     addSubview(constrained: label)
     fill.show(ToolbarFill.hostRest, animated: false)
+    hover.onMove = { [weak self] in self.map(TooltipCenter.shared.follow) }
     // Cut short before the controls beside it leave, and never wider than
     // its text.
     label.setContentCompressionResistancePriority(PageHeaderView.Priority.host, for: .horizontal)
@@ -1136,7 +1140,14 @@ final class PageHeaderHostView: NSControl {
   /// one opens the command bar.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
 
-  func show(_ address: URLDisplay.Address, isPlaceholder: Bool) {
+  /// The page's whole URL, as the tooltip says it, or nil for none.
+  private var fullURL: String?
+
+  func show(_ address: URLDisplay.Address, isPlaceholder: Bool, fullURL: String?) {
+    if fullURL != self.fullURL {
+      self.fullURL = fullURL
+      updateTooltip()
+    }
     let color: NSColor = isPlaceholder ? .secondaryLabelColor : .primary(opacity: 0.75)
     if address.lead.isEmpty, address.tail.isEmpty {
       label.stringValue = address.text
@@ -1229,6 +1240,12 @@ final class PageHeaderHostView: NSControl {
 
   private func hoverChanged() {
     fill.show(hover.isHovered ? ToolbarFill.hostHover : ToolbarFill.hostRest, animated: true)
+    updateTooltip()
+  }
+
+  private func updateTooltip() {
+    TooltipCenter.shared.pointer(
+      isOver: hover.isHovered, self, tooltip: fullURL.map { Tooltip(text: $0, wraps: true) })
   }
 
   // MARK: Clicks

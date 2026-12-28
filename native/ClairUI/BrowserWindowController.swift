@@ -1438,6 +1438,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     browser?.goForward()
   }
 
+  func openNearestPage(_ direction: HistoryDirection) {
+    historyMenu(direction)?.openNearest(.newForegroundTab)
+  }
+
   func historyMenu(_ direction: HistoryDirection) -> HistoryMenuBuilder? {
     browser.flatMap { HistoryMenuBuilder(browser: $0, direction: direction) }
   }
