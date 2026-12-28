@@ -138,7 +138,7 @@ final class PageIconView: ElementView {
         CGPath.continuousRoundedRect(place, cornerRadius: place.width * Self.faviconCornerShare))
       context.clip()
     }
-    let isLost = adaptsFavicon && FaviconTone.of(favicon) == (effectiveAppearance.isDark ? .dark : .light)
+    let isLost = adaptsFavicon && IconColor.glyphTone(of: favicon) == (effectiveAppearance.isDark ? .black : .white)
     if isLost { context.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
     favicon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     if isLost {
@@ -181,59 +181,6 @@ final class PageIconView: ElementView {
     case nil: drawn = bounds
     }
     return window.convertToScreen(convert(drawn, to: nil))
-  }
-}
-
-/// Whether a favicon is a glyph of one colour, near black or near white, on
-/// nothing: one that can't be seen on a background of its own tone. Worked out
-/// once per image.
-enum FaviconTone: Int {
-  case dark, light
-
-  private static let cache = NSCache<NSImage, NSNumber>()
-  /// In the cache, for an image that has no such tone.
-  private static let none = -1
-
-  static func of(_ image: NSImage) -> FaviconTone? {
-    if let cached = cache.object(forKey: image) { return FaviconTone(rawValue: cached.intValue) }
-    let tone = compute(image)
-    cache.setObject(NSNumber(value: tone?.rawValue ?? none), forKey: image)
-    return tone
-  }
-
-  /// Counts the image's visible pixels at 32 by 32. A glyph leaves at least
-  /// 15 % of the square clear, and nearly all of it is a dark grey or a light
-  /// one: a few edge pixels may be anything.
-  private static func compute(_ image: NSImage) -> FaviconTone? {
-    let side = 32
-    guard
-      let bitmap = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
-        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-      let context = NSGraphicsContext(bitmapImageRep: bitmap)
-    else { return nil }
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
-    NSGraphicsContext.restoreGraphicsState()
-    guard let data = bitmap.bitmapData else { return nil }
-    var visible = 0, dark = 0, light = 0
-    for y in 0..<side {
-      for x in 0..<side {
-        let pixel = data + y * bitmap.bytesPerRow + x * 4
-        let alpha = Double(pixel[3])
-        guard alpha > 128 else { continue }
-        visible += 1
-        // The bitmap's colours are premultiplied.
-        let rgb = (0..<3).map { Double(pixel[$0]) / alpha }
-        guard let low = rgb.min(), let high = rgb.max(), high - low < 0.15 else { continue }
-        let luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
-        if luminance < 0.3 { dark += 1 } else if luminance > 0.75 { light += 1 }
-      }
-    }
-    guard visible > 20, Double(visible) < 0.85 * Double(side * side) else { return nil }
-    let most = 0.92 * Double(visible)
-    return Double(dark) > most ? .dark : Double(light) > most ? .light : nil
   }
 }
 

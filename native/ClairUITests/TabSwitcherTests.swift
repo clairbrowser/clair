@@ -291,25 +291,17 @@ struct SwitcherStateTests {
 
   /// "Closing a tab from the switcher": the highlight stays in its place, or
   /// moves to the new last card, and the switcher closes with no card left.
+  /// The cards that show another tab slide, not those before the closed one.
   @Test func theHighlightStaysAsACardCloses() {
     var state = SwitcherState()
     state.open(recents: recents, forward: true, at: t0)
-    state.replaceEntries(with: [1, 3, 4, 5, 6, 7])
+    var changed = state.replaceEntries(with: [1, 3, 4, 5, 6, 7])
     #expect(state.entries == [1, 3, 4, 5, 6] && state.selectedTab == 3)
-    state.replaceEntries(with: [1])
-    #expect(state.selectedTab == 1)
+    #expect(changed == IndexSet(1...4))
+    changed = state.replaceEntries(with: [1])
+    #expect(state.selectedTab == 1 && changed.isEmpty)
     state.replaceEntries(with: [])
     #expect(!state.isOpen)
-  }
-
-  /// "Closing a tab from the switcher", "The next tab fills the row": how far
-  /// each card's contents slide.
-  @Test func theLaterCardsSlideOnePlace() {
-    #expect(SwitcherSlide.places(from: [1, 2, 3, 4, 5], to: [1, 3, 4, 5, 6]) == [0, 1, 1, 1, 1])
-    #expect(SwitcherSlide.places(from: [1, 2, 3], to: [1, 2]) == [0, 0])
-    // The first card's tab closed and the window shows the third's, which
-    // comes first: the second card stays where it is.
-    #expect(SwitcherSlide.places(from: [1, 2, 3, 4], to: [3, 2, 4]) == [2, 0, 1])
   }
 
   /// "Moving the selection": "Stepping" and "Wrapping".
@@ -828,7 +820,7 @@ struct SwitcherCardTests {
 
 // MARK: A card's favicon
 
-struct FaviconToneTests {
+struct IconGlyphToneTests {
   /// "A favicon on a card": only a glyph of one near-black or near-white
   /// colour on nothing has a tone; not a coloured one, nor a filled square,
   /// which shows on any background.
@@ -840,12 +832,12 @@ struct FaviconToneTests {
         return true
       }
     }
-    #expect(FaviconTone.of(icon(NSColor(white: 0.1, alpha: 1))) == .dark)
-    #expect(FaviconTone.of(icon(NSColor(white: 0.95, alpha: 1))) == .light)
-    #expect(FaviconTone.of(icon(NSColor(white: 0.5, alpha: 1))) == nil)
-    #expect(FaviconTone.of(icon(NSColor(srgbRed: 0.4, green: 0, blue: 0, alpha: 1))) == nil)
-    #expect(FaviconTone.of(icon(NSColor(white: 0.1, alpha: 1), inset: 0)) == nil)
-    #expect(FaviconTone.of(icon(.clear)) == nil)
+    #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.1, alpha: 1))) == .black)
+    #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.95, alpha: 1))) == .white)
+    #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.5, alpha: 1))) == nil)
+    #expect(IconColor.glyphTone(of: icon(NSColor(srgbRed: 0.4, green: 0, blue: 0, alpha: 1))) == nil)
+    #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.1, alpha: 1), inset: 0)) == nil)
+    #expect(IconColor.glyphTone(of: icon(.clear)) == nil)
   }
 }
 

@@ -274,8 +274,7 @@ final class TabSwitcher {
     host.closeFromSwitcher(closed.id)
     // Closing the window's last tab may have closed the window.
     guard state.isOpen else { return }
-    let before = state.entries
-    state.replaceEntries(with: host.recentTabIDs.filter { !closing.contains($0) })
+    let changed = state.replaceEntries(with: host.recentTabIDs.filter { !closing.contains($0) })
     let cards = host.switcherCards(for: state.entries)
     guard state.isOpen, cards.count == state.entries.count else {
       state.cancel()
@@ -288,7 +287,7 @@ final class TabSwitcher {
     restingPointer = pointerLocation()
     render()
     if state.isPanelShown, !reducesMotion() {
-      panel.content.slide(from: SwitcherSlide.places(from: before, to: state.entries))
+      panel.content.slideContents(of: changed)
     }
   }
 
@@ -490,13 +489,11 @@ final class TabSwitcherContentView: ElementView {
     super.updateConstraints()
   }
 
-  /// Slides what is on each card from `places` places to the right into its
-  /// own. The panel's window cuts it off at the panel's edge.
-  func slide(from places: [Int]) {
+  /// Slides what is on the cards at `indexes` into them from the next card's
+  /// place. The panel's window cuts it off at the panel's edge.
+  func slideContents(of indexes: IndexSet) {
     layoutSubtreeIfNeeded()
-    for (card, places) in zip(cardViews, places) where places > 0 {
-      card.slideContent(from: CGFloat(places) * card.frame.width)
-    }
+    for index in indexes { cardViews[index].slideContent() }
   }
 
   /// The card at `point`, in the panel's window, or nil.
@@ -680,18 +677,18 @@ final class TabSwitcherCardView: ElementView {
     }
   }
 
-  /// Everything on the card but its highlight comes from `distance` to the
-  /// right. A slide that starts during another adds to it.
-  func slideContent(from distance: CGFloat) {
+  /// Everything on the card but its highlight comes from a card's width to
+  /// the right. A slide that starts during another adds to it.
+  func slideContent() {
     slides += 1
     let views = [preview, border, label] + paneIcons + [recordingDot] as [NSView]
     for layer in [previewShadow] + views.compactMap(\.layer) {
       let slide = CABasicAnimation(keyPath: "position.x")
       slide.isAdditive = true
-      slide.fromValue = distance
+      slide.fromValue = bounds.width
       slide.toValue = 0
-      slide.duration = SwitcherSlide.duration
-      slide.timingFunction = SwitcherSlide.timing
+      slide.duration = SwitcherLayout.slideDuration
+      slide.timingFunction = SwitcherLayout.slideTiming
       layer.add(slide, forKey: "slide \(slides)")
     }
   }

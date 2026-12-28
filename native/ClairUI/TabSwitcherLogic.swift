@@ -142,12 +142,19 @@ struct SwitcherState: Equatable {
 
   /// The highlighted card's tab closed: the cards are `recents`' first now,
   /// and the highlight stays in its place, or on the last card when there are
-  /// fewer. With none left, the switcher closes.
-  mutating func replaceEntries(with recents: [TabID]) {
-    guard isOpen else { return }
-    guard !recents.isEmpty else { return cancel() }
+  /// fewer. With none left, the switcher closes. Returns the cards that show
+  /// another tab than they did, whose contents slide into place.
+  @discardableResult
+  mutating func replaceEntries(with recents: [TabID]) -> IndexSet {
+    guard isOpen else { return [] }
+    guard !recents.isEmpty else {
+      cancel()
+      return []
+    }
+    let old = entries
     entries = Array(recents.prefix(Self.maxCards))
     select(min(selection, entries.count - 1))
+    return IndexSet(entries.indices.filter { !old.indices.contains($0) || old[$0] != entries[$0] })
   }
 
   /// Ends the switcher on the selected card, or on `card` when the pointer
@@ -169,28 +176,6 @@ struct SwitcherState: Equatable {
     select(0)
     isPanelShown = false
     openedAt = nil
-  }
-}
-
-/// How the cards' contents move when the highlighted card's tab closes: the
-/// panel has its new size at once and the highlight stays in its place, and
-/// what is on the later cards slides one place left into theirs.
-enum SwitcherSlide {
-  static let duration: TimeInterval = 0.22
-  static let timing = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
-
-  /// How many places to the right of its own each card of `after` starts,
-  /// from the cards `before`; 0 for one that doesn't move left. A tab that
-  /// comes into the row now starts past the last card there was.
-  static func places(from before: [TabID], to after: [TabID]) -> [Int] {
-    var entering = before.count
-    return after.enumerated().map { place, tabID in
-      guard let old = before.firstIndex(of: tabID) else {
-        entering += 1
-        return entering - 1 - place
-      }
-      return max(0, old - place)
-    }
   }
 }
 
@@ -238,6 +223,10 @@ enum SwitcherLayout {
   /// The label's leading edge, from the preview's.
   static let labelInset: CGFloat = 2
   static let faviconSize: CGFloat = 16
+  /// How the later cards' contents come into place as a card closes: fast at
+  /// first, then slowly to a stop.
+  static let slideDuration: TimeInterval = 0.22
+  static let slideTiming = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
   /// The recording dot's centre, from the preview's leading and top edges, as
   /// in Arc: the dot reaches 6 pt past them, inside the highlight.
   static let recordingDotInset: CGFloat = 4

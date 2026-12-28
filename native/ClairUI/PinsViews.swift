@@ -221,10 +221,10 @@ enum PinMenus {
   }
 }
 
-// MARK: The selected favorite's colours
+// MARK: An icon's colours
 
-/// The main colour of an icon: its most saturated common colour, worked out
-/// once per image.
+/// The main colour of an icon, its most saturated common colour, and whether
+/// it's a black or white glyph, each worked out once per image.
 enum IconColor {
   private static let cache = NSCache<NSImage, NSColor>()
 
@@ -260,24 +260,12 @@ enum IconColor {
   /// Averages the pixels of each of 12 hue buckets, weighted by saturation,
   /// and takes the bucket with the most weight.
   static func compute(_ image: NSImage) -> NSColor? {
-    let side = 16
-    guard
-      let bitmap = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
-        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-      let context = NSGraphicsContext(bitmapImageRep: bitmap)
-    else { return nil }
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = context
-    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
-    NSGraphicsContext.restoreGraphicsState()
+    guard let bitmap = bitmap(of: image) else { return nil }
     var buckets = [(weight: CGFloat, r: CGFloat, g: CGFloat, b: CGFloat)](repeating: (0, 0, 0, 0), count: 12)
     var grey = (weight: CGFloat(0), r: CGFloat(0), g: CGFloat(0), b: CGFloat(0))
     for y in 0..<side {
       for x in 0..<side {
-        guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), color.alphaComponent > 0.5 else {
-          continue
-        }
+        guard let color = visibleColor(in: bitmap, x: x, y: y) else { continue }
         guard hasColor(color) else {
           grey.weight += 1
           grey.r += color.redComponent
@@ -299,5 +287,61 @@ enum IconColor {
     }
     guard grey.weight > 0 else { return nil }
     return NSColor(deviceRed: grey.r / grey.weight, green: grey.g / grey.weight, blue: grey.b / grey.weight, alpha: 1)
+  }
+
+  /// An icon that is only a black or a white shape, with nothing behind it.
+  enum GlyphTone: Int {
+    case black, white
+  }
+
+  private static let toneCache = NSCache<NSImage, NSNumber>()
+
+  /// The tone of `image` if it's such a glyph, which can't be seen on a
+  /// background of that tone, or nil for any other icon: one with colours, a
+  /// middle grey, or a square filled to its edges, which shows on any
+  /// background.
+  static func glyphTone(of image: NSImage) -> GlyphTone? {
+    // -1 for an image known to have none.
+    if let cached = toneCache.object(forKey: image) { return GlyphTone(rawValue: cached.intValue) }
+    let tone = computeGlyphTone(image)
+    toneCache.setObject(NSNumber(value: tone?.rawValue ?? -1), forKey: image)
+    return tone
+  }
+
+  /// The pixels at the shape's edge may be any grey, so nearly all of them
+  /// being of the tone is enough.
+  private static func computeGlyphTone(_ image: NSImage) -> GlyphTone? {
+    guard let bitmap = bitmap(of: image) else { return nil }
+    let colors = (0..<side * side).compactMap { visibleColor(in: bitmap, x: $0 % side, y: $0 / side) }
+    guard !colors.isEmpty, Double(colors.count) < 0.85 * Double(side * side) else { return nil }
+    let greys = colors.filter { !hasColor($0) }.map(\.brightnessComponent)
+    let most = Int(0.92 * Double(colors.count))
+    if greys.count(where: { $0 < 0.3 }) > most { return .black }
+    return greys.count(where: { $0 > 0.75 }) > most ? .white : nil
+  }
+
+  /// The side of the square an icon is read at, in pixels.
+  private static let side = 16
+
+  private static func bitmap(of image: NSImage) -> NSBitmapImageRep? {
+    guard
+      let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+      let context = NSGraphicsContext(bitmapImageRep: bitmap)
+    else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+    NSGraphicsContext.restoreGraphicsState()
+    return bitmap
+  }
+
+  /// The colour of a pixel more than half opaque, or nil.
+  private static func visibleColor(in bitmap: NSBitmapImageRep, x: Int, y: Int) -> NSColor? {
+    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), color.alphaComponent > 0.5 else {
+      return nil
+    }
+    return color
   }
 }
