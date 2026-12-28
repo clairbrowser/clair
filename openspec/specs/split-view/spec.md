@@ -482,7 +482,7 @@ A Peek's Open in Split View button SHALL turn the Peek into a normal tab in a sp
 - **THEN** the Peek shows Close and Expand only
 
 ### Requirement: A split with a pinned tab or favorite
-A pinned tab's or favorite's page SHALL never be a pane of a Today split, as in Arc. Whatever makes a split with a pinned tab or favorite SHALL put a copy of its page in the split instead: a new Today tab, made as Duplicate makes one (`pinned-tabs`), or opened at the pinned URL while its page isn't open, which SHALL then stay not open. A pinned or favorited split ("Pinning a split") SHALL keep its two pages as its own.
+A pinned tab's or favorite's page SHALL never be a pane of a Today split, as in Arc. Whatever makes a split with a pinned tab or favorite, except a drop on a pinned tab's row ("Dropping a tab on a pinned tab's row"), SHALL put a copy of its page there instead: a new Today tab, made as Duplicate makes one (`pinned-tabs`), or opened at the pinned URL of a page that isn't open, which SHALL stay so. A pinned or favorited split ("Pinning a split") SHALL keep its two pages as its own.
 
 #### Scenario: Dragging a favorite onto the page
 - **WHEN** the window shows the Today tab "News" and the user drops the favorite "Mail", whose page is open, on the page's trailing half
@@ -596,7 +596,7 @@ Incognito and guest windows SHALL support splits as other windows do, without th
 - **THEN** the link opens as the trailing pane of a split in that window
 
 ### Requirement: Dropping a tab on a tab's row
-A Today tab dropped on the middle of another Today tab's or a pinned tab's row, or a pinned tab or favorite dropped on the middle of a Today tab's row, SHALL make a split of the two, as in Arc, shown in the window with the dropped tab focused. The dropped tab SHALL be the leading pane when the pointer is in the leading half of the sidebar, and the trailing pane otherwise. A drop near the row's top or bottom edge SHALL reorder as before.
+A Today tab, pinned tab or favorite dropped on the middle of another Today tab's row, once the drag has rested there ("Resting on a tab's row"), SHALL make a split of the two, shown in the window with the dropped tab focused. The dropped tab SHALL be the leading pane when the pointer is in the leading half of the sidebar, and the trailing pane otherwise. A drop near the row's top or bottom edge SHALL reorder as before.
 
 #### Scenario: On the trailing half
 - **WHEN** the user drops the Today tab "Docs" on the middle of the row of the Today tab "News", in the trailing half of the sidebar
@@ -606,24 +606,50 @@ A Today tab dropped on the middle of another Today tab's or a pinned tab's row, 
 - **WHEN** the user drops "Docs" on the middle of the row of "News", in the leading half of the sidebar
 - **THEN** the window shows a split of "Docs" leading and focused and "News" trailing
 
-#### Scenario: A Today tab on a pinned tab
-- **WHEN** the user drops the Today tab "Docs" on the middle of the row of the pinned tab "Mail", whose page is closed
-- **THEN** "Docs" shows in a split with a new Today tab at "Mail"'s pinned URL, as a split row where "Docs" was, and the row of "Mail" stays in its place, not open
-
 #### Scenario: The row's edge
 - **WHEN** the user drops "Docs" on the top edge of the row of "News"
 - **THEN** "Docs" is listed just above "News", and no split is made
 
+### Requirement: Dropping a tab on a pinned tab's row
+A Today tab dropped on the middle of a pinned tab's row, once the drag has rested there, SHALL make a pinned split of the two ("The pinned split row") in the pinned tab's place, in the section or in a folder, with the dropped tab focused, on the pointer's side. The pinned tab SHALL keep its pinned URL, its name and its page, which opens if it's closed. When either page can't be pinned, the drop SHALL make a Today split with a copy of the pinned tab's page instead.
+
+#### Scenario: A closed pinned tab
+- **WHEN** the pinned section lists "News", "Mail", whose page is closed, and "Wiki", and the user drops the Today tab "Docs" on the middle of the row of "Mail", in the trailing half of the sidebar
+- **THEN** the section lists "News", a pinned split of "Mail" and "Docs", and "Wiki", the window shows the split with "Docs" trailing and focused, and Today no longer lists "Docs"
+
+#### Scenario: In a folder
+- **WHEN** the user drops "Docs" on the middle of the row of "Spec", second in the open folder "Work"
+- **THEN** the pinned split of the two is second in "Work"
+
+#### Scenario: Away from its pinned URL
+- **WHEN** the page of "Mail" is away from its pinned URL, and the user drops "Docs" on the middle of its row
+- **THEN** the split shows that page, and Close and Keep Pinned and a click on its row load the pinned URL again
+
+#### Scenario: A page that can't be pinned
+- **WHEN** the user drops a tab at `about:blank` on the middle of the row of "Mail"
+- **THEN** a Today split of the tab and a copy of "Mail" shows, and "Mail" keeps its row
+
+### Requirement: Resting on a tab's row
+A drag SHALL make a split, and show it, only once it has rested on the middle of one row for 0.2 seconds. Until then, and again after it leaves the middle, the middle SHALL be the nearer place between rows, with the insertion line.
+
+#### Scenario: Passing over rows
+- **WHEN** the user drags a tab down the list without stopping and drops it on the lower half of the row of "News"
+- **THEN** no row showed a split, and the tab is just below "News"
+
+#### Scenario: Resting
+- **WHEN** the user holds the drag on the middle of the row of "News" for 0.2 seconds
+- **THEN** the insertion line goes and the row shows the split
+
 ### Requirement: The split preview while dragging
-While a drag that would make a split is over the middle of a tab's row, the row SHALL show the split it would become, as in Arc: two chips, the one on the pointer's side filled with the accent color, the other the row's tab, faint. Moving the pointer across the sidebar's middle SHALL swap the sides. No insertion line or band SHALL show.
+While a drag would make a split, the row SHALL show the split it would become: on the pointer's side a slot in the text's colour at 35 %, and on the other the row's tab, faint, 4 pt apart. The slot SHALL fade in and the row's tab slide from the leading half to its own, in 0.15 seconds. Moving the pointer across the sidebar's middle SHALL slide the two into each other's places, as fast. With Reduce Motion on, both SHALL change at once. No insertion line or band SHALL show.
 
 #### Scenario: Over the leading half
 - **WHEN** the user drags the Today tab "Docs" over the middle of the row of "News", in the leading half of the sidebar
-- **THEN** the row shows an accent chip leading and a faint "News" chip trailing
+- **THEN** once it has rested there, the row shows a slot leading and a faint "News" chip trailing
 
 #### Scenario: Moving across
 - **WHEN** the user then moves the pointer to the trailing half of the sidebar
-- **THEN** the accent chip is trailing and the "News" chip leading
+- **THEN** the slot slides to the trailing half and the "News" chip to the leading one
 
 #### Scenario: Leaving the middle
 - **WHEN** the user moves the pointer to the row's top edge
@@ -737,7 +763,7 @@ A split's chip with no room after its favicon for an ellipsis SHALL show no titl
 - **THEN** it shows its title, cut short
 
 ### Requirement: Ways of splitting a pinned tab or favorite
-Each of these SHALL make a split with a copy of a pinned tab's or favorite's page ("A split with a pinned tab or favorite") outside a split: Option+click or Open Link in Split View in its page, Split with Tab › and Add Split View, dragging it onto the page or a pane, a drop on its row or of it on a Today tab's row, Option+click on a favorite's tile, and its Peek's Open in Split View. The split's row SHALL take the place of the Today tab it was made with, or else be Today's first.
+Each of these SHALL make a split with a copy of a pinned tab's or favorite's page ("A split with a pinned tab or favorite") outside a split: Option+click or Open Link in Split View in its page, Split with Tab › and Add Split View, dragging it onto the page or a pane, a drop of it on a Today tab's row, Option+click on a favorite's tile, and its Peek's Open in Split View. The split's row SHALL take the place of the Today tab it was made with, or else be Today's first.
 
 #### Scenario: Open Link in Split View
 - **WHEN** the window shows the favorite "Mail" and the user chooses Open Link in Split View on a link in it

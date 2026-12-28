@@ -51,7 +51,7 @@ Tabs › Pin Tab (Cmd+D) and Pin Tab in a Today tab's menu SHALL pin the tab at 
 - **THEN** the item reads "Unpin Tab"
 
 ### Requirement: Reordering and dragging pinned tabs
-Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, also while the Space has no pinned tabs, by dropping it above the divider. Dragging a pinned tab below the divider SHALL unpin it where it's dropped. A drop that makes a split (`split-view`) pins and unpins nothing. Dragging into, within and out of folders follows `tab-folders`. Favorites follow `favorites`.
+Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinned section SHALL pin it where it's dropped, also while the Space has no pinned tabs, by dropping it above the divider. Dragging a pinned tab below the divider SHALL unpin it where it's dropped. A drop that makes a split follows `split-view`. Dragging into, within and out of folders follows `tab-folders`. Favorites follow `favorites`.
 
 #### Scenario: Dragging a Today tab into the pinned section
 - **WHEN** a Space has the pinned tabs "Mail" and "Docs" and the user drags a Today tab between them
@@ -93,11 +93,15 @@ Dropping a Today tab, a pinned tab or a favorite on the header of the Space the 
 - **THEN** "Calendar" leaves the grid and is the Space's last pinned tab, with its page
 
 ### Requirement: Closing a pinned tab keeps it pinned
-On the selected pinned tab, the one the window shows, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned" and Cmd+W, as in Arc. The button and Cmd+W SHALL close its page and keep the row where it is. The window SHALL then show the next tab as `spaces` defines. A pinned tab's menu SHALL offer no Close Tab.
+On the selected pinned tab, the one the window shows, hovering its row SHALL show a − button with the tooltip "Close and Keep Pinned" and Cmd+W, as in Arc. The button and Cmd+W SHALL close its page and keep the row where it is. A click on the button SHALL draw the row at 90 % of its size about its middle and spring it back, without going past it, or leave it still with Reduce Motion on. The window SHALL then show the next tab as `spaces` defines. A pinned tab's menu SHALL offer no Close Tab.
 
 #### Scenario: Close and Keep Pinned
 - **WHEN** the user selects the pinned tab "Mail" from the Today tab "News", and presses Cmd+W
 - **THEN** "Mail" keeps its row, its page is closed, and "News" is active
+
+#### Scenario: With its button
+- **WHEN** the window shows the pinned tab "Mail" and the user clicks the − on its row
+- **THEN** its page closes, and the row jumps smaller and springs back to its size
 
 #### Scenario: Selecting it again
 - **WHEN** the user then clicks "Mail"
