@@ -181,7 +181,11 @@ While the page is split, Option+clicking a link in either pane SHALL load it in 
 - **THEN** the link loads in the leading pane
 
 ### Requirement: Option+click in a Peek
-Option+clicking a link inside a Peek SHALL close the Peek and open the link as if it had been Option+clicked in the page of the Peek's parent tab: beside that page in a new split, or in the other pane of the split it's in.
+Option+clicking a link inside a Peek SHALL close the Peek and open the link as if it had been Option+clicked in the page of the Peek's parent tab: beside that page in a new split, or in the other pane of the split it's in. The link SHALL open only once the Peek has closed: when its page asks before it's left and the user stays, nothing SHALL open or navigate.
+
+#### Scenario: A Peek whose page asks
+- **WHEN** the user Option+clicks a link in a Peek whose page asks before it's left, and chooses to stay
+- **THEN** the Peek stays, no split is made, and no page navigates
 
 #### Scenario: A Peek over a page that isn't split
 - **WHEN** a Peek is open over "News" and the user Option+clicks a link to `https://example.com/` in the Peek

@@ -5,6 +5,7 @@
 #include "chrome/browser/clair/window/clair_peeks.h"
 
 #include <algorithm>
+#include <iterator>
 #include <string>
 #include <utility>
 
@@ -356,16 +357,35 @@ content::WebContents* ClairPeeks::AddContents(
 
 // --- Closing and expanding ---
 
-void ClairPeeks::Close(tabs::TabInterface* tab, base::OnceClosure then) {
+void ClairPeeks::CloseShowing(tabs::TabInterface* tab,
+                              tabs::TabInterface* pane) {
+  if (auto pair = FindByPeek(tab); pair != pairs_.end() && pane) {
+    pair->show_next = pane->GetHandle();
+  }
+  Close(tab);
+}
+
+void ClairPeeks::CloseThen(tabs::TabInterface* tab, base::OnceClosure closed) {
+  if (auto pair = FindByPeek(tab); pair != pairs_.end()) {
+    pair->closed.push_back(std::move(closed));
+  }
+  Close(tab);
+}
+
+void ClairPeeks::CloseDeclined(content::WebContents* contents) {
+  if (auto pair = FindByPeek(tabs::TabInterface::MaybeGetFromContents(contents));
+      pair != pairs_.end()) {
+    pair->closed.clear();
+  }
+}
+
+void ClairPeeks::Close(tabs::TabInterface* tab) {
   auto pair = FindByParent(tab);
   if (pair == pairs_.end()) {
     pair = FindByPeek(tab);
   }
   if (pair == pairs_.end() || !model_) {
     return;
-  }
-  if (then) {
-    pair->after_close.push_back(std::move(then));
   }
   if (pair->picturing) {
     return;
@@ -391,29 +411,26 @@ void ClairPeeks::FinishClose(tabs::TabHandle handle, const SkBitmap& picture) {
     return;
   }
   pair->picturing = false;
-  std::vector<base::OnceClosure> after_close = std::move(pair->after_close);
-  pair->after_close.clear();
+  tabs::TabInterface* next = pair->show_next.Get();
+  pair->show_next = tabs::TabHandle::Null();
   tabs::TabInterface* parent = pair->parent.Get();
   tabs::TabInterface* peek = handle.Get();
   if (!peek) {
     Unlink(pair);
-  } else {
-    const bool shown = strip()->GetActiveTab() == peek;
-    if (shown && !pair->closing) {
-      [window_->clair_window() peekWillClose:handle.raw_value()
-                                     picture:window_->PageImageFrom(picture)];
-    }
-    BeginClosing(pair);
-    // The parent comes back, rather than whichever tab Chromium would pick.
-    if (parent && shown) {
-      ActivateTab(parent);
-    }
+    return;
   }
-  // While the Peek's page, which a link to open came from, is still there.
-  for (base::OnceClosure& then : after_close) {
-    std::move(then).Run();
+  const bool shown = strip()->GetActiveTab() == peek;
+  if (shown && !pair->closing) {
+    [window_->clair_window() peekWillClose:handle.raw_value()
+                                   picture:window_->PageImageFrom(picture)];
   }
-  RequestClose(handle.Get(), TabCloseTypes::CLOSE_USER_GESTURE);
+  BeginClosing(pair);
+  // The parent comes back, rather than whichever tab Chromium would pick, or
+  // the other pane the user went to; neither, once they chose another tab.
+  if (parent && shown) {
+    ActivateTab(next && ClairSplits::PartnerOf(parent) == next ? next : parent);
+  }
+  RequestClose(peek, TabCloseTypes::CLOSE_USER_GESTURE);
 }
 
 void ClairPeeks::CloseSoon(tabs::TabInterface* peek) {
@@ -692,6 +709,9 @@ void ClairPeeks::OnTabStripModelChanged(
               removed.remove_reason == TabRemovedReason::kDeleted) {
             parents_to_activate_.push_back(pair->parent);
           }
+          if (removed.remove_reason == TabRemovedReason::kDeleted) {
+            std::ranges::move(pair->closed, std::back_inserter(closed_));
+          }
           // One that left for another window leaves its parent unseen.
           if (removed.remove_reason != TabRemovedReason::kDeleted) {
             parents_to_hide_.push_back(pair->parent);
@@ -850,5 +870,10 @@ void ClairPeeks::Repair() {
     if (parent && strip()->GetActiveTab() != parent) {
       ActivateTab(parent);
     }
+  }
+  std::vector<base::OnceClosure> closed = std::move(closed_);
+  closed_.clear();
+  for (base::OnceClosure& run : closed) {
+    std::move(run).Run();
   }
 }

@@ -39,7 +39,7 @@ extension Browser {
 
 extension DevToolsSession {
   /// Clicks the element with `id` as the user would, with CDP's modifier bits
-  /// (8 is Shift). Waits until the page has it and has painted: a page's URL
+  /// (1 is Option, 4 Cmd and 8 Shift). Waits until the page has it and has painted: a page's URL
   /// changes before its document loads, and Chromium drops the clicks a page
   /// gets before its first paint.
   func click(_ id: String, modifiers: Int = 0) async throws {

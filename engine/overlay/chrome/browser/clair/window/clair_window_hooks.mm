@@ -356,6 +356,7 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
                    std::unique_ptr<content::WebContents>& new_contents,
                    const GURL& target_url,
                    WindowOpenDisposition disposition,
+                   bool user_chose_disposition,
                    bool user_gesture,
                    content::WebContents** result) {
   if (disposition == WindowOpenDisposition::kNewSplitView && user_gesture) {
@@ -372,12 +373,17 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
   if (disposition == WindowOpenDisposition::kNewWindow) {
     window = PeekWindowFor(browser, source);
   } else if (disposition == WindowOpenDisposition::kNewForegroundTab &&
-             target_url.SchemeIsHTTPOrHTTPS()) {
+             !user_chose_disposition && target_url.SchemeIsHTTPOrHTTPS()) {
     // A plain click on such a link in a pinned tab's or favorite's page, or its
-    // window.open() without a popup's features, whatever the link's site. A
-    // click with other keys held asks for something else, and a page the
+    // window.open() without a popup's features, whatever the link's site. A tab
+    // the user asked for, with Cmd+Shift held, stays one, and a page the
     // opener's script fills in later isn't a link to preview.
     window = PinnedPeekWindowFor(source);
+    // A tab has one Peek, and the opener needs the page it asked for: loading
+    // the link in the Peek there is would leave it without.
+    if (window && window->peeks()->PeekOf(source)) {
+      window = nullptr;
+    }
   }
   if (!window) {
     return false;

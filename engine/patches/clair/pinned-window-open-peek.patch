@@ -1,0 +1,61 @@
+# Tells the browser whether a window.open() call's disposition is the user's
+# choice, from the keys held with the click, or the page's. In a pinned tab or
+# favorite, a new foreground tab the page asks for opens in a Peek
+# (clair_window_hooks.mm, MaybeOpenLink), and one the user asks for with
+# Cmd+Shift stays a tab. The two reach AddNewContents alike, long after the
+# click, so the renderer says which it is, beside the window's features.
+
+--- a/content/public/renderer/window_features_converter.cc
++++ b/content/public/renderer/window_features_converter.cc
+@@ -28,6 +28,7 @@
+   result->is_split = web_window_features.is_split;
+   result->split_position = web_window_features.split_position;
+   result->split_size = web_window_features.split_size;
++  result->user_chose_disposition = web_window_features.user_chose_disposition;
+   return result;
+ }
+ 
+@@ -47,6 +48,7 @@
+   result.is_split = window_features.is_split;
+   result.split_position = window_features.split_position;
+   result.split_size = window_features.split_size;
++  result.user_chose_disposition = window_features.user_chose_disposition;
+   return result;
+ }
+ 
+--- a/third_party/blink/public/mojom/window_features/window_features.mojom
++++ b/third_party/blink/public/mojom/window_features/window_features.mojom
+@@ -46,4 +46,8 @@
+     // the new content. Unset means the browser default. The browser may clamp
+     // this to a narrower range to keep both sides of the split usable.
+     uint8? split_size;
++
++    // Clair: whether the keys held with the click chose the disposition, as
++    // Cmd+Shift does a foreground tab, rather than the page.
++    bool user_chose_disposition = false;
+ };
+--- a/third_party/blink/public/web/web_window_features.h
++++ b/third_party/blink/public/web/web_window_features.h
+@@ -58,6 +58,9 @@
+       mojom::SplitTabPosition::kUnspecified;
+   std::optional<uint8_t> split_size;
+ 
++  // Clair: see window_features.mojom.
++  bool user_chose_disposition = false;
++
+   // The members above this line are transferred through mojo
+   // in the form of |struct WindowFeatures| defined in window_features.mojom,
+   // to be used across process boundaries.
+--- a/third_party/blink/renderer/core/page/create_window.cc
++++ b/third_party/blink/renderer/core/page/create_window.cc
+@@ -398,6 +398,10 @@
+     request.SetNavigationPolicy(kNavigationPolicyPictureInPicture);
+   } else {
+     request.SetNavigationPolicy(NavigationPolicyForCreateWindow(features));
++    // Clair: a click with Cmd and Shift held asks for the same foreground tab
++    // as a plain one, and only the renderer knows which it was.
++    features.user_chose_disposition =
++        UserRequestedNavigationPolicyForCreateWindow();
+     // The user's click modifiers (e.g. ctrl-click for a background tab) take
+     // precedence over a split tab request. In that case, drop the request, so
+     // that the browser handles the modifiers as it would without it. This must

@@ -120,7 +120,9 @@ bool ContentsMouseEvent(content::WebContents* source, bool exited);
 // - Option+click (kNewSplitView): another window, and for AddNewContents no
 //   user gesture. OpenURLFromTab takes it from the context menu too.
 // - A new foreground tab: no user gesture, not a pinned tab's or favorite's
-//   page, not an http or https URL, or the preference off.
+//   page or one with a Peek already, asked for by the keys held with the click
+//   (`user_chose_disposition`, from pinned-window-open-peek.patch), not an http
+//   or https URL, or the preference off.
 // True when it handled the link, with `*result` the contents it opened or
 // navigated, or null.
 bool MaybeOpenLink(BrowserWindowInterface* browser,
@@ -134,6 +136,7 @@ bool MaybeOpenLink(BrowserWindowInterface* browser,
                    std::unique_ptr<content::WebContents>& new_contents,
                    const GURL& target_url,
                    WindowOpenDisposition disposition,
+                   bool user_chose_disposition,
                    bool user_gesture,
                    content::WebContents** result);
 

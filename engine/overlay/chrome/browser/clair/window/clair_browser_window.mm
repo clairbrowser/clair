@@ -1693,6 +1693,9 @@ void ClairBrowserWindow::CloseTabNow(tabs::TabHandle handle) {
 
 void ClairBrowserWindow::BeforeUnloadFired(content::WebContents* contents,
                                            bool proceed) {
+  if (!proceed && peeks_) {
+    peeks_->CloseDeclined(contents);
+  }
   // Staying on a page cancels the window's close, which Chromium does on
   // hearing the answer, after this; the group's close stops with it.
   if (!proceed &&

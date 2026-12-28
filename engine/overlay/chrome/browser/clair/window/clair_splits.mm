@@ -521,7 +521,8 @@ bool ClairSplits::OpenLink(content::WebContents* source,
     *result = source;
     return true;
   }
-  return OpenBeside(source_tab, params, navigation_handle_callback, result);
+  return OpenBeside(source_tab, params, /*focus=*/true,
+                    navigation_handle_callback, result);
 }
 
 void ClairSplits::OpenBesideParent(
@@ -542,7 +543,7 @@ void ClairSplits::OpenBesideParent(
             if (!parent) {
               return;
             }
-            peeks->Close(
+            peeks->CloseThen(
                 peek.Get(),
                 base::BindOnce(
                     [](base::WeakPtr<ClairSplits> splits,
@@ -550,11 +551,18 @@ void ClairSplits::OpenBesideParent(
                        base::OnceCallback<void(content::NavigationHandle&)>
                            callback) {
                       tabs::TabInterface* page = parent.Get();
-                      if (splits &&
-                          splits->IndexOf(page) != TabStripModel::kNoTab) {
-                        content::WebContents* opened = nullptr;
-                        splits->OpenBeside(page, params, callback, &opened);
+                      if (!splits ||
+                          splits->IndexOf(page) == TabStripModel::kNoTab) {
+                        return;
                       }
+                      // Not over another tab the user has chosen meanwhile.
+                      tabs::TabInterface* active =
+                          splits->model_->GetActiveTab();
+                      const bool focus =
+                          active == page ||
+                          (active && active == PartnerOf(page));
+                      content::WebContents* opened = nullptr;
+                      splits->OpenBeside(page, params, focus, callback, &opened);
                     },
                     splits, parent->GetHandle(), std::move(params),
                     std::move(callback)));
@@ -566,6 +574,7 @@ void ClairSplits::OpenBesideParent(
 bool ClairSplits::OpenBeside(
     tabs::TabInterface* page,
     const content::OpenURLParams& params,
+    bool focus,
     base::OnceCallback<void(content::NavigationHandle&)>&
         navigation_handle_callback,
     content::WebContents** result) {
@@ -593,7 +602,7 @@ bool ClairSplits::OpenBeside(
       std::move(navigation_handle_callback).Run(*handle);
     }
     *result = nav_params.navigated_or_inserted_contents;
-    SplitWithNewPage(page, *result);
+    SplitWithNewPage(page, *result, focus);
     return true;
   }
   // In a split, the link loads in the other pane, which Back returns from.
@@ -603,7 +612,9 @@ bool ClairSplits::OpenBeside(
   if (navigation_handle_callback && handle) {
     std::move(navigation_handle_callback).Run(*handle);
   }
-  ActivateTab(partner);
+  if (focus) {
+    ActivateTab(partner);
+  }
   // The source, so WebContentsImpl::OpenURL() takes no new contents, as
   // Chromium's own split-pane navigation returns.
   *result = source;
@@ -669,7 +680,8 @@ bool ClairSplits::OpenLink(content::WebContents* source,
 }
 
 void ClairSplits::SplitWithNewPage(tabs::TabInterface* source,
-                                   content::WebContents* contents) {
+                                   content::WebContents* contents,
+                                   bool focus) {
   tabs::TabInterface* tab =
       contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
   if (!tab || IndexOf(tab) == TabStripModel::kNoTab) {
@@ -677,7 +689,7 @@ void ClairSplits::SplitWithNewPage(tabs::TabInterface* source,
   }
   // A pinned tab's or favorite's page is `source` as its copy, the first
   // Today row, so the split's row is the source's.
-  Make(source, tab, /*other_leading=*/false, 0.5, tab);
+  Make(source, tab, /*other_leading=*/false, 0.5, focus ? tab : nullptr);
 }
 
 // --- Focus and visibility ---
@@ -711,15 +723,7 @@ void ClairSplits::PaneFocused(content::WebContents* contents) {
             if (tabs::TabInterface* parent =
                     peeks ? peeks->ParentOf(now_active) : nullptr;
                 parent && PartnerOf(parent) == pane) {
-              peeks->Close(now_active,
-                           base::BindOnce(
-                               [](base::WeakPtr<ClairSplits> splits,
-                                  tabs::TabHandle pane) {
-                                 if (splits) {
-                                   splits->ActivateTab(pane.Get());
-                                 }
-                               },
-                               splits, handle));
+              peeks->CloseShowing(now_active, pane);
               return;
             }
             splits->ActivateTab(pane);

@@ -140,13 +140,16 @@ class ClairSplits : public TabStripModelObserver {
   TabStripModel* strip() const { return model_; }
   int IndexOf(const tabs::TabInterface* tab) const;
   // Opens a link of `page`, neither a Peek's nor another window's, in the other
-  // pane of its split, or in a new split with it.
+  // pane of its split, or in a new split with it, and shows it unless `focus` is
+  // false.
   bool OpenBeside(tabs::TabInterface* page,
                   const content::OpenURLParams& params,
+                  bool focus,
                   base::OnceCallback<void(content::NavigationHandle&)>&
                       navigation_handle_callback,
                   content::WebContents** result);
-  // Closes `peek`, then opens a link of its page as if from its parent's.
+  // Closes `peek`, then opens a link of its page as if from its parent's: only
+  // once its tab has closed, since its page may ask before it's left, and stay.
   void OpenBesideParent(tabs::TabInterface* peek,
                         const content::OpenURLParams& params,
                         base::OnceCallback<void(content::NavigationHandle&)>
@@ -154,7 +157,8 @@ class ClairSplits : public TabStripModelObserver {
   // The page `contents` a link opened beside `source` becomes the trailing,
   // focused pane of a split with it.
   void SplitWithNewPage(tabs::TabInterface* source,
-                        content::WebContents* contents);
+                        content::WebContents* contents,
+                        bool focus = true);
   // A pane's page took keyboard focus, as from a click in it.
   void PaneFocused(content::WebContents* contents);
   void Watch(tabs::TabInterface* tab);

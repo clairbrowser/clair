@@ -408,6 +408,7 @@ struct PeekWindowTests {
   /// A closing Peek leaves a picture of its card, its page and toolbar in it,
   /// to shrink away in its place; one whose page closed itself, a plain card.
   @Test func aClosingPeekLeavesItsPicture() throws {
+    defer { browser.closeWindow() }
     let (parent, peek) = openPeek()
     controller.resize(to: NSSize(width: 1200, height: 800))
     let view = controller.pageArea.card.peek

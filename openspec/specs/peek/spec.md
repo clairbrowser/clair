@@ -245,7 +245,7 @@ While the preference for links to other sites is on (`settings-window`), a link 
 - **THEN** the tab navigates, and no Peek opens
 
 ### Requirement: Links that ask for a new tab from pinned tabs and favorites
-While the preference for links to other sites is on (`settings-window`), a link the user clicks in a pinned tab's or favorite's page that asks for a new tab, with `target="_blank"` or through `window.open()`, SHALL open in a Peek of that tab, whatever its site. With the preference off, it SHALL open in a new tab. A pop-up window that `window.open()` asks for by its features SHALL open as from any page.
+While the preference for links to other sites is on (`settings-window`), a link the user clicks in a pinned tab's or favorite's page that asks for a new tab, with `target="_blank"` or through `window.open()`, SHALL open in a Peek of that tab, whatever its site. With the preference off, or while the tab has a Peek already, it SHALL open in a new tab. A pop-up window that `window.open()` asks for by its features, and a tab the user asks for with Cmd+Shift held, SHALL open as from any page.
 
 #### Scenario: A link with a target
 - **WHEN** the favorite "Mail" shows `https://mail.example.com/` and the user clicks a link to `https://mail.example.com/inbox/2` with `target="_blank"`
@@ -254,6 +254,10 @@ While the preference for links to other sites is on (`settings-window`), a link 
 #### Scenario: Preference off
 - **WHEN** the preference is off and the user clicks that link
 - **THEN** it opens in a new tab
+
+#### Scenario: Cmd+Shift-click
+- **WHEN** the user Cmd+Shift-clicks a button whose script calls `window.open()`
+- **THEN** the page opens in a new, active tab, not a Peek
 
 #### Scenario: A sign-in window
 - **WHEN** the user clicks a button whose script calls `window.open()` with a width and a height

@@ -92,10 +92,17 @@ class ClairPeeks : public TabStripModelObserver {
   // Closes the Peek of `tab` (its parent or the Peek itself), with its
   // leave-page confirmation, after making the parent active. One that shows
   // first has its page pictured, for ClairUI to animate out, so it closes a
-  // moment later. `then` runs once the parent is active, before the Peek's tab
-  // closes; it doesn't if the Peek stops being one meanwhile.
-  void Close(tabs::TabInterface* tab,
-             base::OnceClosure then = base::OnceClosure());
+  // moment later.
+  void Close(tabs::TabInterface* tab);
+  // The same, making `pane`, the other pane of the parent's split, active
+  // instead. Neither becomes active once the user has chosen another tab.
+  void CloseShowing(tabs::TabInterface* tab, tabs::TabInterface* pane);
+  // The same, running `closed` once the Peek's tab has closed and its parent is
+  // active. Not when its page is kept, as from its leave-page confirmation, or
+  // the Peek stops being one meanwhile.
+  void CloseThen(tabs::TabInterface* tab, base::OnceClosure closed);
+  // The user kept the page of `contents`, which was asked before it closed.
+  void CloseDeclined(content::WebContents* contents);
   // Closes the Peek after the current task, as from a key event the Peek's
   // own WebContents is still handling.
   void CloseSoon(tabs::TabInterface* peek);
@@ -151,9 +158,11 @@ class ClairPeeks : public TabStripModelObserver {
     bool closing = false;
     // CloseWebContentsAt ran for the Peek, so it isn't asked again.
     bool close_requested = false;
-    // The Peek closes once the picture of its page is taken, and these run.
+    // The Peek closes once the picture of its page is taken.
     bool picturing = false;
-    std::vector<base::OnceClosure> after_close;
+    // What CloseShowing() and CloseThen() asked of the close under way.
+    tabs::TabHandle show_next = tabs::TabHandle::Null();
+    std::vector<base::OnceClosure> closed;
   };
 
   TabStripModel* strip() const { return model_; }
@@ -217,6 +226,8 @@ class ClairPeeks : public TabStripModelObserver {
   std::vector<tabs::TabHandle> orphans_;
   // Parents to activate because their Peek closed while active.
   std::vector<tabs::TabHandle> parents_to_activate_;
+  // What waited for a Peek's tab to close, to run once its parent is active.
+  std::vector<base::OnceClosure> closed_;
   // Parents whose Peek left on its own, to hide unless shown.
   std::vector<tabs::TabHandle> parents_to_hide_;
   bool repair_posted_ = false;
