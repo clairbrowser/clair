@@ -668,10 +668,10 @@ final class FullscreenTests: NativeWindowTestCase {
     XCTAssertTrue(ended, "Esc didn't end page full screen")
   }
 
-  /// The window's own full screen leaves on two quick taps of Esc, as in
-  /// Arc: one tap says to press again, and an Esc the command bar takes
-  /// doesn't count.
-  func testWindowFullscreenNoticeAndDoubleTap() async throws {
+  /// The window's own full screen leaves on a second Esc while the first
+  /// one's notice shows. An Esc the command bar or the page takes doesn't
+  /// count: only the engine hears that the page used one.
+  func testWindowFullscreenNoticeAndSecondEscape() async throws {
     let (browser, tab) = try await startWithPage()
     defer { tab.close() }
     browser.ui.menuBars.menuBarItems["View"].click()
@@ -708,12 +708,29 @@ final class FullscreenTests: NativeWindowTestCase {
     let kept = try await isWindowFullscreen(browser, tab)
     XCTAssertTrue(kept, "The Esc that closed the command bar left full screen")
 
-    // Two quick taps leave full screen. One typeText types them as fast as
-    // XCUITest can.
+    // Nor do two that the page uses.
     browser.cardPoint(0.5, 0.5).click()
-    browser.ui.typeText("\u{1B}\u{1B}")
+    _ = try await tab.evaluate(
+      "window.escapes = 0; onkeydown = event => { if (event.key === 'Escape') { event.preventDefault(); escapes++ } }")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let used = await Harness.wait(for: 5) { try await tab.evaluate("escapes") as? Int == 2 }
+    XCTAssertTrue(used, "The page didn't get both Escs")
+    let offered = await Harness.wait(for: 1.5) { self.noticeText(browser) == Self.againNotice }
+    XCTAssertFalse(offered, "An Esc the page used counted")
+    let remained = try await isWindowFullscreen(browser, tab)
+    XCTAssertTrue(remained, "Two Escs the page used left full screen")
+
+    // One it leaves alone shows the notice, and another leaves full screen
+    // well after it, while the notice still shows.
+    _ = try await tab.evaluate("onkeydown = null")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let asked = await waitForNotice(browser, Self.againNotice)
+    try require(asked, "An unused Esc didn't say to press it again: \(noticeText(browser))")
+    try await Task.sleep(for: .seconds(2))
+    browser.ui.typeKey(.escape, modifierFlags: [])
     let left = await Harness.wait(for: 30) { try await !self.isWindowFullscreen(browser, tab) }
-    XCTAssertTrue(left, "Two quick taps of Esc didn't leave full screen")
+    XCTAssertTrue(left, "A second Esc while the notice showed didn't leave full screen")
   }
 
   // MARK: - Helpers

@@ -77,7 +77,7 @@ DevTools SHALL open docked inside the card by default, beside the page, on the s
 - **THEN** DevTools moves to its own window, and the page fills the card again
 
 ### Requirement: Window size and placement restored
-A window restored at launch SHALL have the size, position, minimized and full-screen state Chromium's session restore records, as Chromium's window would. With restoring windows off, the one window SHALL have those of the window that was last active.
+A window restored at launch SHALL have the size, position, minimized and full-screen state Chromium's session restore records, as Chromium's window would. With restoring windows off, the one window SHALL have those of the window that was last active. A window with nothing recorded to go by SHALL open 1400 points wide and 880 tall, in the middle of the screen's usable area, or smaller on a screen with less room, 22 points from its edges.
 
 #### Scenario: Relaunch with two windows
 - **WHEN** restoring windows is on, and Clair relaunches after two native windows were open at different sizes
@@ -86,6 +86,14 @@ A window restored at launch SHALL have the size, position, minimized and full-sc
 #### Scenario: Relaunch into one window
 - **WHEN** it is off, and Clair relaunches after two native windows were open at different sizes
 - **THEN** one window opens, at the size and position of the one that was last active
+
+#### Scenario: First launch
+- **WHEN** a new profile opens its first window on a screen with 1920 by 1050 usable points
+- **THEN** the window is 1400 by 880 points, with as much room to its left as to its right and as much above as below
+
+#### Scenario: First launch on a small screen
+- **WHEN** a new profile opens its first window on a screen with 1440 by 800 usable points
+- **THEN** the window is 1396 by 756 points, 22 points from each edge
 
 ### Requirement: Full screen
 The native window SHALL support macOS full screen. When a page asks for full screen, as a video does, the page SHALL fill the screen alone, without the sidebar or card insets, and Esc SHALL end it. The notice saying so SHALL use the same popup as Copy URL, with the key drawn as a key cap labelled "esc", as in every notice the popup shows.
@@ -109,6 +117,17 @@ The native window SHALL support macOS full screen. When a page asks for full scr
 #### Scenario: Full-screen notice
 - **WHEN** a page enters full screen
 - **THEN** the popup in the card's top-trailing corner reads "To exit full screen, press [esc]", with esc as a key cap
+
+### Requirement: The card in macOS full screen
+In macOS full screen, the page card SHALL keep its margins, corners and shadow beside the shown sidebar, and fill the screen, square and without a shadow, while the sidebar is hidden. A split's panes SHALL keep the gap between them.
+
+#### Scenario: Hiding the sidebar
+- **WHEN** the window is in macOS full screen and the user hides the sidebar
+- **THEN** the card grows to the screen's edges as the sidebar slides out, with square corners and no shadow
+
+#### Scenario: Revealing the sidebar
+- **WHEN** the user then rests the pointer on the screen's leading edge
+- **THEN** the sidebar shows over the card, which stays as it is
 
 ### Requirement: Notice popup
 Every notice in the popup at the card's top-trailing corner, Copy URL's and those below, SHALL show for the same time, about 5 seconds, and then hide by itself. A new notice SHALL replace the one showing and show for the full time. A notice SHALL hide sooner only when a newer notice replaces it, or when what it describes ends, such as the full screen or the pointer lock it explains; that end SHALL hide only its own notice.
@@ -155,20 +174,24 @@ Whenever the window enters macOS full screen other than for a page, by View › 
 - **WHEN** the user clicks the window's green button
 - **THEN** the same notice shows
 
-### Requirement: Double tap to leave full screen
-In the window's own full screen, an Esc that reaches the page, or that nothing else in the window uses, SHALL show "[esc] again to exit fullscreen" in the popup and go on as it would outside full screen. A second such Esc within about a quarter of a second of the first SHALL leave full screen, as Arc's double tap does. An Esc that Clair's own interface uses, such as closing the command bar, find or a dialog sheet, SHALL do only that and SHALL NOT count. Holding Esc SHALL NOT leave full screen.
+### Requirement: Esc twice to leave full screen
+In the window's own full screen, an Esc that nothing uses SHALL show "[esc] again to exit fullscreen" in the popup, and another while the popup shows that SHALL leave full screen. The page SHALL receive an Esc first. An Esc that the page uses, as to close a dialog of its own, or that Clair's interface does, as to close the command bar, find or a sheet, SHALL do only that and SHALL NOT count. Holding Esc SHALL NOT leave full screen.
 
-#### Scenario: One tap
+#### Scenario: One press
 - **WHEN** the window is in full screen with the focus on the page and the user presses Esc once
-- **THEN** the popup reads "[esc] again to exit fullscreen", the page receives the Esc, and the window stays in full screen
+- **THEN** the page receives the Esc, the popup reads "[esc] again to exit fullscreen", and the window stays in full screen
 
-#### Scenario: A double tap
-- **WHEN** the window is in full screen, with the focus on the page or in the sidebar, and the user presses Esc twice in quick succession
+#### Scenario: A second press
+- **WHEN** the window is in full screen, with the focus on the page or in the sidebar, and the user presses Esc, then again 3 seconds later
 - **THEN** the window leaves full screen
 
-#### Scenario: A slow second tap
-- **WHEN** the user presses Esc, then again a second later
+#### Scenario: A press after the notice has gone
+- **WHEN** the user presses Esc, and again once the popup has hidden or shows something else, such as "Copied Current URL"
 - **THEN** the window stays in full screen, and the popup again reads "[esc] again to exit fullscreen"
+
+#### Scenario: The page uses the key
+- **WHEN** a page cancels the Esc's `keydown`, or closes a dialog of its own with it, and the user presses Esc twice
+- **THEN** the page gets both, the window stays in full screen, and the popup doesn't read "[esc] again to exit fullscreen"
 
 #### Scenario: Esc closes the command bar
 - **WHEN** the window is in full screen with the command bar open and the user presses Esc
@@ -315,7 +338,7 @@ Chromium features with no place in the native window SHALL be unavailable rather
 - **THEN** nothing opens, and Clair keeps running
 
 ### Requirement: Dragging the window from the top of the page
-While the preference is on, a drag that starts in the top 59 points of the page SHALL move the window, unless the page keeps it (see the next requirement). The strip SHALL span the page's width, follow the page with the sidebar shown or hidden, and depend neither on how far the page is scrolled nor on the page's content, such as the height of its header. Only a press inside the strip SHALL start a window drag; a drag that starts anywhere else on the page SHALL reach the page as before.
+While the preference is on, a drag that starts on the page within 60 points of its card's top SHALL move the window, unless the page keeps it. What lies above the page in the card, such as the toolbar, SHALL count towards the 60 points. In a split, each pane's page SHALL have the strip. The strip SHALL span the page's width, however far the page is scrolled and whatever its content. A drag that starts anywhere else on the page SHALL reach the page as before.
 
 #### Scenario: Drag from empty space at the top of the page
 - **WHEN** the user presses on empty space 20 points below the page's top edge and drags 40 points down and to the right
@@ -326,8 +349,16 @@ While the preference is on, a drag that starts in the top 59 points of the page 
 - **THEN** the window moves with the pointer
 
 #### Scenario: Edge of the strip
-- **WHEN** the user drags from empty space 58 points below the page's top edge, and then from 60 points below it
+- **WHEN** no toolbar shows and the user drags from empty space 58 points below the page's top edge, and then from 61 points below it
 - **THEN** the first drag moves the window, and the second reaches the page and leaves the window in place
+
+#### Scenario: Under the toolbar
+- **WHEN** the toolbar shows, 32 points tall, and the user drags from empty space 26 points below the page's top edge, and then from 30 points below it
+- **THEN** the first drag moves the window, and the second reaches the page and leaves the window in place
+
+#### Scenario: The trailing pane
+- **WHEN** the page is split and the user drags from empty space 20 points below the top edge of the trailing pane's page
+- **THEN** the window moves with the pointer
 
 #### Scenario: Tall page header
 - **WHEN** the page has a 120-pixel header and the user drags from empty space in it 80 points below the page's top edge
@@ -342,7 +373,7 @@ While the preference is on, a drag that starts in the top 59 points of the page 
 - **THEN** the window moves with the pointer
 
 #### Scenario: Inactive window
-- **WHEN** another app is active and the user drags from the top 59 points of a Clair window's page, over empty space, text or a link
+- **WHEN** another app is active and the user drags from the strip at the top of a Clair window's page, over empty space, text or a link
 - **THEN** Clair becomes active, and the window comes forward and moves with the pointer
 
 ### Requirement: The page keeps drags under its own cursors
@@ -437,7 +468,7 @@ The close button SHALL sit at a fixed place near the sidebar's top leading corne
 - **THEN** the window controls keep their place relative to the sidebar's top leading corner
 
 ### Requirement: Window controls follow the sidebar
-The window controls SHALL move with the sidebar: they SHALL slide with it while it hides, shows or is revealed over the page, sit at the same place relative to the revealed sidebar's corner, and be hidden while the sidebar is hidden and not revealed, and in page full screen. Where the system can't move them while the sidebar moves, they SHALL instead be hidden during the motion and shown at their place once it ends, and Clair SHALL log that once per launch.
+The window controls SHALL move with the sidebar: they SHALL slide with it while it hides, shows or is revealed over the page, sit at the same place relative to the revealed sidebar's corner, and be hidden while the sidebar is hidden and not revealed ("Window controls in full screen" has the exception). Where the system can't move them while the sidebar moves, they SHALL instead be hidden during the motion and shown at their place once it ends, and Clair SHALL log that once per launch.
 
 #### Scenario: Hiding the sidebar
 - **WHEN** the user presses Cmd+S with the sidebar shown
@@ -447,13 +478,24 @@ The window controls SHALL move with the sidebar: they SHALL slide with it while 
 - **WHEN** the sidebar is hidden and the pointer rests on the window's leading edge
 - **THEN** the window controls slide in with the revealed sidebar and sit at the same place relative to its top leading corner as in the shown sidebar
 
-#### Scenario: Page full screen
-- **WHEN** a page enters full screen
-- **THEN** the window controls are hidden until it leaves full screen
-
 #### Scenario: System that can't move them during motion
 - **WHEN** the sidebar hides, shows or is revealed on a macOS where the window controls can't follow it
 - **THEN** the window controls are hidden while it moves, appear at their place once it stops, and Clair's log says once that they can't follow the sidebar on this macOS
+
+### Requirement: Window controls in full screen
+In full screen, the window's or a page's, the window controls SHALL be in the title bar macOS reveals while the pointer is at the top of the screen, with the sidebar shown or hidden. Over a page in full screen that title bar SHALL be opaque, in the system's window colour; otherwise it SHALL be transparent. As the window leaves full screen with the sidebar hidden, they SHALL be hidden from the start.
+
+#### Scenario: Window full screen with the sidebar hidden
+- **WHEN** the window is in macOS full screen with the sidebar hidden and the user moves the pointer to the top of the screen
+- **THEN** the title bar macOS reveals shows the window controls, over the top of the card
+
+#### Scenario: Page full screen
+- **WHEN** a video is in full screen and the user moves the pointer to the top of the screen
+- **THEN** the title bar macOS reveals shows the window controls on an opaque bar, with none of the video behind them, and both go as the pointer leaves
+
+#### Scenario: Leaving full screen
+- **WHEN** the window leaves full screen with the sidebar hidden
+- **THEN** no window controls show over the page, on the way or afterwards
 
 ### Requirement: New Incognito Window from the Dock with no windows
 Clair's Dock menu SHALL offer New Incognito Window whether or not a window is open.
@@ -688,24 +730,28 @@ At every size the window can take, from its minimum up, the sidebar, the page an
 - **WHEN** Clair runs in a language whose text is longer than English and shows a label beside controls in the sidebar or a header
 - **THEN** the label takes the room the controls leave and is cut short with an ellipsis, and no control is pushed out of its row
 
-### Requirement: The sidebar gives way in a narrow window
-While the window is too narrow for the docked sidebar at its chosen width beside a page about 210 points wide, the sidebar SHALL be narrower than chosen, by as much as the page needs and never below its own minimum. It SHALL return to the chosen width as the window widens, and the chosen width SHALL stay the one new windows open with. Dragging the sidebar's edge SHALL stop where the page would get narrower than that.
+### Requirement: The sidebar keeps its width in a narrow window
+The docked sidebar SHALL keep its chosen width as the window narrows, down to the window's smallest size, 500 by 300 points: only the page SHALL shrink. A sidebar the smallest window has no room for beside the card's margins, one wider than 480 points, SHALL give up the rest and return to the chosen width as the window widens, and the chosen width SHALL stay the one new windows open with.
+
+#### Scenario: Narrowing the window
+- **WHEN** the sidebar is 400 points wide and the user drags the window down to its smallest size
+- **THEN** the sidebar stays 400 points wide, and the page's card is 90 points wide
 
 #### Scenario: Widest sidebar in the smallest window
-- **WHEN** the sidebar is at its widest and the user drags the window down to its smallest size
-- **THEN** the sidebar narrows as the window does, the page stays about 210 points wide with its card's margins, and the sidebar isn't narrower than its minimum
+- **WHEN** the sidebar is at its widest, 500 points, and the user drags the window down to its smallest size
+- **THEN** the sidebar is 480 points wide, and the card's margins stay
 
 #### Scenario: Widening again
 - **WHEN** the user then widens that window until the sidebar's chosen width fits beside the page
 - **THEN** the sidebar is back at its widest, and widening further widens only the page
 
 #### Scenario: New window
-- **WHEN** the sidebar was narrowed by a small window and the user opens a new window wide enough for it
+- **WHEN** a small window had no room for all of the sidebar's width and the user opens a new window wide enough for it
 - **THEN** the new window's sidebar has the chosen width, not the narrowed one
 
 #### Scenario: Dragging the edge in a small window
 - **WHEN** the user drags the sidebar's edge outwards in a window at its smallest size
-- **THEN** the sidebar stops widening once the page is about 210 points wide
+- **THEN** the sidebar stops widening at 480 points
 
 ### Requirement: Top row follows the window controls
 The sidebar's top-row buttons SHALL be vertically centred on the window controls, and the first of them SHALL start after the zoom button, wherever the system draws the window controls and whatever their size and spacing. The sidebar SHALL NOT narrow so far that the compact top row reaches the zoom button. While the toolbar shows, the top row SHALL hold no buttons, only the window controls.

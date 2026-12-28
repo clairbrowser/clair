@@ -113,8 +113,8 @@ final class BrowserRootViewController: NSViewController {
       ]
     }
     // The revealed sidebar, 5 pt in from the window's edges, as wide as the
-    // docked one would be: the chosen width, unless the page's minimum
-    // leaves less, and never below the sidebar's own.
+    // docked one would be: the chosen width, unless the window has no room
+    // for it, and never below the sidebar's own.
     let inset = Metrics.Window.revealedInset
     let leading = revealedPanel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: inset)
     let width = revealedPanel.widthAnchor.constraint(equalToConstant: model.sidebar.width)
@@ -271,6 +271,8 @@ final class BrowserRootViewController: NSViewController {
     panelWidth?.constant = state.width
     let docked = !state.isHidden && !pageFullscreen
     let revealed = state.isHidden && state.isRevealed && !pageFullscreen
+    // Held out over a window with no tab, it's in its place at once.
+    let slidesIn = model.sidebarHold != .noTab
     let animated = animates && !wasPageFullscreen
     wasPageFullscreen = pageFullscreen
     // What the window lays out meanwhile reads the model too: only the
@@ -286,7 +288,7 @@ final class BrowserRootViewController: NSViewController {
       } else {
         self.setCollapsed(true, animated: animated)
         if revealed {
-          self.slidePanelIn(animated: animated)
+          self.slidePanelIn(animated: animated && slidesIn)
         } else {
           self.slidePanelOut(animated: animated)
         }

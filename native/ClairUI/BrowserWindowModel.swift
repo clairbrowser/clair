@@ -458,15 +458,24 @@ final class BrowserWindowModel {
   var isFolderPopoverShown: Bool { folderPopoverFolder != nil }
   /// Whether the footer's plus menu is open.
   var isPlusMenuOpen = false
-  /// A revealed sidebar stays revealed while one of its popovers is open,
-  /// a folder's and the plus menu too.
+  /// Whether one of the sidebar's popovers is open, a folder's and the plus
+  /// menu too.
   var isSidebarPopoverOpen: Bool {
     siteControlsPopover != nil || isDownloadsListOpen || isFolderPopoverShown || isPlusMenuOpen
+  }
+  /// What keeps a hidden sidebar revealed wherever the pointer goes, if
+  /// anything does.
+  var sidebarHold: SidebarHold? {
+    if showsNoTab, sidebar.keptInSpace != shownSpaceID { return .noTab }
+    if newSpaceForm != nil || spaceHeaderEdit == .icon { return .editing }
+    return isSidebarPopoverOpen ? .popover : nil
   }
   var isWindowKey = true
   /// Whether the window is in macOS full screen, where the top row has no
   /// window controls to make room for.
   var isWindowFullscreen = false
+  /// Whether the window is on its way out of macOS full screen.
+  @ObservationIgnored var isLeavingFullscreen = false
   var windowControls = WindowControlsMetrics.macOS27
   /// What the reload button shows.
   let reloadStop = ReloadStopState(doubleClickInterval: NSEvent.doubleClickInterval)
@@ -488,6 +497,7 @@ final class BrowserWindowModel {
   /// Shows another Space's rows, read from `spaces`.
   func setShownSpace(_ spaceID: SpaceID) {
     shownSpaceID = spaceID
+    forgetSidebarKeptIn()
     reloadTabs()
   }
 
@@ -557,6 +567,16 @@ final class BrowserWindowModel {
 
   func setActiveTab(_ tabID: TabID) {
     activeTabID = tabID
+    forgetSidebarKeptIn()
+  }
+
+  /// A tab, or another Space, ends what hiding the sidebar with no tab to
+  /// show asked for: the next time the window has none, the sidebar is held
+  /// out again.
+  private func forgetSidebarKeptIn() {
+    if let space = sidebar.keptInSpace, !showsNoTab || space != shownSpaceID {
+      sidebar.keptInSpace = nil
+    }
   }
 
   func setExtensionActions(_ actions: [any ClairExtensionAction]) {
@@ -636,6 +656,21 @@ struct Toast: Equatable, Identifiable {
   let message: String
 }
 
+/// Why a hidden sidebar stays revealed over the page wherever the pointer
+/// goes (`sidebar`, "A revealed sidebar waits for its popovers" and "The
+/// hidden sidebar in a window with no tab").
+enum SidebarHold {
+  /// One of its popovers is open.
+  case popover
+  /// The New Space form or the Space's icon picker is up, which reveals it.
+  case editing
+  /// The window shows no tab, which reveals it with no slide.
+  case noTab
+
+  /// Whether it brings the sidebar out, rather than only keeping it there.
+  var revealsSidebar: Bool { self != .popover }
+}
+
 /// The sidebar's state in one window.
 struct SidebarState: Equatable {
   static let defaultWidth: CGFloat = 228
@@ -647,6 +682,9 @@ struct SidebarState: Equatable {
   var isHidden: Bool
   /// Shown as a floating overlay over the page while hidden.
   var isRevealed = false
+  /// The Space whose sidebar the user hid while the window showed no tab,
+  /// where it stays in until a tab or another Space shows.
+  var keptInSpace: SpaceID?
 
   init(width: CGFloat = SidebarState.defaultWidth, isHidden: Bool = false) {
     self.width = Self.clamp(width)

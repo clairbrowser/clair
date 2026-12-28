@@ -70,14 +70,20 @@ final class SidebarViewController: NSViewController {
 
   /// Puts the window controls at the sidebar's top-leading corner, wherever
   /// the sidebar is, docked, sliding or floating, and hides them while it's
-  /// out of the window or a page is in full screen (`browser-window`,
-  /// "Window controls follow the sidebar"). The page area calls it as it's
-  /// laid out, and the floating panel's parent, as the sidebar moves with
-  /// them without a layout of its own.
+  /// out of the window (`browser-window`, "Window controls follow the
+  /// sidebar"). In full screen they're in the title bar macOS reveals, where
+  /// they always show. The page area calls it as it's laid out, and the
+  /// floating panel's parent, as the sidebar moves with them without a layout
+  /// of its own, and the window's controller as full screen comes and goes.
   func placeWindowControls() {
     guard let (window, sidebar) = frameInWindow(), let controls = window as? any ClairWindowControls else { return }
-    let hidden = view.isHiddenOrHasHiddenAncestor
-    WindowControlsPlacement(sidebar: sidebar, isHidden: model.isPageFullscreen || hidden).apply(to: controls)
+    // Out of the title bar as soon as the window starts to leave full screen,
+    // or they'd show over the page all the way back.
+    let isInFullscreen = window.styleMask.contains(.fullScreen) && !model.isLeavingFullscreen
+    WindowControlsPlacement(
+      sidebar: sidebar, isHidden: model.isPageFullscreen || view.isHiddenOrHasHiddenAncestor,
+      isInFullscreen: isInFullscreen
+    ).apply(to: controls)
   }
 
   /// Reads where AppKit put the close and zoom buttons, as accessibility
@@ -120,7 +126,7 @@ final class SidebarViewController: NSViewController {
 
 /// Where the window controls go: at Arc's offsets from the sidebar's
 /// top-leading corner, wherever the sidebar is, and hidden once it's off the
-/// window or a page is in full screen. The window's own title bar layout puts
+/// window, but in full screen, whose title bar has them. The window's own title bar layout puts
 /// them there.
 struct WindowControlsPlacement: Equatable {
   /// The close button's top-leading corner, from the sidebar's. Accessibility
@@ -132,10 +138,11 @@ struct WindowControlsPlacement: Equatable {
   var isHidden: Bool
 
   /// `sidebar` is the sidebar's frame from the window's top-leading corner;
-  /// `isHidden` hides the controls wherever it is, as in page full screen.
-  init(sidebar: CGRect, isHidden: Bool) {
+  /// `isHidden` hides the controls wherever it is, and `isInFullscreen` shows
+  /// them whatever the sidebar does.
+  init(sidebar: CGRect, isHidden: Bool, isInFullscreen: Bool = false) {
     origin = CGPoint(x: sidebar.minX + Self.offset.x, y: sidebar.minY + Self.offset.y)
-    self.isHidden = isHidden || sidebar.maxX <= 0
+    self.isHidden = !isInFullscreen && (isHidden || sidebar.maxX <= 0)
   }
 
   /// Sets what changed, so an unchanged place doesn't lay the title bar out.

@@ -81,6 +81,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// Watches the rest of a press once the window server has its window drag.
   private var safetyNetMonitor: Any?
   private var safetyNet = WindowDragSafetyNet()
+  /// Behind the window controls while a page is in full screen.
+  private let titleBarFill = TitleBarFillView()
+  /// Whether the window is in macOS full screen, and neither going into it nor
+  /// out of it.
+  private var isFullscreenSettled = false
   /// When the link status capsule shows and hides.
   private var statusState = StatusCapsuleState()
   // Split view.
@@ -323,23 +328,74 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       center.addObserver(forName: NSWindow.didMoveNotification, object: browserWindow, queue: .main) { [weak self] _ in
         MainActor.assumeIsolated { self?.extensionPopup?.dismiss() }
       })
-    for name in [NSWindow.didResizeNotification, NSWindow.didEnterFullScreenNotification,
-                 NSWindow.didExitFullScreenNotification] {
+    for name in [
+      NSWindow.didResizeNotification, NSWindow.didEnterFullScreenNotification, NSWindow.willExitFullScreenNotification,
+      NSWindow.didExitFullScreenNotification,
+    ] {
       observers.append(
         center.addObserver(forName: name, object: browserWindow, queue: .main) { [weak self] _ in
           MainActor.assumeIsolated {
             guard let self else { return }
-            self.model.isWindowFullscreen = self.isWindowFullscreen
+            switch name {
+            case NSWindow.didEnterFullScreenNotification: self.isFullscreenSettled = true
+            case NSWindow.willExitFullScreenNotification:
+              self.isFullscreenSettled = false
+              self.model.isLeavingFullscreen = true
+            case NSWindow.didExitFullScreenNotification: self.model.isLeavingFullscreen = false
+            default: break
+            }
+            self.windowFullscreenChanged()
             self.extensionPopup?.dismiss()
           }
         })
     }
   }
 
+  // MARK: macOS full screen
+
+  /// The window whose full screen this one is in: itself, or the one it lies
+  /// over as a child window, which is how the engine shows a Space of another
+  /// profile there.
+  private var fullscreenWindow: NSWindow? {
+    if browserWindow.styleMask.contains(.fullScreen) { return browserWindow }
+    return browserWindow.parent.flatMap { $0.styleMask.contains(.fullScreen) ? $0 : nil }
+  }
+
+  private var isWindowFullscreen: Bool { fullscreenWindow != nil }
+
+  /// The window went into full screen or out of it, or may have: the views
+  /// follow the model, and the title bar's parts, which are AppKit's, follow
+  /// here.
+  private func windowFullscreenChanged() {
+    let isFullscreen = isWindowFullscreen
+    if model.isWindowFullscreen != isFullscreen { model.isWindowFullscreen = isFullscreen }
+    sidebar.placeWindowControls()
+    updateTitleBarFill()
+  }
+
+  /// Fills the title bar macOS reveals at the top of the screen while a page
+  /// is in full screen in this window, or in the one that lies over it: the
+  /// full-screen window's own, once it has settled there, since the fill would
+  /// show across the page's top as the window grows and shrinks.
+  private func updateTitleBarFill() {
+    guard let owner = fullscreenWindow?.windowController as? BrowserWindowController, owner !== self else {
+      let windows = [browserWindow] + (browserWindow.childWindows ?? [])
+      let showsPageAlone = windows.contains {
+        ($0.windowController as? BrowserWindowController)?.model.isPageFullscreen == true
+      }
+      titleBarFill.show(isFullscreenSettled && showsPageAlone, in: browserWindow)
+      return
+    }
+    owner.updateTitleBarFill()
+  }
+
   /// The window, or a folder's popover that stands for it, took the keyboard
   /// or lost it: the window is drawn as key while either has it, and the
   /// popover goes once neither has.
   private func windowKeyChanged() {
+    // The engine lays a window over the full-screen one, and shows the one
+    // under it again, by making it key.
+    windowFullscreenChanged()
     let isKey = browserWindow.isKeyForHover
     model.isWindowKey = isKey
     if browserWindow.isKeyWindow {
@@ -506,18 +562,19 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   // MARK: Dragging the window from the top of the page
 
   private func setUpWindowDrag() {
-    let strip = pageArea.dragStrip
-    strip.isEnabled = { [weak self] in
-      guard let self else { return false }
-      return self.dragPreference.isEnabled && !self.model.isPageFullscreen && !self.isWindowFullscreen
-    }
-    // The strip is over the single page or a split's leading pane, and
+    // One over the page of each pane, the single page in the first, and
     // hidden while a Peek covers it.
-    strip.isOverScrollbar = { [weak self] in
-      guard let self, let browser = self.browser else { return false }
-      return browser.isPointerOverScrollbar(of: self.model.shownSplit?.paneIDs.first ?? self.model.activeTabID)
+    for (index, strip) in pageArea.dragStrips.enumerated() {
+      strip.isEnabled = { [weak self] in
+        guard let self else { return false }
+        return self.dragPreference.isEnabled && !self.model.isPageFullscreen && !self.isWindowFullscreen
+      }
+      strip.isOverScrollbar = { [weak self] in
+        guard let self, let browser = self.browser else { return false }
+        return browser.isPointerOverScrollbar(of: self.model.shownSplit?.paneIDs[index] ?? self.model.activeTabID)
+      }
+      strip.onDragWindow = { [weak self] event in self?.dragWindow(with: event) }
     }
-    strip.onDragWindow = { [weak self] event in self?.dragWindow(with: event) }
     pageArea.topInset.onDoubleClick = { [weak self] in self?.titleBarDoubleClicked() }
   }
 
@@ -983,6 +1040,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   func toggleSidebar() {
     model.sidebar.isHidden.toggle()
     model.sidebar.isRevealed = false
+    // Hidden with no tab to show, it stays in, rather than being held out.
+    model.sidebar.keptInSpace = model.sidebar.isHidden && model.showsNoTab ? model.shownSpaceID : nil
     preferences.rememberHidden(model.sidebar.isHidden)
   }
 
@@ -1083,6 +1142,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func pageFullscreenDidChange(_ fullscreen: Bool) {
     model.isPageFullscreen = fullscreen
+    updateTitleBarFill()
     // Esc ends page full screen only when it reaches the page, so the page
     // takes the keyboard from the sidebar or an overlay.
     if fullscreen {
@@ -1104,6 +1164,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     } else if model.notice.notice?.identifier == Self.fullscreenNoticeID {
       model.notice.hide()
     }
+  }
+
+  /// Whether it still shows: its time may have passed, or another notice
+  /// taken its place.
+  var showsExclusiveAccessNotice: Bool {
+    model.notice.isShown && model.notice.notice?.identifier == Self.fullscreenNoticeID
   }
 
   static let fullscreenNoticeID = "clair.fullscreenNotice"
@@ -1164,10 +1230,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// screen.
   private var isToolbarShown: Bool {
     model.showsPageHeader && !model.isPageFullscreen
-  }
-
-  private var isWindowFullscreen: Bool {
-    browserWindow.styleMask.contains(.fullScreen)
   }
 
   func extensionActionsDidChange(_ actions: [any ClairExtensionAction]) {
@@ -1502,16 +1564,19 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     showSpace(spaceID)
   }
 
-  /// The form and the header's edits need the sidebar in its place.
-  private func showSidebarForEditing() {
-    if model.sidebar.isHidden {
-      toggleSidebar()
+  /// Reveals a hidden sidebar over the page for the New Space form or the
+  /// icon picker, and leaves it hidden: it stays out while they're up
+  /// (`BrowserWindowModel.sidebarHold`). Before either shows, so that the
+  /// sidebar is in its panel when the form's field takes the keyboard.
+  private func revealSidebarForEditing() {
+    if model.sidebar.isHidden, !model.sidebar.isRevealed {
+      model.sidebar.isRevealed = true
     }
   }
 
   func beginNewSpace() {
     guard model.showsSpaces else { return }
-    showSidebarForEditing()
+    revealSidebarForEditing()
     model.spaceHeaderEdit = nil
     // The popup starts on the profile of the Space shown before.
     model.newSpaceForm = NewSpaceFormState(profileID: model.spaces.defaultProfile(after: model.shownSpaceID))
@@ -1533,14 +1598,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func beginRenamingSpace() {
     guard model.shownSpace != nil else { return }
-    showSidebarForEditing()
+    // The name's field needs the sidebar in its place.
+    if model.sidebar.isHidden { toggleSidebar() }
     model.newSpaceForm = nil
     model.spaceHeaderEdit = .renaming
   }
 
   func beginChangingSpaceIcon() {
     guard model.shownSpace != nil else { return }
-    showSidebarForEditing()
+    revealSidebarForEditing()
     model.newSpaceForm = nil
     model.spaceHeaderEdit = .icon
   }

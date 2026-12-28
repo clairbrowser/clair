@@ -32,9 +32,10 @@ struct WindowDragPreference {
 /// keeping it would need the renderer's input acknowledgements through the
 /// contract.
 struct PageTopWindowDrag {
-  /// Arc's strip: a press 58 pt below the page's top moves its window, one at
-  /// 59 pt doesn't.
-  static let stripHeight: CGFloat = 59
+  /// How far below the card's top the strip reaches, the card's header and
+  /// infobars included: a press 59 pt below it can move the window, one at
+  /// 60 pt can't.
+  static let reach: CGFloat = 60
 
   /// A left mouse event seen by the strip's hit test.
   struct Event {

@@ -89,7 +89,8 @@ struct WindowControlsMetricsTests {
   }
 
   /// The controls follow the sidebar's corner, and hide once it's out of
-  /// the window or a page is in full screen.
+  /// the window. In full screen, where macOS's title bar has them, they show
+  /// whatever the sidebar does.
   @Test func theControlsFollowTheSidebar() {
     let docked = WindowControlsPlacement(sidebar: CGRect(x: 0, y: 0, width: 228, height: 800), isHidden: false)
     #expect(docked.origin == CGPoint(x: 13, y: 17) && !docked.isHidden)
@@ -97,6 +98,8 @@ struct WindowControlsMetricsTests {
     #expect(floating.origin == CGPoint(x: 18, y: 22) && !floating.isHidden)
     #expect(WindowControlsPlacement(sidebar: CGRect(x: -228, y: 0, width: 228, height: 800), isHidden: false).isHidden)
     #expect(WindowControlsPlacement(sidebar: CGRect(x: 0, y: 0, width: 228, height: 800), isHidden: true).isHidden)
+    let away = CGRect(x: -228, y: 0, width: 228, height: 800)
+    #expect(!WindowControlsPlacement(sidebar: away, isHidden: true, isInFullscreen: true).isHidden)
   }
 }
 

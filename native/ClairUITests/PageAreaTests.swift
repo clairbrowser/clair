@@ -423,11 +423,33 @@ struct PageAreaTests {
   /// A page that crashed and comes back gets its page-top strip back.
   @Test func theDragStripComesBackWithAPageThatRecovers() async throws {
     let tab = try #require(browser.host.tab(mail.tabID))
-    #expect(!area.dragStrip.isHidden)
+    let strip = area.dragStrips[0]
+    #expect(!strip.isHidden)
     browser.change(tab.with(isCrashed: true))
-    #expect(await wait { area.card.crashedView != nil && area.dragStrip.isHidden })
+    #expect(await wait { area.card.crashedView != nil && strip.isHidden })
     browser.change(tab.with(isCrashed: false))
-    #expect(await wait { area.card.crashedView == nil && !area.dragStrip.isHidden })
+    #expect(await wait { area.card.crashedView == nil && !strip.isHidden })
+  }
+
+  /// `browser-window`, "Dragging the window from the top of the page": the
+  /// strips reach 60 points down from each card's top, over its page alone, so
+  /// the header takes its height off them, and the second is there only in a
+  /// split.
+  @Test func theDragStripsReachFromEachCardsTop() {
+    func stripFrame(_ index: Int) -> CGRect { frame(of: area.dragStrips[index]) }
+    #expect(area.dragStrips[1].isHidden)
+    let card = frame(of: area.card)
+    #expect(stripFrame(0) == CGRect(x: card.minX, y: card.minY + 32, width: card.width, height: 28))
+    controller.model.showsToolbar = false
+    settle()
+    #expect(stripFrame(0) == CGRect(x: card.minX, y: card.minY, width: card.width, height: 60))
+    makeSplit()
+    // A split's headers show with the toolbar off too.
+    for (index, pane) in [area.card, area.secondCard].enumerated() {
+      let card = frame(of: pane)
+      #expect(!area.dragStrips[index].isHidden)
+      #expect(stripFrame(index) == CGRect(x: card.minX, y: card.minY + 32, width: card.width, height: 28))
+    }
   }
 
   // MARK: Dragging a tab onto the page
@@ -564,6 +586,8 @@ struct PageAreaTests {
 
   @Test func thePageAreaLaysOutSoundlyInEachState() {
     let sizes = [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)]
+    // The widest sidebar, which leaves the page least in the smallest window.
+    controller.model.sidebar.width = SidebarState.widthRange.upperBound
     browser.change(docs.with(indicators: .shared))
     expectSoundLayout(of: root, sizes: sizes)
     makeSplit(ratio: 0.2)

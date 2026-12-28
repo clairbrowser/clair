@@ -6,8 +6,8 @@ import AppKit
 
 /// The window's two panes, the sidebar and the page: a split view whose first
 /// item holds the sidebar while it's docked, and whose second is the page
-/// area. The item owns the sidebar's width, its limits and its collapse; the
-/// page has a minimum, which the sidebar gives way to in a narrow window.
+/// area. The item owns the sidebar's width, its limits and its collapse. In a
+/// narrow window the sidebar keeps its width and the page shrinks.
 ///
 /// The model is the source. `model.sidebar.width` is the chosen width, which
 /// a constraint at `.sidebarWidth` asks of the sidebar's item; a divider drag
@@ -46,7 +46,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   static let chosenWidthPriority = NSLayoutConstraint.Priority.sidebarWidth
   /// How wide the divider's grip is, centred on the sidebar's edge: the
   /// divider itself takes no room.
-  static let dividerGrip: CGFloat = 6
+  static let dividerGrip: CGFloat = 8
 
   init(
     model: BrowserWindowModel, sidebar: SidebarViewController, pageArea: PageAreaViewController,
@@ -171,7 +171,7 @@ final class BrowserSplitViewController: NSSplitViewController {
 
   // MARK: The divider
 
-  /// The divider takes no room and draws nothing; its grip is 6 points wide
+  /// The divider takes no room and draws nothing; its grip lies
   /// across the sidebar's edge, for the resize pointer and the drag. None
   /// while the sidebar is hidden.
   override func splitView(
@@ -199,10 +199,10 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// it, and the preferences when the drag ends. AppKit asks only when the
   /// user moves the divider: with a drag, or VoiceOver's splitter, whose
   /// each step is a choice of its own. Not while the item collapses or
-  /// expands. A divider held where the page's minimum stops it, in a window
-  /// too narrow for the chosen width, chooses nothing: the chosen width,
-  /// wider still, stays for when the window widens (`browser-window`, "The
-  /// sidebar gives way in a narrow window").
+  /// expands. A divider held where the page area's minimum stops it, in a
+  /// window too narrow for the chosen width, chooses nothing: the chosen
+  /// width, wider still, stays for when the window widens (`browser-window`,
+  /// "The sidebar keeps its width in a narrow window").
   override func splitView(
     _ splitView: NSSplitView, constrainSplitPosition proposedPosition: CGFloat, ofSubviewAt dividerIndex: Int
   ) -> CGFloat {
@@ -251,7 +251,7 @@ final class BrowserSplitViewController: NSSplitViewController {
   /// divider ends is what counts, not what was proposed: a divider that ends
   /// held at the page's minimum, below the maximum, chooses nothing when the
   /// chosen width is at least that wide, so `chosen` stays (`browser-window`,
-  /// "The sidebar gives way in a narrow window"). Anywhere else, or with a
+  /// "The sidebar keeps its width in a narrow window"). Anywhere else, or with a
   /// narrower chosen width, it's chosen.
   static func placement(
     forDividerAt position: CGFloat, chosen: CGFloat, limits: ClosedRange<CGFloat>, splitWidth: CGFloat,

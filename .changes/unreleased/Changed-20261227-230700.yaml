@@ -1,0 +1,3 @@
+kind: Changed
+body: With no tab open, a hidden sidebar comes out by itself and stays until you open one. Making a Space or changing its icon with the sidebar hidden no longer pins the sidebar in place.
+time: 2026-12-27T23:07:00.377957-05:00

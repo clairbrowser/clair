@@ -194,10 +194,15 @@ final class PageDropView: NSView {
 /// border, as Arc's (docs/reference/arc-page.md, "Split view"). The page area
 /// places it by constraints.
 final class DropZoneView: NSView {
+  /// The cards' own.
+  var cornerRadius = PageCardView.cornerRadius {
+    didSet { if cornerRadius != oldValue { layer?.cornerRadius = cornerRadius } }
+  }
+
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
-    layer?.cornerRadius = PageCardView.cornerRadius
+    layer?.cornerRadius = cornerRadius
     layer?.cornerCurve = .continuous
     layer?.borderWidth = 2
     updateColors()
