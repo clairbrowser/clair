@@ -6,7 +6,8 @@ import AppKit
 
 /// When the hidden sidebar is revealed over the page, and hidden again:
 /// the pointer resting in the strip at the window's leading edge, or staying
-/// beside the window, reveals it; leaving it hides it. The delays match Arc's, as measured in
+/// beside the window, reveals it; leaving it hides it, unless something holds it
+/// (`BrowserWindowModel.sidebarHold`). The delays match Arc's, as measured in
 /// the `sidebar` spec's "The hidden sidebar's timing, as measured in Arc". It
 /// only sets `model.sidebar.isRevealed`: the root view controller moves the
 /// sidebar into its floating panel and slides it in and out.
@@ -79,7 +80,8 @@ final class SidebarRevealController: NSResponder {
   /// Where the pointer was last seen beside the window, so a move that goes
   /// nowhere, as against the screen's edge, doesn't start the rest over.
   private var lastPointBesideWindow: NSPoint?
-  private var sidebarPopoverWasOpen = false
+  /// What held the revealed sidebar when it was last looked at.
+  private var hold: SidebarHold?
   /// Whether the revealed sidebar is held where it is, as while its edge is
   /// dragged: nothing conceals it meanwhile, wherever the pointer goes.
   /// Letting go looks where the pointer is, and conceals the sidebar if it's
@@ -96,16 +98,20 @@ final class SidebarRevealController: NSResponder {
   /// Where the pointer is in a window, in its coordinates, which tests
   /// replace: theirs is wherever the machine's happens to be.
   var pointerInWindow: (NSWindow) -> NSPoint = { $0.mouseLocationOutsideOfEventStream }
-  /// Looks again where the pointer is when a popover that held a revealed
-  /// sidebar closes.
-  private var popoverEffect: ModelEffect?
+  /// Reveals the sidebar for what holds it out, and looks again where the
+  /// pointer is once nothing does.
+  private var holdEffect: ModelEffect?
 
   init(model: BrowserWindowModel, view: NSView, restingFrame: @escaping () -> CGRect) {
     self.model = model
     self.view = view
     self.restingFrame = restingFrame
     super.init()
-    popoverEffect = ModelEffect { [weak self] in self?.sidebarPopoverStateChanged() }
+    holdEffect = ModelEffect(starts: false) { [weak self] in self?.followHold() }
+    // A turn later: a new window has no tab until the engine gives it one.
+    RunLoop.main.perform(inModes: [.common]) { [weak self] in
+      MainActor.assumeIsolated { self?.holdEffect?.start() }
+    }
   }
 
   @available(*, unavailable)
@@ -116,14 +122,31 @@ final class SidebarRevealController: NSResponder {
     windowObservers.forEach(NotificationCenter.default.removeObserver)
   }
 
-  /// A popover that held a revealed sidebar has closed: conceal it if the
-  /// pointer has left.
-  private func sidebarPopoverStateChanged() {
-    let isOpen = model.isSidebarPopoverOpen
-    if sidebarPopoverWasOpen, !isOpen {
+  /// Follows what holds the sidebar out, a turn after it changes: it brings a
+  /// hidden sidebar out for as long as it lasts, and once nothing holds it,
+  /// the sidebar goes in if the pointer has left. A window that gets its tab
+  /// before it's on the screen puts it in at once, so that none of this shows.
+  private func followHold() {
+    let hold = model.sidebarHold
+    let sidebar = model.sidebar
+    if hold?.revealsSidebar == true, sidebar.isHidden, !sidebar.isRevealed, !model.isPageFullscreen {
+      cancelRevealTask()
+      model.sidebar.isRevealed = true
+    }
+    let released = self.hold
+    self.hold = hold
+    guard let released, hold == nil else { return }
+    if released == .noTab, view?.window?.isVisible != true {
+      model.sidebar.isRevealed = false
+    } else {
       checkPointer()
     }
-    sidebarPopoverWasOpen = isOpen
+  }
+
+  private func cancelRevealTask() {
+    revealTask?.cancel()
+    revealTask = nil
+    revealsAt = nil
   }
 
   // MARK: The tracking area
@@ -363,27 +386,21 @@ final class SidebarRevealController: NSResponder {
   /// moves restart the wait, not layout, which rebuilds the tracking area and
   /// asks `startReveal` again.
   private func restartReveal(after delay: Duration) {
-    if revealTask != nil, revealTaskReveals {
-      revealTask?.cancel()
-      revealTask = nil
-      revealsAt = nil
-    }
+    if revealTask != nil, revealTaskReveals { cancelRevealTask() }
     startReveal(after: delay)
   }
 
   private func startConceal() {
-    guard !model.isSidebarPopoverOpen, !isHeld else { return }
+    guard model.sidebarHold == nil, !isHeld else { return }
     if revealTask != nil, !revealTaskReveals { return }
-    revealTask?.cancel()
-    revealTask = nil
-    revealsAt = nil
+    cancelRevealTask()
     guard model.sidebar.isRevealed else { return }
     revealTaskReveals = false
     revealTask = Task { [weak self] in
       try? await Task.sleep(for: Self.concealDelay)
       guard !Task.isCancelled, let self else { return }
       self.revealTask = nil
-      guard !self.model.isSidebarPopoverOpen, !self.isHeld else { return }
+      guard self.model.sidebarHold == nil, !self.isHeld else { return }
       self.model.sidebar.isRevealed = false
     }
   }

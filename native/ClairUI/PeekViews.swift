@@ -210,10 +210,9 @@ final class PeekView: NSView {
       addSubview(constrained: controls)
       controls.isHidden = !isShowing
       let gap = PeekLayout.buttonGap
-      beside = [
-        controls.leadingAnchor.constraint(equalTo: card.trailingAnchor, constant: gap),
-        controls.trailingAnchor.constraint(equalTo: trailingAnchor),
-      ]
+      let end = controls.trailingAnchor.constraint(equalTo: trailingAnchor)
+      end.priority = Self.roomPriority
+      beside = [controls.leadingAnchor.constraint(equalTo: card.trailingAnchor, constant: gap), end]
       // As wide as Confirm, which a longer language makes wider than Arc's
       // room for it.
       towardPeek = [
@@ -229,6 +228,11 @@ final class PeekView: NSView {
       needsLayout = true
     }
   }
+
+  /// The buttons' hold on their room in the area: above the card's width,
+  /// and below the sidebar's, so that a page too narrow for the buttons alone
+  /// doesn't push the sidebar.
+  private static let roomPriority = NSLayoutConstraint.Priority.pageContent + 10
 
   /// Called when Confirm should grow over the Peek (true) or beside the
   /// buttons, as the room beside them changes, while the Peek shows.
@@ -262,11 +266,10 @@ final class PeekView: NSView {
     let width = card.widthAnchor.constraint(equalTo: widthAnchor, multiplier: PeekLayout.widthFraction)
     width.priority = .pageContent
     // Its buttons stay in the area: a narrower card rather than buttons
-    // past the window's edge. Below required, so an area too small even
-    // for the buttons alone has no conflict.
+    // past the window's edge.
     let room = card.trailingAnchor.constraint(
       lessThanOrEqualTo: trailingAnchor, constant: -PeekLayout.buttonGap - PeekLayout.buttonSize.width)
-    room.priority = .init(NSLayoutConstraint.Priority.required.rawValue - 1)
+    room.priority = Self.roomPriority
     NSLayoutConstraint.activate(
       PageCardView.pin(container, to: card) + [
         card.centerXAnchor.constraint(equalTo: centerXAnchor),

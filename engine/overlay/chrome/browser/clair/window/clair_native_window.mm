@@ -766,7 +766,7 @@ static constexpr CGFloat kButtonsTopToTitlebarBottom = 23;
 }
 
 // An Esc nothing else in the window used. In the window's own full screen it
-// counts towards Arc's double tap rather than leaving full screen at once, as
+// counts towards the two that leave it, rather than leaving at once, as
 // NSWindow does.
 - (void)cancelOperation:(id)sender {
   if (_browserWindow && _browserWindow->CountEscapeTap(NSApp.currentEvent)) {

@@ -116,7 +116,7 @@ final class PageCardView: NSView {
 
   private func updateSharedBorder() {
     SharedTabBorderView.show(
-      isShared && !isBare, &sharedBorder, over: container, in: cardScaler, cornerRadius: Self.cornerRadius)
+      isShared && !isBare, &sharedBorder, over: container, in: cardScaler, cornerRadius: cornerRadius)
   }
 
   /// The surface that holds the active page, its DevTools and infobars, and
@@ -173,6 +173,20 @@ final class PageCardView: NSView {
       updateSharedBorder()
     }
   }
+
+  /// How much of the card's edge shows, its rounded corners and its shadow:
+  /// all of it at 1, in its margins, and none at 0, where the card fills the
+  /// screen (`CardMargins`).
+  var edgeShown: CGFloat = 1 {
+    didSet {
+      guard edgeShown != oldValue else { return }
+      updateAppearance()
+      updateSharedBorder()
+    }
+  }
+
+  /// The card's corners as it shows now.
+  private var cornerRadius: CGFloat { isBare ? 0 : Self.cornerRadius * edgeShown }
 
   /// Where and when the last left press in the card was, which a new Peek
   /// grows from.
@@ -372,8 +386,9 @@ final class PageCardView: NSView {
 
   private func updateAppearance() {
     updateFocusRing()
-    container.layer?.cornerRadius = isBare ? 0 : Self.cornerRadius
-    castShadow(opacity: isBare ? 0 : 0.18, radius: 6, offset: CGSize(width: 0, height: -1))
+    container.layer?.cornerRadius = cornerRadius
+    // Dark and tight at the card's edge, and barely lower than the card.
+    castShadow(opacity: isBare ? 0 : 0.26 * edgeShown, radius: 3.6, offset: CGSize(width: 0, height: -0.8))
     needsLayout = true
   }
 
@@ -505,7 +520,7 @@ final class PageCardView: NSView {
   /// The card's shadow, around the card shrunk behind a Peek or not.
   private func cardShadowPath(peeking: Bool) -> CGPath {
     let rect = peeking ? PeekLayout.parentFrame(in: bounds) : bounds
-    return CGPath(roundedRect: rect, cornerWidth: Self.cornerRadius, cornerHeight: Self.cornerRadius, transform: nil)
+    return CGPath(roundedRect: rect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
   }
 
   // MARK: Animation

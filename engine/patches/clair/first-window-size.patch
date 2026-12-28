@@ -1,0 +1,22 @@
+# A browser window with nothing saved to go by, as the first one of a new
+# profile, opens at 1400 x 880 in the middle of the screen, rather than at the
+# top left, as tall as the screen. Chromium's other windows keep its default.
+
+--- a/chrome/browser/ui/window_sizer/window_sizer.cc
++++ b/chrome/browser/ui/window_sizer/window_sizer.cc
+@@ -319,6 +319,15 @@
+     const display::Display& display) const {
+   gfx::Rect work_area = display.work_area();
+ 
++  // Clair: a browser window opens at 1400 x 880, centred, or smaller where that
++  // leaves less than the padding around it.
++  if (browser_ &&
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
++    work_area.Inset(kWindowTilePixels);
++    work_area.ClampToCenteredSize(gfx::Size(1400, 880));
++    return work_area;
++  }
++
+   // The default size is either some reasonably wide width, or if the work
+   // area is narrower, then the work area width less some aesthetic padding.
+   int default_width = std::min(work_area.width() - 2 * kWindowTilePixels,

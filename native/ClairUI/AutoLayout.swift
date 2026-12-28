@@ -16,8 +16,8 @@ extension NSLayoutConstraint.Priority {
   /// and the stack's edges is an ambiguous layout.
   static let control = NSLayoutConstraint.Priority(rawValue: 760)
   /// The sidebar's chosen width. Below the window's own size, which AppKit
-  /// holds at 500, so the window can be made narrower than the sidebar and
-  /// the page's minimum want, and the sidebar gives way; above the split
+  /// holds at 500, so the widest sidebar gives way where the smallest
+  /// window has no room for it; above the split
   /// view's holding priorities. What in the sidebar may give way, such as the
   /// Space switcher's strip, does so below it, or it would widen the sidebar
   /// instead.

@@ -328,7 +328,7 @@ Hovering a Today tab's row SHALL show a close button, as large as Arc's, which h
 - **THEN** the third to fifth tabs close, each with its usual leave-page confirmation
 
 ### Requirement: Hiding the sidebar
-Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with the system's animation for a collapsing pane, the page resizing with it as it moves, and the card SHALL grow to fill the window, keeping a margin of about 10 points on every edge, as in Arc. Hiding SHALL also hide the window controls. The same commands SHALL show it again, and the View menu item SHALL read "Show Sidebar" while it is hidden. File > Save Page As… SHALL move to Shift+Cmd+S, as in Arc.
+Cmd+S, the sidebar button and View > Hide Sidebar SHALL hide the sidebar with the system's animation for a collapsing pane, the page resizing with it as it moves, and the card SHALL grow to fill the window, keeping a margin of about 10 points on every edge in a window, as in Arc. Hiding SHALL also hide the window controls. The same commands SHALL show it again, and the View menu item SHALL read "Show Sidebar" while it is hidden. File > Save Page As… SHALL move to Shift+Cmd+S, as in Arc.
 
 #### Scenario: Hiding and showing
 - **WHEN** the user presses Cmd+S twice
@@ -1360,8 +1360,27 @@ A finished download that Clair itself shows, such as a PDF, SHALL open in a tab 
 - **WHEN** a PDF was downloaded in a Space using "Work" that still has a tab open, the window shows a Space using another profile, and the user clicks the PDF in the downloads list
 - **THEN** the window shows a Space using "Work" with the PDF in a tab
 
+### Requirement: The hidden sidebar in a window with no tab
+While the window shows no tab (`spaces`, "A window with no tab"), a hidden sidebar SHALL be out over the page area by itself, without sliding in, and stay out wherever the pointer goes. Cmd+S SHALL dock it. A sidebar the user hides while the window shows no tab SHALL stay in, until the window has shown a tab or another Space. Once a tab shows, the sidebar SHALL go in if the pointer is outside it.
+
+#### Scenario: The last tab closes
+- **WHEN** the sidebar is hidden and the user closes the only tab
+- **THEN** the sidebar shows over the page area at once, and stays with the pointer over the page area
+
+#### Scenario: Selecting a tab
+- **WHEN** a hidden sidebar is out in a window with no tab, and the user opens a page from the command bar with the pointer over the page area
+- **THEN** the sidebar slides out of the window
+
+#### Scenario: Hiding it with no tab
+- **WHEN** the window shows no tab, the sidebar is docked and the user presses Cmd+S
+- **THEN** the sidebar goes in and stays in, and the window's leading edge reveals it as usual
+
+#### Scenario: The next time
+- **WHEN** the user then opens a tab and closes it
+- **THEN** the sidebar comes out by itself
+
 ### Requirement: Resizing the revealed sidebar
-While the hidden sidebar is revealed over the page, the user SHALL be able to resize it by dragging its trailing edge, within the docked sidebar's limits and never wider than leaves the page its minimum. A double-click on that edge SHALL set the default width. The width chosen there SHALL be the sidebar's from then on: revealed, docked and in new windows. No drag of the edge SHALL hide the sidebar.
+While the hidden sidebar is revealed over the page, the user SHALL be able to resize it by dragging its trailing edge, within the docked sidebar's limits and never wider than the window has room for. A double-click on that edge SHALL set the default width. The width chosen there SHALL be the sidebar's from then on: revealed, docked and in new windows. No drag of the edge SHALL hide the sidebar.
 
 #### Scenario: Dragging the revealed edge
 - **WHEN** the sidebar is hidden, revealed over the page at 228 points, and the user drags its trailing edge 72 points outwards
@@ -1373,7 +1392,7 @@ While the hidden sidebar is revealed over the page, the user SHALL be able to re
 
 #### Scenario: A narrow window
 - **WHEN** the window is at its smallest size and the user drags the revealed sidebar's edge outwards
-- **THEN** the edge stops where the page beside it would get narrower than its minimum, and the chosen width stays what it was
+- **THEN** the edge stops at 475 points, and a wider chosen width stays what it was
 
 #### Scenario: The width is kept
 - **WHEN** the user drags the revealed sidebar to 300 points, moves the pointer away, reveals it again, shows it with Cmd+S, and opens a new window

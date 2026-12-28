@@ -148,12 +148,12 @@ struct SidebarPaneTests {
     #expect(sidebarItemWidth(controller) == 500)
     #expect(controller.model.sidebar.width == 500)
     #expect(preferences.initialState.width == 500)
-    // A small window leaves the page its minimum.
-    controller.resize(to: NSSize(width: 600, height: 400))
+    // The smallest window leaves the card its margins.
+    controller.resize(to: NSSize(width: 500, height: 300))
     split.dragDivider(to: 300)
     split.dragDivider(to: 500)
     settle(controller)
-    let widest = 600 - PageAreaView.minimumWidth
+    let widest = 500 - PageAreaView.minimumWidth
     #expect(sidebarItemWidth(controller) == widest)
     #expect(controller.model.sidebar.width == widest)
     #expect(pageAreaFrame(controller).width == PageAreaView.minimumWidth)
@@ -180,31 +180,31 @@ struct SidebarPaneTests {
   }
 
   /// A drag outwards in a window too narrow for the chosen width leaves the
-  /// divider where the page's minimum holds it: that's no choice, and the
-  /// chosen width stays, as `browser-window` says ("The sidebar gives way in
-  /// a narrow window"). A drag inwards there is one.
+  /// divider where the page area's minimum holds it: that's no choice, and
+  /// the chosen width stays, as `browser-window` says ("The sidebar keeps its
+  /// width in a narrow window"). A drag inwards there is one.
   @Test func anOutwardDragAgainstThePagesMinimumKeepsTheChosenWidth() {
-    let (_, controller) = makeWindow(width: 400)
+    let (_, controller) = makeWindow(width: 500)
     let split = controller.rootViewController.split
     controller.resize(to: NSSize(width: 500, height: 300))
     settle(controller)
-    #expect(sidebarItemWidth(controller) == 280)
-    split.dragDivider(to: 350)
+    #expect(sidebarItemWidth(controller) == 480)
+    split.dragDivider(to: 495)
     settle(controller)
-    #expect(sidebarItemWidth(controller) == 280)
-    #expect(controller.model.sidebar.width == 400)
-    #expect(preferences.initialState.width == 400)
+    #expect(sidebarItemWidth(controller) == 480)
+    #expect(controller.model.sidebar.width == 500)
+    #expect(preferences.initialState.width == 500)
     // A fraction of a point either side of the held width leaves the
     // divider there too.
-    for position: CGFloat in [280.4, 279.6, 280] {
+    for position: CGFloat in [480.4, 479.6, 480] {
       split.dragDivider(to: position)
       settle(controller)
-      #expect(controller.model.sidebar.width == 400, "at \(position)")
-      #expect(preferences.initialState.width == 400, "at \(position)")
+      #expect(controller.model.sidebar.width == 500, "at \(position)")
+      #expect(preferences.initialState.width == 500, "at \(position)")
     }
     controller.resize(to: NSSize(width: 1200, height: 800))
     settle(controller)
-    #expect(sidebarItemWidth(controller) == 400)
+    #expect(sidebarItemWidth(controller) == 500)
     // Inwards, in the narrow window, is chosen.
     controller.resize(to: NSSize(width: 500, height: 300))
     split.dragDivider(to: 250)
@@ -214,18 +214,18 @@ struct SidebarPaneTests {
   }
 
   /// Where a divider goes and what it chooses, a fraction of a point either
-  /// side of each boundary: the held width (280, the page's minimum in a
-  /// 500-point window, with 400 chosen) and the sidebar's limits (164 and
+  /// side of each boundary: the held width (480, the page area's minimum in a
+  /// 500-point window, with 500 chosen) and the sidebar's limits (164 and
   /// 500, in a 1200-point window).
   @Test(arguments: [
     // Outwards, held by the page's minimum: nothing chosen.
-    (500.0, 400.0, 350.0, 280.0, 400.0), (500, 400, 280.4, 280, 400),
+    (500.0, 500.0, 495.0, 480.0, 500.0), (500, 500, 480.4, 480, 500),
     // Rounding to the held width ends there too.
-    (500, 400, 279.6, 280, 400),
+    (500, 500, 479.6, 480, 500),
     // Inwards: chosen, on whole points.
-    (500, 400, 279.4, 279, 279), (500, 400, 250.4, 250, 250),
+    (500, 500, 479.4, 479, 479), (500, 500, 250.4, 250, 250),
     // A chosen width narrower than the held one widens up to it.
-    (500, 250, 350, 280, 280),
+    (500, 250, 495, 480, 480),
     // The sidebar's own limits are chosen, as far as it goes.
     (1200, 228, 163.6, 164, 164), (1200, 228, 164.4, 164, 164),
     (1200, 228, 499.6, 500, 500), (1200, 228, 500.4, 500, 500),
@@ -255,19 +255,20 @@ struct SidebarPaneTests {
     #expect(preferences.initialState.width == 500)
   }
 
-  /// `browser-window`, "The sidebar gives way in a narrow window".
-  @Test func theWidestSidebarGivesWayInTheSmallestWindowAndComesBack() {
+  /// `browser-window`, "The sidebar keeps its width in a narrow window": only
+  /// the page shrinks, down to its card's margins beside the widest sidebar.
+  @Test func onlyThePageShrinksInANarrowWindow() {
+    let (_, narrower) = makeWindow(width: 400)
+    narrower.resize(to: NSSize(width: 500, height: 300))
+    settle(narrower)
+    #expect(sidebarItemWidth(narrower) == 400)
+    #expect(frame(of: narrower.pageArea.card, in: narrower) == CGRect(x: 400, y: 10, width: 90, height: 280))
     let (_, controller) = makeWindow(width: 500)
     #expect(sidebarItemWidth(controller) == 500)
     controller.resize(to: NSSize(width: 500, height: 300))
     settle(controller)
     #expect(sidebarItemWidth(controller) == 500 - PageAreaView.minimumWidth)
     #expect(pageAreaFrame(controller).width == PageAreaView.minimumWidth)
-    #expect(sidebarItemWidth(controller) >= SidebarState.widthRange.lowerBound)
-    // The page's card keeps its margins: one page's minimum inside them.
-    let card = frame(of: controller.pageArea.card, in: controller)
-    #expect(card.width == SplitLogic.minimumPageWidth)
-    #expect(card.minY == Metrics.Window.shownInset && card.maxY == 300 - Metrics.Window.shownInset)
     // The width the window forced isn't the chosen one, nor stored.
     #expect(controller.model.sidebar.width == 500)
     #expect(preferences.initialState.width == 500)
@@ -395,6 +396,90 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.pageArea.card, in: controller).minX == 228)
   }
 
+  /// In macOS full screen the card keeps its margins beside the docked
+  /// sidebar, and fills the screen, square and without a shadow, once the
+  /// sidebar is hidden, also while it's revealed over the page
+  /// (`browser-window`, "Full screen").
+  @Test func theCardFillsTheScreenWithTheSidebarHidden() {
+    let (_, controller) = makeWindow()
+    let card = controller.pageArea.card
+    let inset = Metrics.Window.shownInset
+    controller.model.isWindowFullscreen = true
+    settle(controller)
+    #expect(frame(of: card, in: controller) == CGRect(x: 228, y: inset, width: 1200 - 228 - inset, height: 800 - 2 * inset))
+    #expect(card.container.layer?.cornerRadius == PageCardView.cornerRadius && card.shadow != nil)
+    controller.toggleSidebar()
+    settle(controller)
+    for isRevealed in [false, true] {
+      controller.model.sidebar.isRevealed = isRevealed
+      settle(controller)
+      #expect(frame(of: card, in: controller) == CGRect(x: 0, y: 0, width: 1200, height: 800))
+      #expect(card.container.layer?.cornerRadius == 0 && card.shadow == nil)
+    }
+    controller.model.isWindowFullscreen = false
+    settle(controller)
+    #expect(frame(of: card, in: controller) == CGRect(x: inset, y: inset, width: 1200 - 2 * inset, height: 800 - 2 * inset))
+    #expect(card.container.layer?.cornerRadius == PageCardView.cornerRadius && card.shadow != nil)
+  }
+
+  // MARK: A hidden sidebar held out
+
+  /// `sidebar`, "The hidden sidebar in a window with no tab": it comes out by
+  /// itself, and stays wherever the pointer is until a tab shows. Hiding it
+  /// there keeps it in, until the window has had a tab again.
+  @Test func aHiddenSidebarIsHeldOutWithNoTab() async throws {
+    let (browser, controller) = makeWindow(hidden: true)
+    let reveal = try #require(controller.rootViewController.reveal)
+    let away = point(900, in: controller)
+    reveal.pointerInWindow = { _ in away }
+    #expect(!controller.model.sidebar.isRevealed)
+    browser.close(tab: browser.activeTabID)
+    settle(controller)
+    #expect(controller.model.showsNoTab)
+    #expect(await staysRevealed(controller), "The sidebar didn't come out, or went in with no tab")
+    #expect(controller.model.sidebar.isHidden && preferences.initialState.isHidden, "It was docked")
+    // Shown in place, and hidden again.
+    controller.toggleSidebar()
+    settle(controller)
+    #expect(!controller.model.sidebar.isHidden)
+    controller.toggleSidebar()
+    settle(controller)
+    #expect(await !staysRevealed(controller), "Hiding it with no tab brought it back out")
+    let tab = browser.addTab(title: "Tab", url: "https://example.com/", activate: true)
+    settle(controller)
+    browser.close(tab: tab.tabID)
+    settle(controller)
+    #expect(await staysRevealed(controller), "The next time without a tab, it stayed in")
+    browser.addTab(title: "Tab", url: "https://example.com/", activate: true)
+    settle(controller)
+    #expect(await !staysRevealed(controller), "It stayed out with a tab")
+  }
+
+  /// `spaces`, "New Space" and "Changing the icon": either brings a hidden
+  /// sidebar out over the page, where it stays while it's up, and doesn't
+  /// dock it. The form's name field has the keyboard there.
+  @Test(arguments: [true, false])
+  func theNewSpaceFormAndTheIconPickerHoldAHiddenSidebarOut(newSpace: Bool) async throws {
+    let (browser, controller) = makeWindow(hidden: true) { $0.host.addSpaces("Work") }
+    let reveal = try #require(controller.rootViewController.reveal)
+    let away = point(900, in: controller)
+    reveal.pointerInWindow = { _ in away }
+    if newSpace { controller.beginNewSpace() } else { controller.beginChangingSpaceIcon() }
+    settle(controller)
+    #expect(await staysRevealed(controller))
+    #expect(controller.model.sidebar.isHidden && preferences.initialState.isHidden, "It was docked")
+    #expect(controller.sidebar.view.superview === controller.rootViewController.revealedPanel)
+    let start = ContinuousClock.now
+    while !(browser.window.firstResponder is NSTextView), ContinuousClock.now - start < .seconds(5) {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    let field = try #require((browser.window.firstResponder as? NSTextView)?.delegate as? NSView)
+    #expect(field.isDescendant(of: controller.sidebar.view))
+    if newSpace { controller.cancelNewSpace() } else { controller.endEditingSpaceHeader() }
+    settle(controller)
+    #expect(await !staysRevealed(controller), "It stayed out with nothing holding it")
+  }
+
   // MARK: The revealed sidebar
 
   @Test func revealingAndDockingKeepTheSplitViewsArrangedSubviews() {
@@ -454,7 +539,7 @@ struct SidebarPaneTests {
     #expect(frame(of: controller.sidebar.view, in: controller).width == 250)
   }
 
-  /// The revealed panel is never wider than leaves the page its minimum.
+  /// The revealed panel is never wider than the smallest window has room for.
   @Test func theWidestRevealedSidebarFitsTheSmallestWindow() {
     let (_, controller) = makeWindow(width: 500, hidden: true)
     controller.model.sidebar.isRevealed = true
@@ -537,7 +622,7 @@ struct SidebarPaneTests {
     _ = try revealUnderThePointer(controller)
     #expect(!edge.isHidden)
     var panel = panelFrame(controller)
-    #expect(frame(of: edge, in: controller) == CGRect(x: panel.maxX - 3, y: panel.minY, width: 6, height: panel.height))
+    #expect(frame(of: edge, in: controller) == CGRect(x: panel.maxX - 4, y: panel.minY, width: 8, height: panel.height))
     #expect(edge.accessibilityIdentifier() == "clair.revealedSidebarEdge")
     #expect(edge.accessibilityRole() == .splitter)
     #expect(edge.accessibilityValue() as? CGFloat == 228)
@@ -631,12 +716,11 @@ struct SidebarPaneTests {
     #expect(preferences.initialState.width == 500)
   }
 
-  /// `sidebar`, "A narrow window": the edge stops where the page beside it
-  /// would get narrower than its minimum, and held there it chooses nothing,
-  /// as the docked one (`browser-window`, "The sidebar gives way in a narrow
-  /// window").
+  /// `sidebar`, "A narrow window": the edge stops where the window has no more
+  /// room, and held there it chooses nothing, as the docked one
+  /// (`browser-window`, "The sidebar keeps its width in a narrow window").
   @Test func anOutwardDragOfTheRevealedEdgeAgainstThePagesMinimumKeepsTheChosenWidth() throws {
-    let (_, controller) = makeWindow(width: 400, hidden: true)
+    let (_, controller) = makeWindow(width: 500, hidden: true)
     let root = controller.rootViewController
     _ = try revealUnderThePointer(controller)
     controller.resize(to: NSSize(width: 500, height: 300))
@@ -649,8 +733,8 @@ struct SidebarPaneTests {
     root.releaseRevealedEdge()
     settle(controller)
     #expect(panelFrame(controller).width == widest)
-    #expect(controller.model.sidebar.width == 400)
-    #expect(preferences.initialState.width == 400)
+    #expect(controller.model.sidebar.width == 500)
+    #expect(preferences.initialState.width == 500)
     #expect(!root.revealedEdge.canWiden)
   }
 

@@ -122,26 +122,52 @@ final class PageAreaViewController: NSViewController {
   }
 }
 
+/// The card's margins from the page area's edges, and how much of its edge
+/// shows: its rounded corners and shadow.
+struct CardMargins: Equatable {
+  var leading: CGFloat
+  /// The top, bottom and trailing margins.
+  var others: CGFloat
+  /// From 1, a card in its margins, to 0, one that fills the screen.
+  var edgeShown: CGFloat
+
+  /// With the page area starting `pageAreaEdge` from the window's leading
+  /// edge, where the sidebar ends. In a window the card touches the sidebar
+  /// and stops at its own margin as the sidebar slides away. In macOS full
+  /// screen the card fills the screen once the sidebar has gone, and its
+  /// margins and its edge go with the sidebar's last points, so they move
+  /// with the slide. A page in full screen has none.
+  init(pageAreaEdge: CGFloat, isWindowFullscreen: Bool, isPageFullscreen: Bool) {
+    if isPageFullscreen {
+      (leading, others, edgeShown) = (0, 0, 0)
+    } else if isWindowFullscreen {
+      edgeShown = min(1, max(0, pageAreaEdge / SidebarState.widthRange.lowerBound))
+      (leading, others) = (0, Metrics.Window.shownInset * edgeShown)
+    } else {
+      (leading, others) = (max(0, Metrics.Window.hiddenInset - pageAreaEdge), Metrics.Window.shownInset)
+      edgeShown = 1
+    }
+  }
+}
+
 /// The page area: the panes, with the inset above them that acts as the
 /// window's title bar, the drop target for tabs dragged onto the page and
-/// its zone, the Peek over the panes, the strip that drags the window from
-/// the top of the page, and the loading indicator.
+/// its zone, the Peek over the panes, the strips that drag the window from
+/// the top of each pane's page, and the loading indicator.
 ///
-/// Laid out by constraints. `cardGuide` is where the cards go: inset from
-/// the page area's edges, but for the leading edge while the sidebar is
-/// docked beside it, and the whole area in page full screen. Its leading
-/// inset is what the sidebar leaves of the window's: as the sidebar slides
-/// away, the card's edge follows it, and stops at the inset. `layout()`
-/// sets it from where the page area is in the window, before its views are
-/// laid out: a constraint that preferred the page area's edge would push
-/// the page area itself away from the window's edge. The view reads the
-/// model in `updateConstraints()` and `layout()`, which AppKit runs again
-/// when what they read changes.
+/// Laid out by constraints. `cardGuide` is where the cards go: the page
+/// area less the card's margins (`CardMargins`), which depend on where the
+/// sidebar leaves the page area in the window. `layout()` sets them from
+/// there, before its views are laid out: a constraint that preferred the
+/// page area's edge would push the page area itself away from the window's
+/// edge. The view reads the model in `updateConstraints()` and `layout()`,
+/// which AppKit runs again when what they read changes.
 final class PageAreaView: NSView {
-  /// The narrowest the page area may be: one page's minimum and the card's
-  /// margin at the trailing edge. A split's panes keep their ratio below it
-  /// (`split-view`), so it's one page's, not two.
-  static let minimumWidth = SplitLogic.minimumPageWidth + Metrics.Window.shownInset
+  /// The narrowest the page area may be: the card's margin at the trailing
+  /// edge and a split's gap, with no room for a page. The sidebar keeps its
+  /// width in a narrow window and the page shrinks, so this only keeps the
+  /// widest sidebar from asking the smallest window for more than it has.
+  static let minimumWidth = Metrics.Window.shownInset + SplitLogic.gap
 
   /// The inset above the card, which acts as the window's title bar.
   let topInset = TitleBarAreaView()
@@ -159,9 +185,9 @@ final class PageAreaView: NSView {
   let pageDrop = PageDropView()
   /// The half or the pane a dragged tab would land in.
   let dropZone = DropZoneView()
-  /// Moves the window from the top of the page, the single page's or the
-  /// leading pane's.
-  let dragStrip = PageTopDragStrip()
+  /// Move the window from the top of the page: the leading card's page and
+  /// the trailing card's.
+  let dragStrips = [PageTopDragStrip(), PageTopDragStrip()]
   /// Arc's loading capsule in the inset above the card.
   let loadingIndicator = LoadingIndicatorView()
   /// Where the pointer shows each pane's header's controls while the pane
@@ -205,9 +231,10 @@ final class PageAreaView: NSView {
     addLayoutGuide(cardGuide)
     dropZone.isHidden = true
     // In the order they're drawn: the drop zone behind the panes until it's
-    // a pane's, the strip over the leading pane's page, the Peeks over both
-    // panes, and the indicator in the inset.
-    for view in paneHoverBands + [topInset, dropZone, panesRoot, dragStrip, pageDrop, card.peek, secondCard.peek, loadingIndicator] {
+    // a pane's, the strips over the panes' pages, the Peeks over both panes,
+    // and the indicator in the inset.
+    let content = paneHoverBands + [topInset, dropZone, panesRoot] + dragStrips
+    for view in content + [pageDrop, card.peek, secondCard.peek, loadingIndicator] {
       addSubview(constrained: view)
     }
     let inset = Metrics.Window.shownInset
@@ -281,7 +308,7 @@ final class PageAreaView: NSView {
 
   /// Makes what follows the cards, once the split view holds them: the
   /// drop zone over each pane, the indicator over each, and the strip at the
-  /// top of the leading pane's page.
+  /// top of each pane's page.
   private func followCards() {
     guard !followsCards, card.isDescendant(of: self), secondCard.isDescendant(of: self) else { return }
     followsCards = true
@@ -299,29 +326,26 @@ final class PageAreaView: NSView {
         band.bottomAnchor.constraint(equalTo: pane.topAnchor, constant: reach),
       ])
     }
-    let page = card.surface.pageGuide
-    let height = dragStrip.heightAnchor.constraint(equalToConstant: PageTopWindowDrag.stripHeight)
-    height.priority = .pageContent
-    NSLayoutConstraint.activate([
-      dragStrip.topAnchor.constraint(equalTo: page.topAnchor),
-      dragStrip.leadingAnchor.constraint(equalTo: page.leadingAnchor),
-      dragStrip.trailingAnchor.constraint(equalTo: page.trailingAnchor),
-      dragStrip.heightAnchor.constraint(lessThanOrEqualToConstant: PageTopWindowDrag.stripHeight),
-      dragStrip.heightAnchor.constraint(lessThanOrEqualTo: page.heightAnchor),
-      height,
-    ])
+    for (strip, pane) in zip(dragStrips, [card, secondCard]) {
+      let page = pane.surface.pageGuide
+      // From the card's top, its header and infobars included, so what they
+      // take comes off the strip, down to nothing.
+      let bottom = strip.bottomAnchor.constraint(equalTo: pane.topAnchor, constant: PageTopWindowDrag.reach)
+      bottom.priority = .pageContent
+      NSLayoutConstraint.activate([
+        strip.topAnchor.constraint(equalTo: page.topAnchor),
+        strip.leadingAnchor.constraint(equalTo: page.leadingAnchor),
+        strip.trailingAnchor.constraint(equalTo: page.trailingAnchor),
+        strip.bottomAnchor.constraint(lessThanOrEqualTo: page.bottomAnchor),
+        bottom,
+      ])
+    }
   }
 
-  /// The card's margins, which page full screen takes away, and the
-  /// loading indicator's place.
+  /// The loading indicator's place.
   override func updateConstraints() {
     followCards()
-    let fullScreen = model.isPageFullscreen
-    let inset = fullScreen ? 0 : Metrics.Window.shownInset
-    insets.top.constant = inset
-    insets.bottom.constant = -inset
-    insets.trailing.constant = -inset
-    var centre = fullScreen ? 0 : (model.shownSplit.map { $0.focusedIndex + 1 } ?? 0)
+    var centre = model.isPageFullscreen ? 0 : (model.shownSplit.map { $0.focusedIndex + 1 } ?? 0)
     if centre >= indicatorCentres.count { centre = 0 }
     if centre != indicatorCentre {
       indicatorCentres[indicatorCentre].isActive = false
@@ -336,16 +360,27 @@ final class PageAreaView: NSView {
     loadingIndicator.isHidden = fullScreen
     topInset.isHidden = fullScreen
     // Over the page alone: not behind a Peek, nor over a crashed page.
-    dragStrip.isHidden = card.isPeeking || card.pageView == nil || card.crashedView != nil
+    for (strip, pane) in zip(dragStrips, [card, secondCard]) {
+      let isShown = pane === card || model.shownSplit != nil
+      strip.isHidden = !isShown || pane.isPeeking || pane.pageView == nil || pane.crashedView != nil
+    }
     if !followsCards { needsUpdateConstraints = true }
-    // At the page area's edge, as beside the docked sidebar, unless that's
-    // less than the inset from the window's: the window's content view
-    // fills it, so its leading edge is the window's.
-    let leading = fullScreen ? 0 : max(0, Metrics.Window.hiddenInset - convert(NSPoint.zero, to: nil).x)
-    if insets.leading.constant != leading { insets.leading.constant = leading }
+    // The window's content view fills it, so its leading edge is the
+    // window's.
+    let margins = CardMargins(
+      pageAreaEdge: convert(NSPoint.zero, to: nil).x, isWindowFullscreen: model.isWindowFullscreen,
+      isPageFullscreen: fullScreen)
+    if insets.leading.constant != margins.leading { insets.leading.constant = margins.leading }
+    if insets.top.constant != margins.others {
+      insets.top.constant = margins.others
+      insets.bottom.constant = -margins.others
+      insets.trailing.constant = -margins.others
+    }
+    for card in [card, secondCard] { card.edgeShown = margins.edgeShown }
+    dropZone.cornerRadius = PageCardView.cornerRadius * margins.edgeShown
     // A page slid to a half keeps to it as the page area resizes.
     if slideSide != nil, !isSlideMoving {
-      let pins = pinConstants(for: slideSide, inWidth: bounds.width - leading + insets.trailing.constant)
+      let pins = pinConstants(for: slideSide, inWidth: bounds.width - margins.leading - margins.others)
       if leadingPin.constant != pins.leading { leadingPin.constant = pins.leading }
       if trailingPin.constant != pins.trailing { trailingPin.constant = pins.trailing }
     }

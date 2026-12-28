@@ -65,7 +65,10 @@ struct NoticeTests {
     _ = install(state)
 
     controller.showExclusiveAccessNotice("To exit full screen, press |esc|")
+    #expect(controller.showsExclusiveAccessNotice)
     controller.copyURL(of: try #require(controller.model.allTabs.first).tabID)
+    // What a second Esc asks before it leaves full screen.
+    #expect(!controller.showsExclusiveAccessNotice, "Copy URL's notice passed for full screen's")
     controller.showExclusiveAccessNotice(nil)
     await settle { state.isShown }
     #expect(state.notice?.text == "Copied Current URL", "The end of full screen hid Copy URL's notice")
@@ -73,7 +76,7 @@ struct NoticeTests {
     controller.showExclusiveAccessNotice("To exit full screen, press |esc|")
     await settle { state.isShown }
     controller.showExclusiveAccessNotice(nil)
-    #expect(!state.isShown)
+    #expect(!state.isShown && !controller.showsExclusiveAccessNotice)
     await settle { state.notice == nil }
     #expect(state.notice == nil, "The end of full screen left its notice")
   }

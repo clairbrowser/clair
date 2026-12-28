@@ -273,6 +273,17 @@ bool ShouldHandleKeyboardEvent(const input::NativeWebKeyboardEvent& event) {
   return event.os_event && event.os_event.Get().type == NSEventTypeKeyDown;
 }
 
+// Whether `event` presses Esc alone: not its repeats while it's held, nor its
+// release.
+bool IsEscapeTap(NSEvent* event) {
+  constexpr NSEventModifierFlags kModifiers =
+      NSEventModifierFlagShift | NSEventModifierFlagControl |
+      NSEventModifierFlagOption | NSEventModifierFlagCommand;
+  return event && event.type == NSEventTypeKeyDown &&
+         event.keyCode == 53 /* kVK_Escape */ && !event.isARepeat &&
+         !(event.modifierFlags & kModifiers);
+}
+
 NSRect ToNSRect(const gfx::Rect& rect) {
   return gfx::ScreenRectToNSRect(rect);
 }
@@ -653,29 +664,12 @@ bool ClairExclusiveAccessContext::DeferExitWhileEntering(NSEvent* event) {
 
 bool ClairExclusiveAccessContext::CountEscapeTap(NSEvent* event) {
   // Only the window's own full screen: a page's leaves on one Esc.
-  if (page_fullscreen_ || !window_->IsFullscreen()) {
+  if (page_fullscreen_ || !window_->IsFullscreen() || !IsEscapeTap(event)) {
     return false;
   }
-  constexpr NSEventModifierFlags kModifiers =
-      NSEventModifierFlagShift | NSEventModifierFlagControl |
-      NSEventModifierFlagOption | NSEventModifierFlagCommand;
-  if (!event || event.type != NSEventTypeKeyDown ||
-      event.keyCode != 53 /* kVK_Escape */ || event.isARepeat ||
-      (event.modifierFlags & kModifiers)) {
-    return false;
-  }
-  // A page's Esc that Chromium gives back to the window unhandled reaches
-  // cancelOperation: too, as the same event.
-  if (event.timestamp == last_escape_tap_) {
-    return true;
-  }
-  const NSTimeInterval previous = last_escape_tap_;
-  last_escape_tap_ = event.timestamp;
-  // Arc's time between the taps' key-downs: 0.22 s left full screen, 0.24 s
-  // didn't.
-  constexpr NSTimeInterval kDoubleTapTime = 0.23;
-  if (previous > 0 && event.timestamp - previous < kDoubleTapTime) {
-    last_escape_tap_ = 0;
+  if (asked_for_escape_ &&
+      window_->clair_window().showsExclusiveAccessNotice) {
+    asked_for_escape_ = false;
     if (auto* manager = ExclusiveAccessManager::From(window_->browser())) {
       manager->fullscreen_controller()->ToggleBrowserFullscreenMode(
           /*user_initiated=*/true);
@@ -686,12 +680,13 @@ bool ClairExclusiveAccessContext::CountEscapeTap(NSEvent* event) {
   [window_->clair_window()
       showExclusiveAccessNotice:@"|esc| again to exit fullscreen"];
   notice_in_popup_ = true;
+  asked_for_escape_ = true;
   return true;
 }
 
 void ClairExclusiveAccessContext::WindowFullscreenChanged(bool entered) {
   entering_window_fullscreen_ = false;
-  last_escape_tap_ = 0;
+  asked_for_escape_ = false;
   if (entered && exit_when_entered_) {
     exit_when_entered_ = false;
     if (auto* manager = ExclusiveAccessManager::From(window_->browser())) {
@@ -757,6 +752,7 @@ void ClairExclusiveAccessContext::UpdateExclusiveAccessBubble(
       showExclusiveAccessNotice:base::SysUTF16ToNSString(text)];
   notice_visible_ = true;
   notice_in_popup_ = true;
+  asked_for_escape_ = false;
   notice_hide_callback_ = std::move(first_hide_callback);
   // ClairUI times the popup. This timer keeps Chromium's bookkeeping as its own
   // bubble would.
@@ -4033,12 +4029,6 @@ ClairBrowserWindow::PreHandleKeyboardEvent(
       return result;
     }
   }
-  // An Esc for the page counts towards the double tap that leaves the window's
-  // full screen, and the page still gets it. A Peek's Esc is the Peek's.
-  if (!peeks_ ||
-      !peeks_->ParentOf(browser_->tab_strip_model()->GetActiveTab())) {
-    exclusive_access_context_.CountEscapeTap(event.os_event.Get());
-  }
   NSEvent* ns_event = event.os_event.Get();
   if (ns_event && EventUsesPerformKeyEquivalent(ns_event)) {
     int command = CommandForKeyEvent(ns_event).chrome_command;
@@ -4059,6 +4049,11 @@ bool ClairBrowserWindow::HandleKeyboardEvent(
   }
   // An Esc the Peek's page didn't use closes the Peek.
   if (peeks_ && peeks_->HandleKeyboardEvent(event)) {
+    return true;
+  }
+  // The page has an Esc first: only one it didn't use, which comes back here,
+  // counts towards leaving the window's full screen.
+  if (exclusive_access_context_.CountEscapeTap(event.os_event.Get())) {
     return true;
   }
   // Gives CommandDispatcher the chance to finish passing the key on.

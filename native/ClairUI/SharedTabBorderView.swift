@@ -23,7 +23,9 @@ final class SharedTabBorderView: NSView {
 
   let line = CAShapeLayer()
   /// The card's corner radius.
-  private let cornerRadius: CGFloat
+  private var cornerRadius: CGFloat {
+    didSet { if cornerRadius != oldValue { needsLayout = true } }
+  }
   /// Whether animations are left out, as under Reduce Motion; tests say.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   private var displayOptions: NSObjectProtocol?
@@ -63,6 +65,7 @@ final class SharedTabBorderView: NSView {
       NSLayoutConstraint.activate(PageCardView.pin(view, to: card))
       border = view
     }
+    border?.cornerRadius = cornerRadius
     border?.isHidden = !shows
   }
 
