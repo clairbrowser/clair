@@ -324,7 +324,7 @@ In a window with no tab (`spaces`, "A window with no tab"), the toolbar SHALL sh
 - **THEN** the toolbar shows its host, and the site-controls button and the split button work again
 
 ### Requirement: The toolbar takes the page's colour
-The background of the toolbar, of each pane header of a split and of the Peek's toolbar SHALL be its page's colour: what the page shows in the 2 points across and 12 points down at its top-trailing corner, beside a scrollbar that always shows, once its load ends. It SHALL NOT follow the page as it scrolls. Over the new tab page it SHALL be that page's own colour. With no tab, or while a still shows, it SHALL be a fixed grey.
+The background of the toolbar, of each pane header of a split and of the Peek's toolbar SHALL be its page's colour: what the page shows in the 2 points across and 12 points down at its top-trailing corner, beside a scrollbar that always shows, once its load ends. It SHALL NOT follow the page as it scrolls. Over the new tab page it SHALL be that page's own colour. With no tab, or while a still shows, it SHALL be a fixed grey, light in Light Mode and dark in Dark Mode.
 
 #### Scenario: Page with an orange header
 - **WHEN** the active page starts with an orange header across its width and its load ends
@@ -339,7 +339,7 @@ The background of the toolbar, of each pane header of a split and of the Peek's 
 - **THEN** the Peek's toolbar turns dark red once its page has loaded, and the toolbar behind it stays white
 
 ### Requirement: The toolbar before a page's colour is read
-Until its page's colour is read, the toolbar SHALL keep the colour the tab last had while Clair runs, or the one a pinned tab's or favorite's page last had. Without one, it SHALL be white, or black while websites are shown dark.
+Until its page's colour is read, the toolbar SHALL keep the colour the tab last had while Clair runs, or the one a pinned tab's or favorite's page last had. Without one, it SHALL be white in a tab opened since the launch, or black while websites are shown dark, and otherwise, as in a tab restored after a relaunch or a pinned tab opened for the first time since, the fixed grey it has with no tab.
 
 #### Scenario: Loading another page
 - **WHEN** a tab whose toolbar is dark blue goes to a page with a white top
@@ -348,6 +348,10 @@ Until its page's colour is read, the toolbar SHALL keep the colour the tab last 
 #### Scenario: First page of a tab
 - **WHEN** a link opens in a new tab in Light Mode, and its page has a black top
 - **THEN** the toolbar is white until the page has loaded, then black
+
+#### Scenario: A restored tab
+- **WHEN** the user relaunches Clair in Light Mode, and the tab restored shows a page with a black top
+- **THEN** the toolbar is light grey until the page has loaded, then black
 
 ### Requirement: Pages read out of turn
 A page that loaded out of sight SHALL have its colour read once it shows. The pages shown SHALL have theirs read again after the Mac goes between Light and Dark Mode, and the others once they show.
@@ -372,7 +376,7 @@ When the colour of the page a toolbar shows changes, the toolbar's background SH
 - **THEN** the toolbar is black at once
 
 ### Requirement: Light and dark toolbars
-The toolbar's symbols, text, badges, fills under the pointer and line SHALL have the colours they have in Light Mode while the page's colour behind them is light, and those of Dark Mode while it isn't, whatever the Mac's appearance. A colour is light when its luminance (0.2126 of its red, 0.7152 of its green and 0.0722 of its blue, each from 0 to 1) is above 0.6. Over the new tab page and with no tab, they SHALL follow the window's appearance.
+The toolbar's symbols, text, badges, fills under the pointer and line SHALL have the colours they have in Light Mode while the page's colour behind them is light, and those of Dark Mode while it isn't, whatever the Mac's appearance. A colour is light when its luminance (0.2126 of its red, 0.7152 of its green and 0.0722 of its blue, each from 0 to 1) is above 0.6. Over the new tab page and on the fixed grey, they SHALL follow the window's appearance.
 
 #### Scenario: A light page in Dark Mode
 - **WHEN** the Mac is in Dark Mode and the active page has a white top

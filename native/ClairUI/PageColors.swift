@@ -103,6 +103,9 @@ final class PageColors {
   private var colors: [TabID: PageColor] = [:]
   /// By pin, for the tab that opens its page next.
   private var pinColors: [PinID: PageColor] = [:]
+  /// The tabs opened since the launch, not restored: what's in one starts as
+  /// a blank page.
+  private var openedTabs: Set<TabID> = []
   /// The readings under way.
   @ObservationIgnored private var underWay: [TabID: Reading] = [:]
   /// Whether websites are shown dark, which they are as the app is and not
@@ -145,9 +148,18 @@ final class PageColors {
   // MARK: The colours
 
   /// The colour of the tab's toolbar: what was last read of its pages, or of
-  /// its pin's, or what a page with nothing on it shows.
-  func color(of tab: any ClairTab) -> PageColor {
-    colors[tab.tabID] ?? tab.pinID.flatMap { pinColors[$0] } ?? (showsWebsitesDark ? .black : .white)
+  /// its pin's, or, in a new tab, what a page with nothing on it shows. Nil for
+  /// one restored, or opened for a pin, whose page hasn't been read since the
+  /// launch: its colour is unknown.
+  func color(of tab: any ClairTab) -> PageColor? {
+    if let color = colors[tab.tabID] ?? tab.pinID.flatMap({ pinColors[$0] }) { return color }
+    guard openedTabs.contains(tab.tabID) else { return nil }
+    return showsWebsitesDark ? .black : .white
+  }
+
+  /// The tab is a new one, not restored.
+  func tabOpened(_ tabID: TabID) {
+    openedTabs.insert(tabID)
   }
 
   /// The tab shows `color`, which isn't read: the new tab page's.
@@ -206,7 +218,7 @@ final class PageColors {
 
 /// What a toolbar's background is.
 enum ToolbarBackground: Equatable {
-  /// Clair's grey, with no tab.
+  /// Clair's grey, with no tab or while the page's colour is unknown.
   case grey
   /// The new tab page's own colour, which is the card's and follows the
   /// window's appearance.
@@ -233,6 +245,7 @@ extension BrowserWindowModel {
   /// The background of the toolbar of `tab`'s page.
   func toolbarBackground(of tab: (any ClairTab)?) -> ToolbarBackground {
     guard let tab else { return .grey }
-    return tab.isNewTabPage ? .newTabPage : .page(pageColors.color(of: tab))
+    if tab.isNewTabPage { return .newTabPage }
+    return pageColors.color(of: tab).map(ToolbarBackground.page) ?? .grey
   }
 }

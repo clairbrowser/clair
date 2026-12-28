@@ -49,7 +49,6 @@ struct PageColorsTests {
   @Test func aPageIsReadOnceAfterEachLoad() throws {
     let colors = PageColors()
     let tab = FakeTab(id: 1, url: "https://a.example/")
-    #expect(colors.color(of: tab) == .white)
     let first = try #require(colors.beginReading(tab))
     #expect(colors.beginReading(tab) == nil)
     colors.endReading(first, color: .black, pin: nil)
@@ -90,15 +89,18 @@ struct PageColorsTests {
     #expect(colors.needsReading(other))
   }
 
-  /// A pinned tab's page opened again in a new tab has the colour it had, and
-  /// a page never read is black while websites are dark.
+  /// A pinned tab's page opened again in a new tab has the colour it had, a
+  /// new tab's page is black while websites are dark, and a restored tab's
+  /// colour is unknown.
   @Test func beforeAPageIsRead() throws {
     let colors = PageColors(showsWebsitesDark: true)
     let tab = FakeTab(id: 1, url: "https://a.example/", pinID: "pin")
+    #expect(colors.color(of: tab) == nil)
+    colors.tabOpened(1)
     #expect(colors.color(of: tab) == .black)
     colors.endReading(try #require(colors.beginReading(tab)), color: Self.greenPage, pin: "pin")
     #expect(colors.color(of: FakeTab(id: 2, url: "https://a.example/", isLoading: true, pinID: "pin")) == Self.greenPage)
-    #expect(colors.color(of: FakeTab(id: 3, url: "https://a.example/")) == .black)
+    #expect(colors.color(of: FakeTab(id: 3, url: "https://a.example/")) == nil)
   }
 
   /// Light above a luminance of 0.6: on the sides of the threshold.
