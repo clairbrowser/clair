@@ -427,7 +427,7 @@ class IconButton: NSButton {
 
   /// Clair's tooltip, never the system's (`sidebar`). A button with no
   /// tooltip shows none from a control under it either, as a pane header's
-  /// button under Peek's Confirm, and gives it back as the pointer leaves:
+  /// button under a button over the page, and gives it back as the pointer leaves:
   /// owning the tooltip for a moment, then leaving, has the control under
   /// the pointer show its own after its delay.
   private func updateTooltip() {

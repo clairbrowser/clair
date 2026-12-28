@@ -1,0 +1,3 @@
+kind: Changed
+body: When a page in a Peek uses Esc itself, Confirm appears after half a second, and pressing Esc twice quickly closes the Peek.
+time: 2026-12-28T01:28:48.25103-05:00

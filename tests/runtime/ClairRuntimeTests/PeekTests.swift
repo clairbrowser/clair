@@ -39,7 +39,7 @@ extension Browser {
 
 extension DevToolsSession {
   /// Clicks the element with `id` as the user would, with CDP's modifier bits
-  /// (8 is Shift). Waits until the page has it and has painted: a page's URL
+  /// (1 is Option, 4 Cmd and 8 Shift). Waits until the page has it and has painted: a page's URL
   /// changes before its document loads, and Chromium drops the clicks a page
   /// gets before its first paint.
   func click(_ id: String, modifiers: Int = 0) async throws {
@@ -369,14 +369,14 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Esc didn't close the Peek")
 
     // The page closes its own dialog on Esc and keeps the Peek; Close turns
-    // into Confirm, and Esc again closes the Peek.
+    // into Confirm half a second later, and Esc again closes the Peek.
     try await openPeek("esc", in: links, browser: browser, suffix: "?modal")
     var page = try await browser.session(endingWith: "?modal")
     browser.ui.typeKey(.escape, modifierFlags: [])
     var kept = await Harness.wait(for: 5) { try await page.evaluate("window.escapes") as? Int == 1 }
     try require(kept, "The page didn't get the first Esc")
-    XCTAssertTrue(
-      browser.peekClose.label.contains("Confirm"), "Close doesn't show Confirm: \(browser.peekClose.label)")
+    let confirming = await Harness.wait(for: 5) { browser.peekClose.label.contains("Confirm") }
+    XCTAssertTrue(confirming, "Close doesn't show Confirm: \(browser.peekClose.label)")
     browser.ui.typeKey(.escape, modifierFlags: [])
     closed = await browser.waitForTarget("?modal", open: false)
     XCTAssertTrue(closed, "Esc while Confirm showed didn't close the Peek")

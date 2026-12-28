@@ -20,11 +20,11 @@ enum PeekLayout {
   static let shadowOpacity: Float = 0.3
   static let shadowRadius: CGFloat = 4
   /// The round buttons beside the Peek's top-trailing corner.
-  static let buttonSize = CGSize(width: 34.5, height: 33.5)
+  static let buttonSize = CGSize(width: 34, height: 33)
   /// From the Peek's trailing edge to the buttons.
   static let buttonGap: CGFloat = 13
   /// From the Peek's top to the first button's.
-  static let buttonTop: CGFloat = 7.5
+  static let buttonTop: CGFloat = 7
   /// From one button's top to the next one's.
   static let buttonPitch: CGFloat = 43.5
 
@@ -100,6 +100,11 @@ enum PeekLayout {
   /// How long the closing Peek takes to shrink back; it fades out in the
   /// middle of it.
   static let closeDuration: TimeInterval = 0.15
+  /// The page of an expanded Peek is full size at once, and its card swells
+  /// around it, to `swellScale` at `swellPeak`, and settles.
+  static let swellDuration: TimeInterval = 0.24
+  static let swellPeak: TimeInterval = 0.11
+  static let swellScale: CGFloat = 1.014
   /// The fades that replace them with Reduce Motion on.
   static let reducedMotionDuration: TimeInterval = 0.15
   /// Room the Confirm pill grows into beside the column.
@@ -334,6 +339,31 @@ final class PeekView: NSView {
     super.layout()
   }
 
+  /// The card's inside as it shows now, `page` standing for its page, for the
+  /// card to shrink away with once the page and what the toolbar shows are
+  /// gone: the engine's views can't be drawn into a picture, so the engine
+  /// gives the page's.
+  func picture(page: NSImage?) -> CALayer {
+    let picture = CALayer()
+    picture.frame = container.bounds
+    picture.masksToBounds = true
+    picture.cornerRadius = PeekLayout.cornerRadius
+    picture.cornerCurve = .continuous
+    func add(_ contents: Any?, over view: NSView) {
+      let part = CALayer()
+      part.contents = contents
+      part.frame = container.convert(view.bounds, from: view)
+      picture.addSublayer(part)
+    }
+    if let page, let view = surface.page { add(page, over: view) }
+    for view in [surface.infobarView, surface.crashedView, toolbar, toolbarLine] {
+      guard let view, !view.isHidden, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      add(bitmap.cgImage, over: view)
+    }
+    return picture
+  }
+
   /// The card and the buttons take presses; nothing else does.
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard isShowing, !isHidden else { return nil }
@@ -385,7 +415,7 @@ protocol PeekActions: AnyObject {
 /// grows toward the Peek, which the Peek's view places by constraints; the
 /// card animates its layer as the Peek opens. It reads the window's split as
 /// it updates its constraints, and follows Confirm from a `ModelEffect`,
-/// since Close's shapes move to their new place over 0.1 s.
+/// since Close's shapes spring to their new place.
 final class PeekControlsView: NSView {
   let close = PeekCloseButtonView()
   let expand = PeekButtonView(
@@ -479,7 +509,7 @@ final class PeekControlsView: NSView {
   }
 
   /// Follows Confirm and its direction. Close takes its new place at once,
-  /// and its shapes move there over 0.1 s.
+  /// and its shapes spring there.
   private func followConfirm() {
     let confirming = confirm.isShowing
     let towardPeek = confirm.growsTowardPeek
@@ -489,14 +519,13 @@ final class PeekControlsView: NSView {
   private func show(confirming: Bool, towardPeek: Bool) {
     guard confirming != close.isConfirming || towardPeek != growsTowardPeek else { return }
     let before = close.convert(close.bounds, to: self)
-    let animated =
-      confirming != close.isConfirming && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    let animated = confirming != close.isConfirming
     growsTowardPeek = towardPeek
-    close.show(confirming: confirming, towardPeek: towardPeek)
+    close.show(confirming: confirming)
     column.alignment = towardPeek ? .trailing : .leading
     layoutSubtreeIfNeeded()
     let after = close.convert(close.bounds, to: self)
-    close.settle(movingBy: animated ? CGPoint(x: before.minX - after.minX, y: before.minY - after.minY) : nil)
+    close.settle(movingBy: animated ? before.minX - after.minX : nil)
   }
 
   /// A button, or nothing: a click between or beside the buttons goes to
@@ -519,10 +548,10 @@ final class PeekControlsView: NSView {
   override func accessibilityChildren() -> [Any]? { buttons.filter { !$0.isHidden } }
 }
 
-/// A round button beside the Peek, as in Arc: a white disc (dark grey in Dark
-/// Mode) with a soft shadow and a hairline, darker under the pointer at once,
-/// and its glyph in the accent colour. Only the disc takes clicks. It shows
-/// its own tooltip, and VoiceOver reads a longer label.
+/// A round button beside the Peek: a disc with a soft shadow and a hairline,
+/// and its glyph in the accent colour. Under the pointer it rises a little and
+/// its shadow deepens, and it shrinks while pressed. Only the disc takes
+/// clicks. It shows its own tooltip, and VoiceOver reads a longer label.
 class PeekButtonView: IconButton {
   let face: PeekButtonFace
 
@@ -531,6 +560,7 @@ class PeekButtonView: IconButton {
     super.init(glyph: .view(face), size: PeekLayout.buttonSize)
     hasHoverBackground = false
     dimsWhenInactive = false
+    showsPress = false
     // The disc's shadow falls outside it.
     clipsToBounds = false
     setAccessibilityIdentifier(identifier)
@@ -551,14 +581,13 @@ class PeekButtonView: IconButton {
   }
 
   override func pressChanged() {
-    face.shrinkHover(isPressed, animated: animatesPress)
+    face.isPressed = isPressed
   }
 }
 
-/// Close, which grows into a red pill reading "× Confirm" while another Esc
-/// closes the Peek, and has no tooltip then. The pill grows from the × over
-/// 0.1 s and shrinks back as fast, as in Arc: to the trailing side or, with
-/// too little room there, over the Peek.
+/// Close, which widens into a red pill reading "× Confirm" while another Esc
+/// closes the Peek: to the trailing side or, with too little room there, over
+/// the Peek.
 final class PeekCloseButtonView: PeekButtonView {
   /// What VoiceOver reads.
   static let help = String(
@@ -588,116 +617,101 @@ final class PeekCloseButtonView: PeekButtonView {
   /// The pill's width, which the button takes while it shows Confirm.
   var confirmWidth: CGFloat { face.confirmWidth }
 
-  /// Shows Confirm, growing over the Peek or away from it, or the ×, and
-  /// takes the pill's width or the disc's. The owner then lays it out and
-  /// lets it `settle`.
-  func show(confirming: Bool, towardPeek: Bool) {
+  /// Shows Confirm or the ×, and takes the pill's width or the disc's. The
+  /// owner then lays it out and lets it `settle`.
+  func show(confirming: Bool) {
     face.isConfirming = confirming
-    face.growsTowardPeek = towardPeek
-    showsTooltip = !confirming
     accessibilityText = confirming ? Self.confirmHelp : Self.help
     buttonSize = NSSize(width: confirming ? confirmWidth : PeekLayout.buttonSize.width, height: PeekLayout.buttonSize.height)
   }
 
-  /// Puts the face's shapes where the button's place and state want them,
-  /// moving them over 0.1 s from where they showed, `offset` from where the
-  /// button is now, if given.
-  func settle(movingBy offset: CGPoint?) {
+  /// Puts the face where the button's place and state want it, on a spring
+  /// from where it showed, `offset` from where the button is now, if given.
+  func settle(movingBy offset: CGFloat?) {
     face.settle(movingFrom: offset)
   }
 }
 
-/// What a Peek button draws, under the pointer's clicks: the disc with its
-/// shadow, hover and hairline, the glyph, and for Close the red pill with
-/// "Confirm". The shapes are layers of its own, so Close's can move and fade
-/// together: the pill and "Confirm" fade in where they end and out where they
-/// were, the disc fades the other way where it is, and the × moves and
-/// changes colour.
+/// What a Peek button draws, under the pointer's clicks. One shape is the disc
+/// and Close's pill: it widens and reddens as "Confirm" slides out from behind
+/// the glyph, which stays at the shape's leading end. The shapes are layers of
+/// its own, so that they move together.
 final class PeekButtonFace: NSView {
   /// "Confirm" in the pill.
   static let confirmFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
   /// Between the × and "Confirm".
   static let confirmSpacing: CGFloat = 5
-  /// From the pill's ends to what it says.
+  /// From "Confirm" to the pill's end.
   static let confirmPadding: CGFloat = 12
-  /// How long Confirm takes to grow, and to shrink back.
-  static let confirmDuration: CFTimeInterval = 0.1
-  static let discShadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.16, 3, 1)
-  static let pillShadowOpacity: Float = 0.18
-  /// The red pill's opacity under the pointer.
-  static let pillHoverOpacity: CGFloat = 0.85
+  /// The pill coming and going.
+  static let confirmSpring = SpringCurve(response: 0.25, dampingRatio: 0.8)
+  /// How far the button rises under the pointer, and its shadow then and at
+  /// rest, always `shadowDrop` below it.
+  static let hoverLift: CGFloat = 1
+  static let hoverSpring = SpringCurve(response: 0.15, dampingRatio: 0.95)
+  static let shadow: (opacity: Float, radius: CGFloat) = (0.16, 3)
+  static let hoverShadow: (opacity: Float, radius: CGFloat) = (0.3, 6)
+  static let shadowDrop: CGFloat = 1
+  /// The button's size while pressed.
+  static let pressedScale: CGFloat = 0.95
+  static let pressSpring = SpringCurve(response: 0.28, dampingRatio: 0.63)
 
-  /// The disc, its hover and its hairline, which fade together.
-  private let discGroup = CALayer()
-  private let disc = CALayer()
-  /// The icon buttons' hover fill over the disc, under the pointer, at once.
-  private let hover = CALayer()
-  private let hairline = CALayer()
-  /// The red pill, with its shadow.
-  private let pill = CALayer()
+  /// Everything, which shrinks about its middle while pressed.
+  private let whole = CALayer()
+  /// The disc or the pill, its shadow and its hairline, which rises under the
+  /// pointer.
+  private let plate = CALayer()
+  /// Cuts "Confirm" to the plate on its way in and out.
+  private let clip = CALayer()
   /// The glyph, in its colour, through a mask of its shape.
   private let glyph = CALayer()
   private let glyphMask = CALayer()
+  /// "Confirm", for Close: under the glyph, and past the plate's leading end
+  /// while it's hidden.
+  private let label = CALayer()
   private let image: NSImage?
-  /// "Confirm", for Close, after the × in the pill.
-  let confirmLabel: NSTextField?
-  /// The label's place from the face's leading edge.
-  private var labelLeading: NSLayoutConstraint?
+  private let confirm: NSAttributedString?
+
+  /// Whether changes happen at once.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   var isHovered = false {
-    didSet { if isHovered != oldValue { updateFills() } }
+    didSet { if isHovered != oldValue { updateLift(on: spring(Self.hoverSpring)) } }
   }
-  /// Whether the pill shows, and which way it grows. Set by Close, which
-  /// then lets the face `settle`.
-  fileprivate(set) var isConfirming = false {
-    // "Confirm" goes after the × as the pill comes.
-    didSet { if isConfirming { labelLeading?.constant = labelInset } }
+  var isPressed = false {
+    didSet { if isPressed != oldValue { updatePress(on: spring(Self.pressSpring)) } }
   }
-  fileprivate(set) var growsTowardPeek = false
+  /// Whether the pill shows. Set by Close, which then lets the face
+  /// `settle`.
+  fileprivate(set) var isConfirming = false
 
   init(symbol: String, size: CGFloat, confirm: String? = nil) {
     image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
       .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .semibold))
-    confirmLabel = confirm.map {
-      NSTextField.label($0, font: Self.confirmFont, color: .white, isElement: false, takesClicks: false)
+    self.confirm = confirm.map {
+      NSAttributedString(string: $0, attributes: [.font: Self.confirmFont, .foregroundColor: NSColor.white])
     }
     super.init(frame: .zero)
     wantsLayer = true
     layer?.masksToBounds = false
-    for shape in [disc, hover, hairline, pill] {
+    for shape in [plate, clip] {
+      shape.anchorPoint = .zero
       shape.cornerCurve = .continuous
     }
-    // Each part of the disc casts its own shadow: the hover's and the
-    // hairline's shade the disc under them. Theirs follow what they draw, so
-    // they have no path.
-    for shape in [disc, hover, hairline, pill] {
-      shape.shadowColor = NSColor.black.cgColor
-      shape.shadowRadius = Self.discShadow.radius
-      shape.shadowOffset = CGSize(width: 0, height: Self.discShadow.y)
-    }
-    for shape in [disc, hover, hairline] {
-      shape.shadowOpacity = Self.discShadow.opacity
-    }
-    hairline.borderWidth = 0.5
-    hover.opacity = 0
-    pill.opacity = 0
+    plate.borderWidth = 0.5
+    plate.shadowColor = NSColor.black.cgColor
+    plate.shadowOffset = CGSize(width: 0, height: Self.shadowDrop)
+    clip.masksToBounds = true
     glyph.mask = glyphMask
-    for shape in [disc, hover, hairline] {
-      discGroup.addSublayer(shape)
-    }
-    for shape in [discGroup, pill, glyph] {
-      layer?.addSublayer(shape)
-    }
-    if let confirmLabel {
-      confirmLabel.wantsLayer = true
-      confirmLabel.alphaValue = 0
-      confirmLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-      addSubview(constrained: confirmLabel)
-      let leading = confirmLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: labelInset)
-      NSLayoutConstraint.activate([leading, confirmLabel.centerYAnchor.constraint(equalTo: centerYAnchor)])
-      labelLeading = leading
-    }
-    updateColors()
+    label.opacity = 0
+    clip.addSublayer(label)
+    clip.addSublayer(glyph)
+    plate.addSublayer(clip)
+    whole.addSublayer(plate)
+    layer?.addSublayer(whole)
+    updateLift(on: nil)
+    updateImages()
+    updateColors(on: nil)
   }
 
   @available(*, unavailable)
@@ -708,17 +722,16 @@ final class PeekButtonFace: NSView {
 
   /// The shape that takes clicks: the pill while it shows, the disc
   /// otherwise.
-  var shape: CGPath {
-    let rect = isConfirming ? bounds : discFrame
-    return CGPath.continuousRoundedRect(rect, cornerRadius: rect.height / 2)
+  var shape: CGPath { Self.capsule(bounds.size) }
+
+  private static func capsule(_ size: CGSize) -> CGPath {
+    CGPath.continuousRoundedRect(CGRect(origin: .zero, size: size), cornerRadius: size.height / 2)
   }
 
-  /// The pill's width: the × and "Confirm", 5 pt apart, with 12 pt at each
-  /// end, and at least the disc's.
+  /// The pill's width: the glyph where the disc has it, "Confirm" 5 pt after
+  /// it and 12 pt from the pill's end, and at least the disc's.
   var confirmWidth: CGFloat {
-    let text = confirmLabel?.intrinsicContentSize.width ?? 0
-    let width = 2 * Self.confirmPadding + glyphWidth + Self.confirmSpacing + text
-    return max(width, PeekLayout.buttonSize.width)
+    max(labelInset + labelSize.width + Self.confirmPadding, PeekLayout.buttonSize.width)
   }
 
   /// The glyph's width in a row: its alignment rectangle's, by which
@@ -726,71 +739,104 @@ final class PeekButtonFace: NSView {
   private var glyphWidth: CGFloat { image?.alignmentRect.width ?? 0 }
 
   /// Where "Confirm" starts in the pill: after the × and the spacing.
-  private var labelInset: CGFloat { Self.confirmPadding + glyphWidth + Self.confirmSpacing }
+  private var labelInset: CGFloat { (PeekLayout.buttonSize.width + glyphWidth) / 2 + Self.confirmSpacing }
 
-  /// The disc: the whole button, or, while the pill shows, the end of it the
-  /// pill grew from.
-  private var discFrame: CGRect {
-    let size = PeekLayout.buttonSize
-    guard isConfirming else { return CGRect(origin: .zero, size: size) }
-    return CGRect(x: growsTowardPeek ? bounds.maxX - size.width : 0, y: 0, width: size.width, height: size.height)
+  private var labelSize: CGSize {
+    guard let size = confirm?.size() else { return .zero }
+    return CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
   }
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
-    updateColors()
+    updateImages()
+    updateColors(on: nil)
   }
 
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
-    updateColors()
+    updateImages()
     needsLayout = true
   }
 
-  private func updateColors() {
+  /// `curve`, or none where a change happens at once.
+  private func spring(_ curve: SpringCurve) -> SpringCurve? {
+    window == nil || reducesMotion() ? nil : curve
+  }
+
+  /// The glyph's mask and "Confirm", for the screen's pixels.
+  private func updateImages() {
     let scale = window?.backingScaleFactor ?? 2
-    let appearance = effectiveAppearance
-    appearance.performAsCurrentDrawingAppearance {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      // A grey in sRGB, as the window's greys are.
-      disc.backgroundColor =
-        (appearance.isDark ? NSColor(srgbRed: 0.22, green: 0.22, blue: 0.22, alpha: 1) : NSColor.white).cgColor
-      hover.backgroundColor = SidebarFill.hoverColor.cgColor
-      hairline.borderColor = NSColor.primary(opacity: appearance.isDark ? 0.12 : 0.06).cgColor
-      glyph.backgroundColor = glyphColor.cgColor
-      if let image {
-        glyphMask.contents = SymbolDrawing.image(of: image, color: .white, scale: scale, appearance: appearance)
-        glyphMask.contentsScale = scale
-      }
-      CATransaction.commit()
-    }
-    updateFills()
-  }
-
-  /// The glyph's colour: the accent on the disc, white on the pill.
-  private var glyphColor: NSColor { isConfirming ? .white : .controlAccentColor }
-
-  /// Shrinks the hover's fill on the disc while the button is pressed.
-  func shrinkHover(_ isPressed: Bool, animated: Bool) {
-    IconButton.shrink(hover, isPressed, animated: animated)
-  }
-
-  /// The hover's fills, which change at once.
-  private func updateFills() {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    hover.opacity = isHovered ? 1 : 0
-    let pillOpacity = isHovered ? Self.pillHoverOpacity : 1
-    pill.backgroundColor = NSColor.systemRed.withAlphaComponent(pillOpacity).cgColor
-    // As faint as the fill: the shadow falls from the translucent fill.
-    pill.shadowOpacity = Self.pillShadowOpacity * Float(pillOpacity)
+    if let image {
+      glyphMask.contents = SymbolDrawing.image(of: image, color: .white, scale: scale, appearance: effectiveAppearance)
+      glyphMask.contentsScale = scale
+    }
+    label.contents = confirmImage(scale: scale)
+    label.contentsScale = scale
     CATransaction.commit()
+  }
+
+  /// "Confirm", drawn now: Core Animation can ask for an image that draws
+  /// itself off the main thread.
+  private func confirmImage(scale: CGFloat) -> CGImage? {
+    let size = labelSize
+    guard let confirm, let context = CGContext(
+      data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    context.scaleBy(x: scale, y: scale)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+    confirm.draw(in: CGRect(origin: .zero, size: size))
+    NSGraphicsContext.restoreGraphicsState()
+    return context.makeImage()
+  }
+
+  /// The disc's fill, hairline and glyph, or the pill's: red, with a white
+  /// glyph and no line.
+  private func updateColors(on spring: SpringCurve?) {
+    let line = NSColor.primary(opacity: effectiveAppearance.isDark ? 0.12 : 0.06)
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      plate.move("backgroundColor", to: (isConfirming ? NSColor.systemRed : PeekFill.buttonColor).cgColor, on: spring)
+      plate.move("borderColor", to: (isConfirming ? line.withAlphaComponent(0) : line).cgColor, on: spring)
+      glyph.move("backgroundColor", to: (isConfirming ? NSColor.white : .controlAccentColor).cgColor, on: spring)
+    }
+  }
+
+  private func updateLift(on spring: SpringCurve?) {
+    let shadow = isHovered ? Self.hoverShadow : Self.shadow
+    plate.move(
+      "transform", to: CATransform3DMakeTranslation(0, isHovered ? -Self.hoverLift : 0, 0), on: spring)
+    plate.move("shadowOpacity", to: shadow.opacity, on: spring)
+    plate.move("shadowRadius", to: shadow.radius, on: spring)
+  }
+
+  private func updatePress(on spring: SpringCurve?) {
+    let scale = isPressed ? Self.pressedScale : 1
+    whole.move("transform", to: CATransform3DMakeScale(scale, scale, 1), on: spring)
   }
 
   override func layout() {
     super.layout()
-    settle(movingFrom: nil)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    whole.bounds = bounds
+    whole.position = CGPoint(x: bounds.midX, y: bounds.midY)
+    for shape in [plate, clip] {
+      shape.position = .zero
+      shape.bounds.size = bounds.size
+      shape.cornerRadius = bounds.height / 2
+    }
+    plate.shadowPath = shape
+    glyph.frame = glyphRect(in: CGRect(origin: .zero, size: PeekLayout.buttonSize))
+    glyphMask.frame = glyph.bounds
+    let size = labelSize
+    let scale = window?.backingScaleFactor ?? 2
+    label.frame = CGRect(
+      x: isConfirming ? labelInset : -size.width,
+      y: ((bounds.height - size.height) / 2 * scale).rounded(.down) / scale, width: size.width, height: size.height)
+    CATransaction.commit()
   }
 
   /// Where the glyph goes to be in the middle of `rect`: across by its
@@ -810,76 +856,20 @@ final class PeekButtonFace: NSView {
     return frame
   }
 
-  /// Puts each shape where the state wants it. With `offset`, from where the
-  /// face was to where it is, the shapes start where they showed and move
-  /// or fade over 0.1 s.
-  func settle(movingFrom offset: CGPoint?) {
-    let disc = discFrame
-    let glyphFrame: CGRect
-    var pillFrame = pill.frame
-    if isConfirming {
-      // The × 12 pt in from the pill's leading end, "Confirm" 5 pt after it
-      // (by its constraints), both in the middle of its height.
-      glyphFrame = glyphRect(in: CGRect(x: Self.confirmPadding, y: 0, width: glyphWidth, height: bounds.height))
-      pillFrame = bounds
-    } else {
-      glyphFrame = glyphRect(in: disc)
-      if let offset {
-        // The pill and "Confirm" fade where they were.
-        pillFrame = pillFrame.offsetBy(dx: offset.x, dy: offset.y)
-        labelLeading?.constant = labelInset + offset.x
-      }
+  /// Shows the disc or the pill, which `layout()` has placed: with `offset`,
+  /// from where the face was to where it is, on a spring from where the
+  /// shapes showed.
+  func settle(movingFrom offset: CGFloat?) {
+    let spring = offset.flatMap { _ in spring(Self.confirmSpring) }
+    updateColors(on: spring)
+    label.move("opacity", to: Float(isConfirming ? 1 : 0), on: spring)
+    guard let offset, let spring else { return }
+    let shown = plate.presentation() ?? plate
+    plate.move("position.x", from: shown.position.x + offset, to: plate.position.x, on: spring)
+    for shape in [plate, clip] {
+      shape.move("bounds.size.width", from: shown.bounds.width, to: bounds.width, on: spring)
     }
-    let oldGlyph = offset.map { (glyph.presentation() ?? glyph).frame.offsetBy(dx: $0.x, dy: $0.y) }
-    let oldGlyphColor = (glyph.presentation() ?? glyph).backgroundColor
-    let oldPillOpacity = (pill.presentation() ?? pill).opacity
-    let oldDiscOpacity = (discGroup.presentation() ?? discGroup).opacity
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    discGroup.frame = disc
-    for shape in [self.disc, hover, hairline] {
-      // By its middle: a press shrinks the hover's.
-      shape.bounds = CGRect(origin: .zero, size: discGroup.bounds.size)
-      shape.position = CGPoint(x: discGroup.bounds.midX, y: discGroup.bounds.midY)
-      shape.cornerRadius = disc.height / 2
-    }
-    self.disc.shadowPath = CGPath.continuousRoundedRect(discGroup.bounds, cornerRadius: disc.height / 2)
-    discGroup.opacity = isConfirming ? 0 : 1
-    pill.frame = pillFrame
-    pill.cornerRadius = pillFrame.height / 2
-    pill.shadowPath = CGPath.continuousRoundedRect(
-      CGRect(origin: .zero, size: pillFrame.size), cornerRadius: pillFrame.height / 2)
-    pill.opacity = isConfirming ? 1 : 0
-    glyph.frame = glyphFrame
-    glyphMask.frame = glyph.bounds
-    glyph.backgroundColor = glyphColor.cgColor
-    CATransaction.commit()
-    guard let confirmLabel else { return }
-    let labelAlpha: CGFloat = isConfirming ? 1 : 0
-    guard let oldGlyph else {
-      if confirmLabel.alphaValue != labelAlpha { confirmLabel.alphaValue = labelAlpha }
-      return
-    }
-    let timing = CAMediaTimingFunction(name: .easeOut)
-    func animate(_ layer: CALayer, _ keyPath: String, from: Any?, to: Any?) {
-      let animation = CABasicAnimation(keyPath: keyPath)
-      animation.fromValue = from
-      animation.toValue = to
-      animation.duration = Self.confirmDuration
-      animation.timingFunction = timing
-      layer.add(animation, forKey: "confirm.\(keyPath)")
-    }
-    animate(pill, "opacity", from: oldPillOpacity, to: pill.opacity)
-    animate(discGroup, "opacity", from: oldDiscOpacity, to: discGroup.opacity)
-    animate(
-      glyph, "position", from: CGPoint(x: oldGlyph.midX, y: oldGlyph.midY),
-      to: CGPoint(x: glyphFrame.midX, y: glyphFrame.midY))
-    animate(glyph, "backgroundColor", from: oldGlyphColor, to: glyph.backgroundColor)
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = Self.confirmDuration
-      context.timingFunction = timing
-      confirmLabel.animator().alphaValue = labelAlpha
-    }
+    if let path = shown.shadowPath { plate.move("shadowPath", from: path, to: shape, on: spring) }
+    label.move("position.x", from: (label.presentation() ?? label).position.x, to: label.position.x, on: spring)
   }
 }
-

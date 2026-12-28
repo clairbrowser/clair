@@ -261,8 +261,9 @@ final class PinsTests: NativeWindowTestCase {
 
   /// The pinned URL: another query is still it, a same-site link navigates,
   /// Back to Pinned URL returns, and Replace and Edit… change it. Links to
-  /// other sites open a Peek (clair_pinned_link_throttle.mm decides), but not
-  /// from a Today tab, from a script, or with the toggle off.
+  /// other sites (clair_pinned_link_throttle.mm decides) and links with a
+  /// target (clair_window_hooks.mm) open a Peek, but not from a Today tab, from
+  /// a script, with Cmd+Shift held, or with the toggle off.
   func testPinnedURLAndPeeks() async throws {
     let (browser, tab) = try await startPinned()
     defer { tab.close() }
@@ -341,6 +342,31 @@ final class PinsTests: NativeWindowTestCase {
     browser.peekClose.click()
     let peekClosed = await Harness.wait(for: 10) { !browser.peek.exists }
     try require(peekClosed, "The subdomain's Peek didn't close")
+    // So does a link with a target, on the same site.
+    let rows = browser.tabTitles
+    try await tab.click("blank")
+    let targetOpened = await browser.waitForTarget("?blank")
+    XCTAssertTrue(targetOpened, "A link with a target opened nothing")
+    XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "A link with a target opened no Peek")
+    XCTAssertEqual(browser.tabTitles, rows, "A link with a target opened a tab")
+    // Another page its script opens meanwhile is a tab, which the script
+    // holds, and the Peek keeps its page.
+    _ = try await tab.evaluate("window.again = window.open('http://localhost:8123/pages/counter.html?again'); 1")
+    let again = await browser.waitForTabs { $0.first == "Counter again" }
+    XCTAssertTrue(again, "window.open() with a Peek open opened no tab: \(browser.tabTitles)")
+    let held = try await tab.evaluate("window.again !== null && !window.again.closed") as? Bool
+    XCTAssertEqual(held, true, "window.open() with a Peek open gave the page no window")
+    browser.pinRow(pinsTitle).click()
+    try require(browser.peek.waitForExistence(timeout: 15), "The pinned tab lost its Peek to window.open()")
+    browser.peekClose.click()
+    let targetClosed = await browser.waitForTarget("?blank", open: false)
+    try require(targetClosed, "The Peek of the link with a target didn't close")
+    // With Cmd+Shift held, the user asks for a tab in front.
+    try await tab.click("open", modifiers: 12)
+    let asked = await browser.waitForTabs { $0.contains("Counter open") }
+    XCTAssertTrue(asked, "Cmd+Shift-click opened no tab: \(browser.tabTitles)")
+    XCTAssertFalse(browser.peek.exists, "Cmd+Shift-click opened a Peek")
+    browser.pinRow(pinsTitle).click()
     // Another site opens in a Peek, and the tab stays.
     try await tab.click("other")
     XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "A link to another site opened no Peek")

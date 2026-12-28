@@ -48,6 +48,7 @@ helium/store-fixups-component.patch
 clair/no-extension-uninstall-page.patch
 clair/always-restore.patch
 clair/pinned-link-peek.patch
+clair/pinned-window-open-peek.patch
 clair/quit-confirmation.patch
 clair/link-rules.patch
 clair/bookmarks-menu-root.patch

@@ -109,18 +109,19 @@ class ClairSplits : public TabStripModelObserver {
   void SetRatio(tabs::TabInterface* tab, double ratio);
 
   // A link Option+clicked in `source`, a page of this window, which reached the
-  // browser as kNewSplitView: in a Peek it loads there, as a plain click; in a
-  // split's pane it loads in the other pane, as a new navigation, and focuses
-  // it; otherwise it opens in a new tab beside the page, the trailing, focused
-  // pane of a split with it. Returns false when `source` isn't this window's.
+  // browser as kNewSplitView: in a split's pane it loads in the other pane, as a
+  // new navigation, and focuses it; otherwise it opens in a new tab beside the
+  // page, the trailing, focused pane of a split with it. In a Peek, the Peek
+  // closes and the link opens so from its parent's page. Returns false when
+  // `source` isn't this window's.
   bool OpenLink(content::WebContents* source,
                 const content::OpenURLParams& params,
                 base::OnceCallback<void(content::NavigationHandle&)>&
                     navigation_handle_callback,
                 content::WebContents** result);
   // The same for a link with a target, whose contents Chromium made first;
-  // they go when the link loads in the other pane or the Peek, and become the
-  // new pane otherwise.
+  // they go when the link loads in the other pane or is a Peek's, and become
+  // the new pane otherwise.
   bool OpenLink(content::WebContents* source,
                 std::unique_ptr<content::WebContents>& new_contents,
                 const GURL& target_url,
@@ -138,10 +139,26 @@ class ClairSplits : public TabStripModelObserver {
 
   TabStripModel* strip() const { return model_; }
   int IndexOf(const tabs::TabInterface* tab) const;
+  // Opens a link of `page`, neither a Peek's nor another window's, in the other
+  // pane of its split, or in a new split with it, and shows it unless `focus` is
+  // false.
+  bool OpenBeside(tabs::TabInterface* page,
+                  const content::OpenURLParams& params,
+                  bool focus,
+                  base::OnceCallback<void(content::NavigationHandle&)>&
+                      navigation_handle_callback,
+                  content::WebContents** result);
+  // Closes `peek`, then opens a link of its page as if from its parent's: only
+  // once its tab has closed, since its page may ask before it's left, and stay.
+  void OpenBesideParent(tabs::TabInterface* peek,
+                        const content::OpenURLParams& params,
+                        base::OnceCallback<void(content::NavigationHandle&)>
+                            navigation_handle_callback);
   // The page `contents` a link opened beside `source` becomes the trailing,
   // focused pane of a split with it.
   void SplitWithNewPage(tabs::TabInterface* source,
-                        content::WebContents* contents);
+                        content::WebContents* contents,
+                        bool focus = true);
   // A pane's page took keyboard focus, as from a click in it.
   void PaneFocused(content::WebContents* contents);
   void Watch(tabs::TabInterface* tab);

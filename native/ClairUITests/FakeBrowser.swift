@@ -1073,6 +1073,10 @@ final class FakeBrowser: NSObject, ClairBrowser {
     }
   }
 
+  /// What the engine copies of a Peek's page as it closes; nil for a copy
+  /// that failed.
+  var peekPicture: NSImage?
+
   /// Keeps an Esc in the active Peek, as its page does with a dialog open.
   func keepEscape(for duration: TimeInterval = 1) {
     clairWindow?.peekDidKeepEscape(for: duration)
@@ -1248,8 +1252,9 @@ final class FakeBrowser: NSObject, ClairBrowser {
 
   fileprivate func closePeekHere(of tabID: TabID) {
     guard let peek = peek(of: tabID) else { return }
-    // As the engine: the parent stops reporting its closing Peek, then
-    // becomes active, then the Peek goes once its page has unloaded.
+    // As the engine: the shown Peek is pictured, the parent stops reporting
+    // it, then becomes active, then the Peek goes once its page has unloaded.
+    if activeTabID == peek.tabID { clairWindow?.peekWillClose(peek.tabID, picture: peekPicture) }
     beginClosingPeek(of: peek.peekParentID)
     if activeTabID == peek.tabID {
       setActive(peek.peekParentID)
@@ -1778,6 +1783,7 @@ final class RecordingWindow: NSObject, ClairWindow {
   func browserDidClose() { calls.append("closed") }
   func closeSelection() -> Bool { false }
   func peekDidKeepEscape(for duration: TimeInterval) { calls.append("keptEscape \(duration)") }
+  func peekWillClose(_ peekID: TabID, picture: NSImage?) { calls.append("peekWillClose \(peekID)") }
   func showBookmarkDialog(_ bookmark: any ClairBookmark) { calls.append("bookmarkDialog \(bookmark.bookmarkID)") }
   func showBookmarksBarNotice() { calls.append("bookmarksBarNotice") }
 }

@@ -229,18 +229,17 @@ enum SplitLogic {
 
   /// What the link status reads for a link `url`, with `modifiers` held:
   /// Option names the split, and Shift the Peek while the Peek preference is
-  /// on; in a Peek, where neither applies, the URL alone.
+  /// on, but in a Peek, where it opens a tab.
   static func linkStatus(
     url: String, modifiers: NSEvent.ModifierFlags, opensPeekOnShiftClick: Bool, inPeek: Bool
   ) -> String {
     let flags = modifiers.intersection([.option, .shift, .command, .control])
-    guard !inPeek else { return url }
     if flags == .option {
       return String(
         localized: "Open \(url) in Split View", bundle: #bundle,
         comment: "Status at the page's bottom while Option is held over a link. The placeholder is the link's address.")
     }
-    if flags == .shift && opensPeekOnShiftClick {
+    if flags == .shift && opensPeekOnShiftClick && !inPeek {
       return String(
         localized: "Open \(url) in Peek", bundle: #bundle,
         comment: """

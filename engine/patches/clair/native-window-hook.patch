@@ -293,7 +293,7 @@
  
    if ((browser_->GetType() == BrowserWindowInterface::Type::TYPE_DEVTOOLS)) {
      DevToolsWindow* window = DevToolsWindow::AsDevToolsWindow(source);
-@@ -725,6 +734,13 @@
+@@ -725,6 +734,14 @@
      const blink::mojom::WindowFeatures& window_features,
      bool user_gesture,
      bool* was_blocked) {
@@ -301,13 +301,14 @@
 +  // a Peek, and one Option+clicked in a split.
 +  content::WebContents* clair_link_result = nullptr;
 +  if (clair::MaybeOpenLink(&*browser_, source, new_contents, target_url,
-+                           disposition, user_gesture, &clair_link_result)) {
++                           disposition, window_features.user_chose_disposition,
++                           user_gesture, &clair_link_result)) {
 +    return clair_link_result;
 +  }
    // Handle a window.open() split tab request. The renderer chooses a tab or
    // popup disposition as the fallback, and the browser decides whether to
    // create the split. The renderer doesn't send the request if the user's
-@@ -875,6 +891,10 @@
+@@ -875,6 +892,10 @@
  
  void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
                                                   const GURL& url) {
@@ -318,7 +319,7 @@
    std::vector<StatusBubble*> status_bubbles =
        browser_ui_controller_->GetStatusBubbles();
    for (StatusBubble* status_bubble : status_bubbles) {
-@@ -901,6 +921,11 @@
+@@ -901,6 +922,11 @@
      exclusive_access_manager_->OnUserInput();
    }
  

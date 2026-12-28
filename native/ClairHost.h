@@ -1643,14 +1643,23 @@ NS_SWIFT_NAME(ClairWindow)
 // Read each time a link opens.
 @property(nonatomic, readonly) BOOL opensPeekOnShiftClick;
 
-// Whether a link to another site clicked in a pinned tab's or favorite's page
-// opens in a Peek rather than navigating it. Read each time such a link opens.
+// Whether a link clicked in a pinned tab's or favorite's page opens in a Peek
+// when it leads to another site, rather than navigating it, or asks for a new
+// tab, as with target="_blank" or window.open(). Read each time such a link
+// opens.
 @property(nonatomic, readonly) BOOL opensPeekForOtherSites;
 
 // --- Peek ---
-// The active Peek's page kept an Esc for itself. For `duration` seconds,
-// another Esc closes the Peek; ClairUI shows Confirm for as long.
+// The active Peek's page hasn't handed an Esc back, half a second after it was
+// pressed. For `duration` seconds, another Esc closes the Peek; ClairUI shows
+// Confirm for as long.
 - (void)peekDidKeepEscape:(NSTimeInterval)duration NS_SWIFT_NAME(peekDidKeepEscape(for:));
+// The shown Peek is about to close, before the tab list says so and while its
+// page still shows: `picture` is its page as it is now, in points, or nil when
+// the copy failed. ClairUI shrinks it away with the Peek's card. A Peek whose
+// page closes itself goes without this.
+- (void)peekWillClose:(ClairTabID)peekID
+              picture:(nullable NSImage *)picture NS_SWIFT_NAME(peekWillClose(_:picture:));
 
 // --- Tabs and Spaces ---
 // The tabs themselves reach ClairUI through the host's ClairSpacesObserver.

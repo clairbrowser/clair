@@ -514,6 +514,15 @@ class ClairBrowserWindow : public BrowserWindow {
   // parent.
   void OpenPeekInSplit(tabs::TabInterface* tab);
 
+  // Copies the page of `tab`, never its Peek's, and hands `done` the copy, or an
+  // empty bitmap once `limit` is up.
+  void CopyPage(tabs::TabInterface* tab,
+                base::OnceCallback<void(const SkBitmap&)> done,
+                base::TimeDelta limit = base::Milliseconds(400));
+  // Such a copy in points, as the card lays the page out, or nil for an empty
+  // one.
+  NSImage* PageImageFrom(const SkBitmap& copy) const;
+
   // --- Window groups ---
   // Whether the window is a member its group has ordered out.
   bool IsHiddenMember() const;
@@ -845,16 +854,11 @@ class ClairBrowserWindow : public BrowserWindow {
   void CancelPendingTake();
   // The copy of the still's page came after the tab left.
   void SetStillImage(tabs::TabHandle handle, const SkBitmap& copy);
-  NSImage* StillImageFrom(const SkBitmap& copy) const;
   // Before `old_contents` and the pages shown with it are hidden, copies each
   // one that stops being shown, `shown` being the pages shown from now on, and
   // keeps it as its preview.
   void KeepPreviews(content::WebContents* old_contents,
                     const std::set<content::WebContents*>& shown);
-  // Copies `row`'s page, waiting at most 250 ms, and hands `done` the copy, or
-  // an empty bitmap.
-  void CopyPage(tabs::TabInterface* row,
-                base::OnceCallback<void(const SkBitmap&)> done);
   // Moves `row` and its Peek from `from` to this window's strip, keeping
   // their place in the Space's list. Activates nothing.
   void MoveFamilyHere(ClairBrowserWindow* from, tabs::TabInterface* row);

@@ -91,7 +91,11 @@ struct SplitLogicTests {
       SplitLogic.linkStatus(url: url, modifiers: .shift, opensPeekOnShiftClick: true, inPeek: false)
         == "Open https://example.com/ in Peek")
     #expect(SplitLogic.linkStatus(url: url, modifiers: .shift, opensPeekOnShiftClick: false, inPeek: false) == url)
-    #expect(SplitLogic.linkStatus(url: url, modifiers: .option, opensPeekOnShiftClick: true, inPeek: true) == url)
+    // In a Peek, Option+click splits its tab, and Shift+click opens a tab.
+    #expect(
+      SplitLogic.linkStatus(url: url, modifiers: .option, opensPeekOnShiftClick: true, inPeek: true)
+        == "Open \(url) in Split View")
+    #expect(SplitLogic.linkStatus(url: url, modifiers: .shift, opensPeekOnShiftClick: true, inPeek: true) == url)
     #expect(SplitLogic.linkStatus(url: url, modifiers: [.option, .command], opensPeekOnShiftClick: true, inPeek: false) == url)
   }
 

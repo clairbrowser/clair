@@ -7,11 +7,18 @@
 
 #include "content/public/browser/navigation_throttle.h"
 
+class ClairBrowserWindow;
+
 namespace content {
 class NavigationThrottleRegistry;
+class WebContents;
 }  // namespace content
 
 namespace clair {
+
+// The window whose pinned tab's or favorite's page `contents` is, when its
+// preference opens Peeks for that page's links; null otherwise.
+ClairBrowserWindow* PinnedPeekWindowFor(content::WebContents* contents);
 
 // A link to another site clicked in a pinned tab's or favorite's page opens in
 // a Peek of that tab instead of navigating it, while the window's preference is

@@ -1427,18 +1427,18 @@ menu_beside() {
   probe "key escape" "sleep 0.5" >/dev/null
   away
 }
-# Close's Confirm, which shows for a second after the page keeps an Esc: the
-# accessibility elements after one Esc, and once it has gone, the pixels after
-# another, captured once.
+# Close's Confirm, which shows for a second from half a second after an Esc the
+# page keeps: the accessibility elements after one Esc, and once it has gone,
+# the pixels after another, captured once.
 confirm() {
   local rect
   rect="$(page_rect)"
   [[ -n "$rect" ]] || die "$mode, $state: nothing to capture"
-  probe "key escape" "sleep 0.3" tree | elements >"$dir/$state.tree"
+  probe "key escape" "sleep 0.8" tree | elements >"$dir/$state.tree"
   IFS=, read -r x y w h <<<"$rect"
   echo "captured: {{$((x - wx)), $((y - wy))}, {$w, $h}} from the browser window's corner" >"$dir/$state.where"
   sleep 1.5
-  probe "key escape" "sleep 0.25" >/dev/null
+  probe "key escape" "sleep 0.8" >/dev/null
   screencapture -x -R "$rect" "$dir/$state.1.png"
   sleep 1.5
 }

@@ -103,6 +103,17 @@ enum GlyphInk {
   }
 }
 
+/// The round buttons' fill beside a Peek: white, or in Dark Mode black with a
+/// little of the accent colour.
+enum PeekFill {
+  static let buttonColor = NSColor(
+    light: { _ in .white },
+    dark: { appearance in
+      let accent = NSColor.controlAccentColor.faded(1, in: appearance)
+      return NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1).blended(withFraction: 0.3, of: accent) ?? .black
+    })
+}
+
 /// The pinned section's fills, as contrasts against the sidebar
 /// (docs/reference/arc-sidebar-rows.md): black overlays in Light Mode, white
 /// in Dark Mode.

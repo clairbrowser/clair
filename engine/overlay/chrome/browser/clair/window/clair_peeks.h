@@ -10,10 +10,11 @@
 #include <set>
 #include <vector>
 
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
@@ -21,6 +22,7 @@
 
 class ClairBrowserWindow;
 class GURL;
+class SkBitmap;
 class TabStripModel;
 
 namespace content {
@@ -39,8 +41,12 @@ struct NativeWebKeyboardEvent;
 // commands and Esc that treat them as one.
 class ClairPeeks : public TabStripModelObserver {
  public:
+  // How long the page has to hand an Esc back before it counts as kept.
+  static constexpr base::TimeDelta kEscapeAnswerTime = base::Milliseconds(500);
   // How long an Esc the page kept arms the next one to close the Peek.
   static constexpr base::TimeDelta kConfirmDuration = base::Seconds(1);
+  // The longest a close waits for the picture of the Peek's page.
+  static constexpr base::TimeDelta kPictureTimeout = base::Milliseconds(80);
 
   explicit ClairPeeks(ClairBrowserWindow* window);
   ClairPeeks(const ClairPeeks&) = delete;
@@ -84,8 +90,19 @@ class ClairPeeks : public TabStripModelObserver {
       bool user_gesture);
 
   // Closes the Peek of `tab` (its parent or the Peek itself), with its
-  // leave-page confirmation, after making the parent active.
+  // leave-page confirmation, after making the parent active. One that shows
+  // first has its page pictured, for ClairUI to animate out, so it closes a
+  // moment later.
   void Close(tabs::TabInterface* tab);
+  // The same, making `pane`, the other pane of the parent's split, active
+  // instead. Neither becomes active once the user has chosen another tab.
+  void CloseShowing(tabs::TabInterface* tab, tabs::TabInterface* pane);
+  // The same, running `closed` once the Peek's tab has closed and its parent is
+  // active. Not when its page is kept, as from its leave-page confirmation, or
+  // the Peek stops being one meanwhile.
+  void CloseThen(tabs::TabInterface* tab, base::OnceClosure closed);
+  // The user kept the page of `contents`, which was asked before it closed.
+  void CloseDeclined(content::WebContents* contents);
   // Closes the Peek after the current task, as from a key event the Peek's
   // own WebContents is still handling.
   void CloseSoon(tabs::TabInterface* peek);
@@ -119,8 +136,6 @@ class ClairPeeks : public TabStripModelObserver {
   content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
       const input::NativeWebKeyboardEvent& event);
   bool HandleKeyboardEvent(const input::NativeWebKeyboardEvent& event);
-  // The Peek's page used an Esc: arms Confirm.
-  void EscapeKept(content::WebContents* peek);
 
   // TabStripModelObserver:
   void OnTabStripModelChanged(TabStripModel* model,
@@ -129,7 +144,6 @@ class ClairPeeks : public TabStripModelObserver {
   void OnTabStripModelDestroyed(TabStripModel* model) override;
 
  private:
-  class EscapeWatcher;
   struct Pair {
     Pair(tabs::TabHandle parent, tabs::TabHandle peek);
     Pair(Pair&&);
@@ -138,13 +152,17 @@ class ClairPeeks : public TabStripModelObserver {
 
     tabs::TabHandle parent;
     tabs::TabHandle peek;
-    std::unique_ptr<EscapeWatcher> escape_watcher;
     // The Peek is closing: its parent shows alone, and activating the parent
     // doesn't bring the Peek back. Cleared if the Peek becomes active again,
     // as after its leave-page confirmation is declined.
     bool closing = false;
     // CloseWebContentsAt ran for the Peek, so it isn't asked again.
     bool close_requested = false;
+    // The Peek closes once the picture of its page is taken.
+    bool picturing = false;
+    // What CloseShowing() and CloseThen() asked of the close under way.
+    tabs::TabHandle show_next = tabs::TabHandle::Null();
+    std::vector<base::OnceClosure> closed;
   };
 
   TabStripModel* strip() const { return model_; }
@@ -161,6 +179,8 @@ class ClairPeeks : public TabStripModelObserver {
   void AddPair(tabs::TabInterface* parent, tabs::TabInterface* peek);
   // Forgets the pair; the Peek, if still there, becomes a normal tab.
   void Unlink(std::vector<Pair>::iterator pair);
+  // Close(), once `picture` of the Peek's page has come, empty without one.
+  void FinishClose(tabs::TabHandle peek, const SkBitmap& picture);
   // Marks the Peek as closing before its parent becomes active.
   void BeginClosing(std::vector<Pair>::iterator pair);
   // Closes the Peek's tab, once.
@@ -195,6 +215,9 @@ class ClairPeeks : public TabStripModelObserver {
   // The tab of the active Peek, or null.
   tabs::TabInterface* ActivePeek() const;
   bool IsConfirmArmed(const tabs::TabInterface* peek) const;
+  // The Peek's page hasn't handed an Esc back in `kEscapeAnswerTime`, as it
+  // used it, is still busy with it, or has it in a text field: arms Confirm.
+  void EscapeKept();
 
   const raw_ptr<ClairBrowserWindow> window_;
   raw_ptr<TabStripModel> model_;
@@ -203,11 +226,17 @@ class ClairPeeks : public TabStripModelObserver {
   std::vector<tabs::TabHandle> orphans_;
   // Parents to activate because their Peek closed while active.
   std::vector<tabs::TabHandle> parents_to_activate_;
+  // What waited for a Peek's tab to close, to run once its parent is active.
+  std::vector<base::OnceClosure> closed_;
   // Parents whose Peek left on its own, to hide unless shown.
   std::vector<tabs::TabHandle> parents_to_hide_;
   bool repair_posted_ = false;
   // While this moves tabs itself, moves don't unlink anything.
   bool moving_ = false;
+  // The Esc a page hasn't handed back yet: the Peek it was pressed in, and the
+  // time it has left. Another Esc meanwhile closes the Peek.
+  std::optional<tabs::TabHandle> escape_peek_;
+  base::OneShotTimer escape_timer_;
   // Confirm: the Peek it's armed for, and until when.
   std::optional<tabs::TabHandle> confirm_peek_;
   base::TimeTicks confirm_until_;

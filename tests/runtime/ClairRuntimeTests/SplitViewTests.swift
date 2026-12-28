@@ -452,8 +452,8 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// Option+click: on a single page it splits with the link; in a split it
   /// loads in the other pane, with Back; from a pinned tab it splits instead
-  /// of a Peek; inside a Peek it's a plain click; the context menu's Open
-  /// Link in Split View does the same. None downloads.
+  /// of a Peek; inside a Peek it closes the Peek and splits its tab; the
+  /// context menu's Open Link in Split View does the same. None downloads.
   func testOptionClickAndTheContextMenu() async throws {
     let (browser, links, counter) = try await startWithLinks()
     defer {
@@ -505,7 +505,8 @@ final class SplitViewTests: NativeWindowTestCase {
     try browser.chooseViewItem("Separate Tabs")
     _ = await browser.waitForSplitRows { $0.isEmpty }
 
-    // Inside a Peek, Option+click is a plain click.
+    // Inside a Peek, Option+click closes it and opens the link beside its
+    // tab's page, once its page has agreed to be left.
     let peekTarget = try await browser.open(url("peek.html"))
     defer { peekTarget.close() }
     _ = await browser.waitForActiveRow("Clair Peek links")
@@ -513,14 +514,30 @@ final class SplitViewTests: NativeWindowTestCase {
     try require(browser.peek.waitForExistence(timeout: 15), "Shift+click showed no Peek")
     let inPeek = try await browser.session(endingWith: "?plain")
     _ = try await inPeek.evaluate(
-      "document.body.insertAdjacentHTML('beforeend', '<a id=\"go\" href=\"/pages/counter.html?in-peek\">go</a>'); 1")
+      """
+      document.body.insertAdjacentHTML('beforeend', '<a id="go" href="/pages/counter.html?in-peek">go</a>');
+      window.guard = true;
+      addEventListener('beforeunload', (event) => { if (window.guard) event.preventDefault(); });
+      1
+      """)
     try await inPeek.optionClick("go")
-    let navigated = await browser.waitForTarget("?in-peek")
-    XCTAssertTrue(navigated, "Option+click inside a Peek didn't navigate it")
-    XCTAssertTrue(browser.peek.exists, "Option+click inside a Peek closed it")
-    XCTAssertTrue(browser.splitRows.isEmpty, "Option+click inside a Peek made a split")
+    let stay = browser.ui.buttons["Cancel"]
+    try require(stay.waitForExistence(timeout: 15), "Option+click in the Peek didn't ask about its page")
+    XCTAssertTrue(browser.splitRows.isEmpty, "Option+click made a split before the Peek's page was left")
+    stay.click()
+    _ = try await inPeek.evaluate("window.guard = false; 1")
+    XCTAssertTrue(browser.peek.waitForExistence(timeout: 10), "Staying on the Peek's page lost the Peek")
+    XCTAssertTrue(browser.splitRows.isEmpty, "Staying on the Peek's page made a split")
+    try await inPeek.optionClick("go")
+    let peekSplit = await browser.waitForSplitRows { $0 == ["Clair Peek links, Counter in-peek"] }
+    XCTAssertTrue(peekSplit, "Option+click inside a Peek didn't split its tab: \(browser.splitRows)")
+    let peekClosed = await browser.waitForTarget("?plain", open: false)
+    XCTAssertTrue(peekClosed, "Option+click inside a Peek left it open")
+    XCTAssertFalse(browser.peek.exists, "Option+click inside a Peek still shows it")
     inPeek.close()
-    browser.ui.typeKey(.escape, modifierFlags: [])
+    try browser.chooseViewItem("Separate Tabs")
+    let separated = await browser.waitForSplitRows { $0.isEmpty }
+    try require(separated, "Separate Tabs left the split")
 
     // From a pinned tab, a link to another site splits rather than Peeks.
     let pins = try await browser.open(url("pins.html"))
