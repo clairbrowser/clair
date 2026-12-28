@@ -13,7 +13,7 @@
 
 ## 3. Checks
 
-- [ ] 3.1 Unit tests for each decision above
-- [ ] 3.2 Runtime: a held press and Cmd+click on back, in an existing launch
+- [x] 3.1 Unit tests for each decision above
+- [x] 3.2 Runtime: a held press and Cmd+click on back, in an existing launch
 - [ ] 3.3 `resize-walk.sh` and `compare.sh` on the states and modes touched
-- [ ] 3.4 Sync the specs, and the Changie fragments
+- [x] 3.4 Sync the specs, and the Changie fragments
