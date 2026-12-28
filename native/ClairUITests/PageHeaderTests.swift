@@ -29,8 +29,12 @@ struct PageHeaderTests {
     let toolbar = ToolbarPreference(defaults: defaults)
     toolbar.isOn = true
     browser = FakeBrowser(host: host)
+    // And its own colours: once a test has started the native layer, windows
+    // share its record, and every fake host counts its tabs from the same ID,
+    // so a tab here would have the colour of another test's.
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
+      browser: browser, spaces: browser.spaces, pageColors: PageColors(),
+      preferences: SidebarPreferences(defaults: defaults),
       peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
       toolbarPreference: toolbar)
     browser.clairWindow = controller
