@@ -60,8 +60,9 @@ final class TabSwitcherTests: NativeWindowTestCase {
   /// tab-switcher: a quick Ctrl+Tab goes back with no panel; held, the panel
   /// lists the recent tabs, the second selected; releasing Ctrl, Esc and a
   /// click choose or keep a tab; Opt+Cmd+Down still steps through the rows,
-  /// and Close Tabs Below and Cmd+number still work; and a link opened in the
-  /// background is the second card.
+  /// and Close Tabs Below and Cmd+number still work; a link opened in the
+  /// background is the second card; and W closes the shown tab with the panel
+  /// up, where the pointer then chooses a card.
   func testCtrlTabGoesBackToRecentTabs() async throws {
     let (browser, a) = try await startWithPage("counter.html?a")
     let b = try await browser.open(counter("b"))
@@ -145,6 +146,26 @@ final class TabSwitcherTests: NativeWindowTestCase {
       Array(background.labels.prefix(3)), ["root", "A", "Counter c"], "The background tab isn't the second card")
     shown = await browser.waitForActiveRow("A")
     XCTAssertTrue(shown, "Releasing Ctrl didn't show the background tab: \(browser.activeRow ?? "none")")
+
+    // W closes the shown tab, the first card, as the engine closes any, and
+    // the panel stays, which never has the keyboard but follows the pointer.
+    var cards: [String] = []
+    var pointed: Int?
+    _ = holdingCtrl(browser) { browser in
+      browser.ui.typeKey(.leftArrow, modifierFlags: .control)
+      browser.ui.typeKey("w", modifierFlags: .control)
+      cards = browser.switcherCards.map(\.label)
+      guard cards.count > 1 else { return }
+      browser.switcherCards[1].hover()
+      pointed = browser.switcherCards.firstIndex(where: \.isSelected)
+    }
+    XCTAssertEqual(Set(cards), ["root", "Counter c", "Counter b"], "W didn't take the shown tab's card off the panel")
+    XCTAssertEqual(pointed, 1, "The pointer didn't highlight the card it moved onto")
+    let gone = await browser.waitForTabs { !$0.contains("A") }
+    XCTAssertTrue(gone, "W didn't close the shown tab: \(browser.tabTitles)")
+    try require(cards.count > 1, "The panel has no second card")
+    shown = await browser.waitForActiveRow(cards[1])
+    XCTAssertTrue(shown, "Releasing Ctrl didn't show the card under the pointer: \(browser.activeRow ?? "none")")
   }
 
   /// tab-switcher, "Another Space": a tab shown in another Space comes back

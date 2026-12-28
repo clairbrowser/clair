@@ -122,6 +122,12 @@ enum PinFill {
     light: NSColor(white: 0, alpha: 0.065), dark: NSColor(white: 1, alpha: 0.065))
 }
 
+/// The ink a favicon of one colour is drawn in where its own would be lost
+/// (`PageIconView.adaptsFavicon`).
+enum FaviconFill {
+  static let inkColor = NSColor(light: NSColor(white: 0, alpha: 0.85), dark: NSColor(white: 1, alpha: 0.92))
+}
+
 /// The fills of the square that stands for a missing favicon
 /// (`BlankPageIcon`), by place.
 enum BlankIconFill {

@@ -87,6 +87,11 @@ extension BrowserWindowController: TabSwitcherHost {
     return recents.ids.filter { tabs[$0] != nil }
   }
 
+  /// Its Peek's and its split's other tab are the row's too.
+  var shownRow: TabID? {
+    RecentTabs.row(of: model.isShowingStill ? model.stillTabID : model.activeTabID, in: switcherTabs)
+  }
+
   func switcherCards(for entries: [TabID]) -> [SwitcherCard] {
     let tabs = switcherTabs
     return entries.compactMap { SwitcherCard.make($0, in: tabs) }
@@ -102,5 +107,14 @@ extension BrowserWindowController: TabSwitcherHost {
 
   func showFromSwitcher(_ tabID: TabID) {
     browser?.show(tab: tabID)
+  }
+
+  func closeFromSwitcher(_ tabID: TabID) {
+    guard let tab = switcherTabs[tabID] else { return }
+    if tab.splitPartnerID != ClairTabIDNone {
+      browser?.closeSplit(of: tabID)
+    } else {
+      browser?.close(tab: tabID)
+    }
   }
 }

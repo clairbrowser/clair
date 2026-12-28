@@ -41,6 +41,15 @@ final class PageIconView: ElementView {
     }
   }
 
+  /// Whether a favicon's corners are clipped, and one of a single colour that
+  /// would be lost on what's behind it, dark in Dark Mode or light in Light
+  /// Mode, is drawn in an ink that shows.
+  var adaptsFavicon = false {
+    didSet { if adaptsFavicon != oldValue { needsDisplay = true } }
+  }
+  /// A clipped favicon's corner radius, as a share of its side.
+  private static let faviconCornerShare: CGFloat = 0.22
+
   /// The symbol it draws, in its colour, for `.globe` and `.incognito`.
   private var symbol: (image: NSImage, color: NSColor)?
   private var spinner: NSProgressIndicator?
@@ -104,10 +113,7 @@ final class PageIconView: ElementView {
   override func draw(_ dirtyRect: NSRect) {
     switch icon {
     case .favicon(let favicon):
-      NSGraphicsContext.current?.imageInterpolation = .high
-      favicon.draw(
-        in: centred(NSSize(width: faviconSize, height: faviconSize)), from: .zero, operation: .sourceOver,
-        fraction: 1, respectFlipped: true, hints: nil)
+      draw(favicon, in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .blank(let blank):
       blank.draw(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe, .incognito:
@@ -118,6 +124,28 @@ final class PageIconView: ElementView {
         scale: scale, context: context)
     case .spinner, nil:
       break
+    }
+  }
+
+  private func draw(_ favicon: NSImage, in place: NSRect) {
+    guard let current = NSGraphicsContext.current else { return }
+    let context = current.cgContext
+    context.saveGState()
+    defer { context.restoreGState() }
+    current.imageInterpolation = .high
+    if adaptsFavicon {
+      context.addPath(
+        CGPath.continuousRoundedRect(place, cornerRadius: place.width * Self.faviconCornerShare))
+      context.clip()
+    }
+    let isLost = adaptsFavicon && IconColor.glyphTone(of: favicon) == (effectiveAppearance.isDark ? .black : .white)
+    if isLost { context.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
+    favicon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    if isLost {
+      context.setBlendMode(.sourceIn)
+      context.setFillColor(FaviconFill.inkColor.cgColor)
+      context.fill(place)
+      context.endTransparencyLayer()
     }
   }
 
@@ -165,7 +193,7 @@ struct BlankPageIcon: Equatable {
   let cornerShare: CGFloat
   let color: NSColor
 
-  /// A card of the tab switcher, below its preview and in a blank one.
+  /// A card of the tab switcher, below its preview.
   static let switcher = BlankPageIcon(sizeShare: 1, cornerShare: 4.5 / 16, color: BlankIconFill.switcherColor)
   /// A tab's row, a pinned tab's, and a split's chips.
   static let row = BlankPageIcon(sizeShare: 14 / 16, cornerShare: 3 / 16, color: BlankIconFill.rowColor)
