@@ -106,6 +106,45 @@ final class SiteSearchTests: NativeWindowTestCase {
     let incognitoField = browser.element("clair.commandBarField", in: incognito)
     try require(incognitoField.waitForExistence(timeout: 10), "The incognito window didn't open the command bar")
     try await type("you", into: incognitoField, browser, offers: "Search YouTube")
+    try await optionReturnSwitchesToAnotherIncognitoWindowsTab(browser)
+  }
+
+  /// No tab moves between incognito windows, so Option+Return on one's in
+  /// another switches to it, rather than close the bar with nothing done
+  /// (command-bar spec, "Opening a row in a split"). Starts in an incognito
+  /// window with its command bar open.
+  private func optionReturnSwitchesToAnotherIncognitoWindowsTab(_ browser: Browser) async throws {
+    func page(_ name: String) -> String { url("index.html?\(name)") }
+    func enter(_ name: String) async throws {
+      browser.ui.typeKey("a", modifierFlags: .command)
+      browser.ui.typeText(page(name) + "\n")
+      let opened = await browser.waitForTarget("?\(name)")
+      try require(opened, "The incognito window didn't open ?\(name)")
+    }
+    try await enter("private")
+    browser.ui.typeKey("t", modifierFlags: .command)
+    try await enter("cover")
+    let tab = try await browser.session(endingWith: "?private")
+    defer { tab.close() }
+    let covered = await Harness.wait(for: 10) { try await browser.visibility(of: tab) == "hidden" }
+    try require(covered, "The first incognito tab still shows")
+    browser.ui.typeKey("n", modifierFlags: [.command, .shift])
+    let windows = browser.ui.windows.containing(.staticText, identifier: "Incognito")
+    let second = await Harness.wait(for: 30) { windows.count == 2 }
+    try require(second, "No second incognito window opened")
+    try await enter("own")
+    browser.ui.typeKey("t", modifierFlags: .command)
+    browser.ui.typeText(page("private"))
+    let row = browser.ui.descendants(matching: .any).matching(
+      NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS 'Switch to Tab'")
+    ).firstMatch
+    try require(row.waitForExistence(timeout: 15), "The other incognito window's tab isn't offered")
+    for _ in 0..<5 where !row.isSelected { browser.ui.typeKey(.downArrow, modifierFlags: []) }
+    browser.ui.typeKey(.return, modifierFlags: .option)
+    let switched = await Harness.wait(for: 10) { try await browser.visibility(of: tab) == "visible" }
+    XCTAssertTrue(switched, "Option+Return didn't switch to the other incognito window's tab")
+    let copies = try await browser.pageTargets().filter { $0.url.hasSuffix("?private") }.count
+    XCTAssertEqual(copies, 1, "Option+Return opened the page again")
   }
 
   /// One of the default profile's search engines, as its database has it.
