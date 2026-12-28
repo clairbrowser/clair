@@ -1251,8 +1251,8 @@ NS_SWIFT_NAME(ClairWindowControls)
 // in points. The other buttons follow at AppKit's spacing.
 @property(nonatomic) CGPoint windowControlsOrigin;
 
-// Whether the buttons are hidden, as while the sidebar is hidden or a page is
-// in full screen.
+// Whether the buttons are hidden, as while the sidebar is hidden. In full
+// screen they're in the title bar macOS reveals at the top of the screen.
 @property(nonatomic) BOOL windowControlsHidden;
 
 @end
@@ -1717,6 +1717,9 @@ NS_SWIFT_NAME(ClairWindow)
 // with its key between bars, or nil to hide it if it still shows. ClairUI
 // hides it by itself after the popup's time.
 - (void)showExclusiveAccessNotice:(nullable NSString *)text NS_SWIFT_NAME(showExclusiveAccessNotice(_:));
+// Whether the last exclusive-access notice still shows: its time may have
+// passed, or another notice, such as Copy URL's, taken its place.
+@property(nonatomic, readonly) BOOL showsExclusiveAccessNotice;
 // The active page's zoom changed to `percent`, such as 110: the popup in the
 // card's top-trailing corner shows the level.
 - (void)showZoomLevel:(NSInteger)percent NS_SWIFT_NAME(showZoomLevel(_:));

@@ -206,10 +206,14 @@ class ClairExclusiveAccessContext : public ExclusiveAccessContext {
   // is in. Returns whether the key was taken.
   bool DeferExitWhileEntering(NSEvent* event);
 
-  // An Esc key-down in the window's own full screen, as Arc counts them:
-  // the first shows "esc again to exit fullscreen", a second soon after leaves
-  // full screen. Returns whether it counted, so the window doesn't leave full
-  // screen on it itself.
+  // An Esc on its way to the page, which has it first: one the page uses
+  // never comes back to be counted, and ends the count.
+  void EscapeReachesPage(NSEvent* event);
+
+  // An Esc key-down that nothing used, in the window's own full screen: the
+  // first shows "esc again to exit fullscreen", and another while that notice
+  // shows leaves full screen. Returns whether it counted, so the window doesn't
+  // leave full screen on it itself.
   bool CountEscapeTap(NSEvent* event);
 
  private:
@@ -226,8 +230,10 @@ class ClairExclusiveAccessContext : public ExclusiveAccessContext {
   // Between asking the window for full screen and its getting there.
   bool entering_window_fullscreen_ = false;
   bool exit_when_entered_ = false;
-  // The last Esc tap's event timestamp, or 0.
-  NSTimeInterval last_escape_tap_ = 0;
+  // Whether the last notice asked for another Esc.
+  bool asked_for_escape_ = false;
+  // The timestamp of the Esc the page has, until it comes back unused, or 0.
+  NSTimeInterval escape_with_page_ = 0;
   // Whether Chromium's bubble would show, which it asks.
   bool notice_visible_ = false;
   // Whether ClairUI may still show the notice, until the mode ends.
@@ -629,8 +635,8 @@ class ClairBrowserWindow : public BrowserWindow {
   // Returns whether the event was used.
   bool HandleExclusiveAccessKey(NSEvent* event);
   // An Esc nothing in the window used, from cancelOperation:. In the
-  // window's own full screen it counts towards the double tap that leaves it;
-  // returns whether it did.
+  // window's own full screen it counts towards the two that leave it; returns
+  // whether it did.
   bool CountEscapeTap(NSEvent* event);
   void WindowFullscreenChanged(bool entered);
   // The close button: Chromium's close flow, which may keep the window open.
