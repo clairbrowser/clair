@@ -13,7 +13,7 @@
 - **The hover fill is a layer of its own** under the glyph, no longer the button's background, so it can shrink about its middle while the glyph stays.
 - **The glyph's colour is animated as a number**, from its resting colour's opacity to 92 %, through the view's animator. A cross-fade would show a glyph twice while it moves, and would need the layer of AppKit's private image view.
 - **A glyph's tint can change while it turns** (`RotatingGlyphView`), as a click on the chevron both releases the press and starts the turn: a new tint redraws the picture the turn is moving, without ending the turn.
-- **The active row's shadow is a layer of its own, masked to what's outside the row**, since the row's fill is translucent.
+- **The active row's shadow is a view of its own, masked to what's outside the row**, since the row's fill is translucent.
 - **Rows no longer hear whether the window is key**: nothing they draw depends on it.
 
 ## Risks / Trade-offs

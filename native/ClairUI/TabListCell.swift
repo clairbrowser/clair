@@ -320,24 +320,14 @@ final class TabListRowBox: ElementView {
 
 /// A rounded fill, with the active row's shadow or none.
 final class PillView: NSView {
-  /// The active row's shadow.
-  enum RowShadow {
-    static let radius: CGFloat = 0.8
-    static let y: CGFloat = 1
-    /// How far outside the row it still shows.
-    static let reach = y + 4 * radius
-  }
-
   private let fillLayer = CALayer()
-  /// The active row's shadow, made as the pill first casts it. It's masked to
-  /// what is outside the pill: under the translucent fill, it would show
-  /// through as a grey tint.
-  private(set) var shadowLayer: CALayer?
+  /// The active row's shadow, for a pill that has been one.
+  private var rowShadow: RowShadowView?
 
   var cornerRadius: CGFloat = 0 {
     didSet {
       fillLayer.cornerRadius = cornerRadius
-      if cornerRadius != oldValue { needsLayout = true }
+      rowShadow?.cornerRadius = cornerRadius
     }
   }
   var fill: NSColor? {
@@ -355,8 +345,8 @@ final class PillView: NSView {
   var hasShadow = false {
     didSet {
       guard hasShadow != oldValue else { return }
-      if hasShadow, shadowLayer == nil { makeShadow() }
-      updateColors()
+      let shadow = rowShadow ?? addRowShadow()
+      shadow.isHidden = !hasShadow
     }
   }
   /// A shadow of its own, cast by the fill, whatever the row.
@@ -394,39 +384,22 @@ final class PillView: NSView {
     hasShadow = isActive
   }
 
-  private func makeShadow() {
-    let shadow = CALayer()
-    shadow.shadowRadius = RowShadow.radius
-    // Down, as the layer's geometry runs.
-    shadow.shadowOffset = CGSize(width: 0, height: RowShadow.y)
-    let mask = CAShapeLayer()
-    mask.fillRule = .evenOdd
-    shadow.mask = mask
-    layer?.insertSublayer(shadow, below: fillLayer)
-    shadowLayer = shadow
-    placeShadow()
+  private func addRowShadow() -> RowShadowView {
+    let shadow = RowShadowView()
+    shadow.cornerRadius = cornerRadius
+    addSubview(constrained: shadow)
+    NSLayoutConstraint.activate([
+      shadow.leadingAnchor.constraint(equalTo: leadingAnchor), shadow.trailingAnchor.constraint(equalTo: trailingAnchor),
+      shadow.topAnchor.constraint(equalTo: topAnchor), shadow.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
+    rowShadow = shadow
+    return shadow
   }
 
-  /// The pill's shape, and the mask that leaves only what's around it.
-  private func placeShadow() {
-    guard let shadowLayer, let mask = shadowLayer.mask as? CAShapeLayer else { return }
-    let shape = CGPath.continuousRoundedRect(bounds, cornerRadius: cornerRadius)
-    let around = CGMutablePath()
-    around.addRect(bounds.insetBy(dx: -RowShadow.reach, dy: -RowShadow.reach))
-    around.addPath(shape)
-    withoutActions {
-      shadowLayer.frame = bounds
-      shadowLayer.shadowPath = shape
-      mask.frame = bounds
-      mask.path = around
-    }
-  }
-
-  /// The fill and the shadow are layers in the view's own bounds.
+  /// The fill is a layer in the view's own bounds.
   override func layout() {
     super.layout()
     withoutActions { fillLayer.frame = bounds }
-    placeShadow()
   }
 
   override func setFrameSize(_ newSize: NSSize) {
@@ -443,23 +416,12 @@ final class PillView: NSView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       withoutActions {
         fillLayer.backgroundColor = fill?.cgColor
-        if let shadowLayer {
-          show(SidebarFill.activeShadowColor, on: shadowLayer)
-          if !hasShadow { shadowLayer.shadowOpacity = 0 }
-        }
         guard let customShadow else { return }
-        show(customShadow.color, on: fillLayer)
+        fillLayer.setShadowColor(customShadow.color)
         fillLayer.shadowRadius = customShadow.radius
         fillLayer.shadowOffset = CGSize(width: 0, height: customShadow.y)
       }
     }
-  }
-
-  /// Gives `layer`'s shadow `color`, with its alpha as the shadow's opacity.
-  private func show(_ color: NSColor, on layer: CALayer) {
-    let color = color.usingColorSpace(.sRGB) ?? color
-    layer.shadowColor = color.withAlphaComponent(1).cgColor
-    layer.shadowOpacity = Float(color.alphaComponent)
   }
 
   private func withoutActions(_ change: () -> Void) {
@@ -467,6 +429,70 @@ final class PillView: NSView {
     CATransaction.setDisableActions(true)
     change()
     CATransaction.commit()
+  }
+}
+
+/// The active row's shadow, tight and just below it. It shows only around the
+/// row: under the row's translucent fill, it would tint it grey.
+private final class RowShadowView: NSView {
+  /// Room around the row for all of the shadow.
+  private static let margin: CGFloat = 5
+
+  private let around = CAShapeLayer()
+  var cornerRadius: CGFloat = 0 {
+    didSet { if cornerRadius != oldValue { needsLayout = true } }
+  }
+
+  init() {
+    super.init(frame: .zero)
+    wantsLayer = true
+    clipsToBounds = false
+    around.fillRule = .evenOdd
+    layer?.mask = around
+    layer?.shadowRadius = 0.8
+    // Down, as the view's coordinates run.
+    layer?.shadowOffset = CGSize(width: 0, height: 1)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+  override var wantsUpdateLayer: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// AppKit runs it again when the appearance changes.
+  override func updateLayer() {
+    layer?.setShadowColor(SidebarFill.activeShadowColor)
+  }
+
+  /// The shadow's shape, with a hole in its mask where the row is.
+  override func layout() {
+    super.layout()
+    let row = CGPath.continuousRoundedRect(bounds, cornerRadius: cornerRadius)
+    let withHole = CGMutablePath()
+    withHole.addRect(bounds.insetBy(dx: -Self.margin, dy: -Self.margin))
+    withHole.addPath(row)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer?.shadowPath = row
+    around.path = withHole
+    CATransaction.commit()
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsLayout = true
+  }
+}
+
+extension CALayer {
+  /// Gives the layer's shadow `color` as the current appearance has it, its
+  /// alpha as the shadow's opacity.
+  fileprivate func setShadowColor(_ color: NSColor) {
+    let color = color.usingColorSpace(.sRGB) ?? color
+    shadowColor = color.withAlphaComponent(1).cgColor
+    shadowOpacity = Float(color.alphaComponent)
   }
 }
 
