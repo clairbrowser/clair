@@ -270,9 +270,12 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     guard !textView.hasMarkedText() else { return false }
     let event = NSApp.currentEvent
     let keyDown = event?.type == .keyDown ? event : nil
+    // An arrow moves the highlight with or without modifiers.
+    if let arrow = keyDown.flatMap({ CommandBarKey.arrow(keyCode: $0.keyCode) }) {
+      return perform(.moveSelection(arrow))
+    }
     let action = CommandBarKey.action(
-      for: selector, arrow: keyDown.flatMap { CommandBarKey.arrow(keyCode: $0.keyCode) },
-      modifiers: keyDown?.modifierFlags ?? [], isRepeat: keyDown?.isARepeat ?? false,
+      for: selector, arrow: nil, modifiers: keyDown?.modifierFlags ?? [], isRepeat: keyDown?.isARepeat ?? false,
       fieldIsEmpty: textView.string.isEmpty)
     return perform(action)
   }

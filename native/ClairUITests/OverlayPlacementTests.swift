@@ -181,15 +181,16 @@ struct OverlayPlacementTests {
 
   // MARK: The command bar
 
-  /// A third of the way down the window, 764 pt wide and centred on it, or,
-  /// for the focused pane's URL while split, on that pane, but inside the
-  /// window; no wider than the window less 20 pt each side. New Tab's opened
+  /// A third of the way down the window, 766 pt wide and centred on it, or,
+  /// for the focused pane's URL while split, over that pane's middle, but 80 pt
+  /// from the window's edges, and centred where there's no room for that; no
+  /// wider than the window less 40 pt each side. New Tab's opened
   /// over the focused pane, as if to load the page there.
   @Test func theCommandBarIsCentredOnTheWindowOrTheFocusedPane() throws {
     controller.showCommandBar(mode: .newTab)
     settle()
     let bar = try #require(overlays.commandBarView)
-    #expect(frame(of: bar).width == 764)
+    #expect(frame(of: bar).width == 766)
     #expect(near(frame(of: bar).midX, root.bounds.midX))
     #expect(abs(frame(of: bar).minY - root.bounds.height * 0.34) <= 1)
     #expect(frame(of: bar).height == 64)
@@ -207,13 +208,22 @@ struct OverlayPlacementTests {
     let split = try #require(overlays.commandBarView)
     let focused = controller.model.shownSplit?.focusedIndex == 1 ? area.secondCard : area.card
     let pane = frame(of: focused)
-    let expected = min(max(pane.midX - 382, 0), root.bounds.width - 764) + 382
+    let expected = min(max(pane.midX - 383, 80), root.bounds.width - 80 - 766) + 383
     #expect(near(frame(of: split).midX, expected), "\(frame(of: split)) over \(pane)")
-    #expect(frame(of: split).maxX <= root.bounds.maxX)
+    controller.resize(to: NSSize(width: 2300, height: 1000))
+    settle()
+    let page = frame(of: focused.surface)
+    #expect(near(frame(of: split).midX, frame(of: focused).midX), "\(frame(of: split)) over \(frame(of: focused))")
+    #expect(abs(frame(of: split).minY - (page.midY - 168)) <= 1)
+    controller.resize(to: NSSize(width: 900, height: 420))
+    settle()
+    #expect(frame(of: split).width == 766)
+    #expect(near(frame(of: split).midX, 450))
+    #expect(near(frame(of: split).minY, 80))
     controller.resize(to: NSSize(width: 500, height: 300))
     settle()
-    #expect(frame(of: split).width == 460)
-    #expect(frame(of: split).minX >= 0 && frame(of: split).maxX <= 500)
+    #expect(frame(of: split).width == 420)
+    #expect(near(frame(of: split).midX, 250))
   }
 
   /// A press in the sidebar level with a new pane's command bar reaches the

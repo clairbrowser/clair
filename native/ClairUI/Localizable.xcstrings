@@ -5383,7 +5383,7 @@
       }
     },
     "Bookmark" : {
-      "comment" : "VoiceOver, after a command bar suggestion's title and domain: the suggestion is a bookmark.",
+      "comment" : "VoiceOver, after a command bar suggestion's title and address: the suggestion is a bookmark.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28839,7 +28839,7 @@
       }
     },
     "Switch to Tab" : {
-      "comment" : "Command bar: a suggestion that switches to a tab already open on that page. A tag on the row, also read by VoiceOver.",
+      "comment" : "Command bar: a suggestion that switches to a tab already open on that page. At the row's end, also read by VoiceOver.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

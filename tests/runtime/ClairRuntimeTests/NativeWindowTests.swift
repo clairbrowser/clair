@@ -1405,7 +1405,8 @@ final class CommandBarTests: NativeWindowTestCase {
   }
 
   /// Cmd+T opens a typed URL as the first, active row; Cmd+L navigates the
-  /// current tab; a Switch to Tab suggestion activates the open tab; and a
+  /// current tab; a Switch to Tab suggestion activates the open tab;
+  /// Command+Return and Option+Return open pages behind and beside it; and a
   /// visited page's row shows its favicon (command-bar spec, "Favicon"). The
   /// favicon page's is a magenta square, which no kind's icon or row
   /// background is.
@@ -1449,6 +1450,35 @@ final class CommandBarTests: NativeWindowTestCase {
     XCTAssertTrue(switched, "Choosing Switch to Tab didn't activate the open tab")
     let afterSwitch = try await browser.pageTargets().count
     XCTAssertEqual(afterSwitch, tabs, "Switch to Tab created a tab")
+
+    // Command+Return opens a page behind this one, and the bar stays for
+    // another: Option+Return, on a list the arrow keys held, puts it beside.
+    let several = try openCommandBar(browser, "t")
+    several.typeText(url("index.html?behind"))
+    several.typeKey(.return, modifierFlags: .command)
+    let behind = await browser.waitForTarget("?behind")
+    try require(behind, "Command+Return opened no page")
+    XCTAssertTrue(several.exists, "Command+Return closed the command bar")
+    let stillShown = try await browser.visibility(of: first)
+    XCTAssertEqual(stillShown, "visible", "Command+Return's tab took the page's place")
+    several.typeKey("a", modifierFlags: .command)
+    several.typeText(url("index.html?beside"))
+    let listed2 = await Harness.wait(for: 15) {
+      browser.ui.descendants(matching: .any).matching(
+        NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS '?beside'")
+      ).count > 0
+    }
+    try require(listed2, "The typed URL isn't listed")
+    several.typeKey(.downArrow, modifierFlags: [])
+    several.typeKey(.upArrow, modifierFlags: [])
+    XCTAssertEqual(several.value as? String, url("index.html?beside"), "The first row didn't put back the typed URL")
+    several.typeKey(.return, modifierFlags: .option)
+    let beside = await browser.waitForTarget("?beside")
+    try require(beside, "Option+Return opened no page")
+    let split = await Harness.wait(for: 10) { browser.element("clair.splitRow").exists }
+    XCTAssertTrue(split, "Option+Return made no split")
+    let bothShown = try await browser.visibility(of: first)
+    XCTAssertEqual(bothShown, "visible", "The page left the split")
 
     // A visited page's row shows its favicon. The page is the active tab, so
     // its row is a history row, not a Switch to Tab one.

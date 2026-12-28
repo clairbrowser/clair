@@ -194,10 +194,10 @@ struct NoTabTests {
   }
 
   @Test func aPagesPlaceInItsHistory() {
-    #expect(CommandBarModel.disposition(mode: .currentTab, newTab: false, replacesPage: true) == .replacingCurrentPage)
-    #expect(CommandBarModel.disposition(mode: .currentTab, newTab: false, replacesPage: false) == .currentTab)
-    #expect(CommandBarModel.disposition(mode: .currentTab, newTab: true, replacesPage: true) == .newForegroundTab)
-    #expect(CommandBarModel.disposition(mode: .newTab, newTab: false, replacesPage: false) == .newForegroundTab)
+    #expect(CommandBarModel.disposition(mode: .currentTab, target: .usual, replacesPage: true) == .replacingCurrentPage)
+    #expect(CommandBarModel.disposition(mode: .currentTab, target: .usual, replacesPage: false) == .currentTab)
+    #expect(CommandBarModel.disposition(mode: .currentTab, target: .newTab, replacesPage: true) == .newForegroundTab)
+    #expect(CommandBarModel.disposition(mode: .newTab, target: .usual, replacesPage: false) == .newForegroundTab)
   }
 
   /// "Esc" and "Selecting another tab instead".

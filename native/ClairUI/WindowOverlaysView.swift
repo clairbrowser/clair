@@ -14,7 +14,7 @@ import ClairHost
 /// top-trailing corner, below its header; the toast at the bottom of the page
 /// area; the link status at the bottom-leading corner of the page that holds
 /// the link, or its Peek; the command bar a third of the way down the window,
-/// centred on it, or on the focused pane for its URL. Each is as big as its
+/// centred on it, or over the focused pane's middle for its URL. Each is as big as its
 /// content, and no bigger than its room, which it holds to at `.overlayFit`,
 /// so none moves the page or the window. Which pane or Peek the link status
 /// follows is read from the model as the constraints update. It takes no
@@ -77,10 +77,14 @@ final class WindowOverlaysView: NSView {
   private var statusPlace: StatusPlace?
   /// The command bar's top, a third of the way down the window.
   private let commandBarTopGuide = NSLayoutGuide()
-  /// The command bar's centre: the window's, or the focused pane's for its
-  /// URL while split. Made once a command bar shows, and switched as the
+  /// Where a command bar over a pane may be: the window but for
+  /// `commandBarPaneMargin` each side, or as wide as the command bar, in the
+  /// window's middle, where that leaves less.
+  private let commandBarRoomGuide = NSLayoutGuide()
+  /// The command bar's place: the window's middle, or the focused pane's for
+  /// its URL while split. Made once a command bar shows, and switched as the
   /// split comes and goes.
-  private var commandBarCentres: (window: NSLayoutConstraint, pane: NSLayoutConstraint)?
+  private var commandBarPlaces: (window: [NSLayoutConstraint], pane: [NSLayoutConstraint])?
 
   /// The toast's bottom edge above the page area's, and how far above and
   /// below the toast its clicks reach.
@@ -94,7 +98,9 @@ final class WindowOverlaysView: NSView {
   static let statusInset: CGFloat = 8
   /// The toast's and the command bar's least margin to their room's edges.
   static let toastMargin: CGFloat = 20
-  static let commandBarMargin: CGFloat = 20
+  static let commandBarMargin: CGFloat = 40
+  /// The least from the window's edges to a command bar over a split's pane.
+  static let commandBarPaneMargin: CGFloat = 80
 
   init(
     model: BrowserWindowModel, pageArea: PageAreaView, sidebar: NSView, pageAreaGuide: NSLayoutGuide,
@@ -109,6 +115,7 @@ final class WindowOverlaysView: NSView {
     super.init(frame: .zero)
     addLayoutGuide(statusGuide)
     addLayoutGuide(commandBarTopGuide)
+    addLayoutGuide(commandBarRoomGuide)
     commandBarScrim.isHidden = true
     commandBarScrim.passesThrough = { [weak self] point in self?.sidebarTakesPress(at: point) ?? false }
     addSubview(constrained: commandBarScrim)
@@ -154,8 +161,8 @@ final class WindowOverlaysView: NSView {
       NSLayoutConstraint.activate(constraints(placing: new))
     }
     commandBarScrim.isHidden = commandBarView == nil
-    if commandBarView == nil { commandBarCentres = nil }
-    updateCommandBarCentre()
+    if commandBarView == nil { commandBarPlaces = nil }
+    updateCommandBarPlace()
     updateCommandBarMonitoring()
     needsUpdateConstraints = true
   }
@@ -189,26 +196,52 @@ final class WindowOverlaysView: NSView {
         fitting(view.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, constant: -2 * Self.toastMargin)),
       ]
     case commandBarView:
-      // Arc's width, but in the window; centred, but inside it. Its width
-      // holds above the text it cuts short, so a long row's title doesn't
-      // widen it. Whole points, so its hairline border stays one crisp
-      // pixel, which Auto Layout gives it.
+      // Its usual width, but in the window. The width holds above the text it
+      // cuts short, so a long row's title doesn't widen it. Whole points, so
+      // its hairline border stays one crisp pixel, which Auto Layout gives it.
       let width = view.widthAnchor.constraint(equalToConstant: CommandBarPanelView.Metrics.width)
       width.priority = .init(NSLayoutConstraint.Priority.overlayFit.rawValue - 5)
-      let window = view.centerXAnchor.constraint(equalTo: centerXAnchor)
-      let pane = view.centerXAnchor.constraint(equalTo: pane.centerXAnchor)
-      for centre in [window, pane] { centre.priority = .init(NSLayoutConstraint.Priority.overlayFit.rawValue - 20) }
-      commandBarCentres = (window, pane)
+      commandBarPlaces = (
+        [
+          view.centerXAnchor.constraint(equalTo: centerXAnchor),
+          view.topAnchor.constraint(equalTo: commandBarTopGuide.bottomAnchor),
+        ],
+        constraints(placingCommandBar: view, over: pane)
+      )
       return [
-        view.topAnchor.constraint(equalTo: commandBarTopGuide.bottomAnchor),
         width,
         fitting(view.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Self.commandBarMargin)),
-        fitting(view.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor)),
-        fitting(view.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor)),
       ]
     default:
       return []
     }
+  }
+
+  /// The command bar centred on `pane`, its top a fixed way above the pane's
+  /// middle, but inside its room, with space below for all its rows. In a
+  /// window too short for that, its top keeps its distance.
+  private func constraints(placingCommandBar view: NSView, over pane: NSLayoutGuide) -> [NSLayoutConstraint] {
+    let metrics = CommandBarPanelView.Metrics.self
+    let margin = Self.commandBarPaneMargin
+    let room = commandBarRoomGuide
+    func holding(_ constraint: NSLayoutConstraint, below fit: Float) -> NSLayoutConstraint {
+      constraint.priority = .init(NSLayoutConstraint.Priority.overlayFit.rawValue - fit)
+      return constraint
+    }
+    return [
+      room.centerXAnchor.constraint(equalTo: centerXAnchor),
+      room.topAnchor.constraint(equalTo: topAnchor, constant: margin),
+      room.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin),
+      room.widthAnchor.constraint(greaterThanOrEqualTo: view.widthAnchor),
+      // Below the command bar's own width.
+      holding(room.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * margin), below: 10),
+      holding(view.leadingAnchor.constraint(greaterThanOrEqualTo: room.leadingAnchor), below: 0),
+      holding(view.trailingAnchor.constraint(lessThanOrEqualTo: room.trailingAnchor), below: 0),
+      holding(view.topAnchor.constraint(greaterThanOrEqualTo: room.topAnchor), below: 0),
+      holding(view.topAnchor.constraint(lessThanOrEqualTo: room.bottomAnchor, constant: -metrics.tallest), below: 10),
+      holding(view.centerXAnchor.constraint(equalTo: pane.centerXAnchor), below: 20),
+      holding(view.topAnchor.constraint(equalTo: pane.centerYAnchor, constant: -metrics.topAboveMiddle), below: 20),
+    ]
   }
 
   // MARK: Download flights
@@ -274,20 +307,20 @@ final class WindowOverlaysView: NSView {
       NSLayoutConstraint.activate(constraints)
       statusPlace = place
     }
-    updateCommandBarCentre()
+    updateCommandBarPlace()
     super.updateConstraints()
   }
 
-  /// Centres the command bar on the window, or, while split, on the focused
-  /// pane when the page chosen loads there, which New Tab's doesn't: the one
-  /// turned off first, so the two never hold at once.
-  private func updateCommandBarCentre() {
-    guard let centres = commandBarCentres else { return }
+  /// Puts the command bar in the window's middle, or, while split, over the
+  /// focused pane's when the page chosen loads there, which New Tab's doesn't:
+  /// the one turned off first, so the two never hold at once.
+  private func updateCommandBarPlace() {
+    guard let places = commandBarPlaces else { return }
     let split = !model.isPageFullscreen && model.shownSplit != nil
     let onPane = split && commandBarView?.model.mode == .currentTab
-    let (off, on) = onPane ? (centres.window, centres.pane) : (centres.pane, centres.window)
-    off.isActive = false
-    on.isActive = true
+    let (off, on) = onPane ? (places.window, places.pane) : (places.pane, places.window)
+    NSLayoutConstraint.deactivate(off)
+    NSLayoutConstraint.activate(on)
   }
 
   /// The guide on the page `place` names, made the first time it's needed.
