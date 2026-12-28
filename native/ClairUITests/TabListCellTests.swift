@@ -777,3 +777,125 @@ struct TabListSlideTests {
     #expect(!slides(1))
   }
 }
+
+/// The table's motion as tabs come, go and are dragged: in a window, since
+/// what moves is the table's views.
+@MainActor
+struct TabListMotionTests {
+  private let w = PinWindow(suite: "TabListMotionTests")
+  private let window: NSWindow
+  private let coordinator: TabListTable.Coordinator
+  private let table: TabListTableView
+
+  /// Tabs 1 to 5, the first active, in a list that has room for four.
+  init() throws {
+    coordinator = TabListTable.Coordinator(Self.list([1, 2, 3, 4, 5], active: 1))
+    let scroll = coordinator.makeView()
+    scroll.frame = NSRect(x: 0, y: 0, width: 228, height: 164)
+    window = NSWindow(contentRect: scroll.frame, styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    window.contentView?.addSubview(scroll)
+    table = try #require(scroll.documentView as? TabListTableView)
+    scroll.layoutSubtreeIfNeeded()
+    table.layoutSubtreeIfNeeded()
+    coordinator.reducesMotion = { false }
+  }
+
+  private static func list(_ tabs: [TabID], active: TabID, selected: Set<TabID> = []) -> TabListTable {
+    let rows = tabs.map { tabID in
+      TabListTable.Row(
+        listRow: TabListRow(id: "tab-\(tabID)", kind: .today), height: 41, indent: 0,
+        dropRow: TabListDropPlace.Row(kind: .todayTab), pressKind: .todayTab(showsSpeaker: false), isRenaming: false,
+        dragItem: .tab(tabID), splitPage: SplitChipPage(title: "\(tabID)", icon: nil, tab: nil, pin: nil),
+        content: .tab(TabCell.Content(tab: FakeTab(id: tabID, title: "\(tabID)"), isActive: tabID == active)),
+        isSelected: selected.contains(tabID))
+    }
+    return TabListTable(
+      space: "home", pinsCollapsed: false, rows: rows, isLive: true,
+      dragged: { item in
+        switch item {
+        case .tab(let tabID): (.todayTab(inSplit: false), tabs.firstIndex(of: tabID))
+        case .rows: (.several(folderHeight: 0, rows: []), nil)
+        default: nil
+        }
+      },
+      target: { place, _, _ in
+        if case .split = place { .split(onto: .tab(tabs[0]), side: .leading) } else { .today(0) }
+      },
+      onDrop: { _, _ in }, onPress: { _, _ in }, menuItems: nil,
+      subjects: TabListReveal.Subjects(
+        active: TabListReveal.Subjects.Tab(id: active, row: tabs.contains(active) ? "tab-\(active)" : nil)))
+  }
+
+  private func cell(_ row: Int) throws -> TabListCell {
+    try #require(table.view(atColumn: 0, row: row, makeIfNecessary: false) as? TabListCell)
+  }
+
+  private func moves(_ row: Int) -> Bool {
+    table.rowView(atRow: row, makeIfNecessary: false)?.layer?.animationKeys()?.isEmpty == false
+  }
+
+  /// sidebar, "Tab rows coming and going": the row that goes leaves the table
+  /// at once, and its picture fades over the rows that move up, until the
+  /// timer takes it away.
+  @Test func aRowThatGoesFadesOverThoseMovingUp() throws {
+    coordinator.update(Self.list([1, 3, 4, 5], active: 1))
+    #expect(table.numberOfRows == 4)
+    let picture = try #require(coordinator.fadingPictures.first)
+    #expect(coordinator.fadingPictures.count == 1)
+    #expect(picture.superview === table && picture.frame == NSRect(x: 0, y: 41, width: table.bounds.width, height: 41))
+    #expect(!moves(0) && moves(1) && moves(2))
+    let deadline = Date.now + 2
+    while !coordinator.fadingPictures.isEmpty, Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
+    #expect(coordinator.fadingPictures.isEmpty && picture.superview == nil)
+    // Reduce Motion fades nothing.
+    coordinator.reducesMotion = { true }
+    coordinator.update(Self.list([1, 4, 5], active: 1))
+    #expect(coordinator.fadingPictures.isEmpty)
+  }
+
+  /// sidebar, "Scrolling to the active tab", but not under a press, whose row
+  /// stays under the pointer until the release, nor under a drag.
+  @Test func theListScrollsToTheActiveTab() throws {
+    let clip = try #require(table.enclosingScrollView?.contentView)
+    #expect(clip.bounds.minY == 0)
+    coordinator.update(Self.list([1, 2, 3, 4, 5], active: 5))
+    #expect(clip.bounds.minY == 41)
+    let event = { (type: NSEvent.EventType) in
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: self.table.convert(NSPoint(x: 100, y: 60), to: nil), modifierFlags: [], timestamp: 0,
+          windowNumber: self.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    _ = coordinator.mouseDown(try event(.leftMouseDown), isFirstClick: false)
+    coordinator.update(Self.list([1, 2, 3, 4, 5], active: 1))
+    #expect(clip.bounds.minY == 41)
+    coordinator.mouseUp(try event(.leftMouseUp))
+    #expect(clip.bounds.minY == 0)
+    _ = coordinator.updateDrag(FakeDrag(.tab(1), over: table))
+    coordinator.update(Self.list([1, 2, 3, 4, 5], active: 5))
+    coordinator.dragEnded()
+    #expect(clip.bounds.minY == 0)
+  }
+
+  /// sidebar, "Dragging a row": the rows a drag carries are faint while it's
+  /// over the list, and a split shows only once the drag has rested.
+  @Test func aDragDimsItsRowsAndRestsToSplit() throws {
+    var time: TimeInterval = 0
+    coordinator.now = { time }
+    let drag = FakeDrag(.tab(2), over: table)
+    drag.point = NSPoint(x: 60, y: 20)
+    _ = coordinator.updateDrag(drag)
+    #expect(try cell(1).isDimmed && !cell(0).isDimmed && !cell(0).showsSplitPreview)
+    time = 0.25
+    _ = coordinator.updateDrag(drag)
+    #expect(try cell(0).showsSplitPreview)
+    coordinator.dragEnded()
+    #expect(try !cell(1).isDimmed && !cell(0).showsSplitPreview)
+    // Each selected row of several.
+    coordinator.update(Self.list([1, 2, 3, 4, 5], active: 1, selected: [1, 3]))
+    _ = coordinator.updateDrag(FakeDrag(.rows([.tab(1), .tab(3)]), over: table))
+    #expect(try (0..<4).map { try cell($0).isDimmed } == [true, false, true, false])
+    coordinator.dragEnded()
+  }
+}

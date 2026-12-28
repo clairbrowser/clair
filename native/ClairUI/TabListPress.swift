@@ -92,10 +92,12 @@ enum TabListPress {
   /// and nothing else: its tab stays as it is, and a folder stays open or
   /// closed. A press on a row selected with others
   /// (`isSelectedWithOthers`) waits for the release. Any other press on a
-  /// row ends the selection first.
+  /// row ends the selection first. A double-click's second press
+  /// (`clickCount`) shrinks no tab or split.
   static func effect(
-    of kind: RowKind, at point: CGPoint, in size: CGSize, indent: CGFloat = 0, control: Bool = false,
-    command: Bool = false, shift: Bool = false, isSelectedWithOthers: Bool = false, isRenaming: Bool = false
+    of kind: RowKind, at point: CGPoint, in size: CGSize, indent: CGFloat = 0, clickCount: Int = 1,
+    control: Bool = false, command: Bool = false, shift: Bool = false, isSelectedWithOthers: Bool = false,
+    isRenaming: Bool = false
   ) -> Effect {
     var effect = plainEffect(of: kind, at: point, in: size, indent: indent, control: control, isRenaming: isRenaming)
     // What takes the press itself, and "New Tab", are as ever, whatever is
@@ -104,6 +106,7 @@ enum TabListPress {
     if command || shift {
       return Effect(picks: command ? .toggles : .extends)
     }
+    if clickCount > 1 { effect.shrinks = false }
     effect.picks = isSelectedWithOthers ? .endsOnRelease : .endsOnPress
     return effect
   }

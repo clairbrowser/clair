@@ -200,13 +200,46 @@ extension BrowserWindowController: SplitActions {
 
   /// A tab, pinned tab or favorite dropped on the middle of a tab's row: a
   /// split of the row's page and the dropped one, which takes `side` and the
-  /// focus. A pinned tab's or favorite's page joins as a copy, its pin
-  /// keeping it, open or not; the list allows no pair of two pins.
+  /// focus. On a pinned tab's row the split is pinned in its place; a pinned
+  /// tab's or favorite's page joins a Today tab as a copy, its pin keeping
+  /// it, open or not. The list allows no pair of two pins.
   func split(dropping item: SidebarDragItem, onto target: SidebarDragItem, side: SplitSide) {
-    guard item != target, item.isTabOrPin, target.isTabOrPin,
-      let targetID = splitTab(of: target), let droppedID = splitTab(of: item)
-    else { return }
+    guard item != target, item.isTabOrPin, target.isTabOrPin else { return }
+    if case .tab(let tabID) = item, case .pin(let pinID) = target,
+      pinSplit(dropping: tabID, onPin: pinID, side: side)
+    {
+      return
+    }
+    guard let targetID = splitTab(of: target), let droppedID = splitTab(of: item) else { return }
     browser?.split(tab: targetID, with: droppedID, side: side)
+  }
+
+  /// Makes a pinned split of a pinned tab and a Today tab, in the pinned
+  /// tab's place, and shows it: the pinned tab joins Today with its page, the
+  /// two become a split, and the split is pinned, in one turn, so the list
+  /// changes once. False, with nothing changed, where a page can't be pinned.
+  private func pinSplit(dropping tabID: TabID, onPin pinID: PinID, side: SplitSide) -> Bool {
+    let spaces = model.spaces
+    guard let browser, let pin = spaces.pin(pinID), let spaceID = pin.spaceID, pin.pinnedSplitID == nil,
+      let dropped = model.allTabs.first(where: { $0.tabID == tabID }), PinsLogic.isPinnable(dropped.url),
+      model.tab(ofPin: pin).map({ PinsLogic.isPinnable($0.url) }) ?? true
+    else { return false }
+    let siblings = pin.folderID.map { spaces.folder($0)?.items ?? [] } ?? spaces.pinnedItems(inSpace: spaceID)
+    guard let index = siblings.firstIndex(where: { $0.pin?.pinID == pinID }) else { return false }
+    let listed = Set(spaces.currentTabs(inSpace: spaceID).map(\.tabID))
+    browser.unpin(pinID, to: 0)
+    // A closed pinned tab's page opens as it's unpinned, in a tab of its own.
+    guard
+      let pinTab = pin.tabID != ClairTabIDNone
+        ? pin.tabID : spaces.currentTabs(inSpace: spaceID).first(where: { !listed.contains($0.tabID) })?.tabID
+    else { return true }
+    browser.split(tab: pinTab, with: tabID, side: side)
+    spaces.pin(tab: pinTab, inFolder: pin.folderID, at: index)
+    // Pinned where it had got to, it keeps the URL it was pinned at.
+    if let new = spaces.currentPin(ofTab: pinTab, inSpace: spaceID), new.url != pin.url {
+      spaces.setPinnedURL(pin.url, forPin: new.pinID)
+    }
+    return true
   }
 
   func splitWithTabItems(tab tabID: TabID?, pin pinID: PinID?) -> [MenuBuilder.Entry] {

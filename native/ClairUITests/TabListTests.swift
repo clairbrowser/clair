@@ -182,7 +182,7 @@ struct TabListChangeTests {
   }
 }
 
-/// Where a drag over the list lands, with Arc's zones.
+/// Where a drag over the list lands.
 struct TabListDropPlaceTests {
   typealias Row = TabListDropPlace.Row
   private let today = TabListDropPlace.Dragged.todayTab(inSplit: false)
@@ -195,9 +195,10 @@ struct TabListDropPlaceTests {
       rows: rows, over: row, fraction: fraction, leading: leading, dragged: dragged, draggedRow: draggedRow)
   }
 
-  @Test func theMiddleOfAFolderThatListsNothingTakesTheDrop() {
-    // Closed, or open and empty: the row says only that it lists nothing.
-    let rows = [Row(kind: .pinnedTab), Row(kind: .folder(listsItems: false)), Row(kind: .boundary)]
+  /// Open or closed, listing rows or none.
+  @Test(arguments: [true, false])
+  func theMiddleOfAFolderTakesTheDrop(listsItems: Bool) {
+    let rows = [Row(kind: .pinnedTab), Row(kind: .folder(listsItems: listsItems)), Row(kind: .boundary)]
     #expect(place(rows, over: 1, 0.1) == .gap(1))
     #expect(place(rows, over: 1, 0.24) == .gap(1))
     #expect(place(rows, over: 1, 0.25) == .intoFolder(row: 1))
@@ -206,21 +207,20 @@ struct TabListDropPlaceTests {
     #expect(place(rows, over: 1, 0.8) == .gap(2))
   }
 
-  @Test func theRowOfAFolderThatListsSomethingHasNoMiddle() {
-    let rows = [Row(kind: .folder(listsItems: true)), Row(kind: .pinnedTab), Row(kind: .boundary)]
-    #expect(place(rows, over: 0, 0.1) == .gap(0))
-    #expect(place(rows, over: 0, 0.49) == .gap(0))
-    // The lower half is the folder's first place.
-    #expect(place(rows, over: 0, 0.5) == .gap(1))
-    #expect(place(rows, over: 0, 0.9) == .gap(1))
+  @Test func aSplitsRowHasHalves() {
+    let rows = [Row(kind: .split), Row(kind: .boundary)]
+    #expect(place(rows, over: 0, 0.3) == .gap(0))
+    #expect(place(rows, over: 0, 0.6) == .gap(1))
   }
 
-  @Test func otherRowsHaveHalves() {
-    let rows = [Row(kind: .split), Row(kind: .boundary)]
-    for row in 0..<2 {
-      #expect(place(rows, over: row, 0.3) == .gap(row))
-      #expect(place(rows, over: row, 0.6) == .gap(row + 1))
-    }
+  /// The pinned section ends at the middle of the divider, and "New Tab" is
+  /// the top of Today, whole, with a divider above it or none.
+  @Test func newTabIsTheTopOfToday() {
+    let rows = [Row(kind: .pinnedTab), Row(kind: .boundary, dividerShare: 0.3), Row(kind: .todayTab)]
+    #expect(place(rows, over: 1, 0.14) == .gap(1))
+    #expect(place(rows, over: 1, 0.16) == .gap(2))
+    #expect(place(rows, over: 1, 0.4) == .gap(2))
+    #expect(place([Row(kind: .boundary), Row(kind: .todayTab)], over: 0, 0) == .gap(1))
   }
 
   /// Into a folder it fits in, and nowhere in the middle of one it doesn't,
@@ -234,10 +234,6 @@ struct TabListDropPlaceTests {
       #expect(place(rows, over: 0, 0.9, dragged: dragged) == .gap(1))
       // A tab goes into the seventh too.
       #expect(place(rows, over: 0, 0.5) == .intoFolder(row: 0))
-      // One that lists something has halves.
-      let listing = [Row(kind: .folder(listsItems: true, depth: depth))]
-      #expect(place(listing, over: 0, 0.5, dragged: dragged) == .gap(1))
-      #expect(place(listing, over: 0, 0.4, dragged: dragged) == .gap(0))
     }
     // Its own row's middle is nowhere, and it doesn't split a tab's row.
     let own = [Row(kind: .folder(listsItems: false))]
@@ -277,6 +273,28 @@ struct TabListDropPlaceTests {
     #expect(place(rows, over: 2, 0.8, from: 3) == .gap(3))
     // A Today tab on a pinned tab.
     #expect(place(rows, over: 0, 0.5, from: 3) == .split(row: 0, side: .trailing))
+  }
+
+  /// split-view, "Resting on a tab's row": a split waits for the drag to rest
+  /// on one row's middle; until then the row has halves.
+  @Test func aSplitWaitsForTheDragToRest() {
+    var rest = TabListSplitRest()
+    func isDone(on row: String?, at time: TimeInterval) -> Bool { rest.isDone(on: row, at: time) }
+    #expect(!isDone(on: "a", at: 10))
+    #expect(!isDone(on: "a", at: 10.1))
+    #expect(isDone(on: "a", at: 10.25))
+    #expect(isDone(on: "a", at: 11))
+    // Another row, or leaving the middle, starts again.
+    #expect(!isDone(on: "b", at: 11.1))
+    #expect(!isDone(on: nil, at: 11.2))
+    #expect(!isDone(on: "b", at: 11.4))
+    let rows = [Row(kind: .todayTab)]
+    for (fraction, gap) in [(0.4, 0), (0.6, 1)] {
+      #expect(
+        TabListDropPlace.place(
+          rows: rows, over: 0, fraction: fraction, leading: true, dragged: today, draggedRow: nil, makesSplits: false)
+          == .gap(gap))
+    }
   }
 
   @Test(arguments: [
@@ -491,6 +509,16 @@ struct TabListPressTests {
     }
   }
 
+  /// sidebar, "Pressing a row": the second press of a double-click shrinks no
+  /// tab or split, but "New Tab".
+  @Test func aDoubleClicksSecondPressShrinksNoTab() {
+    for (kind, _, _) in Self.selectable {
+      let second = TabListPress.effect(of: kind, at: CGPoint(x: 40, y: 20), in: size, clickCount: 2)
+      #expect(!second.shrinks && second.drags, "\(kind)")
+    }
+    #expect(TabListPress.effect(of: .boundary(dividerHeight: 0), at: CGPoint(x: 40, y: 20), in: size, clickCount: 2).shrinks)
+  }
+
   /// "New Tab", a row's button, a rename field and a Control-click are as
   /// they are with nothing held, and leave the selection alone.
   @Test(arguments: [(false, false), (true, false), (false, true)])
@@ -527,20 +555,47 @@ struct TabListSplitDropTests {
     #expect(w.browser.activeTabID == docs.tabID)
   }
 
-  /// split-view, "A Today tab on a pinned tab": a copy at the pinned URL
-  /// splits, and the pin stays closed.
-  @Test func aTodayTabOnAClosedPinSplitsWithACopy() throws {
-    let w = PinWindow()
-    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+  /// split-view, "On a pinned tab": a pinned split in the pinned tab's place,
+  /// its page open or not, in the section or in a folder.
+  @Test(arguments: [true, false], [true, false])
+  func aTodayTabOnAPinnedTabMakesAPinnedSplit(isOpen: Bool, inFolder: Bool) throws {
+    let w = PinWindow(suite: "aTodayTabOnAPinnedTab\(isOpen)\(inFolder)")
+    let folder = inFolder ? w.host.addFolder("Work") : nil
+    w.host.addPin(url: "https://first.example/", title: "First", folder: folder)
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail", folder: folder)
+    w.host.addPin(url: "https://last.example/", title: "Last", folder: folder)
+    if isOpen { w.browser.openPin(mail) }
+    let page = w.model.spaces.pin(mail)?.tabID ?? ClairTabIDNone
     let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
     w.controller.drop(.tab(docs.tabID), on: .split(onto: .pin(mail), side: .trailing))
-    let copy = try #require(w.host.tab(w.host.tab(docs.tabID)?.splitPartnerID ?? ClairTabIDNone))
-    #expect(copy.pinID == nil && copy.urlText == "https://mail.example/")
-    #expect(w.host.tab(docs.tabID)?.isLeadingPane == false)
+    let items = folder.flatMap { w.model.spaces.folder($0)?.items } ?? w.model.pinnedItems
+    #expect(items.count == 3)
+    let split = try #require(items[1].split)
+    #expect(split.pins.map(\.url.absoluteString) == ["https://mail.example/", "https://docs.example/"])
+    #expect(split.pins[1].tabID == docs.tabID)
+    // It keeps the page it had.
+    if isOpen { #expect(split.pins[0].tabID == page) }
     #expect(w.browser.activeTabID == docs.tabID)
-    // The pin keeps its row, not open.
-    #expect(w.pinTitles == ["Mail"])
-    #expect(w.model.spaces.pin(mail)?.tabID == ClairTabIDNone)
+    #expect(w.model.tabs.isEmpty)
+  }
+
+  /// The pinned tab away from its pinned URL is pinned there still, and a tab
+  /// that can't be pinned makes a Today split with a copy.
+  @Test func aPinnedSplitKeepsThePinnedURL() throws {
+    let w = PinWindow()
+    let mail = w.host.addPin(url: "https://mail.example/", title: "Mail")
+    w.browser.openPin(mail)
+    let page = try #require(w.model.spaces.pin(mail)?.tabID)
+    w.host.replace(try #require(w.host.tab(page)).with(url: "https://mail.example/away"))
+    let blank = w.browser.addTab(title: "Blank", url: "about:blank")
+    w.controller.drop(.tab(blank.tabID), on: .split(onto: .pin(mail), side: .leading))
+    #expect(w.pinTitles == ["Mail"] && w.model.spaces.pin(mail)?.tabID == page)
+    #expect(w.host.tab(blank.tabID)?.isLeadingPane == true)
+    let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
+    w.controller.drop(.tab(docs.tabID), on: .split(onto: .pin(mail), side: .leading))
+    let split = try #require(w.model.pinnedItems.first?.split)
+    #expect(split.pins.map(\.url.absoluteString) == ["https://docs.example/", "https://mail.example/"])
+    #expect(split.pins[1].tabID == page)
   }
 
   @Test func aFavoriteOnATodayTabSplitsWithACopy() throws {
@@ -629,5 +684,62 @@ struct TabListRenameRowsTests {
     #expect(
       TabListPress.effect(of: .todaySplit(closesChips: true), at: CGPoint(x: 60, y: 20), in: CGSize(width: 228, height: 41), isRenaming: true)
         == TabListPress.Effect())
+  }
+}
+
+/// What the list scrolls to by itself, and how far (sidebar spec, "Scrolling to
+/// the active tab").
+struct TabListRevealTests {
+  typealias Subjects = TabListReveal.Subjects
+
+  private func subjects(
+    active: (TabID, String?) = (1, "tab-1"), opened: (TabID, String?) = (ClairTabIDNone, nil), named: String? = nil
+  ) -> Subjects {
+    Subjects(
+      active: Subjects.Tab(id: active.0, row: active.1), opened: Subjects.Tab(id: opened.0, row: opened.1),
+      namedFolder: named)
+  }
+
+  private func row(from old: Subjects?, to new: Subjects) -> String? { TabListReveal.next(from: old, to: new)?.row }
+
+  @Test func theTabThatBecomesActive() {
+    let first = subjects()
+    #expect(row(from: nil, to: first) == "tab-1")
+    #expect(row(from: first, to: first) == nil)
+    #expect(row(from: first, to: subjects(active: (2, "tab-2"))) == "tab-2")
+    // Pinned, it has another row, and the list stays.
+    #expect(row(from: first, to: subjects(active: (1, "pin-a"))) == nil)
+    // Without a row, as a favorite, nothing; its row coming later, that.
+    let unlisted = subjects(active: (3, nil))
+    #expect(row(from: first, to: unlisted) == nil)
+    #expect(row(from: unlisted, to: subjects(active: (3, "pin-c"))) == "pin-c")
+  }
+
+  @Test func aTabOpenedBehind() {
+    let opened = subjects(opened: (5, "tab-5"))
+    #expect(row(from: subjects(), to: opened) == "tab-5")
+    #expect(row(from: opened, to: opened) == nil)
+    // Not one opened before the list came, nor another Space's.
+    #expect(row(from: nil, to: opened) == "tab-1")
+    #expect(row(from: subjects(), to: subjects(opened: (6, nil))) == nil)
+  }
+
+  @Test func aFolderBeingNamedGoesToTheMiddle() {
+    let named = subjects(active: (2, "tab-2"), named: "folder-f")
+    #expect(TabListReveal.next(from: subjects(), to: named) == TabListReveal(row: "folder-f", place: .middle))
+    #expect(row(from: named, to: named) == nil)
+  }
+
+  /// 400 pt of a list 1000 pt tall, scrolled to 300.
+  @Test func itScrollsAsLittleAsShowsTheRow() {
+    func top(_ row: CGFloat, _ place: TabListReveal.Place = .nearest) -> CGFloat? {
+      TabListReveal.top(showing: row...(row + 41), at: place, visible: 300...700, contentHeight: 1000)
+    }
+    #expect(top(300) == nil && top(659) == nil)
+    #expect(top(280) == 280)
+    #expect(top(680) == 321)
+    #expect(top(0) == 0 && top(959) == 600)
+    #expect(top(800, .middle) == 600 && top(720, .middle) == 540.5)
+    #expect(top(400, .middle) == nil && top(10, .middle) == 0)
   }
 }

@@ -2,7 +2,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
-import Foundation
+import QuartzCore
 
 /// One row of the tab list, as `TabListChange` compares them.
 struct TabListRow: Equatable {
@@ -49,8 +49,8 @@ struct TabListChange: Equatable {
     /// come slide down from under it, the rows below following.
     case slide(opening: Bool)
     /// The rows that come fade in where they go, and the rows that go fade
-    /// out where they were, the rows below sliding to make room or close the
-    /// gap, as Arc does when a tab opens or closes.
+    /// out where they were, over the rows below, which slide to make room or
+    /// close the gap.
     case fade(opening: Bool)
     case atOnce
 
@@ -85,9 +85,10 @@ struct TabListChange: Equatable {
   /// about 200 ms opening and 250 ms closing, ease-out.
   static let openingDuration: TimeInterval = 0.2
   static let closingDuration: TimeInterval = 0.22
-  /// Arc's length for a tab's row coming or going, as recorded at 60 fps:
-  /// about 100 ms, ease-out.
-  static let fadeDuration: TimeInterval = 0.1
+  /// A tab's row coming or going, and the list scrolling to a row: most of
+  /// the way at once, then a long settling.
+  static let fadeDuration: TimeInterval = 0.22
+  static var fadeTiming: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1) }
 
   /// The change from `old` to `new`; `animates` is false with Reduce Motion,
   /// out of a window, and for the page sliding out between Spaces.

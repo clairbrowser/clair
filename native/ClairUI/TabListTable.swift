@@ -10,8 +10,9 @@ import ClairHost
 /// sidebar, a cell per row, in a scroll view that fills the room down to the
 /// footer. The table slides a folder's tabs and the pinned section in and out
 /// from under the row above them, fades a tab's row in and out as the tab
-/// opens and closes, takes the mouse, and is the source and the destination
-/// of drags, with Arc's places, line and band.
+/// opens and closes, scrolls to the row of the tab that becomes active, takes
+/// the mouse, and is the source and the destination of drags, with a line and
+/// a band where they would land.
 struct TabListTable {
   /// Room below the last row, so a list that fits never scrolls.
   static let slack: CGFloat = 8
@@ -94,6 +95,11 @@ struct TabListTable {
   /// Whether "New Tab" is drawn as the open tab, in place of the active one's
   /// row.
   var isNewTabLit = false
+  /// Whether the active tab's row was taken out of the selection, and is drawn
+  /// as one that isn't selected.
+  var leavesOutActive = false
+  /// What the list may scroll to.
+  var subjects = TabListReveal.Subjects()
 
   var state: TabListChange.State {
     TabListChange.State(space: space, rows: rows.map(\.listRow), pinsCollapsed: pinsCollapsed)
@@ -121,6 +127,10 @@ struct TabListTable {
     private var heights: [CGFloat] = []
     /// New rows to fade in once they're laid out.
     private var fadingIn: IndexSet?
+    /// Rows that went, to fade out once those that stay are laid out.
+    private var fadingOut: FadeOut?
+    /// The pictures of the rows that fade out.
+    private(set) var fadingPictures: [NSView] = []
     /// A slide to start once the rows are laid out.
     private var pendingSlide: PendingSlide?
     /// Ends the slide that runs.
@@ -160,6 +170,27 @@ struct TabListTable {
     }
     /// Whether a drag the table would take is over it.
     private var isDropTargeted = false
+    /// Whether a row of this list is being dragged.
+    private var isDragging = false
+    /// The dragged rows while the drag is over the list, whose content is
+    /// faint.
+    private var dimmed: Set<String> = [] {
+      didSet {
+        for id in dimmed.symmetricDifference(oldValue) { cell(of: id)?.setDimmed(dimmed.contains(id), animated: true) }
+      }
+    }
+    /// How long the drag has rested where it would make a split.
+    private var splitRest = TabListSplitRest()
+    /// The uptime, which tests set.
+    var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    /// What the list was last given to scroll to.
+    private var subjects: TabListReveal.Subjects?
+    /// A scroll to a row that waits for the list to be laid out, or for the
+    /// button to go up: the row under a press stays under it.
+    private var waitingReveal: (reveal: TabListReveal, animated: Bool)?
+    /// Where a scroll to a row under way ends, and which it is, counted.
+    private var revealTop: CGFloat?
+    private var revealCount = 0
     /// The target of the last place a drag was over, until the rows change.
     private var lastTarget: (place: TabListDropPlace, item: SidebarDragItem, target: SidebarDropTarget?)?
     private let line = TabListInsertionLine()
@@ -195,6 +226,15 @@ struct TabListTable {
       let row: Int
       let frame: NSRect
       let image: NSImage
+    }
+
+    /// Rows that went: their rows in the list before, whose rows were
+    /// `heights` tall in a list scrolled to `top`.
+    private struct FadeOut {
+      let removals: IndexSet
+      let heights: [CGFloat]
+      let pictures: [RowPicture]
+      let top: CGFloat
     }
 
     /// A folder's or the pinned section's slide.
@@ -255,7 +295,10 @@ struct TabListTable {
       table.coordinator = self
       table.dataSource = self
       table.delegate = self
-      scroll.onResize = { [weak self] in self?.reportEdges() }
+      scroll.onResize = { [weak self] in
+        self?.revealWaiting()
+        self?.reportEdges()
+      }
       self.table = table
       self.scroll = scroll
       update(parent)
@@ -299,6 +342,7 @@ struct TabListTable {
       // again. It goes on through an update that only changes what they
       // show, such as a title or the row under the pointer.
       if old == nil || !change.isEmpty || heights != previousHeights { endSlide() }
+      if old?.space != state.space { endFadeOut() }
       if old == nil {
         table.reloadData()
       } else if !change.isEmpty {
@@ -335,13 +379,66 @@ struct TabListTable {
         fadingIn = nil
         fadeIn(fading, in: table)
       }
+      if let fading = fadingOut {
+        fadingOut = nil
+        fadeOut(fading, in: table)
+      }
       if let slide = pendingSlide {
         pendingSlide = nil
         start(slide, in: table)
       }
       if bandView != nil || line.isShown, !isDropTargeted { clearFeedback() }
+      // Another Space's list is there at once.
+      revealNext(animated: old != nil && old?.space == state.space && !reduceMotion)
       updateHovers()
       reportEdges()
+    }
+
+    // MARK: Scrolling to a row
+
+    /// Scrolls to what the list's rows, as they are now, ask for, but never
+    /// under a drag.
+    private func revealNext(animated: Bool) {
+      let old = subjects
+      subjects = parent.subjects
+      guard parent.isLive, let next = TabListReveal.next(from: old, to: parent.subjects) else { return }
+      waitingReveal = isDragging || isDropTargeted ? nil : (next, animated)
+      revealWaiting()
+    }
+
+    private func revealWaiting() {
+      guard let (reveal, animated) = waitingReveal, press == nil, let table, let scroll else { return }
+      let clip = scroll.contentView
+      guard clip.bounds.height > 0 else { return }
+      waitingReveal = nil
+      guard let index = ids.firstIndex(of: reveal.row) else { return }
+      let row = table.rect(ofRow: index)
+      // From where a scroll under way ends, not where it has got to.
+      let top = revealTop ?? clip.bounds.minY
+      guard
+        let end = TabListReveal.top(
+          showing: row.minY...row.maxY, at: reveal.place, visible: top...(top + clip.bounds.height),
+          contentHeight: heights.reduce(0, +) + TabListTable.slack)
+      else { return }
+      let origin = NSPoint(x: clip.bounds.minX, y: end)
+      revealCount += 1
+      guard animated, table.window?.isVisible == true else {
+        revealTop = nil
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
+        return
+      }
+      revealTop = end
+      let count = revealCount
+      WindowMotion.run({ context in
+        context.duration = reveal.place.duration
+        context.timingFunction = TabListChange.fadeTiming
+        clip.animator().setBoundsOrigin(origin)
+      }) { [weak self] in
+        guard let self, self.revealCount == count else { return }
+        self.revealTop = nil
+        scroll.reflectScrolledClipView(clip)
+      }
     }
 
     /// Shows row `index` in `cell`, its indent following a slide that lasts
@@ -350,8 +447,10 @@ struct TabListTable {
       let row = parent.rows[index]
       cell.show(row.content, id: ids[index], indent: row.indent, slide: slide)
       cell.yieldsToNewTab = parent.isNewTabLit
+      cell.isLeftOut = parent.leavesOutActive
       cell.isSelected = row.isSelected
       cell.isPressed = ids[index] == shrunkID
+      cell.setDimmed(dimmed.contains(ids[index]), animated: false)
       showSplit(in: cell, id: ids[index])
     }
 
@@ -395,16 +494,12 @@ struct TabListTable {
           TabListChange.slide(moving: change.removals, heights: previousHeights), removals: change.removals,
           heights: previousHeights, pictures: pictures)
       case .fade(opening: false):
-        NSAnimationContext.runAnimationGroup { context in
-          context.duration = TabListChange.fadeDuration
-          context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-          context.allowsImplicitAnimation = true
-          table.beginUpdates()
-          table.removeRows(at: change.removals, withAnimation: .effectFade)
-          table.endUpdates()
-        } completionHandler: { [weak self] in
-          MainActor.assumeIsolated { self?.updateHovers() }
-        }
+        // The rows that go leave no view to fade over those that move up, so
+        // their pictures do.
+        let pictures = pictures(of: change.removals, in: table)
+        let top = scroll?.contentView.bounds.minY ?? 0
+        changeAtOnce(change, in: table)
+        fadingOut = FadeOut(removals: change.removals, heights: previousHeights, pictures: pictures, top: top)
       case .fade(opening: true):
         // The table's own insertions show the new row only once they end, or
         // blank for a frame, so the rows go in at once and `fadeIn` animates
@@ -436,39 +531,86 @@ struct TabListTable {
     }
 
     /// Fades the new rows at `indexes` in where they stand, and slides the
-    /// rows below them down from where they were, as Arc does for a tab that
-    /// opens; once the rows are laid out, so their views are there.
+    /// rows below them down from where they were, once the rows are laid out,
+    /// so their views are there.
     private func fadeIn(_ indexes: IndexSet, in table: NSTableView) {
-      let timing = CAMediaTimingFunction(name: .easeOut)
-      CATransaction.begin()
-      CATransaction.setCompletionBlock { [weak self] in
-        MainActor.assumeIsolated { self?.updateHovers() }
-      }
       table.enumerateAvailableRowViews { rowView, index in
-        rowView.wantsLayer = true
-        guard let layer = rowView.layer else { return }
         if indexes.contains(index) {
-          let fade = CABasicAnimation(keyPath: "opacity")
-          fade.fromValue = 0
-          fade.toValue = 1
-          fade.duration = TabListChange.fadeDuration
-          fade.timingFunction = timing
-          layer.add(fade, forKey: "fadeIn")
-          return
+          rowView.wantsLayer = true
+          rowView.layer?.add(Self.fade(CABasicAnimation(keyPath: "opacity"), from: 0, to: 1), forKey: "fadeIn")
+        } else {
+          // How far it moved down: the new rows above it.
+          Self.settle(rowView, from: -indexes.filter { $0 < index }.reduce(0) { $0 + heights[$1] })
         }
-        // How far it moved down: the new rows above it.
-        let moved = indexes.filter { $0 < index }.reduce(CGFloat(0)) { $0 + table.rect(ofRow: $1).height }
-        guard moved > 0 else { return }
-        // Up is towards smaller y in a flipped layer.
-        let up = layer.superlayer?.contentsAreFlipped() == false ? moved : -moved
-        let slide = CABasicAnimation(keyPath: "transform.translation.y")
-        slide.fromValue = up
-        slide.toValue = 0
-        slide.duration = TabListChange.fadeDuration
-        slide.timingFunction = timing
-        layer.add(slide, forKey: "slideDown")
       }
-      CATransaction.commit()
+      endFade()
+    }
+
+    /// Fades the pictures of the rows that went out where they were, over the
+    /// rows below them, which slide up from where they were.
+    private func fadeOut(_ fade: FadeOut, in table: NSTableView) {
+      // A list that is shorter than it was scrolled to shows its end: every row
+      // moved down by that.
+      let shift = fade.top - (scroll?.contentView.bounds.minY ?? fade.top)
+      let distances = TabListChange.slide(moving: fade.removals, heights: fade.heights).distances
+      let staying = distances.indices.filter { !fade.removals.contains($0) }
+      table.enumerateAvailableRowViews { rowView, index in
+        guard staying.indices.contains(index) else { return }
+        Self.settle(rowView, from: distances[staying[index]] - shift)
+      }
+      for picture in fade.pictures {
+        let overlay = TabListSlideOverlay(frame: picture.frame.offsetBy(dx: 0, dy: -shift))
+        overlay.addSubview(Self.imageView(of: picture, in: overlay.bounds))
+        table.addSubview(overlay)
+        fadingPictures.append(overlay)
+        let animation = Self.fade(CABasicAnimation(keyPath: "opacity"), from: 1, to: 0)
+        // Until the timer takes it away.
+        animation.isRemovedOnCompletion = false
+        animation.fillMode = .both
+        overlay.layer?.add(animation, forKey: "fadeOut")
+      }
+      endFade()
+    }
+
+    private static func fade(_ animation: CABasicAnimation, from: CGFloat, to: CGFloat) -> CABasicAnimation {
+      animation.fromValue = from
+      animation.toValue = to
+      animation.duration = TabListChange.fadeDuration
+      animation.timingFunction = TabListChange.fadeTiming
+      return animation
+    }
+
+    /// Moves a row to its place from `distance` below it, on top of any such
+    /// move under way, so that tabs opened or closed one after another don't
+    /// make the rows jump.
+    private static func settle(_ rowView: NSView, from distance: CGFloat) {
+      guard distance != 0 else { return }
+      rowView.wantsLayer = true
+      guard let layer = rowView.layer else { return }
+      let move = fade(CABasicAnimation(keyPath: "position.y"), from: -up(distance, for: layer), to: 0)
+      move.isAdditive = true
+      // A frame can show before it begins.
+      move.fillMode = .backwards
+      // A key of its own, so it doesn't end the one before.
+      layer.add(move, forKey: "settle.\(UUID())")
+    }
+
+    /// Once the fade that has just started is over: by a timer, as a slide.
+    private func endFade() {
+      let pictures = fadingPictures
+      let timer = Timer(timeInterval: TabListChange.fadeDuration, repeats: false) { [weak self] _ in
+        MainActor.assumeIsolated {
+          for picture in pictures { picture.removeFromSuperview() }
+          self?.fadingPictures.removeAll(where: pictures.contains)
+          self?.updateHovers()
+        }
+      }
+      RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func endFadeOut() {
+      for picture in fadingPictures { picture.removeFromSuperview() }
+      fadingPictures = []
     }
 
     // MARK: The slide
@@ -487,6 +629,14 @@ struct TabListTable {
         image.addRepresentation(bitmap)
         return RowPicture(row: row, frame: table.rect(ofRow: row), image: image)
       }
+    }
+
+    private static func imageView(of picture: RowPicture, in frame: NSRect) -> NSImageView {
+      let view = NSImageView(frame: frame)
+      view.image = picture.image
+      view.imageScaling = .scaleNone
+      view.setAccessibilityElement(false)
+      return view
     }
 
     /// `distance` up, as a translation of `layer` in the layer it's in.
@@ -580,11 +730,7 @@ struct TabListTable {
         clip.clipsToBounds = true
         clip.addSubview(content)
         for picture in shown {
-          let view = NSImageView(frame: picture.frame.offsetBy(dx: 0, dy: -top))
-          view.image = picture.image
-          view.imageScaling = .scaleNone
-          view.setAccessibilityElement(false)
-          content.addSubview(view)
+          content.addSubview(Self.imageView(of: picture, in: picture.frame.offsetBy(dx: 0, dy: -top)))
         }
         table.addSubview(clip)
         slideOverlays.append(clip)
@@ -662,10 +808,12 @@ struct TabListTable {
 
     /// Works out where the drag would land and shows it. The table asks
     /// `validateDrop` only when its own proposed row changes, so the table
-    /// view calls this on every move too: Arc's zones are finer than halves,
-    /// and the side of a split follows the pointer across the sidebar.
+    /// view calls this on every move too: a row's zones are finer than halves,
+    /// the side of a split follows the pointer across the sidebar, and a split
+    /// waits for the drag to rest.
     func updateDrag(_ info: any NSDraggingInfo) -> NSDragOperation {
       shrunkID = nil
+      dimmed = dimmedRows(for: info)
       guard let table, let drop = drop(at: info) else {
         isDropTargeted = false
         clearFeedback()
@@ -675,6 +823,14 @@ struct TabListTable {
       show(drop.place, in: table)
       // A move, which every sidebar drag allows, draws no badge.
       return info.draggingSourceOperationMask.contains(.move) ? .move : .generic
+    }
+
+    /// The rows a drag over the list carries, its content faint there.
+    private func dimmedRows(for info: any NSDraggingInfo) -> Set<String> {
+      guard parent.isLive, let item = SidebarDragItem(info.draggingPasteboard), let (_, row) = parent.dragged(item)
+      else { return [] }
+      if case .rows = item { return Set(ids.indices.filter { parent.rows[$0].isSelected }.map { ids[$0] }) }
+      return row.map { [ids[$0]] } ?? []
     }
 
     /// The place and target of a drop where the drag is now.
@@ -688,9 +844,14 @@ struct TabListTable {
       let over = table.row(at: point)
       let index = over >= 0 && over < ids.count ? over : nil
       let fraction = index.map { (point.y - table.rect(ofRow: $0).minY) / table.rect(ofRow: $0).height } ?? 0
-      let place = TabListDropPlace.place(
-        rows: parent.rows.map(\.dropRow), over: index, fraction: fraction, leading: point.x < table.bounds.midX,
-        dragged: dragged, draggedRow: draggedRow)
+      func landing(makesSplits: Bool) -> TabListDropPlace {
+        TabListDropPlace.place(
+          rows: parent.rows.map(\.dropRow), over: index, fraction: fraction, leading: point.x < table.bounds.midX,
+          dragged: dragged, draggedRow: draggedRow, makesSplits: makesSplits)
+      }
+      var place = landing(makesSplits: true)
+      let splitRow: String? = if case .split(let row, _) = place { ids[row] } else { nil }
+      if !splitRest.isDone(on: splitRow, at: now()), splitRow != nil { place = landing(makesSplits: false) }
       // Working out a gap's place walks Today's rows, so it's done once per
       // place and item rather than on every move.
       if let cached = lastTarget, cached.place == place, cached.item == item {
@@ -751,6 +912,8 @@ struct TabListTable {
     /// The drag left the table or ended.
     func dragEnded() {
       isDropTargeted = false
+      dimmed = []
+      splitRest = TabListSplitRest()
       clearFeedback()
     }
 
@@ -805,7 +968,7 @@ struct TabListTable {
       let model = parent.rows[row]
       let effect = TabListPress.effect(
         of: model.pressKind, at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY), in: rect.size,
-        indent: model.indent, control: event.modifierFlags.contains(.control),
+        indent: model.indent, clickCount: event.clickCount, control: event.modifierFlags.contains(.control),
         command: event.modifierFlags.contains(.command), shift: event.modifierFlags.contains(.shift),
         isSelectedWithOthers: model.isSelectedWithOthers, isRenaming: model.isRenaming)
       let isNewTab = isOnNewTab(event)
@@ -844,6 +1007,7 @@ struct TabListTable {
     func mouseUp(_ event: NSEvent) {
       guard let press else { return }
       endPress()
+      defer { revealWaiting() }
       guard let (cell, point) = cell(under: event), cell.rowID == press.id else { return }
       let index = ids.firstIndex(of: press.id)
       let previous = lastClick
@@ -902,7 +1066,8 @@ struct TabListTable {
     // MARK: Drags
 
     /// Lifts row `row`: the table is the drag source, the row stays where it
-    /// is until the drop, and the image is the row as a pill with a shadow.
+    /// is until the drop, and the image is the row at rest, as a pill with a
+    /// shadow.
     private func beginDrag(of row: Int, with event: NSEvent, in table: NSTableView) {
       guard parent.rows.indices.contains(row), let own = parent.rows[row].dragItem else { return }
       // A row selected with others carries them all.
@@ -911,6 +1076,8 @@ struct TabListTable {
       let pasteboardItem = NSPasteboardItem()
       pasteboardItem.setString(item.payload, forType: SidebarDragItem.pasteboardType)
       let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
+      // Lifted, and in the list, the row is as it is without the pointer.
+      cell(at: row)?.endHover()
       let indent = parent.rows[row].indent
       let rect = table.rect(ofRow: row)
       let pill = NSRect(
@@ -934,18 +1101,21 @@ struct TabListTable {
       draggingItem.setDraggingFrame(
         pill.insetBy(dx: -padding, dy: -padding),
         contents: liftedImage(of: shown, pill: shownPill, in: table, count: count))
+      isDragging = true
+      waitingReveal = nil
       let session = table.beginDraggingSession(with: [draggingItem], event: event, source: self)
       session.animatesToStartingPositionsOnCancelOrFail = true
       session.draggingFormation = .none
     }
 
-    /// The row as Arc lifts it (drag-row-lifted.jpg): its pill, white in
-    /// Light Mode, with a shadow, under the row as it's drawn now.
+    /// What the row holds, as it is without the pointer over it, on the lifted
+    /// pill, which takes the place of the row's own.
     private func liftedImage(of row: Int, pill: NSRect, in table: NSTableView, count: Int? = nil) -> NSImage? {
-      guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) else { return nil }
-      let area = table.convert(pill, to: cell)
-      guard let bitmap = cell.bitmapImageRepForCachingDisplay(in: area) else { return nil }
-      cell.cacheDisplay(in: area, to: bitmap)
+      guard let cell = cell(at: row) else { return nil }
+      cell.layoutSubtreeIfNeeded()
+      let area = table.convert(pill, to: cell.box)
+      guard let bitmap = cell.box.bitmapImageRepForCachingDisplay(in: area) else { return nil }
+      cell.box.cacheDisplay(in: area, to: bitmap)
       let isDark = table.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
       return TabListTable.liftedImage(of: bitmap, size: pill.size, isDark: isDark, count: count)
     }
@@ -961,6 +1131,7 @@ struct TabListTable {
     func draggingSession(
       _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
     ) {
+      isDragging = false
       SidebarDragItem.endDrag()
       dragEnded()
       updateHovers()
@@ -969,33 +1140,37 @@ struct TabListTable {
 }
 
 extension TabListTable {
-  /// A lifted row's image: `row`, the row as it's drawn, `size` across, on
+  /// A lifted row's pill: a little of what it passes over shows through.
+  static func liftedFill(isDark: Bool) -> NSColor { NSColor(white: isDark ? 0.18 : 1, alpha: 0.92) }
+
+  /// A lifted row's image: `row`, what the row holds, `size` across, on
   /// its pill with a shadow, and room around it for the shadow. With `count`,
   /// several rows dragged together: a second pill's edge under the first and
   /// the count on a red disc at the pill's top-leading corner.
   static func liftedImage(of row: NSBitmapImageRep?, size pill: NSSize, isDark: Bool, count: Int? = nil) -> NSImage {
     let padding = dragImagePadding
-    let fill =
-      isDark ? NSColor.white.withAlphaComponent(0.24) : NSColor.controlBackgroundColor.withAlphaComponent(0.9)
     let size = NSSize(width: pill.width + 2 * padding, height: pill.height + 2 * padding)
     return NSImage(size: size, flipped: true) { _ in
       // The row's pill: 36 pt, 2 pt from its top.
       let shape = NSRect(
         x: padding, y: padding + Metrics.Row.pillInset, width: pill.width, height: Metrics.Row.pillHeight)
-      // Opaque under the shadow, so the shadow doesn't show through.
-      let base = isDark ? NSColor(white: 0.25, alpha: 1) : NSColor.white
       let draw = { (shape: NSRect) in
         let path = NSBezierPath(roundedRect: shape, xRadius: Metrics.Row.cornerRadius, yRadius: Metrics.Row.cornerRadius)
         NSGraphicsContext.saveGraphicsState()
+        // Only around the pill, whose fill would let it show through.
+        let around = NSBezierPath(rect: NSRect(origin: .zero, size: size))
+        around.append(path)
+        around.windingRule = .evenOdd
+        around.addClip()
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
         shadow.shadowBlurRadius = 6
         shadow.shadowOffset = NSSize(width: 0, height: -2)
         shadow.set()
-        base.setFill()
+        NSColor.black.setFill()
         path.fill()
         NSGraphicsContext.restoreGraphicsState()
-        fill.setFill()
+        liftedFill(isDark: isDark).setFill()
         path.fill()
       }
       if count != nil { draw(shape.offsetBy(dx: DragBadge.stack.width, dy: DragBadge.stack.height)) }
@@ -1182,6 +1357,9 @@ final class TabListTableView: NSTableView {
 
   override func menu(for event: NSEvent) -> NSMenu? { coordinator?.menu(for: event) }
 
+  /// Also while the drag rests, which is what makes a split.
+  override func wantsPeriodicDraggingUpdates() -> Bool { true }
+
   override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
     let operation = super.draggingUpdated(sender)
     return coordinator?.updateDrag(sender) ?? operation
@@ -1223,9 +1401,10 @@ final class TabListRowView: NSTableRowView {
   }
 }
 
-/// What holds the pictures of the rows that slide away as a folder closes:
-/// in the table over the rows, placed by its frame where the rows were, and
-/// gone when the slide ends. It takes no clicks and VoiceOver doesn't see it.
+/// What holds the pictures of the rows that slide away as a folder closes, or
+/// fade out as their tabs close: in the table over the rows, placed by its
+/// frame where the rows were, and gone when the animation ends. It takes no
+/// clicks and VoiceOver doesn't see it.
 final class TabListSlideOverlay: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)

@@ -949,7 +949,11 @@ final class PinCell: TabListTitleCell {
     self.button.show(
       button.systemImage, help: button.help, shortcut: button.shortcut,
       identifier: button == .closeKeepingPin ? "clair.pinClose" : "clair.pinRemove", animated: isSameRow)
-    self.button.onClick = buttonAction(of: content)
+    let click = buttonAction(of: content)
+    self.button.onClick = { [weak self] in
+      if button == .closeKeepingPin { self?.kick() }
+      click()
+    }
     updateAccessibilitySelected()
     box.onAccessibilityPress = { [weak actions] in actions?.openPin(pinID) }
     isShowingAnotherRow = !isSameRow

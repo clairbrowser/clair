@@ -1,0 +1,3 @@
+kind: Changed
+body: Dragging a tab over another in the sidebar makes a split view only once you hold it there for a moment. Until then it reorders.
+time: 2026-12-28T14:00:44.969645-05:00

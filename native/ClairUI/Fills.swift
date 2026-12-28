@@ -78,6 +78,10 @@ enum SidebarFill {
   /// A chip of the split that shows.
   static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.07))
 
+  /// Where a tab dropped on another's row would go in their split: the text's
+  /// ink.
+  static let splitSlotColor = NSColor(light: NSColor(white: 0, alpha: 0.35), dark: NSColor(white: 1, alpha: 0.35))
+
   /// The tile behind a Peek's favicon.
   static let badgeColor = NSColor(light: .primary(opacity: 0.07), dark: .primary(opacity: 0.12))
 

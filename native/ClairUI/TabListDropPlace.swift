@@ -6,13 +6,12 @@ import ClairHost
 import Foundation
 
 /// Where a row or tile dragged over the tab list would land, from the row
-/// under the pointer and how far down it the pointer is, with Arc's zones.
+/// under the pointer and how far down it the pointer is.
 enum TabListDropPlace: Equatable {
   /// Between rows: above row `gap`, or after the last row when it's the
   /// row count.
   case gap(Int)
-  /// In the folder of row `row`, which lists nothing, as its first item, with
-  /// the band.
+  /// In the folder of row `row`, as its first item, with the band.
   case intoFolder(row: Int)
   /// Nowhere, with neither band nor line: the middle of the row of a folder
   /// the dragged folder doesn't fit in, as in Arc.
@@ -35,6 +34,9 @@ enum TabListDropPlace: Equatable {
     }
 
     var kind: Kind
+    /// The share of the boundary's height, from its top, that's the divider;
+    /// the rest is "New Tab".
+    var dividerShare: CGFloat = 0
   }
 
   /// What's dragged.
@@ -58,9 +60,11 @@ enum TabListDropPlace: Equatable {
   /// The place for a drag over row `row` (nil for none, below the last row),
   /// `fraction` of the way down it, on the leading half of the sidebar or
   /// not. `draggedRow` is the dragged row's own index, nil when it comes
-  /// from the favorites.
+  /// from the favorites. Without `makesSplits`, as before the drag has rested
+  /// (`TabListSplitRest`), a tab's row has halves alone.
   static func place(
-    rows: [Row], over row: Int?, fraction: CGFloat, leading: Bool, dragged: Dragged, draggedRow: Int?
+    rows: [Row], over row: Int?, fraction: CGFloat, leading: Bool, dragged: Dragged, draggedRow: Int?,
+    makesSplits: Bool = true
   ) -> TabListDropPlace {
     // Rows selected with a folder go only where the folder can: nowhere
     // below the divider (tab-selection spec, "A selection with a folder").
@@ -68,13 +72,14 @@ enum TabListDropPlace: Equatable {
     if case .several(let folderHeight, _) = dragged { staysPinned = folderHeight > 0 }
     let pinnedEnd = rows.firstIndex { $0.kind == .boundary } ?? rows.count
     guard let row, rows.indices.contains(row) else { return staysPinned ? .nowhere : .gap(rows.count) }
-    let halves: TabListDropPlace = fraction < 0.5 ? .gap(row) : .gap(row + 1)
+    // Past the middle of the divider is Today, all of "New Tab" with it.
+    let middleLine = rows[row].kind == .boundary ? rows[row].dividerShare / 2 : 0.5
+    let halves: TabListDropPlace = fraction < middleLine ? .gap(row) : .gap(row + 1)
     if staysPinned, case .gap(let gap) = halves, gap > pinnedEnd { return .nowhere }
     let middle = fraction >= edge && fraction <= 1 - edge
     switch rows[row].kind {
-    case .folder(let listsItems, let depth):
-      // The row of a folder that lists something has no middle.
-      guard middle, !listsItems else { return halves }
+    case .folder(_, let depth):
+      guard middle else { return halves }
       switch dragged {
       case .folder(let height) where row == draggedRow || depth + height > ClairMaxFolderDepth:
         return .nowhere
@@ -85,7 +90,7 @@ enum TabListDropPlace: Equatable {
         return .intoFolder(row: row)
       }
     case .todayTab, .pinnedTab:
-      guard middle, row != draggedRow, splits(dragged, onto: rows[row]) else { return halves }
+      guard makesSplits, middle, row != draggedRow, splits(dragged, onto: rows[row]) else { return halves }
       return .split(row: row, side: leading ? .leading : .trailing)
     case .split, .boundary:
       return halves
@@ -118,5 +123,29 @@ enum TabListDropPlace: Equatable {
   var showsLine: Bool {
     if case .gap = self { return true }
     return false
+  }
+}
+
+/// How long a drag has rested on the middle of one tab's row: only a drag that
+/// rests there makes a split, so one that passes over rows on its way
+/// reorders.
+struct TabListSplitRest {
+  static let delay: TimeInterval = 0.2
+
+  /// The row, by its ID, and when the drag came to its middle.
+  private var rest: (row: String, start: TimeInterval)?
+
+  /// Whether the drag, at `time` over the middle of row `row`, or of none, has
+  /// rested there for the delay. Another row, or none, starts again.
+  mutating func isDone(on row: String?, at time: TimeInterval) -> Bool {
+    guard let row else {
+      rest = nil
+      return false
+    }
+    guard let rest, rest.row == row else {
+      rest = (row, time)
+      return false
+    }
+    return time - rest.start >= Self.delay
   }
 }

@@ -71,6 +71,10 @@ final class HoverTracker: NSObject {
     if isOver { onMove() }
   }
 
+  /// Ends the hover where the pointer rests, as the view is lifted into a
+  /// drag; the next look finds it again.
+  func end() { isHovered = false }
+
   /// Whether the area hears the pointer in a window that isn't key: one
   /// that `staysWithoutKey`, and any while a child that stands for its
   /// window has the keyboard, as an area active only in the key window

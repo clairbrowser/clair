@@ -1,0 +1,3 @@
+kind: Changed
+body: Dropping a pinned tab anywhere on New Tab unpins it to the top of the list.
+time: 2026-12-28T14:00:48.331351-05:00

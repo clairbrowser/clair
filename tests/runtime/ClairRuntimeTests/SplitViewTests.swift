@@ -148,8 +148,10 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// A Today tab dropped on the middle of another's row, in the sidebar's
   /// trailing half, makes a split of the two, the dropped tab trailing; on
-  /// the row's top edge, it reorders. With XCUITest's own drag, so it runs
-  /// where the runner may not post events.
+  /// the row's top edge, it reorders; on a pinned tab's, it makes a pinned
+  /// split in that tab's place, with its page, out of calls to the engine
+  /// made in one turn. With XCUITest's own drag, so it runs where the runner
+  /// may not post events.
   func testDroppingATabOnATabsRow() async throws {
     executionTimeAllowance = 240
     let browser = try await startBrowser()
@@ -189,6 +191,32 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertFalse(
       browser.element("clair.splitButton", in: browser.element("clair.paneToolbar.0")).exists,
       "The row's pane is focused too")
+
+    // Counter c, pinned, then the tab "d" on the middle of its row.
+    try XCTUnwrap(browser.tabRow("Counter c")).click()
+    let active = await browser.waitForActiveRow("Counter c")
+    try require(active, "Counter c isn't active: \(browser.activeRow ?? "none")")
+    browser.ui.typeKey("d", modifierFlags: .command)
+    let pinned = await browser.waitForPins { $0 == ["Counter c"] }
+    try require(pinned, "Cmd+D didn't pin Counter c: \(browser.pinTitles)")
+    pages.append(try await browser.open(url("counter.html?d")))
+    let opened = await browser.waitForTabs { $0.contains("Counter d") }
+    try require(opened, "Counter d didn't open: \(browser.tabTitles)")
+    let before = try await browser.pageCount()
+    browser.heldDrag(
+      from: try XCTUnwrap(browser.tabRow("Counter d")).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: browser.pinRow("Counter c").coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+    let pinnedSplit = await browser.waitForPinnedSection { $0 == ["Counter d, Counter c"] }
+    XCTAssertTrue(pinnedSplit, "The drop made no pinned split of D and C: \(browser.pinnedSection)")
+    let unlisted = await browser.waitForTabs { !$0.contains("Counter d") }
+    XCTAssertTrue(unlisted, "Counter d is still a Today tab: \(browser.tabTitles)")
+    let after = try await browser.pageCount()
+    XCTAssertEqual(after, before, "The pinned tab's page was opened again or closed")
+    let shown = await Harness.wait(for: 10) {
+      let states = [try await browser.visibility(of: pages[2]), try await browser.visibility(of: pages[3])]
+      return states == ["visible", "visible"]
+    }
+    XCTAssertTrue(shown, "The window doesn't show both pages of the pinned split")
   }
 
   /// A Today tab's row dragged onto the page's trailing half makes a split

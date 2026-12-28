@@ -31,6 +31,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **The system's switch in the Site Control Center.** A setting for the page's site is a row with a standard macOS switch, where Arc draws a control of its own.
 - **Lighter rows, buttons and fields.** The active tab's row, a hovered row or button and, in Dark Mode, the URL field and the tiles are fainter than Arc's. The active row looks the same in a window that isn't key. Tooltips show after 0.55 seconds, where Arc's take about 0.47.
 - **Folders.** The icon is 16 pt and shaded, and grey in Dark Mode, where Arc's takes its Space's colour in both. The name is medium, not semibold, and two quick clicks on it rename the folder, where Arc renames one only from its menu.
+- **Tab rows and drags.** A tab's row comes and goes in 0.22 seconds, where Arc's takes 0.1. A folder takes a drop on the middle of its row while it lists tabs too, a Today tab dropped on a pinned tab's row makes a pinned split of the two, where Arc makes a Today split with a copy, and a Cmd+click takes the active tab's row out of a selection, where Arc selects another.
 - **A shared tab's row has a ring,** yellow as its page's border, where Arc shows the red dot it has for the camera and the microphone. The dot keeps that one meaning on a row.
 
 ## Left out

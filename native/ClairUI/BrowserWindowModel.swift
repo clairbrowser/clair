@@ -360,6 +360,9 @@ final class BrowserWindowModel {
   var renaming: RowRename?
   /// Whether the shown Space's pinned section is collapsed.
   var isPinnedSectionCollapsed = false
+  /// The tab the window opened last, active or in the background, which the
+  /// tab list scrolls to.
+  var openedTab = ClairTabIDNone
   /// The rows of the tab list picked with Cmd+click and Shift+click. Read
   /// `selectedRows` for what's selected.
   private(set) var selection = TabSelection()
@@ -373,11 +376,12 @@ final class BrowserWindowModel {
   }
 
   /// The selected rows, in the list's order: the picked ones that are still
-  /// listed, with the active tab's row. Empty while none is picked.
+  /// listed, with the active tab's row unless it was taken out. Empty while
+  /// none is picked.
   var selectedRows: [SidebarDragItem] {
     guard !selection.isEmpty else { return [] }
     let listed = listedRows
-    return TabSelectionLogic.selected(picked: selection.picked, activeRow: listed.active, listed: listed.rows)
+    return TabSelectionLogic.selected(selection, activeRow: listed.active, listed: listed.rows)
   }
 
   /// Cmd+click on `row`.
