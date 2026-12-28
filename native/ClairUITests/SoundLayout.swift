@@ -188,12 +188,22 @@ nonisolated func layoutLog(since start: Date) throws -> [LayoutLogRecord] {
     matching: NSPredicate(
       format: "(subsystem == %@ AND category == %@) OR subsystem == %@", "com.apple.AppKit", "Layout",
       layoutMarksSubsystem))
-  return entries.compactMap { entry in
+  let records = entries.compactMap { entry -> LayoutLogRecord? in
     guard let log = entry as? OSLogEntryLog, log.date >= start else { return nil }
     if log.subsystem == layoutMarksSubsystem { return .mark(log.composedMessage) }
     guard log.level == .error || log.level == .fault else { return nil }
     return .error(LayoutLogEntry(date: log.date, message: log.composedMessage))
   }
+  return withoutRepeats(records)
+}
+
+/// `records` with each one once, where it came first. The log can return the
+/// entries logged just before a read twice, one after the other and alike to
+/// the date, and once in the next read. A mark is logged once and has an ID
+/// of its own, and an error has its date, so no two are the same but for that.
+nonisolated func withoutRepeats(_ records: [LayoutLogRecord]) -> [LayoutLogRecord] {
+  var seen: Set<LayoutLogRecord> = []
+  return records.filter { seen.insert($0).inserted }
 }
 
 /// A place in the process's log, made where a test starts what it checks
