@@ -197,10 +197,10 @@ nonisolated func layoutLog(since start: Date) throws -> [LayoutLogRecord] {
   return withoutRepeats(records)
 }
 
-/// `records` with each one once, where it came first. The log can return the
-/// entries logged just before a read twice, one after the other and alike to
-/// the date, and once in the next read. A mark is logged once and has an ID
-/// of its own, and an error has its date, so no two are the same but for that.
+/// `records` with each one once, where it came first. The log can return its
+/// newest entries twice, one after the other and alike to the date, as it does
+/// with some logged while a read is under way. A mark has an ID of its own and
+/// an error has its date, so two that are the same are one entry.
 nonisolated func withoutRepeats(_ records: [LayoutLogRecord]) -> [LayoutLogRecord] {
   var seen: Set<LayoutLogRecord> = []
   return records.filter { seen.insert($0).inserted }
