@@ -63,7 +63,7 @@ Every icon control in the sidebar, buttons and menus alike, SHALL highlight unde
 - **THEN** the sidebar's icon controls dim, and a hovered tab's close button keeps its grey
 
 ### Requirement: A pressed icon button
-While an icon button is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL turn to 92 % opacity, both over 0.15 seconds, and back on release. The sidebar button, the button that copies the URL and the site-controls button SHALL shrink whole instead, their glyphs included, in the sidebar and in the toolbar. With Reduce Motion on, a press SHALL show at once. Tiles, pills, badges and the Space switcher's items SHALL dim to three quarters instead.
+While an icon button is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL turn to 92 % opacity, both over 0.15 seconds, and back on release. The sidebar button, the button that copies the URL and the site-controls button SHALL shrink whole instead, their glyphs included, in the sidebar and in the toolbar. With Reduce Motion on, a press SHALL show at once. Tiles, pills and badges SHALL dim to three quarters instead; the Space switcher's items have a press of their own ("A pressed switcher item").
 
 #### Scenario: Press
 - **WHEN** the user holds the mouse button down on a hovered tab's close button
@@ -899,7 +899,7 @@ New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under th
 - **THEN** the popover closes and the command bar opens for a new tab
 
 ### Requirement: Keys in the plus menu
-The keyboard SHALL be the plus menu's while it's open, and go back where it was when it closes without a choice. While a row is highlighted, Up and Down SHALL move the highlight over the rows, going round the ends, and Return SHALL choose the highlighted row and close the popover. Once the pointer has left the rows and none is highlighted, Up, Down and Return SHALL do nothing, as in Arc; Esc SHALL still close the popover.
+The keyboard SHALL be the plus menu's while it's open, and go back where it was when it closes without a choice. While a row is highlighted, Up and Down SHALL move the highlight over the rows, going round the ends, and Return SHALL choose the highlighted row and close the popover. Once the pointer has left the rows and none is highlighted, Down SHALL highlight the first row that can be chosen and Up the last, and Return SHALL do nothing; Esc SHALL still close the popover.
 
 #### Scenario: Return
 - **WHEN** the plus menu has just opened and the user presses Return
@@ -911,7 +911,11 @@ The keyboard SHALL be the plus menu's while it's open, and go back where it was 
 
 #### Scenario: Down with no row highlighted
 - **WHEN** no row is highlighted and the user presses Down
-- **THEN** no row is highlighted
+- **THEN** New Space is highlighted
+
+#### Scenario: Up with no row highlighted
+- **WHEN** no row is highlighted and the user presses Up
+- **THEN** New Tab is highlighted
 
 #### Scenario: Esc with no row highlighted
 - **WHEN** no row is highlighted and the user presses Esc
@@ -953,15 +957,15 @@ The plus menu SHALL close on Esc, on a click outside it, on a click on the plus 
 - **THEN** the popover shows without a fade
 
 ### Requirement: The plus button while its menu is open
-While the plus menu is open, the plus button's glyph SHALL be a ×, as in Arc: the plus SHALL turn into it as the popover opens, and back as it closes. The button SHALL show no hover fill meanwhile. With Reduce Motion, the glyph SHALL change without turning. VoiceOver SHALL read the button as a menu button named "New" either way, and the popover's rows as a menu's items.
+While the plus menu is open, the plus button's glyph SHALL be a ×: the plus SHALL start to turn into it as soon as the popover opens, and back as soon as it closes, each way on a spring that goes a little past its end and settles. The button SHALL show its hover fill meanwhile, wherever the pointer is. With Reduce Motion, the glyph SHALL change without turning. VoiceOver SHALL read the button as a menu button named "New" either way, and the popover's rows as a menu's items.
 
 #### Scenario: Opening
 - **WHEN** the user clicks the plus button
-- **THEN** the plus turns an eighth of a turn into a ×, and the button's hover fill goes though the pointer is on it
+- **THEN** the plus turns an eighth of a turn into a ×, going a little past it and back, and the button keeps its hover fill as the pointer moves onto the popover
 
 #### Scenario: Closing
 - **WHEN** the plus menu closes
-- **THEN** the × turns back into a plus
+- **THEN** the × turns back into a plus, and the button's fill goes unless the pointer is on it
 
 #### Scenario: Reduce Motion
 - **WHEN** Reduce Motion is on and the plus menu opens
@@ -1079,7 +1083,7 @@ While the primary mouse button is down on a Today tab's, a pinned tab's or a spl
 - **THEN** the row keeps its size
 
 ### Requirement: The keyboard after a rename
-When a name field in the sidebar ends its edit, the keyboard SHALL go to the active tab's page: a tab's or a folder's name, ended by Return, by Esc or by a click outside the field, and a Space's name, ended by Return, by "Done" or by Esc. It SHALL NOT when something else has taken the keyboard, such as another field or the command bar. What ends each field's edit, and what it keeps, SHALL stay as it is: a click outside a Space's name field leaves it open.
+When a name field in the sidebar ends its edit, the keyboard SHALL go to the active tab's page: a tab's or a folder's name, ended by Return, by Esc or by a click outside the field, and a Space's name, ended by Return, by "Done", by Esc, by Tab or by a click outside the field. It SHALL NOT when something else has taken the keyboard, such as another field or the command bar.
 
 #### Scenario: Renaming a tab
 - **WHEN** the user double-clicks a tab's row, types a name and presses Return
@@ -1094,7 +1098,7 @@ When a name field in the sidebar ends its edit, the keyboard SHALL go to the act
 - **THEN** the rename ends and the keyboard is in the command bar
 
 ### Requirement: The keyboard after the Space's other edits
-The keyboard SHALL go to the active tab's page when Tab leaves a Space's name field with no control to go on to, which leaves the field open, when the Space's icon picker closes, and when the New Space form is cancelled, unless something else has taken it.
+The keyboard SHALL go to the active tab's page when Tab leaves a Space's name field, which ends its edit, with no control to go on to, when the Space's icon picker closes, and when the New Space form is cancelled, unless something else has taken it.
 
 #### Scenario: Cancelling the New Space form
 - **WHEN** the user chooses New Space… and presses Esc
@@ -1102,7 +1106,7 @@ The keyboard SHALL go to the active tab's page when Tab leaves a Space's name fi
 
 #### Scenario: Tab from a Space's name
 - **WHEN** the user chooses Rename Space… and presses Tab
-- **THEN** the field stays open, and the next key pressed goes to the page
+- **THEN** the field closes, and the next key pressed goes to the page
 
 ### Requirement: Download start animation
 When a download starts from a tab of the window, a download glyph SHALL fly along a curved path, shrinking, in about 0.8 seconds, into the downloads button while it is on screen, whose glyph SHALL dip and come back up to catch it. A download starts once where its file is saved is decided: at once when saving to a folder, or when the user confirms the save dialog. Each download SHALL have its own flight.
@@ -1181,7 +1185,7 @@ When a tab opens in the Space shown, its row SHALL fade in where it goes while t
 - **THEN** the rows change at once
 
 ### Requirement: Space switcher follows the sidebar's width
-As in Arc, the footer's Space switcher SHALL follow the sidebar's width. Its items SHALL narrow evenly when the room between the buttons runs out. Once they would be narrower than 22 points, the strip SHALL be compact: every Space's item but the current one's SHALL be a small dot, icons too, while the current one's SHALL keep 22.5 points and show its icon or its dot. The strip SHALL turn compact, and whole again, without an animation.
+The footer's Space switcher SHALL follow the sidebar's width. Its items SHALL narrow evenly when the room between the buttons runs out. Once they would be narrower than 22 points, the strip SHALL be compact: every Space's item but the current one's SHALL be a small dot, icons too, while the current one's SHALL keep 22 points, the others narrowing to 8 at the least, and show its icon or its dot. The strip SHALL turn compact, and whole again, without an animation.
 
 #### Scenario: Switcher in a narrow sidebar
 - **WHEN** there are nine Spaces, the second with an icon, the window shows the first, and the user narrows the sidebar from 400 to 228 points
@@ -1352,7 +1356,7 @@ In a whole strip, the item under the pointer SHALL show a fill, and its icon in 
 
 #### Scenario: Hovering another Space in a compact strip
 - **WHEN** the strip is compact, the window shows the first Space, and the pointer is on the item of the fourth, which has an icon
-- **THEN** the fourth's item is 22.5 points wide and shows its icon in full colour without a fill, the first's is a small dot, and the strip is as wide as before
+- **THEN** the fourth's item is 22 points wide and shows its icon in full colour without a fill, the first's is a small dot, and the strip is as wide as before
 
 #### Scenario: Leaving a compact strip
 - **WHEN** the pointer then leaves the switcher
@@ -1362,8 +1366,19 @@ In a whole strip, the item under the pointer SHALL show a fill, and its icon in 
 - **WHEN** the strip is compact and the pointer is on the current Space's item
 - **THEN** the strip looks as it does without the pointer
 
+### Requirement: A pressed switcher item
+While a switcher item is pressed, all of it SHALL shrink to 93 % of its size about its middle, over 0.15 seconds, eased out, showing its fill and its icon in full colour, and go back on release, or once the press leaves the item or becomes a drag. With Reduce Motion on, it SHALL change at once.
+
+#### Scenario: Press
+- **WHEN** the user holds the mouse button down on another Space's item
+- **THEN** the item's fill and its icon, in full colour, shrink together a little, without turning fainter
+
+#### Scenario: A drag
+- **WHEN** the user then moves the pointer 4 points along the strip
+- **THEN** the item goes back to its full size and follows the pointer
+
 ### Requirement: Space switcher motion
-As in Arc, the switcher SHALL animate what changes in it in under 0.2 seconds: an icon's colour fades when its Space becomes or stops being current or hovered; a dot grows or shrinks between its sizes; the hover fill fades in and out; and in a compact strip the items slide as the wide item changes. With Reduce Motion on, each of these SHALL change at once.
+The switcher SHALL animate what changes in it. In a whole strip, an icon's colour, a dot's darkness and the hover fill SHALL fade over 0.25 seconds as the pointer comes and as it leaves, and the icons of the Space left and the Space shown SHALL fade in under 0.2 seconds. With Reduce Motion on, each of these SHALL change at once.
 
 #### Scenario: Switching Spaces in a whole strip
 - **WHEN** the strip is whole, the window shows the third Space and the user presses Ctrl+4
@@ -1371,7 +1386,18 @@ As in Arc, the switcher SHALL animate what changes in it in under 0.2 seconds: a
 
 #### Scenario: Switching Spaces in a compact strip
 - **WHEN** the strip is compact, the window shows the fourth Space and the user presses Ctrl+1
-- **THEN** the first Space's item widens as the fourth's narrows to a small dot, and the items between them slide to their new places
+- **THEN** the first Space's item is the wide one, the fourth's a small dot and the items between them in their new places at once, without a slide
+
+#### Scenario: Reduce Motion
+- **WHEN** Reduce Motion is on, the strip is whole and the pointer moves onto another Space's item
+- **THEN** the item shows its fill and its full colour at once
+
+### Requirement: The compact strip's motion
+In a compact strip, the items SHALL slide to their places over 0.2 seconds, eased out, their dots growing and shrinking and their icons fading with them, as the pointer makes another item the wide one. A change of the current Space SHALL change them at once, and so SHALL the pointer with Reduce Motion on.
+
+#### Scenario: Pointing at another Space
+- **WHEN** the strip is compact, the window shows the first Space, and the pointer moves onto the fourth's item
+- **THEN** the fourth's item widens over 0.2 seconds as the first's narrows to a small dot, and the items between them slide to their new places
 
 #### Scenario: Reduce Motion
 - **WHEN** Reduce Motion is on, the strip is compact and the pointer moves onto another Space's item
@@ -1393,7 +1419,7 @@ With more Spaces than the switcher's room holds at its items' narrowest, the str
 - **THEN** the strip scrolls until the fourteenth Space's item shows whole, as the wide item
 
 #### Scenario: Spaces that fit
-- **WHEN** there are nine Spaces in a sidebar of 164 points
+- **WHEN** there are eight Spaces in a sidebar of 164 points
 - **THEN** every item shows and the strip doesn't scroll
 
 ### Requirement: Space switcher tooltip shows the chosen keys
@@ -1441,6 +1467,13 @@ While a Space's item is dragged along the switcher (`spaces`, "Reordering Spaces
 #### Scenario: Reduce Motion
 - **WHEN** Reduce Motion is on and a dragged item passes another
 - **THEN** the other item is in its new place at once, without a slide
+
+### Requirement: A dragged switcher item stops at the strip's ends
+While a Space's item is dragged along the switcher, it SHALL follow the pointer no further than the strip's first and last place.
+
+#### Scenario: Dragging past the end
+- **WHEN** the Spaces are "Home", "Work" and "Travel", and the user drags "Travel"'s item to the left, past the downloads button
+- **THEN** the item stops in the first place, and dropping it there makes "Travel" the first Space
 
 ### Requirement: Downloads of the whole app
 The downloads list SHALL show the same downloads in every window, newest first: this session's downloads of every Space and profile, and of open incognito and guest windows. Each row's actions SHALL work from any window.
