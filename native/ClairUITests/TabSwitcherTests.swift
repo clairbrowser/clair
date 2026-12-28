@@ -271,8 +271,8 @@ struct SwitcherStateTests {
     #expect(!state.isOpen)
   }
 
-  /// "Choosing a card with the pointer": the highlight follows the pointer,
-  /// and the next key goes on from the keys' own card.
+  /// "Pointing at a card": the highlight follows the pointer, and the next key
+  /// goes on from the keys' own card.
   @Test func theKeysKeepTheirPlaceUnderThePointer() {
     var state = SwitcherState()
     state.open(recents: recents, forward: true, at: t0)
@@ -289,9 +289,10 @@ struct SwitcherStateTests {
     #expect(chosen == 5)
   }
 
-  /// "Closing a tab from the switcher": the highlight stays in its place, or
-  /// moves to the new last card, and the switcher closes with no card left.
-  /// The cards that show another tab slide, not those before the closed one.
+  /// "The switcher stays open as a card's tab closes": the highlight stays in
+  /// its place, or moves to the new last card, and the switcher closes with no
+  /// card left. The cards that show another tab slide, not those before the
+  /// closed one.
   @Test func theHighlightStaysAsACardCloses() {
     var state = SwitcherState()
     state.open(recents: recents, forward: true, at: t0)
@@ -572,7 +573,7 @@ struct TabSwitcherKeyTests {
     #expect(host.shown.isEmpty)
   }
 
-  /// "Closing a tab from the switcher", "Reduce Motion", and what slides
+  /// "The cards slide as one closes", "Reduce Motion", and what slides
   /// without it: the later cards' contents, never the highlight.
   @Test(arguments: [false, true]) func theLaterCardsSlide(reducesMotion: Bool) {
     switcher.reducesMotion = { reducesMotion }
@@ -591,8 +592,8 @@ struct TabSwitcherKeyTests {
     return view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
   }
 
-  /// "Choosing a card with the pointer": a pointer that rests where the panel
-  /// opens, or where a card closes, highlights nothing until it moves.
+  /// "Pointing at a card": a pointer that rests where the panel opens, or
+  /// where a card closes, highlights nothing until it moves.
   @Test func thePointerHighlightsTheCardItMovesOnto() {
     switcher.handle(key(48, .control))
     switcher.handle(key(48, .control))

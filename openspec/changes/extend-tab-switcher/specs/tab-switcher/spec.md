@@ -1,7 +1,29 @@
 ## ADDED Requirements
 
+### Requirement: Pointing at a card
+While the panel shows, moving the pointer onto a card SHALL highlight it, so that releasing Ctrl shows its tab. A pointer that rests over a card as the panel appears, or as a card closes, SHALL highlight nothing until it moves. The keys SHALL keep their place: the next one that moves the selection SHALL go on from the card the keys last selected.
+
+#### Scenario: Releasing Ctrl over a card
+- **WHEN** the switcher shows "BBC", "Example", "MDN", "Cat" and "Hacker News", "Example" is selected, and the user moves the pointer onto "Cat" and releases Ctrl
+- **THEN** the window shows "Cat"
+
+#### Scenario: A pointer at rest
+- **WHEN** the panel appears with "Example" selected and the card of "Cat" under the pointer, which doesn't move
+- **THEN** "Example" stays selected
+
+#### Scenario: Tab after pointing
+- **WHEN** Tab selected "Example", the second card, the user points at the fourth, and then presses Tab
+- **THEN** the third card is selected
+
 ### Requirement: Closing a tab from the switcher
-While the switcher is open, W with Ctrl held, alone or with Cmd, SHALL close the highlighted card's tab as closing its row does: both tabs of a split, and a pinned tab's or favorite's page, whose pin stays. The switcher SHALL stay open: the card SHALL go at once, the next recent tab SHALL fill the row, and the highlight SHALL stay in its place, or move to the last card when the card closed was the last. Holding W down SHALL close one tab. With no card left, the switcher SHALL close. A page that asks before it closes SHALL close the switcher as it asks.
+While the switcher is open, W with Ctrl held, alone or with Cmd, SHALL close the highlighted card's tab as closing its row does: both tabs of a split, and a pinned tab's or favorite's page, whose pin stays. Holding W down SHALL close one tab. A page that asks before it closes SHALL close the switcher as it asks.
+
+#### Scenario: A pinned tab
+- **WHEN** the card of the pinned tab "Mail" is selected and the user presses W with Ctrl held
+- **THEN** its page closes, "Mail" stays pinned, and its card leaves the switcher
+
+### Requirement: The switcher stays open as a card's tab closes
+As a card's tab closes, its card SHALL go at once, the next recent tab SHALL fill the row, and the highlight SHALL stay in its place, or move to the last card when the card closed was the last. With no card left, the switcher SHALL close.
 
 #### Scenario: The next tab fills the row
 - **WHEN** the recent tabs are "BBC", "Example", "MDN", "Cat", "Hacker News" and "GitHub", "Example" is selected, and the user presses W with Ctrl held
@@ -120,19 +142,7 @@ Esc SHALL close the switcher without switching tabs, even while Ctrl is still he
 - **THEN** the switcher closes and the window keeps its tab
 
 ### Requirement: Choosing a card with the pointer
-While the panel shows, moving the pointer onto a card SHALL highlight it, so that releasing Ctrl shows its tab. A pointer that rests over a card as the panel appears, or as a card closes, SHALL highlight nothing until it moves. The keys SHALL keep their place: the next one that moves the selection SHALL go on from the card the keys last selected. Clicking a card SHALL close the switcher and show that card's tab, as releasing Ctrl on it does. Ctrl is still held then, since releasing it closes the panel.
-
-#### Scenario: Pointing at a card
-- **WHEN** the switcher shows "BBC", "Example", "MDN", "Cat" and "Hacker News", "Example" is selected, and the user moves the pointer onto "Cat" and releases Ctrl
-- **THEN** the window shows "Cat"
-
-#### Scenario: A pointer at rest
-- **WHEN** the panel appears with "Example" selected and the card of "Cat" under the pointer, which doesn't move
-- **THEN** "Example" stays selected
-
-#### Scenario: Tab after pointing
-- **WHEN** Tab selected "Example", the second card, the user points at the fourth, and then presses Tab
-- **THEN** the third card is selected
+While the panel shows, clicking a card SHALL close the switcher and show that card's tab, as releasing Ctrl on it does. Ctrl is still held then, since releasing it closes the panel.
 
 #### Scenario: Clicking a card
 - **WHEN** the switcher shows "BBC", "Example", "MDN", "Cat" and "Hacker News", "Example" is selected, and the user clicks "Cat" with Ctrl held
