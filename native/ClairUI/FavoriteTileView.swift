@@ -6,14 +6,15 @@ import AppKit
 import ClairHost
 
 /// One favorite's tile (favorites spec): its icon centred on a tinted tile,
-/// lighter with a ring in the icon's colour while the window shows it, and its
-/// Peek's favicon as a badge. A favorited split's tile has a segment per
-/// page, a thin line between them, and a ring blending from one page's colour
-/// to the other's (split-view spec, "The favorite split tile").
+/// lighter with a ring in the icon's colour and a faint shadow while the
+/// window shows it, and its Peek's favicon as a badge. A favorited split's
+/// tile has a segment per page, a thin line between them, and a ring blending
+/// from one page's colour to the other's (split-view spec, "The favorite split
+/// tile").
 ///
-/// A click opens it, a double-click also takes a favorite back to its pinned
-/// URL, a right-click opens its menu (a split's, the page's
-/// under the pointer), and a drag moves it, which `FavoritesView` starts.
+/// A click does what `FavoriteClick` says to the page it's on, a right-click
+/// opens its menu (a split's, the page's under the pointer), and a drag moves
+/// it, which `FavoritesView` starts.
 ///
 /// Its pages' segments are layout guides side by side, a 1 pt line apart,
 /// each with its icon in the middle, by constraints; the grid makes it as
@@ -34,8 +35,6 @@ final class FavoriteTileView: ElementView {
     /// The page the window shows, or has the focus in, while it's selected:
     /// the tile leans toward its icon's colour.
     var shownPage = 0
-    /// Whether its page loads without an icon yet, which shows a spinner.
-    let isLoading: Bool
     let peek: (any ClairTab)?
     /// What its page does, which shows the recording dot; a favorited split's
     /// tile shows none, as in Arc.
@@ -45,10 +44,10 @@ final class FavoriteTileView: ElementView {
     var playsMusic = false
     /// What a drag of it carries.
     let dragItem: SidebarDragItem
+    /// VoiceOver's press, which picks no page of a split.
     let open: () -> Void
-    /// What the second click of a double-click does after `open`: Back to
-    /// Pinned URL, for a favorite; a favorited split has none.
-    var goBack: (() -> Void)? = nil
+    /// A click on the page at an index of `pages`.
+    var onClick: (FavoriteClick, Int) -> Void = { _, _ in }
 
     var isSplit: Bool { pages.count > 1 }
   }
@@ -68,6 +67,11 @@ final class FavoriteTileView: ElementView {
   static let badgeInset: CGFloat = 6
   /// The badge's favicon before it's scaled.
   static let badgeIconSize: CGFloat = 14
+  /// The badge comes out of the tile's middle, a tenth of its size at first,
+  /// and goes back into it.
+  static let badgeStartScale: CGFloat = 0.1
+  static let badgeSpring = SpringCurve(response: 0.4, dampingRatio: 0.6)
+  static let badgeLeaveDuration: TimeInterval = 0.1
   /// The recording dot's centre, this far in from the tile's trailing and
   /// bottom edges, as in Arc.
   static let recordingDotInset: CGFloat = 10
@@ -79,6 +83,10 @@ final class FavoriteTileView: ElementView {
   /// Starts a drag of the tile from a press that moved.
   var onDrag: ((FavoriteTileView, NSEvent) -> Void)?
 
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+  private let shownShadow = SurroundingShadowView(color: PinFill.shownTileShadowColor, radius: 2)
   private let fill = FadingFillView(cornerRadius: Metrics.FavoriteTile.cornerRadius)
   private let ring = RingView()
   private var icons: [PageIconView] = []
@@ -89,6 +97,11 @@ final class FavoriteTileView: ElementView {
   private var segments: [NSLayoutGuide] = []
   private var segmentConstraints: [NSLayoutConstraint] = []
   private let badge = PeekBadgeView(faviconSize: FavoriteTileView.badgeIconSize)
+  /// Whether the tile has a Peek: its badge shows a moment longer, on its way
+  /// out.
+  private(set) var showsBadge = false
+  /// Hides the badge once it's back in the tile's middle.
+  private var badgeLeaveTimer: Timer?
   /// Over the tile's content, clear of its icon, while its page records.
   let recordingDot = RecordingDotView()
   /// Over the tile, above its icon, placed by anchors so the icon keeps its
@@ -102,13 +115,16 @@ final class FavoriteTileView: ElementView {
   /// Whether a press draws the tile smaller, as a pressed row (sidebar,
   /// "Pressing a row").
   private(set) var isPressed = false {
-    didSet { if isPressed != oldValue { updateScale() } }
+    didSet { if isPressed != oldValue { updateScale(animated: true) } }
   }
 
   init() {
     super.init(.button, identifier: "clair.favoriteTile")
     wantsLayer = true
     layer?.masksToBounds = false
+    shownShadow.cornerRadius = Metrics.FavoriteTile.cornerRadius
+    shownShadow.isHidden = true
+    addSubview(constrained: shownShadow)
     addSubview(constrained: fill)
     ring.isHidden = true
     addSubview(constrained: ring)
@@ -123,6 +139,9 @@ final class FavoriteTileView: ElementView {
     // the tile's top-trailing corner.
     let size = Metrics.PeekBadge.size
     NSLayoutConstraint.activate([
+      shownShadow.leadingAnchor.constraint(equalTo: leadingAnchor),
+      shownShadow.trailingAnchor.constraint(equalTo: trailingAnchor),
+      shownShadow.topAnchor.constraint(equalTo: topAnchor), shownShadow.bottomAnchor.constraint(equalTo: bottomAnchor),
       fill.leadingAnchor.constraint(equalTo: leadingAnchor), fill.trailingAnchor.constraint(equalTo: trailingAnchor),
       fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
       ring.leadingAnchor.constraint(equalTo: leadingAnchor), ring.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -143,16 +162,20 @@ final class FavoriteTileView: ElementView {
   // MARK: What it shows
 
   func show(_ content: Content) {
+    // A badge its first content has was there before the tile.
+    let isNew = self.content == nil
     self.content = content
     setAccessibilityIdentifier(content.isSplit ? "clair.favoriteSplitTile" : "clair.favoriteTile")
     setAccessibilityLabel(content.pages.map(\.title).joined(separator: ", "))
     setAccessibilitySelected(content.isSelected)
     onAccessibilityPress = content.open
     showPages(content)
-    ring.colors = content.isSelected ? content.pages.map { IconColor.ring(of: $0.icon) } : []
+    ring.colors =
+      content.isSelected ? content.pages.map { PinFill.shownRingColor(tint: IconColor.tint(of: $0.icon)) } : []
     ring.isHidden = !content.isSelected
-    badge.isHidden = content.peek == nil
+    shownShadow.isHidden = !content.isSelected
     if let peek = content.peek { badge.show(peek) }
+    showBadge(content.peek != nil, animated: !isNew)
     let showsDot = content.indicators.isRecording && !content.isSplit
     recordingDot.isShared = content.indicators.contains(.shared)
     if recordingDot.isHidden == showsDot { recordingDot.isHidden = !showsDot }
@@ -167,9 +190,10 @@ final class FavoriteTileView: ElementView {
     let chipCount = content.isSplit ? count : 0
     if count != icons.count || chipCount != chips.count { makePages(count: count, chips: chipCount) }
     for (icon, page) in zip(icons, content.pages) {
-      icon.icon = .pin(
-        page.icon, isLoading: content.isLoading && !content.isSplit,
-        placeholder: .globe(size: Metrics.FavoriteTile.iconSize * PageIconView.pinGlobeShare))
+      icon.icon =
+        page.icon.map { .favicon($0) } ?? .globe(size: Metrics.FavoriteTile.iconSize * PageIconView.pinGlobeShare)
+      // The shown tile is light in Dark Mode too.
+      icon.isOnLightFill = content.isSelected
     }
     for (chip, page) in zip(chips, content.pages) { chip.setAccessibilityLabel(page.title) }
   }
@@ -210,6 +234,7 @@ final class FavoriteTileView: ElementView {
       // The icon fills its segment and draws in the middle of it.
       let icon = PageIconView()
       icon.faviconSize = Metrics.FavoriteTile.iconSize
+      icon.adaptsFavicon = true
       addSubview(constrained: icon, positioned: .below, relativeTo: ring)
       icons.append(icon)
       constraints += [
@@ -250,19 +275,92 @@ final class FavoriteTileView: ElementView {
   /// row's badge's three quarters.
   override func layout() {
     super.layout()
-    updateScale()
-    let size = Metrics.PeekBadge.size
-    if let layer = badge.layer {
-      layer.sublayerTransform = layer.scaling(Self.badgeScale, about: NSPoint(x: size / 2, y: size / 2))
-    }
+    updateScale(animated: false)
+    if let layer = badge.layer { layer.sublayerTransform = badgeTransform(of: layer) }
   }
 
+  /// Whether what changes moves there: in a window that shows the tile,
+  /// unless Reduce Motion is on.
+  private var animates: Bool { window?.isVisible == true && !reducesMotion() }
+
   /// Draws the tile smaller while pressed, about its middle: a transform of
-  /// its layer in its own bounds.
-  private func updateScale() {
+  /// its layer in its own bounds, which a press or a release springs to.
+  private func updateScale(animated: Bool) {
     guard let layer else { return }
-    layer.sublayerTransform = layer.scaling(
-      isPressed ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
+    let scale = layer.scaling(isPressed ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
+    if animated && animates {
+      let press = CASpringAnimation(keyPath: "sublayerTransform", curve: TabListPress.spring)
+      // From where it's got to, for a release during the press's own.
+      press.fromValue = (layer.presentation() ?? layer).sublayerTransform
+      press.toValue = scale
+      layer.add(press, forKey: "press")
+    }
+    layer.sublayerTransform = scale
+  }
+
+  // MARK: The Peek's badge
+
+  /// Shows or hides the badge. Animated, it springs out of the tile's middle,
+  /// or goes back there, from wherever it is.
+  private func showBadge(_ shows: Bool, animated: Bool) {
+    guard shows != showsBadge, let layer = badge.layer else { return }
+    showsBadge = shows
+    badgeLeaveTimer?.invalidate()
+    badgeLeaveTimer = nil
+    guard animated && animates else {
+      layer.removeAllAnimations()
+      badge.isHidden = !shows
+      return
+    }
+    let presentation = badge.isHidden ? nil : layer.presentation()
+    badge.isHidden = false
+    let place = badgeTransform(of: layer), start = badgeStartTransform(of: layer)
+    animateBadge(
+      layer, "sublayerTransform", from: presentation?.sublayerTransform ?? (shows ? start : place),
+      to: shows ? place : start)
+    animateBadge(layer, "opacity", from: presentation?.opacity ?? (shows ? 0 : 1), to: shows ? 1 : 0)
+    guard !shows else { return }
+    // A window out of sight may never finish an animation.
+    let timer = Timer(timeInterval: Self.badgeLeaveDuration, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.badge.isHidden = true
+        self?.badge.layer?.removeAllAnimations()
+      }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    badgeLeaveTimer = timer
+  }
+
+  private func animateBadge(_ layer: CALayer, _ keyPath: String, from: Any, to: Any) {
+    let animation: CABasicAnimation
+    if showsBadge {
+      animation = CASpringAnimation(keyPath: keyPath, curve: Self.badgeSpring)
+    } else {
+      animation = CABasicAnimation(keyPath: keyPath)
+      animation.duration = Self.badgeLeaveDuration
+      animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      // Until the timer hides it.
+      animation.fillMode = .forwards
+      animation.isRemovedOnCompletion = false
+    }
+    animation.fromValue = from
+    animation.toValue = to
+    layer.add(animation, forKey: "badge.\(keyPath)")
+  }
+
+  /// The badge in its corner, at three quarters of a row's.
+  private func badgeTransform(of badge: CALayer) -> CATransform3D {
+    badge.scaling(Self.badgeScale, about: CGPoint(x: badge.bounds.midX, y: badge.bounds.midY))
+  }
+
+  /// The badge in the tile's middle, where it comes from.
+  private func badgeStartTransform(of badge: CALayer) -> CATransform3D {
+    guard let layer else { return badgeTransform(of: badge) }
+    let middle = badge.convert(CGPoint(x: layer.bounds.midX, y: layer.bounds.midY), from: layer)
+    return CATransform3DConcat(
+      badge.scaling(
+        Self.badgeScale * Self.badgeStartScale, about: CGPoint(x: badge.bounds.midX, y: badge.bounds.midY)),
+      CATransform3DMakeTranslation(middle.x - badge.bounds.midX, middle.y - badge.bounds.midY, 0))
   }
 
   /// Each page's share of a tile `bounds` wide, with a 1 pt line between
@@ -331,13 +429,12 @@ final class FavoriteTileView: ElementView {
   }
 
   override func mouseUp(with event: NSEvent) {
-    guard pressStart != nil else { return }
+    guard let start = pressStart else { return }
     pressStart = nil
-    guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-    content?.open()
-    // The second release of a double-click, as Arc's; a third does nothing
-    // more.
-    if event.clickCount == 2 { content?.goBack?() }
+    guard let content, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+    content.onClick(
+      FavoriteClick(clickCount: event.clickCount, modifiers: event.modifierFlags),
+      page(at: convert(start, from: nil)))
   }
 
   /// A middle click does nothing, here or behind the tile.
@@ -346,10 +443,13 @@ final class FavoriteTileView: ElementView {
 
   override func menu(for event: NSEvent) -> NSMenu? {
     guard let content else { return nil }
-    let point = convert(event.locationInWindow, from: nil)
-    // A split's page is its segment, and the line goes with the trailing one.
-    let index = min(segments.lastIndex { $0.frame.minX - 1 <= point.x } ?? 0, content.pages.count - 1)
-    return MenuBuilder.menu(content.pages[index].menu())
+    return MenuBuilder.menu(content.pages[page(at: convert(event.locationInWindow, from: nil))].menu())
+  }
+
+  /// The index of the page at `point`. A split's page is its segment, and the
+  /// line goes with the trailing one.
+  private func page(at point: NSPoint) -> Int {
+    min(segments.lastIndex { $0.frame.minX - 1 <= point.x } ?? 0, max(segments.count - 1, 0))
   }
 
   // MARK: Accessibility
@@ -416,10 +516,10 @@ final class FavoriteTileView: ElementView {
     let pixel = { (value: CGFloat) in (value * scale).rounded() / scale }
     if let icon {
       let side = Metrics.FavoriteTile.iconSize
-      NSGraphicsContext.current?.imageInterpolation = .high
-      icon.draw(
-        in: CGRect(x: pixel(rect.midX - side / 2), y: pixel(rect.midY - side / 2), width: side, height: side),
-        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      // The lifted tile is light in Dark Mode too.
+      PageIconView.drawAdapted(
+        icon, in: CGRect(x: pixel(rect.midX - side / 2), y: pixel(rect.midY - side / 2), width: side, height: side),
+        onDark: false)
       return
     }
     guard

@@ -123,6 +123,17 @@ enum PinFill {
     return NSColor(light: .white, dark: dark?.withAlphaComponent(0.56) ?? NSColor(white: 1, alpha: 0.51))
   }
 
+  /// The ring of the favorite the window shows, over its tile: its icon's
+  /// colour, `tint`, at half strength, or a neutral one for an icon without a
+  /// colour.
+  static func shownRingColor(tint: NSColor?) -> NSColor {
+    tint?.withAlphaComponent(0.5)
+      ?? NSColor(light: NSColor(white: 0, alpha: 0.17), dark: NSColor(white: 1, alpha: 0.14))
+  }
+
+  /// That tile's shadow, just below it.
+  static let shownTileShadowColor = NSColor.black.withAlphaComponent(0.1)
+
   /// The divider's hairline, a little stronger than Arc's.
   static let dividerColor = NSColor.primary(opacity: 0.22)
 
@@ -139,7 +150,9 @@ enum PinFill {
 /// The ink a favicon of one colour is drawn in where its own would be lost
 /// (`PageIconView.adaptsFavicon`).
 enum FaviconFill {
-  static let inkColor = NSColor(light: NSColor(white: 0, alpha: 0.85), dark: NSColor(white: 1, alpha: 0.92))
+  static func inkColor(onDark: Bool) -> NSColor {
+    onDark ? NSColor(white: 1, alpha: 0.92) : NSColor(white: 0, alpha: 0.85)
+  }
 }
 
 /// The fills of the square that stands for a missing favicon

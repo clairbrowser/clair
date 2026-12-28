@@ -516,7 +516,7 @@ A pinned split SHALL show in the pinned section as a split row, with the titles 
 - **THEN** both pages close, the split leaves the pinned section, and the window keeps its tab
 
 ### Requirement: Pages of a pinned split
-A pinned or favorited split SHALL keep a pinned URL for each page. Selecting it SHALL open each page that isn't open, as a split. Its row or tile SHALL show no "/" and offer no Back to Pinned URL.
+A pinned or favorited split SHALL keep a pinned URL for each page. Selecting it SHALL open each page that isn't open, as a split. Its row or tile SHALL show no "/" and offer no Back to Pinned URL; a double-click on a favorited split's tile goes back to it ("Clicking the favorite split tile").
 
 #### Scenario: Navigated away
 - **WHEN** the "Mail" pane of a pinned split follows a link to another page of its site
@@ -534,7 +534,7 @@ Closing one pane of a pinned or favorited split SHALL take that page out of the 
 - **THEN** the pinned split of "Mail" and "Calendar" is back in its place, shown with its ratio
 
 ### Requirement: The favorite split tile
-A favorited split SHALL take one tile in the favorites grid, divided into a segment per page by a thin line, each segment with its page's icon centred, as in Arc. While the window shows it, the tile SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring that blends from the leading page's icon colour to the trailing page's.
+A favorited split SHALL take one tile in the favorites grid, divided into a segment per page by a thin line, each segment with its page's icon centred, as in Arc. While the window shows it, the tile SHALL turn white in Light Mode, or light grey in Dark Mode, with a 2-point ring that blends from the colour of the leading page's own ring to the trailing page's (`favorites`, "The shown favorite's ring and shadow").
 
 #### Scenario: Not shown
 - **WHEN** a profile's favorites are a split of "Verge" and "Ars" and the single favorite "Wikipedia"
@@ -711,7 +711,7 @@ A split's chip with no room after its favicon for an ellipsis SHALL show no titl
 - **THEN** it shows its title, cut short
 
 ### Requirement: Ways of splitting a pinned tab or favorite
-Each of these SHALL make a split with a copy of a pinned tab's or favorite's page ("A split with a pinned tab or favorite") outside a split: Option+click or Open Link in Split View in its page, Split with Tab › and Add Split View, dragging it onto the page or onto a pane, a drop on its row or of it on a Today tab's row, and its Peek's Open in Split View. The split's row SHALL take the place of the Today tab it was made with, or be the first row of Today when it was made with a new tab.
+Each of these SHALL make a split with a copy of a pinned tab's or favorite's page ("A split with a pinned tab or favorite") outside a split: Option+click or Open Link in Split View in its page, Split with Tab › and Add Split View, dragging it onto the page or a pane, a drop on its row or of it on a Today tab's row, Option+click on a favorite's tile, and its Peek's Open in Split View. The split's row SHALL take the place of the Today tab it was made with, or else be Today's first.
 
 #### Scenario: Open Link in Split View
 - **WHEN** the window shows the favorite "Mail" and the user chooses Open Link in Split View on a link in it
@@ -817,3 +817,18 @@ The page chosen in the command bar of a split's new pane ("Splitting with a new 
 #### Scenario: Selecting another tab instead
 - **WHEN** the user presses ⌃⇧= and clicks "Mail" in the sidebar
 - **THEN** "Mail" shows, "News" isn't in a split, and no new tab is listed
+
+### Requirement: Clicking the favorite split tile
+A click on a favorited split's tile SHALL show the split with the focus in the pane of the page clicked, whether or not its pages are open. A double-click SHALL also take that page back to its pinned URL when it's away from it, and leave the other page as it is.
+
+#### Scenario: The trailing half
+- **WHEN** a favorited split of "Verge" and "Ars" isn't open and the user clicks the trailing half of its tile
+- **THEN** both pages open as a split, with "Ars" focused
+
+#### Scenario: The other half while it shows
+- **WHEN** the window shows that split with "Ars" focused and the user clicks the leading half of its tile
+- **THEN** "Verge" has the focus
+
+#### Scenario: Double-clicking a half
+- **WHEN** both pages have followed a link to another page of their site and the user double-clicks the leading half
+- **THEN** "Verge" loads its pinned URL and has the focus, and "Ars" keeps its page

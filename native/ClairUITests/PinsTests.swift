@@ -313,23 +313,28 @@ struct PinsLogicTests {
         "Remove Pin",
       ])
     #expect(
-      titles(PinsLogic.favoriteMenu(isOpen: true, isMuted: false)) == [
+      titles(PinsLogic.favoriteMenu(isAudible: true, isMuted: false)) == [
         "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "|",
         "Remove Favorite",
       ])
   }
 
-  /// pinned-tabs, "A closed pinned tab", and favorites, "A favorite whose
-  /// page isn't open": the same items, with Mute disabled.
-  @Test func aClosedPagesMenuOnlyDisablesMute() {
+  /// pinned-tabs, "A closed pinned tab", and favorites, "A favorite that makes
+  /// no sound": the same items, with Mute disabled.
+  @Test func aMenuWithNothingToMuteOnlyDisablesMute() {
     for (open, closed) in [
       (PinsLogic.pinnedMenu(isOpen: true, isMuted: false), PinsLogic.pinnedMenu(isOpen: false, isMuted: false)),
-      (PinsLogic.favoriteMenu(isOpen: true, isMuted: false), PinsLogic.favoriteMenu(isOpen: false, isMuted: false)),
+      (
+        PinsLogic.favoriteMenu(isAudible: true, isMuted: false),
+        PinsLogic.favoriteMenu(isAudible: false, isMuted: false)
+      ),
     ] {
       #expect(titles(closed) == titles(open))
       #expect(open.allSatisfy { $0?.isEnabled != false })
       #expect(closed.compactMap { $0 }.filter { !$0.isEnabled }.map(\.command) == [.mute])
     }
+    // A muted favorite makes no sound, and can be unmuted.
+    #expect(PinsLogic.favoriteMenu(isAudible: false, isMuted: true).allSatisfy { $0?.isEnabled != false })
   }
 
   /// split-view, "The split row's menu" and "The menu of a pinned or

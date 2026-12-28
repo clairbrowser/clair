@@ -692,10 +692,10 @@ enum PinsLogic {
   }
 
   /// A favorite's menu (favorites spec, "Favorite menu").
-  static func favoriteMenu(isOpen: Bool, isMuted: Bool) -> [MenuItem?] {
+  static func favoriteMenu(isAudible: Bool, isMuted: Bool) -> [MenuItem?] {
     joined([
       [copyLink],
-      [rename, mute(isMuted, isEnabled: isOpen), editPinnedPage],
+      [rename, mute(isMuted, isEnabled: isAudible || isMuted), editPinnedPage],
       [splitWithTab, duplicate],
       [removeFavorite],
     ])

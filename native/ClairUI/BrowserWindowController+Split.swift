@@ -179,8 +179,9 @@ extension BrowserWindowController: SplitActions {
     }
   }
 
-  /// A copy of the pin's page for a split, or nil when there's none.
-  private func copy(ofPin pinID: PinID) -> TabID? {
+  /// A copy of the pin's page in a new Today tab, in the background, or nil
+  /// when there's none.
+  func copy(ofPin pinID: PinID) -> TabID? {
     guard let copy = browser?.openCopy(ofPin: pinID), copy != ClairTabIDNone else { return nil }
     return copy
   }
