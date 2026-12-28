@@ -3765,6 +3765,9 @@
         }
       }
     },
+    "Add Left Split" : {
+      "comment" : "On the left half of the page while a tab is dragged over it: dropping opens the tab there, beside the page."
+    },
     "Add Profile" : {
       "comment" : "Settings › Profiles: tooltip of the + button under the list of profiles.",
       "localizations" : {
@@ -3841,6 +3844,9 @@
           }
         }
       }
+    },
+    "Add Right Split" : {
+      "comment" : "On the right half of the page while a tab is dragged over it: dropping opens the tab there, beside the page."
     },
     "Add Rule" : {
       "comment" : "Button in the Link Rules dialog. Adds a rule.",

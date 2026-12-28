@@ -5,14 +5,10 @@
 import CoreGraphics
 import Foundation
 
-/// A number that follows its target with a spring, stepped by a display link,
-/// as a split's divider sliding to the centre. A new target mid-flight keeps
-/// the current velocity, so the motion turns around smoothly.
+/// A number that follows its target with a spring, stepped by a display link.
+/// A new target mid-flight keeps the current velocity, so the motion turns
+/// around smoothly.
 struct SpringValue {
-  /// Tuned against Arc, whose sidebar slid in or out in about 0.15 s with
-  /// hardly any bounce.
-  static let spring = SpringCurve(response: 0.2, dampingRatio: 0.9)
-
   let spring: SpringCurve
 
   private(set) var value: CGFloat
@@ -22,7 +18,7 @@ struct SpringValue {
   private var initialVelocity: CGFloat = 0
   private var start: TimeInterval = 0
 
-  init(_ value: CGFloat, spring: SpringCurve = SpringValue.spring) {
+  init(_ value: CGFloat, spring: SpringCurve) {
     self.spring = spring
     self.value = value
     target = value

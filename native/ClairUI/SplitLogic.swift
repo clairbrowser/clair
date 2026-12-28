@@ -63,17 +63,29 @@ enum SplitLogic {
 
   /// Arc's gap between the panes, where the divider sits.
   static let gap: CGFloat = 10
-  /// The narrowest a pane's page gets while dragging the divider, as Dia's
-  /// (docs/reference/dia.md).
+  /// The narrowest a pane's page gets, as Dia's (docs/reference/dia.md),
+  /// while there's room for two such pages.
   static let minimumPageWidth: CGFloat = 210
   /// The divider this near the centre makes the panes equal.
-  static let snapDistance: CGFloat = 20
+  static let snapDistance: CGFloat = 12
+
+  /// The ratio the panes show in a page area `width` wide, for a split whose
+  /// ratio is `ratio`: each page keeps at least `minimumPageWidth`, taken from
+  /// the wider pane, and the panes are equal where two such pages don't fit.
+  /// The split keeps its own ratio, which shows again once there's room.
+  static func shownRatio(_ ratio: Double, width: CGFloat) -> Double {
+    let room = width - gap
+    guard room >= 2 * minimumPageWidth else { return 0.5 }
+    let least = Double(minimumPageWidth / room)
+    return min(max(ratio, least), 1 - least)
+  }
 
   /// The panes' frames in the page area `area`, leading first, the leading
-  /// pane taking `ratio` of the width left beside the gap.
+  /// pane taking `ratio` of the width left beside the gap, as far as both
+  /// pages keep their least width (`shownRatio`).
   static func paneFrames(in area: CGRect, ratio: Double) -> [CGRect] {
     let room = max(0, area.width - gap)
-    let leading = (room * CGFloat(min(max(ratio, 0), 1))).rounded()
+    let leading = (room * CGFloat(shownRatio(ratio, width: area.width))).rounded()
     return [
       CGRect(x: area.minX, y: area.minY, width: leading, height: area.height),
       CGRect(x: area.minX + leading + gap, y: area.minY, width: room - leading, height: area.height),
@@ -192,6 +204,27 @@ enum SplitLogic {
     case pane(Int)
   }
 
+  /// What the drop zone on `side` reads.
+  static func dropLabel(for side: SplitSide) -> String {
+    side == .leading
+      ? String(
+        localized: "Add Left Split", bundle: #bundle,
+        comment: "On the left half of the page while a tab is dragged over it: dropping opens the tab there, beside the page.")
+      : String(
+        localized: "Add Right Split", bundle: #bundle,
+        comment: "On the right half of the page while a tab is dragged over it: dropping opens the tab there, beside the page.")
+  }
+
+  /// How far into the page area a drag still belongs to the docked sidebar
+  /// beside it, so one that strays over the edge moves no page.
+  static let sidebarBand: CGFloat = 40
+
+  /// Whether a drag at `point` in the page area `area` is still the docked
+  /// sidebar's, and the page offers nothing.
+  static func belongsToSidebar(_ point: CGPoint, in area: CGRect, sidebarIsDocked: Bool) -> Bool {
+    sidebarIsDocked && point.x < area.minX + sidebarBand
+  }
+
   /// The drop zone under `point` in a page area: the half under it, or,
   /// while split, the pane under it, the gap counting as the nearer pane.
   /// `dividerMidX`, the divider's centre where it is now, says where the
@@ -222,8 +255,14 @@ enum SplitLogic {
 
   /// Arc's portrait card for a tab dragged over the page.
   static let dragCardSize = CGSize(width: 216, height: 250)
-  /// How long the page takes to slide aside, ease-out, as in Arc.
+  /// How long the page takes to slide aside, and two swapped panes to change
+  /// places, ease-out, as in Arc.
   static let slideDuration: TimeInterval = 0.2
+
+  /// Whether the panes went from `old` to `new` by changing places.
+  static func isSwap(from old: [TabID], to new: [TabID]) -> Bool {
+    old.count == 2 && old != new && Array(old.reversed()) == new
+  }
 
   // MARK: The link status
 

@@ -925,6 +925,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       pageArea.card.show(page: pages[0].0, behind: pages[0].1)
       if expands { pageArea.card.swell() }
     }
+    panes.pagesPlaced()
     pageArea.needsLayout = true
   }
 

@@ -1,0 +1,3 @@
+kind: Changed
+body: The divider of a split view snaps to the middle only when it's closer to it, and glides there without a bounce when you double-click it.
+time: 2026-12-28T18:23:18.881251-05:00

@@ -16,8 +16,8 @@ import ClairHost
 /// moves it. A drag writes the ratio back: `model.liveSplitRatio` as it
 /// moves, and the engine through `onRatioChosen` as it ends. The delegate
 /// keeps each page at least 210 points wide and snaps to equal panes near
-/// the centre (`SplitLogic`), and the items' equal holding priorities keep
-/// the ratio as the window resizes.
+/// the centre (`SplitLogic`), and as the window resizes, a constraint on the
+/// leading pane keeps the ratio, as far as both pages have those 210 points.
 final class PanesViewController: NSSplitViewController {
   let model: BrowserWindowModel
   let panes: [PaneViewController]
@@ -34,6 +34,12 @@ final class PanesViewController: NSSplitViewController {
   /// Whether Reduce Motion is on: the system's setting, which tests replace.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   private var effect: ModelEffect?
+  /// The leading pane's width at the shown ratio, while a split shows: the
+  /// split view's own way of resizing keeps the panes' proportions, whatever
+  /// the least width of a page.
+  private var leadingWidth: NSLayoutConstraint!
+  /// The split whose pages the cards hold, leading pane first, or none.
+  private var placedPanes: [TabID] = []
   /// A ratio to apply once the split view has a width.
   private var pendingRatio: Double?
   private var isApplyingPending = false
@@ -53,7 +59,6 @@ final class PanesViewController: NSSplitViewController {
     super.init(nibName: nil, bundle: nil)
     for item in items {
       item.canCollapse = true
-      // Equal, so the panes keep their ratio as the window resizes.
       item.holdingPriority = .defaultLow
     }
   }
@@ -79,6 +84,10 @@ final class PanesViewController: NSSplitViewController {
     for item in items { addSplitViewItem(item) }
     // Once they're in the split view, which hides a collapsed item's view.
     items[1].isCollapsed = true
+    leadingWidth = panes[0].view.widthAnchor.constraint(equalToConstant: 0)
+    // Just above the panes' holding priority, which it stands in for, and
+    // below a drag's.
+    leadingWidth.priority = .init(NSLayoutConstraint.Priority.defaultLow.rawValue + 1)
     effect = ModelEffect { [weak self] in self?.followModel() }
   }
 
@@ -125,6 +134,7 @@ final class PanesViewController: NSSplitViewController {
     // split view gives a pane that expands the width it had as it
     // collapsed, above the window's own size, which would widen a window
     // made narrower meanwhile (measured in a unit test).
+    if !both { leadingWidth.isActive = false }
     if !items[0].isCollapsed, !items[1].isCollapsed, leadingCollapsed || trailingCollapsed {
       setPosition(leadingCollapsed ? 0 : panesView.bounds.width)
     }
@@ -170,15 +180,27 @@ final class PanesViewController: NSSplitViewController {
   /// gap's centre, after the leading page `SplitLogic.paneFrames` gives,
   /// since each pane holds its half of the gap.
   static func position(of ratio: Double, width: CGFloat) -> CGFloat {
-    (max(0, width - SplitLogic.gap) * CGFloat(min(max(ratio, 0), 1))).rounded() + SplitLogic.gap / 2
+    SplitLogic.dividerFrame(in: CGRect(x: 0, y: 0, width: width, height: 0), ratio: ratio).midX
   }
 
   /// Moves the divider without the delegate taking it for the user's choice.
   private func setPosition(_ position: CGFloat) {
     if panesView.isInLayout { positionsSetDuringLayout += 1 }
+    leadingWidth.constant = position
     isApplyingRatio = true
     panesView.setPosition(position, ofDividerAt: 0)
     isApplyingRatio = false
+  }
+
+  /// The leading pane's width for the ratio and the split view's width, before
+  /// the panes are laid out, so that a page takes one size for each of the
+  /// window's.
+  override func viewWillLayout() {
+    super.viewWillLayout()
+    guard panesView.showsGap, let split = model.shownSplit, panesView.bounds.width > SplitLogic.gap else { return }
+    let position = Self.position(of: model.liveRatio(of: split) ?? split.ratio, width: panesView.bounds.width)
+    if leadingWidth.constant != position { leadingWidth.constant = position }
+    if !leadingWidth.isActive { leadingWidth.isActive = true }
   }
 
   override func viewDidLayout() {
@@ -222,7 +244,7 @@ final class PanesViewController: NSSplitViewController {
 
   /// Keeps each page at least 210 points wide, unless the page area is too
   /// narrow for two such pages, when the ratio holds, and snaps to equal
-  /// panes within 20 points of the centre, with the trackpad's alignment
+  /// panes within 12 points of the centre, with the trackpad's alignment
   /// feedback (`split-view`, "Resizing the panes"). The model takes the
   /// ratio as the divider moves, and the engine as a drag ends; a step of
   /// VoiceOver's splitter is a choice of its own. The divider the model's
@@ -242,7 +264,9 @@ final class PanesViewController: NSSplitViewController {
     if model.liveSplitRatio != ratio { model.liveSplitRatio = ratio }
     if ratio != current { dragMoved = true }
     if !panesView.isDragging { dragEnded() }
-    return Self.position(of: ratio, width: width)
+    let position = Self.position(of: ratio, width: width)
+    leadingWidth.constant = position
+    return position
   }
 
   /// A drag that moved the divider stores its ratio.
@@ -253,11 +277,10 @@ final class PanesViewController: NSSplitViewController {
     onRatioChosen?(ratio, split)
   }
 
-  /// Double-clicking the divider slides it to the centre, with the
-  /// sidebar's old spring, and keeps equal panes (`split-view`,
-  /// "Double-clicking the divider"). At once out of sight and under Reduce
-  /// Motion. Another split, or none, or page full screen, or a drag, stops
-  /// the slide where it is.
+  /// Double-clicking the divider slides it to the centre and keeps equal
+  /// panes (`split-view`, "Centring the divider"). At once out of sight and
+  /// under Reduce Motion. Another split, or none, or page full screen, or a
+  /// drag, stops the slide where it is.
   func centreDivider() {
     guard let split = model.shownSplit, panesView.showsGap else { return }
     let current = model.liveRatio(of: split) ?? split.ratio
@@ -276,7 +299,8 @@ final class PanesViewController: NSSplitViewController {
     centringPanes = split.paneIDs
     // Checked again on each frame: the model changes before the placement
     // that follows it, a turn later.
-    ratioAnimator.animate(in: panesView, from: current, to: 0.5) { [weak self] ratio, done in
+    let shown = SplitLogic.shownRatio(current, width: panesView.bounds.width)
+    ratioAnimator.animate(in: panesView, from: shown, to: 0.5) { [weak self] ratio, done in
       guard let self, self.model.shownSplit?.paneIDs == split.paneIDs, self.panesView.showsGap,
         !self.panesView.isDragging, !self.model.isPageFullscreen
       else { return false }
@@ -291,6 +315,29 @@ final class PanesViewController: NSSplitViewController {
       self.setPosition(Self.position(of: ratio, width: self.panesView.bounds.width))
       self.panesView.layoutSubtreeIfNeeded()
       return true
+    }
+  }
+
+  // MARK: Swapping the panes
+
+  /// Tells that the cards hold the pages the model shows. Two panes that
+  /// changed places slide there from where they were on the screen, midway
+  /// through another swap included, the focused one over the other; anything
+  /// else ends a slide under way.
+  func pagesPlaced() {
+    let old = placedPanes
+    placedPanes = panesView.showsGap ? model.shownSplit?.paneIDs ?? [] : []
+    guard placedPanes != old else { return }
+    guard SplitLogic.isSwap(from: old, to: placedPanes), let split = model.shownSplit,
+      panesView.window?.isVisible == true, !reducesMotion()
+    else {
+      cards.forEach { $0.endSlide() }
+      return
+    }
+    panesView.layoutSubtreeIfNeeded()
+    let places = cards.map { $0.shownPlace(in: panesView) }
+    for (index, card) in cards.enumerated() {
+      card.slide(from: places[1 - index], in: panesView, isOnTop: index == split.focusedIndex)
     }
   }
 
@@ -555,7 +602,10 @@ final class PaneViewController: NSViewController {
     innerEdge?.constant = index == 0 ? -half : half
     card.isBare = fullScreen
     card.showsToolbar = model.showsPageHeader
-    card.showsFocusRing = inSplit && split?.focusedIndex == index
+    // Over a split, the pane a dragged tab would replace has the ring instead.
+    let replaced: Int? = if case .pane(let pane) = model.pageDrop { pane } else { nil }
+    card.showsFocusRing = inSplit && (replaced ?? split?.focusedIndex) == index
+    card.isDropTarget = inSplit && replaced == index
     card.paneIndex = inSplit ? index : nil
     let tabID = model.tabID(inPane: index)
     card.isShared = tabID.map(model.sharedTabIDs.contains) ?? false

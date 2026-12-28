@@ -28,6 +28,14 @@ extension BrowserWindowController: SplitActions {
     // The drop view keeps these, so they take it weakly.
     drop.zone = { [weak self, weak drop] item, point in
       guard let self, let drop else { return nil }
+      // Beside the sidebar it's still the sidebar's drag, as before it came
+      // over the page.
+      guard
+        !SplitLogic.belongsToSidebar(point, in: drop.bounds, sidebarIsDocked: self.model.sidebar.isShownInPlace)
+      else {
+        self.endPageDragStandIn()
+        return nil
+      }
       let tab = self.tab(of: item)
       let isPinnedSplit = item.pinID.flatMap { self.model.spaces.pin($0)?.pinnedSplitID } != nil
       let split = self.model.shownSplit
