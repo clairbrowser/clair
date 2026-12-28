@@ -64,6 +64,9 @@ enum SidebarFill {
   /// That pill's shadow: none in Dark Mode.
   static let activeShadowColor = NSColor(light: NSColor(white: 0, alpha: 0.2), dark: .clear)
 
+  /// The dashed square an icon goes in, under the pointer.
+  static let iconSquareHoverColor = NSColor(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.18))
+
   /// A hovered row or icon button.
   static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.07))
 

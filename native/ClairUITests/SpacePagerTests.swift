@@ -50,17 +50,118 @@ struct SpacePagerTests {
         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
   }
 
-  @Test func theFormTakesThePagesPlace() {
-    #expect(pager.page != nil)
+  /// So slow that a slide is still under way when a test looks.
+  private func slowSlides() {
+    pager.slideResponse = 60
+    pager.cancelDuration = 60
+  }
+
+  /// "Opening the form" and "Reduce Motion" (spaces spec, "The New Space
+  /// form's motion"): the form takes the page's place, and each slides.
+  @Test(arguments: [false, true])
+  func theFormTakesThePagesPlace(reducesMotion: Bool) {
+    pager.reducesMotion = { reducesMotion }
+    slowSlides()
+    // Core Animation drops an animation in a window that doesn't show.
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let page = pager.page
+    #expect(page != nil)
     #expect(pager.form == nil)
     w.controller.beginNewSpace()
     settle()
     #expect(pager.page == nil)
     #expect(pager.form != nil)
+    #expect(pager.leaving === (reducesMotion ? nil : page))
+    for view in [pager.form, page] as [NSView?] {
+      #expect((view?.layer?.animation(forKey: "slide") != nil) == !reducesMotion)
+    }
+  }
+
+  /// "Cancelling" and "Reduce Motion": the page takes the form's place, and
+  /// the form fades as it goes. What has left is gone, though the name was
+  /// typed as the form came in.
+  @Test(arguments: [false, true])
+  func aCancelledFormGivesThePlaceBack(reducesMotion: Bool) {
+    pager.reducesMotion = { reducesMotion }
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    let page = pager.page
+    w.controller.beginNewSpace()
+    settle()
+    w.model.newSpaceForm?.name = "Work"
+    #expect(runLoop(within: 10) { pager.leaving == nil })
+    #expect(page?.superview == nil)
+    slowSlides()
+    let form = pager.form
     w.controller.cancelNewSpace()
     settle()
     #expect(pager.page != nil)
     #expect(pager.form == nil)
+    #expect(pager.leaving === (reducesMotion ? nil : form))
+    #expect((form?.layer?.animation(forKey: "fade") != nil) == !reducesMotion)
+  }
+
+  /// "Cancelling as the form comes in": the page on its way out comes back,
+  /// rather than a new one at the top of its list, and stays once the form
+  /// has gone.
+  @Test func aFormCancelledAsItComesInBringsThePageBack() {
+    pager.reducesMotion = { false }
+    pager.slideResponse = 60
+    let page = pager.page
+    w.controller.beginNewSpace()
+    settle()
+    #expect(pager.leaving === page)
+    w.controller.cancelNewSpace()
+    settle()
+    #expect(pager.page === page)
+    #expect(page?.isLeaving == false)
+    #expect(runLoop(within: 10) { pager.leaving == nil })
+    #expect(page?.superview === pager)
+  }
+
+  /// The form hides the URL field and the favorites, which moves the pager's
+  /// top up: a regression, the page leaving for it jumped up too, and the
+  /// form leaving jumped down.
+  @Test func whatLeavesStaysAsFarDown() throws {
+    pager.reducesMotion = { false }
+    slowSlides()
+    let content = try #require(window.contentView)
+    func top(_ view: NSView?) throws -> CGFloat {
+      let view = try #require(view)
+      return content.bounds.maxY - view.convert(view.bounds, to: content).maxY
+    }
+    /// The pager from `y` points down, as the sidebar's layout moves it.
+    func place(_ y: CGFloat) {
+      pager.frame = NSRect(x: 0, y: 0, width: 228, height: content.bounds.height - y)
+      settle()
+    }
+    place(110)
+    w.controller.beginNewSpace()
+    place(40)
+    #expect(pager.leaving is SpacePageView)
+    #expect(try top(pager.leaving) == 110)
+    #expect(try top(pager.form) == 40)
+    w.controller.cancelNewSpace()
+    place(110)
+    #expect(pager.leaving is NewSpaceFormView)
+    #expect(try top(pager.leaving) == 40)
+    #expect(try top(pager.page) == 110)
+  }
+
+  /// A Space made in the form shows by the Space's slide, the form going at
+  /// once.
+  @Test func aSpaceMadeInTheFormShowsWithoutTheFormsSlide() throws {
+    pager.reducesMotion = { false }
+    slowSlides()
+    w.controller.beginNewSpace()
+    settle()
+    let space = try #require(w.model.shownSpace)
+    w.model.newSpaceForm = nil
+    w.model.spaceSlide = SpaceSlide(fromSpace: space, fromTabs: w.model.tabs, fromTrailing: true)
+    settle()
+    #expect(pager.form == nil && pager.leaving == nil)
+    #expect(pager.outgoing != nil)
   }
 
   /// The lines at the list's edges follow its rows and its scrolling, with
@@ -129,7 +230,7 @@ struct SpacePagerTests {
     settle()
     #expect(header.menu(for: strip) == nil)
     // Below the field, where the list's room starts, the menu still opens.
-    #expect(header.menu(for: try event(.rightMouseDown, at: NSPoint(x: 8, y: 34), in: header)) != nil)
+    #expect(header.menu(for: try event(.rightMouseDown, at: NSPoint(x: 8, y: Metrics.SpaceHeader.height + 1), in: header)) != nil)
     w.controller.endEditingSpaceHeader()
     settle()
     #expect(header.menu(for: strip) != nil)
@@ -277,12 +378,38 @@ struct SpacePagerTests {
     settle()
   }
 
+  /// "The New Space form in a narrow sidebar" (spaces spec), at each side of
+  /// both widths, going narrower and wider again.
+  @Test func theFormsProfileRowFollowsTheWidth() throws {
+    pager.reducesMotion = { true }
+    w.controller.beginNewSpace()
+    for width in [228, 227, 191, 190, 164, 191, 228] as [CGFloat] {
+      pager.frame.size.width = width
+      settle()
+      let popup = try #require(find(NSView.self, "clair.profilePopup"))
+      let person = try #require(find(NSView.self, "person.crop.circle"))
+      let info = try #require(find(NSView.self, "info.circle"))
+      let row = try #require(popup.superview?.superview)
+      #expect(person.isHiddenOrHasHiddenAncestor == (width <= 227), "\(width)")
+      #expect(row.frame.height == (width <= 190 ? 60 : 36), "\(width)")
+      let place = popup.convert(popup.bounds, to: row), about = info.convert(info.bounds, to: row)
+      if width <= 190 {
+        #expect(place.minY >= 29 && place.maxX == row.bounds.maxX - 16, "\(width): \(place)")
+      } else {
+        #expect(abs(place.midY - row.bounds.midY) <= 1 && place.maxX < about.minX, "\(width): \(place)")
+      }
+    }
+    w.controller.cancelNewSpace()
+    settle()
+  }
+
   /// The New Space form, in the narrowest sidebar and a short window too.
   @Test func theFormLaysOutSoundly() async {
+    pager.reducesMotion = { true }
     w.controller.beginNewSpace()
     settle()
     let controls = ["clair.newSpaceIcon", "clair.newSpaceName", "clair.profilePopup", "clair.createSpace", "clair.cancelNewSpace"]
-    await expectSound(controls)
+    await expectSound(controls, widths: [164, 200, 500])
     await expectSound(controls, widths: [164], height: 250)
     w.controller.cancelNewSpace()
     settle()

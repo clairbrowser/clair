@@ -14,9 +14,19 @@ import ClairHost
 ///
 /// Laid out by constraints: a column down from the top, the buttons at the
 /// bottom, or under the rows when the room is too short, where the pager cuts
-/// them off. It reads the model in `layout()`.
+/// them off. In a narrow sidebar the Profile row loses its glyph, and in the
+/// narrowest its pop-up goes below its label. It reads the model in
+/// `layout()`.
 final class NewSpaceFormView: ElementView {
   static let rowHeight: CGFloat = 36
+  /// The Profile row with its pop-up below its label, which is centred this
+  /// far down, and the pop-up's place there, as far in from each side.
+  static let stackedRowHeight: CGFloat = 60
+  private static let stackedLabelCentre: CGFloat = 16
+  private static let stackedPopupTop: CGFloat = 29
+  private static let stackedPopupHeight: CGFloat = 23
+  /// Where the Profile row's label starts without the glyph.
+  private static let bareLabelInset: CGFloat = 16
   static let buttonHeight: CGFloat = 36
   static let horizontalInset: CGFloat = 14
   /// Arc's line wraps after "life,": its text is at most 175 pt wide.
@@ -25,8 +35,30 @@ final class NewSpaceFormView: ElementView {
   fileprivate static let rowInset: CGFloat = 8
   fileprivate static let rowGap: CGFloat = 6
 
+  /// How the Profile row fits the sidebar's width.
+  enum Density {
+    /// Its glyph, its label and the pop-up in one line.
+    case wide
+    /// Without the glyph.
+    case medium
+    /// Without the glyph, and the pop-up below the label.
+    case narrow
+
+    init(width: CGFloat) {
+      self = width > 227 ? .wide : width > 190 ? .medium : .narrow
+    }
+  }
+
   private let model: BrowserWindowModel
   private weak var actions: (any SpaceActions)?
+  /// The state last shown, which a form on its way out keeps.
+  private var shown = NewSpaceFormState()
+  private var density = Density.wide
+  /// The Profile row's constraints with the pop-up beside the label and below
+  /// it, and its height.
+  private var besideLabel: [NSLayoutConstraint] = []
+  private var belowLabel: [NSLayoutConstraint] = []
+  private lazy var profileRowHeight = profileRow.heightAnchor.constraint(equalToConstant: Self.rowHeight)
 
   private let illustration = NewSpaceIllustration()
   private let title = NSTextField.label(
@@ -117,7 +149,9 @@ final class NewSpaceFormView: ElementView {
       NSLayoutConstraint.activate([
         view.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
         view.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-        view.heightAnchor.constraint(equalToConstant: view === nameRow || view === profileRow ? Self.rowHeight : Self.buttonHeight),
+        view === profileRow
+          ? profileRowHeight
+          : view.heightAnchor.constraint(equalToConstant: view === nameRow ? Self.rowHeight : Self.buttonHeight),
       ])
     }
   }
@@ -136,43 +170,69 @@ final class NewSpaceFormView: ElementView {
     ])
   }
 
-  /// The glyph, "Profile", the pop-up in its capsule, and the info glyph at
-  /// the end. A long profile name truncates first, then the label, before
-  /// anything widens the sidebar.
+  /// The glyph and "Profile", the pop-up in its capsule after the label or
+  /// below it, and the info glyph at the end of the label's line. A long profile name truncates
+  /// first, then the label, before anything widens the sidebar.
   private func makeProfileRow() {
     profileStack.orientation = .horizontal
     profileStack.alignment = .centerY
     profileStack.spacing = Self.rowGap
-    profileStack.edgeInsets = NSEdgeInsets(top: 0, left: Self.rowInset, bottom: 0, right: Self.rowInset)
+    profileStack.edgeInsets = NSEdgeInsets(top: 0, left: Self.rowInset, bottom: 0, right: 0)
+    profileStack.detachesHiddenViews = true
     profileLabel.setContentCompressionResistancePriority(.sidebarWidth - 50, for: .horizontal)
     popupBox.setContentCompressionResistancePriority(.sidebarWidth - 200, for: .horizontal)
-    profileStack.addView(person, in: .leading)
-    profileStack.addView(profileLabel, in: .leading)
-    profileStack.addView(popupBox, in: .leading)
-    profileStack.addView(info, in: .trailing)
-    // The gap's room and at least 4 pt between the capsule and the info
-    // glyph.
-    profileStack.setCustomSpacing(Self.rowGap + 4, after: popupBox)
-    profileRow.addSubview(constrained: profileStack)
+    profileStack.addArrangedSubview(person)
+    profileStack.addArrangedSubview(profileLabel)
+    // In the order VoiceOver reads them.
+    for view in [profileStack, popupBox, info] as [NSView] { profileRow.addSubview(constrained: view) }
+    let lineHeight = Self.rowHeight
+    // As wide as its name, up to the gap's room and at least 4 pt before the
+    // info glyph.
+    popupBox.popup.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+    besideLabel = [
+      profileStack.centerYAnchor.constraint(equalTo: profileRow.centerYAnchor),
+      popupBox.leadingAnchor.constraint(equalTo: profileLabel.trailingAnchor, constant: Self.rowGap),
+      popupBox.trailingAnchor.constraint(lessThanOrEqualTo: info.leadingAnchor, constant: -Self.rowGap - 4),
+      popupBox.centerYAnchor.constraint(equalTo: profileRow.centerYAnchor),
+    ]
+    belowLabel = [
+      profileStack.centerYAnchor.constraint(equalTo: profileRow.topAnchor, constant: Self.stackedLabelCentre),
+      popupBox.leadingAnchor.constraint(equalTo: profileRow.leadingAnchor, constant: Self.rowInset),
+      popupBox.trailingAnchor.constraint(equalTo: profileRow.trailingAnchor, constant: -Self.rowInset),
+      popupBox.topAnchor.constraint(equalTo: profileRow.topAnchor, constant: Self.stackedPopupTop),
+      popupBox.heightAnchor.constraint(equalToConstant: Self.stackedPopupHeight),
+    ]
     NSLayoutConstraint.activate([
       profileStack.leadingAnchor.constraint(equalTo: profileRow.leadingAnchor),
-      profileStack.trailingAnchor.constraint(equalTo: profileRow.trailingAnchor),
-      profileStack.topAnchor.constraint(equalTo: profileRow.topAnchor),
-      profileStack.bottomAnchor.constraint(equalTo: profileRow.bottomAnchor),
+      profileStack.trailingAnchor.constraint(lessThanOrEqualTo: info.leadingAnchor, constant: -Self.rowGap),
+      info.trailingAnchor.constraint(equalTo: profileRow.trailingAnchor, constant: -Self.rowInset),
+      info.centerYAnchor.constraint(equalTo: profileStack.centerYAnchor),
       person.widthAnchor.constraint(equalToConstant: 24),
-      person.heightAnchor.constraint(equalTo: profileRow.heightAnchor),
+      person.heightAnchor.constraint(equalToConstant: lineHeight),
       info.widthAnchor.constraint(equalToConstant: info.glyphWidth),
-      info.heightAnchor.constraint(equalTo: profileRow.heightAnchor),
-    ])
+      info.heightAnchor.constraint(equalToConstant: lineHeight),
+    ] + besideLabel)
+  }
+
+  /// Lays the Profile row out for the sidebar's width.
+  private func show(_ density: Density) {
+    guard density != self.density else { return }
+    self.density = density
+    person.isHidden = density != .wide
+    profileStack.edgeInsets.left = density == .wide ? Self.rowInset : Self.bareLabelInset
+    let isStacked = density == .narrow
+    NSLayoutConstraint.deactivate(isStacked ? besideLabel : belowLabel)
+    NSLayoutConstraint.activate(isStacked ? belowLabel : besideLabel)
+    profileRowHeight.constant = isStacked ? Self.stackedRowHeight : Self.rowHeight
   }
 
   // MARK: The model
 
-  private var form: NewSpaceFormState { model.newSpaceForm ?? NewSpaceFormState() }
-
   /// What the form shows, from the model; the line wraps in the room it has.
   override func layout() {
-    let form = form
+    if let form = model.newSpaceForm { shown = form }
+    let form = shown
+    if bounds.width > 0 { show(Density(width: bounds.width)) }
     if nameField.stringValue != form.name { nameField.stringValue = form.name }
     iconButton.icon = form.icon
     create.isEnabled = form.canCreate
@@ -183,8 +243,7 @@ final class NewSpaceFormView: ElementView {
   }
 
   private func createSpace() {
-    let form = form
-    guard form.canCreate else { return }
+    guard let form = model.newSpaceForm, form.canCreate else { return }
     actions?.createSpace(named: SpacesLogic.cleanName(form.name), icon: form.icon, profile: form.profileID)
   }
 
@@ -343,7 +402,7 @@ private final class SymbolElement: ElementView {
 }
 
 /// The button at the name field's leading end, which picks the Space's emoji:
-/// Arc's "+" in a dashed square, or the icon.
+/// a "+" in a dashed square, which fills under the pointer, or the icon.
 private final class NewSpaceIconButton: ElementView {
   static let size: CGFloat = 24
   private static let squareSize: CGFloat = 18
@@ -359,6 +418,9 @@ private final class NewSpaceIconButton: ElementView {
   private let picker = IconPickerView()
   private var isEditing = false
   private var isTracking = false
+  private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in
+    self?.square.fill = $0 ? SidebarFill.iconSquareHoverColor : nil
+  }
 
   init() {
     super.init(.button, identifier: "clair.newSpaceIcon")
@@ -427,6 +489,25 @@ private final class NewSpaceIconButton: ElementView {
     if event.charactersIgnoringModifiers == " " { beginEditing() } else { interpretKeyEvents([event]) }
   }
 
+  // MARK: Hover
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  // MARK: The mouse
+
   /// Its glyphs take no press of their own.
   override func hitTest(_ point: NSPoint) -> NSView? {
     frame.contains(point) ? self : nil
@@ -463,6 +544,10 @@ private final class NewSpaceIconButton: ElementView {
 final class DashedSquareView: NSView {
   private let path: (CGRect) -> CGPath
   private let dash: [CGFloat]
+  /// What fills the square, if anything.
+  var fill: NSColor? {
+    didSet { if fill != oldValue { needsDisplay = true } }
+  }
 
   init(cornerRadius: CGFloat, dash: CGFloat, gap: CGFloat) {
     // Inset by half the line, as `strokeBorder` insets it, corners included.
@@ -479,7 +564,13 @@ final class DashedSquareView: NSView {
 
   override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
-    context.addPath(path(bounds.insetBy(dx: 0.5, dy: 0.5)))
+    let path = path(bounds.insetBy(dx: 0.5, dy: 0.5))
+    if let fill {
+      context.addPath(path)
+      context.setFillColor(fill.cgColor)
+      context.fillPath()
+    }
+    context.addPath(path)
     context.setLineWidth(1)
     context.setLineDash(phase: 0, lengths: dash)
     context.setStrokeColor(NSColor.secondaryLabelColor.cgColor)

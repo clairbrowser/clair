@@ -147,18 +147,18 @@ struct SidebarFooterTests {
     try (1...count).map { try frame("clair.space.\($0)") }
   }
 
-  /// Nine Spaces fit between the buttons in the narrowest sidebar, their
+  /// Eight Spaces fit between the buttons in the narrowest sidebar, their
   /// items narrowed alike, none narrower than its least, and the current
   /// Space's, the first, at a compact strip's wide item's width. The buttons
   /// keep their places.
   @Test(arguments: [164] as [CGFloat])
-  func nineSpacesFitBetweenTheButtons(width: CGFloat) throws {
-    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+  func eightSpacesFitBetweenTheButtons(width: CGFloat) throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8")
     setWidth(width)
     let strip = try switcher
     #expect(try strip.minX - downloads.maxX >= Metrics.Footer.switcherLeadingGap)
     #expect(try plus.minX - strip.maxX >= Metrics.Footer.switcherTrailingGap)
-    let items = try items(9)
+    let items = try items(8)
     try expectEvenlySpaced(items, in: strip, current: 0)
     #expect(try footer.bounds.maxX - plus.maxX == Metrics.Footer.inset)
     #expect(nearly(items[0].width, SpaceSwitcherView.wideItemWidth, in: footer))
@@ -179,7 +179,7 @@ struct SidebarFooterTests {
 
   /// Nine Spaces' items are whole at exactly 22 pt, in a 279 pt
   /// sidebar, and compact one point narrower: the others then show a small
-  /// dot, and the current one keeps 22.5 pt (sidebar spec, "Items of exactly
+  /// dot, and the current one keeps 22 pt (sidebar spec, "Items of exactly
   /// 22 points").
   @Test(arguments: [(278, true), (279, false)] as [(CGFloat, Bool)])
   func nineSpacesTurnCompactInANarrowSidebar(width: CGFloat, compact: Bool) throws {
@@ -214,7 +214,7 @@ struct SidebarFooterTests {
     #expect(itemViews.allSatisfy { !$0.isCompact })
   }
 
-  /// Showing another Space in a compact strip: its item widens to 22.5 pt
+  /// Showing another Space in a compact strip: its item widens to 22 pt
   /// and shows itself whole, and the one it leaves narrows to a dot, after a
   /// layout pass, with nothing telling the switcher.
   @Test func anotherSpaceShownInACompactStripTakesTheWideItem() throws {
@@ -519,9 +519,9 @@ struct SidebarFooterTests {
     defer { window.orderOut(nil) }
     try switcherView.reducesMotion = { reducesMotion }
     // So slow that it's still under way when the test looks.
-    let motion = SpaceSwitcherView.motion
-    SpaceSwitcherView.motion = 5
-    defer { SpaceSwitcherView.motion = motion }
+    let motion = SpaceSwitcherView.wideMotion
+    SpaceSwitcherView.wideMotion.duration = 5
+    defer { SpaceSwitcherView.wideMotion = motion }
     let views = itemViews
     hover(views[3])
     let layers = [views[3].dot, views[0].dot, views[3].layer, views[0].layer]
@@ -531,6 +531,43 @@ struct SidebarFooterTests {
     #expect(nearly(views[3].frame.width, SpaceSwitcherView.wideItemWidth, in: footer))
     #expect(views[3].dot.bounds.width == SpaceSwitcherView.dotSize)
     hover(views[3], false)
+  }
+
+  /// "Switching Spaces in a compact strip": a change of the current Space
+  /// moves the wide item without an animation.
+  @Test func anotherSpaceShownInACompactStripDoesntSlide() throws {
+    let ids = w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+    setWidth(SidebarState.defaultWidth)
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    try switcherView.reducesMotion = { false }
+    let views = itemViews
+    // On the screen, and done with what coming there animated.
+    try #require(settle { views[0].dot.presentation() != nil && views[0].dot.animationKeys() == nil })
+    w.controller.showSpace(ids[2])
+    settle()
+    #expect(views[3].isWide)
+    for layer in [views[3].dot, views[0].dot, views[3].layer, views[0].layer] {
+      #expect(layer?.animationKeys() == nil)
+    }
+  }
+
+  /// "Press" and "A drag" (sidebar spec, "A pressed switcher item"): all of
+  /// the item shrinks, its fill and its icon as under the pointer, and goes
+  /// back as the press becomes a drag.
+  @Test func aPressShrinksTheItem() throws {
+    _ = w.host.createSpace(named: "2", icon: "💼")
+    settle()
+    let view = itemViews[1]
+    view.mouseDown(with: try mouse(.leftMouseDown, view))
+    #expect(view.layer?.sublayerTransform.m11 == IconButton.pressedScale)
+    #expect(view.fill.opacity == 1)
+    #expect(view.colourIcon.opacity == 1 && view.greyIcon.opacity == 0)
+    view.mouseDragged(with: try mouse(.leftMouseDragged, view, dx: 5))
+    #expect(view.layer?.sublayerTransform.m11 == 1)
+    #expect(view.fill.opacity == 0)
+    view.cancelDrag()
+    view.mouseUp(with: try mouse(.leftMouseUp, view, dx: 5))
   }
 
   // MARK: The tooltip
@@ -630,6 +667,26 @@ struct SidebarFooterTests {
     #expect(w.host.spaces.map(\.name) == ["Home", "Work", "Travel"])
   }
 
+  /// "Dragging past the end": the item stops in the first and in the last
+  /// place, in a compact strip too, whose items aren't all as wide, and lands
+  /// there.
+  @Test(arguments: [false, true])
+  func aDraggedItemStopsAtTheStripsEnds(compact: Bool) throws {
+    w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
+    setWidth(compact ? SidebarState.defaultWidth : 400)
+    let views = itemViews
+    #expect(try switcherView.isCompact == compact)
+    let item = views[4], first = views[0].frame, last = views[8].frame
+    item.mouseDown(with: try mouse(.leftMouseDown, item))
+    item.mouseDragged(with: try mouse(.leftMouseDragged, item, dx: -500))
+    #expect(drawn(item).minX == first.minX)
+    item.mouseDragged(with: try mouse(.leftMouseDragged, item, dx: 500))
+    #expect(drawn(item).maxX == last.maxX)
+    item.mouseUp(with: try mouse(.leftMouseUp, item, dx: 500))
+    #expect(w.host.spaces.map(\.name).last == "5")
+    #expect(settle { views.allSatisfy { $0.dragOffset == 0 } })
+  }
+
   /// "Dropping": the dropped item's view takes the gap, and the items that
   /// made room are drawn just where they were before the new order was laid
   /// out, with no offset left.
@@ -663,14 +720,14 @@ struct SidebarFooterTests {
     try switcherView.reducesMotion = { reducesMotion }
     // So slow that it's still under way when the test looks.
     let motion = SpaceSwitcherView.motion
-    SpaceSwitcherView.motion = 5
+    SpaceSwitcherView.motion.duration = 5
     defer { SpaceSwitcherView.motion = motion }
     travel.mouseDown(with: try mouse(.leftMouseDown, travel))
     travel.mouseDragged(with: try mouse(.leftMouseDragged, travel, dx: -pitch))
     #expect(work.dragOffset == travel.frame.width)
     #expect(!(work.fill.animationKeys() ?? []).isEmpty == !reducesMotion)
     // The dragged item itself follows the pointer without a slide.
-    #expect((travel.fill.animationKeys() ?? []).isEmpty)
+    #expect(travel.fill.animation(forKey: "position") == nil)
     travel.cancelDrag()
     travel.mouseUp(with: try mouse(.leftMouseUp, travel, dx: -pitch))
   }
@@ -695,19 +752,25 @@ struct SidebarFooterTests {
   }
 
   /// "Opening" and "Closing": the plus turns an eighth of a turn into a ×
-  /// and back, after the popover starts to show or to fade; "Reduce
-  /// Motion": at once.
+  /// and back, and the button's fill shows meanwhile; "Reduce Motion": at
+  /// once.
   @Test(arguments: [false, true])
   func thePlusTurnsIntoAnX(reducesMotion: Bool) {
     footer.reducesMotion = { reducesMotion }
     let glyph = footer.plusGlyph
+    footer.plus.hover.pointerIsOverForTests = { false }
+    footer.plus.hover.update()
+    var fill: CGFloat { footer.plus.fillLayer.backgroundColor?.alpha ?? 0 }
+    #expect(fill == 0)
     w.model.isPlusMenuOpen = true
     #expect(wait { footer.plus.isOpen })
     #expect(glyph.angle == Metrics.PlusMenu.turn)
+    #expect(fill > 0)
     #expect((glyph.glyph.animation(forKey: RotatingGlyphView.turnKey) != nil) == !reducesMotion)
     w.model.isPlusMenuOpen = false
     #expect(wait { !footer.plus.isOpen })
     #expect(glyph.angle == 0)
+    #expect(fill == 0)
   }
 
   /// The press, with its drag and release, or Esc, posted for the button to

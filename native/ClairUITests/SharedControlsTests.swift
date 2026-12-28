@@ -181,10 +181,10 @@ struct SharedControlsTests {
     window.isReleasedWhenClosed = false
     window.contentView?.addSubview(glyph)
     glyph.layoutSubtreeIfNeeded()
-    glyph.setAngle(-.pi / 2, duration: 10)
+    glyph.setAngle(-.pi / 2, motion: .eased(10))
     glyph.tint = .black
     #expect(glyph.glyph.animation(forKey: RotatingGlyphView.turnKey) != nil)
-    glyph.setAngle(0, duration: nil)
+    glyph.setAngle(0, motion: nil)
     #expect(glyph.glyph.animation(forKey: RotatingGlyphView.turnKey) == nil)
   }
 

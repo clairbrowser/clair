@@ -455,16 +455,23 @@ struct SidebarPaneTests {
     #expect(await !staysRevealed(controller), "It stayed out with a tab")
   }
 
-  /// `spaces`, "New Space" and "Changing the icon": either brings a hidden
-  /// sidebar out over the page, where it stays while it's up, and doesn't
-  /// dock it. The form's name field has the keyboard there.
-  @Test(arguments: [true, false])
-  func theNewSpaceFormAndTheIconPickerHoldAHiddenSidebarOut(newSpace: Bool) async throws {
+  /// What edits a Space from the menu bar with the sidebar hidden.
+  enum SpaceEdit: CaseIterable { case newSpace, name, icon }
+
+  /// `spaces`, "Editing a Space with the sidebar hidden": each brings a
+  /// hidden sidebar out over the page, where it stays while it's up, and
+  /// doesn't dock it. Its field has the keyboard there.
+  @Test(arguments: SpaceEdit.allCases)
+  func editingASpaceHoldsAHiddenSidebarOut(_ edit: SpaceEdit) async throws {
     let (browser, controller) = makeWindow(hidden: true) { $0.host.addSpaces("Work") }
     let reveal = try #require(controller.rootViewController.reveal)
     let away = point(900, in: controller)
     reveal.pointerInWindow = { _ in away }
-    if newSpace { controller.beginNewSpace() } else { controller.beginChangingSpaceIcon() }
+    switch edit {
+    case .newSpace: controller.beginNewSpace()
+    case .name: controller.beginRenamingSpace()
+    case .icon: controller.beginChangingSpaceIcon()
+    }
     settle(controller)
     #expect(await staysRevealed(controller))
     #expect(controller.model.sidebar.isHidden && preferences.initialState.isHidden, "It was docked")
@@ -475,7 +482,7 @@ struct SidebarPaneTests {
     }
     let field = try #require((browser.window.firstResponder as? NSTextView)?.delegate as? NSView)
     #expect(field.isDescendant(of: controller.sidebar.view))
-    if newSpace { controller.cancelNewSpace() } else { controller.endEditingSpaceHeader() }
+    if edit == .newSpace { controller.cancelNewSpace() } else { controller.endEditingSpaceHeader() }
     settle(controller)
     #expect(await !staysRevealed(controller), "It stayed out with nothing holding it")
   }

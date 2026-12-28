@@ -80,13 +80,15 @@ struct PlusMenuLogicTests {
     #expect(highlight.row == nil)
   }
 
-  /// "Down with no row highlighted".
-  @Test func downWithNoRowHighlightedDoesNothing() {
-    var highlight = PlusMenuHighlight(rowCount: 3)
-    highlight.pointer(over: 0)
+  /// "Down with no row highlighted" and "Up with no row highlighted": the
+  /// first row that can be chosen, and the last.
+  @Test(arguments: [(1, 1), (-1, 3)])
+  func anArrowWithNoRowHighlighted(delta: Int, row: Int) {
+    var highlight = PlusMenuHighlight(rowCount: 5, disabled: [0, 4])
+    highlight.pointer(over: 2)
     highlight.pointer(over: nil)
-    highlight.move(by: 1)
-    #expect(highlight.row == nil)
+    highlight.move(by: delta)
+    #expect(highlight.row == row)
   }
 
   /// "Down from New Space" (just opened, on New Tab) and "Up past the first
@@ -231,8 +233,8 @@ struct PlusMenuViewTests {
     #expect(view.rows.map { $0.isAccessibilityEnabled() } == [true, true, false, true])
   }
 
-  /// "Return", "Down from New Space", "Return with no row highlighted" and
-  /// "Esc with no row highlighted", as key events: the keys once reached no
+  /// "Return", "Down from New Space", "Return with no row highlighted",
+  /// "Down with no row highlighted" and Esc, as key events: the keys once reached no
   /// command, swallowed with the beep of the keys that do nothing.
   @Test func theKeys() throws {
     let view = view()
@@ -259,9 +261,10 @@ struct PlusMenuViewTests {
     view.pointerMoved(to: middle(of: 0, in: view))
     view.pointerMoved(to: nil)
     try press("\r", 36)
-    try press(down, 125)
     #expect(chosen == [.newFolder])
     #expect(view.highlight.row == nil)
+    try press(down, 125)
+    #expect(view.highlight.row == 0)
     try press("\u{1b}", 53)
     #expect(escaped == 1)
   }

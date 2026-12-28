@@ -39,12 +39,19 @@ final class RotatingGlyphView: NSView, TintedGlyph {
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+  /// How a turn goes from one angle to the other.
+  enum Motion {
+    /// Eased in and out.
+    case eased(CFTimeInterval)
+    case spring(SpringCurve)
+  }
+
   /// Turns the glyph to `angle`, anticlockwise as it's seen when negative,
-  /// over `duration` after `delay`, or at once.
-  func setAngle(_ angle: CGFloat, duration: CFTimeInterval?, delay: CFTimeInterval = 0) {
+  /// with `motion`, or at once.
+  func setAngle(_ angle: CGFloat, motion: Motion?) {
     self.angle = angle
     turns += 1
-    guard let duration, window != nil else {
+    guard let motion, window != nil else {
       redraw()
       return
     }
@@ -54,10 +61,7 @@ final class RotatingGlyphView: NSView, TintedGlyph {
       CGFloat($0.doubleValue)
     } ?? 0
     let end = angle - drawnAngle
-    // The drawing it starts from turns, frame by frame, and gives way to the
-    // one it ends at: from one matrix to the other, it would shrink on the
-    // way.
-    let steps = 12
+    // The drawing it starts from turns, and gives way to the one it ends at.
     let turn = turns
     CATransaction.begin()
     CATransaction.setCompletionBlock { [weak self] in
@@ -66,23 +70,25 @@ final class RotatingGlyphView: NSView, TintedGlyph {
         self.redraw()
       }
     }
-    let animation = CAKeyframeAnimation(keyPath: "transform")
-    animation.values = (0...steps).map { step in
-      NSValue(caTransform3D: self.turn(shown + (end - shown) * CGFloat(step) / CGFloat(steps)))
+    // The angle turns, not the matrix, which would shrink the glyph on the
+    // way. In the view's flipped layers, Core Animation's angles run
+    // clockwise as they're seen.
+    let keyPath = "transform.rotation.z"
+    let animation: CABasicAnimation
+    switch motion {
+    case .eased(let duration):
+      animation = CABasicAnimation(keyPath: keyPath)
+      animation.duration = duration
+      animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    case .spring(let curve):
+      animation = CASpringAnimation(keyPath: keyPath, curve: curve)
     }
-    animation.duration = duration
-    animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-    if delay > 0 { animation.beginTime = glyph.convertTime(CACurrentMediaTime(), from: nil) + delay }
+    animation.fromValue = shown
+    animation.toValue = end
     animation.fillMode = .both
     animation.isRemovedOnCompletion = false
     glyph.add(animation, forKey: Self.turnKey)
     CATransaction.commit()
-  }
-
-  /// The layer's turn by `angle` about its middle. In the view's flipped
-  /// layers, Core Animation's angles run clockwise as they're seen.
-  private func turn(_ angle: CGFloat) -> CATransform3D {
-    CATransform3DMakeRotation(angle, 0, 0, 1)
   }
 
   override func layout() {

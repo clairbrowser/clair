@@ -14,13 +14,13 @@ import ClairHost
 /// shortcut.
 ///
 /// A row of its items, which touch: each as wide as the others, 34 pt where
-/// the footer has room, narrowing down to 7 pt each before anything else in
-/// the footer gives way, so nine Spaces fit beside the buttons in the
+/// the footer has room, narrowing down to 8 pt each before anything else in
+/// the footer gives way, so eight Spaces fit beside the buttons in the
 /// narrowest sidebar. The New Space form's dot after them is always 34 pt.
 ///
 /// The items change with the room: once they would be narrower
 /// than 22 pt, the strip turns compact. Every item but one is then a 4 pt
-/// dot, its icon too, and the wide one keeps 22.5 pt, its icon or its 8 pt
+/// dot, its icon too, and the wide one keeps 22 pt, its icon or its 8 pt
 /// dot, while the others narrow further. The wide item is the one under the
 /// pointer, or else the current Space's.
 ///
@@ -29,16 +29,18 @@ import ClairHost
 /// it wider, and it scrolls sideways in the switcher's room. A change of the
 /// current Space scrolls its item into view.
 ///
-/// A change of the current Space or of the wide item is animated over
-/// `motion`, the items' looks and the strip's layout alike, unless Reduce
-/// Motion is on. Nothing animates as the strip is resized.
+/// Unless Reduce Motion is on, the pointer's coming and going is animated:
+/// an item's look in a whole strip, and in a compact one the strip's layout
+/// too, as the wide item changes. A change of the current Space fades the
+/// items of a whole strip, and shows at once in a compact one. Nothing
+/// animates as the strip is resized.
 final class SpaceSwitcherView: ElementView {
   static let itemWidth: CGFloat = 34
   static let itemHeight: CGFloat = 32
-  /// Items narrow down to this as Spaces are added: a wide item and eight of
+  /// Items narrow down to this as Spaces are added: a wide item and seven of
   /// these fit in the room the narrowest sidebar's footer leaves between its
   /// buttons. Past it, the strip scrolls.
-  static let minimumItemWidth: CGFloat = 7
+  static let minimumItemWidth: CGFloat = 8
   static let dotSize: CGFloat = 8
   /// The icon's font size. An emoji is drawn about a quarter larger than
   /// its font size, so 12.5 pt gives icons 15 pt across, as measured
@@ -49,12 +51,21 @@ final class SpaceSwitcherView: ElementView {
   /// stays `wideItemWidth` wide, and the others show a smaller dot.
   static let compactItemWidth: CGFloat = 22
   /// What the wide item of a compact strip keeps.
-  static let wideItemWidth: CGFloat = 22.5
+  static let wideItemWidth: CGFloat = 22
   static let compactDotSize: CGFloat = 4
-  /// How long a change of an item's look or of the wide item takes, eased
-  /// out. The hover fill fades out faster.
-  static var motion: TimeInterval = 0.18
-  static let fillFadeOut: TimeInterval = 0.12
+  /// How a change of the strip or its items is animated.
+  struct Motion {
+    var duration: TimeInterval
+    let timing: CAMediaTimingFunction
+  }
+  /// A change of the current Space in a whole strip, and the items that make
+  /// room for a dragged one or go back. Tests slow it, and the next.
+  static var motion = Motion(duration: 0.18, timing: CAMediaTimingFunction(name: .easeOut))
+  /// The wide item of a compact strip following the pointer.
+  static var wideMotion = Motion(duration: 0.2, timing: CAMediaTimingFunction(name: .easeOut))
+  /// An item of a whole strip, its icon and its fill, as the pointer comes
+  /// and as it leaves.
+  static let hoverMotion = Motion(duration: 0.25, timing: CAMediaTimingFunction(controlPoints: 0.25, 0.1, 0.25, 1))
   /// The items' tooltips change at once from one to the next.
   static let tooltipGroup = "clair.spaceSwitcher"
 
@@ -208,21 +219,17 @@ final class SpaceSwitcherView: ElementView {
     if dragged.map({ id in !items.contains { $0.spaceID == id } }) ?? false { endDrag() }
     if let hoveredID, !items.contains(where: { $0.spaceID == hoveredID }) { self.hoveredID = nil }
     let hasWide = wideID.map { id in items.contains { $0.spaceID == id } } ?? true
-    if currentID != oldCurrent, hasWide, hadItems, isCompact, animates {
-      // The items slide to the new current Space's, which is an animation:
-      // a turn later, outside this pass.
-      settleReveals = true
-      scheduleSettle()
-    } else if !hasWide || (currentID != oldCurrent && !isPressing) {
+    if !hasWide || (currentID != oldCurrent && !isPressing) {
+      // The strip's next layout shows it, at once.
       wideID = wantedWideID
       needsLayout = true
-      // Where the wide item stays the one under the pointer, nothing lays
-      // the strip out again, and a current Space out of sight would stay
-      // there: a turn later, as above, without the slide.
-      if currentID != oldCurrent, hadItems {
-        settleReveals = true
-        scheduleSettle()
-      }
+    }
+    // Where the wide item stays the one under the pointer, nothing lays the
+    // strip out again, and a current Space out of sight would stay there: a
+    // turn later, outside this pass.
+    if currentID != oldCurrent, hadItems {
+      settleReveals = true
+      scheduleSettle()
     }
   }
 
@@ -329,33 +336,33 @@ final class SpaceSwitcherView: ElementView {
     settleReveals = false
     // The wide item stays while a press or a drag lasts.
     guard !isPressing else { return }
+    if reveals {
+      layoutSubtreeIfNeeded()
+      reveal()
+    }
     let wanted = wantedWideID
-    guard wanted != wideID || reveals else { return }
-    slide(reveals: reveals) { wideID = wanted }
+    guard wanted != wideID else { return }
+    wideID = wanted
+    slide()
   }
 
-  /// Makes `change`, then lays the strip out with it, the items sliding to
-  /// their places unless nothing animates, and scrolls the current Space's
-  /// item into view when `reveals`. Never from a layout pass.
-  private func slide(reveals: Bool, _ change: () -> Void) {
-    change()
-    let animated = animates
+  /// Lays the strip out with a new wide item, the items sliding to their
+  /// places unless nothing animates. Never from a layout pass.
+  private func slide() {
     isSliding = true
     defer { isSliding = false }
-    guard animated else {
+    guard animates else {
       applyWide(animated: false)
       layoutSubtreeIfNeeded()
-      if reveals { reveal(animated: false) }
       return
     }
     for view in views { view.animatesLayout = true }
     NSAnimationContext.runAnimationGroup { context in
-      context.duration = Self.motion
-      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.duration = Self.wideMotion.duration
+      context.timingFunction = Self.wideMotion.timing
       context.allowsImplicitAnimation = true
       applyWide(animated: true)
       layoutSubtreeIfNeeded()
-      if reveals { reveal(animated: true) }
     }
     for view in views { view.animatesLayout = false }
   }
@@ -367,13 +374,13 @@ final class SpaceSwitcherView: ElementView {
   /// view.
   private func stripWasLaidOut() {
     if landingIsDue { land() }
-    guard !isSliding, !(settleScheduled && settleReveals) else { return }
-    reveal(animated: false)
+    guard !isSliding else { return }
+    reveal()
   }
 
   /// Scrolls just far enough to show the current Space's item whole, or the
   /// New Space form's dot while it shows.
-  private func reveal(animated: Bool) {
+  private func reveal() {
     let target = newSpaceDot.isHidden ? views.first { $0.item?.isCurrent == true } : newSpaceDot
     guard let target else { return }
     let clip = scroll.contentView
@@ -383,12 +390,7 @@ final class SpaceSwitcherView: ElementView {
     if target.frame.maxX > x + visible.width { x = target.frame.maxX - visible.width }
     x = min(max(x, 0), max(0, strip.frame.width - visible.width))
     guard abs(x - visible.minX) > 0.01 else { return }
-    let origin = NSPoint(x: x, y: visible.minY)
-    if animated {
-      clip.animator().setBoundsOrigin(origin)
-    } else {
-      clip.setBoundsOrigin(origin)
-    }
+    clip.setBoundsOrigin(NSPoint(x: x, y: visible.minY))
   }
 
   /// The items moved under the pointer.
@@ -398,13 +400,14 @@ final class SpaceSwitcherView: ElementView {
 
   // MARK: The reorder drag
 
-  /// The item follows the pointer along the strip, above the others, and
-  /// the items it has passed slide toward the place it left, so the gap
+  /// The item follows the pointer along the strip, no further than its first
+  /// and last place, above the others, and the items it has passed slide toward the place it left, so the gap
   /// shows where it would land. With more Spaces than fit, it works only
   /// among the items in sight: it doesn't scroll the strip.
   private func drag(_ spaceID: SpaceID, by translation: CGFloat) {
     landing = nil
     landingIsDue = false
+    let translation = withinStrip(translation, for: spaceID)
     let offsets = roomOffsets(for: spaceID, at: translation)
     // Above the others while it moves. Its layer goes up and its drawing
     // moves, not the view: a view taken out of its window, even for a
@@ -420,6 +423,14 @@ final class SpaceSwitcherView: ElementView {
       }
     }
     dragged = spaceID
+  }
+
+  /// `translation`, or as much of it as leaves the item inside the strip of
+  /// items, whichever way it's laid out.
+  private func withinStrip(_ translation: CGFloat, for spaceID: SpaceID) -> CGFloat {
+    guard let item = views.first(where: { $0.item?.spaceID == spaceID })?.frame else { return translation }
+    let strip = views.reduce(item) { $0.union($1.frame) }
+    return min(max(translation, strip.minX - item.minX), strip.maxX - item.maxX)
   }
 
   /// Where the Space would land if dropped `translation` along the strip,
@@ -444,6 +455,7 @@ final class SpaceSwitcherView: ElementView {
     // changed the Spaces since the last one.
     layoutSubtreeIfNeeded()
     let order = items.map(\.spaceID)
+    let translation = withinStrip(translation, for: spaceID)
     guard let (from, to) = slots(for: spaceID, at: translation), order.count == views.count, to != from else {
       endDrag()
       return
@@ -582,7 +594,7 @@ final class SpaceSwitcherItemView: NSView {
     }
     guard offset != dragOffset else { return }
     dragOffset = offset
-    placeLayers(animated: animated)
+    placeLayers(animated ? SpaceSwitcherView.motion : nil)
   }
 
   /// How far along the strip the drawing shows right now: behind
@@ -612,7 +624,7 @@ final class SpaceSwitcherItemView: NSView {
 
   /// The hover fill, the item's size.
   let fill = CALayer()
-  /// The icon and the dot, which a press dims and a drag moves together.
+  /// The icon and the dot, which a drag moves together.
   private let content = CALayer()
   let greyIcon = CALayer()
   let colourIcon = CALayer()
@@ -634,7 +646,7 @@ final class SpaceSwitcherItemView: NSView {
   /// An Esc this view took is still down: its release is this view's too.
   private var takesEscapeRelease = false
   private var isPressed = false {
-    didSet { if isPressed != oldValue { updateLook(animated: false) } }
+    didSet { if isPressed != oldValue { pressChanged() } }
   }
 
   private var isCurrent: Bool { item?.isCurrent ?? true }
@@ -709,13 +721,13 @@ final class SpaceSwitcherItemView: NSView {
       self.isWide = isWide
       updateWidthConstraints()
     }
-    updateLook(animated: animated)
+    updateLook(animated ? SpaceSwitcherView.wideMotion : nil)
   }
 
   private func itemChanged(from old: SpacesLogic.SwitcherItem?) {
     if old?.icon != item?.icon || old == nil { updateIcons() }
     // A new item shows as it is; one whose Space changed fades to it.
-    updateLook(animated: old != nil && animates())
+    updateLook(old != nil && animates() ? SpaceSwitcherView.motion : nil)
     updateTooltip()
   }
 
@@ -723,17 +735,19 @@ final class SpaceSwitcherItemView: NSView {
 
   override func layout() {
     super.layout()
-    placeLayers(animated: animatesLayout)
+    placeLayers(animatesLayout ? SpaceSwitcherView.wideMotion : nil)
+    // A press is about the item's middle, wherever that now is.
+    if isPressed, let layer { change(nil) { layer.sublayerTransform = IconButton.contentsTransform(of: layer, true) } }
     // The tooltip sits over the item where it now is.
     updateTooltip()
   }
 
-  /// Changes layers at once, or over the switcher's motion, eased out.
-  private func change(animated: Bool, duration: TimeInterval = SpaceSwitcherView.motion, _ body: () -> Void) {
+  /// Changes layers with `motion`, or at once.
+  private func change(_ motion: SpaceSwitcherView.Motion?, _ body: () -> Void) {
     CATransaction.begin()
-    if animated {
-      CATransaction.setAnimationDuration(duration)
-      CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+    if let motion {
+      CATransaction.setAnimationDuration(motion.duration)
+      CATransaction.setAnimationTimingFunction(motion.timing)
     } else {
       CATransaction.setDisableActions(true)
     }
@@ -752,8 +766,8 @@ final class SpaceSwitcherItemView: NSView {
 
   /// The fill and the drawing in the item's bounds, where a drag has moved
   /// them, and the icon and the dot in their middle.
-  private func placeLayers(animated: Bool) {
-    change(animated: animated) {
+  private func placeLayers(_ motion: SpaceSwitcherView.Motion?) {
+    change(motion) {
       fill.frame = bounds.offsetBy(dx: dragOffset, dy: 0)
       content.frame = bounds.offsetBy(dx: dragOffset, dy: 0)
       for icon in [greyIcon, colourIcon] {
@@ -767,17 +781,17 @@ final class SpaceSwitcherItemView: NSView {
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
     updateFillColor()
-    updateLook(animated: false)
+    updateLook(nil)
   }
 
   override func viewDidChangeBackingProperties() {
     super.viewDidChangeBackingProperties()
     updateIcons()
-    placeLayers(animated: false)
+    placeLayers(nil)
   }
 
   private func updateFillColor() {
-    change(animated: false) {
+    change(nil) {
       effectiveAppearance.performAsCurrentDrawingAppearance {
         fill.backgroundColor = SidebarFill.hoverColor.cgColor
       }
@@ -799,28 +813,34 @@ final class SpaceSwitcherItemView: NSView {
   var look: Look {
     let showsIcon = item?.icon != nil && !isCompact
     // In a compact strip, the wide item is the one in full colour, the
-    // current Space's or the one under the pointer; in a whole one, both.
-    let isFull = isInCompactStrip ? isWide : isCurrent || isHovered
+    // current Space's or the one under the pointer; in a whole one, both. A
+    // pressed item is as under the pointer.
+    let isPointedAt = isHovered || isPressed
+    let isFull = isInCompactStrip ? isWide : isCurrent || isPointedAt
     let dotInk: CGFloat
     if isInCompactStrip {
       dotInk = isWide ? Self.currentDotOpacity : Self.otherDotOpacity
     } else {
-      dotInk = isCurrent ? Self.currentDotOpacity : isHovered ? Self.hoveredDotOpacity : Self.otherDotOpacity
+      dotInk = isCurrent ? Self.currentDotOpacity : isPointedAt ? Self.hoveredDotOpacity : Self.otherDotOpacity
     }
     return Look(
       greyIconOpacity: showsIcon && !isFull ? Self.otherOpacity : 0, colourIconOpacity: showsIcon && isFull ? 1 : 0,
       dotOpacity: showsIcon ? 0 : 1, dotDiameter: isCompact ? SpaceSwitcherView.compactDotSize : SpaceSwitcherView.dotSize,
       dotInk: dotInk,
       // A compact strip shows the item under the pointer by widening it.
-      showsFill: isHovered && !isInCompactStrip)
+      showsFill: isPressed || isHovered && !isInCompactStrip)
   }
 
-  /// Shows the item's look, each layer changing over the switcher's motion
-  /// when `animated`. A pressed item dims its fill and its drawing each on
-  /// its own, at once.
-  private func updateLook(animated: Bool) {
+  /// Shows the press: all of the item shrinks about its middle as the icon
+  /// buttons' fills do, and shows itself as under the pointer.
+  private func pressChanged() {
+    updateLook(animates() ? SpaceSwitcherView.hoverMotion : nil)
+    if let layer { IconButton.shrinkContents(of: layer, isPressed, animated: animates()) }
+  }
+
+  /// Shows the item's look, each layer changing with `motion`, or at once.
+  private func updateLook(_ motion: SpaceSwitcherView.Motion?) {
     let look = look
-    let pressed = isPressed ? IconButton.pressedOpacity : 1
     var ink: CGColor?
     effectiveAppearance.performAsCurrentDrawingAppearance {
       ink = NSColor.primary(opacity: look.dotInk).cgColor
@@ -829,7 +849,7 @@ final class SpaceSwitcherItemView: NSView {
     // full size: only its fade shows it arrive.
     let showsIcon = look.dotOpacity == 0
     if showsIcon {
-      change(animated: false) {
+      change(nil) {
         // A shrink still under way would keep showing until it ends.
         for icon in [greyIcon, colourIcon] {
           icon.removeAnimation(forKey: "transform")
@@ -837,7 +857,7 @@ final class SpaceSwitcherItemView: NSView {
         }
       }
     }
-    change(animated: animated) {
+    change(motion) {
       greyIcon.opacity = Float(look.greyIconOpacity)
       colourIcon.opacity = Float(look.colourIconOpacity)
       if !showsIcon {
@@ -849,13 +869,7 @@ final class SpaceSwitcherItemView: NSView {
       dot.cornerRadius = look.dotDiameter / 2
       dot.position = CGPoint(x: left(look.dotDiameter) + look.dotDiameter / 2, y: bounds.midY)
       dot.backgroundColor = ink
-    }
-    change(animated: false) { content.opacity = Float(pressed) }
-    // The fill fades out faster than it fades in.
-    let fillOpacity = Float(look.showsFill ? pressed : 0)
-    let fades = animated && (fillOpacity == 0) != (fill.opacity == 0)
-    change(animated: fades, duration: look.showsFill ? SpaceSwitcherView.motion : SpaceSwitcherView.fillFadeOut) {
-      fill.opacity = fillOpacity
+      fill.opacity = look.showsFill ? 1 : 0
     }
   }
 
@@ -866,14 +880,14 @@ final class SpaceSwitcherItemView: NSView {
     let grey = item?.icon.flatMap { Self.image(of: $0, scale: scale, saturation: Self.otherSaturation) }
     let colour = item?.icon.flatMap { Self.image(of: $0, scale: scale, saturation: 1) }
     iconSize = colour?.size ?? .zero
-    change(animated: false) {
+    change(nil) {
       for (layer, image) in [(greyIcon, grey), (colourIcon, colour)] {
         layer.contents = image?.image
         layer.contentsScale = scale
         layer.bounds = CGRect(origin: .zero, size: iconSize)
       }
     }
-    placeLayers(animated: false)
+    placeLayers(nil)
   }
 
   /// The icon, 15 pt across, in a box as wide as its text, in whole pixels, and as
@@ -931,7 +945,7 @@ final class SpaceSwitcherItemView: NSView {
   }
 
   private func hoverChanged() {
-    updateLook(animated: animates())
+    updateLook(animates() ? SpaceSwitcherView.hoverMotion : nil)
     updateTooltip()
     if item != nil { onHover(hover.isHovered) }
   }
