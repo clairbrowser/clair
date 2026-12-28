@@ -22,7 +22,7 @@ extension BrowserWindowController: PlusMenuActions {}
 /// The plus menu's highlighted row, which Return chooses: the last row as it
 /// opens, the row under the pointer, none once the pointer has been over the
 /// rows and left them, and Up and Down stepping over the rows and going
-/// round, but doing nothing while none is highlighted, as in Arc.
+/// round, or with none highlighted, going to the last and to the first.
 struct PlusMenuHighlight: Equatable {
   let rowCount: Int
   /// The rows that can't be chosen, which it passes over: from a highlighted
@@ -53,8 +53,9 @@ struct PlusMenuHighlight: Equatable {
 
   /// Up (-1) or Down (1).
   mutating func move(by delta: Int) {
-    guard let row, rowCount > disabled.count else { return }
-    var next = row
+    guard rowCount > disabled.count else { return }
+    // With none highlighted, from outside the end it comes in at.
+    var next = row ?? (delta > 0 ? -1 : rowCount)
     repeat {
       next = ((next + delta) % rowCount + rowCount) % rowCount
     } while disabled.contains(next)

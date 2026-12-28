@@ -26,8 +26,8 @@ protocol SpaceActions: AnyObject {
   func beginRenamingSpace()
   func beginChangingSpaceIcon()
   func endEditingSpaceHeader()
-  /// The page takes the keyboard if nothing else has, as after Tab in the
-  /// Space's name field.
+  /// The page takes the keyboard if nothing else has, as after the site
+  /// controls' popover closes.
   func returnKeyboardToPage()
   func renameSpace(_ spaceID: SpaceID, to name: String)
   func setIcon(_ icon: String?, forSpace spaceID: SpaceID)
@@ -54,7 +54,7 @@ enum SpaceHeaderEdit: Equatable {
 /// name alone slides aside for it, and a click anywhere on the header
 /// collapses or expands the pinned section; the More button opens its menu,
 /// as a right-click does. Rename Space… turns the name into a field, with
-/// "Done" where the More button is. A row or tile dropped on it is pinned
+/// "Done" where the More button is, until the keyboard leaves it. A row or tile dropped on it is pinned
 /// last, under Arc's band.
 ///
 /// Laid out by constraints: the icon and the name, or its field, in a row
@@ -305,13 +305,13 @@ final class SpaceHeaderView: ElementView {
     editConstraints = []
     if shows {
       let field = SpaceNameField(text: name)
-      field.onSubmit = { [weak self] name in self?.commit(name) }
-      field.onCancel = { [weak actions] in actions?.endEditingSpaceHeader() }
-      field.onTab = { [weak actions] in actions?.returnKeyboardToPage() }
+      // The Space the edit began on: another may show by the time it ends.
+      let spaceID = space?.spaceID
+      field.onEnd = { [weak self] name in self?.endRenaming(spaceID, name: name) }
       let done = TextButton(
         String(localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes."),
         font: .systemFont(ofSize: 12, weight: .medium), identifier: "clair.spaceRenameDone")
-      done.onClick = { [weak self, weak field] in self?.commit(field?.stringValue ?? "") }
+      done.onClick = { [weak field] in field?.keepName() }
       // The field takes the room up to Done, and is cut short before it.
       field.setContentHuggingPriority(.init(1), for: .horizontal)
       field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -335,10 +335,13 @@ final class SpaceHeaderView: ElementView {
     }
   }
 
-  /// Keeps `name`, unless it's empty, and ends the edit.
-  private func commit(_ name: String) {
-    if let space { actions?.renameSpace(space.spaceID, to: name) }
-    actions?.endEditingSpaceHeader()
+  /// The name's field ended: the Space it was for takes `name`, unless it's
+  /// empty, or keeps its own for nil. The edit may have ended before the
+  /// field, which then goes as another Space, the New Space form or the icon
+  /// picker takes its place: only the name is left to keep.
+  private func endRenaming(_ spaceID: SpaceID?, name: String?) {
+    if let spaceID, let name { actions?.renameSpace(spaceID, to: name) }
+    if model.spaceHeaderEdit == .renaming { actions?.endEditingSpaceHeader() }
   }
 
   /// The header's menu (spaces spec, "Space header").
@@ -575,7 +578,7 @@ final class SpaceHeaderView: ElementView {
   }
 }
 
-/// The header's top 32 pt: what hovers, and what VoiceOver reads as the
+/// The header but for the room under it: what hovers, and what VoiceOver reads as the
 /// Space's name.
 final class SpaceHeaderStrip: ElementView {
   var onHover: ((Bool) -> Void)?
@@ -629,7 +632,7 @@ private final class ChevronButton: IconButton {
   func setCollapsed(_ collapsed: Bool, animated: Bool) {
     guard collapsed != isCollapsed else { return }
     isCollapsed = collapsed
-    arrow.setAngle(collapsed ? -.pi / 2 : 0, duration: animated ? SpaceHeaderView.chevronSlide : nil)
+    arrow.setAngle(collapsed ? -.pi / 2 : 0, motion: animated ? .eased(SpaceHeaderView.chevronSlide) : nil)
     updateHelp()
   }
 
@@ -647,13 +650,14 @@ private final class ChevronButton: IconButton {
 }
 
 /// The Space's name as a field. It takes the keyboard itself once it's in
-/// the window, as a row's rename field does. Return keeps the name, Esc
-/// doesn't, and the field stays open while the keyboard is elsewhere.
+/// the window, as a row's rename field does. Return keeps the name, as does
+/// the keyboard leaving the field, by a click elsewhere or Tab; Esc doesn't.
 private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
-  var onSubmit: (String) -> Void = { _ in }
-  var onCancel: () -> Void = {}
-  /// Tab has moved the keyboard on, with the field still open.
-  var onTab: () -> Void = {}
+  /// The edit ended, once, with the name to keep or nil.
+  var onEnd: (String?) -> Void = { _ in }
+  /// The end of an edit before the field has the keyboard is no edit at all.
+  private var isEditing = false
+  private var ended = false
 
   init(text: String) {
     super.init(frame: .zero)
@@ -672,6 +676,7 @@ private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
     onWindow = { [weak self] in
       guard let self, let window = self.window, window.makeFirstResponder(self) else { return }
       self.currentEditor()?.selectAll(nil)
+      self.isEditing = true
     }
   }
 
@@ -681,23 +686,34 @@ private final class SpaceNameField: FocusingField, NSTextFieldDelegate {
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
     switch selector {
     case #selector(NSResponder.insertNewline(_:)):
-      onSubmit(textView.string)
+      end(textView.string)
       return true
     case #selector(NSResponder.cancelOperation(_:)):
-      onCancel()
+      end(nil)
       return true
     case #selector(NSResponder.insertTab(_:)):
-      // The keyboard goes on to the window's first control, and the field
-      // stays open. With none, which is how the window is, it goes to the
-      // page.
+      // The keyboard goes on to the window's first control. With none, which
+      // is how the window is, it goes to the page.
       guard let window else { return false }
       window.makeFirstResponder(nil)
       window.selectNextKeyView(nil)
-      onTab()
       return true
     default:
       return false
     }
+  }
+
+  func controlTextDidEndEditing(_ notification: Notification) {
+    if isEditing { keepName() }
+  }
+
+  /// Ends the edit with the name as it's typed.
+  func keepName() { end(stringValue) }
+
+  private func end(_ name: String?) {
+    guard !ended else { return }
+    ended = true
+    onEnd(name)
   }
 }
 

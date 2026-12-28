@@ -6,18 +6,19 @@ import AppKit
 import ClairHost
 
 /// The sidebar's content between the URL field and the footer: the Space's
-/// header and tab list, sliding sideways to another Space's as in Arc, or the
-/// New Space form.
+/// header and tab list, sliding sideways to another Space's, or the New Space
+/// form, which slides in from the right in the Space's place and back out.
 ///
-/// Each page, and the form, fills it by constraints; the slide moves the
-/// pages' layers (an animation's transform). Swapping the form and the page
+/// Each page, and the form, fills it by constraints; a slide moves their
+/// layers (an animation's transform). Swapping the form and the page
 /// and starting a slide aren't layout, so they follow the model in a
 /// `ModelEffect`.
 final class SpacePagerView: NSView {
-  /// Arc's slide, recorded at 60 fps on an M1 Pro: about 90% of the way
-  /// within two frames, settled by about 100 ms. A critically damped spring
-  /// of 0.08 s is 90% there at 50 ms and settled by 85 ms.
-  static let slideResponse: CGFloat = 0.08
+  /// The slide to another Space and to the New Space form: a critically
+  /// damped spring, within 1 % of its end at about 0.2 s.
+  static let slideResponse: CGFloat = 0.205
+  /// The cancelled form's way out, eased out, and the Space's way back.
+  static let cancelDuration: CFTimeInterval = 0.12
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
@@ -31,11 +32,18 @@ final class SpacePagerView: NSView {
   /// The page of the Space shown before, while it slides out.
   private(set) var outgoing: SpacePageView?
   private(set) var form: NewSpaceFormView?
+  /// What slides out as the form comes or goes: the window's own page, which
+  /// a form cancelled at once brings back, or the form.
+  private(set) var leaving: NSView?
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// The slide that runs, or waits for the pager's width.
   private var slide: SpaceSlide?
   private var slideStarted = false
   /// Ends the slide.
   private var endTimer: Timer?
+  /// Ends the form's slide.
+  private var formTimer: Timer?
   private var effect: ModelEffect?
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
@@ -76,29 +84,137 @@ final class SpacePagerView: NSView {
       // once the form goes. A slide under way ends, and the model forgets it.
       endSlide()
       if let id = slide?.id, model.spaceSlide?.id == id { model.spaceSlide = nil }
-      page?.removeFromSuperview()
-      page = nil
-      if form == nil {
-        let form = NewSpaceFormView(model: model, actions: actions)
-        fill(with: form)
-        self.form = form
-      }
+      if form == nil { showForm() }
       return
     }
-    form?.removeFromSuperview()
-    form = nil
-    if page == nil {
-      let page = SpacePageView(model: model, actions: actions)
-      page.isSidebarHovered = isSidebarHovered
-      fill(with: page)
-      self.page = page
-    }
+    // A form that goes with no slide to another Space was cancelled.
+    if form != nil || page == nil { hideForm(slides: slide == nil) }
     guard slide?.id != self.slide?.id else { return }
+    endFormSlide()
     endSlide()
     self.slide = slide
     layoutSubtreeIfNeeded()
     startSlideIfLaidOut()
   }
+
+  // MARK: The New Space form
+
+  /// Whether the form slides: in a pager laid out in a window, without Reduce
+  /// Motion.
+  private var slidesForm: Bool { window != nil && bounds.width > 0 && !reducesMotion() }
+
+  /// The form in the page's place, sliding in from the right as the page
+  /// leaves to the left.
+  private func showForm() {
+    endFormSlide()
+    let form = NewSpaceFormView(model: model, actions: actions)
+    fill(with: form)
+    self.form = form
+    let page = page
+    self.page = nil
+    guard slidesForm, let page else {
+      page?.removeFromSuperview()
+      return
+    }
+    layoutSubtreeIfNeeded()
+    page.isLeaving = true
+    leaving = page
+    let duration = spring(form, from: bounds.width, to: 0)
+    spring(page, from: 0, to: -bounds.width)
+    formTimer = timer(after: duration) { [weak self] in self?.endFormSlide() }
+  }
+
+  /// The page in the form's place: at once, or where it `slides`, coming back
+  /// from the left as the form leaves to the right and fades, each from where
+  /// it has got to if the form was still coming in.
+  private func hideForm(slides: Bool) {
+    let form = form
+    let slides = slides && slidesForm && form != nil
+    let formStart = form.map(shownOffset) ?? 0
+    // The page still on its way out comes back as it is.
+    let returning = slides ? leaving as? SpacePageView : nil
+    let pageStart = returning.map(shownOffset) ?? -bounds.width
+    if returning != nil { leaving = nil }
+    endFormSlide()
+    self.form = nil
+    let page = returning ?? SpacePageView(model: model, actions: actions)
+    if returning == nil { fill(with: page) }
+    page.isLeaving = false
+    page.isSidebarHovered = isSidebarHovered
+    self.page = page
+    guard slides, let form else {
+      form?.removeFromSuperview()
+      return
+    }
+    layoutSubtreeIfNeeded()
+    // The keyboard goes as if the form had gone.
+    if form.holdsKeyboard { window?.makeFirstResponder(nil) }
+    leaving = form
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = 1
+    fade.toValue = 0
+    for (view, animation) in [
+      (form, move(CABasicAnimation(), from: formStart, to: bounds.width)), (form, fade),
+      (page, move(CABasicAnimation(), from: pageStart, to: 0)),
+    ] as [(NSView, CABasicAnimation)] {
+      animation.duration = Self.cancelDuration
+      animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      add(animation, to: view, stays: view === form)
+    }
+    formTimer = timer(after: Self.cancelDuration) { [weak self] in self?.endFormSlide() }
+  }
+
+  /// What came with the form, or came back, is in its place, and what it
+  /// took the place of goes.
+  private func endFormSlide() {
+    formTimer?.invalidate()
+    formTimer = nil
+    leaving?.removeFromSuperview()
+    leaving = nil
+    for view in [page, form] as [NSView?] { view?.layer?.removeAnimation(forKey: Self.slideKey) }
+  }
+
+  // MARK: Animations
+
+  /// The key of a view's slide on its layer.
+  private static let slideKey = "slide"
+
+  /// How far from its place `view` is drawn now.
+  private func shownOffset(_ view: NSView) -> CGFloat {
+    guard let layer = view.layer, layer.animation(forKey: Self.slideKey) != nil, let shown = layer.presentation()
+    else { return 0 }
+    return shown.position.x - layer.position.x
+  }
+
+  /// Slides `view` between two offsets from its place on the switch's spring,
+  /// and returns how long that takes. Away from its place, it stays there
+  /// until it goes.
+  @discardableResult
+  private func spring(_ view: NSView, from: CGFloat, to: CGFloat) -> CFTimeInterval {
+    let spring = CASpringAnimation(perceptualDuration: Self.slideResponse, bounce: 0)
+    spring.duration = spring.settlingDuration
+    add(move(spring, from: from, to: to), to: view, stays: to != 0)
+    return spring.duration
+  }
+
+  /// `animation` as a move of a view between two offsets from its place.
+  private func move(_ animation: CABasicAnimation, from: CGFloat, to: CGFloat) -> CABasicAnimation {
+    animation.keyPath = "position.x"
+    animation.isAdditive = true
+    animation.fromValue = from
+    animation.toValue = to
+    return animation
+  }
+
+  /// Runs `animation` on the view's layer, which keeps its end until the view
+  /// goes when it `stays`.
+  private func add(_ animation: CABasicAnimation, to view: NSView, stays: Bool) {
+    animation.fillMode = .forwards
+    animation.isRemovedOnCompletion = !stays
+    view.layer?.add(animation, forKey: animation.keyPath == "opacity" ? "fade" : Self.slideKey)
+  }
+
+  // MARK: Places
 
   /// Adds `view` across the pager, below `below` if given.
   private func fill(with view: NSView, below: NSView? = nil) {
@@ -138,20 +254,8 @@ final class SpacePagerView: NSView {
     fill(with: outgoing, below: page)
     layoutSubtreeIfNeeded()
     self.outgoing = outgoing
-    var duration: CFTimeInterval = 0
-    for (view, from, to) in [(page, direction * width, CGFloat(0)), (outgoing, CGFloat(0), -direction * width)] {
-      let spring = CASpringAnimation(perceptualDuration: Self.slideResponse, bounce: 0)
-      spring.keyPath = "position.x"
-      spring.isAdditive = true
-      spring.fromValue = from
-      spring.toValue = to
-      spring.duration = spring.settlingDuration
-      // Out, it stays out until it goes.
-      spring.fillMode = .forwards
-      spring.isRemovedOnCompletion = view === page
-      duration = spring.duration
-      view.layer?.add(spring, forKey: "slide")
-    }
+    let duration = spring(page, from: direction * width, to: 0)
+    spring(outgoing, from: 0, to: -direction * width)
     // By the clock, not by the animation, which a window out of sight may
     // never finish.
     endTimer?.invalidate()
@@ -174,11 +278,12 @@ final class SpacePagerView: NSView {
   }
 
   private func endSlide() {
+    guard slide != nil else { return }
     endTimer?.invalidate()
     endTimer = nil
     slide = nil
     slideStarted = false
-    page?.layer?.removeAnimation(forKey: "slide")
+    page?.layer?.removeAnimation(forKey: Self.slideKey)
     outgoing?.removeFromSuperview()
     outgoing = nil
   }
@@ -195,10 +300,12 @@ final class SpacePagerView: NSView {
     }
   }
 
-  /// The page sliding out takes no clicks.
+  /// What slides out takes no clicks.
   override func hitTest(_ point: NSPoint) -> NSView? {
     let hit = super.hitTest(point)
-    if let outgoing, let hit, hit.isDescendant(of: outgoing) { return nil }
+    for view in [outgoing, leaving] {
+      if let view, let hit, hit.isDescendant(of: view) { return nil }
+    }
     return hit
   }
 }
@@ -219,6 +326,10 @@ final class SpacePageView: NSView {
   let topLine = TabListEdgeLine()
   let bottomLine = TabListEdgeLine()
   private var listEffect: ModelEffect?
+  /// Whether it slides out to the New Space form, when it takes no clicks and
+  /// is hidden from accessibility, as the page of a Space sliding out.
+  var isLeaving = false
+  private var isInert: Bool { slide != nil || isLeaving }
 
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false {
@@ -326,6 +437,6 @@ final class SpacePageView: NSView {
 
   func keepLastTabInView() { scroll.keepEndInView() }
 
-  override func hitTest(_ point: NSPoint) -> NSView? { slide == nil ? super.hitTest(point) : nil }
-  override func accessibilityChildren() -> [Any]? { slide == nil ? super.accessibilityChildren() : [] }
+  override func hitTest(_ point: NSPoint) -> NSView? { isInert ? nil : super.hitTest(point) }
+  override func accessibilityChildren() -> [Any]? { isInert ? [] : super.accessibilityChildren() }
 }

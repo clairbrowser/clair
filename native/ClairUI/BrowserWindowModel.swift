@@ -464,7 +464,7 @@ final class BrowserWindowModel {
   /// anything does.
   var sidebarHold: SidebarHold? {
     if showsNoTab, sidebar.keptInSpace != shownSpaceID { return .noTab }
-    if newSpaceForm != nil || spaceHeaderEdit == .icon { return .editing }
+    if newSpaceForm != nil || spaceHeaderEdit != nil { return .editing }
     return isSidebarPopoverOpen ? .popover : nil
   }
   var isWindowKey = true
@@ -656,7 +656,8 @@ struct Toast: Equatable, Identifiable {
 enum SidebarHold {
   /// One of its popovers is open.
   case popover
-  /// The New Space form or the Space's icon picker is up, which reveals it.
+  /// The New Space form, the Space's name field or its icon picker is up,
+  /// which reveals it.
   case editing
   /// The window shows no tab, which reveals it with no slide.
   case noTab

@@ -1,0 +1,3 @@
+kind: Changed
+body: The Space switcher's items shrink a little when pressed, stop at the ends of the row when dragged, and fade more smoothly under the pointer.
+time: 2026-12-28T07:31:25.698012-05:00

@@ -151,26 +151,61 @@ struct KeyboardAfterRenameTests {
     #expect(w.model.spaceHeaderEdit == nil)
   }
 
-  /// Tab leaves the field open and, with no control to go on to, gives the
-  /// page the keyboard.
+  /// Tab keeps the name and, with no control to go on to, gives the page the
+  /// keyboard.
   @Test func tabFromASpacesName() async throws {
     let (field, editor) = try await renameSpace()
     let before = pageFocuses
+    editor.insertText("Research", replacementRange: editor.selectedRange)
     #expect(command(#selector(NSResponder.insertTab(_:)), in: field, editor))
     try await settle()
     #expect(pageFocuses == before + 1)
-    #expect(w.model.spaceHeaderEdit == .renaming)
+    #expect(w.model.spaceHeaderEdit == nil)
+    #expect(w.model.shownSpace?.name == "Research")
   }
 
-  /// A click outside a Space's name leaves it open, and the keyboard where
-  /// the click put it.
-  @Test func aClickOutsideASpacesName() async throws {
-    _ = try await renameSpace()
+  /// "A click elsewhere" (spaces spec) keeps the name and closes the field;
+  /// Esc closes it, and the keyboard leaving it as it goes keeps nothing.
+  @Test(arguments: [false, true])
+  func aClickOutsideASpacesName(afterEsc: Bool) async throws {
+    let (field, editor) = try await renameSpace()
+    let name = w.model.shownSpace?.name
     let before = pageFocuses
+    editor.insertText("Research", replacementRange: editor.selectedRange)
+    if afterEsc { #expect(command(#selector(NSResponder.cancelOperation(_:)), in: field, editor)) }
     window.makeFirstResponder(nil)
     try await settle()
-    #expect(pageFocuses == before)
-    #expect(w.model.spaceHeaderEdit == .renaming)
+    #expect(pageFocuses == before + 1)
+    #expect(w.model.spaceHeaderEdit == nil)
+    #expect(w.model.shownSpace?.name == (afterEsc ? name : "Research"))
+  }
+
+  /// "Another Space during the edit" (spaces spec): the name goes to the
+  /// Space it was typed for.
+  @Test func anotherSpaceDuringASpacesRename() async throws {
+    let work = try #require(w.host.addSpaces("Work").first)
+    let home = w.model.shownSpaceID
+    let (_, editor) = try await renameSpace()
+    editor.insertText("House", replacementRange: editor.selectedRange)
+    w.controller.showSpace(work)
+    try await settle()
+    #expect(w.model.shownSpaceID == work)
+    #expect(w.model.spaces.space(home)?.name == "House")
+    #expect(w.model.spaces.space(work)?.name == "Work")
+  }
+
+  /// Change Space Icon… during the edit keeps the name, and the end of the
+  /// name's field doesn't close the picker.
+  @Test func theIconPickerDuringASpacesRename() async throws {
+    let (_, editor) = try await renameSpace()
+    editor.insertText("Research", replacementRange: editor.selectedRange)
+    try #require(find(IconPickerView.self, "clair.spaceIconField")).openPicker = {}
+    w.controller.beginChangingSpaceIcon()
+    try await settle()
+    #expect(w.model.spaceHeaderEdit == .icon)
+    #expect(w.model.shownSpace?.name == "Research")
+    w.controller.endEditingSpaceHeader()
+    try await settle()
   }
 
   /// A field outside the sidebar that has the keyboard as the New Space form

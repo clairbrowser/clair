@@ -99,7 +99,8 @@ class IconButton: NSButton {
   /// Whether VoiceOver reads it as a menu button named `help`, as a
   /// pull-down.
   var isMenuButton = false
-  /// Whether what it opens is open: no hover fill and no tooltip meanwhile.
+  /// Whether what it opens is open: its fill shows meanwhile, wherever the
+  /// pointer is, and no tooltip.
   var isOpen = false {
     didSet {
       guard isOpen != oldValue else { return }
@@ -291,7 +292,7 @@ class IconButton: NSButton {
   }
 
   private func updateFill(animated: Bool) {
-    let isShown = hover.isHovered && isEnabled && hasHoverBackground && !isOpen
+    let isShown = (hover.isHovered || isOpen) && isEnabled && hasHoverBackground
     var color: CGColor?
     effectiveAppearance.performAsCurrentDrawingAppearance {
       // At alpha 0 otherwise, so the fade doesn't pass through grey.
@@ -322,7 +323,7 @@ class IconButton: NSButton {
   private func showPress() {
     let animated = animatesPress
     if shrinksWhole, let layer {
-      Self.change(layer, "sublayerTransform", to: NSValue(caTransform3D: wholeTransform), animated: animated)
+      Self.shrinkContents(of: layer, isPressed, animated: animated)
     } else {
       Self.shrink(fillLayer, isPressed, animated: animated)
     }
@@ -342,16 +343,23 @@ class IconButton: NSButton {
     key == #keyPath(press) ? CABasicAnimation() : super.defaultAnimation(forKey: key)
   }
 
-  /// What draws the button's layers at the press's size, about its middle.
-  private var wholeTransform: CATransform3D {
-    layer?.scaling(isPressed ? Self.pressedScale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
-      ?? CATransform3DIdentity
-  }
-
   /// Draws `layer` at a pressed fill's size about its anchor point, or at its
   /// own, from the size it shows at now.
   static func shrink(_ layer: CALayer, _ isPressed: Bool, animated: Bool) {
     change(layer, "transform.scale", to: isPressed ? pressedScale : 1, animated: animated)
+  }
+
+  /// Draws all that a view's `layer` holds at a pressed button's size about
+  /// the view's middle, or at its own, from the size it shows at now.
+  static func shrinkContents(of layer: CALayer, _ isPressed: Bool, animated: Bool) {
+    change(
+      layer, "sublayerTransform", to: NSValue(caTransform3D: contentsTransform(of: layer, isPressed)), animated: animated)
+  }
+
+  /// What `shrinkContents` gives the layer, which a change of the view's
+  /// size changes too.
+  static func contentsTransform(of layer: CALayer, _ isPressed: Bool) -> CATransform3D {
+    layer.scaling(isPressed ? pressedScale : 1, about: CGPoint(x: layer.bounds.midX, y: layer.bounds.midY))
   }
 
   private static func change(_ layer: CALayer, _ keyPath: String, to value: Any, animated: Bool) {
@@ -379,7 +387,7 @@ class IconButton: NSButton {
     CATransaction.setDisableActions(true)
     fillLayer.bounds = CGRect(origin: .zero, size: bounds.size)
     fillLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
-    if shrinksWhole { layer?.sublayerTransform = wholeTransform }
+    if shrinksWhole, let layer { layer.sublayerTransform = Self.contentsTransform(of: layer, isPressed) }
     CATransaction.commit()
   }
 

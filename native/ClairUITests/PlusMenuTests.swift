@@ -80,13 +80,15 @@ struct PlusMenuLogicTests {
     #expect(highlight.row == nil)
   }
 
-  /// "Down with no row highlighted".
-  @Test func downWithNoRowHighlightedDoesNothing() {
-    var highlight = PlusMenuHighlight(rowCount: 3)
-    highlight.pointer(over: 0)
+  /// "Down with no row highlighted" and "Up with no row highlighted": the
+  /// first row that can be chosen, and the last.
+  @Test(arguments: [(1, 1), (-1, 3)])
+  func anArrowWithNoRowHighlighted(delta: Int, row: Int) {
+    var highlight = PlusMenuHighlight(rowCount: 5, disabled: [0, 4])
+    highlight.pointer(over: 2)
     highlight.pointer(over: nil)
-    highlight.move(by: 1)
-    #expect(highlight.row == nil)
+    highlight.move(by: delta)
+    #expect(highlight.row == row)
   }
 
   /// "Down from New Space" (just opened, on New Tab) and "Up past the first

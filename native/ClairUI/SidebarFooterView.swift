@@ -151,17 +151,16 @@ final class SidebarFooterView: NSView {
     switcher.isWindowKey = isWindowKey
   }
 
-  /// The plus turns into a × as its menu opens, after the popover starts
-  /// to show, and back as it closes, after its fade starts; with Reduce
-  /// Motion, at once. Its hover fill and tooltip go meanwhile.
+  /// The plus springs into a × as its menu opens, and back as it closes;
+  /// with Reduce Motion, it changes at once. The button keeps its fill
+  /// meanwhile.
   private func followPlusMenu() {
     let isOpen = model.isPlusMenuOpen
     guard isOpen != plusShowsOpen else { return }
     plusShowsOpen = isOpen
     plus.isOpen = isOpen
     typealias M = Metrics.PlusMenu
-    let duration = reducesMotion() ? nil : isOpen ? M.openTurn : M.closeTurn
-    plusGlyph.setAngle(isOpen ? M.turn : 0, duration: duration, delay: isOpen ? M.openTurnDelay : M.closeTurnDelay)
+    plusGlyph.setAngle(isOpen ? M.turn : 0, motion: reducesMotion() ? nil : .spring(M.turnSpring))
   }
 
   // MARK: Layout

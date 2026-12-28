@@ -241,13 +241,10 @@ enum Metrics {
     /// The fade in and out, and the scale it grows from at the arrow's tip.
     static let fade: TimeInterval = 0.05
     static let growFrom: CGFloat = 0.96
-    /// The plus's turn into a ×: after the popover starts to show, and
-    /// after it starts to fade.
+    /// The plus's turn into a × as the popover opens, and back as it
+    /// closes: it goes a little past its end each way.
     static let turn: CGFloat = .pi / 4
-    static let openTurnDelay: TimeInterval = 0.1
-    static let openTurn: TimeInterval = 0.07
-    static let closeTurnDelay: TimeInterval = 0.06
-    static let closeTurn: TimeInterval = 0.05
+    static let turnSpring = SpringCurve(response: 0.2, dampingRatio: 0.5)
     /// A release this soon after the press, still on the button, leaves
     /// the popover open, as a system pull-down does.
     static let clickTime: TimeInterval = 0.3
@@ -312,10 +309,11 @@ enum Metrics {
 
   /// The Space's icon and name over its tabs.
   enum SpaceHeader {
-    static let height: CGFloat = 32
+    /// The header's and its hover pill's, a row's.
+    static let height = Row.pillHeight
     /// Room under the header, so the name's centre sits 41 pt above the "New
     /// Tab" row's, as in Arc.
-    static let bottomGap: CGFloat = 4.5
+    static let bottomGap: CGFloat = 2.5
     static let leading: CGFloat = 16
     /// The dashed square that shows while the icon is picked.
     static let iconSize: CGFloat = 26

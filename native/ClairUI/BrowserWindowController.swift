@@ -1585,10 +1585,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     showSpace(spaceID)
   }
 
-  /// Reveals a hidden sidebar over the page for the New Space form or the
-  /// icon picker, and leaves it hidden: it stays out while they're up
-  /// (`BrowserWindowModel.sidebarHold`). Before either shows, so that the
-  /// sidebar is in its panel when the form's field takes the keyboard.
+  /// Reveals a hidden sidebar over the page for the New Space form, a
+  /// Space's name field or the icon picker, and leaves it hidden: it stays
+  /// out while they're up (`BrowserWindowModel.sidebarHold`). Before any
+  /// shows, so that the sidebar is in its panel when a field takes the
+  /// keyboard.
   private func revealSidebarForEditing() {
     if model.sidebar.isHidden, !model.sidebar.isRevealed {
       model.sidebar.isRevealed = true
@@ -1619,8 +1620,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func beginRenamingSpace() {
     guard model.shownSpace != nil else { return }
-    // The name's field needs the sidebar in its place.
-    if model.sidebar.isHidden { toggleSidebar() }
+    revealSidebarForEditing()
     model.newSpaceForm = nil
     model.spaceHeaderEdit = .renaming
   }
@@ -1632,16 +1632,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.spaceHeaderEdit = .icon
   }
 
-  /// The Space's name field ended by Return, "Done" or Esc, and the icon
-  /// picker closed.
+  /// The Space's name field ended, and the icon picker closed.
   func endEditingSpaceHeader() {
     model.spaceHeaderEdit = nil
     returnKeyboardToPage()
   }
 
   /// Gives the page the keyboard once a field in the sidebar has ended its
-  /// edit, or Tab has left the Space's name field, unless something else has
-  /// taken it: otherwise AppKit leaves it with the window, and keys go
+  /// edit, unless something else has taken it: otherwise AppKit leaves it with the window, and keys go
   /// nowhere. It waits a turn, for the field to leave the window and for a
   /// click that ended the edit to put the keyboard where it goes, and then
   /// acts only while the window, or the sidebar's field that was being
