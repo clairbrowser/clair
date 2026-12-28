@@ -58,8 +58,8 @@ struct FolderPopoverRunLoopClock: FolderPopoverClock {
 
 /// When a closed folder's popover shows and goes, one per window: it shows
 /// once the pointer has rested on the folder's row, stays while the pointer
-/// is on the row or the popover, or while text is typed in it, and goes a
-/// moment after the pointer has left both, or at once for Esc, a click
+/// is on the row or the popover, or for good once it's used, and goes a moment
+/// after the pointer has left both, or at once for Esc, a click
 /// outside, a choice or anything that keeps it from showing.
 @MainActor
 final class FolderPopoverController {
@@ -72,8 +72,8 @@ final class FolderPopoverController {
 
   /// The folder whose popover shows.
   private(set) var shown: FolderID?
-  /// Whether text is typed in the popover's field, which holds it open
-  /// wherever the pointer is.
+  /// Whether the popover was used, by typing, an arrow key or a row's menu,
+  /// which holds it open wherever the pointer is, until it goes.
   private(set) var isHeld = false
   private var isPointerInPopover = false
   /// The folder's row under the pointer.
@@ -132,7 +132,7 @@ final class FolderPopoverController {
       cancelGrace()
       return
     }
-    // While text is typed, other rows do nothing.
+    // While it's held, other rows do nothing.
     guard !isHeld, dismissed != folderID else { return }
     startRest(on: folderID, row: row)
   }
@@ -203,17 +203,13 @@ final class FolderPopoverController {
     }
   }
 
-  /// The field's text changed: while it holds text, the popover stays
-  /// wherever the pointer is.
-  func textChanged(isEmpty: Bool) {
+  /// The popover is used: it stays wherever the pointer is, its field empty
+  /// again or not.
+  func hold() {
     guard shown != nil else { return }
-    isHeld = !isEmpty
-    if isHeld {
-      cancelGrace()
-      cancelRest()
-    } else {
-      pointerLeft()
-    }
+    isHeld = true
+    cancelGrace()
+    cancelRest()
   }
 
   /// Esc: the popover goes, and doesn't show again until the pointer has
@@ -230,8 +226,8 @@ final class FolderPopoverController {
     hide()
   }
 
-  /// The pointer may have left both the row and the popover: with nothing
-  /// typed, it goes after the grace, unless the pointer is then between
+  /// The pointer may have left both the row and the popover: unless it's held,
+  /// it goes after the grace, unless the pointer is then between
   /// them, as in Arc, where the grace starts again.
   private func pointerLeft() {
     guard let shown, !isHeld, !isPointerInPopover, hovered?.folderID != shown, grace == nil else { return }

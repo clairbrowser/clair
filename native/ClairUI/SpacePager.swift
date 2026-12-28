@@ -215,6 +215,9 @@ final class SpacePageView: NSView {
   private(set) var header: SpaceHeaderView?
   private let list: TabListTable.Coordinator
   private let scroll: TabListScrollView
+  /// The lines at the list's edges, each while rows are hidden past it.
+  let topLine = TabListEdgeLine()
+  let bottomLine = TabListEdgeLine()
   private var listEffect: ModelEffect?
 
   /// Whether the pointer is over the sidebar, which shows Clear.
@@ -269,6 +272,20 @@ final class SpacePageView: NSView {
       scroll.leadingAnchor.constraint(equalTo: leadingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
       scroll.topAnchor.constraint(equalTo: top), toBottom,
     ])
+    for line in [topLine, bottomLine] {
+      addSubview(constrained: line)
+      NSLayoutConstraint.activate([
+        line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
+      ])
+    }
+    NSLayoutConstraint.activate([
+      topLine.topAnchor.constraint(equalTo: scroll.topAnchor),
+      bottomLine.bottomAnchor.constraint(equalTo: scroll.bottomAnchor),
+    ])
+    list.onHiddenEdges = { [topLine, bottomLine] edges, animated in
+      topLine.show(edges.contains(.top), animated: animated)
+      bottomLine.show(edges.contains(.bottom), animated: animated)
+    }
   }
 
   @available(*, unavailable)

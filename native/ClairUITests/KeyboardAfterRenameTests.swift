@@ -92,7 +92,7 @@ struct KeyboardAfterRenameTests {
   @Test func aDoubleClickSelectsTheWholeName() async throws {
     try await settle()
     let cell = try #require(find(TabListRowBox.self, "clair.tabRow")?.superview as? TabCell)
-    cell.doubleClick(at: NSPoint(x: cell.box.frame.midX, y: cell.box.frame.midY))
+    cell.doubleClick(at: NSPoint(x: cell.box.frame.midX, y: cell.box.frame.midY), after: nil)
     let (_, editor) = try await editing(RenameField.self, "clair.renameField")
     #expect(editor.selectedRange == NSRange(location: 0, length: 4))
   }

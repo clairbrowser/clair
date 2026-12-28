@@ -342,7 +342,7 @@ While a favorite is dragged over the grid, its own tile SHALL be hidden and the 
 - **THEN** its tile shows in its place, until the drop
 
 ### Requirement: A pressed favorite springs
-A favorite's tile SHALL spring to a pressed row's size (`sidebar`, "Pressing a row") and back, a little past it each way: a response of 0.2 seconds, a damping ratio of 0.5. With Reduce Motion on, it SHALL change size at once.
+A favorite's tile SHALL spring to its pressed size (`sidebar`, "Pressing a row") and back, a little past it each way: a response of 0.2 seconds, a damping ratio of 0.5. With Reduce Motion on, it SHALL change size at once.
 
 #### Scenario: Pressing and releasing
 - **WHEN** the user presses the mouse button on a favorite's tile and releases it

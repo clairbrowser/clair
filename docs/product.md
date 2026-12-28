@@ -30,6 +30,8 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **A Peek's own details.** Its round buttons are 34×33 pt, white or, in Dark Mode, black with 30% of the accent colour; they rise under the pointer and shrink while pressed. Confirm waits half a second after an Esc the page keeps, so it doesn't show on every Esc a page uses, and a second Esc meanwhile closes the Peek. Its close shrinks a picture of its page, and expanding it swells the card.
 - **The system's switch in the Site Control Center.** A setting for the page's site is a row with a standard macOS switch, where Arc draws a control of its own.
 - **Lighter rows, buttons and fields.** The active tab's row, a hovered row or button and, in Dark Mode, the URL field and the tiles are fainter than Arc's. The active row looks the same in a window that isn't key. Tooltips show after 0.55 seconds, where Arc's take about 0.47.
+- **Folders.** The icon is 16 pt and shaded, and grey in Dark Mode, where Arc's takes its Space's colour in both. The name is medium, not semibold, and two quick clicks on it rename the folder, where Arc renames one only from its menu.
+- **A shared tab's row has a ring,** yellow as its page's border, where Arc shows the red dot it has for the camera and the microphone. The dot keeps that one meaning on a row.
 
 ## Left out
 

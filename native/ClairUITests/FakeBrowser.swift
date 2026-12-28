@@ -128,7 +128,7 @@ final class FakePin: NSObject, ClairPin {
   let url: URL
   let title: String
   let name: String?
-  let icon: NSImage? = nil
+  var icon: NSImage?
   let tabID: TabID
   let tabs: [any ClairTab]
   let isAtPinnedURL: Bool

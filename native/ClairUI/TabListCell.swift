@@ -64,6 +64,18 @@ class TabListCell: NSTableCellView {
   /// Whether the row is the active tab's, which a subclass says.
   var isActiveRow: Bool { false }
 
+  /// Whether "New Tab" is drawn as the open tab, while the command bar opens
+  /// a new one: the active tab's row then gives its look up.
+  var yieldsToNewTab = false {
+    didSet { if yieldsToNewTab != oldValue && isActiveRow { hoverChanged() } }
+  }
+
+  /// Whether the row is drawn as the open tab.
+  final var showsActive: Bool { isActiveRow && !yieldsToNewTab }
+
+  /// Whether animations are left out, as under Reduce Motion; tests say.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
   /// VoiceOver reads the active tab's row as selected, and the rows selected
   /// with it.
   func updateAccessibilitySelected() {
@@ -73,7 +85,7 @@ class TabListCell: NSTableCellView {
 
   /// Whether a press draws the row smaller.
   var isPressed = false {
-    didSet { if isPressed != oldValue { updateScale() } }
+    didSet { if isPressed != oldValue { updateScale(animated: true) } }
   }
 
   required override init(frame: NSRect) {
@@ -118,6 +130,7 @@ class TabListCell: NSTableCellView {
     if !isSameRow {
       setSplitPreview(nil, side: .leading)
       isPressed = false
+      layer?.removeAnimation(forKey: CALayer.scaleKey)
       isSelected = false
     }
     show(content, isSameRow: isSameRow)
@@ -155,7 +168,9 @@ class TabListCell: NSTableCellView {
 
   /// A click that ends on the row it began on.
   func click(at point: NSPoint) {}
-  func doubleClick(at point: NSPoint) {}
+  /// A double-click's second release, `interval` after the row's click
+  /// before it, or nil where that wasn't one.
+  func doubleClick(at point: NSPoint, after interval: TimeInterval?) {}
   /// What a middle click pressed at `point` does on release, if anything: to
   /// what's there now, whatever the row shows by then.
   func middleClickAction(at point: NSPoint) -> (() -> Void)? { nil }
@@ -204,19 +219,51 @@ class TabListCell: NSTableCellView {
   /// in its own bounds.
   override func layout() {
     super.layout()
-    updateScale()
+    updateScale(animated: false)
   }
 
-  /// Draws the row smaller while pressed, about its middle. A cell that
-  /// holds more than the pressed row scales only the row.
-  func updateScale() {
-    guard let layer else { return }
-    layer.sublayerTransform = layer.scaling(
-      isPressed ? TabListPress.scale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY))
+  /// Draws the row smaller while pressed, about its middle, springing there
+  /// and back when `animated`. A cell that holds more than the pressed row
+  /// scales only the row.
+  func updateScale(animated: Bool) {
+    layer?.scale(
+      to: isPressed ? TabListPress.rowScale : 1, about: NSPoint(x: bounds.midX, y: bounds.midY),
+      spring: animated && window != nil && !reducesMotion() ? TabListPress.spring : nil)
+  }
+
+  /// Jumps smaller and springs back, for a − that closes the row's page and
+  /// keeps the row.
+  final func kick() {
+    guard let layer, window != nil, !reducesMotion() else { return }
+    let middle = NSPoint(x: bounds.midX, y: bounds.midY)
+    layer.spring(from: layer.scaling(TabListPress.kickScale, about: middle), TabListPress.kickSpring)
   }
 }
 
 extension CALayer {
+  /// The key of the spring that `spring(from:_:)` adds.
+  static let scaleKey = "clair.scale"
+
+  /// Draws the layer's sublayers at `scale` about `point` of its bounds:
+  /// springing there from the size they're drawn at now, or at once, leaving
+  /// a spring under way to end there, without `spring`.
+  func scale(to scale: CGFloat, about point: CGPoint, spring: SpringCurve?) {
+    let from = animation(forKey: Self.scaleKey) == nil ? sublayerTransform : presentation()?.sublayerTransform
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    sublayerTransform = scaling(scale, about: point)
+    CATransaction.commit()
+    if let spring { self.spring(from: from ?? sublayerTransform, spring) }
+  }
+
+  /// Springs the layer's sublayers from `transform` to the one it has.
+  fileprivate func spring(from transform: CATransform3D, _ curve: SpringCurve) {
+    let animation = CASpringAnimation(keyPath: "sublayerTransform", curve: curve)
+    animation.fromValue = NSValue(caTransform3D: transform)
+    animation.toValue = NSValue(caTransform3D: sublayerTransform)
+    add(animation, forKey: Self.scaleKey)
+  }
+
   /// The `sublayerTransform` that draws the layer's sublayers at `scale` about
   /// `point` of its bounds. On its own it would scale about the anchor point.
   func scaling(_ scale: CGFloat, about point: CGPoint) -> CATransform3D {

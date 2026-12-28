@@ -96,7 +96,10 @@ final class NamedSplitCell: TabListTitleCell {
     self.button.show(
       button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier,
       animated: isSameRow)
-    self.button.onClick = content.onButton
+    self.button.onClick = { [weak self] in
+      if button == .closeKeepingPins { self?.kick() }
+      content.onButton()
+    }
     updateAccessibilitySelected()
     box.onAccessibilityPress = content.onActivate
     hoverChanged()
@@ -104,7 +107,7 @@ final class NamedSplitCell: TabListTitleCell {
 
   override func hoverChanged() {
     guard let content else { return }
-    pill.showRow(isActive: content.isActive, isHovered: box.isHovered, isSelected: isSelected)
+    pill.showRow(isActive: showsActive, isHovered: box.isHovered, isSelected: isSelected)
     setButtonHidden(!box.isHovered || content.rename != nil)
   }
 

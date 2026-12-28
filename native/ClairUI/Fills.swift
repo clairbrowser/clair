@@ -73,14 +73,13 @@ enum SidebarFill {
   static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.1))
 
   /// A chip of the split that shows.
-  static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.06), dark: NSColor(white: 1, alpha: 0.1))
+  static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.07))
 
   /// The tile behind a Peek's favicon.
   static let badgeColor = NSColor(light: .primary(opacity: 0.07), dark: .primary(opacity: 0.12))
 
-  /// Arc's line between a list that scrolls and what's below it: about 4%
-  /// black in Light Mode and 8% white in Dark Mode, as measured.
-  static let overflowLineColor = NSColor(light: .primary(opacity: 0.04), dark: .primary(opacity: 0.08))
+  /// The line at an edge of the tab list that hides rows.
+  static let edgeLineColor = NSColor(light: NSColor(white: 0, alpha: 0.05), dark: NSColor(white: 1, alpha: 0.07))
 }
 
 /// An icon button's glyph.

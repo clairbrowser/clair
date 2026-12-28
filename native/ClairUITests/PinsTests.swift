@@ -176,6 +176,22 @@ struct PinsLogicTests {
     #expect(PinsLogic.title(of: pin("Docs", tab: guide, name: "Manual", atPinnedURL: false), tab: guide) == "Manual")
   }
 
+  /// Away, the row's icon is the current page's, or none while it has none,
+  /// never the pinned page's beside another page's title.
+  @Test func aNavigatedPinnedTabShowsItsCurrentIcon() {
+    let pinned = NSImage(size: NSSize(width: 16, height: 16)), current = NSImage(size: NSSize(width: 16, height: 16))
+    func icon(_ favicon: NSImage?, atPinnedURL: Bool) -> NSImage? {
+      let tab = FakeTab(id: 1, title: "Guide", favicon: favicon)
+      let pin = FakePin(
+        id: "Docs", url: "https://docs.example/", title: "Docs", tab: tab, isAtPinnedURL: atPinnedURL)
+      pin.icon = pinned
+      return PinsLogic.rowIcon(of: pin, tab: tab)
+    }
+    #expect(icon(current, atPinnedURL: false) === current)
+    #expect(icon(nil, atPinnedURL: false) == nil)
+    #expect(icon(nil, atPinnedURL: true) === pinned)
+  }
+
   @Test func aCollapsedSectionKeepsOnlyTheSelectedRow() {
     let open = FakeTab(id: 7, title: "Mail", pinID: "Mail")
     let items = [pin("Docs"), pin("Mail", tab: open), pin("News")].map { FakePinnedItem(pin: $0) }

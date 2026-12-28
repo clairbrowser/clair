@@ -595,18 +595,18 @@ struct CommandBarDeletionTests {
   }
 }
 
-/// The line between a scrolling tab list and the footer shows while the
-/// rows overflow the list, which reaches down to the footer.
-struct TabListOverflowTests {
-  @Test func overflowsOnceTheRowsAndTheSlackDontFit() {
-    let rows = Metrics.Row.pitch * 10
-    #expect(TabListTable.overflows(rowsHeight: rows, visibleHeight: rows))
-    #expect(!TabListTable.overflows(rowsHeight: rows, visibleHeight: rows + TabListTable.slack))
-    #expect(!TabListTable.overflows(rowsHeight: Metrics.Row.pitch * 3, visibleHeight: 600))
-  }
-
-  @Test func notBeforeTheListIsLaidOut() {
-    #expect(!TabListTable.overflows(rowsHeight: Metrics.Row.pitch * 5, visibleHeight: 0))
+/// The lines at the tab list's edges show while rows are hidden past them.
+struct TabListEdgesTests {
+  @Test(arguments: [
+    (0, 400, .bottom), (100, 500, [.top, .bottom]), (600, 1000, .top),
+    // The slack below the last row hides none, and neither does a list pulled
+    // past its ends.
+    (608, 1008, .top), (-20, 380, .bottom), (0, 1000, []), (0, 1200, []),
+    // Not laid out yet.
+    (0, 0, []),
+  ] as [(CGFloat, CGFloat, TabListEdges)])
+  func rowsPastAnEdge(top: CGFloat, bottom: CGFloat, hidden: TabListEdges) {
+    #expect(TabListTable.hiddenEdges(rowsHeight: 1000, visible: top...bottom) == hidden)
   }
 }
 

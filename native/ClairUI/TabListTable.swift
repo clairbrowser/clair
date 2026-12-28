@@ -82,8 +82,6 @@ struct TabListTable {
   /// The sidebar's own menu, for a right-click where no row takes it, or nil
   /// for none.
   let menuItems: [MenuBuilder.Entry]?
-  /// Whether the rows overflow, for the line above the footer.
-  let onOverflow: ((Bool) -> Void)?
   var onSelect: (SelectionChange) -> Void = { _ in }
   /// What a drag from a row selected with others carries: the selected rows.
   var selectionDrag: SidebarDragItem?
@@ -93,15 +91,23 @@ struct TabListTable {
   /// the row whose pill it is: the active tab's, while it's selected.
   var selectionCount = 0
   var selectionLead: Int?
+  /// Whether "New Tab" is drawn as the open tab, in place of the active one's
+  /// row.
+  var isNewTabLit = false
 
   var state: TabListChange.State {
     TabListChange.State(space: space, rows: rows.map(\.listRow), pinsCollapsed: pinsCollapsed)
   }
 
-  /// Whether rows `rowsHeight` tall overflow a scroll view `visibleHeight`
-  /// tall, with the slack below them; not before it's laid out.
-  static func overflows(rowsHeight: CGFloat, visibleHeight: CGFloat) -> Bool {
-    visibleHeight > 0 && visibleHeight + 0.5 < rowsHeight + slack
+  /// The edges past which rows `rowsHeight` tall are hidden, in a list that
+  /// shows `visible` of them; none before it's laid out. The slack below the
+  /// rows doesn't count.
+  static func hiddenEdges(rowsHeight: CGFloat, visible: ClosedRange<CGFloat>) -> TabListEdges {
+    guard visible.lowerBound < visible.upperBound else { return [] }
+    var edges: TabListEdges = []
+    if visible.lowerBound > 0.5 && rowsHeight > 0 { edges.insert(.top) }
+    if visible.upperBound < rowsHeight - 0.5 { edges.insert(.bottom) }
+    return edges
   }
 
   // MARK: The coordinator
@@ -126,9 +132,16 @@ struct TabListTable {
     private(set) var slideOverlays: [NSView] = []
     /// Whether a slide runs.
     private(set) var isSliding = false
-    private var overflows: Bool?
+    private var hiddenEdges: TabListEdges?
+    /// The edges past which rows are hidden changed; `animated`, unless
+    /// they're the first a list that's just made says.
+    var onHiddenEdges: ((TabListEdges, _ animated: Bool) -> Void)? {
+      didSet { reportEdges() }
+    }
     /// The press in progress.
     private var press: Press?
+    /// The last row clicked, and when, for how fast a double-click was.
+    private var lastClick: (id: String, time: TimeInterval)?
     /// What the middle button, while it's down, does on release.
     private var middlePress: (() -> Void)?
     /// The row drawn smaller while the button is down.
@@ -168,6 +181,8 @@ struct TabListTable {
       /// Whether moving the pointer lifts the row.
       var drags: Bool
       let isNewTab: Bool
+      /// Whether the row draws smaller while the button is down on it.
+      let shrinks: Bool
       /// What it makes active on release, for a row selected with others;
       /// nil for any other press.
       var onRelease: TabListPress.Selection?
@@ -240,7 +255,7 @@ struct TabListTable {
       table.coordinator = self
       table.dataSource = self
       table.delegate = self
-      scroll.onResize = { [weak self] in self?.reportOverflow() }
+      scroll.onResize = { [weak self] in self?.reportEdges() }
       self.table = table
       self.scroll = scroll
       update(parent)
@@ -326,7 +341,7 @@ struct TabListTable {
       }
       if bandView != nil || line.isShown, !isDropTargeted { clearFeedback() }
       updateHovers()
-      reportOverflow()
+      reportEdges()
     }
 
     /// Shows row `index` in `cell`, its indent following a slide that lasts
@@ -334,6 +349,7 @@ struct TabListTable {
     private func show(_ index: Int, in cell: TabListCell, slide: TimeInterval? = nil) {
       let row = parent.rows[index]
       cell.show(row.content, id: ids[index], indent: row.indent, slide: slide)
+      cell.yieldsToNewTab = parent.isNewTabLit
       cell.isSelected = row.isSelected
       cell.isPressed = ids[index] == shrunkID
       showSplit(in: cell, id: ids[index])
@@ -348,7 +364,10 @@ struct TabListTable {
       cell.setSplitPreview(page, side: split.side)
     }
 
-    @objc private func scrolled() { updateHovers() }
+    @objc private func scrolled() {
+      updateHovers()
+      reportEdges()
+    }
 
     /// Rows moved, perhaps from under the pointer or to it.
     private func updateHovers() {
@@ -596,16 +615,14 @@ struct TabListTable {
       updateHovers()
     }
 
-    /// Reports whether the rows overflow, once it changes.
-    func reportOverflow() {
-      guard let scroll, let onOverflow = parent.onOverflow else { return }
-      let now = TabListTable.overflows(
-        rowsHeight: heights.reduce(0, +), visibleHeight: scroll.contentView.bounds.height)
-      guard now != overflows else { return }
-      overflows = now
-      // Not while the page updates or lays out: the model change would
-      // update the sidebar again from inside that pass.
-      DispatchQueue.main.async { onOverflow(now) }
+    /// Reports the edges past which rows are hidden, once they change.
+    private func reportEdges() {
+      guard let onHiddenEdges, let visible = scroll?.contentView.bounds, visible.height > 0 else { return }
+      let now = TabListTable.hiddenEdges(rowsHeight: heights.reduce(0, +), visible: visible.minY...visible.maxY)
+      guard now != hiddenEdges else { return }
+      let isFirst = hiddenEdges == nil
+      hiddenEdges = now
+      onHiddenEdges(now, !isFirst && !reducesMotion())
     }
 
     // MARK: NSTableViewDataSource, NSTableViewDelegate
@@ -794,10 +811,10 @@ struct TabListTable {
       let isNewTab = isOnNewTab(event)
       press = Press(
         id: ids[row], start: event.locationInWindow, drags: effect.drags, isNewTab: isNewTab,
+        shrinks: effect.shrinks && !isFirstClick,
         onRelease: effect.picks == .endsOnRelease ? effect.selects : nil,
         clicks: effect.picks != .toggles && effect.picks != .extends)
-      if isNewTab { (cell(at: row) as? BoundaryCell)?.isNewTabPressed = true }
-      if effect.shrinks && !isFirstClick { shrunkID = ids[row] }
+      if press?.shrinks == true { shrunkID = ids[row] }
       // The model's change shows with the next layout: `parent` and its rows
       // are as they were until then.
       switch effect.picks {
@@ -812,9 +829,8 @@ struct TabListTable {
 
     func mouseDragged(_ event: NSEvent) {
       guard let press, let table else { return }
-      if press.isNewTab {
-        (cell(of: press.id) as? BoundaryCell)?.isNewTabPressed = isOnNewTab(event)
-      }
+      // Released off "New Tab", the press does nothing.
+      if press.isNewTab && press.shrinks { shrunkID = isOnNewTab(event) ? press.id : nil }
       guard press.drags,
         hypot(event.locationInWindow.x - press.start.x, event.locationInWindow.y - press.start.y)
           > TabListTable.dragThreshold
@@ -830,8 +846,11 @@ struct TabListTable {
       endPress()
       guard let (cell, point) = cell(under: event), cell.rowID == press.id else { return }
       let index = ids.firstIndex(of: press.id)
+      let previous = lastClick
+      lastClick = nil
       // Cmd+click and Shift+click pick the row and nothing else.
       guard press.clicks else { return }
+      lastClick = (press.id, event.timestamp)
       // A row selected with others, released without a drag: the selection
       // ends, then the press does what it would have.
       if let selects = press.onRelease {
@@ -839,14 +858,14 @@ struct TabListTable {
         if let index, selects != .none { parent.onPress(index, selects) }
       }
       if event.clickCount == 2, let index, !parent.rows[index].isRenaming {
-        cell.doubleClick(at: point)
+        let first = previous.flatMap { $0.id == press.id ? $0.time : nil }
+        cell.doubleClick(at: point, after: first.map { event.timestamp - $0 })
       }
       // The divider's row is "New Tab"'s too.
       if !(cell is BoundaryCell) || press.isNewTab { cell.click(at: point) }
     }
 
     private func endPress() {
-      if let press, press.isNewTab { (cell(of: press.id) as? BoundaryCell)?.isNewTabPressed = false }
       press = nil
       shrunkID = nil
     }
@@ -998,6 +1017,49 @@ extension TabListTable {
         text.draw(at: NSPoint(x: disc.midX - textSize.width / 2, y: disc.midY - textSize.height / 2))
       }
       return true
+    }
+  }
+}
+
+/// The edges of the tab list past which it hides rows.
+nonisolated struct TabListEdges: OptionSet {
+  let rawValue: Int
+  static let top = Self(rawValue: 1)
+  static let bottom = Self(rawValue: 2)
+}
+
+/// The line at an edge of the tab list, which fades in while rows are hidden
+/// past that edge.
+final class TabListEdgeLine: NSView {
+  static let fade: TimeInterval = 0.25
+  private(set) var isShown = false
+
+  init() {
+    super.init(frame: .zero)
+    wantsLayer = true
+    alphaValue = 0
+    setAccessibilityElement(false)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 1) }
+  override var wantsUpdateLayer: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  /// AppKit runs it again when the appearance changes.
+  override func updateLayer() {
+    layer?.backgroundColor = SidebarFill.edgeLineColor.cgColor
+  }
+
+  func show(_ shows: Bool, animated: Bool) {
+    guard shows != isShown else { return }
+    isShown = shows
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = animated && window?.isVisible == true ? Self.fade : 0
+      context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+      animator().alphaValue = shows ? 1 : 0
     }
   }
 }

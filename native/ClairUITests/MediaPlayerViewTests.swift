@@ -486,32 +486,6 @@ struct MediaPlayerViewTests {
     #expect(frame(pager).maxY == cardTop - 8)
   }
 
-  /// Exactly one line shows while the list overflows, owned by the topmost
-  /// of the cards, the banner and the footer, and none while it fits.
-  @Test(arguments: [false, true], [UpdateBanner.none, .waiting(version: "9.9"), .complete(version: "9.9")])
-  func oneLineShowsWhileTheListOverflows(hasCard: Bool, shown: UpdateBanner) throws {
-    if !hasCard { browser.change(playing.with(mediaPlayback: MediaPlayback.none)) }
-    banner.banner = shown
-    settle()
-    let footer = try #require(first(SidebarFooterView.self))
-    func lines() -> [Bool] {
-      [
-        players.showsLine, first(UpdateBannerView.self)?.showsLine ?? false,
-        footer.layer?.sublayers?.first?.isHidden == false,
-      ]
-    }
-    #expect(lines() == [false, false, false])
-    controller.model.tabListOverflows = true
-    settle()
-    let expected =
-      if hasCard {
-        [true, false, false]
-      } else {
-        shown == .none ? [false, false, true] : [false, true, false]
-      }
-    #expect(lines() == expected)
-  }
-
   // MARK: The notes on a card
 
   /// "Music notes on a music site's card": while its tab plays, at rest;

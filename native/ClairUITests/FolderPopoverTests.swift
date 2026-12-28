@@ -50,25 +50,29 @@ struct FolderPopoverListTests {
     #expect(!FolderPopoverList.showsPopover(for: FakeFolder(id: "Open", name: "Open", isOpen: true, items: [drafts])))
   }
 
-  /// "A split": a row for each page, each with the split's button and the
-  /// page its click shows.
-  @Test func aSplitsPagesHaveARowEach() {
+  /// "A split": one row for both pages, found by either, with the split's
+  /// button.
+  @Test func aSplitHasOneRow() {
     let split = FakePinnedItem(
       split: FakePinnedSplit(id: "split", pins: [pin("News", tab: 8), pin("Plan", tab: 9)]))
     let docs = folder("Docs", split)
     let shown = rows(docs, highlighted: 8)
-    #expect(titles(shown) == ["News", "Plan"])
-    // Shown: − closes both pages.
-    #expect(shown.map(\.button) == [.closeKeepingPin, .closeKeepingPin])
-    #expect(shown.map(\.buttonAction) == [.closeSplit(8), .closeSplit(8)])
-    #expect(shown.map(\.choice) == [.activate(8), .activate(9)])
+    #expect(shown.map(\.titles) == [["News", "Plan"]] && shown.map(\.icons.count) == [2])
+    // Shown, by either page: − closes both.
+    #expect(rows(docs, highlighted: 9).map(\.button) == [.closeKeepingPin])
+    #expect(shown.map(\.button) == [.closeKeepingPin])
+    #expect(shown.map(\.buttonAction) == [.closeSplit(8)])
+    #expect(shown.map(\.choice) == [.showSplit(8)])
+    #expect(FolderPopoverList.filter(shown, by: "plan").count == 1)
     // Not shown: × removes the split.
     let other = rows(docs, highlighted: 3)
-    #expect(other.map(\.button) == [.removePin, .removePin])
-    #expect(other.map(\.buttonAction) == [.removePin("News"), .removePin("Plan")])
-    // Closed: a click opens it, with the keyboard in that page.
-    let closed = rows(folder("Docs", FakePinnedItem(split: FakePinnedSplit(id: "s", pins: [pin("A"), pin("B")]))))
-    #expect(closed.map(\.choice) == [.openSplitPage("A"), .openSplitPage("B")])
+    #expect(other.map(\.button) == [.removePin])
+    #expect(other.map(\.buttonAction) == [.removePin("News")])
+    // Closed: a click opens it. With a name, it reads that alone.
+    let named = FakePinnedSplit(id: "s", pins: [pin("A"), pin("B")], name: "Reading")
+    let closed = rows(folder("Docs", FakePinnedItem(split: named)))
+    #expect(closed.map(\.choice) == [.openSplitPage("A")])
+    #expect(closed.map(\.titles) == [["Reading"]] && closed.map(\.icons.count) == [2])
   }
 
   /// "Buttons on the popover's rows": − on the selected tab, × on any
@@ -385,19 +389,22 @@ struct FolderPopoverControllerTests {
     #expect(presenter.events == ["show \(docs)", "hide"])
   }
 
-  /// "Leaving with text typed": it stays until Esc, and other rows do
-  /// nothing meanwhile; emptying the field lets it go.
-  @Test func textTypedHoldsIt() {
+  /// "Leaving once it's used": it stays until Esc, and other rows do nothing
+  /// meanwhile. The next one starts afresh.
+  @Test func usingItHoldsIt() {
     rest(on: docs)
-    controller.textChanged(isEmpty: false)
+    controller.hold()
     controller.rowHoverChanged(docs, isHovered: false, row: row)
     rest(on: trip, row: otherRow)
     clock.advance(by: .seconds(2))
     #expect(presenter.events == ["show \(docs)"])
     controller.rowHoverChanged(trip, isHovered: false, row: otherRow)
-    controller.textChanged(isEmpty: true)
-    clock.advance(by: .milliseconds(100))
+    controller.escape()
     #expect(presenter.events == ["show \(docs)", "hide"])
+    rest(on: docs)
+    controller.rowHoverChanged(docs, isHovered: false, row: row)
+    clock.advance(by: .milliseconds(100))
+    #expect(presenter.events == ["show \(docs)", "hide", "show \(docs)", "hide"])
   }
 
   /// "Another folder".
@@ -453,7 +460,7 @@ struct FolderPopoverControllerTests {
   /// "The folder's menu", a click outside or a choice.
   @Test func dismissingClosesItAtOnce() {
     rest(on: docs)
-    controller.textChanged(isEmpty: false)
+    controller.hold()
     controller.dismiss()
     #expect(presenter.events == ["show \(docs)", "hide"])
   }
@@ -533,12 +540,13 @@ final class RecordingFolderPopoverActions: FolderPopoverActions {
   private(set) var calls: [String] = []
 
   func openPin(_ pinID: PinID) { calls.append("openPin \(pinID)") }
-  func activate(tab: TabID) { calls.append("activate \(tab)") }
+  func showSplit(of tabID: TabID) { calls.append("showSplit \(tabID)") }
   func openSplitPage(_ pinID: PinID) { calls.append("openSplitPage \(pinID)") }
   func removePin(_ pinID: PinID) { calls.append("removePin \(pinID)") }
   func closeKeepingPin(_ pinID: PinID) { calls.append("closeKeepingPin \(pinID)") }
   func closeSplit(of tabID: TabID) { calls.append("closeSplit \(tabID)") }
   func copyLink(ofPin pinID: PinID) { calls.append("copyLink \(pinID)") }
+  func copyLinks(ofPins pinIDs: [PinID]) { calls.append("copyLinks \(pinIDs.joined(separator: " "))") }
 }
 
 @MainActor
@@ -588,20 +596,15 @@ struct FolderPopoverViewTests {
   @Test func textBeingComposedHoldsIt() throws {
     add("Spec")
     let view = popover()
-    var reported: [Bool] = []
-    view.onTextChange = { reported.append($0) }
+    var uses = 0
+    view.onUse = { uses += 1 }
     let window = try #require(view.window)
     window.makeFirstResponder(view.field)
     let editor = try #require(view.field.currentEditor() as? NSTextView)
     let changed = Notification(name: NSControl.textDidChangeNotification, object: view.field)
     editor.setMarkedText("k", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
     view.controlTextDidChange(changed)
-    #expect(reported == [false])
-    // The composition ends with nothing committed.
-    editor.unmarkText()
-    editor.string = ""
-    view.controlTextDidChange(changed)
-    #expect(reported.last == true, "\(reported)")
+    #expect(uses == 1)
   }
 
   private func rowView(_ index: Int, in view: FolderPopoverView) throws -> FolderPopoverRowView {
@@ -629,7 +632,10 @@ struct FolderPopoverViewTests {
     let width = Metrics.FolderPopover.width
     expectSoundLayout(
       of: one, sizes: [NSSize(width: width, height: Metrics.FolderPopover.height(tabCount: 1)), NSSize(width: width, height: 60)])
-    for index in 0..<13 { add("Tab\(index)") }
+    // A split's row, its titles cut to share the row.
+    let long = String(repeating: "A long title ", count: 5)
+    w.host.addSplit(("https://news.test/", long), ("https://plan.test/", long), folder: docs)
+    for index in 0..<12 { add("Tab\(index)") }
     let many = FolderPopoverView(model: w.model, folderID: docs, actions: actions)
     expectSoundLayout(of: many, sizes: [NSSize(width: width, height: Metrics.FolderPopover.height(tabCount: 14))])
     let none = popover()
@@ -692,38 +698,58 @@ struct FolderPopoverViewTests {
     #expect(escaped)
   }
 
-  /// "A page of a split": its own page, with the keyboard in it.
-  @Test func aSplitsPageShowsInItsSplit() throws {
-    let pins = w.host.addSplit(("https://news.example/", "News"), ("https://plan.example/", "Plan"), folder: docs)
+  /// "A split": a click shows it, and its titles share the row, a short one
+  /// whole.
+  @Test func aClickShowsTheSplit() throws {
+    let long = String(repeating: "A long title ", count: 5)
+    let pins = w.host.addSplit(("https://news.example/", "News"), ("https://plan.example/", long), folder: docs)
     w.controller.openPin(pins[0])
-    let tab = try #require(w.host.boundTab(of: pins[1]))
+    let tab = try #require(w.host.boundTab(of: pins[0]))
     let view = popover()
-    try click(1, in: view)
-    #expect(actions.calls == ["activate \(tab.tabID)"])
+    let row = try rowView(0, in: view)
+    row.layoutSubtreeIfNeeded()
+    let icons = row.iconViews.map { $0.convert($0.bounds, to: row).minX }
+    #expect(icons.count == 2 && icons[1] - icons[0] == 20)
+    let widths = row.titleLabels.map(\.frame.width)
+    // As wide as the rest of the row, less the line between them.
+    #expect(widths[0] + widths[1] > 115, "\(widths)")
+    #expect(widths[0] >= row.titleLabels[0].intrinsicContentSize.width - 0.5 && widths[1] > widths[0], "\(widths)")
+    try click(0, in: view)
+    #expect(actions.calls == ["showSplit \(tab.tabID)"])
   }
 
-  /// "A page of a split" that isn't open: the split opens, with the
-  /// keyboard in the page chosen.
-  @Test func aClosedSplitsPageOpensItInThatPage() throws {
+  /// "A split" that isn't open: it opens, with the keyboard in its leading
+  /// page.
+  @Test func aClickOpensAClosedSplit() throws {
     let pins = w.host.addSplit(("https://news.test/", "News"), ("https://plan.test/", "Plan"), folder: docs)
     let view = popover(actions: w.controller)
-    try click(1, in: view)
-    let plan = try #require(w.host.boundTab(of: pins[1]))
-    #expect(w.model.activeTabID == plan.tabID)
+    try click(0, in: view)
+    let news = try #require(w.host.boundTab(of: pins[0]))
+    #expect(w.model.activeTabID == news.tabID)
     #expect(w.model.shownSplit != nil)
     #expect(w.controller.pendingSplitPage == nil)
   }
 
-  /// "A row's menu": Copy Link.
+  /// "A row's menu": Copy Link, or a split's Copy Links, which holds the
+  /// popover, as an arrow key does.
   @Test func aRowsMenuCopiesItsLink() throws {
     let pins = add("Spec")
+    let split = w.host.addSplit(("https://news.test/", "News"), ("https://plan.test/", "Plan"), folder: docs)
     let view = popover()
+    var uses = 0
+    view.onUse = { uses += 1 }
     let row = try rowView(0, in: view)
     let menu = try #require(row.menu(for: NSEvent()))
     #expect(menu.items.map(\.title) == ["Copy Link"])
     let item = try #require(menu.items.first)
     NSApp.sendAction(try #require(item.action), to: item.target, from: item)
-    #expect(actions.calls == ["copyLink \(pins[0])"])
+    #expect(uses == 1)
+    view.perform(.moveSelection(1))
+    #expect(uses == 2)
+    let links = try #require(try rowView(1, in: view).menu(for: NSEvent())?.items.first)
+    #expect(links.title == "Copy Links")
+    NSApp.sendAction(try #require(links.action), to: links.target, from: links)
+    #expect(actions.calls == ["copyLink \(pins[0])", "copyLinks \(split[0]) \(split[1])"])
   }
 
   /// "Buttons on the popover's rows": the button under the pointer, and

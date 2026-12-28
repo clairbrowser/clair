@@ -929,7 +929,7 @@ final class TabSharingTests: NativeWindowTestCase {
   /// Chromium stops sharing a tab whose sharing infobar goes, and Clair
   /// dismissed it, so sharing ended as it started. The page now gets the
   /// tab's picture, the tab in front and then behind, no bar shows, and the
-  /// tab's row has the recording dot until the page stops.
+  /// tab's row has a ring until the page stops.
   func testSharingATabUntilThePageStops() async throws {
     let (browser, shared) = try await startWithPage(
       "counter.html?shared", arguments: ["--auto-select-tab-capture-source-by-title=Counter shared"])
@@ -940,8 +940,8 @@ final class TabSharingTests: NativeWindowTestCase {
     }
     let visible = await Harness.wait(for: 15) { try await browser.visibility(of: call) == "visible" }
     try require(visible, "The sharing page isn't the active tab")
-    let dot = browser.element("clair.recordingDot")
-    XCTAssertFalse(dot.exists, "A row shows the recording dot before sharing")
+    let ring = browser.element("clair.sharedTabRing")
+    XCTAssertFalse(ring.exists, "A row shows the ring before sharing")
     _ = try await call.evaluate("share(); 1")
 
     // Chromium shows the shared tab.
@@ -952,8 +952,8 @@ final class TabSharingTests: NativeWindowTestCase {
     }
     let state = try await call.evaluate("window.state") as? String
     try require(shown, "The tab isn't shared and shown: \(state ?? "no answer")")
-    XCTAssertTrue(dot.waitForExistence(timeout: 10), "The shared tab's row shows no dot")
-    XCTAssertEqual(dot.label, "This tab is being shared")
+    XCTAssertTrue(ring.waitForExistence(timeout: 10), "The shared tab's row shows no ring")
+    XCTAssertEqual(ring.label, "This tab is being shared")
     XCTAssertFalse(browser.element("clair.infobar").exists, "A bar shows over the shared tab")
 
     // Behind the call's tab, the shared tab's changes still arrive.
@@ -969,8 +969,8 @@ final class TabSharingTests: NativeWindowTestCase {
     XCTAssertTrue(plays, "The page doesn't get the shared tab's picture while the tab is behind")
 
     _ = try await call.evaluate("stop(); 1")
-    let gone = await Harness.wait(for: 10) { !dot.exists }
-    XCTAssertTrue(gone, "The dot stays after the sharing stopped")
+    let gone = await Harness.wait(for: 10) { !ring.exists }
+    XCTAssertTrue(gone, "The ring stays after the sharing stopped")
   }
 }
 

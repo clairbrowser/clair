@@ -59,7 +59,7 @@ struct TabListRowLayoutTests {
       .tab(
         TabCell.Content(
           tab: FakeTab(id: 1, title: Self.long), isActive: false, canPin: true,
-          rename: RowRename(row: .tab(1), keepsButton: true))), id: "tab", indent: 0)
+          rename: RowRename(row: .tab(1)))), id: "tab", indent: 0)
     expectSoundLayout(of: renaming, sizes: sizes())
   }
 
@@ -375,6 +375,39 @@ struct TabListRowLayoutTests {
     #expect(try chips() == rest)
   }
 
+  /// The − of the open pinned split's row, which keeps the row, kicks it,
+  /// unless Reduce Motion is on.
+  @Test(arguments: [false, true])
+  func theMinusKicksThePinnedSplitsRow(reducesMotion: Bool) throws {
+    let cell = pinnedSplitCell(recording: nil)
+    let window = laidOut(cell, width: 228)
+    defer { window.contentView = nil }
+    cell.reducesMotion = { reducesMotion }
+    cell.showHover(true)
+    (try #require(view("clair.pinClose", in: cell) as? RowButton)).performClick(nil)
+    let kick = cell.layer?.animation(forKey: CALayer.scaleKey)
+    #expect((kick == nil) == reducesMotion)
+    #expect(CATransform3DIsIdentity(try #require(cell.layer).sublayerTransform))
+  }
+
+  /// A press springs the row smaller and back, at once under Reduce Motion,
+  /// and a cell given another row drops the spring.
+  @Test func aPressSpringsUnlessMotionIsReduced() throws {
+    let cell = fullTabCell()
+    let window = laidOut(cell, width: 228)
+    defer { window.contentView = nil }
+    let layer = try #require(cell.layer)
+    cell.reducesMotion = { true }
+    cell.isPressed = true
+    #expect(layer.animation(forKey: CALayer.scaleKey) == nil && !CATransform3DIsIdentity(layer.sublayerTransform))
+    cell.reducesMotion = { false }
+    cell.isPressed = false
+    #expect(layer.animation(forKey: CALayer.scaleKey) is CASpringAnimation)
+    #expect(CATransform3DIsIdentity(layer.sublayerTransform))
+    cell.show(.tab(TabCell.Content(tab: FakeTab(id: 3, title: "Docs"), isActive: false)), id: "other", indent: 0)
+    #expect(layer.animation(forKey: CALayer.scaleKey) == nil)
+  }
+
   /// A chip with less room after its icon than an ellipsis takes shows its
   /// dot and icon without a title, as the trailing chip beside the row's
   /// button in a narrow sidebar, and shows the title again with the room.
@@ -536,7 +569,8 @@ struct TabListRowLayoutTests {
     cell.isPressed = true
     cell.setSplitPreview(SplitChipPage(title: "Song", icon: nil, tab: nil, pin: nil), side: .leading)
     cell.layoutSubtreeIfNeeded()
-    #expect(cell.showsSpeaker && cell.field != nil)
+    // The field takes the speaker's room.
+    #expect(!cell.showsSpeaker && cell.field != nil)
 
     let quiet = FakeTab(id: 2, title: "Quiet")
     let quietState = TabRowState(quiet)
@@ -819,14 +853,19 @@ struct TabListObservationTests {
     settle()
     #expect(!dot.isHidden && icon.frame.minX == start + 14)
     #expect(dot.tooltip.text == "This tab is using your camera or microphone")
-    // Shared by another page, it says that instead.
+    // Shared by another page, the row has a ring besides, or alone.
+    #expect(cell.sharedRing == nil)
     w.browser.change(mail.with(indicators: [.camera, .shared]))
     settle()
-    #expect(!dot.isHidden && dot.tooltip.text == "This tab is being shared")
-    #expect(dot.accessibilityLabel() == "This tab is being shared")
+    let ring = try #require(cell.sharedRing)
+    #expect(!dot.isHidden && !ring.isHidden && ring.frame == cell.pill.frame)
+    #expect(ring.accessibilityLabel() == "This tab is being shared")
+    w.browser.change(mail.with(indicators: .shared))
+    settle()
+    #expect(dot.isHidden && !ring.isHidden && icon.frame.minX == start)
     w.browser.change(mail.with(indicators: []))
     settle()
-    #expect(dot.isHidden && icon.frame.minX == start)
+    #expect(dot.isHidden && ring.isHidden && icon.frame.minX == start)
     #expect(icon.layer?.animationKeys() == nil)
   }
 
@@ -871,6 +910,21 @@ struct TabListObservationTests {
     settle()
     #expect(try cell(news).box.isAccessibilitySelected())
     #expect(!(try cell(docs).box.isAccessibilitySelected()))
+  }
+
+  /// While the command bar is open for a new tab, "New Tab" is drawn as the
+  /// open tab, and the active tab's row isn't, though it still says it's
+  /// selected.
+  @Test func newTabTakesTheActiveRowsLook() throws {
+    let cell = try cell(docs)
+    #expect(cell.showsActive && cell.pill.fill === SidebarFill.activePillColor)
+    w.controller.newTab()
+    settle()
+    #expect(!cell.showsActive && cell.pill.fill !== SidebarFill.activePillColor && !cell.pill.hasShadow)
+    #expect(cell.box.isAccessibilitySelected())
+    w.model.commandBar = nil
+    settle()
+    #expect(cell.showsActive && cell.pill.hasShadow)
   }
 
   /// A change of one tab's title marks its row for layout, and no other,

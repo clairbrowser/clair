@@ -12,8 +12,7 @@ import AppKit
 /// Arc, and grows upward from there. The sidebar's slot for it is as tall as
 /// that and 8 pt more above it (`room`), so the tab list ends 8 pt above the
 /// pill or the card, never behind it. The view itself is taller, for the
-/// card's shadow; only the cards take clicks. The line at the slot's top
-/// shows while the list scrolls, unless a media player's card above shows it.
+/// card's shadow; only the cards take clicks.
 ///
 /// The cards are placed by constraints from the slot's bottom; the waiting
 /// card's own animation driver, which draws its opening a frame at a time,
@@ -21,7 +20,7 @@ import AppKit
 final class UpdateBannerView: NSView {
   static let pillHeight: CGFloat = 24
   static let inset: CGFloat = 8
-  /// Between the tab list's end, where its line shows, and the pill or card.
+  /// Between the tab list's end and the pill or card.
   static let topRoom: CGFloat = 8
   /// The slot's height in the sidebar's stack while it shows the pill.
   static let slotHeight = pillHeight + inset + topRoom
@@ -36,7 +35,6 @@ final class UpdateBannerView: NSView {
   /// set it.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-  private let line = CALayer()
   private var card: (any UpdateBannerCard)?
   private(set) var banner: UpdateBanner = .none
   /// The room what it shows takes above the footer: the pill's or the card's
@@ -63,18 +61,11 @@ final class UpdateBannerView: NSView {
   /// takes no more clicks.
   var isLeaving = false
 
-  /// Whether the line above the slot shows.
-  var showsLine = false {
-    didSet { if showsLine != oldValue { updateLine() } }
-  }
-
   init(actions: (any WindowActions)?) {
     self.actions = actions
     super.init(frame: .zero)
     wantsLayer = true
-    layer?.addSublayer(line)
     setAccessibilityElement(false)
-    updateLine()
   }
 
   @available(*, unavailable)
@@ -149,29 +140,6 @@ final class UpdateBannerView: NSView {
       card.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
       card.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.inset),
     ])
-  }
-
-  override func layout() {
-    super.layout()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    line.frame = CGRect(x: 0, y: bounds.height - room, width: bounds.width, height: 1)
-    CATransaction.commit()
-  }
-
-  override func viewDidChangeEffectiveAppearance() {
-    super.viewDidChangeEffectiveAppearance()
-    updateLine()
-  }
-
-  private func updateLine() {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      line.backgroundColor = SidebarFill.overflowLineColor.cgColor
-    }
-    line.isHidden = !showsLine
-    CATransaction.commit()
   }
 
   /// Only the cards take the mouse: the room above them is the list's,

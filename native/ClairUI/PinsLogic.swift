@@ -49,6 +49,13 @@ enum PinsLogic {
     return pin.icon
   }
 
+  /// The icon at rest on the pin's row: the page's it shows, which away from
+  /// the pinned URL is the current page's, as its title is.
+  static func rowIcon(of pin: any ClairPin, tab: (any ClairTab)?) -> NSImage? {
+    if isNavigatedAway(pin), let tab { return tab.favicon }
+    return icon(of: pin, tab: tab)
+  }
+
   /// The button a pinned row shows on hover (pinned-tabs spec, "Closing a
   /// pinned tab keeps it pinned", "Removing a pin").
   enum RowButton: Equatable {
@@ -607,6 +614,11 @@ enum PinsLogic {
     command: .separateTabs)
   /// Copy Link's title, which a folder's popover's rows reuse.
   static var copyLinkTitle: String { copyLink.title }
+  /// Copy Links' title, for several tabs selected together and for a split in a
+  /// folder's popover.
+  static let copyLinksTitle = String(
+    localized: "Copy Links", bundle: #bundle,
+    comment: "Menu item of several tabs selected together in the sidebar. Copies their pages' addresses.")
   private static let copyLink = MenuItem(
     title: String(
       localized: "Copy Link", bundle: #bundle, comment: "Menu item of a tab in the sidebar. Copies its page's address."),
@@ -797,11 +809,7 @@ enum PinsLogic {
   /// command is one a single row's menu has, worded for several, and acts on
   /// every selected row.
   static func selectionMenu(_ state: SelectionMenuState) -> [MenuItem?] {
-    let copyLinks = MenuItem(
-      title: String(
-        localized: "Copy Links", bundle: #bundle,
-        comment: "Menu item of several tabs selected together in the sidebar. Copies their pages' addresses."),
-      command: .copyLink)
+    let copyLinks = MenuItem(title: copyLinksTitle, command: .copyLink)
     let newFolder = MenuItem(
       title: String(
         localized: "New Folder with \(state.count) Items", bundle: #bundle,

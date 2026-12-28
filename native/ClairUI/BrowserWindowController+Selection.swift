@@ -96,6 +96,22 @@ extension BrowserWindowController {
 
   // MARK: The menu's commands
 
+  /// Copies several pages' addresses, one a line.
+  private func copyLinks(_ links: [String]) {
+    copyToPasteboard(links.joined(separator: "\n"))
+    showToast(
+      String(
+        localized: "Copied Links", bundle: #bundle,
+        comment: """
+          Brief notice after Copy Links, in the menu of several tabs selected together in the sidebar, copies \
+          their addresses.
+          """))
+  }
+
+  func copyLinks(ofPins pinIDs: [PinID]) {
+    copyLinks(pinIDs.compactMap(model.spaces.pin).map(model.link(of:)))
+  }
+
   func performOnSelection(_ command: SelectionCommand) {
     let rows = model.selectedRowItems
     guard rows.count > 1 else { return }
@@ -114,14 +130,7 @@ extension BrowserWindowController {
     defer { model.endSelection() }
     switch command {
     case .copyLinks:
-      copyToPasteboard(rows.flatMap(model.links(of:)).joined(separator: "\n"))
-      showToast(
-        String(
-          localized: "Copied Links", bundle: #bundle,
-          comment: """
-            Brief notice after Copy Links, in the menu of several tabs selected together in the sidebar, copies \
-            their addresses.
-            """))
+      copyLinks(rows.flatMap(model.links(of:)))
     case .duplicate:
       for row in rows {
         switch row {
