@@ -223,12 +223,12 @@ struct SiteControlCenterViewTests {
     #expect(controller.preferredContentSize.height == one.height + 10 * 40)
   }
 
-  /// Arc's places but for the padding: the heading, the grid and the footer
+  /// Where each piece is: the heading, the grid and the footer
   /// 14 pt in, as the protected media balloon's content is, the line 13 pt
   /// below the grid or the settings and 12 pt above the footer, the settings
   /// 15 pt below the grid, the pill around its lock and text, "…" at the
   /// trailing end, the tiles on a 56 × 40 pt pitch, four to a row.
-  @Test func thePiecesAreWhereArcHasThemButForThePadding() throws {
+  @Test func thePiecesAreInTheirPlaces() throws {
     w.browser.setExtensionActions((0..<5).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: false) })
     settle()
     func frame(_ view: NSView) -> CGRect { content.convert(view.bounds, from: view) }
@@ -259,8 +259,8 @@ struct SiteControlCenterViewTests {
     #expect(nearly(frame(content.siteInfo).minY - frame(content.suggestSafari).maxY, 13 + 1 + 12, in: content))
   }
 
-  /// With no extension, and with many rows, each
-  /// without the "Settings" section and with it.
+  /// With no extension, and with many rows, each without the "Settings"
+  /// section and with it.
   @Test(arguments: [0, 40])
   func itsLayoutIsSound(extensions: Int) {
     w.browser.setExtensionActions(

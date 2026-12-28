@@ -79,8 +79,8 @@ enum ExtensionBadgeColors {
 /// bottom-trailing corner, and dimmed while its action is off for the tab.
 /// The sidebar's tile, the toolbar's button and the Site Control Center's
 /// tile draw it. Without an icon it shows a puzzle piece in the button's
-/// grey, filled in the Site Control Center. Its pieces are placed by constraints
-/// around the box, in the middle of the glyph.
+/// grey, filled in the Site Control Center. Its pieces are placed by
+/// constraints around the box, in the middle of the glyph.
 final class ExtensionGlyphView: NSView, TintedGlyph {
   private let icon = ImageView()
   private let puzzle: NSImageView
@@ -224,9 +224,9 @@ final class ExtensionGlyphView: NSView, TintedGlyph {
 
 /// Any extension's tile in the Site Control Center: 48 × 32 pt, with the
 /// action's badge on its icon, whose fill darkens with the pointer over the
-/// tile's view, pin badge included. A left click does nothing while the action is off for the
-/// tab, but its highlight and menu still work. A right click or a
-/// Control-click opens the extension's menu. The sidebar's is
+/// tile's view, pin badge included. A left click does nothing while the
+/// action is off for the tab, but its highlight and menu still work. A right
+/// click or a Control-click opens the extension's menu. The sidebar's is
 /// `PinnedExtensionTile`, the page header's `ToolbarExtensionButton`; all
 /// three are on `IconButton`.
 final class ExtensionButtonView: IconButton {

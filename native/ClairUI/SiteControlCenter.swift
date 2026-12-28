@@ -55,7 +55,7 @@ enum SiteControlCenterLink {
   static let siteSettings = URL(string: "chrome://settings/content")!
 }
 
-/// The Site Control Center's sizes, Arc's but for the padding: a column of
+/// The Site Control Center's sizes: a column of
 /// 216 pt; the headings, each 10 pt above what it heads; the grid of 48 × 32 pt
 /// tiles, four to a row, 8 pt apart; the settings; a line; and the footer, with
 /// the connection's pill at its leading end and "…" at its trailing end.
@@ -277,7 +277,7 @@ final class SiteControlCenterView: NSView {
     siteInfo.isSecure = SiteControlCenterLogic.isConnectionSecure(for: tab)
     showSettings()
     let gap = suggestion == nil ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.sectionGap
-    // The gap is below the tiles, the grid's end is the badges' overhang.
+    // Measured from the tiles, which end short of the grid.
     belowGrid.constant = gap - SiteControlCenterMetrics.badgeOverhang
     super.updateConstraints()
   }
@@ -412,11 +412,11 @@ final class SiteSettingRowView: NSView {
 
 /// The grid's tiles: one for each extension, in order, then the + tile, four
 /// to a row. Each cell is a tile and its badge's overhang, 51 × 35 pt, 5 pt
-/// apart, so the tiles are 8 pt apart; the rows are built again only when the tiles change. A tile stays
-/// in the grid, and in its window, as its place changes, which would
-/// otherwise end its hover, its press and its keyboard focus. A cell's
-/// `contentView` is never set to a view another cell still holds, which
-/// throws.
+/// apart, so the tiles are 8 pt apart; the rows are built again only when the
+/// tiles change. A tile stays in the grid, and in its window, as its place
+/// changes, which would otherwise end its hover, its press and its keyboard
+/// focus. A cell's `contentView` is never set to a view another cell still
+/// holds, which throws.
 final class SiteControlCenterGridView: NSView {
   /// A cell: a tile and its badge's overhang.
   static let cellSize = NSSize(
