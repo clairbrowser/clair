@@ -22,6 +22,8 @@ source_set("browser") {
     "request_filter.h",
     "sites.cc",
     "sites.h",
+    "tracking_parameters.cc",
+    "tracking_parameters.h",
   ]
   public_deps = [
     "//base",

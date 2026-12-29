@@ -1,8 +1,8 @@
 #!/bin/bash
 # Tests for the parts of Clair's content blocking that are plain C++, in
 # engine/overlay/components/clair_content_blocking/core/: the catalog of lists,
-# their directives, the lines the engine for pop-ups gets, and when the updater
-# checks a list. Run directly: ./scripts/engine/content-blocking.test.sh
+# their directives, the lines the engine for pop-ups gets, when the updater
+# checks a list, and the tracking parameters of an address. Run directly: ./scripts/engine/content-blocking.test.sh
 #
 # It compiles them with the system's clang rather than in a Chromium build. What
 # the engine does with the lists is tested by ContentBlockingTests, in the
@@ -21,6 +21,7 @@ cat >"$workdir/test.cc" <<'EOC'
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -29,6 +30,7 @@ cat >"$workdir/test.cc" <<'EOC'
 #include "components/clair_content_blocking/core/block_lists.h"
 #include "components/clair_content_blocking/core/list_schedule.h"
 #include "components/clair_content_blocking/core/list_text.h"
+#include "components/clair_content_blocking/core/tracking_rules.h"
 
 using namespace clair;
 using std::string;
@@ -247,12 +249,62 @@ static void CheckSchedule() {
         !IsCheckDue({.failures = 3, .last_failure = now}, now + kSecondsPerHour));
 }
 
+// What is left of `query` on https://<host><path>, "same" when it stays as it is.
+static string Left(const string& host, const string& path, const string& query, const std::vector<TrackingRule>& rules) {
+  const string spec = "https://" + host + path + "?" + query;
+  return WithoutTracking({.spec = spec, .scheme = "https", .host = host, .path = path, .query = query}, rules)
+      .value_or("same");
+}
+
+static void CheckTracking() {
+  const std::vector<TrackingRule> rules = {
+      {.include = {"*://*/*"}, .exclude = {}, .parameters = {"gclid", "fbclid"}},
+      {.include = {"*://*.x.test/*", "*://y.test/*"}, .exclude = {"*://*.x.test/keep*"}, .parameters = {"s"}},
+      {.include = {"http://plain.test/*", "*://*.z.test", "nonsense", ""}, .exclude = {}, .parameters = {"z"}},
+      {.include = {"*://path.test/a/*/c?*q=1*"}, .exclude = {}, .parameters = {"p"}},
+  };
+  const auto left = [&](const string& query) { return Left("a.test", "/", query, rules); };
+  check("a tracking parameter goes, and the others stay in order",
+        left("b=2&gclid=1&a=1") == "b=2&a=1" && left("fbclid=x&b=%20+&gclid=1") == "b=%20+");
+  check("nothing is left of a query with no other", left("gclid=1") == "" && left("gclid=1&fbclid=2") == "");
+  check("an address with none stays as it is", left("a=1&b=2") == "same" && left("") == "same" && left("&&a") == "same");
+  check("one with no value stays", left("gclid") == "same" && left("gclid=") == "same" && left("gclid&fbclid=1") == "gclid");
+  check("a value may have an equals sign", left("gclid=a=b&c=d=e") == "c=d=e");
+  check("only a whole name counts", left("xgclid=1&gclidx=1&GCLID=1&a=gclid=1") == "same");
+  check("empty parameters stay", left("&gclid=1&&a=1") == "&&a=1");
+
+  check("a site's parameter goes on the site and its subdomains",
+        Left("x.test", "/", "s=1&a=1", rules) == "a=1" && Left("www.x.test", "/p", "s=1", rules) == "" &&
+            Left("y.test", "/", "s=1", rules) == "");
+  check("and on no other", Left("ax.test", "/", "s=1", rules) == "same" && Left("www.y.test", "/", "s=1", rules) == "same" &&
+                               Left("x.test.a.test", "/", "s=1", rules) == "same");
+  check("nor on one with the site's address in its own",
+        Left("a.test", "/", "u=https://www.x.test/&s=1", rules) == "same");
+  check("an address its rule leaves out keeps it",
+        Left("x.test", "/keep/this", "s=1", rules) == "same" && Left("x.test", "/keep", "s=1&gclid=1", rules) == "s=1");
+  check("a pattern for http isn't for https, and one that can't be read is for none",
+        Left("plain.test", "/", "z=1", rules) == "same" && Left("a.z.test", "/", "z=1", rules) == "same");
+  check("a path may have * anywhere", Left("path.test", "/a/b/b/c", "p=1&q=1", rules) == "q=1" &&
+                                          Left("path.test", "/a/c", "p=1&q=1", rules) == "same" &&
+                                          Left("path.test", "/a/b/c", "p=1&q=2", rules) == "same");
+
+  check("an email's parameters go, but where the page needs them",
+        left("mkt_tok=1") == "" && left("h_sid=1&h_slt=1&ck_subscriber_id=1") == "" &&
+            Left("a.test", "/unsubscribe", "ck_subscriber_id=1", rules) == "same" &&
+            Left("a.test", "/email/1", "h_sid=1&h_slt=1", rules) == "same" &&
+            Left("a.test", "/Unsubscribe", "mkt_tok=1", rules) == "same" &&
+            Left("a.test", "/emailWebview", "mkt_tok=1&gclid=1", rules) == "mkt_tok=1");
+  check("and without any rules too", Left("a.test", "/", "mkt_tok=1&gclid=1", {}) == "gclid=1");
+  check("an address that is checked for changes stays", Left("urldefense.com", "/v3/", "gclid=1&_hsenc=2", rules) == "same");
+}
+
 int main() {
   CheckCatalog();
   CheckConditions();
   CheckIncludes();
   CheckPopupLines();
   CheckSchedule();
+  CheckTracking();
   if (failures > 0) {
     std::printf("%d failed\n", failures);
     return 1;

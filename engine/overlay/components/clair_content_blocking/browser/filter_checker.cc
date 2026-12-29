@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "components/clair_content_blocking/browser/filter_engine.h"
+#include "components/clair_content_blocking/browser/tracking_parameters.h"
 
 namespace clair {
 
@@ -22,6 +23,12 @@ void FilterChecker::SetEngine(std::unique_ptr<FilterEngine> engine) {
   engine_ = std::move(engine);
 }
 
+void FilterChecker::SetTrackingParameters(
+    scoped_refptr<const TrackingParameters> parameters) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  tracking_parameters_ = std::move(parameters);
+}
+
 void FilterChecker::SetExcludedSites(base::flat_set<std::string> sites) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   excluded_sites_ = std::move(sites);
@@ -30,6 +37,11 @@ void FilterChecker::SetExcludedSites(base::flat_set<std::string> sites) {
 const FilterEngine* FilterChecker::engine() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return engine_.get();
+}
+
+const TrackingParameters* FilterChecker::tracking_parameters() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return tracking_parameters_.get();
 }
 
 bool FilterChecker::IsExcluded(std::string_view site) const {

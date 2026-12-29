@@ -12,5 +12,7 @@ source_set("core") {
     "list_schedule.h",
     "list_text.cc",
     "list_text.h",
+    "tracking_rules.cc",
+    "tracking_rules.h",
   ]
 }

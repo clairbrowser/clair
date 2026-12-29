@@ -26,6 +26,7 @@ namespace {
 
 constexpr char kMetadataFile[] = "metadata.json";
 constexpr char kResourcesFile[] = "resources.json";
+constexpr char kTrackingParametersFile[] = "query-filter.json";
 
 // metadata.json's keys.
 constexpr char kChecked[] = "checked";
@@ -172,12 +173,11 @@ std::optional<std::string> ListStore::ReadRules(const BlockList& list) const {
 }
 
 std::string ListStore::ReadResources() const {
-  std::string json;
-  const base::FilePath path = bundle_dir_.AppendASCII(kResourcesFile);
-  if (base::PathExists(path) && !base::ReadFileToString(path, &json)) {
-    LOG(ERROR) << "Clair content blocking: can't read " << path;
-  }
-  return json;
+  return ReadBundledFile(kResourcesFile);
+}
+
+std::string ListStore::ReadTrackingParameters() const {
+  return ReadBundledFile(kTrackingParametersFile);
 }
 
 base::FilePath ListStore::FolderOf(std::string_view id) const {
@@ -190,6 +190,15 @@ std::optional<std::string> ListStore::ReadBundled(std::string_view id) const {
       bundle_dir_.AppendASCII(base::StrCat({id, ".txt"}));
   if (!base::PathExists(path) || !base::ReadFileToString(path, &text)) {
     return std::nullopt;
+  }
+  return text;
+}
+
+std::string ListStore::ReadBundledFile(std::string_view name) const {
+  std::string text;
+  const base::FilePath path = bundle_dir_.AppendASCII(name);
+  if (base::PathExists(path) && !base::ReadFileToString(path, &text)) {
+    LOG(ERROR) << "Clair content blocking: can't read " << path;
   }
   return text;
 }

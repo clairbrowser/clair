@@ -43,6 +43,10 @@ for list in filters.min unbreak.min quick-fixes.min privacy.min; do
 done
 printf 'site.test##+js(trusted-set-it, a)\nsite.test##+js(from-the-future, a)\n' >"$uassets/annoyances-cookies.txt"
 
+brave="$mirror/raw.githubusercontent.com/brave/adblock-lists/master/brave-lists"
+mkdir -p "$brave"
+echo '[{"include": ["*://*/*"], "exclude": ["https://*.site.test/a*"], "params": ["fbclid"]}]' >"$brave/query-filter.json"
+
 ublock="$workdir/uBlock-1.2.3"
 mkdir -p "$ublock/src/js/resources" "$ublock/src/web_accessible_resources"
 echo '{"type": "module"}' >"$ublock/package.json"
@@ -86,6 +90,7 @@ status=$?
 expect "refreshes from the latest release" test "$status" = 0
 expect "both lists are copied" cmp "$easylist/easylist.txt" "$out/easylist.txt"
 expect "and EasyPrivacy is EasyPrivacy" cmp "$easylist/easyprivacy.txt" "$out/easyprivacy.txt"
+expect "the tracking parameters are copied" cmp "$brave/query-filter.json" "$out/query-filter.json"
 expect "the release is noted" grep -qx 1.2.3 "$out/ublock-version"
 [[ "$output" == *"not in this release: from-the-future"* && "$output" != *"set-alias,"* ]] &&
   check "a scriptlet that the lists name and the release lacks is listed" pass ||
@@ -132,6 +137,14 @@ refuses "a page in place of a list" "isn't a filter list"
 rm "$easylist/easyprivacy.txt"
 refuses "a list that can't be fetched" "can't fetch"
 cp "$workdir/easyprivacy.txt" "$easylist/easyprivacy.txt"
+cp "$brave/query-filter.json" "$workdir/query-filter.json"
+echo '[{"include": ["*://*site.test"], "exclude": [], "params": ["fbclid"]}]' >"$brave/query-filter.json"
+refuses "a pattern Clair can't read" "Clair can't read"
+echo '[{"include": ["*://*/*"], "params": ["fbclid"]}]' >"$brave/query-filter.json"
+refuses "a rule that lacks something" "Clair can't read"
+echo '<!DOCTYPE html>' >"$brave/query-filter.json"
+refuses "a page in place of the tracking parameters" "Clair can't read"
+cp "$workdir/query-filter.json" "$brave/query-filter.json"
 refuses "a tag that isn't a release's" "not a release" --ublock ../main
 refuses "a release there isn't" "can't fetch" --ublock 9.9.9
 sed -i '' "s/'shared.fn' \] },\$/'gone.fn' ] },/" "$ublock/src/js/resources/scriptlets.js"
