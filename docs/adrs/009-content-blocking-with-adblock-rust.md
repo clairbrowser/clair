@@ -8,7 +8,7 @@ decision-makers: itsjoshpark
 
 ## Context and Problem Statement
 
-Arc and Dia block ads, trackers and cookie banners out of the box, and Clair follows both. Blocking has to work in every profile and in incognito windows, be turned on and off by switches in Clair's own interface, and use the lists the community maintains, in the syntax those lists are written in.
+Arc and Dia have built-in blocking of ads, trackers and cookie banners, and Clair follows both: ads and trackers are blocked by default, and cookie banners once the user turns that on. Blocking has to work in every profile and in incognito windows, be turned on and off by switches in Clair's own interface, and use the lists the community maintains, in the syntax those lists are written in.
 
 What reads the lists and decides what is blocked, and where does it run?
 
