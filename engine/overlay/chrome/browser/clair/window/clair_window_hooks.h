@@ -168,6 +168,10 @@ bool CanReopenLastWindow();
 // shows its own download UI.
 bool ShowNewDownload(download::DownloadItem* item);
 
+// downloads_api.cc: an extension is about to cancel a running download, which
+// the sidebar's downloads list then says.
+void WillCancelDownloadForExtension(download::DownloadItem* item);
+
 // extension_install_dialog_view.cc: shows an install or permission prompt as
 // a sheet on its native window, and takes `done_callback` and `prompt`. False,
 // leaving both, when the prompt's parent isn't a native window or the prompt

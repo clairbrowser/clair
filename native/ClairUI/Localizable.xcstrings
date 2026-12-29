@@ -5796,7 +5796,7 @@
       }
     },
     "Cancelled" : {
-      "comment" : "Status of a cancelled download in the sidebar's downloads list.",
+      "comment" : "Status of a download the user cancelled, in the sidebar's downloads list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5871,6 +5871,9 @@
           }
         }
       }
+    },
+    "Cancelled by an extension" : {
+      "comment" : "Status of a download in the sidebar's downloads list that a browser extension cancelled."
     },
     "Cannot Add New Pane" : {
       "comment" : "Brief notice when View › Add Split View is chosen while the window already shows a split view.",
@@ -14575,7 +14578,7 @@
       }
     },
     "Failed" : {
-      "comment" : "Status of a failed download in the sidebar's downloads list.",
+      "comment" : "Status of a download in the sidebar's downloads list that failed for no reason worth naming.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14804,6 +14807,9 @@
           }
         }
       }
+    },
+    "File not available" : {
+      "comment" : "Status of a download in the sidebar's downloads list whose file the website doesn't have."
     },
     "Find" : {
       "comment" : "Placeholder of the find field over the page, where you type the text to find in it.",
@@ -17117,83 +17123,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存到書籤列或從其他瀏覽器匯入的項目會直接顯示在「書籤」選單下。"
-          }
-        }
-      }
-    },
-    "Keep" : {
-      "comment" : "Tooltip of the button on a download Clair warns about, in the sidebar's downloads list. Keeps the file.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Behalten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserva"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "유지"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Behouden"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zachowaj"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manter"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сохранить"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留"
           }
         }
       }
@@ -20301,6 +20230,9 @@
           }
         }
       }
+    },
+    "No connection" : {
+      "comment" : "Status of a download in the sidebar's downloads list that failed as the Mac went offline."
     },
     "No link rules yet" : {
       "comment" : "What the Link Rules dialog's list shows while it's empty.",

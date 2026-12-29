@@ -759,10 +759,26 @@ typedef NS_ENUM(NSInteger, ClairDownloadState) {
   ClairDownloadStateInProgress = 0,
   ClairDownloadStatePaused = 1,
   ClairDownloadStateComplete = 2,
+  // The user cancelled it.
   ClairDownloadStateCancelled = 3,
-  // Failed, for example because the network dropped; it may be resumable.
+  // It ended without its file in any other way: it failed, was blocked, or
+  // something else cancelled it. `failure` and `failureText` say why, and it may
+  // be resumable.
   ClairDownloadStateInterrupted = 4,
 } NS_SWIFT_NAME(DownloadState);
+
+// Why a download was interrupted, where ClairUI has the words for it. Chromium's
+// own, in `failureText`, say the rest.
+typedef NS_ENUM(NSInteger, ClairDownloadFailure) {
+  // Any other reason. Without a `failureText`, nothing more is worth saying.
+  ClairDownloadFailureOther = 0,
+  // The Mac lost its connection, or has none.
+  ClairDownloadFailureNoConnection = 1,
+  // The server doesn't have the file.
+  ClairDownloadFailureFileNotAvailable = 2,
+  // An extension cancelled it.
+  ClairDownloadFailureCancelledByExtension = 3,
+} NS_SWIFT_NAME(DownloadFailure);
 
 // The whole app's download progress, as the Dock shows it: the running
 // downloads of every profile, paused ones included.
@@ -1206,8 +1222,9 @@ NS_SWIFT_NAME(ClairDownload)
 @protocol ClairDownload <NSObject>
 // Chromium's download GUID.
 @property(nonatomic, readonly, copy) NSString *downloadID;
-// The name of the file it saves to. -[ClairBrowser fileOfDownload:] says what a
-// finished one's is called now.
+// The name of the file it saves to, or, while it has none, as one that ended
+// before it had a place to save to, the name its address gives. Never empty.
+// -[ClairBrowser fileOfDownload:] says what a finished one's is called now.
 @property(nonatomic, readonly, copy) NSString *fileName;
 @property(nonatomic, readonly) ClairDownloadState state;
 // How much has arrived, in bytes.
@@ -1220,14 +1237,15 @@ NS_SWIFT_NAME(ClairDownload)
 @property(nonatomic, readonly) NSTimeInterval timeLeft;
 // When it finished, or nil until it has.
 @property(nonatomic, readonly, copy, nullable) NSDate *finishedAt;
-// Whether Chromium needs the user to keep or discard it, as for a dangerous
-// file type, and what it says about it.
-@property(nonatomic, readonly) BOOL needsDecision;
-@property(nonatomic, readonly, copy, nullable) NSString *warningText;
+// Why an interrupted download was, and Chromium's own few words for it, in its
+// language, such as "Disk full"; nil for a reason ClairUI words itself. Other and
+// nil in any other state.
+@property(nonatomic, readonly) ClairDownloadFailure failure;
+@property(nonatomic, readonly, copy, nullable) NSString *failureText;
 // Whether an interrupted download can be resumed.
 @property(nonatomic, readonly) BOOL canResume;
 // Whether the user has opened it or seen it in the downloads list, in any
-// window, since it finished.
+// window, since it ended.
 @property(nonatomic, readonly) BOOL isSeen;
 @end
 
@@ -1680,13 +1698,11 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)showDownloadInFinder:(NSString *)downloadID NS_SWIFT_NAME(showDownloadInFinder(_:));
 - (void)cancelDownload:(NSString *)downloadID NS_SWIFT_NAME(cancelDownload(_:));
 - (void)resumeDownload:(NSString *)downloadID NS_SWIFT_NAME(resumeDownload(_:));
-// Keep or discard a download that needs a decision. Discarding any other that
-// has ended takes it off the list and out of the history, and leaves a finished
-// one's file where it is.
-- (void)keepDownload:(NSString *)downloadID NS_SWIFT_NAME(keepDownload(_:));
+// Takes a download that has ended off the list and out of the history, and
+// leaves a finished one's file where it is.
 - (void)discardDownload:(NSString *)downloadID NS_SWIFT_NAME(discardDownload(_:));
-// The user looked at the downloads list: finished downloads count as seen, in
-// every window.
+// The user looked at the downloads list: downloads that have ended count as
+// seen, in every window.
 - (void)markDownloadsSeen;
 
 // --- Infobars ---

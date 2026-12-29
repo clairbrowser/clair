@@ -83,9 +83,11 @@ class ClairDownloads : public ProfileManagerObserver,
   void ShowInFinder(const std::string& guid);
   void Cancel(const std::string& guid);
   void Resume(const std::string& guid);
-  void Keep(const std::string& guid);
   void Discard(const std::string& guid);
   void MarkSeen();
+
+  // downloads_api.cc, through clair::WillCancelDownloadForExtension.
+  void WillCancelForExtension(const std::string& guid);
 
   // ProfileManagerObserver:
   void OnProfileAdded(Profile* profile) override;
@@ -135,8 +137,10 @@ class ClairDownloads : public ProfileManagerObserver,
       profile_manager_observation_{this};
   base::ScopedMultiSourceObservation<Profile, ProfileObserver>
       profile_observations_{this};
-  // The downloads the user has seen, in whichever window.
+  // The downloads the user has seen since they ended, in whichever window.
   std::set<std::string> seen_;
+  // Those an extension cancelled, which Chromium records as the user's doing.
+  std::set<std::string> cancelled_by_extension_;
   // The downloads a window was told of starting, so one is reported once,
   // whichever window holds its tab then or later.
   std::set<std::string> started_;

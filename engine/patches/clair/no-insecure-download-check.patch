@@ -1,0 +1,20 @@
+# Downloads what comes over plain HTTP, or from a page that did, as any other
+# file (sidebar spec, "Downloads over an insecure connection"). Chromium holds
+# such a download until the user keeps it, and cancels one that a secure page
+# started without a word. The check looks only at how the file came, never at
+# what's in it, and macOS checks a downloaded app as it's opened. It was the only
+# question left about a download: without Safe Browsing none is rated dangerous.
+
+--- a/chrome/browser/download/chrome_download_manager_delegate.cc
++++ b/chrome/browser/download/chrome_download_manager_delegate.cc
+@@ -1588,8 +1588,9 @@
+     const base::FilePath& virtual_path,
+     GetInsecureDownloadStatusCallback callback) {
+   CHECK(download, base::NotFatalUntil::M161);
++  // Clair: never checked, so it downloads as any other.
+   DownloadItem::InsecureDownloadStatus status =
+-      GetInsecureDownloadStatusForDownload(profile_, virtual_path, download);
++      DownloadItem::InsecureDownloadStatus::SAFE;
+ #if BUILDFLAG(IS_ANDROID)
+   // Allow insecure PDF download to go through if it is displayed inline.
+   if (download->IsTransient() && download->GetMimeType() == pdf::kPDFMimeType &&

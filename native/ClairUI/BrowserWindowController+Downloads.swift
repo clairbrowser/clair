@@ -85,7 +85,6 @@ extension BrowserWindowController {
   }
   func cancelDownload(_ downloadID: String) { browser?.cancelDownload(downloadID) }
   func resumeDownload(_ downloadID: String) { browser?.resumeDownload(downloadID) }
-  func keepDownload(_ downloadID: String) { browser?.keepDownload(downloadID) }
   func discardDownload(_ downloadID: String) { browser?.discardDownload(downloadID) }
   func downloadsListOpened() { browser?.markDownloadsSeen() }
 }

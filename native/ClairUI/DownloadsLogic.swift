@@ -43,14 +43,11 @@ enum DownloadsLogic {
     /// How far a running download has got, from 0 to 1: 0 while its size isn't
     /// known.
     case progress(Double)
-    /// A file Clair warns about.
-    case warning
     /// A cancelled or failed download has no file.
     case none
   }
 
   static func picture(of download: any ClairDownload) -> Picture {
-    if download.needsDecision { return .warning }
     switch download.state {
     case .inProgress, .paused:
       guard download.totalBytes > 0 else { return .progress(0) }
@@ -62,8 +59,6 @@ enum DownloadsLogic {
 
   /// What a row offers at its trailing end.
   enum Control: Equatable {
-    /// Keep and Delete, for a file Clair warns about.
-    case decision
     case cancel
     case retry
     case showInFinder
@@ -71,13 +66,18 @@ enum DownloadsLogic {
   }
 
   static func control(for download: any ClairDownload) -> Control {
-    if download.needsDecision { return .decision }
     switch download.state {
     case .inProgress, .paused: return .cancel
     case .interrupted where download.canResume: return .retry
     case .complete: return .showInFinder
     default: return .none
     }
+  }
+
+  /// Whether the downloads button marks the download until the user has looked: it
+  /// finished, or ended in a way the user didn't choose.
+  static func isUnseen(_ download: any ClairDownload) -> Bool {
+    (download.state == .complete || download.state == .interrupted) && !download.isSeen
   }
 
   /// The line under the file's name, at `now`.
@@ -120,13 +120,36 @@ enum DownloadsLogic {
     case .cancelled:
       return String(
         localized: "Cancelled", bundle: #bundle,
-        comment: "Status of a cancelled download in the sidebar's downloads list.")
-    case .interrupted:
-      return String(
-        localized: "Failed", bundle: #bundle,
-        comment: "Status of a failed download in the sidebar's downloads list.")
+        comment: "Status of a download the user cancelled, in the sidebar's downloads list.")
+    case .interrupted: return download.failureText ?? reason(for: download.failure)
     @unknown default: return ""
     }
+  }
+
+  /// Why a download failed, in a few words, for what Chromium has none that fit.
+  private static func reason(for failure: DownloadFailure) -> String {
+    switch failure {
+    case .noConnection:
+      String(
+        localized: "No connection", bundle: #bundle,
+        comment: "Status of a download in the sidebar's downloads list that failed as the Mac went offline.")
+    case .fileNotAvailable:
+      String(
+        localized: "File not available", bundle: #bundle,
+        comment: "Status of a download in the sidebar's downloads list whose file the website doesn't have.")
+    case .cancelledByExtension:
+      String(
+        localized: "Cancelled by an extension", bundle: #bundle,
+        comment: "Status of a download in the sidebar's downloads list that a browser extension cancelled.")
+    case .other: failed
+    @unknown default: failed
+    }
+  }
+
+  private static var failed: String {
+    String(
+      localized: "Failed", bundle: #bundle,
+      comment: "Status of a download in the sidebar's downloads list that failed for no reason worth naming.")
   }
 
   /// How much has arrived and the whole size, both in the unit that suits the

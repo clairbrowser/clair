@@ -341,11 +341,8 @@ final class DownloadRowView: NSView, NSDraggingSource {
     font: .systemFont(ofSize: M.nameFontSize), color: DownloadsInk.nameColor, isElement: false, takesClicks: false)
   let status = NSTextField.label(
     font: .systemFont(ofSize: M.statusFontSize), color: DownloadsInk.statusColor, isElement: false, takesClicks: false)
-  private let controls = NSStackView()
   let symbolButton = RowSymbolButton()
-  let keepButton = RowSymbolButton()
-  let deleteButton = RowSymbolButton()
-  /// The text's end: before the controls, or the row's own.
+  /// The text's end: before the button, or the row's own.
   private var textEnds: [NSLayoutConstraint] = []
 
   /// What it shows.
@@ -365,7 +362,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
     didSet { if isMenuOpen != oldValue { fillChanged() } }
   }
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.fillChanged() }
-  /// Whether it's drawn for a drag: on the pointer's fill, without its controls.
+  /// Whether it's drawn for a drag: on the pointer's fill, without its button.
   private var isDrawnForDrag = false
 
   init(downloadID: String) {
@@ -375,29 +372,16 @@ final class DownloadRowView: NSView, NSDraggingSource {
     layerContentsRedrawPolicy = .onSetNeedsDisplay
     translatesAutoresizingMaskIntoConstraints = false
     name.lineBreakMode = .byTruncatingMiddle
-    controls.orientation = .horizontal
-    controls.alignment = .centerY
-    controls.distribution = .fill
-    controls.spacing = 0
-    controls.hugsItsViewsAcross()
-    for button in [keepButton, deleteButton, symbolButton] {
-      controls.addArrangedSubview(button)
-      controls.holds(button)
-    }
-    keepButton.show(.keep)
-    deleteButton.show(.delete)
-    keepButton.onClick = { [weak self] in self?.run(.keep) }
-    deleteButton.onClick = { [weak self] in self?.run(.delete) }
     symbolButton.onClick = { [weak self] in self?.symbolButtonClicked() }
-    for view in [picture, name, status, controls] as [NSView] { addSubview(constrained: view) }
+    for view in [picture, name, status, symbolButton] as [NSView] { addSubview(constrained: view) }
     // The text is cut short below the sidebar's chosen width, which gives a
     // hidden sidebar's row no width at all.
     for label in [name, status] {
-      let end = label.trailingAnchor.constraint(lessThanOrEqualTo: controls.leadingAnchor)
+      let end = label.trailingAnchor.constraint(lessThanOrEqualTo: symbolButton.leadingAnchor)
       end.priority = .sidebarWidth - 20
       textEnds.append(end)
     }
-    let end = controls.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.buttonInset)
+    let end = symbolButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.buttonInset)
     end.priority = .sidebarWidth - 10
     NSLayoutConstraint.activate(
       textEnds + [
@@ -408,7 +392,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
         status.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.textLeading),
         name.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -M.nameRise),
         status.centerYAnchor.constraint(equalTo: centerYAnchor, constant: M.statusDrop),
-        controls.centerYAnchor.constraint(equalTo: centerYAnchor),
+        symbolButton.centerYAnchor.constraint(equalTo: centerYAnchor),
       ])
     setAccessibilityIdentifier("clair.downloadRow")
   }
@@ -421,7 +405,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
   // MARK: The download
 
   /// Whether there's a file to open and to drag.
-  private var isFinished: Bool { download?.state == .complete && download?.needsDecision == false }
+  private var isFinished: Bool { download?.state == .complete }
 
   /// Shows the download as it is now, with its file where it was found.
   func show(_ download: any ClairDownload, file: URL?) {
@@ -434,27 +418,24 @@ final class DownloadRowView: NSView, NSDraggingSource {
     control = DownloadsLogic.control(for: download)
     updateStatus()
     showPicture(of: download, isNewFile: isNewFile)
-    keepButton.isHidden = control != .decision
-    deleteButton.isHidden = control != .decision
     let symbol = RowSymbolButton.Symbol(control)
     symbolButton.isHidden = symbol == nil
     if let symbol { symbolButton.show(symbol) }
     for end in textEnds {
-      end.constant = control == .none ? M.buttonInset - M.textTrailing : -M.textTrailing
+      end.constant = (control == .none ? M.buttonSize + M.buttonInset : 0) - M.textTrailing
     }
   }
 
   /// The status as it reads now: a finished file's says how long ago it came.
   func updateStatus() {
     guard let download else { return }
-    let text = download.warningText ?? DownloadsLogic.status(for: download)
+    let text = DownloadsLogic.status(for: download)
     if status.stringValue != text { status.stringValue = text }
   }
 
   private func showPicture(of download: any ClairDownload, isNewFile: Bool) {
     switch DownloadsLogic.picture(of: download) {
     case .progress(let progress): picture.content = .progress(progress)
-    case .warning: picture.content = .warning
     case .none: picture.content = .none
     case .file:
       guard isNewFile, let file else { return }
@@ -479,8 +460,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
     case .showInFinder: actions?.showDownloadInFinder(downloadID)
     case .moveToTrash: actions?.trashDownload(downloadID)
     case .cancel: actions?.cancelDownload(downloadID)
-    case .keep: actions?.keepDownload(downloadID)
-    case .delete, .removeFromList: actions?.discardDownload(downloadID)
+    case .removeFromList: actions?.discardDownload(downloadID)
     }
   }
 
@@ -499,7 +479,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
     case .cancel: run(.cancel)
     case .retry: actions?.resumeDownload(downloadID)
     case .showInFinder: run(.showInFinder)
-    case .decision, .none: break
+    case .none: break
     }
   }
 
@@ -509,7 +489,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
 
   private func fillChanged() {
     needsDisplay = true
-    for button in [keepButton, deleteButton, symbolButton] { button.holdsFill = showsHover }
+    symbolButton.holdsFill = showsHover
   }
 
   override func draw(_ dirtyRect: NSRect) {
@@ -601,9 +581,9 @@ final class DownloadRowView: NSView, NSDraggingSource {
   func snapshot() -> NSImage? {
     guard let bitmap = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
     isDrawnForDrag = true
-    controls.alphaValue = 0
+    symbolButton.alphaValue = 0
     cacheDisplay(in: bounds, to: bitmap)
-    controls.alphaValue = 1
+    symbolButton.alphaValue = 1
     isDrawnForDrag = false
     let image = NSImage(size: bounds.size)
     image.addRepresentation(bitmap)
@@ -688,7 +668,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
     return true
   }
 
-  /// What the row's menu and its controls do, for VoiceOver, which doesn't see
+  /// What the row's menu and its button do, for VoiceOver, which doesn't see
   /// them. Only Retry isn't in the menu.
   override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
     var actions = menuGroups().joined().map { item in action(item.title) { $0.run(item) } }
@@ -706,12 +686,12 @@ final class DownloadRowView: NSView, NSDraggingSource {
   }
 }
 
-/// A row's Cancel, Retry, Show in Finder, Keep or Delete: its glyph alone, in a box
-/// that takes a fill while the pointer is over the row. It remembers which of them it
-/// was when a press began, which its row compares with what it is at the click.
+/// A row's Cancel, Retry or Show in Finder: its glyph alone, in a box that takes a
+/// fill while the pointer is over the row. It remembers which of them it was when a
+/// press began, which its row compares with what it is at the click.
 final class RowSymbolButton: IconButton {
   enum Symbol: Equatable {
-    case cancel, retry, showInFinder, keep, delete
+    case cancel, retry, showInFinder
 
     /// The button of a row that offers one thing.
     init?(_ control: DownloadsLogic.Control) {
@@ -719,7 +699,7 @@ final class RowSymbolButton: IconButton {
       case .cancel: self = .cancel
       case .retry: self = .retry
       case .showInFinder: self = .showInFinder
-      case .decision, .none: return nil
+      case .none: return nil
       }
     }
 
@@ -728,8 +708,6 @@ final class RowSymbolButton: IconButton {
       case .cancel: "xmark"
       case .retry: "arrow.clockwise"
       case .showInFinder: "magnifyingglass"
-      case .keep: "checkmark"
-      case .delete: "trash"
       }
     }
 
@@ -747,14 +725,6 @@ final class RowSymbolButton: IconButton {
         String(
           localized: "Show in Finder", bundle: #bundle,
           comment: "Tooltip of the button on a finished download, in the sidebar's downloads list, and a download's menu item.")
-      case .keep:
-        String(
-          localized: "Keep", bundle: #bundle,
-          comment: "Tooltip of the button on a download Clair warns about, in the sidebar's downloads list. Keeps the file.")
-      case .delete:
-        String(
-          localized: "Delete", bundle: #bundle,
-          comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so.")
       }
     }
   }

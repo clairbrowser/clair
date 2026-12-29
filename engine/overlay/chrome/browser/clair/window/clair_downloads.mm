@@ -17,9 +17,12 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/download/download_status_updater.h"
+#include "chrome/browser/download/offline_item_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_item_impl.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -27,6 +30,8 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
+#include "net/base/filename_util.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
 
 @interface ClairChromiumDownload : NSObject <ClairDownload>
@@ -37,8 +42,8 @@
 @property(nonatomic) int64_t totalBytes;
 @property(nonatomic) NSTimeInterval timeLeft;
 @property(nonatomic, copy, nullable) NSDate* finishedAt;
-@property(nonatomic) BOOL needsDecision;
-@property(nonatomic, copy, nullable) NSString* warningText;
+@property(nonatomic) ClairDownloadFailure failure;
+@property(nonatomic, copy, nullable) NSString* failureText;
 @property(nonatomic) BOOL canResume;
 @property(nonatomic) BOOL isSeen;
 @end
@@ -55,6 +60,71 @@ constexpr char kFileBookmark[] = "bookmark";
 // The downloads list shows fewer, and the button goes further back only past
 // files that are gone; an older one is looked for where it was saved.
 constexpr size_t kMaxFiles = 20;
+
+// Why a download ended without its file, or NONE for one the user cancelled and
+// any other. Not for one an extension cancelled: Chromium doesn't tell.
+download::DownloadInterruptReason FailureOf(download::DownloadItem* item) {
+  if (item->GetState() == download::DownloadItem::INTERRUPTED) {
+    return item->GetLastReason();
+  }
+  if (item->GetState() != download::DownloadItem::CANCELLED) {
+    return download::DOWNLOAD_INTERRUPT_REASON_NONE;
+  }
+  const download::DownloadInterruptReason target_failure =
+      static_cast<download::DownloadItemImpl*>(item)->target_failure();
+  if (target_failure != download::DOWNLOAD_INTERRUPT_REASON_NONE) {
+    return target_failure;
+  }
+  // Chromium also cancels a page it can't save, as if it were shutting down.
+  return item->GetLastReason() ==
+                 download::DOWNLOAD_INTERRUPT_REASON_USER_CANCELED
+             ? download::DOWNLOAD_INTERRUPT_REASON_NONE
+             : item->GetLastReason();
+}
+
+// Says why `download` was interrupted: with Chromium's own words, but for those
+// that don't fit a row's status.
+void Explain(ClairChromiumDownload* download,
+             download::DownloadInterruptReason reason) {
+  switch (reason) {
+    case download::DOWNLOAD_INTERRUPT_REASON_NETWORK_DISCONNECTED:
+      download.failure = ClairDownloadFailureNoConnection;
+      return;
+    // "No file".
+    case download::DOWNLOAD_INTERRUPT_REASON_SERVER_BAD_CONTENT:
+      download.failure = ClairDownloadFailureFileNotAvailable;
+      return;
+    // "Shutdown", for a page that couldn't be saved.
+    case download::DOWNLOAD_INTERRUPT_REASON_USER_SHUTDOWN:
+    // "Download error", which says no more than that it failed.
+    case download::DOWNLOAD_INTERRUPT_REASON_FILE_FAILED:
+    case download::DOWNLOAD_INTERRUPT_REASON_FILE_HASH_MISMATCH:
+    case download::DOWNLOAD_INTERRUPT_REASON_SERVER_NO_RANGE:
+    case download::DOWNLOAD_INTERRUPT_REASON_SERVER_CROSS_ORIGIN_REDIRECT:
+      download.failure = ClairDownloadFailureOther;
+      return;
+    default:
+      download.failure = ClairDownloadFailureOther;
+      download.failureText = base::SysUTF16ToNSString(
+          OfflineItemUtils::GetFailStateMessage(
+              OfflineItemUtils::ConvertDownloadInterruptReasonToFailState(
+                  reason)));
+  }
+}
+
+// The name of the file it saves to, or the one Chromium would give it while it
+// has none.
+NSString* NameOf(download::DownloadItem* item) {
+  base::FilePath name = item->GetFileNameToReportUser().BaseName();
+  if (name.empty()) {
+    name = net::GenerateFileName(
+        item->GetURL(), item->GetContentDisposition(),
+        /*referrer_charset=*/std::string(), item->GetSuggestedFilename(),
+        item->GetMimeType(),
+        l10n_util::GetStringUTF8(IDS_DEFAULT_DOWNLOAD_FILENAME));
+  }
+  return base::SysUTF8ToNSString(name.AsUTF8Unsafe());
+}
 
 ClairDownloadState StateOf(download::DownloadItem* item) {
   switch (item->GetState()) {
@@ -288,9 +358,17 @@ NSArray<id<ClairDownload>>* ClairDownloads::Snapshot() {
   for (download::DownloadItem* item : session) {
     ClairChromiumDownload* download = [[ClairChromiumDownload alloc] init];
     download.downloadID = base::SysUTF8ToNSString(item->GetGuid());
-    download.fileName = base::SysUTF8ToNSString(
-        item->GetFileNameToReportUser().BaseName().AsUTF8Unsafe());
+    download.fileName = NameOf(item);
     download.state = StateOf(item);
+    if (item->GetState() == download::DownloadItem::CANCELLED &&
+        cancelled_by_extension_.contains(item->GetGuid())) {
+      download.state = ClairDownloadStateInterrupted;
+      download.failure = ClairDownloadFailureCancelledByExtension;
+    } else if (const download::DownloadInterruptReason reason = FailureOf(item);
+               reason != download::DOWNLOAD_INTERRUPT_REASON_NONE) {
+      download.state = ClairDownloadStateInterrupted;
+      Explain(download, reason);
+    }
     download.receivedBytes = item->GetReceivedBytes();
     download.totalBytes = std::max<int64_t>(item->GetTotalBytes(), 0);
     base::TimeDelta left;
@@ -299,7 +377,6 @@ NSArray<id<ClairDownload>>* ClairDownloads::Snapshot() {
                                   !item->GetEndTime().is_null()
                               ? item->GetEndTime().ToNSDate()
                               : nil;
-    download.needsDecision = item->IsDangerous() || item->IsInsecure();
     download.canResume = item->CanResume();
     download.isSeen = item->GetOpened() || seen_.contains(item->GetGuid());
     [snapshot addObject:download];
@@ -442,19 +519,6 @@ void ClairDownloads::Resume(const std::string& guid) {
   }
 }
 
-void ClairDownloads::Keep(const std::string& guid) {
-  // It finishes once neither holds it back, so the second is asked only of one
-  // that hasn't.
-  if (download::DownloadItem* item = Find(guid)) {
-    if (item->IsDangerous()) {
-      item->ValidateDangerousDownload();
-    }
-    if (item->IsInsecure()) {
-      item->ValidateInsecureDownload();
-    }
-  }
-}
-
 void ClairDownloads::Discard(const std::string& guid) {
   if (download::DownloadItem* item = Find(guid)) {
     item->Remove();
@@ -463,11 +527,15 @@ void ClairDownloads::Discard(const std::string& guid) {
 
 void ClairDownloads::MarkSeen() {
   for (download::DownloadItem* item : SessionItems()) {
-    if (item->GetState() == download::DownloadItem::COMPLETE) {
+    if (item->GetState() != download::DownloadItem::IN_PROGRESS) {
       seen_.insert(item->GetGuid());
     }
   }
   Changed();
+}
+
+void ClairDownloads::WillCancelForExtension(const std::string& guid) {
+  cancelled_by_extension_.insert(guid);
 }
 
 // A download starts once where it's saved is decided, after the save dialog
@@ -516,6 +584,10 @@ void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
 
 void ClairDownloads::OnDownloadCreated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
+  if (item->GetState() == download::DownloadItem::IN_PROGRESS) {
+    // One that failed and goes on ends again, which the user hasn't seen.
+    seen_.erase(item->GetGuid());
+  }
   if (IsFromThisSession(item)) {
     ReportIfStarted(item);
     KeepFile(manager, item);
@@ -538,6 +610,7 @@ void ClairDownloads::OnDownloadOpened(content::DownloadManager* manager,
 void ClairDownloads::OnDownloadRemoved(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   seen_.erase(item->GetGuid());
+  cancelled_by_extension_.erase(item->GetGuid());
   started_.erase(item->GetGuid());
   origins_.erase(item->GetGuid());
   ForgetFile(manager, item);

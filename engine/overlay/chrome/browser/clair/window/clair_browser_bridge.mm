@@ -1151,12 +1151,6 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
 }
 
-- (void)keepDownload:(NSString*)downloadID {
-  if (_browserWindow) {
-    ClairDownloads::Get().Keep(base::SysNSStringToUTF8(downloadID));
-  }
-}
-
 - (void)discardDownload:(NSString*)downloadID {
   if (_browserWindow) {
     ClairDownloads::Get().Discard(base::SysNSStringToUTF8(downloadID));

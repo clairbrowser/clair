@@ -78,3 +78,5 @@ clair/content-blocking-crates.patch
 clair/content-blocking-requests.patch
 clair/content-blocking-popups.patch
 clair/content-blocking-frames.patch
+clair/no-insecure-download-check.patch
+clair/cancelled-download-reason.patch

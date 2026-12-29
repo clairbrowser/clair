@@ -420,6 +420,10 @@ bool ShowNewDownload(download::DownloadItem* item) {
   return IsNativeWindow(browser);
 }
 
+void WillCancelDownloadForExtension(download::DownloadItem* item) {
+  ClairDownloads::Get().WillCancelForExtension(item->GetGuid());
+}
+
 void RegisterProfilePrefOverrides(user_prefs::PrefRegistrySyncable* registry) {
   for (const char* pref : kOffPrefs) {
     registry->SetDefaultPrefValue(pref, base::Value(false));
