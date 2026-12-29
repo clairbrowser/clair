@@ -598,7 +598,6 @@ final class TabSwitcherCardView: ElementView {
     for view in [preview, border, label] + paneIcons + [recordingDot] as [NSView] { addSubview(constrained: view) }
     for icon in [tabIcon] + paneIcons {
       icon.faviconSize = SwitcherLayout.faviconSize
-      icon.adaptsFavicon = true
       icon.translatesAutoresizingMaskIntoConstraints = false
       NSLayoutConstraint.activate([
         icon.widthAnchor.constraint(equalToConstant: SwitcherLayout.faviconSize),

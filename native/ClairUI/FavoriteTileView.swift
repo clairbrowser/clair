@@ -182,6 +182,8 @@ final class FavoriteTileView: TitledElementView {
     ring.isHidden = !content.showsActive
     shownShadow.isHidden = !content.showsActive
     if let peek = content.peek { badge.show(peek) }
+    // The badge lies on the tile, as its icons do.
+    badge.isOnLightFill = content.showsActive
     showBadge(content.peek != nil, animated: !isNew)
     let showsDot = content.indicators.isRecording && !content.isSplit
     recordingDot.isShared = content.indicators.contains(.shared)
@@ -244,7 +246,6 @@ final class FavoriteTileView: TitledElementView {
       // The icon fills its segment and draws in the middle of it.
       let icon = PageIconView()
       icon.faviconSize = Metrics.FavoriteTile.iconSize
-      icon.adaptsFavicon = true
       addSubview(constrained: icon, positioned: .below, relativeTo: ring)
       icons.append(icon)
       constraints += [
@@ -502,7 +503,7 @@ final class FavoriteTileView: TitledElementView {
     if let icon {
       let side = Metrics.FavoriteTile.iconSize
       // The lifted tile is light in Dark Mode too.
-      PageIconView.drawAdapted(
+      FaviconDrawing.draw(
         icon, in: CGRect(x: pixel(rect.midX - side / 2), y: pixel(rect.midY - side / 2), width: side, height: side),
         onDark: false)
       return

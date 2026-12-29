@@ -151,6 +151,13 @@ The first 40 points of the page area beside the docked sidebar SHALL offer no sp
 - **WHEN** the user drags a tab from the docked sidebar 30 points into the page
 - **THEN** the page stays where it is, the drag still shows the tab's row, and a drop there does nothing
 
+### Requirement: The favicon on a dragged tab's card
+The favicon on the card a tab dragged over the page turns into SHALL be drawn as a row's (`sidebar`, `A row's favicon`), for the card it lies on, white in Light Mode and dark grey in Dark Mode.
+
+#### Scenario: A black glyph in Dark Mode
+- **WHEN** the Mac is in Dark Mode and the user drags a tab whose favicon is a black shape on nothing over the page
+- **THEN** the card shows the shape in white above the tab's title
+
 ### Requirement: Dragging a tab without a favicon
 For a page without a favicon, the card a tab dragged over the page turns into SHALL show the square of a row without a favicon (`sidebar`, `A row without a favicon`), in the colour of the card's title.
 

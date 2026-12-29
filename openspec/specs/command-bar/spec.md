@@ -95,6 +95,13 @@ The icon before the field SHALL say what Return opens: the icon of the row the a
 - **WHEN** the user types `wikipedia.org`, whose icon the profile has, and presses Tab
 - **THEN** the magnifier is before the site's name
 
+### Requirement: The favicon before the field
+A page's favicon before the field SHALL be drawn as a row's that isn't selected ("A row's favicon").
+
+#### Scenario: A black glyph in Dark Mode
+- **WHEN** the Mac is in Dark Mode and the user presses Cmd+L on a page whose favicon is a black shape on nothing
+- **THEN** the shape before the address is white
+
 ### Requirement: Suggestions from Chromium's autocomplete
 As the user types, the command bar SHALL list suggestions from Chromium's autocomplete for the window's profile, from the sources the omnibox uses: what-you-typed, history, bookmarks, open tabs and the default search engine. A bookmark SHALL be suggested by its title or URL even if the user has never visited it, and a page that's both visited and bookmarked SHALL be listed once. The first row SHALL be selected.
 
@@ -151,6 +158,17 @@ A suggestion's icon SHALL be the page's favicon when the profile's favicon datab
 #### Scenario: Open tab
 - **WHEN** a bookmarked page is open in a tab and the user types part of its address
 - **THEN** its "Switch to Tab" row shows the page's favicon, or a globe without one, not the bookmark icon
+
+### Requirement: A row's favicon
+A row's favicon SHALL have rounded corners, a continuous radius of 22 % of its side. The selected row's SHALL be on a white tile, in Dark Mode too. One that is only a black or a white shape SHALL be drawn in an ink that shows where its own colour would be lost: on a row that isn't selected, white at 92 % for a black one in Dark Mode and black at 85 % for a white one in Light Mode; on the selected row's tile, the row's accent colour for a white one.
+
+#### Scenario: A black glyph in Dark Mode
+- **WHEN** the Mac is in Dark Mode and a row that isn't selected is for a page whose favicon is a black shape on nothing
+- **THEN** the row shows the shape in white, and in black on the white tile once the row is selected
+
+#### Scenario: A white glyph on the selected row
+- **WHEN** the selected row is for a page whose favicon is a white shape on nothing
+- **THEN** its tile shows the shape in the accent colour
 
 ### Requirement: Switching to an open tab
 A suggestion for a page that is already open in a tab of the same profile SHALL show "Switch to Tab" and an arrow at its end, and choosing it SHALL activate that tab, in its window, instead of opening the page again. Its icon SHALL be the page's favicon, or, for a page without one, a globe, as in Arc, not an icon for open tabs.

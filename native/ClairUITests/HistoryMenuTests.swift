@@ -41,6 +41,20 @@ struct HistoryMenuTests {
     #expect(builder.menu.items[1].image === HistoryMenuBuilder.placeholderIcon)
   }
 
+  /// A black or white glyph is a template, which a menu draws in its text's
+  /// colour, a highlighted item's too; any other favicon keeps its own.
+  @Test func onlyAGlyphTakesTheTextsColour() {
+    func glyph(_ color: NSColor) -> NSImage {
+      NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+        color.setFill()
+        rect.insetBy(dx: 8, dy: 8).fill()
+        return true
+      }
+    }
+    #expect([NSColor.black, .white, .red].map { HistoryMenuBuilder.icon(glyph($0)).isTemplate } == [true, true, false])
+    #expect(!HistoryMenuBuilder.icon(Self.favicon(.black)).isTemplate)
+  }
+
   @Test func lateFaviconUpdatesTheOpenMenuInPlace() throws {
     let browser = browserWithBackHistory()
     let builder = try #require(HistoryMenuBuilder(browser: browser, direction: .back))

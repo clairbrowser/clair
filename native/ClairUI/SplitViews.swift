@@ -310,8 +310,7 @@ enum DraggedPageCard {
       BlankPageIcon.dragCard.draw(in: place)
       return
     }
-    NSGraphicsContext.current?.imageInterpolation = .high
-    icon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    FaviconDrawing.draw(icon, in: place, onDark: NSAppearance.currentDrawing().isDark)
   }
 }
 

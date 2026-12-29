@@ -177,7 +177,7 @@ enum PinFill {
 }
 
 /// The ink a favicon of one colour is drawn in where its own would be lost
-/// (`PageIconView.adaptsFavicon`).
+/// (`FaviconDrawing`).
 enum FaviconFill {
   static func inkColor(onDark: Bool) -> NSColor {
     onDark ? NSColor(white: 1, alpha: 0.92) : NSColor(white: 0, alpha: 0.85)

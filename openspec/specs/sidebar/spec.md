@@ -540,7 +540,7 @@ A line 1 point thick SHALL show across the top or the bottom edge of the tab lis
 - **THEN** neither line shows
 
 ### Requirement: A row's favicon
-The favicon on a tab's row, in a split's chip and in a folder's popover SHALL have rounded corners, 3.5 points of its 16. One of a single colour that would be lost on the sidebar, dark in Dark Mode or light in Light Mode, SHALL be drawn in white at 92 % in Dark Mode and in black at 85 % in Light Mode.
+The favicon on a tab's row, in a split's chip, in a folder's popover and in a Peek's badge on a row SHALL have rounded corners, 3.5 points of its 16. One that is only a black or a white shape, and would be lost on the sidebar, black in Dark Mode or white in Light Mode, SHALL be drawn in white at 92 % in Dark Mode and in black at 85 % in Light Mode.
 
 #### Scenario: A black favicon in Dark Mode
 - **WHEN** the Mac is in Dark Mode and a tab's favicon is a black shape on nothing
@@ -812,6 +812,17 @@ A press held on back or forward for 0.75 seconds SHALL open the button's history
 #### Scenario: Press dragged off
 - **WHEN** the user presses back, moves the pointer off it within 0.75 seconds and keeps holding
 - **THEN** no menu opens, and letting go does nothing
+
+### Requirement: A menu item's favicon
+A page's favicon in the back and forward buttons' menus, in Split with Tab's lists and in a split's menu SHALL have the rounded corners of "A row's favicon". One that is only a black or a white shape SHALL be drawn in the colour of its item's text, a highlighted item's included, and SHALL follow the menu's appearance.
+
+#### Scenario: A black glyph in Dark Mode
+- **WHEN** the Mac is in Dark Mode and a menu lists a page whose favicon is a black shape on nothing
+- **THEN** the item shows the shape in white, as its title
+
+#### Scenario: A white glyph in Light Mode
+- **WHEN** the Mac is in Light Mode, a menu lists a page whose favicon is a white shape on nothing, and the pointer comes over its item
+- **THEN** the shape is dark, as the title, and turns white with it as the item is highlighted
 
 ### Requirement: A menu item without a favicon
 In Split with Tab's lists and in a split's menu, the item of a page without a favicon SHALL show a rounded square in the favicon's place, as in Arc: 14 points across with 3-point corners, in the middle of the favicon's 16 points, in the menu's text colour at 35 % of its opacity in Light and Dark Mode.

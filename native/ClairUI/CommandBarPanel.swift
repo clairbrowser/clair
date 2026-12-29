@@ -190,7 +190,6 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     /// The icon's column, over the rows' icons', and the icon of a page in it.
     static let iconColumn: CGFloat = 24
     static let iconSize: CGFloat = 20
-    static let iconCornerRadius: CGFloat = 5
     /// The line between the field and the rows, inset each side.
     static let dividerInset: CGFloat = 16
     static let dividerHeight: CGFloat = 1
@@ -236,7 +235,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   private let iconSlot = NSView()
   private let magnifier = SymbolElementView("magnifyingglass", size: 16, color: .labelColor)
   private let globe = SymbolElementView("globe", size: 16, color: .labelColor)
-  private let pageIcon = FieldIconView()
+  private let pageIcon = PageIconView(.image, identifier: "clair.commandBarPageIcon")
   private let chip = KeywordChipView()
   let field = OverlayTextField()
   private let hint = KeywordHintView()
@@ -338,6 +337,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
       ])
     }
     globe.isHidden = true
+    pageIcon.faviconSize = Metrics.iconSize
     pageIcon.isHidden = true
     NSLayoutConstraint.activate([
       iconSlot.widthAnchor.constraint(equalToConstant: Metrics.iconColumn),
@@ -459,7 +459,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   private func showIcon(_ icon: CommandBarFieldIcon) {
     var image: NSImage?
     if case .image(let shown) = icon { image = shown }
-    pageIcon.image = image
+    pageIcon.icon = image.map { .favicon($0) }
     pageIcon.isHidden = image == nil
     globe.isHidden = icon != .page
     magnifier.isHidden = icon != .search
@@ -717,35 +717,6 @@ final class OverlayTextField: NSTextField {
   /// Whether an input method is composing text in the field.
   var hasMarkedText: Bool {
     (currentEditor() as? NSTextView)?.hasMarkedText() ?? false
-  }
-}
-
-/// A page's icon before the field, with rounded corners.
-private final class FieldIconView: NSView {
-  var image: NSImage? {
-    didSet { if image !== oldValue { needsDisplay = true } }
-  }
-
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    wantsLayer = true
-    layer?.cornerCurve = .continuous
-    layer?.cornerRadius = CommandBarPanelView.Metrics.iconCornerRadius
-    layer?.masksToBounds = true
-    setAccessibilityElement(true)
-    setAccessibilityRole(.image)
-    setAccessibilityIdentifier("clair.commandBarPageIcon")
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
-  override func isAccessibilityEnabled() -> Bool { true }
-
-  override func draw(_ dirtyRect: NSRect) {
-    NSGraphicsContext.current?.imageInterpolation = .high
-    image?.draw(in: bounds)
   }
 }
 
@@ -1195,6 +1166,11 @@ private final class RowIconView: NSView {
     NSSize(width: SuggestionRowView.Metrics.tileSize, height: SuggestionRowView.Metrics.tileSize)
   }
 
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    needsDisplay = true
+  }
+
   /// The favicon, or the symbol `name` at the body font's size, 13 pt.
   func show(_ image: NSImage?, symbol name: String) {
     self.image = image
@@ -1211,19 +1187,12 @@ private final class RowIconView: NSView {
       context.cgContext.setFillColor(.white)
       context.cgContext.fillPath()
     }
-    context.imageInterpolation = .high
     let inset = (metrics.tileSize - metrics.iconSize) / 2
-    let place = bounds.insetBy(dx: inset, dy: inset)
-    // A white glyph, lost on the tile, takes the row's colour.
-    let isLost = isSelected && IconColor.glyphTone(of: image) == .white
-    if isLost { context.cgContext.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
-    image.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    if isLost {
-      context.cgContext.setBlendMode(.sourceIn)
-      context.cgContext.setFillColor(OverlayStyle.accentColor.cgColor)
-      context.cgContext.fill(place)
-      context.cgContext.endTransparencyLayer()
-    }
+    // The tile is white in Dark Mode too, and a white glyph on it takes the
+    // row's colour.
+    FaviconDrawing.draw(
+      image, in: bounds.insetBy(dx: inset, dy: inset), onDark: effectiveAppearance.isDark && !isSelected,
+      ink: isSelected ? OverlayStyle.accentColor : nil)
   }
 }
 

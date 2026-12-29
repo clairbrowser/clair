@@ -477,7 +477,6 @@ final class FolderPopoverRowView: ElementView {
     for view in iconViews { view.removeFromSuperview() }
     iconViews = (0..<count).map { _ in
       let icon = PageIconView()
-      icon.adaptsFavicon = true
       icons.addArrangedSubview(icon)
       NSLayoutConstraint.activate([
         icon.widthAnchor.constraint(equalToConstant: Metrics.Row.iconSize),
