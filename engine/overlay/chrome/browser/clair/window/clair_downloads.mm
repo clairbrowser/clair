@@ -4,6 +4,7 @@
 
 #include "chrome/browser/clair/window/clair_downloads.h"
 
+#include <errno.h>
 #include <limits.h>
 #include <sys/fsgetpath.h>
 #include <sys/mount.h>
@@ -222,18 +223,52 @@ std::string IdentityOf(const base::FilePath& path) {
              : std::string();
 }
 
-// The file with this identity on the volume `beside` is on, or nil.
-NSURL* FileWithIdentity(const std::string& identity,
-                        const base::FilePath& beside) {
+// Where the file with this identity is on the volume `beside` is on: empty when
+// there's none, and nullopt when that can't be told.
+std::optional<base::FilePath> PathOfIdentity(const std::string& identity,
+                                             const base::FilePath& beside) {
   uint64_t file_id = 0;
   struct statfs volume;
-  std::string path(PATH_MAX, '\0');
   if (!base::StringToUint64(identity, &file_id) ||
-      statfs(beside.value().c_str(), &volume) != 0 ||
-      fsgetpath(path.data(), path.size(), &volume.f_fsid, file_id) <= 0) {
+      statfs(beside.value().c_str(), &volume) != 0) {
+    return std::nullopt;
+  }
+  std::string path(PATH_MAX, '\0');
+  if (fsgetpath(path.data(), path.size(), &volume.f_fsid, file_id) > 0) {
+    return base::FilePath(path.c_str());
+  }
+  return errno == ENOENT ? std::make_optional<base::FilePath>() : std::nullopt;
+}
+
+// A bookmark of the file as it's kept in the prefs, or nullopt when it can't be
+// made.
+std::optional<std::string> BookmarkOf(const base::FilePath& path) {
+  NSData* bookmark = [base::apple::FilePathToNSURL(path)
+             bookmarkDataWithOptions:0
+      includingResourceValuesForKeys:nil
+                       relativeToURL:nil
+                               error:nil];
+  return bookmark ? std::make_optional(
+                        base::Base64Encode(base::apple::NSDataToSpan(bookmark)))
+                  : std::nullopt;
+}
+
+// Where a kept file's bookmark leads, or nil.
+NSURL* ResolveBookmark(const base::DictValue& kept) {
+  const std::string* text = kept.FindString(kFileBookmark);
+  std::optional<std::vector<uint8_t>> bookmark =
+      text ? base::Base64Decode(*text) : std::nullopt;
+  if (!bookmark || bookmark->empty()) {
     return nil;
   }
-  return base::apple::FilePathToNSURL(base::FilePath(path.c_str()));
+  return [NSURL
+      URLByResolvingBookmarkData:[NSData dataWithBytes:bookmark->data()
+                                                length:bookmark->size()]
+                         options:NSURLBookmarkResolutionWithoutUI |
+                                 NSURLBookmarkResolutionWithoutMounting
+                   relativeToURL:nil
+             bookmarkDataIsStale:nil
+                           error:nil];
 }
 
 // The window whose browser has this session ID, if it's still open.
@@ -399,23 +434,69 @@ void ClairDownloads::KeepFile(content::DownloadManager* manager,
       KeptFile(PrefsOf(manager)->GetList(kFilesPref), item->GetGuid())) {
     return;
   }
-  NSData* bookmark =
-      [base::apple::FilePathToNSURL(item->GetTargetFilePath())
-                 bookmarkDataWithOptions:0
-          includingResourceValuesForKeys:nil
-                           relativeToURL:nil
-                                   error:nil];
+  const base::FilePath& path = item->GetTargetFilePath();
+  std::optional<std::string> bookmark = BookmarkOf(path);
   if (!bookmark) {
     return;
   }
+  const std::string identity = IdentityOf(path);
+  LeavePath(path, identity);
   ScopedListPrefUpdate files(PrefsOf(manager), kFilesPref);
   files->Append(base::DictValue()
                     .Set(kFileID, item->GetGuid())
-                    .Set(kFileBookmark,
-                         base::Base64Encode(base::apple::NSDataToSpan(bookmark)))
-                    .Set(kFileIdentity, IdentityOf(item->GetTargetFilePath())));
+                    .Set(kFileBookmark, *std::move(bookmark))
+                    .Set(kFileIdentity, identity));
   while (files->size() > kMaxFiles) {
     files->erase(files->begin());
+  }
+}
+
+void ClairDownloads::LeavePath(const base::FilePath& path,
+                               const std::string& identity) {
+  if (identity.empty()) {
+    return;
+  }
+  for (const auto& [profile, notifier] : notifiers_) {
+    content::DownloadManager* manager = notifier->GetManager();
+    if (!manager) {
+      continue;
+    }
+    // By the download's GUID.
+    std::map<std::string, std::string> bookmarks;
+    for (const base::Value& value : PrefsOf(manager)->GetList(kFilesPref)) {
+      const base::DictValue* kept = value.GetIfDict();
+      const std::string* guid = kept ? kept->FindString(kFileID) : nullptr;
+      const std::string* its = kept ? kept->FindString(kFileIdentity) : nullptr;
+      if (!guid || !its || its->empty() || *its == identity) {
+        continue;
+      }
+      NSURL* file = ResolveBookmark(*kept);
+      if (!file || IdentityOf(base::apple::NSURLToFilePath(file)) != identity) {
+        continue;
+      }
+      const std::optional<base::FilePath> own = PathOfIdentity(*its, path);
+      if (!own) {
+        continue;
+      }
+      // Its file is gone for good: a bookmark that leads nowhere.
+      std::optional<std::string> bookmark =
+          own->empty() ? std::make_optional<std::string>() : BookmarkOf(*own);
+      if (bookmark) {
+        bookmarks[*guid] = *std::move(bookmark);
+      }
+    }
+    if (bookmarks.empty()) {
+      continue;
+    }
+    ScopedListPrefUpdate files(PrefsOf(manager), kFilesPref);
+    for (base::Value& value : *files) {
+      base::DictValue* kept = value.GetIfDict();
+      const std::string* guid = kept ? kept->FindString(kFileID) : nullptr;
+      if (auto found = guid ? bookmarks.find(*guid) : bookmarks.end();
+          found != bookmarks.end()) {
+        kept->Set(kFileBookmark, found->second);
+      }
+    }
   }
 }
 
@@ -473,30 +554,19 @@ NSURL* ClairDownloads::CurrentFile(content::DownloadManager* manager,
   NSURL* file = nil;
   if (const base::DictValue* kept = KeptFile(
           PrefsOf(manager)->GetList(kFilesPref), item->GetGuid())) {
-    const std::string* text = kept->FindString(kFileBookmark);
-    std::optional<std::vector<uint8_t>> bookmark =
-        text ? base::Base64Decode(*text) : std::nullopt;
-    if (!bookmark) {
-      return nil;
-    }
-    file = [NSURL
-        URLByResolvingBookmarkData:[NSData dataWithBytes:bookmark->data()
-                                                  length:bookmark->size()]
-                           options:NSURLBookmarkResolutionWithoutUI |
-                                   NSURLBookmarkResolutionWithoutMounting
-                     relativeToURL:nil
-               bookmarkDataIsStale:nil
-                             error:nil];
+    file = ResolveBookmark(*kept);
     // A bookmark leads to whatever is at the file's old path before it looks for
     // the file itself. Another file there is this one all the same when an app
     // saved it, which puts a new file in the old one's place, unless it's another
-    // download's.
+    // download's: LeavePath wrote the bookmark anew for one that saved there, but
+    // not in a profile that wasn't loaded, or for one the user put there.
     const std::string* identity = kept->FindString(kFileIdentity);
     if (file && identity && !identity->empty()) {
       const base::FilePath path = base::apple::NSURLToFilePath(file);
       const std::string found = IdentityOf(path);
       if (!found.empty() && found != *identity && IsFileOfAnother(item, found)) {
-        file = FileWithIdentity(*identity, path);
+        const std::optional<base::FilePath> own = PathOfIdentity(*identity, path);
+        file = own && !own->empty() ? base::apple::FilePathToNSURL(*own) : nil;
       }
     }
   } else if (!item->GetTargetFilePath().empty()) {

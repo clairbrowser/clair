@@ -47,7 +47,8 @@ class DownloadItem;
 //                              "file": "<the file's ID on its volume>" }, … ]
 //
 // The file's ID tells it from a later download that took its old path, which is
-// where the bookmark leads first. One kept before there was an ID has none.
+// where the bookmark leads first; the bookmark is then made anew, empty when the
+// file is gone. One kept before there was an ID has none.
 //
 // The oldest first, at most kMaxFiles of them. A download Chromium forgets, as
 // when the user clears the browsing data, takes its bookmark with it, and an
@@ -133,6 +134,10 @@ class ClairDownloads : public ProfileManagerObserver,
   // one that's known to have saved it, or that saved to its path later.
   bool IsFileOfAnother(download::DownloadItem* item,
                        const std::string& identity);
+  // A download saved the file with this identity to `path`: the bookmarks that
+  // would lead there are made anew where their own files are, so that they still
+  // do once that download is forgotten.
+  void LeavePath(const base::FilePath& path, const std::string& identity);
   // Keeps a bookmark of a finished download's file, unless it has one.
   void KeepFile(content::DownloadManager* manager,
                 download::DownloadItem* item);

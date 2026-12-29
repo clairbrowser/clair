@@ -404,7 +404,7 @@ Clair SHALL follow a downloaded file that's moved or renamed on its volume, afte
 
 #### Scenario: Another download at the old path
 - **WHEN** the user downloads "report.pdf", moves it to another folder, downloads another "report.pdf" and opens the downloads list
-- **THEN** each row opens its own file
+- **THEN** each row opens its own file, the older one also once the later one was removed from the list
 
 #### Scenario: File edited in place
 - **WHEN** the user edits a downloaded file where it is, in an app that saves by putting a new file in its place, and opens the downloads list
