@@ -10,6 +10,7 @@ import SwiftUI
 /// page here. The window opens on General each time.
 enum SettingsPage: String, CaseIterable {
   case general
+  case privacy
   case profiles
   case links
   case advanced
@@ -20,6 +21,10 @@ enum SettingsPage: String, CaseIterable {
       String(
         localized: "General", bundle: #bundle,
         comment: "Settings window: the toolbar button and title of the General page.")
+    case .privacy:
+      String(
+        localized: "Privacy", bundle: #bundle,
+        comment: "Settings window: the toolbar button and title of the page about blocking ads and trackers.")
     case .profiles:
       String(
         localized: "Profiles", bundle: #bundle,
@@ -38,6 +43,8 @@ enum SettingsPage: String, CaseIterable {
   var symbol: String {
     switch self {
     case .general: "gearshape"
+    // As Dia's Privacy.
+    case .privacy: "shield.lefthalf.filled"
     case .profiles: "person.2"
     case .links: "macwindow.on.rectangle"
     case .advanced: "slider.horizontal.3"
@@ -464,19 +471,26 @@ final class SettingsWindowController: NSObject {
   private let defaultBrowser = DefaultBrowser()
   let profiles: ProfilesPageState
   private let warnBeforeQuitting: WarnBeforeQuitting
-  /// The window's dialogs: the profile dialogs, Link Rules and the data reset.
+  let contentBlocking: ContentBlockingModel
+  /// The window's dialogs: the filter lists, the profile dialogs, Link Rules and
+  /// the data reset.
   private(set) var dialogs: ClairDialogPresenter?
 
   /// The one Settings window, once it has been opened. Closing only hides it.
   private(set) var window: NSWindow?
   private var becameKey: NSObjectProtocol?
 
-  /// `spaces` is the app's model of Spaces and profiles, a new one over
-  /// `host` when nil.
-  init(host: any ClairHost, spaces: SpacesModel? = nil, defaults: UserDefaults = .standard) {
+  /// `spaces` is the app's model of Spaces and profiles, and `contentBlocking`
+  /// of what's blocked, new ones over `host` when nil.
+  init(
+    host: any ClairHost, spaces: SpacesModel? = nil, contentBlocking: ContentBlockingModel? = nil,
+    defaults: UserDefaults = .standard
+  ) {
     self.host = host
     self.defaults = defaults
-    profiles = ProfilesPageState(spaces: spaces ?? SpacesModel(host: host), host: host)
+    let spaces = spaces ?? SpacesModel(host: host)
+    profiles = ProfilesPageState(spaces: spaces, host: host)
+    self.contentBlocking = contentBlocking ?? ContentBlockingModel(host: host, spaces: spaces)
     warnBeforeQuitting = WarnBeforeQuitting(host: host)
   }
 
@@ -526,6 +540,14 @@ final class SettingsWindowController: NSObject {
     show()
   }
 
+  /// "Customize…" on the Privacy page: the filter lists, in a dialog on the
+  /// Settings window. A list's page opens behind them.
+  @discardableResult
+  func showBlockLists() -> ClairDialog? {
+    guard let dialogs else { return nil }
+    return BlockListsDialog.show(on: dialogs, model: contentBlocking) { [weak self] in self?.host.open($0) }
+  }
+
   /// "Link Rules…": the rules and Spaces as they are now, in a dialog on the
   /// Settings window. Ignored while it's already open.
   @discardableResult
@@ -552,6 +574,8 @@ final class SettingsWindowController: NSObject {
     let view: AnyView =
       switch page {
       case .general: AnyView(GeneralSettingsView(defaultBrowser: defaultBrowser))
+      case .privacy:
+        AnyView(PrivacySettingsView(model: contentBlocking) { [weak self] in self?.showBlockLists() })
       case .profiles: AnyView(ProfilesSettingsView(state: profiles, actions: self))
       case .links: AnyView(LinksSettingsView { [weak self] in self?.showLinkRules() })
       case .advanced:

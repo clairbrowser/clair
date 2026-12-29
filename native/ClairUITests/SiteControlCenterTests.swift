@@ -180,12 +180,12 @@ struct SiteControlCenterViewTests {
     let buttons = elements.dropFirst().map {
       let label = $0.accessibilityLabel() ?? ""
       return "\($0.accessibilityIdentifier()) \(label.isEmpty ? $0.accessibilityTitle() ?? "" : label)"
-    }
+    }.filter { $0 != " " }  // The settings' own texts, which have a value alone.
     #expect(
       buttons == [
         "clair.siteControlsExtension Pinned", "pin.fill Unpin", "clair.siteControlsExtension Off",
-        "clair.siteControlsExtension Zebra", "clair.addExtension Add Extension", "clair.siteInfo Secure",
-        "clair.siteControlsMore More options",
+        "clair.siteControlsExtension Zebra", "clair.addExtension Add Extension",
+        "clair.blockAds Block Ads & Trackers", "clair.siteInfo Secure", "clair.siteControlsMore More options",
       ])
     #expect(elements.last?.accessibilityRole() == .menuButton)
     #expect(content.siteInfo.accessibilityHelp() == "Site Info")
@@ -228,7 +228,8 @@ struct SiteControlCenterViewTests {
     let add = frame(content.grid.addTile)
     #expect(add.minX == first.minX + 56 && add.minY == fifth.minY)
     let pill = frame(content.siteInfo), more = frame(content.more)
-    #expect(pill.minX == 14 && pill.height == 32 && pill.minY == add.maxY + 13 + 1 + 12)
+    #expect(pill.minX == 14 && pill.height == 32)
+    #expect(nearly(pill.minY - frame(content.blockAds).maxY, 13 + 1 + 12, in: content))
     let text = ink(content.siteInfo.label), lock = ink(content.siteInfo.lock)
     #expect(nearly(lock.minX - pill.minX, 12, in: content) && nearly(pill.maxX - text.maxX, 12, in: content))
     #expect(nearly(text.minX - lock.maxX, 6, in: content), "\(lock) and \(text)")
@@ -240,20 +241,25 @@ struct SiteControlCenterViewTests {
     w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
     #expect(nearly(ink(content.settingsHeading).minY - frame(content.grid.addTile).maxY, 15, in: content))
+    #expect(nearly(frame(content.suggestSafari).minY - frame(content.blockAds).maxY, 10, in: content))
     #expect(nearly(frame(content.siteInfo).minY - frame(content.suggestSafari).maxY, 13 + 1 + 12, in: content))
+    // A page of Clair's own, with no setting.
+    w.browser.addTab(title: "New Tab", url: "chrome://newtab/")
+    settle()
+    #expect(frame(content.more).minY == frame(content.grid.addTile).maxY + 13 + 1 + 12)
   }
 
-  /// With no extension, and with many rows, each without the "Settings"
-  /// section and with it.
+  /// With no extension, and with many rows, each with no switch in the
+  /// "Settings" section, with one and with both.
   @Test(arguments: [0, 40])
   func itsLayoutIsSound(extensions: Int) {
     w.browser.setExtensionActions(
       (0..<extensions).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: $0 == 1) })
-    for url in ["https://a.com/", "https://www.netflix.com/"] {
+    for (url, switches) in [("chrome://settings/", 0), ("https://a.com/", 1), ("https://www.netflix.com/", 2)] {
       w.browser.addTab(title: "Page", url: url)
       let view = SiteControlCenterView(model: w.model, actions: nil) {}
       let size = view.contentSize()
-      #expect(view.suggestSafari.isHidden == (url == "https://a.com/"))
+      #expect([view.blockAds, view.suggestSafari].filter { !$0.isHidden }.count == switches)
       expectSoundLayout(of: view, sizes: [size])
     }
   }
@@ -282,17 +288,24 @@ struct SiteControlCenterViewTests {
     w.model.protectedMedia.setOff(true, for: "netflix.com")
     view.layoutSubtreeIfNeeded()
     #expect(!view.suggestSafari.isOn)
+    #expect(!view.blockAds.isHidden && !view.blockAds.isEnabled && !view.blockAds.isOn)
+    w.host.setEnabledBlockListIDs(["polish"], asDefaults: false)
+    view.layoutSubtreeIfNeeded()
+    #expect(view.blockAds.isEnabled && view.blockAds.isOn)
+    w.host.setContentBlockingExcluded(true, forSite: "netflix.com")
+    view.layoutSubtreeIfNeeded()
+    #expect(view.blockAds.isEnabled && !view.blockAds.isOn)
     w.browser.addTab(title: "Settings", url: "chrome://settings/")
     view.layoutSubtreeIfNeeded()
     #expect(view.siteInfo.isHidden)
   }
 
-  /// The "Settings" section shows for a known service's page alone, and for
-  /// any page of a site it's off for, and the popover is as tall as it was
-  /// without it.
+  /// The "Settings" section shows for every web page. The Safari switch shows
+  /// for a known service's page alone, and for any page of a site it's off
+  /// for, and the popover is as tall as it was without it.
   @Test func theSettingsShowForTheSitesThatHaveOne() {
     let plain = controller.preferredContentSize
-    #expect(content.settingsHeading.isHidden && content.suggestSafari.isHidden)
+    #expect(!content.settingsHeading.isHidden && !content.blockAds.isHidden && content.suggestSafari.isHidden)
     w.browser.addTab(title: "Spotify", url: "https://open.spotify.com/")
     settle()
     #expect(!content.settingsHeading.isHidden && !content.suggestSafari.isHidden)
@@ -306,8 +319,46 @@ struct SiteControlCenterViewTests {
     #expect(!content.suggestSafari.isHidden && !content.suggestSafari.isOn)
     w.browser.addTab(title: "Page", url: "https://a.com/")
     settle()
-    #expect(content.settingsHeading.isHidden && content.suggestSafari.isHidden)
+    #expect(content.suggestSafari.isHidden)
     #expect(controller.preferredContentSize == plain)
+    w.browser.addTab(title: "New Tab", url: "chrome://newtab/")
+    settle()
+    #expect(content.settingsHeading.isHidden && content.blockAds.isHidden)
+    #expect(controller.preferredContentSize.height < plain.height)
+  }
+
+  /// "Switching blocking off for a site": each way is one change for the
+  /// page's site and one reload, and the popover stays. With every category
+  /// off, a click on the switch or on its label changes nothing.
+  @Test func theBlockingSwitchIsTheSites() throws {
+    w.host.setEnabledBlockListIDs(["easylist"], asDefaults: false)
+    w.browser.addTab(title: "News", url: "https://news.example.com/article")
+    settle()
+    let before = w.browser.commands.count
+    var reloads: [String] { Array(w.browser.commands.dropFirst(before)) }
+    #expect(content.blockAds.isOn)
+    content.blockAds.toggle.performClick(nil)
+    settle()
+    #expect(w.host.contentBlockingExcludedSites == ["example.com"])
+    #expect(reloads == ["reload"] && !content.blockAds.isOn)
+    content.blockAds.toggle.performClick(nil)
+    settle()
+    #expect(w.host.contentBlockingExcludedSites.isEmpty)
+    #expect(reloads == ["reload", "reload"] && content.blockAds.isOn)
+
+    w.host.setContentBlockingExcluded(true, forSite: "example.com")
+    w.host.setEnabledBlockListIDs([], asDefaults: false)
+    settle()
+    #expect(!content.blockAds.isOn && !content.blockAds.isEnabled)
+    content.blockAds.toggle.performClick(nil)
+    let row = content.blockAds
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseUp, location: row.convert(NSPoint(x: 5, y: row.bounds.midY), to: nil), modifierFlags: [],
+        timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    row.mouseUp(with: event)
+    #expect(w.host.contentBlockingExcludedSites == ["example.com"])
+    #expect(reloads.count == 2 && log.dismissed == 0)
   }
 
   /// On a page that is no known service's, the switch shows once the message

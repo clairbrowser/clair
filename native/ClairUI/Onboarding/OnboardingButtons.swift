@@ -16,7 +16,7 @@ struct OnboardingButtons {
     var press: @MainActor () -> Void
   }
 
-  /// At the bottom leading corner: Skip.
+  /// At the bottom leading corner: Skip, or Customize….
   var leading: [Item] = []
   /// At the bottom trailing corner: the import's Back, then the default
   /// button.
@@ -40,7 +40,9 @@ struct OnboardingButtons {
   static var continueTitle: String {
     String(
       localized: "Continue", bundle: #bundle,
-      comment: "Onboarding, import screen: the button under the import's summary that goes on to the next screen.")
+      comment: """
+        Onboarding: the button under the import's summary, and on the privacy screen, that goes on to the next screen.
+        """)
   }
   static var getStartedTitle: String {
     String(
@@ -92,6 +94,18 @@ struct OnboardingButtons {
             button: ClairDialogButton(title: skipTitle, role: .cancel), kind: .keyed,
             identifier: "clair.onboarding.skip", press: skip)
         ], trailing: trailing, escape: skip)
+    case .privacy:
+      return OnboardingButtons(
+        leading: [
+          Item(
+            button: ClairDialogButton(title: PrivacySettingsView.customizeButton, role: .cancel), kind: .leading,
+            identifier: "clair.customizeBlocking", press: { model.customizeBlocking?() })
+        ],
+        trailing: [
+          Item(
+            button: ClairDialogButton(title: continueTitle, role: .default), kind: .keyed,
+            identifier: "clair.onboarding.continue", press: { model.continueAfterPrivacy() })
+        ])
     case .locationBar:
       return OnboardingButtons(trailing: [
         Item(

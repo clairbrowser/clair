@@ -150,11 +150,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private var findOpening = FindOpening()
 
   /// `spaces` is the app's model of Spaces, `updateBanner` its update banner,
-  /// `protectedMedia` its record of the protected media message and
-  /// `pageColors` of the pages' colours, the running native layer's when nil.
+  /// `protectedMedia` its record of the protected media message,
+  /// `contentBlocking` its model of what's blocked and `pageColors` its record
+  /// of the pages' colours, the running native layer's when nil.
   init(
     browser: any ClairBrowser, spaces: SpacesModel? = nil, updateBanner: UpdateBannerState? = nil,
-    protectedMedia: ProtectedMediaModel? = nil, pageColors: PageColors? = nil,
+    protectedMedia: ProtectedMediaModel? = nil, contentBlocking: ContentBlockingModel? = nil,
+    pageColors: PageColors? = nil,
     preferences: SidebarPreferences = SidebarPreferences(),
     dragPreference: WindowDragPreference = WindowDragPreference(),
     peekPreference: PeekPreference = PeekPreference(), pinsPreferences: PinsPreferences = PinsPreferences(),
@@ -181,6 +183,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.spaceShortcutModifier = spaceShortcutPreference.modifier
     if let protectedMedia = protectedMedia ?? NativeLayer.current?.protectedMedia {
       model.protectedMedia = protectedMedia
+    }
+    if let contentBlocking = contentBlocking ?? NativeLayer.current?.contentBlocking {
+      model.contentBlocking = contentBlocking
     }
     if let pageColors = pageColors ?? NativeLayer.current?.pageColors { model.pageColors = pageColors }
     self.model = model
@@ -1449,6 +1454,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     case .reload: browser?.reload()
     case nil: break
     }
+  }
+
+  func setContentBlocked(_ blocked: Bool, site: String) {
+    model.contentBlocking.setExcluded(!blocked, site: site)
+    browser?.reload()
   }
 
   func reloadOrStop(pane tabID: TabID) {

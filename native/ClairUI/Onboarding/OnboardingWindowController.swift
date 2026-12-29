@@ -49,6 +49,7 @@ final class OnboardingWindowController {
     comment: "Onboarding: the window's title, which isn't shown but VoiceOver reads.")
 
   private let host: any ClairHost
+  private let contentBlocking: ContentBlockingModel
   private let environment: () -> ImportEnvironment
   private(set) var window: OnboardingWindow?
   private(set) var model: OnboardingModel?
@@ -56,8 +57,12 @@ final class OnboardingWindowController {
   /// the first browser window.
   var onFinish: (@MainActor () -> Void)?
 
-  init(host: any ClairHost, environment: @escaping () -> ImportEnvironment = { .current }) {
+  init(
+    host: any ClairHost, contentBlocking: ContentBlockingModel,
+    environment: @escaping () -> ImportEnvironment = { .current }
+  ) {
     self.host = host
+    self.contentBlocking = contentBlocking
     self.environment = environment
   }
 
@@ -75,7 +80,7 @@ final class OnboardingWindowController {
     let host = self.host
     let environment = self.environment
     // The import's flow, its access panels on the onboarding window.
-    let model = OnboardingModel(host: host) { [weak self] in
+    let model = OnboardingModel(host: host, contentBlocking: contentBlocking) { [weak self] in
       let flow = ImportFlow(host: host, environment: environment())
       flow.requestAccess = { folder, source, done in
         ImportDialog.requestAccess(to: folder, of: source, on: self?.window, done: done)
@@ -95,6 +100,11 @@ final class OnboardingWindowController {
     window.title = Self.windowTitle
     window.escape = { [weak self] in self?.pressEscape() }
     self.window = window
+    // With no info buttons: no page can open while onboarding shows.
+    let dialogs = ClairDialogPresenter(window: window)
+    model.customizeBlocking = { [contentBlocking] in
+      BlockListsDialog.show(on: dialogs, model: contentBlocking, openHomePage: nil)
+    }
     NSApplication.shared.activate()
     window.makeKeyAndOrderFront(nil)
   }

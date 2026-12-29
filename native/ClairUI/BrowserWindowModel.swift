@@ -454,6 +454,8 @@ final class BrowserWindowModel {
   var isPageFullscreen = false
   /// The app's record of the protected media message.
   @ObservationIgnored var protectedMedia = ProtectedMediaModel()
+  /// The app's model of what's blocked.
+  @ObservationIgnored var contentBlocking = ContentBlockingModel(host: nil)
   /// The app's record of the pages' colours.
   @ObservationIgnored var pageColors = PageColors()
   /// What hangs from a site-controls button, if anything.

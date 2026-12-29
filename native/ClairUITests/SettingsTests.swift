@@ -72,9 +72,9 @@ struct SettingsWindowTests {
     let window = try #require(settings.window)
     #expect(window.title == "General")
     let tabs = try #require(window.contentViewController as? NSTabViewController)
-    #expect(tabs.tabViewItems.map(\.label) == ["General", "Profiles", "Links", "Advanced"])
+    #expect(tabs.tabViewItems.map(\.label) == ["General", "Privacy", "Profiles", "Links", "Advanced"])
 
-    tabs.selectedTabViewItemIndex = 3
+    tabs.selectedTabViewItemIndex = 4
     #expect(window.title == "Advanced")
     window.close()
     settings.show()
