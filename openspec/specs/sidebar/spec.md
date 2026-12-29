@@ -369,7 +369,7 @@ A download that ends in any way but by finishing SHALL stay in the downloads lis
 - **THEN** its row shows the file's name over "Disk full"
 
 #### Scenario: File missing on the website
-- **WHEN** the user clicks a link that saves its file as "report.zip", which the website doesn't have
+- **WHEN** the user downloads "report.zip" from a link, the website doesn't have it and answers with an error page
 - **THEN** the downloads button is marked, and the list has "report.zip" over "File not available"
 
 #### Scenario: Connection lost
@@ -401,6 +401,14 @@ Clair SHALL follow a downloaded file that's moved or renamed on its volume, afte
 #### Scenario: File renamed
 - **WHEN** the user renames a downloaded file in Finder and opens the downloads list
 - **THEN** the row shows the new name, and clicking it opens the file
+
+#### Scenario: Another download at the old path
+- **WHEN** the user downloads "report.pdf", moves it to another folder, downloads another "report.pdf" and opens the downloads list
+- **THEN** each row opens its own file
+
+#### Scenario: File edited in place
+- **WHEN** the user edits a downloaded file where it is, in an app that saves by putting a new file in its place, and opens the downloads list
+- **THEN** its row is still there and opens the file
 
 #### Scenario: History cleared
 - **WHEN** the user clears the profile's download history and clicks the downloads button

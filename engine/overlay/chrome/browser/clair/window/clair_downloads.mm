@@ -4,6 +4,11 @@
 
 #include "chrome/browser/clair/window/clair_downloads.h"
 
+#include <limits.h>
+#include <sys/fsgetpath.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
+
 #include <algorithm>
 #include <optional>
 #include <utility>
@@ -12,6 +17,7 @@
 #include "base/base64.h"
 #include "base/files/file_path.h"
 #include "base/process/process.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
@@ -31,6 +37,7 @@
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
 #include "net/base/filename_util.h"
+#include "net/http/http_response_headers.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
 
@@ -57,6 +64,7 @@ namespace {
 constexpr char kFilesPref[] = "clair.downloads.files";
 constexpr char kFileID[] = "id";
 constexpr char kFileBookmark[] = "bookmark";
+constexpr char kFileIdentity[] = "file";
 // The downloads list shows fewer, and the button goes further back only past
 // files that are gone; an older one is looked for where it was saved.
 constexpr size_t kMaxFiles = 20;
@@ -113,14 +121,19 @@ void Explain(ClairChromiumDownload* download,
 }
 
 // The name of the file it saves to, or the one Chromium would give it while it
-// has none.
+// has none. For one the server refused, Chromium's has the extension of the
+// server's error page, unless the page, the server or the user named it.
 NSString* NameOf(download::DownloadItem* item) {
+  const net::HttpResponseHeaders* headers = item->GetResponseHeaders().get();
+  const bool is_refused = headers && headers->response_code() >= 400;
   base::FilePath name = item->GetFileNameToReportUser().BaseName();
-  if (name.empty()) {
+  if (name.empty() ||
+      (is_refused && item->GetTargetDisposition() !=
+                         download::DownloadItem::TARGET_DISPOSITION_PROMPT)) {
     name = net::GenerateFileName(
         item->GetURL(), item->GetContentDisposition(),
         /*referrer_charset=*/std::string(), item->GetSuggestedFilename(),
-        item->GetMimeType(),
+        is_refused ? std::string() : item->GetMimeType(),
         l10n_util::GetStringUTF8(IDS_DEFAULT_DOWNLOAD_FILENAME));
   }
   return base::SysUTF8ToNSString(name.AsUTF8Unsafe());
@@ -200,43 +213,27 @@ bool IsInTrash(NSURL* file) {
          relationship == NSURLRelationshipContains;
 }
 
-// Where a finished download's file is now: where its bookmark leads, or where it
-// was saved for one with no bookmark, as from before Clair kept them. Nil for a
-// file that's deleted or in the Trash. A running one's is the file it's being
-// written to, once that's there.
-NSURL* CurrentFile(content::DownloadManager* manager,
-                   download::DownloadItem* item) {
-  if (item->GetState() == download::DownloadItem::IN_PROGRESS &&
-      !item->GetFullPath().empty()) {
-    NSURL* partial = base::apple::FilePathToNSURL(item->GetFullPath());
-    return [partial checkResourceIsReachableAndReturnError:nil] ? partial : nil;
-  }
-  if (item->GetState() != download::DownloadItem::COMPLETE) {
+// What tells a file from another at the same path: its ID on its volume, which
+// it keeps as it's moved and renamed. Empty when it can't be read.
+std::string IdentityOf(const base::FilePath& path) {
+  struct stat info;
+  return !path.empty() && stat(path.value().c_str(), &info) == 0
+             ? base::NumberToString(static_cast<uint64_t>(info.st_ino))
+             : std::string();
+}
+
+// The file with this identity on the volume `beside` is on, or nil.
+NSURL* FileWithIdentity(const std::string& identity,
+                        const base::FilePath& beside) {
+  uint64_t file_id = 0;
+  struct statfs volume;
+  std::string path(PATH_MAX, '\0');
+  if (!base::StringToUint64(identity, &file_id) ||
+      statfs(beside.value().c_str(), &volume) != 0 ||
+      fsgetpath(path.data(), path.size(), &volume.f_fsid, file_id) <= 0) {
     return nil;
   }
-  NSURL* file = nil;
-  if (const base::DictValue* kept = KeptFile(
-          PrefsOf(manager)->GetList(kFilesPref), item->GetGuid())) {
-    const std::string* text = kept->FindString(kFileBookmark);
-    std::optional<std::vector<uint8_t>> bookmark =
-        text ? base::Base64Decode(*text) : std::nullopt;
-    if (!bookmark) {
-      return nil;
-    }
-    file = [NSURL
-        URLByResolvingBookmarkData:[NSData dataWithBytes:bookmark->data()
-                                                  length:bookmark->size()]
-                           options:NSURLBookmarkResolutionWithoutUI |
-                                   NSURLBookmarkResolutionWithoutMounting
-                     relativeToURL:nil
-               bookmarkDataIsStale:nil
-                             error:nil];
-  } else if (!item->GetTargetFilePath().empty()) {
-    file = base::apple::FilePathToNSURL(item->GetTargetFilePath());
-  }
-  return [file checkResourceIsReachableAndReturnError:nil] && !IsInTrash(file)
-             ? file
-             : nil;
+  return base::apple::FilePathToNSURL(base::FilePath(path.c_str()));
 }
 
 // The window whose browser has this session ID, if it's still open.
@@ -415,7 +412,8 @@ void ClairDownloads::KeepFile(content::DownloadManager* manager,
   files->Append(base::DictValue()
                     .Set(kFileID, item->GetGuid())
                     .Set(kFileBookmark,
-                         base::Base64Encode(base::apple::NSDataToSpan(bookmark))));
+                         base::Base64Encode(base::apple::NSDataToSpan(bookmark)))
+                    .Set(kFileIdentity, IdentityOf(item->GetTargetFilePath())));
   while (files->size() > kMaxFiles) {
     files->erase(files->begin());
   }
@@ -431,6 +429,82 @@ void ClairDownloads::ForgetFile(content::DownloadManager* manager,
           return id && *id == item->GetGuid();
         });
   }
+}
+
+bool ClairDownloads::IsFileOfAnother(download::DownloadItem* item,
+                                     const std::string& identity) {
+  for (const auto& [profile, notifier] : notifiers_) {
+    content::DownloadManager* manager = notifier->GetManager();
+    if (!manager) {
+      continue;
+    }
+    const base::ListValue& files = PrefsOf(manager)->GetList(kFilesPref);
+    content::DownloadManager::DownloadVector others;
+    manager->GetAllDownloads(&others);
+    for (download::DownloadItem* other : others) {
+      if (other == item ||
+          other->GetState() != download::DownloadItem::COMPLETE) {
+        continue;
+      }
+      const base::DictValue* kept = KeptFile(files, other->GetGuid());
+      const std::string* its = kept ? kept->FindString(kFileIdentity) : nullptr;
+      if ((its && *its == identity) ||
+          (other->GetEndTime() > item->GetEndTime() &&
+           IdentityOf(other->GetTargetFilePath()) == identity)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// A finished download's file is where its bookmark leads, or where it was saved
+// for one with no bookmark, as from before Clair kept them.
+NSURL* ClairDownloads::CurrentFile(content::DownloadManager* manager,
+                                   download::DownloadItem* item) {
+  if (item->GetState() == download::DownloadItem::IN_PROGRESS &&
+      !item->GetFullPath().empty()) {
+    NSURL* partial = base::apple::FilePathToNSURL(item->GetFullPath());
+    return [partial checkResourceIsReachableAndReturnError:nil] ? partial : nil;
+  }
+  if (item->GetState() != download::DownloadItem::COMPLETE) {
+    return nil;
+  }
+  NSURL* file = nil;
+  if (const base::DictValue* kept = KeptFile(
+          PrefsOf(manager)->GetList(kFilesPref), item->GetGuid())) {
+    const std::string* text = kept->FindString(kFileBookmark);
+    std::optional<std::vector<uint8_t>> bookmark =
+        text ? base::Base64Decode(*text) : std::nullopt;
+    if (!bookmark) {
+      return nil;
+    }
+    file = [NSURL
+        URLByResolvingBookmarkData:[NSData dataWithBytes:bookmark->data()
+                                                  length:bookmark->size()]
+                           options:NSURLBookmarkResolutionWithoutUI |
+                                   NSURLBookmarkResolutionWithoutMounting
+                     relativeToURL:nil
+               bookmarkDataIsStale:nil
+                             error:nil];
+    // A bookmark leads to whatever is at the file's old path before it looks for
+    // the file itself. Another file there is this one all the same when an app
+    // saved it, which puts a new file in the old one's place, unless it's another
+    // download's.
+    const std::string* identity = kept->FindString(kFileIdentity);
+    if (file && identity && !identity->empty()) {
+      const base::FilePath path = base::apple::NSURLToFilePath(file);
+      const std::string found = IdentityOf(path);
+      if (!found.empty() && found != *identity && IsFileOfAnother(item, found)) {
+        file = FileWithIdentity(*identity, path);
+      }
+    }
+  } else if (!item->GetTargetFilePath().empty()) {
+    file = base::apple::FilePathToNSURL(item->GetTargetFilePath());
+  }
+  return [file checkResourceIsReachableAndReturnError:nil] && !IsInTrash(file)
+             ? file
+             : nil;
 }
 
 NSURL* ClairDownloads::FileOf(const std::string& guid) {

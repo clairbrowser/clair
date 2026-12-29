@@ -43,7 +43,11 @@ class DownloadItem;
 // so that a file moved or renamed on its volume is still found, after a
 // relaunch too:
 //
-//   clair.downloads.files  [ { "id": "<GUID>", "bookmark": "<Base64>" }, … ]
+//   clair.downloads.files  [ { "id": "<GUID>", "bookmark": "<Base64>",
+//                              "file": "<the file's ID on its volume>" }, … ]
+//
+// The file's ID tells it from a later download that took its old path, which is
+// where the bookmark leads first. One kept before there was an ID has none.
 //
 // The oldest first, at most kMaxFiles of them. A download Chromium forgets, as
 // when the user clears the browsing data, takes its bookmark with it, and an
@@ -120,6 +124,15 @@ class ClairDownloads : public ProfileManagerObserver,
   // A download whose file is there, once it knows where; else null.
   download::DownloadItem* ItemWithFile(const std::string& guid);
   bool IsFromThisSession(download::DownloadItem* item) const;
+  // Where a finished download's file is now, or nil for one that's deleted or in
+  // the Trash. A running one's is the file it's being written to, once that's
+  // there.
+  NSURL* CurrentFile(content::DownloadManager* manager,
+                     download::DownloadItem* item);
+  // Whether the file with this identity is that of a download other than `item`:
+  // one that's known to have saved it, or that saved to its path later.
+  bool IsFileOfAnother(download::DownloadItem* item,
+                       const std::string& identity);
   // Keeps a bookmark of a finished download's file, unless it has one.
   void KeepFile(content::DownloadManager* manager,
                 download::DownloadItem* item);
