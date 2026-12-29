@@ -150,7 +150,7 @@ While the window shows a favorite's page, Cmd+W SHALL close the page and keep th
 - **THEN** "Mail" keeps its tile, its page is closed, and "News" is active
 
 ### Requirement: Favorite menu
-A favorite's context menu SHALL offer, with a divider between each group: Copy Link; Rename…, Mute or Unmute, and Edit Pinned Page › (`pinned-tabs`); Split with Tab › (`split-view`) and Duplicate; Remove Favorite. The items SHALL be the same whether or not the window shows its page, and Mute SHALL be disabled unless the page plays sound. Unmute, on a muted page, SHALL always be enabled. Hovering a tile SHALL show no button.
+A favorite's context menu SHALL offer, with a divider between each group: Copy Link; Rename…, Mute or Unmute, and Edit Pinned Page › (`pinned-tabs`); Split with Tab › (`split-view`) and Duplicate; Remove Favorite. The items SHALL be the same whether or not the window shows its page or it's open (`sidebar`, "Mute in menus", says when Mute is disabled). Hovering a tile SHALL show no button.
 
 #### Scenario: The shown favorite's menu
 - **WHEN** the window shows "Mail", which plays sound, and the user right-clicks its tile
@@ -162,10 +162,6 @@ A favorite's context menu SHALL offer, with a divider between each group: Copy L
 
 #### Scenario: A favorite whose page isn't open
 - **WHEN** the user right-clicks the tile of "Calendar", whose page isn't open
-- **THEN** the menu offers the same items, and Mute is disabled
-
-#### Scenario: A favorite that makes no sound
-- **WHEN** the user right-clicks the tile of "Mail", whose page is open and silent
 - **THEN** the menu offers the same items, and Mute is disabled
 
 ### Requirement: Leaving a favorite's site
@@ -290,7 +286,7 @@ Double-clicking a favorite's tile while its page is open at another URL than its
 
 #### Scenario: A favorited split navigated away
 - **WHEN** a favorited split's "Mail" pane shows another page of its site and the user double-clicks the split's tile
-- **THEN** if it was "Mail"'s half, "Mail"'s pane loads its pinned URL and has the focus; if it was the other, neither pane navigates
+- **THEN** if it was "Mail"'s half, "Mail"'s pane loads its pinned URL; if it was the other, neither pane navigates; either way the focus is where it was last
 
 ### Requirement: Music notes on a favorite's tile
 While a favorite's page plays media on a music site (`media-player`, `Music sites`), its tile SHALL show the music notes (`media-player`, `Music notes on a music site's card`) rising from above its icon, whether or not the favorite is selected, as in Arc. The icon SHALL keep its place. The notes SHALL stop when the media pauses, and SHALL NOT show with Reduce Motion on.

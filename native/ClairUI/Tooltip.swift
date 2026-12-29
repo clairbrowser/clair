@@ -47,7 +47,7 @@ struct Tooltip: Equatable {
 final class TooltipCenter {
   static let shared = TooltipCenter()
 
-  /// Every control's, but for a tab row's title (`Metrics.Row`).
+  /// Every control's, but for a title's in the sidebar (`TitledElementView`).
   nonisolated static let delay: Duration = .milliseconds(550)
   /// How long a showing tooltip with a group stays once the pointer has left
   /// its control: the pointer can leave one control of the group before it
@@ -59,6 +59,8 @@ final class TooltipCenter {
     var tooltip: Tooltip
     let delay: Duration
     weak var view: NSView?
+    /// Whether it's a title's (`TitledElementView`), which waits longer.
+    var isTitle: Bool { delay == Metrics.Row.titleTooltipDelay }
   }
 
   private(set) var current: Tooltip?
@@ -101,8 +103,10 @@ final class TooltipCenter {
   }
 
   /// Whether `entry` is known to be outside `other`, so the order the pointer
-  /// entered them in doesn't matter: a view that holds the other.
+  /// entered them in doesn't matter: a view that holds the other, or a title
+  /// under a control that isn't in its view, as a split's chip and its ×.
   private static func isOutside(_ entry: Entry, _ other: Entry) -> Bool {
+    if entry.isTitle && !other.isTitle { return true }
     guard let otherView = other.view, let view = entry.view else { return false }
     return otherView !== view && otherView.isDescendant(of: view)
   }

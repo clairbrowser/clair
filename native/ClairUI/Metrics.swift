@@ -54,7 +54,8 @@ enum Metrics {
     /// The pill's inset from the list's edges.
     static let inset: CGFloat = 8
     static let titleFont = NSFont.systemFont(ofSize: 14)
-    /// How long the pointer rests on a row before its full title shows.
+    /// How long the pointer rests on a title in the sidebar before it shows in
+    /// full.
     static let titleTooltipDelay: Duration = .seconds(2)
   }
 

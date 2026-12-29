@@ -57,13 +57,11 @@ enum FolderPopoverList {
 
   /// How a row shows its tab.
   enum Choice: Equatable {
-    /// Opens the pin, or shows its open page.
+    /// Opens the pin, or its split, or shows its open page.
     case openPin(PinID)
     /// Shows an open split, by one of its pages, with the keyboard where it
     /// was last.
     case showSplit(TabID)
-    /// Opens a split that isn't open, with the keyboard in this page.
-    case openSplitPage(PinID)
   }
 
   /// Every pinned tab and pinned split of `folder`, at every depth, in the
@@ -113,11 +111,11 @@ enum FolderPopoverList {
       searchTexts: (name.map { [$0] } ?? []) + pins.flatMap { searchTexts(of: $0, tab: tab($0)) },
       button: PinsLogic.rowButton(isSelected: isActive),
       buttonAction: isActive ? openTab.map { .closeSplit($0) } ?? .removePin(first.pinID) : .removePin(first.pinID),
-      choice: openTab.map { .showSplit($0) } ?? .openSplitPage(first.pinID))
+      choice: openTab.map { .showSplit($0) } ?? .openPin(first.pinID))
   }
 
   private static func icon(of pin: any ClairPin, tab: (any ClairTab)?) -> FolderPopoverRow.Icon {
-    FolderPopoverRow.Icon(image: PinsLogic.icon(of: pin, tab: tab), isLoading: tab?.isLoading == true)
+    FolderPopoverRow.Icon(image: PinsLogic.rowIcon(of: pin, tab: tab), isLoading: tab?.isLoading == true)
   }
 
   private static func searchTexts(of pin: any ClairPin, tab: (any ClairTab)?) -> [String] {

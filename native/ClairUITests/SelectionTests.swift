@@ -45,7 +45,7 @@ extension PinWindow {
   /// them: a window takes only its own selection.
   func dropSelected(_ rows: [SidebarDragItem], on target: SidebarDropTarget) {
     model.endSelection()
-    for row in rows where !model.selectedRows.contains(row) { model.toggleSelection(of: row) }
+    for row in rows { model.toggleSelection(of: row) }
     controller.drop(.rows(rows), on: target)
   }
 }
@@ -58,7 +58,7 @@ struct SelectionMenuTests {
     PinsLogic.selectionMenu(state).map { $0?.command }
   }
 
-  private let todayTabs = PinsLogic.SelectionMenuState(count: 3, allToday: true, hasOpenPage: true)
+  private let todayTabs = PinsLogic.SelectionMenuState(count: 3, allToday: true, sound: .playing)
 
   @Test func threeTodayTabs() {
     let menu = PinsLogic.selectionMenu(todayTabs)
@@ -76,35 +76,22 @@ struct SelectionMenuTests {
 
   /// "Pinned tabs" and "Pinned and Today tabs".
   @Test func theLastItemFollowsWhatIsSelected() {
-    let pinned = PinsLogic.selectionMenu(PinsLogic.SelectionMenuState(count: 2, allPinned: true, hasOpenPage: true))
+    let pinned = PinsLogic.selectionMenu(PinsLogic.SelectionMenuState(count: 2, allPinned: true, sound: .playing))
     #expect(
       pinned.map { $0?.command } == [
         .copyLink, nil, .mute, .duplicate, .moveTo, .newFolderWithItems, nil, .remove,
       ])
     #expect(pinned.last??.title == "Remove Pins")
-    let mixed = PinsLogic.SelectionMenuState(count: 2, hasOpenPage: true)
+    let mixed = PinsLogic.SelectionMenuState(count: 2, sound: .playing)
     #expect(
       commands(mixed) == [.copyLink, nil, .mute, .duplicate, .moveTo, .newFolderWithItems, nil, .closeTab])
   }
 
-  /// "No open page": Mute is disabled and Remove Pins stays; all muted, it
-  /// reads Unmute.
-  @Test func muteFollowsTheOpenPages() {
-    let closed = PinsLogic.selectionMenu(PinsLogic.SelectionMenuState(count: 2, allPinned: true))
-    #expect(closed.compactMap { $0 }.filter { !$0.isEnabled }.map(\.command) == [.mute])
-    #expect(closed.last??.command == .remove)
-    var muted = todayTabs
-    muted.allMuted = true
-    #expect(commands(muted).contains(.unmute) && !commands(muted).contains(.mute))
-  }
-
-  /// "A folder and a tab", "No open page", "One Space" and "Too deep".
+  /// "A folder and a tab", "One Space" and "Too deep".
   @Test func aSelectionWithAFolder() {
-    var state = PinsLogic.SelectionMenuState(count: 2, tallestFolder: 1, hasOpenPage: true, canMoveToSpace: true)
+    var state = PinsLogic.SelectionMenuState(count: 2, tallestFolder: 1, canMoveToSpace: true)
     #expect(commands(state) == [.copyLink, nil, .moveTo, .newFolderWithItems, nil, .remove])
     #expect(PinsLogic.selectionMenu(state).last??.title == "Remove")
-    state.hasOpenPage = false
-    #expect(commands(state) == [.copyLink, nil, .moveTo, .newFolderWithItems, nil, .remove])
     #expect(PinsLogic.selectionMenu(state)[3]?.isEnabled == true)
     state.tallestFolder = Int(ClairMaxFolderDepth)
     #expect(PinsLogic.selectionMenu(state)[3]?.isEnabled == false)
@@ -409,12 +396,12 @@ struct SelectionCommandTests {
     let wiki = w.host.addPin(url: "https://wiki.example/", title: "Wiki")
     let tabs = w.addToday("A", "News")
     w.select(.pin(wiki), .tab(tabs["News"]!.tabID))
-    #expect(!w.model.selectionMenuState.allMuted)
+    #expect(w.model.selectionMenuState.sound == .none)
     w.controller.performOnSelection(.setMuted(true))
     #expect(w.browser.commands.suffix(2) == ["mute \(tabs["A"]!.tabID)", "mute \(tabs["News"]!.tabID)"])
     for tab in tabs.values { w.browser.change(tab.with(isMuted: true)) }
     w.select(.tab(tabs["News"]!.tabID))
-    #expect(w.model.selectionMenuState.allMuted)
+    #expect(w.model.selectionMenuState.sound == .muted)
   }
 
   /// "New Folder with N Items": an open folder at the end of the pinned

@@ -232,7 +232,7 @@ enum SwitcherLayout {
   static let recordingDotInset: CGFloat = 4
   /// Arc's: #FBFBFB in Light Mode and #171717 in Dark Mode.
   static let background = NSColor(name: "clair.tabSwitcher") { appearance in
-    .sRGBGrey(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0x17 / 255 : 0xFB / 255)
+    .sRGBGrey(appearance.isDark ? 0x17 / 255 : 0xFB / 255)
   }
 
   /// The sizes of a split's two thumbnails, leading first, each its pane's

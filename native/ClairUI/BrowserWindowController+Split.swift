@@ -176,19 +176,21 @@ extension BrowserWindowController: SplitActions {
   /// The tab a dragged row or tile splits as: a tab itself, or a copy of a
   /// pinned tab's or favorite's page, which stays with its pin, closed or
   /// not.
-  private func splitTab(of item: SidebarDragItem) -> TabID? {
+  private func splitTab(of item: SidebarDragItem, before listed: TabID? = nil) -> TabID? {
     switch item {
     case .tab(let tabID): return tabID
-    case .pin(let pinID): return copy(ofPin: pinID)
+    case .pin(let pinID): return copy(ofPin: pinID, before: listed)
     // A selection makes no split.
     case .folder, .rows: return nil
     }
   }
 
-  /// A copy of the pin's page in a new Today tab, in the background, or nil
-  /// when there's none.
-  func copy(ofPin pinID: PinID) -> TabID? {
+  /// A copy of the pin's page in a new Today tab, in the background, first in
+  /// the list or where the tab `listed` is, whose place a split of the two then
+  /// has. Nil when there's none.
+  func copy(ofPin pinID: PinID, before listed: TabID? = nil) -> TabID? {
     guard let copy = browser?.openCopy(ofPin: pinID), copy != ClairTabIDNone else { return nil }
+    if let index = model.tabs.firstIndex(where: { $0.tabID == listed }) { browser?.move(tab: copy, to: index) }
     return copy
   }
 
@@ -217,7 +219,7 @@ extension BrowserWindowController: SplitActions {
     {
       return
     }
-    guard let targetID = splitTab(of: target), let droppedID = splitTab(of: item) else { return }
+    guard let droppedID = splitTab(of: item), let targetID = splitTab(of: target, before: droppedID) else { return }
     browser?.split(tab: targetID, with: droppedID, side: side)
   }
 
@@ -225,12 +227,12 @@ extension BrowserWindowController: SplitActions {
     let ownTab = tabID ?? pinID.flatMap { model.spaces.pin($0) }?.tabID ?? ClairTabIDNone
     let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0.favicon) }, uniquingKeysWith: { first, _ in first })
     // Runs `action` on the menu's tab, or on a copy of a pin's page, which
-    // stays with its pin, open or not.
-    let onOwnTab: (@escaping (TabID) -> Void) -> Void = { [weak self] action in
+    // stays with its pin, open or not, listed where the other tab is.
+    let onOwnTab: (TabID?, @escaping (TabID) -> Void) -> Void = { [weak self] other, action in
       guard let self else { return }
       if let tabID {
         action(tabID)
-      } else if let pinID, let copy = self.copy(ofPin: pinID) {
+      } else if let pinID, let copy = self.copy(ofPin: pinID, before: other) {
         action(copy)
       }
     }
@@ -238,10 +240,10 @@ extension BrowserWindowController: SplitActions {
       switch entry {
       case .tab(let other, let title):
         return .icon(title, favicons[other] ?? nil) { [weak self] in
-          onOwnTab { self?.split(tab: $0, with: other, side: .trailing) }
+          onOwnTab(other) { self?.split(tab: $0, with: other, side: .trailing) }
         }
       case .newTab:
-        return .action(entry.title) { [weak self] in onOwnTab { self?.splitWithNewTab($0) } }
+        return .action(entry.title) { [weak self] in onOwnTab(nil) { self?.splitWithNewTab($0) } }
       case .separator:
         return .separator
       default:

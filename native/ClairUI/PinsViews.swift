@@ -159,8 +159,7 @@ extension PinMenus {
     pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     items(
-      PinsLogic.pinnedMenu(isOpen: tab != nil, isMuted: tab?.isMuted == true), pin: pin, moveTargets: moveTargets,
-      actions: actions)
+      PinsLogic.pinnedMenu(sound: PinsLogic.Sound(of: tab)), pin: pin, moveTargets: moveTargets, actions: actions)
   }
 }
 

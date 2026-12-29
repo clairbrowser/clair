@@ -40,7 +40,7 @@ struct NavigationButtonTests {
   }
 
   /// What a press on back does: a click goes back, one with Cmd opens the page
-  /// in a new tab, and a press held on the button asks for the history and
+  /// in a new tab, in front with Shift too, and a press held on the button asks for the history and
   /// leaves its release nothing to do. One that has left the button does
   /// nothing, however long it's held.
   @Test func aPressOnBackClicksOrOpensTheHistory() throws {
@@ -50,7 +50,7 @@ struct NavigationButtonTests {
     defer { window.close() }
     var done: [String] = []
     back.onClick = { done.append("back") }
-    back.onCommandClick = { done.append("new tab") }
+    back.onNewTabClick = { done.append($0 == .newBackgroundTab ? "tab behind" : "tab in front") }
     back.makeHistoryMenu = {
       done.append("history")
       return nil
@@ -65,7 +65,8 @@ struct NavigationButtonTests {
     // Longer than a slow machine takes to hear of the events.
     back.holdDelay = 60
     #expect(try press(try mouse(.leftMouseUp)) == ["back"])
-    #expect(try press(try mouse(.leftMouseUp, .command)) == ["new tab"])
+    #expect(try press(try mouse(.leftMouseUp, .command)) == ["tab behind"])
+    #expect(try press(try mouse(.leftMouseUp, [.command, .shift])) == ["tab in front"])
     #expect(try press(try mouse(.leftMouseUp, x: 80)) == [])
     #expect(back.accessibilityPerformPress() && done == ["back"])
 

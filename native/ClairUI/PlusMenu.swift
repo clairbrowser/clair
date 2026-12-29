@@ -154,8 +154,9 @@ final class PlusMenuView: ElementView {
   private(set) var highlight = PlusMenuHighlight(rowCount: 0) {
     didSet { if highlight.row != oldValue.row { highlightChanged() } }
   }
-  /// The row the press began on, which its release over it chooses.
-  private var pressedRow: Int?
+  /// Whether a press that began in the popover is under way: its release
+  /// chooses the row it's over, as a menu's.
+  private var isPressing = false
   private var trackingArea: NSTrackingArea?
   private let disabled: () -> [SpacesLogic.PlusMenuItem]
 
@@ -267,7 +268,7 @@ final class PlusMenuView: ElementView {
       onEscape?()
       return
     }
-    pressedRow = row(at: point)
+    isPressing = true
   }
 
   override func mouseDragged(with event: NSEvent) {
@@ -275,9 +276,8 @@ final class PlusMenuView: ElementView {
   }
 
   override func mouseUp(with event: NSEvent) {
-    defer { pressedRow = nil }
-    let row = row(at: convert(event.locationInWindow, from: nil))
-    guard let row, row == pressedRow else { return }
+    defer { isPressing = false }
+    guard isPressing, let row = row(at: convert(event.locationInWindow, from: nil)) else { return }
     choose(row)
   }
 

@@ -71,7 +71,7 @@ struct FolderPopoverListTests {
     // Closed: a click opens it. With a name, it reads that alone.
     let named = FakePinnedSplit(id: "s", pins: [pin("A"), pin("B")], name: "Reading")
     let closed = rows(folder("Docs", FakePinnedItem(split: named)))
-    #expect(closed.map(\.choice) == [.openSplitPage("A")])
+    #expect(closed.map(\.choice) == [.openPin("A")])
     #expect(closed.map(\.titles) == [["Reading"]] && closed.map(\.icons.count) == [2])
   }
 
@@ -525,10 +525,11 @@ struct FolderRowHoverTests {
     #expect(cell.pill.fill == nil)
     w.model.folderPopoverFolder = docs
     cell.layoutSubtreeIfNeeded()
-    #expect(cell.pill.fill == SidebarFill.hoverColor)
+    // Nor does its tooltip show over the popover.
+    #expect(cell.pill.fill == SidebarFill.hoverColor && cell.box.titleTooltip == nil)
     w.model.folderPopoverFolder = trip
     cell.layoutSubtreeIfNeeded()
-    #expect(cell.pill.fill == nil)
+    #expect(cell.pill.fill == nil && cell.box.titleTooltip == TitleTooltip(title: "Docs", hint: .rename))
   }
 }
 
@@ -541,7 +542,6 @@ final class RecordingFolderPopoverActions: FolderPopoverActions {
 
   func openPin(_ pinID: PinID) { calls.append("openPin \(pinID)") }
   func showSplit(of tabID: TabID) { calls.append("showSplit \(tabID)") }
-  func openSplitPage(_ pinID: PinID) { calls.append("openSplitPage \(pinID)") }
   func removePin(_ pinID: PinID) { calls.append("removePin \(pinID)") }
   func closeKeepingPin(_ pinID: PinID) { calls.append("closeKeepingPin \(pinID)") }
   func closeSplit(of tabID: TabID) { calls.append("closeSplit \(tabID)") }
@@ -718,16 +718,15 @@ struct FolderPopoverViewTests {
     #expect(actions.calls == ["showSplit \(tab.tabID)"])
   }
 
-  /// "A split" that isn't open: it opens, with the keyboard in its leading
-  /// page.
+  /// "A split" that isn't open: it opens, with the keyboard in its trailing
+  /// page, as from its row.
   @Test func aClickOpensAClosedSplit() throws {
     let pins = w.host.addSplit(("https://news.test/", "News"), ("https://plan.test/", "Plan"), folder: docs)
     let view = popover(actions: w.controller)
     try click(0, in: view)
-    let news = try #require(w.host.boundTab(of: pins[0]))
-    #expect(w.model.activeTabID == news.tabID)
+    let plan = try #require(w.host.boundTab(of: pins[1]))
+    #expect(w.model.activeTabID == plan.tabID)
     #expect(w.model.shownSplit != nil)
-    #expect(w.controller.pendingSplitPage == nil)
   }
 
   /// "A row's menu": Copy Link, or a split's Copy Links, which holds the

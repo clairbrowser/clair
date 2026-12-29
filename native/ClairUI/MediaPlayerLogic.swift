@@ -55,8 +55,8 @@ struct MediaPlayers: Equatable {
   private var clock = 0
 
   /// Takes a tab's playback as last reported. `isOutOfSight` says whether
-  /// there's a window that doesn't show it. Without media, as after it ended
-  /// or the tab navigated away, it's as paused until `end(_:)`.
+  /// there's a window that doesn't show it. Without media, as after it ended,
+  /// it's as paused until `end(_:)`.
   mutating func note(_ tabID: TabID, playback: MediaPlayback, isOutOfSight: Bool = true) {
     guard playback != .none else {
       entries[tabID]?.playback = .none
@@ -155,7 +155,8 @@ final class MediaTabs {
     windows.add(window)
   }
 
-  /// Takes a tab's playback, or forgets a tab that can't have a card (nil).
+  /// Takes a tab's playback, or forgets a tab that can't have a card or whose
+  /// page has gone (nil).
   fileprivate func note(_ tabID: TabID, playback: MediaPlayback?) {
     let wasEnding = players.isEnding(tabID)
     if let playback {
@@ -243,11 +244,17 @@ final class MediaPlayerState {
     tab.peekParentID == ClairTabIDNone && covers(tab)
   }
 
+  /// The tab's playback, or nil once its page went with its media: another
+  /// document is loading in its place, and there's nothing to resume.
+  private func playback(of tab: any ClairTab) -> MediaPlayback? {
+    tab.mediaPlayback == .none && tab.isLoading ? nil : tab.mediaPlayback
+  }
+
   /// One tab's state changed, in any window.
   func tabChanged(_ tab: any ClairTab) {
     if canHaveCard(tab) {
       media.latest[tab.tabID] = tab
-      media.note(tab.tabID, playback: tab.mediaPlayback)
+      media.note(tab.tabID, playback: playback(of: tab))
     } else {
       // Another incognito window took it, or it became a Peek.
       media.latest[tab.tabID] = nil
@@ -263,7 +270,7 @@ final class MediaPlayerState {
     for tab in tabs where canHaveCard(tab) { latest[tab.tabID] = media.latest[tab.tabID] ?? tab }
     media.latest = latest
     media.players.keep(only: Set(latest.keys))
-    for tab in latest.values { media.note(tab.tabID, playback: tab.mediaPlayback) }
+    for tab in latest.values { media.note(tab.tabID, playback: playback(of: tab)) }
     refresh()
   }
 

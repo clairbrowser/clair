@@ -121,7 +121,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   private var dragItem: SidebarDragItem?
   /// Each dragging item's own image and its frame from the pointer, to put
   /// back if the drag leaves.
-  private var originals: [Int: (offset: CGPoint, size: CGSize, components: [NSDraggingImageComponent])] = [:]
+  private lazy var picture = DragPicture(over: self)
   /// The tile the drag shows, by slot size, so it's drawn once per size.
   private var lifted: (size: CGSize, image: NSImage)?
   /// A drop on the drop zone, until its favorite arrives.
@@ -388,7 +388,7 @@ final class FavoritesView: NSView, NSDraggingSource {
       return FavoriteTileView.Content(
         id: PinsLogic.itemID(item),
         pages: chipPages.map { FavoriteTileView.Page(title: $0.title, icon: $0.icon, menu: menu) },
-        isSelected: shownPage != nil, shownPage: shownPage ?? 0, peek: nil,
+        isSelected: shownPage != nil, yieldsToNewTab: model.opensNewTab, shownPage: shownPage ?? 0, peek: nil,
         dragItem: .pin(pins.first?.pinID ?? ""),
         open: { [weak actions] in SplitRows.open(split, actions: actions) },
         onClick: { [weak actions] click, page in actions?.clickFavorite(pins[page].pinID, click) })
@@ -405,11 +405,10 @@ final class FavoritesView: NSView, NSDraggingSource {
           title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab),
           menu: { [weak actions] in
             PinMenus.items(
-              PinsLogic.favoriteMenu(isAudible: tab?.isAudible == true, isMuted: tab?.isMuted == true), pin: pin,
-              actions: actions)
+              PinsLogic.favoriteMenu(sound: PinsLogic.Sound(of: tab)), pin: pin, actions: actions)
           })
       ],
-      isSelected: isSelected, peek: peek,
+      isSelected: isSelected, yieldsToNewTab: model.opensNewTab, peek: peek,
       indicators: tab?.indicators ?? [],
       // Where its page is now, not where it's pinned.
       playsMusic: tab.map { $0.mediaPlayback == .playing && MusicSites.contains($0.url) } ?? false,
@@ -488,7 +487,7 @@ final class FavoritesView: NSView, NSDraggingSource {
     if dragItem?.holdsFolder == true { dragItem = nil }
     // Rows selected together in another window aren't this one's to place.
     if let item = dragItem, !model.takesDrop(of: item) { dragItem = nil }
-    originals = [:]
+    picture.forget()
     lifted = nil
     // A new drag of Clair's: the zone stays open for it until it ends.
     if dragItem != nil { endDropWait() }
@@ -500,14 +499,14 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-    if let sender { restore(sender) }
+    if let sender { picture.restore(for: sender) }
     setTarget(nil)
   }
 
   /// Not passed on: `NSView` has no form of its own.
   override func draggingEnded(_ sender: any NSDraggingInfo) {
     dragItem = nil
-    originals = [:]
+    picture.forget()
     setTarget(nil)
   }
 
@@ -536,16 +535,16 @@ final class FavoritesView: NSView, NSDraggingSource {
     switch place {
     case .slot(let slot):
       let size = FavoritesLayout(count: otherCount + 1, width: bounds.width).frame(of: slot).size
-      morph(sender, at: point, into: liftedImage(of: item, size: size))
+      picture.show(liftedImage(of: item, size: size), for: sender)
     case .box:
       // Over the drop zone, Arc's drag shows a square tile.
       let width = section == .hint ? box?.frame.width ?? 0 : FavoritesLayout.tileHeight
-      morph(sender, at: point, into: liftedImage(of: item, size: CGSize(width: width, height: FavoritesLayout.tileHeight)))
+      picture.show(liftedImage(of: item, size: CGSize(width: width, height: FavoritesLayout.tileHeight)), for: sender)
     case .opener:
-      restore(sender)
+      picture.restore(for: sender)
       if section == .dropZone(isOpen: false) { model.favoritesDropZoneOpen = true }
     case nil:
-      restore(sender)
+      picture.restore(for: sender)
       return []
     }
     // A move, which every sidebar drag allows, draws no badge.
@@ -570,47 +569,11 @@ final class FavoritesView: NSView, NSDraggingSource {
     return image
   }
 
-  /// Shows `image`, centred on the pointer, for every dragging item.
-  private func morph(_ sender: any NSDraggingInfo, at point: CGPoint, into image: NSImage?) {
-    guard let image else { return }
-    sender.enumerateDraggingItems(
-      options: [], for: self, classes: [NSPasteboardItem.self], searchOptions: [:]
-    ) { [self] draggingItem, index, _ in
-      if originals[index] == nil {
-        let frame = draggingItem.draggingFrame
-        originals[index] = (
-          CGPoint(x: frame.minX - point.x, y: frame.minY - point.y), frame.size, draggingItem.imageComponents ?? []
-        )
-      }
-      let size = image.size
-      draggingItem.setDraggingFrame(
-        NSRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height),
-        contents: image)
-    }
-  }
-
-  /// Puts each dragging item's own image back, as far from the pointer as
-  /// it was.
-  private func restore(_ sender: any NSDraggingInfo) {
-    guard !originals.isEmpty else { return }
-    let point = convert(sender.draggingLocation, from: nil)
-    sender.enumerateDraggingItems(
-      options: [], for: self, classes: [NSPasteboardItem.self], searchOptions: [:]
-    ) { [self] draggingItem, index, _ in
-      guard let original = originals[index] else { return }
-      let components = original.components
-      draggingItem.draggingFrame = NSRect(
-        origin: CGPoint(x: point.x + original.offset.x, y: point.y + original.offset.y), size: original.size)
-      draggingItem.imageComponentsProvider = { components }
-    }
-    originals = [:]
-  }
-
   /// A sidebar drag ended, in any window, dropped or not: the drop zone
   /// closes, unless a favorite dropped on it is on its way.
   @objc private func sidebarDragEnded() {
     dragItem = nil
-    originals = [:]
+    picture.forget()
     setTarget(nil)
     if dropTimer == nil, model.favoritesDropZoneOpen { model.favoritesDropZoneOpen = false }
   }
@@ -676,7 +639,7 @@ final class FavoritesView: NSView, NSDraggingSource {
 
   func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
     SidebarDragItem.endDrag()
-    for tile in tiles { tile.updateHover() }
+    for tile in tiles { tile.hover.update() }
   }
 }
 

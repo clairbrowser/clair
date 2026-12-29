@@ -529,7 +529,7 @@ struct ClairDialogView: View {
   /// The message's and the list's slate grey, a little tinted in Light Mode.
   /// It follows the appearance as it's drawn, for AppKit's text as well.
   static let secondaryTextColor = NSColor(name: nil) { appearance in
-    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    appearance.isDark
       ? NSColor(white: 1, alpha: 0.72)
       : (NSColor.black.blended(withFraction: 0.12, of: .controlAccentColor) ?? .black).withAlphaComponent(0.75)
   }

@@ -99,11 +99,13 @@ class IconButton: NSButton {
   /// Whether VoiceOver reads it as a menu button named `help`, as a
   /// pull-down.
   var isMenuButton = false
-  /// Whether what it opens is open: its fill shows meanwhile, wherever the
-  /// pointer is, and no tooltip.
+  /// Whether the menu or popover it opens is open: it looks held meanwhile,
+  /// drawn pressed with its fill showing, wherever the pointer is, and shows
+  /// no tooltip.
   var isOpen = false {
     didSet {
       guard isOpen != oldValue else { return }
+      isPressed = isDown || isOpen
       updateFill(animated: true)
       updateTooltip()
     }
@@ -113,8 +115,10 @@ class IconButton: NSButton {
   var holdsFill = false {
     didSet { if holdsFill != oldValue { updateFill(animated: false) } }
   }
+  /// The hover fill's colour.
+  var hoverColor = SidebarFill.hoverColor
   /// Whether VoiceOver reads it as a pull-down.
-  private var isPullDown: Bool { makeMenu != nil || isMenuButton }
+  var isPullDown: Bool { makeMenu != nil || isMenuButton }
   /// How much of the button shows while it's disabled, with its fainter
   /// glyph.
   var opacityWhenDisabled = IconButton.disabledOpacity {
@@ -142,8 +146,13 @@ class IconButton: NSButton {
 
   private(set) lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.hoverChanged($0) }
 
-  /// Whether the button is drawn pressed: while the press that began on it
-  /// is over it, or its menu is open.
+  /// Whether the press that began on the button is over it.
+  private var isDown = false {
+    didSet { isPressed = isDown || isOpen }
+  }
+
+  /// Whether the button is drawn pressed: under a press, or while what it
+  /// opens is open.
   private(set) var isPressed = false {
     didSet {
       guard isPressed != oldValue else { return }
@@ -212,7 +221,7 @@ class IconButton: NSButton {
   private final class Cell: NSButtonCell {
     override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
       super.highlight(flag, withFrame: cellFrame, in: controlView)
-      (controlView as? IconButton)?.isPressed = flag
+      (controlView as? IconButton)?.isDown = flag
     }
   }
 
@@ -230,7 +239,7 @@ class IconButton: NSButton {
   override var isEnabled: Bool {
     didSet {
       guard isEnabled != oldValue else { return }
-      if !isEnabled { isPressed = false }
+      if !isEnabled { isDown = false }
       updateLook()
       refreshWindowDragArea()
     }
@@ -301,7 +310,7 @@ class IconButton: NSButton {
     var color: CGColor?
     effectiveAppearance.performAsCurrentDrawingAppearance {
       // At alpha 0 otherwise, so the fade doesn't pass through grey.
-      color = isShown ? SidebarFill.hoverColor.cgColor : SidebarFill.hoverColor.cgColor.copy(alpha: 0)
+      color = isShown ? hoverColor.cgColor : hoverColor.cgColor.copy(alpha: 0)
     }
     guard fillLayer.backgroundColor != color else { return }
     if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -519,23 +528,34 @@ class IconButton: NSButton {
     hover.update()
   }
 
-  /// Opens the menu under the button, or over it where the screen has no
-  /// room below, with its items lined up with the button's leading edge.
   private func openMenu() {
-    guard let menu = makeMenu?(), let window else { return }
+    guard let menu = makeMenu?(), window != nil else { return }
     menu.update()
+    popUp(menu, at: menuPlace(menu))
+  }
+
+  /// Opens `menu` with its top-leading corner at `point`, the button held
+  /// until it closes.
+  final func popUp(_ menu: NSMenu, at point: NSPoint) {
     menu.followWindow(of: self)
+    isOpen = true
+    menu.popUp(positioning: nil, at: point, in: self)
+    isOpen = false
+    // The menu took the pointer's events.
+    hover.update()
+  }
+
+  /// Where a pull-down's menu opens: under the button, or over it where the
+  /// screen has no room below, with its items lined up with the button's
+  /// leading edge.
+  func menuPlace(_ menu: NSMenu) -> NSPoint {
     let below = isFlipped ? bounds.maxY + Self.menuGap + Self.menuPadding : -Self.menuGap - Self.menuPadding
     let above =
       isFlipped
       ? -Self.menuGap + Self.menuPadding - menu.size.height : bounds.maxY + Self.menuGap - Self.menuPadding + menu.size.height
-    let bottom = window.convertPoint(toScreen: convert(NSPoint(x: 0, y: below), to: nil)).y - menu.size.height
-    let fits = bottom >= window.screen?.visibleFrame.minY ?? 0
-    isPressed = true
-    menu.popUp(positioning: nil, at: NSPoint(x: -Self.menuPadding, y: fits ? below : above), in: self)
-    isPressed = false
-    // The menu took the pointer's events.
-    hover.update()
+    let bottom = window.map { $0.convertPoint(toScreen: convert(NSPoint(x: 0, y: below), to: nil)).y - menu.size.height }
+    let fits = bottom ?? 0 >= window?.screen?.visibleFrame.minY ?? 0
+    return NSPoint(x: -Self.menuPadding, y: fits ? below : above)
   }
 
   // MARK: The keyboard

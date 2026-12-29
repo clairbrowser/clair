@@ -297,6 +297,7 @@ final class URLFieldView: NSView {
     // transient popover takes the press, and the button must not then open it
     // again.
     siteControls.ignoresClicks = model.siteControlsPopover == .controlCenter
+    siteControls.isOpen = Self.presentsSiteControls(model: model)
     super.layout()
   }
 
@@ -347,7 +348,6 @@ final class URLFieldView: NSView {
       let button = IconButton(
         glyph: .symbol(symbol, size: 11, weight: .regular),
         size: NSSize(width: Self.indicatorWidth, height: Self.buttonSize))
-      button.hasHoverBackground = false
       button.foreground = .systemRed
       button.help = tooltip
       button.isWindowKey = model.isWindowKey

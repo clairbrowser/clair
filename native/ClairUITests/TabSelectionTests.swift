@@ -20,7 +20,7 @@ struct TabSelectionLogicTests {
   private func selected(_ selection: TabSelection, active: SidebarDragItem?, in listed: [SidebarDragItem]? = nil)
     -> [SidebarDragItem]
   {
-    TabSelectionLogic.selected(selection, activeRow: active, listed: listed ?? today)
+    TabSelectionLogic.selected(picked: selection.picked, activeRow: active, listed: listed ?? today)
   }
 
   /// "Adding rows with Cmd+click": two rows, and one taken out again.
@@ -51,34 +51,17 @@ struct TabSelectionLogicTests {
     #expect(selection.picked.count == 3)
   }
 
-  /// "The active tab's row is selected": with others, until a Cmd+click takes
-  /// it out, and with a favorite active the selection is the picked rows
-  /// alone.
-  @Test func theActiveRowCountsUntilItIsTakenOut() {
+  /// "The active tab's row is selected": a Cmd+click on it changes nothing,
+  /// and with a favorite active the selection is the picked rows alone.
+  @Test func theActiveRowCountsAndStays() {
     var selection = TabSelection()
-    selection.toggle(tab("A"), activeRow: tab("A"), listed: today)
-    #expect(selection == TabSelection())
     selection.toggle(tab("B"), activeRow: tab("A"), listed: today)
+    let before = selection
     selection.toggle(tab("A"), activeRow: tab("A"), listed: today)
-    #expect(selected(selection, active: tab("A")) == [tab("B")])
-    selection.toggle(tab("A"), activeRow: tab("A"), listed: today)
+    #expect(selection == before)
     #expect(selected(selection, active: tab("A")) == [tab("A"), tab("B")])
     selection.toggle(tab("C"), activeRow: nil, listed: today)
     #expect(selected(selection, active: nil) == [tab("B"), tab("C")])
-  }
-
-  /// A range over it takes it back, and so does the last picked row's going.
-  @Test func theActiveRowComesBack() {
-    var selection = TabSelection()
-    selection.toggle(tab("C"), activeRow: tab("B"), listed: today)
-    selection.toggle(tab("B"), activeRow: tab("B"), listed: today)
-    selection.extend(to: tab("D"), activeRow: tab("B"), listed: today)
-    #expect(selected(selection, active: tab("B")) == [tab("C"), tab("D")])
-    selection.extend(to: tab("A"), activeRow: tab("B"), listed: today)
-    #expect(selected(selection, active: tab("B")) == [tab("A"), tab("B"), tab("C")])
-    selection.toggle(tab("B"), activeRow: tab("B"), listed: today)
-    selection.trim(to: [tab("B")])
-    #expect(selection.isEmpty && !selection.leavesOutActive)
   }
 
   /// "Selecting a range with Shift+click": from the active tab, and a second

@@ -33,7 +33,7 @@ final class RenameField: FocusingField, NSTextFieldDelegate {
     let placeholder: String
     /// The custom name now, which an unchanged draft keeps.
     var current: String?
-    /// A folder's name is semibold.
+    /// A folder's name is medium.
     var font = Metrics.Row.titleFont
     var change: Change = { PinsLogic.nameChange(draft: $0, current: $1) }
     let onEnd: (PinsLogic.NameChange) -> Void

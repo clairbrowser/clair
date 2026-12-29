@@ -1468,9 +1468,9 @@ NS_SWIFT_NAME(ClairBrowser)
 // background, and leaves the pinned tab or favorite as it was. Makes a split of
 // `tabID` and `otherID`, `otherID` on `side`, focused, with equal panes. Either
 // may be a Today tab, a pinned tab's or a favorite's, which a copy stands for.
-// The split's row is the Today tab's, or the first of Today when both are pins'
-// tabs. Ignored when they're the same tab, either is a Peek, or either is in a
-// split.
+// The split's row takes the place of `tabID`'s, or of the Today tab's when
+// `tabID` is a pin's tab; when both are pins' tabs, it's the first of Today.
+// Ignored when they're the same tab, either is a Peek, or either is in a split.
 - (void)splitTab:(ClairTabID)tabID
          withTab:(ClairTabID)otherID
             side:(ClairSplitSide)side NS_SWIFT_NAME(split(tab:with:side:));

@@ -119,12 +119,29 @@ struct CommandBarPanelTests {
     try #require(panel.field.currentEditor() as? NSTextView)
   }
 
-  private func mouse(_ type: NSEvent.EventType, in view: NSView, at point: NSPoint? = nil) throws -> NSEvent {
+  private func mouse(
+    _ type: NSEvent.EventType, in view: NSView, at point: NSPoint? = nil, modifiers: NSEvent.ModifierFlags = []
+  ) throws -> NSEvent {
     let local = point ?? NSPoint(x: view.bounds.midX, y: view.bounds.midY)
     return try #require(
       NSEvent.mouseEvent(
-        with: type, location: view.convert(local, to: nil), modifierFlags: [], timestamp: 0,
+        with: type, location: view.convert(local, to: nil), modifierFlags: modifiers, timestamp: 0,
         windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+  }
+
+  /// A press and release on a row's ×, which follows the press until the
+  /// release waiting in the queue, with `change` between the two.
+  private func click(_ button: SuggestionDeleteButton, change: @escaping () -> Void = {}) throws {
+    let willPress = button.willPress
+    defer { button.willPress = willPress }
+    button.willPress = { [controller] in
+      willPress()
+      change()
+      RunLoop.main.run(until: .now + 0.15)
+      controller.rootViewController.view.layoutSubtreeIfNeeded()
+    }
+    NSApp.postEvent(try mouse(.leftMouseUp, in: button), atStart: false)
+    button.mouseDown(with: try mouse(.leftMouseDown, in: button))
   }
 
   private func key(
@@ -312,17 +329,22 @@ struct CommandBarPanelTests {
     #expect(session?.deleted == [2])
   }
 
-  @Test func aClickOpensItsRow() async throws {
+  /// A click opens its row where Return would with the same keys held.
+  @Test(arguments: [
+    (NSEvent.ModifierFlags().rawValue, OpenDisposition.currentTab), (NSEvent.ModifierFlags.command.rawValue, .newBackgroundTab),
+    (NSEvent.ModifierFlags.shift.rawValue, .newForegroundTab),
+  ])
+  func aClickOpensItsRow(modifiers: UInt, disposition: OpenDisposition) async throws {
     let panel = try await open(.currentTab)
     session?.post(suggestions)
     try await settle()
     let row = panel.rows[1]
     row.mouseDown(with: try mouse(.leftMouseDown, in: row))
-    row.mouseUp(with: try mouse(.leftMouseUp, in: row))
+    row.mouseUp(with: try mouse(.leftMouseUp, in: row, modifiers: NSEvent.ModifierFlags(rawValue: modifiers)))
     #expect(session?.opened.first?.suggestionID == 2)
-    // A click opens in the current tab whatever its modifiers.
-    #expect(session?.opened.first?.disposition == .currentTab)
-    #expect(model == nil)
+    #expect(session?.opened.first?.disposition == disposition)
+    // The bar stays for a tab behind the page.
+    #expect((model == nil) == (disposition != .newBackgroundTab))
   }
 
   /// A press whose row shows another suggestion by its release opens
@@ -412,8 +434,7 @@ struct CommandBarPanelTests {
     let column = try #require(deletable.superview)
     let centre = column.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
     #expect(deletable.hitTest(centre) === button)
-    button.mouseDown(with: try mouse(.leftMouseDown, in: button))
-    button.mouseUp(with: try mouse(.leftMouseUp, in: button))
+    try click(button)
     #expect(session?.deleted == [2])
     #expect(session?.opened.isEmpty == true)
     #expect(model != nil)
@@ -432,24 +453,20 @@ struct CommandBarPanelTests {
     row.layoutSubtreeIfNeeded()
     let button = row.deleteButton
     #expect(!button.isHidden)
-    button.mouseDown(with: try mouse(.leftMouseDown, in: button))
-    session?.post(suggestions.map {
-      FakeSuggestion(
-        id: $0.suggestionID + 10, kind: $0.kind, contents: $0.contents, destination: $0.destination?.absoluteString,
-        canDelete: $0.canDelete)
-    })
-    try await settle()
-    button.mouseUp(with: try mouse(.leftMouseUp, in: button))
+    try click(button) {
+      session?.post(suggestions.map {
+        FakeSuggestion(
+          id: $0.suggestionID + 10, kind: $0.kind, contents: $0.contents, destination: $0.destination?.absoluteString,
+          canDelete: $0.canDelete)
+      })
+    }
     #expect(session?.deleted == [])
     // The same suggestion, its icon come since, still goes.
-    button.mouseDown(with: try mouse(.leftMouseDown, in: button))
     let withIcon = FakeSuggestion(
       id: 12, kind: .history, contents: "Example Domain", destination: "https://example.org/", canDelete: true)
     withIcon.icon = NSImage(size: NSSize(width: 16, height: 16))
     let others = session?.suggestions ?? []
-    session?.post([others[0], withIcon] + Array(others.dropFirst(2)))
-    try await settle()
-    button.mouseUp(with: try mouse(.leftMouseUp, in: button))
+    try click(button) { session?.post([others[0], withIcon] + Array(others.dropFirst(2))) }
     #expect(session?.deleted == [12])
   }
 

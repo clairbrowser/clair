@@ -162,7 +162,7 @@ class TabListTitleCell: TabListCell {
 
   /// The ring, on the row's fills and under what it holds.
   private func makeSharedRing() -> SharedRowRingView {
-    let ring = SharedRowRingView()
+    let ring = SharedRowRingView(cornerRadius: Metrics.Row.cornerRadius)
     box.addSubview(constrained: ring, positioned: .below, relativeTo: leadingView ?? column)
     NSLayoutConstraint.activate([
       ring.leadingAnchor.constraint(equalTo: pill.leadingAnchor), ring.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
@@ -205,7 +205,7 @@ class TabListTitleCell: TabListCell {
   /// plays sound or is muted, as in Arc, with what a click on it does; or
   /// hides it. `animated` is false for a cell given another row's content.
   final func showSpeaker(of tab: (any ClairTab)?, animated: Bool, onClick: @escaping (any ClairTab) -> Void) {
-    let shows = tab.map { $0.isAudible || $0.isMuted } ?? false
+    let shows = PinsLogic.Sound(of: tab) != .none
     if shows || speakerView != nil {
       // With another gap, all that follows the icon takes its place at once.
       setShowsSpeaker(shows, animated: animated && !iconGapChanged && !reducesMotion())
@@ -427,9 +427,10 @@ class TabListTitleCell: TabListCell {
     box.setAccessibilityFocused(field != nil)
   }
 
-  /// Sets the title's text, when it changes.
-  final func showTitle(_ title: String) {
+  /// Sets the title's text, when it changes, and the row's tooltip.
+  final func showTitle(_ title: String, hint: TitleTooltip.Hint = .none, hasTooltip: Bool = true) {
     if titleLabel.stringValue != title { titleLabel.stringValue = title }
+    box.titleTooltip = hasTooltip ? TitleTooltip(title: title, hint: hint) : nil
   }
 
   /// Shows or hides the button at the trailing end.
@@ -451,13 +452,6 @@ class TabListTitleCell: TabListCell {
     super.layout()
     updateTrailing()
   }
-}
-
-/// What a row's tooltip is worded from.
-struct TooltipKey: Equatable {
-  let title: String
-  let name: String?
-  let canPin: Bool
 }
 
 /// The × or − at a row's trailing end: 26 pt with a small bold glyph, or 24 pt
@@ -536,8 +530,6 @@ final class TabCell: TabListTitleCell {
 
   private var content: Content?
   override var isActiveRow: Bool { content?.isActive ?? false }
-  /// What the row's tooltip was last worded from.
-  private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
   /// The Peek's badge, made the first time a row needs it: most rows don't.
   private var peekBadgeView: PeekBadgeView?
@@ -620,31 +612,15 @@ final class TabCell: TabListTitleCell {
     guard let content else { return }
     let tab = content.currentTab
     icon.icon =
-      if tab.isLoading && tab.favicon == nil {
-        .spinner
-      } else if content.isIncognito && tab.isNewTabPage {
+      if content.isIncognito && tab.isNewTabPage && !(tab.isLoading && tab.favicon == nil) {
         // Chromium gives the incognito new tab its goggles as a favicon.
         .incognito
-      } else if let favicon = tab.favicon {
-        .favicon(favicon)
       } else {
-        .blank(.row)
+        .row(tab.favicon, isLoading: tab.isLoading)
       }
     showRecording(tab.indicators)
     let title = Content.shownTitle(of: tab)
-    showTitle(title)
-    // The name, or the full title and the hint (tab-names spec), worded again
-    // only when they change: a lookup in the catalog costs more than the rest
-    // of the row's layout.
-    let tooltipKey = TooltipKey(title: tab.title, name: tab.name, canPin: content.canPin)
-    if tooltipKey != self.tooltipKey {
-      self.tooltipKey = tooltipKey
-      box.setTooltip {
-        tooltipKey.canPin
-          ? PinsLogic.tooltip(title: tooltipKey.title, name: tooltipKey.name)
-          : (tooltipKey.title.isEmpty ? nil : tooltipKey.title)
-      }
-    }
+    showTitle(title, hint: content.canPin ? .rename : .none)
     if box.accessibilityLabel() != title { box.setAccessibilityLabel(title) }
     // The badge is made as the row's content needs it, never in a layout.
     if let peek = content.currentPeek { peekBadgeView?.show(peek) }
@@ -834,8 +810,6 @@ final class PinCell: TabListTitleCell {
 
   private var content: Content?
   override var isActiveRow: Bool { content?.isActive ?? false }
-  /// What the row's tooltips were last worded from.
-  private var tooltipKey: TooltipKey?
   private let icon = PageIconView()
   /// The "/" after the icon, while navigated away.
   /// 15 points high and 2 across its stroke, 30% darker than the selected
@@ -906,7 +880,7 @@ final class PinCell: TabListTitleCell {
     slash.isHidden = true
     backButton.isHidden = true
     backLabel.isHidden = true
-    backButton.onHover = { [weak self] in self?.hoverChanged() }
+    backButton.onHover = { [weak self] _ in self?.hoverChanged() }
   }
 
   override func show(_ content: TabListContent, isSameRow: Bool) {
@@ -989,13 +963,8 @@ final class PinCell: TabListTitleCell {
     if backLeading.constant != -back.leading { backLeading.constant = -back.leading }
     for constraint in backSize where constraint.constant != back.size { constraint.constant = back.size }
     shapeBackFill()
-    showTitle(title)
-    // Worded again only when they change, as a tab's row's.
-    let tooltipKey = TooltipKey(title: title, name: pin.name, canPin: true)
-    if tooltipKey != self.tooltipKey {
-      self.tooltipKey = tooltipKey
-      setTooltips(title: title, name: pin.name)
-    }
+    showTitle(title, hint: .rename)
+    backButton.titleTooltip = TitleTooltip(title: title, hint: .backToPinnedURL)
     if box.accessibilityLabel() != title { box.setAccessibilityLabel(title) }
     if let peek = content.currentPeek { peekBadge.show(peek) }
   }
@@ -1007,26 +976,8 @@ final class PinCell: TabListTitleCell {
     let pin = content.pin, tab = content.currentTab
     icon.icon =
       isBackHovered
-      ? .pin(pin.icon, isLoading: false, placeholder: .blank(.row))
-      : .pin(PinsLogic.rowIcon(of: pin, tab: tab), isLoading: tab?.isLoading == true, placeholder: .blank(.row))
-  }
-
-  private func setTooltips(title: String, name: String?) {
-    // A renamed pin's says where the icon goes; any other's is the row's own
-    // (tab-names spec).
-    backButton.setTooltip {
-      name.flatMap { name in
-        name.isEmpty
-          ? nil
-          : String(
-            localized: "\(name)\nBack to Pinned URL", bundle: #bundle,
-            comment: """
-              Tooltip of a renamed pinned tab's icon while the tab is away from its pinned page, on two \
-              lines. The placeholder is the name the user gave the pinned tab; keep the line break.
-              """)
-      } ?? PinsLogic.tooltip(title: title, name: nil)
-    }
-    box.setTooltip { PinsLogic.tooltip(title: title, name: name) }
+      ? .row(pin.icon, isLoading: false)
+      : .row(PinsLogic.rowIcon(of: pin, tab: tab), isLoading: tab?.isLoading == true)
   }
 
   private var isBackHovered: Bool { !backButton.isHidden && backButton.isHovered }
@@ -1108,33 +1059,23 @@ final class PinCell: TabListTitleCell {
 }
 
 extension PageIconView.Icon {
-  /// A pin's icon: its favicon, a spinner while it loads without one, or
-  /// `placeholder`.
-  static func pin(_ favicon: NSImage?, isLoading: Bool, placeholder: Self) -> Self {
+  /// A page's icon in a row: its favicon, a spinner while it loads without
+  /// one, or the faint square.
+  static func row(_ favicon: NSImage?, isLoading: Bool) -> Self {
     if let favicon { return .favicon(favicon) }
-    return isLoading ? .spinner : placeholder
+    return isLoading ? .spinner : .blank(.row)
   }
 }
 
 /// Over a navigated-away pinned tab's icon: Back to Pinned URL, with its own
 /// hover and tooltip.
-final class BackToPinnedURLButton: ElementView {
-  var onHover: (() -> Void)?
+final class BackToPinnedURLButton: TitledElementView {
   var onClick: () -> Void = {}
-  /// Its tooltip, worded as the pointer comes over it, as a row's.
-  var tooltip: String? { makeTooltip?() }
-  private var makeTooltip: (() -> String?)?
   private var isTracking = false {
-    didSet { if isTracking != oldValue { onHover?() } }
+    didSet { if isTracking != oldValue { onHover?(isHovered) } }
   }
   /// Whether the mouse is down on it, which darkens its fill.
   var isPressed: Bool { isTracking }
-  private lazy var hover = HoverTracker(self) { [weak self] _ in
-    self?.onHover?()
-    self?.updateTooltip()
-  }
-  var isHovered: Bool { hover.isHovered }
-
   init() {
     super.init(.button, identifier: "clair.backToPinnedURL")
     setAccessibilityLabel(
@@ -1145,38 +1086,6 @@ final class BackToPinnedURLButton: ElementView {
   }
 
   override var mouseDownCanMoveWindow: Bool { false }
-
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    hover.update()
-  }
-
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    hover.update()
-  }
-
-  override func viewDidHide() {
-    super.viewDidHide()
-    hover.update()
-  }
-
-  override func viewDidUnhide() {
-    super.viewDidUnhide()
-    hover.update()
-  }
-
-  /// Gives it its tooltip's wording.
-  func setTooltip(_ make: (() -> String?)?) {
-    makeTooltip = make
-    if hover.isHovered { updateTooltip() }
-  }
-
-  private func updateTooltip() {
-    TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self, tooltip: hover.isHovered ? tooltip.map { Tooltip(text: $0) } : nil,
-      delay: Metrics.Row.titleTooltipDelay)
-  }
 
   override func mouseDown(with event: NSEvent) {
     isTracking = true

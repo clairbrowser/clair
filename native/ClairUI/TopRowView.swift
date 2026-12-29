@@ -98,14 +98,14 @@ final class TopRowView: TitleBarAreaView {
     back.help = String(localized: "Go back", bundle: #bundle, comment: "Tooltip of the sidebar's back button.")
     back.shortcut = ["⌘", "["]
     back.onClick = { [weak actions] in actions?.goBack() }
-    back.onCommandClick = { [weak actions] in actions?.openNearestPage(.back) }
+    back.onNewTabClick = { [weak actions] in actions?.openNearestPage(.back, $0) }
     back.makeHistoryMenu = { [weak actions] in actions?.historyMenu(.back) }
     back.setAccessibilityIdentifier("clair.back")
     forward.help = String(
       localized: "Go forward", bundle: #bundle, comment: "Tooltip of the sidebar's forward button.")
     forward.shortcut = ["⌘", "]"]
     forward.onClick = { [weak actions] in actions?.goForward() }
-    forward.onCommandClick = { [weak actions] in actions?.openNearestPage(.forward) }
+    forward.onNewTabClick = { [weak actions] in actions?.openNearestPage(.forward, $0) }
     forward.makeHistoryMenu = { [weak actions] in actions?.historyMenu(.forward) }
     forward.setAccessibilityIdentifier("clair.forward")
     reload.onClick = { [weak actions] in actions?.reloadOrStop() }

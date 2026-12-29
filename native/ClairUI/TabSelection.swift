@@ -19,28 +19,19 @@ struct TabSelection: Equatable {
   private(set) var anchor: SidebarDragItem?
   /// The rows the last Shift+click added, which the next one replaces.
   private(set) var range: [SidebarDragItem] = []
-  /// Whether a Cmd+click took the active tab's row out, while others are
-  /// picked.
-  private(set) var leavesOutActive = false
 
   var isEmpty: Bool { picked.isEmpty }
 
-  /// Cmd+click on `row`: adds it, or takes it out. The active tab's row,
-  /// which counts without being picked, goes out and comes back while others
-  /// are picked (tab-selection spec, "The active tab's row is selected").
+  /// Cmd+click on `row`: adds it, or takes it out. The active tab's row stays
+  /// as it is (tab-selection spec, "The active tab's row is selected").
   mutating func toggle(_ row: SidebarDragItem, activeRow: SidebarDragItem?, listed: [SidebarDragItem]) {
     trim(to: listed)
-    guard listed.contains(row) else { return }
-    guard row != activeRow else {
-      if !picked.isEmpty { leavesOutActive.toggle() }
-      return
-    }
+    guard row != activeRow, listed.contains(row) else { return }
     // The rows of a range are picked for good once another row is.
     range = []
     if let index = picked.firstIndex(of: row) {
       picked.remove(at: index)
       if anchor == row { anchor = nil }
-      if picked.isEmpty { leavesOutActive = false }
     } else {
       picked.append(row)
       anchor = row
@@ -58,11 +49,8 @@ struct TabSelection: Equatable {
       return
     }
     picked.removeAll(where: range.contains)
-    let rows = listed[min(start, end)...max(start, end)]
-    range = rows.filter { $0 != activeRow && !picked.contains($0) }
+    range = listed[min(start, end)...max(start, end)].filter { $0 != activeRow && !picked.contains($0) }
     picked += range
-    // A range over the active tab's row takes it back in.
-    if picked.isEmpty || activeRow.map(rows.contains) == true { leavesOutActive = false }
   }
 
   mutating func clear() {
@@ -75,7 +63,6 @@ struct TabSelection: Equatable {
     picked.removeAll { !listed.contains($0) }
     range.removeAll { !listed.contains($0) }
     if let anchor, !listed.contains(anchor) { self.anchor = nil }
-    if picked.isEmpty { leavesOutActive = false }
   }
 }
 
@@ -89,13 +76,12 @@ enum TabSelectionLogic {
   }
 
   /// The selected rows, in the list's order: the picked rows that are listed,
-  /// with the active tab's row unless it was taken out. None while no listed
-  /// row is picked.
-  static func selected(_ selection: TabSelection, activeRow: SidebarDragItem?, listed: [SidebarDragItem])
-    -> [SidebarDragItem]
-  {
-    guard selection.picked.contains(where: listed.contains) else { return [] }
-    return listed.filter { $0 == activeRow && !selection.leavesOutActive || selection.picked.contains($0) }
+  /// with the active tab's row. None while no listed row is picked.
+  static func selected(
+    picked: [SidebarDragItem], activeRow: SidebarDragItem?, listed: [SidebarDragItem]
+  ) -> [SidebarDragItem] {
+    guard picked.contains(where: listed.contains) else { return [] }
+    return listed.filter { $0 == activeRow || picked.contains($0) }
   }
 
   /// What a pinned row is named in a selection, as a drag names it.

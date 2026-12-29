@@ -30,7 +30,8 @@ struct SplitChipPage {
     return (title, icon, tab?.isLoading == true)
   }
 
-  /// What the page does now, which shows the recording dot in its chip.
+  /// What the page does now, which shows the recording dot and the shared
+  /// tab's ring in its chip.
   @MainActor
   var indicators: TabIndicators { (state?.tab ?? tab)?.indicators ?? [] }
 }
@@ -221,11 +222,20 @@ final class SplitCell: TabListCell {
         divider.heightAnchor.constraint(equalToConstant: Self.dividerHeight),
       ])
     }
-    // VoiceOver reads each chip, after its recording dot, then its ×.
-    box.elementOrder = { [unowned self] in chips.flatMap { [$0.recordingDot, $0, $0.close] } + [button] }
+    // VoiceOver reads each chip, after its ring and its recording dot, then
+    // its ×.
+    box.elementOrder = { [unowned self] in
+      chips.flatMap { [$0.sharedRing, $0.recordingDot, $0, $0.close] } + [button]
+    }
   }
 
   override func hoverChanged() { showHover(box.isHovered) }
+
+  /// Each chip hovers too, for its page's title.
+  override func updateHover() {
+    super.updateHover()
+    for chip in chips { chip.hover.update() }
+  }
 
   /// Shows the row as it is under the pointer, or away from it: its fill,
   /// and its button or its chips' ×s.
@@ -266,7 +276,7 @@ final class SplitCell: TabListCell {
 
 /// A chip of a split's row: a page's favicon and title, on a grey pill while
 /// the split shows.
-final class SplitChipView: ElementView {
+final class SplitChipView: TitledElementView {
   static let height: CGFloat = 28
   static let cornerRadius: CGFloat = 7
   static let inset: CGFloat = 6
@@ -281,6 +291,8 @@ final class SplitChipView: ElementView {
   /// The recording dot, which the row places at the chip's start, in front
   /// of it, while the page records; the icon and title then start after it.
   let recordingDot = RecordingDotView()
+  /// The ring along the chip's edge while the page is shared.
+  let sharedRing = SharedRowRingView(cornerRadius: SplitChipView.cornerRadius)
   var showsClose = false {
     didSet {
       close.setHidden(!showsClose)
@@ -319,7 +331,8 @@ final class SplitChipView: ElementView {
     icon.adaptsFavicon = true
     row.addArrangedSubview(icon)
     row.addArrangedSubview(titleLabel)
-    for view in [pill, row] {
+    sharedRing.isHidden = true
+    for view in [pill, sharedRing, row] {
       addSubview(constrained: view)
       NSLayoutConstraint.activate([
         view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -371,12 +384,13 @@ final class SplitChipView: ElementView {
   }
 
   /// Shows the recording dot, and starts the icon after it, while the page
-  /// records, reading its tab as it is now: in the constraints pass,
-  /// where a stack view's insets change.
+  /// records, and the ring while it's shared, as a tab's row does, reading its
+  /// tab as it is now: in the constraints pass, where a stack view's insets
+  /// change.
   override func updateConstraints() {
     let indicators = page?.indicators ?? []
-    let isRecording = indicators.isRecording
-    recordingDot.isShared = indicators.contains(.shared)
+    let isRecording = indicators.usesCameraOrMicrophone
+    sharedRing.setHidden(!indicators.contains(.shared))
     if recordingDot.isHidden == isRecording { recordingDot.isHidden = !isRecording }
     let leading = isRecording ? Metrics.Split.recordingDotInset + RecordingDotView.size + Self.inset : Self.inset
     if row.edgeInsets.left != leading { row.edgeInsets.left = leading }
@@ -389,7 +403,8 @@ final class SplitChipView: ElementView {
       let shown = page.shown
       if titleLabel.stringValue != shown.title { titleLabel.stringValue = shown.title }
       if accessibilityLabel() != shown.title { setAccessibilityLabel(shown.title) }
-      icon.icon = .pin(shown.icon, isLoading: shown.isLoading, placeholder: .blank(.row))
+      titleTooltip = TitleTooltip(title: shown.title)
+      icon.icon = .row(shown.icon, isLoading: shown.isLoading)
     }
     // The room left after the icon, in the chip's own bounds: the title
     // stays in the row's layout and only stops drawing.

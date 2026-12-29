@@ -530,17 +530,24 @@ struct TabListPressTests {
 /// A tab dropped on a tab's row makes a split.
 @MainActor
 struct TabListSplitDropTests {
-  @Test(arguments: [SplitSide.leading, .trailing])
-  func aTodayTabOnATodayTab(side: SplitSide) {
-    let w = PinWindow(suite: "aTodayTabOnATodayTab\(side.rawValue)")
-    let news = w.browser.addTab(title: "News", url: "https://news.example/")
-    let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
+  /// The split's row is where the tab was dropped, the dropped one older or
+  /// newer.
+  @Test(arguments: [SplitSide.leading, .trailing], [true, false])
+  func aTodayTabOnATodayTab(side: SplitSide, isOlder: Bool) {
+    let w = PinWindow(suite: "aTodayTabOnATodayTab\(side.rawValue)\(isOlder)")
+    let old = w.browser.addTab(title: "Old", url: "https://old.example/")
+    let blog = w.browser.addTab(title: "Blog", url: "https://blog.example/")
+    let new = w.browser.addTab(title: "New", url: "https://new.example/")
+    let (docs, news) = isOlder ? (old, new) : (new, old)
     w.controller.drop(.tab(docs.tabID), on: .split(onto: .tab(news.tabID), side: side))
     let tab = w.host.tab(news.tabID)
     #expect(tab?.splitPartnerID == docs.tabID)
     // The dropped tab takes the side the pointer was on, and the focus.
     #expect(tab?.isLeadingPane == (side == .trailing))
     #expect(w.browser.activeTabID == docs.tabID)
+    // The newest is first in the list.
+    let rows = TabListLogic.rows(w.model.tabs).map(\.tabID)
+    #expect(rows.firstIndex(of: blog.tabID) == (isOlder ? 1 : 0))
   }
 
   /// split-view, "On a pinned tab": a pinned split in the pinned tab's place,

@@ -1915,8 +1915,7 @@ void ClairBrowserWindow::SplitTabs(tabs::TabInterface* tab,
     return;
   }
   // A pinned tab's or favorite's page stays with its pin, and a copy of it
-  // joins the split, beside the Today tab, whose place the split's row takes,
-  // or at the top with another copy.
+  // joins the split.
   const bool tab_copied = space_tabs_ && !space_tabs_->PinOf(tab).empty();
   const bool other_copied = space_tabs_ && !space_tabs_->PinOf(other).empty();
   tab = splits_->CopyOfPinned(tab);
@@ -1924,14 +1923,13 @@ void ClairBrowserWindow::SplitTabs(tabs::TabInterface* tab,
   if (!tab || !other) {
     return;
   }
-  // The copy joins the Today tab's Space, which may be another than the
-  // one shown, so the split's panes share one Today list.
-  if (tab_copied || other_copied) {
-    tabs::TabInterface* copy = other_copied ? other : tab;
-    tabs::TabInterface* beside = copy == other ? tab : other;
-    const bool copy_leading = (copy == other) == other_leading;
-    ClairSplits::PlaceBeside(copy, beside, /*after=*/!copy_leading);
-  }
+  // The split's row takes `tab`'s place, `other` moving beside it whichever is
+  // older, or the Today tab's where `tab` is a copy. The one that moves joins
+  // that tab's Space, which may be another than the one shown, so the split's
+  // panes share one Today list.
+  const bool tab_moves = tab_copied && !other_copied;
+  ClairSplits::PlaceBeside(tab_moves ? tab : other, tab_moves ? other : tab,
+                           /*after=*/tab_moves == other_leading);
   base::OnceClosure make = base::BindOnce(
       [](base::WeakPtr<ClairBrowserWindow> window, tabs::TabHandle first,
          tabs::TabHandle second, bool second_leading) {

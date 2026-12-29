@@ -864,14 +864,21 @@ final class NavigationTests: NativeWindowTestCase {
     XCTAssertEqual(stayed, true, "Letting go of a held press went forward")
     browser.ui.typeKey(.escape, modifierFlags: [])
 
-    // Cmd+click opens the next page in a new tab in front, from Chromium's
-    // history, and leaves the tab.
+    // Cmd+click opens the next page in a new tab behind, from Chromium's
+    // history, and leaves the tab; with Shift it's in front.
     let pages = browser.tabTitles.count
+    let active = browser.activeRow
     XCUIElement.perform(withKeyModifiers: .command) { forward.click() }
     let opened = await Harness.wait(for: 15) {
-      browser.tabTitles.count == pages + 1 && browser.activeRow == "Clair runtime test page"
+      browser.tabTitles.count == pages + 1 && browser.tabTitles.contains("Clair runtime test page")
     }
-    XCTAssertTrue(opened, "Cmd+click on forward opened no tab in front: \(browser.tabTitles)")
+    try require(opened, "Cmd+click on forward opened no tab: \(browser.tabTitles)")
+    XCTAssertEqual(browser.activeRow, active, "Cmd+click on forward opened its tab in front")
+    XCUIElement.perform(withKeyModifiers: [.command, .shift]) { forward.click() }
+    let inFront = await Harness.wait(for: 15) {
+      browser.tabTitles.count == pages + 2 && browser.activeRow == "Clair runtime test page"
+    }
+    XCTAssertTrue(inFront, "Cmd+Shift+click on forward opened no tab in front: \(browser.tabTitles)")
     let unmoved = (try await tab.evaluate("location.pathname") as? String)?.hasSuffix("link.html")
     XCTAssertEqual(unmoved, true, "Cmd+click on forward moved the tab")
   }

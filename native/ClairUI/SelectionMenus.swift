@@ -122,7 +122,6 @@ extension BrowserWindowModel {
   /// What the selection's menu offers for the selected rows.
   var selectionMenuState: PinsLogic.SelectionMenuState {
     let rows = selectedRowItems
-    let open = rows.flatMap(\.openTabs)
     return PinsLogic.SelectionMenuState(
       count: rows.count,
       allToday: rows.allSatisfy(\.isToday),
@@ -131,8 +130,7 @@ extension BrowserWindowModel {
         if case .folder(let folder) = row { return PinsLogic.height(of: folder) }
         return nil
       }.max() ?? 0,
-      hasOpenPage: !open.isEmpty,
-      allMuted: !open.isEmpty && open.allSatisfy(\.isMuted),
+      sound: PinsLogic.Sound(of: rows.flatMap(\.openTabs)),
       showsPins: showsPins,
       canMoveToSpace: showsSpaces && !SpacesLogic.moveTargets(from: shownSpaceID, in: spaces.spaces).isEmpty)
   }

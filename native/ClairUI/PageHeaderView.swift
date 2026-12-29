@@ -273,7 +273,7 @@ final class PageHeaderView: TitleBarAreaView {
       comment: "Tooltip of the toolbar's back button. Goes to the previous page in the tab's history.")
     back.shortcut = ["⌘", "["]
     back.onClick = { [weak self] in self?.onPane { $0.goBack() } }
-    back.onCommandClick = { [weak self] in self?.onPane { $0.openNearestPage(.back) } }
+    back.onNewTabClick = { [weak self] disposition in self?.onPane { $0.openNearestPage(.back, disposition) } }
     back.makeHistoryMenu = { [weak self] in self?.historyMenu(.back) }
     back.setAccessibilityIdentifier("clair.back")
     forward.help = String(
@@ -281,7 +281,7 @@ final class PageHeaderView: TitleBarAreaView {
       comment: "Tooltip of the toolbar's forward button. Goes to the next page in the tab's history.")
     forward.shortcut = ["⌘", "]"]
     forward.onClick = { [weak self] in self?.onPane { $0.goForward() } }
-    forward.onCommandClick = { [weak self] in self?.onPane { $0.openNearestPage(.forward) } }
+    forward.onNewTabClick = { [weak self] disposition in self?.onPane { $0.openNearestPage(.forward, disposition) } }
     forward.makeHistoryMenu = { [weak self] in self?.historyMenu(.forward) }
     forward.setAccessibilityIdentifier("clair.forward")
     reload.onClick = { [weak self] in
@@ -322,7 +322,7 @@ final class PageHeaderView: TitleBarAreaView {
       }
     }
     siteControls.setAccessibilityIdentifier("clair.siteControls")
-    split.makeSplitMenu = { [weak self] in self?.splitMenu() ?? NSMenu() }
+    split.makeMenu = { [weak self] in self?.splitMenu() }
     for (indicator, button) in indicators {
       button.onClick = { [weak self] in self?.onPane { $0.showSiteControls(indicator: indicator) } }
     }
@@ -738,6 +738,7 @@ final class PageHeaderView: TitleBarAreaView {
       // A click while the Site Control Center is open only closes it: the
       // transient popover takes the press, and no button may open it again.
       siteControls.ignoresClicks = state.isSiteControlCenterOpen
+      siteControls.isOpen = Self.presentsSiteControls(model: model, slot: slot)
       for button in [sidebarToggle, back, forward, reload, link, siteControls, split, close] as [IconButton] {
         button.isWindowKey = state.isWindowKey
       }

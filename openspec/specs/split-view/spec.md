@@ -251,7 +251,7 @@ A link's context menu SHALL offer Open Link in Split View, after Open Link in Ne
 - **THEN** the link opens in a new tab as the trailing, focused pane of a split with "News"
 
 ### Requirement: The split button
-The toolbar SHALL show a split button at its trailing end (`page-toolbar`), and a split's pane headers just before their close buttons (see "Pane headers"), as in Arc, with the tooltip "Split view". Clicking it SHALL open its menu below it. No split button SHALL show on a Peek's toolbar, nor while the toolbar preference is off and the page isn't split.
+The toolbar SHALL show a split button at its trailing end (`page-toolbar`), and a split's pane headers just before their close buttons (see "Pane headers"), as in Arc, with the tooltip "Split view". Its menu SHALL open below it on the press (`sidebar`, "A button while its menu or popover is open"). No split button SHALL show on a Peek's toolbar, nor while the toolbar preference is off and the page isn't split.
 
 #### Scenario: The toolbar
 - **WHEN** the toolbar shows a page that isn't split
@@ -385,7 +385,7 @@ In the sidebar, a split SHALL show as one row with a chip per tab, in pane order
 - **THEN** its row is highlighted, and each chip is a grey pill on it
 
 ### Requirement: Selecting the split row
-Clicking anywhere on a split row SHALL show the split with the pane that was focused last focused. A chip SHALL NOT be selected on its own.
+Clicking anywhere on a split's row, named or not, SHALL show the split with the pane focused last focused, or open a pinned split that isn't open with its trailing pane focused. A chip SHALL NOT be selected on its own. A favorited split's tile and a split's row in a folder's popover (`tab-folders`) SHALL do the same.
 
 #### Scenario: Clicking a chip
 - **WHEN** a split of "News" and "Docs" was last focused on "Docs", another tab is shown, and the user clicks the "News" chip
@@ -576,7 +576,7 @@ A pinned or favorited split SHALL keep a pinned URL for each page. Selecting it 
 
 #### Scenario: Navigated away
 - **WHEN** the "Mail" pane of a pinned split follows a link to another page of its site
-- **THEN** the row shows the new title in its chip, with no "/", and Tabs › Back to Pinned URL is disabled
+- **THEN** the row shows the new page's icon and title in its chip, with no "/", and Tabs › Back to Pinned URL is disabled
 
 ### Requirement: Closing a pane of a pinned split
 Closing one pane of a pinned or favorited split SHALL take that page out of the item, as in Arc: the item SHALL become a pinned tab, or a favorite, of the other page, in the split's place, showing that page alone. Restore Last Closed Tab SHALL bring the closed page back into the item as a split, with its pinned URL and the ratio.
@@ -626,7 +626,7 @@ Incognito and guest windows SHALL support splits as other windows do, without th
 - **THEN** the link opens as the trailing pane of a split in that window
 
 ### Requirement: Dropping a tab on a tab's row
-A Today tab, pinned tab or favorite dropped on the middle of another Today tab's row, once the drag has rested there ("Resting on a tab's row"), SHALL make a split of the two, shown in the window with the dropped tab focused. The dropped tab SHALL be the leading pane when the pointer is in the leading half of the sidebar, and the trailing pane otherwise. A drop near the row's top or bottom edge SHALL reorder as before.
+A Today tab, pinned tab or favorite dropped on the middle of another Today tab's row, once the drag has rested there ("Resting on a tab's row"), SHALL make a split of the two, shown in the window with the dropped tab focused. The dropped tab SHALL be the leading pane when the pointer is in the leading half of the sidebar, and the trailing pane otherwise. The split's row SHALL take the place of the row the tab was dropped on. A drop near the row's top or bottom edge SHALL reorder as before.
 
 #### Scenario: On the trailing half
 - **WHEN** the user drops the Today tab "Docs" on the middle of the row of the Today tab "News", in the trailing half of the sidebar
@@ -635,6 +635,10 @@ A Today tab, pinned tab or favorite dropped on the middle of another Today tab's
 #### Scenario: On the leading half
 - **WHEN** the user drops "Docs" on the middle of the row of "News", in the leading half of the sidebar
 - **THEN** the window shows a split of "Docs" leading and focused and "News" trailing
+
+#### Scenario: From above or below
+- **WHEN** Today lists "Docs", "Blog" and "News", and the user drops "Docs" on the middle of the row of "News"
+- **THEN** Today lists "Blog" and then the split, whichever of its tabs was opened first
 
 #### Scenario: The row's edge
 - **WHEN** the user drops "Docs" on the top edge of the row of "News"
@@ -730,7 +734,7 @@ Keeping an empty name SHALL remove the split's name, and its row SHALL show its 
 - **THEN** the row shows a "News" chip and a "Docs" chip again
 
 ### Requirement: The named split's row
-A named split SHALL show, in Today and in the pinned section, as one row in place of its chips: a badge with the number of its tabs where a tab's favicon is, and its name, as in Arc. Its tooltip SHALL show the name alone. Hovering a named Today split SHALL show one ×, "Close Split View", which closes both its tabs, selected or not; a pinned one SHALL show the − or × of "The pinned split row". Its menu SHALL be the split's ("The split row's menu").
+A named split SHALL show, in Today and in the pinned section, as one row in place of its chips: a badge with the number of its tabs where a tab's favicon is, and its name, as in Arc. Hovering a named Today split SHALL show one ×, "Close Split View", which closes both its tabs, selected or not; a pinned one SHALL show the − or × of "The pinned split row". Its menu SHALL be the split's ("The split row's menu").
 
 #### Scenario: A named split
 - **WHEN** a Space's Today tabs are "Mail" and a split of "News" and "Docs" named "Reading"
@@ -756,11 +760,15 @@ A split's name SHALL last through pinning, unpinning, Move to ›, showing it in
 - **THEN** the new split has no name
 
 ### Requirement: Recording dot on a split
-A split's row SHALL show the recording dot (`sidebar`, `Recording dot on a tab's row`) in the chip of each page that uses the camera or the microphone or is shared, as in Arc: at the chip's leading end, with its favicon and title 6 points after the dot, placed at once without sliding. A favorited split's tile SHALL show no dot, as in Arc, and neither SHALL a named split's row.
+A split's row SHALL show the recording dot (`sidebar`, `Recording dot on a tab's row`) in the chip of each page that uses the camera or the microphone, as in Arc: at the chip's leading end, with its favicon and title 6 points after the dot, placed at once without sliding. The chip of a page that's shared SHALL show the ring of "Ring on a shared tab's row" (`sidebar`). A favorited split's tile SHALL show no dot or ring, as in Arc, and neither SHALL a named split's row.
 
 #### Scenario: One pane in a call
 - **WHEN** the trailing page of a split in Today uses the camera and the leading page doesn't
 - **THEN** the row's trailing chip shows the dot left of its favicon, and the leading chip shows none
+
+#### Scenario: One pane shared
+- **WHEN** a call shares the leading page of a split
+- **THEN** the row's leading chip has the yellow ring and no dot, and the trailing chip has neither
 
 #### Scenario: A favorited split
 - **WHEN** the leading page of a favorited split uses the microphone
@@ -849,7 +857,7 @@ The page submenus of a split's menu SHALL be under a heading, "Tabs", which can'
 - **THEN** its submenu shows the whole title, with no ellipsis
 
 ### Requirement: A page's submenu in the split's menu
-The split's menu SHALL hold one submenu per page, in pane order, titled with the page's title or custom name, as its chip shows it. Each SHALL offer Copy Link, Duplicate, and Mute or Unmute, acting on that page as the same items of its tab's menu do. For a page of a pinned or favorited split that isn't open, Copy Link SHALL copy its pinned URL, and Mute SHALL be disabled.
+The split's menu SHALL hold one submenu per page, in pane order, titled with the page's title or custom name, as its chip shows it. Each SHALL offer Copy Link, Duplicate, and Mute or Unmute, acting on that page as the same items of its tab's menu do. For a page of a pinned or favorited split that isn't open, Copy Link SHALL copy its pinned URL.
 
 #### Scenario: Muting one page
 - **WHEN** the user chooses "Docs" › Mute in the menu of a split of "News" and "Docs"
@@ -901,16 +909,12 @@ The page chosen in the command bar of a split's new pane ("Splitting with a new 
 - **THEN** "Mail" shows, "News" isn't in a split, and no new tab is listed
 
 ### Requirement: Clicking the favorite split tile
-A click on a favorited split's tile SHALL show the split with the focus in the pane of the page clicked, whether or not its pages are open. A double-click SHALL also take that page back to its pinned URL when it's away from it, and leave the other page as it is.
+A click on either half of a favorited split's tile SHALL show the split as a click on a split's row does ("Selecting the split row"). A double-click SHALL also take the page of the half clicked back to its pinned URL when it's away from it, and leave the other page as it is.
 
-#### Scenario: The trailing half
-- **WHEN** a favorited split of "Verge" and "Ars" isn't open and the user clicks the trailing half of its tile
-- **THEN** both pages open as a split, with "Ars" focused
-
-#### Scenario: The other half while it shows
-- **WHEN** the window shows that split with "Ars" focused and the user clicks the leading half of its tile
-- **THEN** "Verge" has the focus
+#### Scenario: Either half
+- **WHEN** a favorited split of "Verge" and "Ars" was last focused on "Ars", another tab is shown, and the user clicks the leading half of its tile, "Verge"'s
+- **THEN** the split shows with "Ars" focused
 
 #### Scenario: Double-clicking a half
 - **WHEN** both pages have followed a link to another page of their site and the user double-clicks the leading half
-- **THEN** "Verge" loads its pinned URL and has the focus, and "Ars" keeps its page
+- **THEN** "Verge" loads its pinned URL, "Ars" keeps its page, and the focus is where it was last

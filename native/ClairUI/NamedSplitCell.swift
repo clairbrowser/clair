@@ -58,8 +58,6 @@ final class NamedSplitCell: TabListTitleCell {
   private var content: Content?
   override var isActiveRow: Bool { content?.isActive ?? false }
   private let countBadge = SplitCountBadge()
-  /// The name the tooltip was last worded from.
-  private var tooltipName: String?
 
   required init(frame: NSRect) {
     super.init(frame: frame)
@@ -87,11 +85,6 @@ final class NamedSplitCell: TabListTitleCell {
     let name = content.name ?? ""
     showTitle(name)
     if box.accessibilityLabel() != name { box.setAccessibilityLabel(name) }
-    // Its name alone, as a renamed tab's (tab-names spec).
-    if tooltipName != name {
-      tooltipName = name
-      box.setTooltip { name.isEmpty ? nil : name }
-    }
     let button = content.button
     self.button.show(
       button.systemImage, help: button.help, shortcut: button.shortcut, identifier: button.identifier,

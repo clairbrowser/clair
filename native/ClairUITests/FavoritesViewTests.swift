@@ -764,21 +764,39 @@ struct FavoritesViewTests {
     #expect(goesBack(pinID) == (isNavigatedAway ? 1 : 0))
   }
 
-  /// split-view, "Clicking the favorite split tile": a click opens the split
-  /// with the focus in the page clicked, whether its pages are open or not,
-  /// and a double-click sends back that page alone.
-  @Test func aClickOnASplitsTileIsOnThePageUnderIt() throws {
+  /// split-view, "Clicking the favorite split tile": a click on either half
+  /// shows the split with the focus where it was last, as a click on a
+  /// split's row does, and a double-click sends back the page under it alone.
+  @Test func aClickOnASplitsTileKeepsTheFocusWhereItWasLast() throws {
     let pins = w.host.addSplit(("https://a.example/", "A"), ("https://b.example/", "B"), inSpace: nil)
     settle()
     let tile = try #require(view.tiles.first)
-    for (x, pin) in [(0.75, pins[1]), (0.25, pins[0]), (0.75, pins[1])] {
-      try click(tile, at: x)
-      #expect(w.model.activeTabID == w.host.boundTab(of: pin)?.tabID)
-    }
+    let focused = { self.w.host.tab(self.w.model.activeTabID)?.pinID }
+    // Not open: as its row opens it.
+    try click(tile, at: 0.25)
+    #expect(focused() == pins[1])
     for pin in pins { try navigateAway(pin) }
-    try click(tile, at: 0.25, count: 2)
-    #expect(goesBack(pins[0]) == 1 && goesBack(pins[1]) == 0)
-    #expect(w.model.activeTabID == w.host.boundTab(of: pins[0])?.tabID)
+    w.controller.focusPane(try #require(w.host.boundTab(of: pins[0])).tabID)
+    w.browser.activate(tab: w.browser.addTab(title: "Other", url: "https://other.example/").tabID)
+    settle()
+    try click(tile, at: 0.75)
+    #expect(focused() == pins[0])
+    try click(tile, at: 0.75, count: 2)
+    #expect(goesBack(pins[1]) == 1 && goesBack(pins[0]) == 0)
+    #expect(focused() == pins[0])
+  }
+
+  /// sidebar, "\"New Tab\" while a new tab opens": the open favorite's tile
+  /// looks as the others do, and still says it's selected.
+  @Test func newTabTakesTheOpenFavoritesLook() throws {
+    let pinID = w.host.addPin(url: "https://a.example/", title: "A", inSpace: nil)
+    w.controller.openPin(pinID)
+    settle()
+    let tile = try #require(view.tiles.first)
+    #expect(tile.content?.showsActive == true)
+    w.controller.newTab()
+    settle()
+    #expect(tile.content?.showsActive == false && tile.isAccessibilitySelected())
   }
 
   /// favorites, "Cmd+click on a favorite": the page is left in a new Today

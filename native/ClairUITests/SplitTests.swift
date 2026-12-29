@@ -598,6 +598,10 @@ struct SplitWindowTests {
   @Test func theSplitButtonsMenuHasAHeadingAndItsTabs() {
     var chosen: SplitLogic.MenuEntry?
     let entries = SplitLogic.singlePageMenu(shown: docs.tabID, today: browser.tabs)
+    // Its menu opens on the press, but VoiceOver reads it as a button.
+    let button = SplitButtonView()
+    button.makeMenu = { NSMenu() }
+    #expect(button.accessibilityRole() == .button)
     let menu = SplitButtonView.menu(entries, icon: { _ in nil }) { chosen = $0 }
     #expect(menu.items.map(\.title) == ["Split with Tab", "Mail", "", "New Tab"])
     #expect(menu.items[0].isSectionHeader)

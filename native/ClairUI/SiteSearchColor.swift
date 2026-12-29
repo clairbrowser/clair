@@ -22,7 +22,17 @@ enum SiteSearchColor {
     if host == "www.google.com" || host == "google.com" {
       return url.path().hasPrefix("/maps") ? color(0xFBBC05) : nil
     }
-    return sites.first { host == $0.host || host.hasSuffix(".\($0.host)") }.map { color($0.rgb) }
+    return sites.first { host == $0.host || host.hasSuffix(".\($0.host)") }.map { $0.rgb == 0 ? black : color($0.rgb) }
+  }
+
+  /// A black site's colour: a light grey in Dark Mode, where the command bar
+  /// is nearly black itself.
+  private static let black = NSColor(name: nil) { .sRGBGrey($0.isDark ? 0.82 : 0) }
+
+  /// The name's, on a pill of `color`: white, and dark on that light grey.
+  static func inkColor(on color: NSColor?) -> NSColor {
+    guard color === black else { return .white }
+    return NSColor(name: nil) { .sRGBGrey($0.isDark ? 0.1 : 1) }
   }
 
   /// The domains of Amazon's stores, each a country's, after "amazon.".

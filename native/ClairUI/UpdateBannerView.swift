@@ -412,10 +412,8 @@ final class WaitingCardView: ElementView, UpdateBannerCard {
   /// 8 pt around it.
   static let openHeight: CGFloat = UpdateBannerView.pillHeight + 1 + 8 + RestartButton.height + 8
   /// Arc's card is fully drawn within about 120 ms, overshoots slightly and
-  /// settles by about 300 ms: a spring with a response of 0.25 s and a
-  /// damping fraction of 0.8.
-  static let openResponse: CGFloat = 0.25
-  static let openDamping: CGFloat = 0.8
+  /// settles by about 300 ms.
+  static let openSpring = SpringCurve(response: 0.25, dampingRatio: 0.8)
   static let closeDuration: CGFloat = 0.15
   static let reducedMotionDuration: CGFloat = 0.15
   /// The title's room: 10 pt clear of each side.
@@ -524,8 +522,8 @@ final class WaitingCardView: ElementView, UpdateBannerCard {
     regionHeight.constant = layoutHeight
     let curve: BannerAnimation.Curve =
       reducesMotion
-      ? .easeInOut(Self.reducedMotionDuration)
-      : open ? .spring(response: Self.openResponse, damping: Self.openDamping) : .easeOut(Self.closeDuration)
+      ? .timed(CAMediaTimingFunction(name: .easeInEaseOut), Self.reducedMotionDuration)
+      : open ? .spring(Self.openSpring) : .timed(CAMediaTimingFunction(name: .easeOut), Self.closeDuration)
     // A window out of sight may never draw the frames that end it.
     progress.go(to: open ? 1 : 0, curve: curve, animated: window?.isVisible == true)
     opennessChanged()
@@ -860,7 +858,7 @@ private final class WhatsNewButton: PlainButtonView {
   }
 
   private func updateFill(animated: Bool) {
-    fill.show(.primary(opacity: hover.isHovered ? 0.06 : 0), animated: animated)
+    fill.show(hover.isHovered ? SidebarFill.hoverColor : .primary(opacity: 0), animated: animated)
   }
 }
 
@@ -871,22 +869,16 @@ private final class WhatsNewButton: PlainButtonView {
 @MainActor
 private final class BannerAnimation: NSObject {
   enum Curve {
-    /// A spring given by its response, the period it would have undamped,
-    /// and its damping fraction.
-    case spring(response: CGFloat, damping: CGFloat)
-    case easeOut(CGFloat)
-    case easeInOut(CGFloat)
+    case spring(SpringCurve)
+    case timed(CAMediaTimingFunction, CGFloat)
   }
-
-  /// When a spring counts as at rest, in responses.
-  static let settled: CGFloat = 2.5
 
   private(set) var value: CGFloat = 0
   private weak var view: NSView?
   private let onChange: () -> Void
   private var start: CGFloat = 0
   private var target: CGFloat = 0
-  private var curve = Curve.easeOut(0)
+  private var curve: Curve?
   private var startTime: CFTimeInterval?
   private var link: CADisplayLink?
 
@@ -922,7 +914,7 @@ private final class BannerAnimation: NSObject {
     let startTime = self.startTime ?? link.timestamp
     self.startTime = startTime
     let time = CGFloat(link.targetTimestamp - startTime)
-    guard let fraction = Self.fraction(of: curve, at: time) else {
+    guard let fraction = curve.flatMap({ Self.fraction(of: $0, at: time) }) else {
       finish()
       return
     }
@@ -938,34 +930,10 @@ private final class BannerAnimation: NSObject {
   /// How far along `curve` is after `time` seconds, or nil once it's done.
   static func fraction(of curve: Curve, at time: CGFloat) -> CGFloat? {
     switch curve {
-    case .spring(let response, let damping):
-      guard time < response * settled else { return nil }
-      let frequency = 2 * CGFloat.pi / response
-      let decay = damping * frequency
-      let oscillation = frequency * (1 - damping * damping).squareRoot()
-      return 1 - exp(-decay * time) * (cos(oscillation * time) + decay / oscillation * sin(oscillation * time))
-    case .easeOut(let duration):
-      guard time < duration else { return nil }
-      return bezier(0, 0, 0.58, 1, at: time / duration)
-    case .easeInOut(let duration):
-      guard time < duration else { return nil }
-      return bezier(0.42, 0, 0.58, 1, at: time / duration)
+    case .spring(let spring):
+      time < spring.settlingDuration ? spring.value(target: 1, initialVelocity: 0, time: time) : nil
+    case .timed(let timing, let duration):
+      time < duration ? CGFloat(timing.value(at: Float(time / duration))) : nil
     }
-  }
-
-  /// A cubic Bézier timing curve's value at `x`, as Core Animation's named
-  /// curves give it.
-  static func bezier(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, at x: CGFloat) -> CGFloat {
-    func coordinate(_ t: CGFloat, _ p1: CGFloat, _ p2: CGFloat) -> CGFloat {
-      3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t
-    }
-    // The curve's t for x, by bisection: x grows with t.
-    var low: CGFloat = 0
-    var high: CGFloat = 1
-    for _ in 0..<30 {
-      let middle = (low + high) / 2
-      if coordinate(middle, x1, x2) < x { low = middle } else { high = middle }
-    }
-    return coordinate((low + high) / 2, y1, y2)
   }
 }

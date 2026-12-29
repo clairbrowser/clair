@@ -72,26 +72,16 @@ class TabListCell: NSTableCellView {
     didSet { if yieldsToNewTab != oldValue && isActiveRow { hoverChanged() } }
   }
 
-  /// Whether the active tab's row was taken out of the selection: it's then
-  /// drawn as a row that isn't selected.
-  var isLeftOut = false {
-    didSet {
-      guard isLeftOut != oldValue, isActiveRow else { return }
-      hoverChanged()
-      updateAccessibilitySelected()
-    }
-  }
-
   /// Whether the row is drawn as the open tab.
-  final var showsActive: Bool { isActiveRow && !yieldsToNewTab && !isLeftOut }
+  final var showsActive: Bool { isActiveRow && !yieldsToNewTab }
 
   /// Whether animations are left out, as under Reduce Motion; tests say.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-  /// VoiceOver reads the active tab's row as selected, unless it was taken
-  /// out of the selection, and the rows selected with it.
+  /// VoiceOver reads the active tab's row as selected, and the rows selected
+  /// with it.
   func updateAccessibilitySelected() {
-    let selected = isActiveRow && !isLeftOut || isSelected
+    let selected = isActiveRow || isSelected
     if box.isAccessibilitySelected() != selected { box.setAccessibilitySelected(selected) }
   }
 
@@ -144,7 +134,6 @@ class TabListCell: NSTableCellView {
       isPressed = false
       layer?.removeAnimation(forKey: CALayer.scaleKey)
       isSelected = false
-      isLeftOut = false
       setDimmed(false, animated: false)
     }
     show(content, isSameRow: isSameRow)
@@ -324,37 +313,17 @@ extension CALayer {
   }
 }
 
-/// A row's box: it hovers, shows the row's tooltip, and is the row's
+/// A row's box: it hovers, says the row's title, and is the row's
 /// accessibility element, with its content's inside, in the order the cell
 /// gives (its views' stacking order puts the buttons that cover others in
 /// front).
-final class TabListRowBox: ElementView {
+final class TabListRowBox: TitledElementView {
   var onLayout: (() -> Void)?
   /// Runs once the box has laid out its views.
   var onLaidOut: (() -> Void)?
-  var onHover: ((Bool) -> Void)?
-  /// The row's full title, once the pointer has rested on it.
-  var tooltip: String? { makeTooltip?() }
-  /// Words the tooltip, which happens only as the pointer comes over the
-  /// row: a lookup in the catalog costs more than the rest of a row's
-  /// layout, and a list that scrolls shows many rows the pointer never rests
-  /// on.
-  private var makeTooltip: (() -> String?)?
-
-  /// Gives the row its tooltip's wording.
-  func setTooltip(_ make: (() -> String?)?) {
-    makeTooltip = make
-    if hover.isHovered { updateTooltip() }
-  }
   /// The elements VoiceOver reads inside the row, in order, as the row
   /// holds them now; those hidden, or in a hidden view, are left out.
   var elementOrder: (() -> [NSView?])?
-
-  private(set) lazy var hover = HoverTracker(self) { [weak self] isHovered in
-    self?.onHover?(isHovered)
-    self?.updateTooltip()
-  }
-  var isHovered: Bool { hover.isHovered }
 
   init() {
     super.init(.group, identifier: "")
@@ -371,26 +340,6 @@ final class TabListRowBox: ElementView {
     onLaidOut?()
   }
 
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    hover.update()
-  }
-
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    hover.update()
-  }
-
-  override func viewDidHide() {
-    super.viewDidHide()
-    hover.update()
-  }
-
-  override func viewDidUnhide() {
-    super.viewDidUnhide()
-    hover.update()
-  }
-
   override func accessibilityChildren() -> [Any]? {
     guard let elementOrder else { return super.accessibilityChildren() }
     return elementOrder().compactMap { view -> Any? in
@@ -403,12 +352,6 @@ final class TabListRowBox: ElementView {
       // A control whose cell stands for it gives its cell.
       return current === self ? NSAccessibility.unignoredDescendant(of: view) : nil
     }
-  }
-
-  private func updateTooltip() {
-    TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self, tooltip: hover.isHovered ? tooltip.map { Tooltip(text: $0) } : nil,
-      delay: Metrics.Row.titleTooltipDelay)
   }
 }
 

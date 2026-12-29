@@ -136,7 +136,7 @@ struct OverlayPlacementTests {
   /// The link status at the bottom-leading corner of the page holding the
   /// link, 8 pt in: the page area, a split's pane, the Peek. It follows the
   /// model's tab with nothing telling it. A long address is cut short at 528
-  /// pt, or shows as far as the page's width less 12 pt.
+  /// pt, or shows as far as the page's width less 8 pt each side.
   @Test func theLinkStatusFollowsThePageThatHoldsTheLink() throws {
     let capsule = CapsuleLabelView(text: "https://a.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
     overlays.statusView = capsule
@@ -150,7 +150,7 @@ struct OverlayPlacementTests {
     #expect(near(frame(of: capsule).width, 528))
     overlays.showsWholeStatus = true
     settle()
-    #expect(near(frame(of: capsule).width, cards.width - 12))
+    #expect(near(frame(of: capsule).width, cards.width - 16))
     overlays.showsWholeStatus = false
     capsule.text = short
     makeSplit()
@@ -167,7 +167,7 @@ struct OverlayPlacementTests {
     capsule.text = String(repeating: "https://a.long.example/", count: 30)
     settle()
     #expect(frame(of: mailCard).width < 528)
-    #expect(near(frame(of: capsule).width, frame(of: mailCard).width - 12))
+    #expect(near(frame(of: capsule).width, frame(of: mailCard).width - 16))
   }
 
   @Test func theLinkStatusShowsAtThePeeksCorner() throws {

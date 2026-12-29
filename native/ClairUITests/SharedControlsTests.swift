@@ -142,6 +142,13 @@ struct SharedControlsTests {
       cell.highlight(false, withFrame: button.bounds, in: button)
       #expect(CATransform3DIsIdentity(button.fillLayer.transform) && CATransform3DIsIdentity(layer.sublayerTransform))
       #expect(try opacity() == resting)
+
+      // So it looks while what it opens is open, whatever the press does.
+      button.isOpen = true
+      cell.highlight(false, withFrame: button.bounds, in: button)
+      #expect(button.isPressed)
+      button.isOpen = false
+      #expect(!button.isPressed)
     }
   }
 
