@@ -148,10 +148,11 @@ final class SplitViewTests: NativeWindowTestCase {
 
   /// A Today tab dropped on the middle of another's row, in the sidebar's
   /// trailing half, makes a split of the two, the dropped tab trailing; on
-  /// the row's top edge, it reorders; on a pinned tab's, it makes a pinned
-  /// split in that tab's place, with its page, which the engine makes, or
-  /// refuses for a tab it can't pin, whose drop leaves the pinned tab. With
-  /// XCUITest's own drag, so it runs where the runner may not post events.
+  /// its own row, it opens; on the row's top edge, it reorders; on a pinned
+  /// tab's, it makes a pinned split in that tab's place, with its page, which
+  /// the engine makes, or refuses for a tab it can't pin, whose drop leaves
+  /// the pinned tab. With XCUITest's own drag, so it runs where the runner
+  /// may not post events.
   func testDroppingATabOnATabsRow() async throws {
     executionTimeAllowance = 240
     let browser = try await startBrowser()
@@ -165,6 +166,18 @@ final class SplitViewTests: NativeWindowTestCase {
     let listed = await browser.waitForTabs { titles in names.allSatisfy(titles.contains) }
     try require(listed, "The counters didn't open: \(browser.tabTitles)")
 
+    // Let go in its own place, a row that isn't active opens, as a click that
+    // strayed.
+    let strayed = try XCTUnwrap(names.first { $0 != browser.activeRow })
+    let order = browser.tabTitles
+    let row = try XCTUnwrap(browser.tabRow(strayed))
+    browser.heldDrag(
+      from: row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+      to: row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+    let opened = await browser.waitForActiveRow(strayed)
+    XCTAssertTrue(opened, "A row let go in its own place didn't open: \(browser.activeRow ?? "none")")
+    XCTAssertEqual(browser.tabTitles, order, "A row let go in its own place moved")
+
     // The top edge of the first row: the dragged tab is listed first.
     let first = try XCTUnwrap(browser.tabTitles.first { names.contains($0) })
     let last = try XCTUnwrap(browser.tabTitles.last { names.contains($0) })
@@ -175,14 +188,19 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(reordered, "The top edge didn't reorder: \(browser.tabTitles)")
     XCTAssertTrue(browser.splitRows.isEmpty, "The top edge made a split: \(browser.splitRows)")
 
-    // The middle of a row, in the trailing half: a split, where the row was.
-    let target = try XCTUnwrap(browser.tabRow("Counter a"))
-    let dragged = try XCTUnwrap(browser.tabRow("Counter b"))
+    // The middle of a row, in the trailing half: a split, where the row was,
+    // though the dropped tab is the older of the two, and listed above.
+    let target = try XCTUnwrap(browser.tabRow("Counter b"))
+    let dragged = try XCTUnwrap(browser.tabRow("Counter a"))
     browser.heldDrag(
       from: dragged.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
       to: target.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-    let split = await browser.waitForSplitRows { $0 == ["Counter a, Counter b"] }
-    XCTAssertTrue(split, "The drop made no split of A and B, B trailing: \(browser.splitRows)")
+    let split = await browser.waitForSplitRows { $0 == ["Counter b, Counter a"] }
+    try require(split, "The drop made no split of B and A, A trailing: \(browser.splitRows)")
+    let below = await Harness.wait(for: 10) {
+      browser.splitRow("Counter b, Counter a").frame.minY > (browser.tabRow("Counter c")?.frame.minY ?? .infinity)
+    }
+    XCTAssertTrue(below, "The split's row isn't where B was, below C")
     // The dropped tab's pane is the focused one: its header has the split
     // button, and the other's doesn't.
     let trailing = browser.element("clair.splitButton", in: browser.element("clair.paneToolbar.1"))
@@ -212,8 +230,8 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(refused, "The blank tab made no Today split: \(browser.splitRows)")
     XCTAssertEqual(browser.pinnedSection, ["Counter c"], "A split the engine can't pin took the pinned tab away")
     pages.append(try await browser.open(url("counter.html?d")))
-    let opened = await browser.waitForTabs { $0.contains("Counter d") }
-    try require(opened, "Counter d didn't open: \(browser.tabTitles)")
+    let fourth = await browser.waitForTabs { $0.contains("Counter d") }
+    try require(fourth, "Counter d didn't open: \(browser.tabTitles)")
     let before = try await browser.pageCount()
     browser.heldDrag(
       from: try XCTUnwrap(browser.tabRow("Counter d")).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
