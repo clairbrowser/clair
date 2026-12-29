@@ -93,11 +93,6 @@ final class SidebarRevealController: NSResponder {
       if oldValue, !isHeld { checkPointer() }
     }
   }
-  /// Whether the window is key, which tests replace: theirs never is.
-  var windowIsKey: (NSWindow) -> Bool = { $0.isKeyWindow }
-  /// Where the pointer is in a window, in its coordinates, which tests
-  /// replace: theirs is wherever the machine's happens to be.
-  var pointerInWindow: (NSWindow) -> NSPoint = { $0.mouseLocationOutsideOfEventStream }
   /// Reveals the sidebar for what holds it out, and looks again where the
   /// pointer is once nothing does.
   private var holdEffect: ModelEffect?
@@ -199,9 +194,9 @@ final class SidebarRevealController: NSResponder {
   /// where the pointer is: inside the area reveals, outside it conceals.
   private func checkPointer() {
     guard let view, let window = view.window, let rect = revealTrackingArea?.rect else { return }
-    if rect.contains(view.convert(pointerInWindow(window), from: nil)) {
+    if rect.contains(view.convert(SystemInput.current.pointer(in: window), from: nil)) {
       startReveal()
-    } else if isInOvershootZone(NSEvent.mouseLocation) {
+    } else if isInOvershootZone(SystemInput.current.pointer(for: window)) {
       // Beside the window's leading edge: still in.
       startReveal(after: Self.revealRest)
     } else if model.sidebar.isRevealed {
@@ -234,7 +229,8 @@ final class SidebarRevealController: NSResponder {
     // not where it is by now: a slow exit can still be on the edge, and a
     // fast one already far out.
     overshootIsWide = true
-    let exit = view?.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
+    let exit =
+      view?.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? SystemInput.current.pointer(for: nil)
     if isInOvershootZone(exit) {
       pointerMovedBesideWindow(to: exit)
     } else {
@@ -248,7 +244,8 @@ final class SidebarRevealController: NSResponder {
   /// with it. A point on the window's left edge counts: that's where a
   /// pointer leaving through it is last seen.
   func isInOvershootZone(_ point: NSPoint) -> Bool {
-    guard let window = view?.window, windowIsKey(window), revealTrackingArea != nil else { return false }
+    guard let window = view?.window, SystemInput.current.hasKeyboard(window), revealTrackingArea != nil
+    else { return false }
     let frame = window.frame
     let width = overshootIsWide ? Self.wideOvershootWidth : Self.overshootWidth
     return point.x <= frame.minX && point.x >= frame.minX - width
@@ -258,7 +255,7 @@ final class SidebarRevealController: NSResponder {
   /// Follows the pointer only while the sidebar is hidden and the window is
   /// key, so a window in the background costs nothing on mouse moves.
   private func updateOvershootMonitoring() {
-    if revealTrackingArea != nil, view?.window?.isKeyWindow == true {
+    if revealTrackingArea != nil, let window = view?.window, SystemInput.current.hasKeyboard(window) {
       startOvershoot()
     } else {
       stopOvershoot()
@@ -275,7 +272,10 @@ final class SidebarRevealController: NSResponder {
     guard overshootMonitors.isEmpty else { return }
     overshootMonitors.add(
       NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
-        MainActor.assumeIsolated { self?.pointerMoved(to: NSEvent.mouseLocation) }
+        MainActor.assumeIsolated {
+          guard let self else { return }
+          self.pointerMoved(to: SystemInput.current.pointer(for: self.view?.window))
+        }
         return event
       })
   }

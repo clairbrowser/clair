@@ -12,8 +12,10 @@ import os
 final class NativeLayer {
   static let logger = Logger(subsystem: "com.clairbrowser.clair", category: "ClairUI")
 
-  /// The layer Chromium started, if it has.
-  private(set) static var current: NativeLayer?
+  /// The layer Chromium started, if it has. Only `start(host:)` sets it, and
+  /// the tests that started one clear it: a window takes the running layer's
+  /// records, and another test's window would show theirs.
+  static var current: NativeLayer?
 
   let host: any ClairHost
 

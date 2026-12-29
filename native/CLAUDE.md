@@ -26,4 +26,5 @@ The merge group runs every test in `native/ClairUITests` on a hosted Mac, so run
 - **Not for** a constant, a pass-through, what AppKit, SwiftUI or Foundation do by themselves, a variant that takes the same branch as an existing test, or how a view looks. A test that pins a preferences key, a stored format or an identifier stays.
 - **Test the decision, not the view.** A test that opens a window or runs the run loop needs a reason a test of the logic can't serve. Put the decision in a function that needs no view.
 - **Fast and safe in parallel.** Wait on a condition, never for a fixed time; no `UserDefaults.standard` and no fixed path under `/tmp`; close every popover and window; `@MainActor` only on what needs it; don't assume a window as wide as the test asked for.
+- **The pointer and the keyboard are the test's own.** `view.takePointer()`, `window.takeKeyboard()` and `window.showOffScreen()`, never the Mac's: "Keeping a test cheap" in `docs/testing.md`. So `ClairUI` asks `SystemInput` where the pointer is and which window is key, never `NSEvent` or `isKeyWindow`.
 - **Removing one.** Delete it with the helpers only it used; never disable it.

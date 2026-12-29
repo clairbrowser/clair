@@ -991,7 +991,7 @@ struct TabListMotionTests {
     defer { window.close() }
     let (duration, deadline) = (TabListChange.fadeDuration, WindowMotion.deadline)
     defer { (TabListChange.fadeDuration, WindowMotion.deadline) = (duration, deadline) }
-    window.orderFront(nil)
+    window.showOffScreen()
     let clip = try #require(table.enclosingScrollView?.contentView)
     coordinator.update(Self.list(Array(1...30), active: 1))
     (TabListChange.fadeDuration, WindowMotion.deadline) = (20, 60)

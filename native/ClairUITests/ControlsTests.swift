@@ -174,14 +174,13 @@ struct ViewTooltipTests {
   /// Ctrl was let go: the tooltip took the hidden panel for its parent, and
   /// AppKit shows a parent with its child.
   @Test func aTooltipStaysWithItsControlsWindow() async throws {
-    let pointer = NSEvent.mouseLocation
-    let frame = NSRect(x: pointer.x - 100, y: pointer.y - 100, width: 200, height: 200)
+    let frame = NSRect(x: -10_000, y: -10_000, width: 200, height: 200)
     let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
     let panel = NSPanel(
       contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     for shown in [window, panel] {
       shown.isReleasedWhenClosed = false
-      shown.level = .floating
+      shown.movePointer(to: NSPoint(x: 100, y: 100))
     }
     let first = NSView(), second = NSView()
     window.contentView?.addSubview(first)
@@ -192,7 +191,7 @@ struct ViewTooltipTests {
       panel.close()
       window.close()
     }
-    window.orderFrontRegardless()
+    window.showOffScreen()
     window.addChildWindow(panel, ordered: .above)
     center.pointer(isOver: true, first, tooltip: grouped("first"), delay: .milliseconds(1))
     #expect(try await shows("first"))

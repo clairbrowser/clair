@@ -246,7 +246,7 @@ struct OverlayPlacementTests {
   /// which lost the press.
   @Test func aPressThatClosesANewPaneReachesTheSidebar() throws {
     // On screen, so the press finds its window.
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     controller.resize(to: NSSize(width: 984, height: 630))
     controller.addSplitView()

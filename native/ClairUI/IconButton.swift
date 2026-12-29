@@ -444,6 +444,8 @@ class IconButton: NSButton {
     updateTooltip()
   }
 
+  /// The app's tooltip, which tests replace.
+  var tooltips = TooltipCenter.shared
   /// Whether the button put away the tooltip of a control under it.
   private var holdsTooltipsBack = false
 
@@ -453,7 +455,7 @@ class IconButton: NSButton {
   /// owning the tooltip for a moment, then leaving, has the control under
   /// the pointer show its own after its delay.
   private func updateTooltip() {
-    let center = TooltipCenter.shared
+    let center = tooltips
     let tooltip = showsTooltip && !isOpen ? Tooltip(text: help, shortcut: shortcut) : nil
     if hover.isHovered, tooltip == nil {
       center.pointer(isOver: false, self, tooltip: nil)
@@ -514,7 +516,9 @@ class IconButton: NSButton {
           }
           return
         }
-        let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
+        let point =
+          event.window.map { $0.convertPoint(toScreen: event.locationInWindow) }
+          ?? SystemInput.current.pointer(for: window)
         guard event.type == .leftMouseUp else {
           onPress(.moved(point))
           return

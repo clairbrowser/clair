@@ -63,7 +63,7 @@ struct SpacePagerTests {
     pager.reducesMotion = { reducesMotion }
     slowSlides()
     // Core Animation drops an animation in a window that doesn't show.
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let page = pager.page
     #expect(page != nil)
@@ -84,7 +84,7 @@ struct SpacePagerTests {
   @Test(arguments: [false, true])
   func aCancelledFormGivesThePlaceBack(reducesMotion: Bool) {
     pager.reducesMotion = { reducesMotion }
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let page = pager.page
     w.controller.beginNewSpace()
@@ -289,7 +289,8 @@ struct SpacePagerTests {
     w.controller.renameSpace(try #require(w.model.shownSpace).spaceID, to: String(repeating: "Long name ", count: 6))
     settle()
     let strip = try #require(find(SpaceHeaderStrip.self, "clair.spaceName"))
-    strip.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    strip.takePointer()
+    strip.hover.update()
     settle(for: 0.3)
     await expectSound(["clair.pinnedChevron", "clair.spaceMore"])
     let chevron = try #require(find(NSView.self, "clair.pinnedChevron"))
@@ -299,7 +300,8 @@ struct SpacePagerTests {
     #expect(name.minX > chevron.frame.maxX)
     #expect(name.maxX <= more.frame.minX)
     // At once, as in Arc: More doesn't fade.
-    strip.hover.mouseExited(with: try enterExit(.mouseExited))
+    strip.losePointer()
+    strip.hover.update()
     #expect(more.isHidden)
     settle(for: 0.3)
   }
@@ -322,7 +324,8 @@ struct SpacePagerTests {
     #expect(chevron.isHidden)
 
     // Read with no wait: nothing fades or slides.
-    strip.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    strip.takePointer()
+    strip.hover.update()
     pager.layoutSubtreeIfNeeded()
     #expect(icon.isHiddenOrHasHiddenAncestor)
     #expect(!chevron.isHidden)
@@ -348,7 +351,8 @@ struct SpacePagerTests {
     settle()
     #expect(icon.isHiddenOrHasHiddenAncestor)
 
-    strip.hover.mouseExited(with: try enterExit(.mouseExited))
+    strip.losePointer()
+    strip.hover.update()
     pager.layoutSubtreeIfNeeded()
     #expect(!icon.isHiddenOrHasHiddenAncestor)
     #expect(chevron.isHidden)
@@ -433,12 +437,5 @@ struct SpacePagerTests {
     w.controller.setIcon(nil, forSpace: spaceID)
     settle()
     #expect(picker.isHiddenOrHasHiddenAncestor)
-  }
-
-  private func enterExit(_ type: NSEvent.EventType) throws -> NSEvent {
-    try #require(
-      NSEvent.enterExitEvent(
-        with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
-        eventNumber: 0, trackingNumber: 0, userData: nil))
   }
 }

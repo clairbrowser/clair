@@ -604,9 +604,10 @@ final class PlusMenuPresenter {
       panelObservers.append(
         NotificationCenter.default.addObserver(forName: name, object: panel, queue: nil) { [weak self] _ in
           MainActor.assumeIsolated {
-            self?.onKeyChange?()
+            guard let self else { return }
+            self.onKeyChange?()
             // Another window or app took the keyboard.
-            if name == NSWindow.didResignKeyNotification { self?.close() }
+            if let panel = self.panel, !SystemInput.current.hasKeyboard(panel) { self.close() }
           }
         })
     }
@@ -620,7 +621,7 @@ final class PlusMenuPresenter {
     panel.alphaValue = animates ? 0 : 1
     // The browser window keeps its first responder, which it gives back as
     // it becomes key again.
-    panel.makeKeyAndOrderFront(nil)
+    SystemInput.current.giveKeyboard(to: panel, front: true)
     panel.makeFirstResponder(view)
     if animates {
       NSAnimationContext.runAnimationGroup { context in
@@ -728,7 +729,9 @@ final class PlusMenuPresenter {
     panel.ignoresMouseEvents = true
     // The browser window takes the keyboard back, which gives it to the
     // view that had it.
-    if panel.isKeyWindow, let parent = parentWindow, parent.isVisible { parent.makeKey() }
+    if SystemInput.current.hasKeyboard(panel), let parent = parentWindow, parent.isVisible {
+      SystemInput.current.giveKeyboard(to: parent)
+    }
     model.isPlusMenuOpen = false
     guard fading, !reducesMotion(), panel.isVisible else {
       Self.close(panel)

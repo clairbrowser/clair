@@ -338,7 +338,7 @@ struct MediaPlayerViewTests {
     for fanned in [false, true] {
       players.setFanned(fanned && count > 0, animated: false)
       if let card = first(WaitingCardView.self) {
-        card.region.hover.pointerIsOverForTests = { fanned }
+        if fanned { card.region.takePointer() } else { card.region.losePointer() }
         card.region.hover.update()
       }
       for width in [SidebarState.widthRange.lowerBound, SidebarState.widthRange.upperBound] {
@@ -391,7 +391,7 @@ struct MediaPlayerViewTests {
     #expect(players.cards[1].isBehind && players.cards[1].hitTest(NSPoint(x: behind.midX, y: 2)) == nil)
     #expect(frame(pager).maxY == behind.minY - 8)
 
-    players.area.hover.pointerIsOverForTests = { true }
+    players.area.takePointer()
     players.area.hover.update()
     settle()
     #expect(players.isFanned)
@@ -403,7 +403,7 @@ struct MediaPlayerViewTests {
     #expect(players.cards.allSatisfy { $0.isExpanded && !$0.isBehind && $0.alphaValue == 1 })
     #expect(frame(pager).maxY == behind.minY - 8)
 
-    players.area.hover.pointerIsOverForTests = { false }
+    players.area.losePointer()
     players.area.hover.update()
     settle()
     #expect(!players.isFanned)
@@ -461,7 +461,11 @@ struct MediaPlayerViewTests {
   /// grows; and it comes back down once that has closed.
   @Test func theCardsJumpAsTheUpdateCardOpens() throws {
     sidebar.reducesMotion = { false }
+    // Before the window shows, so that the pill comes in at once, and the
+    // pointer goes to it where it rests.
     banner.banner = .waiting(version: "9.9")
+    settle()
+    // On the screen: a display link grows the update card.
     controller.browserWindow.orderFront(nil)
     defer { controller.browserWindow.orderOut(nil) }
     settle()
@@ -473,7 +477,7 @@ struct MediaPlayerViewTests {
     let pill = UpdateBannerView.pillHeight
     #expect(frame(card).maxY == frame(footer).minY - 8 - pill - 8)
 
-    waiting.region.hover.pointerIsOverForTests = { true }
+    waiting.region.takePointer()
     waiting.region.hover.update()
     layOut()
     #expect(waiting.isOpen)
@@ -486,7 +490,7 @@ struct MediaPlayerViewTests {
     while waiting.shownHeight == pill, Date.now < deadline { RunLoop.main.run(until: .now + 0.02) }
     layOut()
     #expect(waiting.shownHeight > pill)
-    waiting.region.hover.pointerIsOverForTests = { false }
+    waiting.region.losePointer()
     waiting.region.hover.update()
     layOut()
     // Still up while the update card closes under it.
@@ -508,7 +512,7 @@ struct MediaPlayerViewTests {
     settle()
     let bannerView = try #require(first(UpdateBannerView.self))
     if let waiting = bannerView.shownCard as? WaitingCardView {
-      waiting.region.hover.pointerIsOverForTests = { open }
+      if open { waiting.region.takePointer() } else { waiting.region.losePointer() }
       waiting.region.hover.update()
       settle()
       #expect(waiting.isOpen == open)
@@ -578,7 +582,7 @@ struct MediaPlayerViewTests {
   func theCardsAnimateUnlessMotionIsReduced(reduced: Bool) throws {
     func opacity(_ card: MediaPlayerCardView) -> CAAnimation? { card.layer?.animation(forKey: "opacity") }
     sidebar.reducesMotion = { reduced }
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     let duration = MediaPlayerStackView.openDuration
@@ -599,7 +603,7 @@ struct MediaPlayerViewTests {
       #expect(coming.superview == nil)
     }
 
-    players.area.hover.pointerIsOverForTests = { true }
+    players.area.takePointer()
     players.area.hover.update()
     #expect(players.isFanned)
     layOut()

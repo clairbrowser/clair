@@ -38,7 +38,7 @@ import ClairHost
 final class PageHeaderView: TitleBarAreaView {
   /// How long a pane header's controls take to fade in or out, and its host
   /// to slide, as the pane's focus or the pointer comes and goes.
-  static let paneFade: CFTimeInterval = 0.15
+  static var paneFade: CFTimeInterval = 0.15
 
   /// What gives way as the header narrows, all of it below the panes'
   /// holding priority (`defaultLow`), so a pane keeps its ratio whatever its

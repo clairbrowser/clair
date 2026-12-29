@@ -166,12 +166,9 @@ struct SiteControlCenterViewTests {
 
   private func elements() -> [NSView] { accessibilityElements(in: content) }
 
-  private func hover(_ tile: SiteControlCenterTileView, _ isOver: Bool) throws {
-    let event = try #require(
-      NSEvent.mouseEvent(
-        with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-        context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
-    if isOver { tile.hover.mouseEntered(with: event) } else { tile.hover.mouseExited(with: event) }
+  private func hover(_ tile: SiteControlCenterTileView, _ isOver: Bool) {
+    if isOver { tile.takePointer() } else { tile.losePointer() }
+    tile.hover.update()
     // After the badge's fade, which hides it once it's out.
     runLoop(within: 2) { tile.badge.isHidden == !isOver }
     settle()
@@ -407,7 +404,7 @@ struct SiteControlCenterViewTests {
   /// which would end its hover, its press and its keyboard focus.
   @Test func aTileThatMovesStaysInItsWindow() throws {
     let zebra = try #require(tiles.first { $0.extensionID == "z" })
-    try hover(zebra, true)
+    hover(zebra, true)
     let builds = content.grid.builds
     w.browser.setExtensionActions([
       FakeExtensionAction(id: "z", name: "Zebra", pinned: true),
@@ -455,17 +452,17 @@ struct SiteControlCenterViewTests {
     #expect(!pinned.badge.isHidden)
     #expect(pinned.badge.accessibilityLabel() == "Unpin")
     #expect(zebra.badge.isHidden)
-    try hover(zebra, true)
+    hover(zebra, true)
     #expect(!zebra.badge.isHidden)
     #expect(zebra.badge.accessibilityLabel() == "Pin")
     #expect(elements().contains { $0 === zebra.badge })
-    try hover(zebra, false)
+    hover(zebra, false)
     #expect(zebra.badge.isHidden)
   }
 
   @Test func theBadgePinsAndLeavesItOpen() throws {
     let zebra = try #require(tiles.first { $0.extensionID == "z" })
-    try hover(zebra, true)
+    hover(zebra, true)
     zebra.badge.onClick()
     let pinned = try #require(tiles.first { $0.extensionID == "p" })
     pinned.badge.onClick()

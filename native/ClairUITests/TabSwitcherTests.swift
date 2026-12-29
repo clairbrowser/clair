@@ -430,7 +430,7 @@ struct TabSwitcherKeyTests {
     switcher = TabSwitcher(host: host)
     // The panel's delay never ends on its own here; a second Tab shows it.
     switcher.wait = { _ in try? await Task.sleep(for: .seconds(3600)) }
-    switcher.pointerLocation = { .zero }
+    switcher.panel.movePointer(to: .zero)
     switcher.reducesMotion = { true }
   }
 
@@ -599,7 +599,7 @@ struct TabSwitcherKeyTests {
     switcher.handle(key(48, .control))
     switcher.pointerMoved(to: middle(of: 3))
     #expect(switcher.state.selectedTab == 3)
-    switcher.pointerLocation = { NSPoint(x: 1, y: 0) }
+    switcher.panel.movePointer(to: NSPoint(x: 1, y: 0))
     switcher.pointerMoved(to: middle(of: 3))
     #expect(switcher.state.selectedTab == 4 && switcher.panelModel.selection == 3)
     // Between the cards and the panel's edge, the highlight stays.
@@ -608,7 +608,7 @@ struct TabSwitcherKeyTests {
     switcher.handle(key(13, .control))
     switcher.pointerMoved(to: middle(of: 0))
     #expect(switcher.state.selectedTab == 3)
-    switcher.pointerLocation = { NSPoint(x: 2, y: 0) }
+    switcher.panel.movePointer(to: NSPoint(x: 2, y: 0))
     switcher.pointerMoved(to: middle(of: 1))
     switcher.handle(flags([]))
     #expect(host.shown == [2])

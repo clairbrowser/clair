@@ -538,6 +538,10 @@ final class FakeHistoryMenu: NSObject, ClairHistoryMenu {
 final class FakeWindow: NSWindow, ClairWindowControls {
   var windowControlsOrigin = CGPoint.zero
   var windowControlsHidden = false
+
+  /// Where the test puts it: AppKit would move it onto the screen, and fit
+  /// it to that, as it shows.
+  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 

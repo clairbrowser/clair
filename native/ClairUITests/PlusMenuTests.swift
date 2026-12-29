@@ -301,7 +301,8 @@ struct PlusMenuPresenterTests {
     let window = w.controller.browserWindow
     window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
     try #require(window.contentView).addSubview(button)
-    window.makeKeyAndOrderFront(nil)
+    window.showOffScreen()
+    window.takeKeyboard()
   }
 
   private func finish() {
@@ -319,9 +320,8 @@ struct PlusMenuPresenterTests {
     // "Reduce Motion": no fade.
     #expect(panel.alphaValue == 1)
     #expect(presenter.view?.layer?.animation(forKey: "grow") == nil)
-    if panel.isKeyWindow {
-      #expect(w.controller.browserWindow.isKeyForHover)
-    }
+    #expect(SystemInput.current.hasKeyboard(panel))
+    #expect(w.controller.browserWindow.isKeyForHover)
     presenter.close()
     #expect(!w.model.isPlusMenuOpen && !w.model.isSidebarPopoverOpen)
     #expect(panel.parent == nil && !panel.isVisible)

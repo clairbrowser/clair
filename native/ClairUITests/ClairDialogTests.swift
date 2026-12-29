@@ -71,7 +71,7 @@ final class ClairDialogTests {
     let shown = dialog("A", buttons: buttons)
     show(shown)
     let window = ClairDialogWindow(dialog: shown)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     window.contentView?.layoutSubtreeIfNeeded()
     let event = try key("\r", code: 36, in: window)

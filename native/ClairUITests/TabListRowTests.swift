@@ -655,7 +655,7 @@ struct TabListRowLayoutTests {
     window.isReleasedWhenClosed = false
     let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
     window.contentView = cell
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     cell.reducesMotion = { false }
     func show(_ tab: FakeTab, id: String = "a") {
@@ -697,7 +697,7 @@ struct TabListRowLayoutTests {
     window.isReleasedWhenClosed = false
     let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
     window.contentView = cell
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     cell.reducesMotion = { false }
     let quiet = FakeTab(id: 1, title: "Call")
@@ -726,7 +726,7 @@ struct TabListRowLayoutTests {
     let divider = TodayDividerView()
     divider.frame = NSRect(x: 0, y: 0, width: 228, height: 17)
     window.contentView = divider
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     divider.setShowsClear(true, animated: false)
     divider.layoutSubtreeIfNeeded()
@@ -776,7 +776,7 @@ struct TabListRowLayoutTests {
     window.isReleasedWhenClosed = false
     let cell = TabCell(frame: NSRect(x: 0, y: 0, width: 228, height: 41))
     window.contentView = cell
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     cell.reducesMotion = { true }
     let quiet = FakeTab(id: 1, title: "Song")

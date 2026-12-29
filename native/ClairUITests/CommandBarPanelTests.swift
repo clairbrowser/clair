@@ -125,8 +125,9 @@ struct CommandBarPanelTests {
     let local = point ?? NSPoint(x: view.bounds.midX, y: view.bounds.midY)
     return try #require(
       NSEvent.mouseEvent(
-        with: type, location: view.convert(local, to: nil), modifierFlags: modifiers, timestamp: 0,
-        windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        with: type, location: view.convert(local, to: nil), modifierFlags: modifiers,
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: browser.window.windowNumber, context: nil,
+        eventNumber: 0, clickCount: 1, pressure: 1))
   }
 
   /// A press and release on a row's ×, which follows the press until the
@@ -134,14 +135,16 @@ struct CommandBarPanelTests {
   private func click(_ button: SuggestionDeleteButton, change: @escaping () -> Void = {}) throws {
     let willPress = button.willPress
     defer { button.willPress = willPress }
+    let release = PressEvents([try mouse(.leftMouseUp, in: button)])
     button.willPress = { [controller] in
       willPress()
       change()
       RunLoop.main.run(until: .now + 0.15)
       controller.rootViewController.view.layoutSubtreeIfNeeded()
+      release.post()
     }
-    NSApp.postEvent(try mouse(.leftMouseUp, in: button), atStart: false)
     button.mouseDown(with: try mouse(.leftMouseDown, in: button))
+    release.end()
   }
 
   private func key(
@@ -383,15 +386,14 @@ struct CommandBarPanelTests {
   /// rows changed, and none in the gap between two.
   @Test func thePointerSelectsTheRowItMovesOver() async throws {
     let panel = try await open()
-    var pointer = NSPoint(x: 1, y: 1)
-    panel.pointerLocation = { pointer }
+    browser.window.movePointer(to: NSPoint(x: 1, y: 1))
     session?.post(suggestions)
     try await settle()
     let row = panel.rows[2]
     // The rows came under a pointer at rest.
     panel.mouseMoved(with: try mouse(.mouseMoved, in: row))
     #expect(model?.selection == 0)
-    pointer.x = 2
+    browser.window.movePointer(to: NSPoint(x: 2, y: 1))
     panel.mouseMoved(with: try mouse(.mouseMoved, in: row))
     #expect(model?.selection == 2)
     panel.mouseMoved(with: try mouse(.mouseMoved, in: row, at: NSPoint(x: 40, y: -2)))
@@ -415,14 +417,17 @@ struct CommandBarPanelTests {
     for row in [deletable, other] {
       #expect(row.deleteButton.isHidden)
     }
-    other.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    other.takePointer()
+    other.hover.update()
     #expect(other.hover.isHovered)
     #expect(other.deleteButton.isHidden)
-    deletable.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    deletable.takePointer()
+    deletable.hover.update()
     #expect(deletable.deleteButton.isHidden)
     model?.hover(1)
     try await settle()
-    deletable.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    deletable.takePointer()
+    deletable.hover.update()
     deletable.layoutSubtreeIfNeeded()
     #expect(!deletable.deleteButton.isHidden)
     // Its 24 pt, 12 pt inside the row's end.
@@ -449,7 +454,8 @@ struct CommandBarPanelTests {
     let row = panel.rows[1]
     model?.hover(1)
     try await settle()
-    row.hover.mouseEntered(with: try enterExit(.mouseEntered))
+    row.takePointer()
+    row.hover.update()
     row.layoutSubtreeIfNeeded()
     let button = row.deleteButton
     #expect(!button.isHidden)
@@ -468,13 +474,6 @@ struct CommandBarPanelTests {
     let others = session?.suggestions ?? []
     try click(button) { session?.post([others[0], withIcon] + Array(others.dropFirst(2))) }
     #expect(session?.deleted == [12])
-  }
-
-  private func enterExit(_ type: NSEvent.EventType) throws -> NSEvent {
-    try #require(
-      NSEvent.enterExitEvent(
-        with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: browser.window.windowNumber,
-        context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
   }
 
   @Test func keywordModeShowsTheChipAndTheHintOffersIt() async throws {

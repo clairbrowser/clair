@@ -513,8 +513,10 @@ struct PeekControlsViewTests {
           with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
     }
-    NSApp.postEvent(try mouse(.leftMouseUp), atStart: false)
+    let release = PressEvents([try mouse(.leftMouseUp)])
+    release.post()
     button.mouseDown(with: try mouse(.leftMouseDown))
+    release.end()
   }
 
   /// Each button's place in the controls.
@@ -538,7 +540,7 @@ struct PeekControlsViewTests {
   @Test func eachButtonDoesItsAction() throws {
     // Off the screen's edge, in front, so the buttons track their presses.
     window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     for button in [controls.close, controls.expand, controls.split] as [PeekButtonView] {
       let frame = frame(of: button)
@@ -572,7 +574,8 @@ struct PeekControlsViewTests {
   /// While the pointer is on a button without a tooltip, no control under it
   /// shows one either, such as a split's pane header's button under Close.
   @Test func aButtonWithoutATooltipShowsNoneFromUnderIt() async throws {
-    let center = TooltipCenter.shared
+    let center = TooltipCenter()
+    controls.close.tooltips = center
     // A control under Close, such as a split's pane header's button.
     let pane = NSView()
     window.contentView?.addSubview(pane)
@@ -584,9 +587,8 @@ struct PeekControlsViewTests {
     }
     #expect(center.current?.text == "Pane")
     let close = controls.close
-    close.hover.mouseEntered(with: try #require(NSEvent.enterExitEvent(
-      with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-      context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)))
+    close.takePointer()
+    close.hover.update()
     #expect(close.hover.isHovered)
     #expect(center.current == nil)
     // The pane keeps the pointer, and its tooltip stays away.
@@ -594,9 +596,8 @@ struct PeekControlsViewTests {
     try await Task.sleep(for: .milliseconds(50))
     #expect(center.current == nil)
     // Off the button, over the pane still, the pane's tooltip comes back.
-    close.hover.mouseExited(with: try #require(NSEvent.enterExitEvent(
-      with: .mouseExited, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
-      context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)))
+    close.losePointer()
+    close.hover.update()
     for _ in 0..<200 where center.current == nil {
       try await Task.sleep(for: .milliseconds(5))
     }

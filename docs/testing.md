@@ -273,6 +273,12 @@ A runtime test says in its comment which row of the table above makes it one; wi
 - **Test the decision, not the view.** Put it in a function that needs no view. The window suites are a seventh of the unit tests and three quarters of their time.
 - **No real network.** Pages come from `tests/runtime/pages`. A request for another host is sent to the suite's server in that host's name, with `--host-resolver-rules` and `--ignore-certificate-errors-spki-list`, as `SearchTests` does.
 - **Safe to run beside other tests.** No `UserDefaults.standard`, no fixed path under `/tmp`, and every popover and window closed: the unit tests are to be split across processes.
+- **A unit test sets its own pointer and keyboard.** The Mac's are shared with whatever else runs on it, so `ClairUI` asks for both through `SystemInput`, and the test bundle puts `TestInput` in its place as it loads: the pointer is over no window and no window is key, until the test says so.
+  - `view.takePointer()` and `view.losePointer()`, or `window.movePointer(to:)`, then `hover.update()`, which AppKit calls as a view moves.
+  - `window.takeKeyboard()`, not `makeKey()`, which takes the keyboard from the app in front.
+  - `window.showOffScreen()`, not `orderFront(nil)`, unless a display link drives what the test waits for.
+  - `PressEvents` for what follows a press that a control tracks itself.
+- **A test that looks while something moves controls the time.** Lengthen the duration it reads (`WindowMotion.deadline`, `SplitLogic.slideDuration`), or stop the clock with `view.holdAnimations()`: on a busy Mac a motion of 0.2 s is over before the test looks.
 
 ## Maintaining tests
 

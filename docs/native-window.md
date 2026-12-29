@@ -143,6 +143,7 @@ The window is laid out by Auto Layout through containers and kept up to date by 
     - AppKit owns a view-backed layer's `anchorPoint`, `position` and `transform`: to scale about a point, add an explicit animation whose transforms carry the translation.
     - A standalone sublayer animates any change by itself, so change it in `layout()` or on an appearance change inside `CATransaction.setDisableActions(true)`.
     - End something with a timer, not an animation's completion, which a window out of sight may never reach.
+    - An animator sets its value at its next frame, even in a group of no duration: set the value itself too where the layout that follows needs it.
     - A view an `NSStackView` detached is still its subview, so find it in `detachedViews`, not by its superview. Taken back in an animation group, it slides in from where the stack view left it; to fade it in where it belongs, remove its layer's `position` and `bounds` animations once the group's layout pass has run (`PageHeaderView.fade(to:paneIDs:)`).
   - *Input.*
     - In the title bar the window server drags the window from a press on anything but an enabled control, whatever its `mouseDownCanMoveWindow`: check a control there by pressing it right after the window opens.

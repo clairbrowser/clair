@@ -244,7 +244,7 @@ struct SidebarTopTests {
     resize(to: 300)
     let field = try #require(view("clair.urlField")?.superview?.superview as? URLFieldView)
     field.reducesMotion = { false }
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     model.isWindowKey = true
     top.isSidebarHovered = true
@@ -297,15 +297,15 @@ struct SidebarTopTests {
     resize(to: 300)
     let field = try #require(view("clair.urlField")?.superview?.superview as? URLFieldView)
     field.reducesMotion = { reducesMotion }
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
+    field.holdAnimations()
     let label = try #require(view("clair.urlField")?.subviews.first?.layer)
     browser.change(tab.with(url: "https://other.example/"))
     settle()
     #expect(label.animation(forKey: URLFieldView.slideKey) == nil)
     browser.change(tab.with(url: "chrome://newtab/"))
-    // Not a layout pass, whose end could come after the slide's.
-    runLoopTurn()
+    settle()
     let slide = label.animation(forKey: URLFieldView.slideKey) as? CABasicAnimation
     #expect(slide?.fromValue as? CGFloat == (reducesMotion ? nil : -21))
   }

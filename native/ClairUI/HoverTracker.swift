@@ -38,7 +38,7 @@ final class HoverTracker: NSObject {
     return Self.covers.allObjects.contains { cover in
       cover.window === window && !cover.isHiddenOrHasHiddenAncestor && !view.isDescendant(of: cover)
         && !cover.isDescendant(of: view)
-        && cover.bounds.contains(cover.convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        && cover.bounds.contains(cover.convert(SystemInput.current.pointer(in: window), from: nil))
     }
   }
 
@@ -82,7 +82,7 @@ final class HoverTracker: NSObject {
     guard let view else { return }
     // The pointer may rest where the view came to, or left from. Not while the
     // button is down: a drag passes over views without hovering over them.
-    let isOver = NSEvent.pressedMouseButtons == 0 ? isPointerOver : isHovered && canBeHovered
+    let isOver = SystemInput.current.pressedButtons == 0 ? isPointerOver : isHovered && canBeHovered
     let rect = trackedRect
     let activeAlways = isActiveAlways
     if area?.rect != rect || area?.options.contains(.activeAlways) != activeAlways {
@@ -101,7 +101,8 @@ final class HoverTracker: NSObject {
   /// window has the keyboard, as an area active only in the key window
   /// would hear nothing then.
   private var isActiveAlways: Bool {
-    staysWithoutKey || view?.window.map { !$0.isKeyWindow && $0.isKeyForHover } ?? false
+    staysWithoutKey
+      || view?.window.map { !SystemInput.current.hasKeyboard($0) && $0.isKeyForHover } ?? false
   }
 
   /// Makes the tracking area anew, where the view is now. It never says
@@ -131,24 +132,16 @@ final class HoverTracker: NSObject {
   /// A window whose key child stands for it counts as key.
   private var canBeHovered: Bool {
     guard let view, let window = view.window else { return false }
-    return (window.isKeyForHover || staysWithoutKey || pointerIsOverForTests != nil)
-      && !view.isHiddenOrHasHiddenAncestor
+    return (window.isKeyForHover || staysWithoutKey) && !view.isHiddenOrHasHiddenAncestor
   }
-
-  /// Whether a test's pointer rests over the view, in place of the real
-  /// pointer, which a test can't place. The view hovers in a window that
-  /// isn't key then, as a test's window can't be made key everywhere.
-  var pointerIsOverForTests: (() -> Bool)?
 
   /// Whether the pointer is over the part of the view that shows.
   private var isPointerOver: Bool {
-    if let pointerIsOverForTests { return canBeHovered && pointerIsOverForTests() }
     guard canBeHovered, let view, let window = view.window,
-      trackedRect.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil)), !isCovered
+      trackedRect.contains(view.convert(SystemInput.current.pointer(in: window), from: nil)), !isCovered
     else { return false }
     // Another window may be in front of one that isn't key.
-    return window.isKeyForHover
-      || NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
+    return window.isKeyForHover || SystemInput.current.isPointerOver(window)
   }
 
   /// The view's window, or a child of it, became key or stopped being. A turn
@@ -231,6 +224,8 @@ extension NSWindow {
   /// Whether the window is key, or a child that stands for it is.
   @MainActor
   var isKeyForHover: Bool {
-    isKeyWindow || (childWindows ?? []).contains { $0 is any StandsForParentWhileKey && $0.isKeyWindow }
+    let input = SystemInput.current
+    return input.hasKeyboard(self)
+      || (childWindows ?? []).contains { $0 is any StandsForParentWhileKey && input.hasKeyboard($0) }
   }
 }

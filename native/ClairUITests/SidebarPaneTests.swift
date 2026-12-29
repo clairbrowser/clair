@@ -429,9 +429,8 @@ struct SidebarPaneTests {
   /// there keeps it in, until the window has had a tab again.
   @Test func aHiddenSidebarIsHeldOutWithNoTab() async throws {
     let (browser, controller) = makeWindow(hidden: true)
-    let reveal = try #require(controller.rootViewController.reveal)
     let away = point(900, in: controller)
-    reveal.pointerInWindow = { _ in away }
+    controller.browserWindow.movePointer(to: away)
     #expect(!controller.model.sidebar.isRevealed)
     browser.close(tab: browser.activeTabID)
     settle(controller)
@@ -464,9 +463,8 @@ struct SidebarPaneTests {
   @Test(arguments: SpaceEdit.allCases)
   func editingASpaceHoldsAHiddenSidebarOut(_ edit: SpaceEdit) async throws {
     let (browser, controller) = makeWindow(hidden: true) { $0.host.addSpaces("Work") }
-    let reveal = try #require(controller.rootViewController.reveal)
     let away = point(900, in: controller)
-    reveal.pointerInWindow = { _ in away }
+    controller.browserWindow.movePointer(to: away)
     switch edit {
     case .newSpace: controller.beginNewSpace()
     case .name: controller.beginRenamingSpace()
@@ -571,7 +569,7 @@ struct SidebarPaneTests {
   private func revealUnderThePointer(_ controller: BrowserWindowController) throws -> SidebarRevealController {
     let reveal = try #require(controller.rootViewController.reveal)
     let over = point(100, in: controller)
-    reveal.pointerInWindow = { _ in over }
+    controller.browserWindow.movePointer(to: over)
     controller.model.sidebar.isRevealed = true
     settle(controller)
     return reveal
@@ -598,17 +596,17 @@ struct SidebarPaneTests {
     let over = point(100, in: controller)
     let away = point(900, in: controller)
     reveal.isHeld = true
-    reveal.pointerInWindow = { _ in away }
+    controller.browserWindow.movePointer(to: away)
     controller.model.sidebar.width = 300
     settle(controller)
     #expect(await staysRevealed(controller), "A held sidebar was concealed")
-    reveal.pointerInWindow = { _ in over }
+    controller.browserWindow.movePointer(to: over)
     reveal.isHeld = false
     #expect(await staysRevealed(controller), "Letting go with the pointer over the sidebar concealed it")
     // A hold that starts while a conceal is on its way stops that one too,
     // as a press on the edge just after the pointer left the area.
     reveal.isHeld = true
-    reveal.pointerInWindow = { _ in away }
+    controller.browserWindow.movePointer(to: away)
     reveal.isHeld = false
     #expect(reveal.revealTask != nil, "Letting go with the pointer away started no conceal")
     reveal.isHeld = true
@@ -777,6 +775,7 @@ struct SidebarPaneTests {
         with: .mouseMoved, location: root.convert(NSPoint(x: 2, y: root.bounds.midY), to: nil), modifierFlags: [],
         timestamp: 0, windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0,
         pressure: 0))
+    controller.browserWindow.movePointer(to: move.locationInWindow)
     reveal.mouseMoved(with: move)
     let due = try #require(reveal.revealsAt)
     reveal.mouseMoved(with: move)
@@ -795,10 +794,12 @@ struct SidebarPaneTests {
     let (browser, controller) = makeWindow(hidden: true)
     let reveal = try #require(controller.rootViewController.reveal)
     let root = controller.rootViewController.view
+    let pointer = root.convert(NSPoint(x: x, y: root.bounds.midY), to: nil)
+    controller.browserWindow.movePointer(to: pointer)
     reveal.mouseMoved(
       with: try #require(
         NSEvent.mouseEvent(
-          with: .mouseMoved, location: root.convert(NSPoint(x: x, y: root.bounds.midY), to: nil), modifierFlags: [],
+          with: .mouseMoved, location: pointer, modifierFlags: [],
           timestamp: 0, windowNumber: browser.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0,
           pressure: 0)))
     var revealed = false
@@ -836,7 +837,7 @@ struct SidebarPaneTests {
     let (_, controller) = makeWindow(hidden: true)
     let reveal = try #require(controller.rootViewController.reveal)
     let frame = try #require(controller.rootViewController.view.window).frame
-    reveal.windowIsKey = { _ in true }
+    controller.browserWindow.takeKeyboard()
     func counts(_ distance: CGFloat, y: CGFloat) -> Bool {
       reveal.isInOvershootZone(NSPoint(x: frame.minX - distance, y: y))
     }
@@ -866,8 +867,9 @@ struct SidebarPaneTests {
   private func movePointer(_ offsets: [CGFloat], in controller: BrowserWindowController) async throws -> Bool {
     let reveal = try #require(controller.rootViewController.reveal)
     let frame = try #require(controller.rootViewController.view.window).frame
-    reveal.windowIsKey = { _ in true }
+    controller.browserWindow.takeKeyboard()
     for offset in offsets {
+      controller.browserWindow.movePointer(to: NSPoint(x: offset, y: frame.height / 2))
       reveal.pointerMoved(to: NSPoint(x: frame.minX + offset, y: frame.midY))
       try await Task.sleep(for: .milliseconds(8))
       if controller.model.sidebar.isRevealed { return true }
@@ -879,8 +881,10 @@ struct SidebarPaneTests {
   private func movePointerAtOnce(_ offsets: [CGFloat], in controller: BrowserWindowController) {
     guard let reveal = controller.rootViewController.reveal, let window = controller.rootViewController.view.window
     else { return }
-    reveal.windowIsKey = { _ in true }
+    controller.browserWindow.takeKeyboard()
+    let height = window.frame.height
     for offset in offsets {
+      window.movePointer(to: NSPoint(x: offset, y: height / 2))
       reveal.pointerMoved(to: NSPoint(x: window.frame.minX + offset, y: window.frame.midY))
     }
   }
@@ -956,7 +960,7 @@ struct SidebarPaneTests {
     let (browser, controller) = makeWindow(hidden: hidden)
     // Whatever this Mac's Reduce Motion says.
     controller.rootViewController.reducesMotion = { reducesMotion }
-    browser.window.orderFront(nil)
+    browser.window.showOffScreen()
     settle(controller)
     return (browser, controller)
   }
@@ -968,16 +972,16 @@ struct SidebarPaneTests {
 
   /// Starts a motion with `change`, so slow that it's still under way when
   /// the test changes the state again, however slow the machine: the panel
-  /// slides for 3 s, and nothing ends at the motions' deadline for 10 s.
+  /// slides for 10 s, and nothing ends at the motions' deadline for 30 s.
   /// The timing the motion takes is the one it starts with, so they're
   /// restored at once.
   private func startSlowMotion(_ change: () -> Void) {
     let slide = BrowserRootViewController.panelSlideDuration
     let slideIn = BrowserRootViewController.panelRevealDuration
     let deadline = WindowMotion.deadline
-    BrowserRootViewController.panelSlideDuration = 3
-    BrowserRootViewController.panelRevealDuration = 3
-    WindowMotion.deadline = 10
+    BrowserRootViewController.panelSlideDuration = 10
+    BrowserRootViewController.panelRevealDuration = 10
+    WindowMotion.deadline = 30
     defer {
       BrowserRootViewController.panelSlideDuration = slide
       BrowserRootViewController.panelRevealDuration = slideIn
@@ -992,7 +996,7 @@ struct SidebarPaneTests {
   private func reveal(_ controller: BrowserWindowController) {
     // With the pointer over it, wherever the machine's is.
     let over = point(100, in: controller)
-    controller.rootViewController.reveal?.pointerInWindow = { _ in over }
+    controller.browserWindow.movePointer(to: over)
     controller.model.sidebar.isRevealed = true
     let panel = controller.rootViewController.revealedPanel
     let rests = run(within: 3) { frame(of: panel, in: controller).minX == Metrics.Window.revealedInset }
@@ -1011,8 +1015,8 @@ struct SidebarPaneTests {
     let sliding = run(within: 2) { frame(of: root.revealedPanel, in: controller).minX < 0 }
     #expect(sliding && !root.revealedPanel.isHidden, "The panel isn't sliding away")
     controller.model.isPageFullscreen = true
-    // Well before the 3 s slide, or the 10 s deadline, would end it.
-    let hidden = run(within: 0.5) {
+    // Well before the 10 s slide, or the 30 s deadline, would end it.
+    let hidden = run(within: 2) {
       root.revealedPanel.isHidden && controller.sidebar.parent === root.split.sidebarHost
     }
     #expect(hidden)
@@ -1032,7 +1036,6 @@ struct SidebarPaneTests {
     // there; a test's window sees it at the end, a screen on each frame.
     #expect(split.isSidebarMoving && split.isSidebarCollapsed == !hidden)
     controller.model.isPageFullscreen = true
-    // Before AppKit's own 0.25 s would end it.
     // Before AppKit's own 0.25 s would end it: collapsed, settled, and the
     // page filling the window.
     let fills = run(within: 0.15) {

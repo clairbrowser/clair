@@ -495,7 +495,7 @@ struct FolderRowHoverTests {
     window.isReleasedWhenClosed = false
     window.contentView = cell
     cell.show(.folder(FolderCell.Content(folder: folder, actions: w.controller)), id: "folder-\(docs)", indent: 0)
-    cell.box.hover.pointerIsOverForTests = { true }
+    cell.box.takePointer()
     cell.box.hover.update()
     #expect(w.controller.folderPopover.restingOn == docs)
     let rename = RowRename(row: .folder(docs))
@@ -808,14 +808,16 @@ struct FolderPopoverViewTests {
 // MARK: Showing the panel
 
 /// A browser window that notes being given the keyboard and the presses it
-/// gets, in order: a test's window can't be made key everywhere.
+/// gets, in order.
 private final class PressOrderWindow: NSWindow {
   private(set) var events: [String] = []
 
-  override func makeKey() {
-    events.append("key")
-    super.makeKey()
+  func noteTheKeyboard() {
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(gotTheKeyboard), name: NSWindow.didBecomeKeyNotification, object: self)
   }
+
+  @objc private func gotTheKeyboard() { events.append("key") }
 
   override func sendEvent(_ event: NSEvent) {
     if event.type == .leftMouseDown { events.append("press") }
@@ -858,7 +860,8 @@ struct FolderPopoverPresenterTests {
     window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
     let row = NSView(frame: NSRect(x: 20, y: 300, width: 200, height: 40))
     try #require(window.contentView).addSubview(row)
-    window.makeKeyAndOrderFront(nil)
+    window.showOffScreen()
+    window.takeKeyboard()
     defer { window.orderOut(nil) }
     presenter.showPopover(of: docs, beside: row)
     let panel = try #require(presenter.panel)
@@ -866,10 +869,9 @@ struct FolderPopoverPresenterTests {
     #expect(panel.parent === window)
     #expect(panel.appearance == window.effectiveAppearance)
     #expect(panel.frame.width == Metrics.FolderPopover.width)
-    if panel.isKeyWindow {
-      #expect(w.model.isWindowKey)
-      #expect(window.isKeyForHover)
-    }
+    #expect(presenter.isKey)
+    #expect(w.model.isWindowKey)
+    #expect(window.isKeyForHover)
     presenter.hidePopover()
     #expect(!w.model.isSidebarPopoverOpen)
     #expect(panel.parent == nil && !panel.isVisible)
@@ -884,7 +886,8 @@ struct FolderPopoverPresenterTests {
     window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
     let row = NSView(frame: NSRect(x: 20, y: 300, width: 200, height: 40))
     try #require(window.contentView).addSubview(row)
-    window.makeKeyAndOrderFront(nil)
+    window.showOffScreen()
+    window.takeKeyboard()
     defer { window.orderOut(nil) }
     presenter.showPopover(of: docs, beside: row)
     let panel = try #require(presenter.panel)
@@ -892,11 +895,12 @@ struct FolderPopoverPresenterTests {
     let appearing = try #require(presenter.appearing)
     #expect(panel.alphaValue == 0)
     #expect(!CATransform3DIsIdentity(layer.sublayerTransform))
-    #expect(!panel.isKeyWindow)
+    #expect(!presenter.isKey)
     appearing.finishNow()
     #expect(panel.alphaValue == 1)
     #expect(CATransform3DIsIdentity(layer.sublayerTransform))
     #expect(presenter.appearing == nil)
+    #expect(presenter.isKey)
     presenter.hidePopover()
     #expect(panel.isVisible)
     try #require(presenter.leaving.first).finishNow()
@@ -921,13 +925,13 @@ struct FolderPopoverPresenterTests {
     window.isReleasedWhenClosed = false
     let row = NSView(frame: NSRect(x: 20, y: 300, width: 200, height: 40))
     try #require(window.contentView).addSubview(row)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     controller.rowHoverChanged(docs, isHovered: true, row: row)
     clock.advance(by: .milliseconds(500))
-    let panel = try #require(presenter.panel)
     try #require(presenter.appearing).finishNow()
-    try #require(panel.isKeyWindow)
+    try #require(presenter.isKey)
+    window.noteTheKeyboard()
     if whileLeaving { controller.dismiss() }
     #expect(window.events.isEmpty)
     let press = try #require(
@@ -950,7 +954,8 @@ struct FolderPopoverPresenterTests {
     window.setFrame(NSRect(x: 0, y: 0, width: 1000, height: 700), display: false)
     let row = NSView(frame: NSRect(x: 20, y: 300, width: 200, height: 40))
     try #require(window.contentView).addSubview(row)
-    window.makeKeyAndOrderFront(nil)
+    window.showOffScreen()
+    window.takeKeyboard()
     defer { window.orderOut(nil) }
     presenter.preparePopover(beside: row)
     let prepared = try #require(presenter.prepared)
