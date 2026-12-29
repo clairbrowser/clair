@@ -55,7 +55,8 @@ enum MediaPlayerText {
 
 /// One tab's player card: a row of five controls spread evenly, the tab's
 /// favicon, previous track, play or pause, next track and mute, and above it,
-/// while the card is expanded, the tab's title and a close button.
+/// while the card is expanded, the tab's title, which goes back to the tab as
+/// the favicon does, and a close button.
 ///
 /// It reads its tab in `layout()`, which AppKit runs again when the tab
 /// changes. Its height is its `intrinsicContentSize`: the controls' row, with
@@ -102,6 +103,12 @@ final class MediaPlayerCardView: ElementView {
   /// it shows no controls and takes no clicks.
   var isBehind = false {
     didSet { if isBehind != oldValue { updateParts() } }
+  }
+
+  /// Whether it's fading out, its tab no longer among the window's cards: it
+  /// takes no clicks, and VoiceOver doesn't read it.
+  var isLeaving = false {
+    didSet { setAccessibilityHidden(isLeaving) }
   }
 
   /// Whether the pointer is over a music site's card that plays, for the
@@ -287,23 +294,19 @@ final class MediaPlayerCardView: ElementView {
     background.opacity = Float(isBehind ? Metrics.MediaPlayer.behindOpacity : 1)
   }
 
-  /// Fades the title row over `duration` as Arc's does while the card opens
-  /// or closes: as the square of how far the card has got, so it comes late
-  /// and goes early. Called inside the animation that resizes the card,
-  /// after `isExpanded` changed; it replaces that animation's own fade.
-  func fadeTitleRow(over duration: TimeInterval) {
+  /// Fades the title row in or out on its own time and curve, from as clear
+  /// as it's drawn now. Called after the animation that resizes the card is
+  /// set up; it replaces that animation's own fade.
+  func fadeTitleRow() {
+    typealias M = Metrics.MediaPlayer
     guard let layer = titleRow.layer else { return }
-    let shows = isExpanded && !isBehind
-    let curve = Metrics.MediaPlayer.hoverCurve
-    let timing = CAMediaTimingFunction(controlPoints: curve.0, curve.1, curve.2, curve.3)
-    let steps = 12
-    let fade = CAKeyframeAnimation(keyPath: "opacity")
-    fade.values = (0...steps).map { step -> Float in
-      let progress = timing.value(at: Float(step) / Float(steps))
-      let open = shows ? progress : 1 - progress
-      return open * open
-    }
-    fade.duration = duration
+    let shows = titleRow.alphaValue == 1
+    let curve = shows ? M.titleFadeInCurve : M.titleFadeOutCurve
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = layer.presentation()?.opacity ?? (shows ? 0 : 1)
+    fade.toValue = shows ? 1 : 0
+    fade.duration = shows ? M.titleFadeInDuration : M.titleFadeOutDuration
+    fade.timingFunction = CAMediaTimingFunction(controlPoints: curve.0, curve.1, curve.2, curve.3)
     layer.add(fade, forKey: "opacity")
   }
 
@@ -340,11 +343,14 @@ final class MediaPlayerCardView: ElementView {
 
   // MARK: The mouse
 
-  /// A press on the card itself, as on a dimmed control, does nothing, and
-  /// doesn't move the window. What's outside the card, as its title row
-  /// while it isn't expanded, isn't the card's.
+  /// Whether the button was pressed on the title.
+  private var isTitlePressed = false
+
+  /// A press on the card itself, as on a dimmed control, does nothing but on
+  /// the title, and doesn't move the window. What's outside the card, as its
+  /// title row while it isn't expanded, isn't the card's.
   override func hitTest(_ point: NSPoint) -> NSView? {
-    guard !isBehind, frame.contains(point) else { return nil }
+    guard !isBehind, !isLeaving, frame.contains(point) else { return nil }
     return super.hitTest(point) ?? self
   }
 
@@ -360,23 +366,39 @@ final class MediaPlayerCardView: ElementView {
 
   override var mouseDownCanMoveWindow: Bool { false }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-  override func mouseDown(with event: NSEvent) {}
+
+  override func mouseDown(with event: NSEvent) {
+    isTitlePressed = isOnTitle(event)
+  }
+
+  /// A click on the title goes back to the tab, once it's released there.
+  override func mouseUp(with event: NSEvent) {
+    if isTitlePressed, isOnTitle(event) { act { $0.showMediaTab($1.tabID) } }
+    isTitlePressed = false
+  }
+
+  /// Whether the pointer is in the title row, up to the close button.
+  private func isOnTitle(_ event: NSEvent) -> Bool {
+    let point = convert(event.locationInWindow, from: nil)
+    let end = closeButton.frame.minX - Metrics.MediaPlayer.titleGap
+    return isExpanded && NSRect(x: 0, y: 0, width: end, height: Metrics.MediaPlayer.titleRowHeight).contains(point)
+  }
 }
 
 /// The player cards at the bottom of the sidebar, in their own slot between
 /// the tab list and the update banner's.
 ///
-/// At rest it shows the card of the tab that started playing last, with the
-/// edge of the next one behind its top. Under the pointer it fans out
+/// At rest it shows the card of the tab whose media started last, with the
+/// edges of up to two more behind its top. Under the pointer it fans out
 /// upward, one expanded card per tab, the newest at the bottom, as many as
 /// its height has room for. Its height is its `intrinsicContentSize`, which
 /// gives way before the list's least height and the favorites', so the list
 /// ends above it; it includes 8 pt above the topmost card.
 ///
-/// It reads the window's cards in `updateConstraints()`, and its cards'
-/// tabs, for the notes, in `layout()`. A card comes and goes at once, as in
-/// Arc; the fan's opening is an animation, which starts from the pointer's
-/// events, never in a layout pass.
+/// It follows the window's cards in an effect, as a card fades in and out and
+/// the others move to make room, and reads its cards' tabs, for the notes, in
+/// `layout()`. The fan's opening starts from the pointer's events. With Reduce
+/// Motion on, or out of sight, each is in place at once.
 final class MediaPlayerStackView: NSView {
   /// How hard it holds its height: below the window's own size, which AppKit
   /// holds at 500, the list's least height (998) and the favorites' (900), so
@@ -389,6 +411,9 @@ final class MediaPlayerStackView: NSView {
   /// The cards that show, the front one first.
   private(set) var cards: [MediaPlayerCardView] = []
   private var placements: [ObjectIdentifier: Placement] = [:]
+  /// The cards fading out, each over or under the others.
+  private var leaving: [(card: MediaPlayerCardView, isOver: Bool)] = []
+  private var cardsEffect: ModelEffect?
   let notes = MusicNotesView()
   private var notesConstraints: [NSLayoutConstraint] = []
   /// Where the pointer fans the stack out: the cards and what's between them.
@@ -439,6 +464,10 @@ final class MediaPlayerStackView: NSView {
     self.areaTop = areaTop
     area.onHover = { [weak self] in self?.hoverChanged($0) }
     notes.isHidden = true
+    cardsEffect = ModelEffect { [weak self] in
+      guard let tabIDs = self?.model.mediaPlayers.cards else { return }
+      ModelEffect.untracked { self?.show(tabIDs) }
+    }
   }
 
   @available(*, unavailable)
@@ -458,12 +487,12 @@ final class MediaPlayerStackView: NSView {
     return M.topRoom + CGFloat(count) * M.cardHeight(expanded: true) + CGFloat(count - 1) * M.fanGap
   }
 
-  /// The height at rest: the front card, the edge of the one behind it, and
+  /// The height at rest: the front card, the edges of those behind it, and
   /// the room above.
   static func restHeight(of count: Int) -> CGFloat {
     typealias M = Metrics.MediaPlayer
     guard count > 0 else { return 0 }
-    return M.topRoom + M.cardHeight(expanded: false) + (count > 1 ? M.behindEdge : 0)
+    return M.topRoom + M.cardHeight(expanded: false) + CGFloat(min(count - 1, M.mostBehind)) * M.behindEdge
   }
 
   override var intrinsicContentSize: NSSize {
@@ -473,23 +502,22 @@ final class MediaPlayerStackView: NSView {
 
   // MARK: The model
 
-  override func updateConstraints() {
-    sync(with: model.mediaPlayers.cards)
-    super.updateConstraints()
-  }
-
   /// Makes the cards those of `tabIDs`, in order.
-  private func sync(with tabIDs: [TabID]) {
+  private func show(_ tabIDs: [TabID]) {
     guard tabIDs != cards.map(\.tabID) else { return }
+    let animated = window?.isVisible == true && !reducesMotion()
     let old = Dictionary(uniqueKeysWithValues: cards.map { ($0.tabID, $0) })
+    let front = cards.first
     let before = intrinsicContentSize.height
+    var arrived: [MediaPlayerCardView] = []
     cards = tabIDs.map { tabID in
       if let card = old[tabID] { return card }
       let card = MediaPlayerCardView(tabID: tabID, model: model, actions: actions)
       add(card)
+      arrived.append(card)
       return card
     }
-    for card in old.values where !tabIDs.contains(card.tabID) { remove(card) }
+    let gone = old.values.filter { !tabIDs.contains($0.tabID) }
     if cards.isEmpty {
       isFanned = false
       fanLimit = nil
@@ -497,10 +525,43 @@ final class MediaPlayerStackView: NSView {
       // Another card may fit now.
       self.fanLimit = nil
     }
-    arrange()
-    if intrinsicContentSize.height > before { willGrow() }
-    invalidateIntrinsicContentSize()
+    let changes = { [self] in
+      arrange()
+      if intrinsicContentSize.height > before { willGrow() }
+      invalidateIntrinsicContentSize()
+    }
+    guard animated else {
+      gone.forEach(remove)
+      changes()
+      area.hover.update()
+      return
+    }
+    // The front card fades over the one that takes its place; one behind
+    // fades where it is.
+    for card in gone {
+      card.isLeaving = true
+      leaving.append((card, isOver: card === front))
+    }
+    // A new card fades in where it will be, and doesn't move there.
+    for (index, card) in cards.enumerated() where arrived.contains(card) {
+      place(card, at: index)
+      card.alphaValue = 0
+    }
+    layoutSubtreeIfNeeded()
+    animate(changes)
+    if !gone.isEmpty { fadeOut(gone) }
     area.hover.update()
+  }
+
+  private func fadeOut(_ gone: [MediaPlayerCardView]) {
+    WindowMotion.run({ context in
+      context.duration = Metrics.MediaPlayer.leaveDuration
+      for card in gone { card.animator().alphaValue = 0 }
+    }) { [weak self] in
+      guard let self else { return }
+      leaving.removeAll { gone.contains($0.card) }
+      gone.forEach(remove)
+    }
   }
 
   private func add(_ card: MediaPlayerCardView) {
@@ -526,39 +587,39 @@ final class MediaPlayerStackView: NSView {
     card.removeFromSuperview()
   }
 
-  /// Puts each card in its place: at rest the front card at the bottom, the
-  /// next behind it with its edge above, and the others out of sight behind
-  /// that; fanned, one above the other, the newest at the bottom.
+  /// Puts each card in its place.
   private func arrange() {
-    typealias M = Metrics.MediaPlayer
-    let shown = fannedCount
-    for (index, card) in cards.enumerated() {
-      guard let placement = placements[ObjectIdentifier(card)] else { continue }
-      let isFannedOut = isFanned && index < shown
-      let isBehind = !isFannedOut && index > 0
-      card.isExpanded = isFannedOut
-      card.isBehind = isBehind
-      let inset = M.inset + (isBehind ? M.behindInset : 0)
-      placement.leading.constant = inset
-      placement.trailing.constant = -inset
-      placement.bottom.constant =
-        if isFannedOut {
-          -CGFloat(index) * (M.cardHeight(expanded: true) + M.fanGap)
-        } else {
-          isBehind ? -M.behindEdge : 0
-        }
-      // Past the first behind the front card, nothing of it shows; nor does
-      // a card the fan has no room for.
-      let isClear = isFanned ? index >= shown : index > 1
-      card.alphaValue = isClear ? 0 : 1
-    }
+    for (index, card) in cards.enumerated() { place(card, at: index) }
     placeNotes()
   }
 
-  /// The card the notes rise from, at rest: the front card, or the one whose
-  /// edge shows behind it, whichever plays on a music site.
+  /// At rest the front card is at the bottom, the next ones behind it, each
+  /// with its edge above the one before, and the others out of sight behind
+  /// those; fanned, they're one above the other, the newest at the bottom.
+  private func place(_ card: MediaPlayerCardView, at index: Int) {
+    typealias M = Metrics.MediaPlayer
+    guard let placement = placements[ObjectIdentifier(card)] else { return }
+    let isFannedOut = isFanned && index < fannedCount
+    let isBehind = !isFannedOut && index > 0
+    card.isExpanded = isFannedOut
+    card.isBehind = isBehind
+    // How many cards it's behind, as far as shows.
+    let depth = isBehind ? CGFloat(min(index, M.mostBehind)) : 0
+    let inset = M.inset + depth * M.behindInset
+    placement.leading.constant = inset
+    placement.trailing.constant = -inset
+    placement.bottom.constant =
+      isFannedOut ? -CGFloat(index) * (M.cardHeight(expanded: true) + M.fanGap) : -depth * M.behindEdge
+    // Nothing shows of a card past those behind the front one, nor of one
+    // the fan has no room for.
+    let isClear = isFanned ? index >= fannedCount : index > M.mostBehind
+    card.alphaValue = isClear ? 0 : 1
+  }
+
+  /// The card the notes rise from, at rest: the first that plays on a music
+  /// site, of the front card and those whose edge shows behind it.
   private var notesCard: MediaPlayerCardView? {
-    isFanned ? nil : cards.prefix(2).first { $0.playsMusic }
+    isFanned ? nil : cards.prefix(1 + Metrics.MediaPlayer.mostBehind).first { $0.playsMusic }
   }
   private weak var placedNotesCard: MediaPlayerCardView?
 
@@ -566,12 +627,12 @@ final class MediaPlayerStackView: NSView {
   /// under that card and over the cards behind it.
   private func placeNotes() {
     let card = notesCard ?? cards.first
-    var order: [NSView] = [area]
+    var order: [NSView] = [area] + leaving.filter { !$0.isOver }.map(\.card)
     for other in cards.reversed() {
       if other === card { order.append(notes) }
       order.append(other)
     }
-    orderSubviews(order)
+    orderSubviews(order + leaving.filter(\.isOver).map(\.card))
     guard card !== placedNotesCard || notesConstraints.isEmpty else { return }
     placedNotesCard = card
     NSLayoutConstraint.deactivate(notesConstraints)
@@ -606,10 +667,8 @@ final class MediaPlayerStackView: NSView {
 
   // MARK: Motion
 
-  /// How fast one card's title row opens and closes, and several cards fan
-  /// out; tests set them.
-  static var hoverDuration = Metrics.MediaPlayer.hoverDuration
-  static var fanDuration = Metrics.MediaPlayer.fanDuration
+  /// How fast the cards open, close and make room; tests set it.
+  static var openDuration = Metrics.MediaPlayer.openDuration
 
   /// The pointer came over the cards or left them: the stack fans out, each
   /// card with its title row, or closes back. The list follows its height.
@@ -631,16 +690,21 @@ final class MediaPlayerStackView: NSView {
       changes()
       return
     }
-    let duration = cards.count > 1 ? Self.fanDuration : Self.hoverDuration
-    let curve = Metrics.MediaPlayer.hoverCurve
-    WindowMotion.run({ [self] context in
-      context.duration = duration
+    let wasExpanded = cards.map(\.isExpanded)
+    animate(changes)
+    for (card, was) in zip(cards, wasExpanded) where card.isExpanded != was { card.fadeTitleRow() }
+  }
+
+  /// Makes `changes` as an animation, in which the list follows the stack's
+  /// height.
+  private func animate(_ changes: () -> Void) {
+    let curve = Metrics.MediaPlayer.openCurve
+    WindowMotion.run({ context in
+      context.duration = Self.openDuration
       context.timingFunction = CAMediaTimingFunction(controlPoints: curve.0, curve.1, curve.2, curve.3)
       context.allowsImplicitAnimation = true
-      let wasExpanded = cards.map(\.isExpanded)
       changes()
       layoutSidebar()
-      for (card, was) in zip(cards, wasExpanded) where card.isExpanded != was { card.fadeTitleRow(over: duration) }
     }) {}
   }
 

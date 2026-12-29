@@ -36,6 +36,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **The drop zone says what it does.** A tab dragged over a half of the page shows "Add Left Split" or "Add Right Split" in the drop zone, where Arc's is blank.
 - **A short confirmation is a capsule.** "Copied Link", "Copied Links" and "Cannot Add New Pane" show where the notices do, with their motion and time, but in a small capsule of the window's colour, not a tinted card.
 - **A shared tab's row has a ring,** yellow as its page's border, where Arc shows the red dot it has for the camera and the microphone. The dot keeps that one meaning on a row.
+- **The media player's own rules.** Its cards fade in and out, and keep the order their tabs started in, with up to two edges behind the front one. A card's title goes back to the tab, a tab left paused has no card, and one whose media ended keeps its card for 2.5 seconds, in case a next track follows.
 
 ## Left out
 

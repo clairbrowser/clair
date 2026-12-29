@@ -1,0 +1,3 @@
+kind: Changed
+body: The sidebar's media player shows no card for a tab you left with its music or video paused, and its cards stay in the same order when one resumes.
+time: 2026-12-28T20:20:39.159013-05:00

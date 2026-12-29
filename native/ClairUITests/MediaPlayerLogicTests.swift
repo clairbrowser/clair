@@ -46,9 +46,9 @@ struct MediaPlayersTests {
     #expect(players.cards(shown: []).isEmpty)
   }
 
-  /// `media-player`, "Several players": the tab that started playing last
-  /// comes first, and starting again after a pause counts.
-  @Test func theTabThatStartedPlayingLastComesFirst() {
+  /// `media-player`, "Several players": the tab whose media started last comes
+  /// first, and one that resumes keeps its place.
+  @Test func theTabWhoseMediaStartedLastComesFirst() {
     var players = MediaPlayers()
     players.note(1, playback: .playing)
     #expect(players.cards(shown: []) == [1])
@@ -59,28 +59,55 @@ struct MediaPlayersTests {
     players.note(1, playback: .paused)
     #expect(players.cards(shown: []) == [3, 2, 1])
     players.note(1, playback: .playing)
-    #expect(players.cards(shown: []) == [1, 3, 2])
-    // The same state reported again, as with another change of the tab, is
-    // no new start.
-    players.note(2, playback: .playing)
-    #expect(players.cards(shown: []) == [1, 3, 2])
+    #expect(players.cards(shown: []) == [3, 2, 1])
+    // A card made anew after its dismissal is the newest.
+    players.dismiss(2)
+    players.leave([2])
+    #expect(players.cards(shown: []) == [2, 3, 1])
+  }
+
+  /// "A player for a tab that plays in the background": a tab left playing or
+  /// that starts out of sight has a card, which a pause there keeps; one left
+  /// paused, or that has only been seen paused, has none.
+  @Test func onlyATabLeftPlayingOrStartedOutOfSightHasACard() {
+    var players = MediaPlayers()
+    players.note(1, playback: .paused)
+    #expect(players.cards(shown: []).isEmpty)
+    players.note(1, playback: .playing, isOutOfSight: false)
+    #expect(players.cards(shown: []).isEmpty)
+    players.leave([1])
+    #expect(players.cards(shown: []) == [1])
+    players.note(1, playback: .paused)
+    #expect(players.cards(shown: []) == [1])
+    // Shown, still paused, and left again.
+    players.leave([1])
+    #expect(players.cards(shown: []).isEmpty)
+    players.note(1, playback: .playing)
+    #expect(players.cards(shown: []) == [1])
   }
 
   @Test func theTabsTheWindowShowsHaveNoCard() {
     var players = MediaPlayers()
     players.note(1, playback: .playing)
-    players.note(2, playback: .paused)
+    players.note(2, playback: .playing)
     #expect(players.cards(shown: [2]) == [1])
     #expect(players.cards(shown: [1, 2]).isEmpty)
   }
 
-  /// "When a card goes": a page that stops offering its media, as by
-  /// navigating away, and a closed tab.
+  /// "When a card goes": once the media has ended, unless the page has some
+  /// again by then, and with a closed tab.
   @Test func aTabWithoutMediaOrGoneLosesItsCard() {
     var players = MediaPlayers()
     players.note(1, playback: .playing)
     players.note(2, playback: .playing)
     players.note(1, playback: .none)
+    #expect(players.cards(shown: []) == [2, 1])
+    // The next track, which keeps the card and its place.
+    players.note(1, playback: .playing)
+    players.end(1)
+    #expect(players.cards(shown: []) == [2, 1])
+    players.note(1, playback: .none)
+    players.end(1)
     #expect(players.cards(shown: []) == [2])
     players.keep(only: [1])
     #expect(players.cards(shown: []).isEmpty)
@@ -177,6 +204,56 @@ struct MediaPlayerStateTests {
     #expect(cards == [music.tabID])
   }
 
+  /// "When a card goes": the card stays, as paused, while the wait after its
+  /// media ended lasts, and goes from every window at its end. A next track
+  /// meanwhile calls it off.
+  @Test func aCardGoesAWhileAfterItsMediaEnds() async throws {
+    let second = Self.controller(of: FakeBrowser(host: host))
+    let media = browser.spaces.mediaTabs
+    var waited: [Duration] = []
+    var ends: [CheckedContinuation<Void, Never>] = []
+    media.wait = { duration in
+      waited.append(duration)
+      await withCheckedContinuation { ends.append($0) }
+    }
+    func waits(_ count: Int) async throws {
+      let deadline = ContinuousClock.now + .seconds(5)
+      while ends.count < count, ContinuousClock.now < deadline { await Task.yield() }
+      try #require(ends.count == count)
+    }
+    browser.change(music.with(mediaPlayback: .playing))
+    browser.change(music.with(mediaPlayback: MediaPlayback.none))
+    let first = try #require(media.endings[music.tabID])
+    try await waits(1)
+    #expect(waited == [.seconds(2.5)])
+    browser.change(music.with(title: "Next track", mediaPlayback: .playing))
+    ends[0].resume()
+    await first.value
+    #expect(cards == [music.tabID])
+
+    browser.change(music.with(mediaPlayback: MediaPlayback.none))
+    let last = try #require(media.endings[music.tabID])
+    try await waits(2)
+    #expect(cards == [music.tabID] && second.model.mediaPlayers.cards == [music.tabID])
+    ends[1].resume()
+    await last.value
+    #expect(cards.isEmpty && second.model.mediaPlayers.cards.isEmpty)
+    #expect(media.endings.isEmpty)
+  }
+
+  /// A tab played and paused in the one window, which still shows it, was out
+  /// of no window's sight: a window opened afterwards has no card for it.
+  @Test func aWindowOpenedAfterAPauseHasNoCardForTheTabAnotherShows() {
+    browser.activate(tab: music.tabID)
+    browser.change(music.with(mediaPlayback: .playing))
+    browser.change(music.with(mediaPlayback: .paused))
+    let second = Self.controller(of: FakeBrowser(host: host))
+    #expect(second.model.mediaPlayers.cards.isEmpty)
+    // Playing again, it's out of the new window's.
+    browser.change(music.with(mediaPlayback: .playing))
+    #expect(second.model.mediaPlayers.cards == [music.tabID])
+  }
+
   /// "Another window": every regular window has the card but the one that
   /// shows the tab, whatever Space it shows and in the same order.
   @Test func everyRegularWindowThatDoesNotShowTheTabHasItsCard() throws {
@@ -263,8 +340,9 @@ struct MediaPlayerStateTests {
     #expect(cards.isEmpty)
   }
 
-  /// The model records when each tab's playback started, from its changes:
-  /// the newest first, whatever else of the tab changes meanwhile.
+  /// The model records when each tab's media first started, from its changes:
+  /// the newest first, whatever else of the tab changes meanwhile, a pause
+  /// too.
   @Test func theCardsAreInTheOrderTheirTabsStartedPlaying() {
     let third = browser.addTab(title: "Third")
     let playing = music.with(mediaPlayback: .playing)
@@ -275,7 +353,7 @@ struct MediaPlayerStateTests {
     #expect(cards == [other.tabID, music.tabID])
     browser.change(playing.with(mediaPlayback: .paused))
     browser.change(playing)
-    #expect(cards == [music.tabID, other.tabID])
+    #expect(cards == [other.tabID, music.tabID])
     // Each card's tab is the latest reported.
     #expect(controller.model.mediaPlayers.state(of: music.tabID)?.tab.title == "Music")
     #expect(third.tabID == controller.model.activeTabID)

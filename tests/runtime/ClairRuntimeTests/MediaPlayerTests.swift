@@ -12,7 +12,8 @@ import XCTest
 final class MediaPlayerTests: NativeWindowTestCase {
   /// A background tab that plays gets a card with Pause; pausing from the
   /// card pauses the page, and the card stays with Play; muting keeps the
-  /// card and its controls; a one-second sound in a background tab gets none.
+  /// card and its controls; media that ends leaves the card with Play, then
+  /// takes it away; a one-second sound in a background tab gets none.
   func testABackgroundTabsMediaHasACardThatPausesIt() async throws {
     // To a fake output, which keeps time without the Mac's sound service: on a
     // virtual Mac's sound device, Clair's playing can leave that service stuck,
@@ -64,6 +65,18 @@ final class MediaPlayerTests: NativeWindowTestCase {
     mute.click()
     let unmuted = await Harness.wait(for: 15) { mute.exists && mute.label == "Mute this tab" }
     XCTAssertTrue(unmuted, "The card doesn't show its tab as unmuted again")
+
+    // Played to its end, then played again.
+    _ = try await media.evaluate("media.loop = false; media.currentTime = media.duration - 1; 1")
+    let endedCard = await Harness.wait(for: 15) { button.exists && button.label == "Play" }
+    try require(endedCard, "The card doesn't show Play once its media has ended")
+    let endedPage = try await media.evaluate("media.ended") as? Bool
+    XCTAssertEqual(endedPage, true, "The card shows Play before its media has ended")
+    let goneAfterEnd = await Harness.wait(for: 15) { !button.exists }
+    try require(goneAfterEnd, "The card stays after its media ended")
+    _ = try await media.evaluate("media.loop = true; media.play().then(() => 1)")
+    try require(button.waitForExistence(timeout: 15), "No card once the page plays again")
+
     try await media.navigate(to: url("index.html?left"))
     let gone = await Harness.wait(for: 15) { !button.exists }
     try require(gone, "The card stays after its page navigated away")
