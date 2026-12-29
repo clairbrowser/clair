@@ -1,0 +1,14 @@
+# Links Clair's content blocking into the framework. Nothing calls it yet: the
+# hooks that hand it web pages' requests come here with it (chromium-engine,
+# "The content blocking hooks").
+
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1297,6 +1297,7 @@
+     "//components/browser_apis/tab_drag/sessions:impl",
+     "//components/browser_sync:switches",
+     "//components/captive_portal/content",
++    "//components/clair_content_blocking/browser",
+     "//components/collaboration/public:features",
+     "//components/color",
+     "//components/commerce/content/browser",

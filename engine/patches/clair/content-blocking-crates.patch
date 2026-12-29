@@ -1,0 +1,58 @@
+# Lets Clair's content blocking use four crates Chromium's tree has
+# (chromium-engine, "Build files of Chromium's own crates"). None of the crates'
+# code changes.
+#
+# - regex, siphasher: Chromium links them in tests only. adblock and
+#   phf_shared use them in the engine.
+# - aho_corasick: regex needs it, and nothing Chromium ships does. Chromium's
+#   file forbids unsafe code, which the crate has, so it can't compile. Brave
+#   patches it the same way.
+# - bitflags: adblock derives serde's traits for its flags, which needs the
+#   crate's `serde` feature. Brave patches it the same way.
+
+--- a/third_party/rust/aho_corasick/v1/BUILD.gn
++++ b/third_party/rust/aho_corasick/v1/BUILD.gn
+@@ -58,7 +58,7 @@
+   cargo_pkg_repository = "https://github.com/BurntSushi/aho-corasick"
+   cargo_pkg_version = "1.1.5"
+ 
+-  allow_unsafe = false
++  allow_unsafe = true
+ 
+   deps = [ "//third_party/rust/memchr/v2:lib" ]
+   features = [
+--- a/third_party/rust/bitflags/v2/BUILD.gn
++++ b/third_party/rust/bitflags/v2/BUILD.gn
+@@ -74,6 +74,12 @@
+ 
+   allow_unsafe = false
+ 
++  deps = [ "//third_party/rust/serde_core/v1:lib" ]
++  features = [
++    "serde",
++    "serde_core",
++  ]
++
+   #####################################################################
+   # Tweaking which GN `config`s apply to this target.
+ 
+--- a/third_party/rust/regex/v1/BUILD.gn
++++ b/third_party/rust/regex/v1/BUILD.gn
+@@ -71,7 +71,6 @@
+   # //third_party/rust/chromium_crates_io/Cargo.toml to use
+   # it from first-party code.
+   visibility = [ "//third_party/rust/*" ]
+-  testonly = true
+ 
+   #####################################################################
+   # Tweaking which GN `config`s apply to this target.
+--- a/third_party/rust/siphasher/v1/BUILD.gn
++++ b/third_party/rust/siphasher/v1/BUILD.gn
+@@ -38,7 +38,6 @@
+   # //third_party/rust/chromium_crates_io/Cargo.toml to use
+   # it from first-party code.
+   visibility = [ "//third_party/rust/*" ]
+-  testonly = true
+ 
+   #####################################################################
+   # Tweaking which GN `config`s apply to this target.
