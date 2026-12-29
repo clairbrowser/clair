@@ -352,7 +352,8 @@ struct DownloadsListTests {
   }
 
   /// A file moved or renamed since shows its present name. One that's gone is
-  /// struck through, doesn't open, drags nothing and only offers to leave the list.
+  /// struck through, doesn't open, drags nothing and only offers to leave the list:
+  /// its menu's other items can't be chosen.
   @Test func aFileIsShownWhereItIsNow() throws {
     w.browser.downloadedFiles["moved"] = URL(filePath: "/elsewhere/renamed.txt")
     w.browser.setDownloads([
@@ -369,11 +370,40 @@ struct DownloadsListTests {
     let commands = w.browser.commands.count
     try click(gone)
     #expect(w.browser.commands.count == commands)
-    #expect(moved.menu(for: try mouse(.rightMouseDown, at: .zero, in: moved)) == nil)
-    let menu = try #require(gone.menu(for: try mouse(.rightMouseDown, at: .zero, in: gone)))
-    #expect(menu.items.map(\.title) == ["Remove from List"])
-    menu.performActionForItem(at: 0)
+    let menu = try menu(of: gone)
+    #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == ["Open", "Show in Finder", "Remove from List"])
+    #expect(menu.items.filter(\.isEnabled).map(\.title).filter { !$0.isEmpty } == ["Remove from List"])
+    #expect(gone.accessibilityCustomActions()?.map(\.name) == ["Remove from List"])
+    menu.performActionForItem(at: 3)
     #expect(w.browser.commands.last == "discardDownload gone")
+  }
+
+  private func menu(of row: DownloadRowView) throws -> NSMenu {
+    try #require(row.menu(for: try mouse(.rightMouseDown, at: .zero, in: row)))
+  }
+
+  /// A finished download's menu opens its file, shows it and takes the download off
+  /// the list. The list stays open, with the pointer on the menu, until it closes. A
+  /// download that hasn't finished has none.
+  @Test func aFinishedDownloadHasAMenu() throws {
+    show(everyKind)
+    for id in ["run", "fail", "warn"] {
+      #expect(try row(id).menu(for: try mouse(.rightMouseDown, at: .zero, in: row(id))) == nil)
+    }
+    let done = try row("done")
+    let menu = try menu(of: done)
+    let count = w.browser.commands.count
+    for (index, item) in menu.items.enumerated() where !item.isSeparatorItem {
+      #expect(item.isEnabled)
+      menu.performActionForItem(at: index)
+    }
+    #expect(w.browser.commands.dropFirst(count) == ["openDownload done", "showDownload done", "discardDownload done"])
+
+    let event = try mouse(.rightMouseDown, at: .zero, in: done)
+    done.willOpenMenu(menu, with: event)
+    #expect(pointer.isHeld)
+    done.didCloseMenu(menu, with: event)
+    #expect(!pointer.isHeld)
   }
 
   /// A file that goes while the list is open is found gone at the click, and one
@@ -406,12 +436,17 @@ struct DownloadsListTests {
       "cancelDownload run", "resumeDownload fail", "showDownload done", "keepDownload warn", "discardDownload warn",
     ]
     #expect(w.browser.commands.suffix(5) == acted)
-    // VoiceOver doesn't see a row's controls, so the row offers what they do.
+    // VoiceOver doesn't see a row's controls, so the row offers what they do, and a
+    // finished one what its menu does.
     let count = w.browser.commands.count
     for id in ["run", "fail", "done", "warn"] {
       for action in try row(id).accessibilityCustomActions() ?? [] { _ = action.handler?() }
     }
-    #expect(Array(w.browser.commands.dropFirst(count)) == acted)
+    #expect(
+      Array(w.browser.commands.dropFirst(count)) == [
+        "cancelDownload run", "resumeDownload fail", "openDownload done", "showDownload done", "discardDownload done",
+        "keepDownload warn", "discardDownload warn",
+      ])
   }
 
   /// A press on Cancel outlasts progress, but not a change of what the

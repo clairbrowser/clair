@@ -13077,6 +13077,18 @@
         }
       }
     },
+    "Download menu: Open" : {
+      "comment" : "Menu item of a finished download in the sidebar's downloads list, and VoiceOver's name for the same action. A verb: opens the file.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
+    },
     "Downloading…" : {
       "comment" : "Status of a download in the sidebar's downloads list while its size isn't known yet.",
       "localizations" : {
@@ -24235,7 +24247,7 @@
       }
     },
     "Remove from List" : {
-      "comment" : "Menu item of a download in the sidebar's downloads list whose file was deleted or moved to the Trash. Takes the download off the list."
+      "comment" : "Menu item of a finished download in the sidebar's downloads list. Takes the download off the list and out of the history, and leaves its file where it is."
     },
     "Remove Link Rule" : {
       "comment" : "Tooltip and VoiceOver label of the button that removes a link rule.",
@@ -27268,7 +27280,7 @@
       "comment" : "Settings › Advanced: a switch. When on, the toolbar above the page shows the page's whole address, not only its host. \"Toolbar\" is the choice in Settings › General › Location bar."
     },
     "Show in Finder" : {
-      "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads list.",
+      "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads list, and its menu item.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

@@ -306,6 +306,13 @@ A finished download's row SHALL show a picture of its file, its name and how lon
 - **WHEN** the user drags a finished download's row to a Finder window
 - **THEN** the row's image follows the pointer, the list stays open meanwhile, and the file is copied to that window's folder
 
+### Requirement: Menu of a finished download
+A finished download's row SHALL have a context menu with Open, Show in Finder and Remove from List, and VoiceOver SHALL offer the same as the row's actions. Remove from List SHALL take the download off the list and out of the download history, and SHALL leave its file where it is. The list SHALL stay open while the menu is.
+
+#### Scenario: Removing a download from the list
+- **WHEN** the user right-clicks a finished download's row, moves the pointer out of the sidebar along the menu and chooses Remove from List
+- **THEN** the row leaves the list in every window, and the file is still in its folder
+
 ### Requirement: Rows of unfinished downloads
 A running download's row SHALL show its progress in place of a picture, an empty ring while the size isn't known, and, for a known size, the amount downloaded, the size and the time left; its button SHALL cancel it. A failed one that can go on SHALL have a button that resumes it, and a download Clair warns about, buttons that keep or delete it.
 
@@ -325,7 +332,7 @@ Clair SHALL follow a downloaded file that's moved or renamed on its volume, afte
 - **THEN** Finder opens the profile's download folder
 
 ### Requirement: Downloaded files that are gone
-As the downloads list opens, a file that was deleted or is in the Trash SHALL have its name struck through. Its row SHALL NOT open, drag or show it in Finder, and its context menu SHALL offer to remove it from the list.
+As the downloads list opens, a file that was deleted or is in the Trash SHALL have its name struck through. Its row SHALL NOT open, drag or show it in Finder: its context menu SHALL show Open and Show in Finder disabled, and offer Remove from List. VoiceOver SHALL offer only that action.
 
 #### Scenario: File in the Trash
 - **WHEN** the user moves a downloaded file to the Trash and opens the downloads list

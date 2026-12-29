@@ -156,12 +156,12 @@ final class ProfilesTests: NativeWindowTestCase {
 
   /// Work's downloads, listed while the window shows Home, on the default
   /// profile: a PDF, moved and renamed since, which opens in Work from where it
-  /// is, and a download still running once Work has no tab, which can be
-  /// cancelled.
+  /// is and leaves the list from its menu, and a download still running once
+  /// Work has no tab, which can be cancelled.
   ///
   /// A runtime test for the engine: it follows each profile's downloads,
-  /// opens a file in the profile it's from, and keeps a profile loaded while
-  /// it downloads.
+  /// opens a file in the profile it's from, keeps the file of a download it
+  /// takes off the list, and keeps a profile loaded while it downloads.
   func testDownloadsOfAnotherProfile() async throws {
     try Harness.setRestoreWindows(false)
     let browser = try Browser()
@@ -220,8 +220,19 @@ final class ProfilesTests: NativeWindowTestCase {
     let onlyHome = await Harness.wait(for: 30) { try await browser.pageTargets().count == 1 }
     try require(onlyHome, "Work's tabs didn't close: \(try await browser.pageTargets().map(\.url))")
     try await browser.openDownloads(count: 2, "Work has no tab")
-    let row = browser.downloadRows[1]
-    XCTAssertTrue(row.label.contains("slow.bin"), "The newest download isn't last: \(row.label)")
+    XCTAssertTrue(
+      browser.downloadRows[1].label.contains("slow.bin"),
+      "The newest download isn't last: \(browser.downloadRows[1].label)")
+    browser.downloadRows[0].rightClick()
+    let remove = browser.ui.menuItems["Remove from List"]
+    try require(remove.waitForExistence(timeout: 5), "The PDF's row has no menu")
+    remove.click()
+    let removed = await Harness.wait(for: 15) { value().hasSuffix("%") && browser.downloadRows.count < 2 }
+    XCTAssertTrue(removed, "Remove from List didn't take the PDF off the list")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path), "Remove from List deleted the PDF")
+    try await browser.openDownloads(count: 1, "The PDF is off the list")
+    let row = browser.downloadRows[0]
+    XCTAssertTrue(row.label.contains("slow.bin"), "The wrong download left the list: \(row.label)")
     browser.clickButton(ofDownload: row)
     // Nothing keeps Work loaded now, so its rows may go too.
     let cancelled = await Harness.wait(for: 30) { !value().hasSuffix("%") }
