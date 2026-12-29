@@ -255,14 +255,17 @@ extension Browser {
     try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
   }
 
-  /// The rows of the downloads list that's open.
+  /// The rows of the downloads list that's open, the newest last.
   var downloadRows: [XCUIElement] {
     ui.descendants(matching: .any).matching(identifier: "clair.downloadRow").allElementsBoundByIndex
   }
 
-  /// Opens the window's downloads list and waits for it to have `count` rows.
+  /// Opens the window's downloads list, by resting the pointer on its button, and
+  /// waits for it to have `count` rows.
   func openDownloads(count: Int, _ step: String) async throws {
-    element("clair.downloads").click()
+    // From elsewhere: a pointer that's on the button already opens nothing.
+    card.hover()
+    element("clair.downloads").hover()
     let listed = await Harness.wait(for: 15) { self.downloadRows.count == count }
     try require(listed, "\(step): the list has \(downloadRows.map(\.label)), not \(count) rows")
   }
@@ -270,7 +273,7 @@ extension Browser {
   /// Clicks the button at a download row's trailing end: Cancel, Retry or
   /// Show in Finder. The row is one accessibility element, so by its place.
   func clickButton(ofDownload row: XCUIElement) {
-    row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -7, dy: 0)).click()
+    row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -17, dy: 0)).click()
   }
 
   /// Closes the native window that shows `tab` with its close button, as the
@@ -1122,7 +1125,8 @@ final class ExtensionActionTests: NativeWindowTestCase {
   }
 }
 
-/// The downloads button and list.
+/// The downloads button and list. Runtime tests for the engine, which reports the
+/// downloads and keeps track of their files, and for what a relaunch reads back.
 @MainActor
 final class DownloadsTests: NativeWindowTestCase {
   func testDownloadsButtonShowsProgressAndUnseenDownloads() async throws {
@@ -1157,19 +1161,41 @@ final class DownloadsTests: NativeWindowTestCase {
     try require(button.waitForExistence(timeout: 30), "No downloads button appeared")
     let progress = await Harness.wait(for: 30) { (button.value as? String)?.hasSuffix("%") == true }
     XCTAssertTrue(progress, "The downloads button shows no progress")
+    // A file that's gone by the time the list opens.
+    let deleted = folder.appending(path: "clair.txt")
+    _ = try await tab.evaluate("location.href = '/download/clair.txt'; 1")
+    let saved = await Harness.wait(for: 30) { FileManager.default.fileExists(atPath: deleted.path) }
+    try require(saved, "The small download didn't finish")
     _ = try await URLSession.shared.data(from: URL(string: "\(fixture.baseURL)/slow-download/finish")!)
 
     // The button's mark for an unseen download is part of the button, which
     // says "New" as its value.
     let unseen = await Harness.wait(for: 30) { (button.value as? String) == "New" }
     XCTAssertTrue(unseen, "The finished download isn't marked")
-    button.click()
-    let row = browser.ui.descendants(matching: .any).matching(identifier: "clair.downloadRow").firstMatch
-    try require(row.waitForExistence(timeout: 10), "The downloads list is empty")
-    row.click()
+    // One file moves to another folder under another name, and one goes.
+    let moved = folder.appending(path: "Moved files/renamed.bin")
+    try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: folder.appending(path: "slow.bin"), to: moved)
+    try FileManager.default.removeItem(at: deleted)
+    try await browser.openDownloads(count: 2, "Both are done")
     let seen = await Harness.wait(for: 15) { (button.value as? String) != "New" }
-    XCTAssertTrue(seen, "Opening the download didn't clear its mark")
-    _ = try? Harness.run("/usr/bin/pkill", ["-x", "TextEdit"])
+    XCTAssertTrue(seen, "Opening the list didn't clear the mark")
+    XCTAssertTrue(
+      browser.downloadRows[0].label.hasPrefix("renamed.bin"),
+      "The moved file's row doesn't show its present name: \(browser.downloadRows[0].label)")
+    let gone = browser.downloadRows[1].value as? String ?? ""
+    XCTAssertTrue(gone.hasPrefix("clair.txt") && gone.hasSuffix("Deleted"), "The deleted file isn't shown gone: \(gone)")
+
+    // The latest file, wherever it is, is in Finder at a click, after a relaunch
+    // too, when the list has none of it.
+    try await browser.relaunch()
+    let again = browser.element("clair.downloads")
+    try require(again.waitForExistence(timeout: 30), "No downloads button appeared after the relaunch")
+    again.click()
+    let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+    let revealed = await Harness.wait(for: 20) { finder.windows["Moved files"].exists }
+    XCTAssertTrue(revealed, "Finder doesn't show the moved file's folder")
+    if revealed { finder.windows["Moved files"].buttons[XCUIIdentifierCloseWindow].click() }
   }
 }
 

@@ -297,10 +297,10 @@
   }
   // The overlay sends it to the window a download came from.
   struct objc_method_description started = protocol_getMethodDescription(
-      @protocol(ClairWindow), @selector(downloadDidStart:), YES, YES);
-  XCTAssertTrue(started.name == @selector(downloadDidStart:));
-  // Returns nothing and takes one object, the download's ID.
-  XCTAssertEqual(std::string(started.types), "v24@0:8@16");
+      @protocol(ClairWindow), @selector(downloadDidStart:fromPage:), YES, YES);
+  XCTAssertTrue(started.name == @selector(downloadDidStart:fromPage:));
+  // Returns nothing and takes the download's ID and whether a page started it.
+  XCTAssertEqual(std::string(started.types), "v28@0:8@16B24");
 }
 
 - (void)testFrameworkPrincipalClassConformsToEntryPoint {

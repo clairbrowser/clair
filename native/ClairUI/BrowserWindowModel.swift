@@ -344,12 +344,12 @@ final class BrowserWindowModel {
     downloads.contains { $0.state == .complete && !$0.isSeen }
   }
 
-  /// The progress ring's value, 0 to 1, as the Dock shows it: every
-  /// profile's running downloads, and no ring when none runs or any has an
-  /// unknown size.
+  /// The progress ring's value, 0 to 1, for every profile's running downloads
+  /// together, and no ring when none runs. Those of unknown size are left out,
+  /// so the ring is empty when that's all of them.
   var downloadProgress: Double? {
     let progress = appDownloadProgress
-    guard progress.count > 0, !progress.isIndeterminate else { return nil }
+    guard progress.count > 0 else { return nil }
     return min(max(progress.fraction, 0), 1)
   }
 
@@ -447,7 +447,8 @@ final class BrowserWindowModel {
   var siteControlsPopover: SiteControlsPopover?
   /// The site-controls button it hangs from, which alone shows it.
   var siteControlsPopoverPlace = SiteControlsPopoverPlace.sidebar
-  var isDownloadsListOpen = false
+  /// Whether the downloads list shows, over the bottom of the tab list.
+  private(set) var isDownloadsListOpen = false
   /// Whether the user last used the sidebar's controls rather than a pane
   /// header's, while both show them: a split with the toolbar off.
   var usedSidebarControls = false
@@ -590,6 +591,14 @@ final class BrowserWindowModel {
   func setDownloads(_ downloads: [any ClairDownload], progress: DownloadProgress) {
     self.downloads = downloads
     setDownloadProgress(progress)
+    if downloads.isEmpty { showDownloadsList(false) }
+  }
+
+  /// Opens the downloads list, which with no download has nothing to show and
+  /// stays closed, or closes it.
+  func showDownloadsList(_ shows: Bool) {
+    let isOpen = shows && !downloads.isEmpty
+    if isOpen != isDownloadsListOpen { isDownloadsListOpen = isOpen }
   }
 
   /// Takes the app-wide progress, leaving the model alone when nothing

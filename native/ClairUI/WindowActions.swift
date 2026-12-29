@@ -47,6 +47,15 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func runExtension(_ extensionID: String, pinned: Bool)
   func setExtension(_ extensionID: String, pinned: Bool)
   func contextMenu(forExtension extensionID: String) -> NSMenu?
+  /// Where a finished download's file is now, or nil when it's gone. It looks at
+  /// the disk.
+  func downloadedFile(_ downloadID: String) -> URL?
+  /// Whether the file of the latest download is still there for the downloads
+  /// button to show.
+  func hasLatestDownload() -> Bool
+  /// The downloads button's click: the latest download's file in Finder, or the
+  /// download folder.
+  func showLatestDownload()
   func openDownload(_ downloadID: String)
   func showDownloadInFinder(_ downloadID: String)
   func cancelDownload(_ downloadID: String)

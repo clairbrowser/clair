@@ -155,89 +155,6 @@
         }
       }
     },
-    "%@ of %@" : {
-      "comment" : "Status of a download in the sidebar's downloads popover. The placeholders are the amount downloaded and the file's size, such as 1.2 MB and 4.5 MB.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ von %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ de %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ sur %2$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ di %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@/%2$@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ 중 %1$@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ van %2$@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ z %2$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ de %2$@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ из %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@，共 %2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@，總共 %2$@"
-          }
-        }
-      }
-    },
     "%@, %lld tabs" : {
       "comment" : "What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the number of its tabs.",
       "localizations" : {
@@ -2991,6 +2908,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld."
+          }
+        }
+      }
+    },
+    "%@/%@" : {
+      "comment" : "Status of a running download in the sidebar's downloads list. The first placeholder is the amount downloaded, without its unit, and the second the file's size with it, such as 4.7/24.0 MB.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@/%2$@"
+          }
+        }
+      }
+    },
+    "%@/%@ · %@" : {
+      "comment" : "Status of a running download in the sidebar's downloads list. The first placeholder is the amount downloaded, without its unit, the second the file's size with it, and the third the time left, such as 4.7/24.0 MB · 12s.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@/%2$@ · %3$@"
           }
         }
       }
@@ -5854,7 +5793,7 @@
       }
     },
     "Cancelled" : {
-      "comment" : "Status of a cancelled download in the sidebar's downloads popover.",
+      "comment" : "Status of a cancelled download in the sidebar's downloads list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11489,6 +11428,9 @@
         }
       }
     },
+    "Deleted" : {
+      "comment" : "What VoiceOver reads after the name of a file in the sidebar's downloads list that was deleted or moved to the Trash."
+    },
     "Deleting it closes its %lld tabs and removes its %lld folders." : {
       "comment" : "Message of the dialog that confirms deleting a Space, for a Space with tabs and folders. The placeholders are the number of its tabs and the number of its folders.",
       "localizations" : {
@@ -13136,7 +13078,7 @@
       }
     },
     "Downloading…" : {
-      "comment" : "Status of a download in the sidebar's downloads popover while its size isn't known yet.",
+      "comment" : "Status of a download in the sidebar's downloads list while its size isn't known yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13213,7 +13155,7 @@
       }
     },
     "Downloads" : {
-      "comment" : "Tooltip of the downloads button at the bottom of the sidebar, which lists recent downloads.",
+      "comment" : "What VoiceOver reads for the downloads button at the bottom of the sidebar, and for the list of recent downloads over it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14606,7 +14548,7 @@
       }
     },
     "Failed" : {
-      "comment" : "Status of a failed download in the sidebar's downloads popover.",
+      "comment" : "Status of a failed download in the sidebar's downloads list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15451,6 +15393,9 @@
           }
         }
       }
+    },
+    "Hide Downloads" : {
+      "comment" : "VoiceOver's action on the sidebar's downloads button that closes the list of recent downloads."
     },
     "Hide Full URL" : {
       "comment" : "Toolbar context menu item. Makes the toolbar show only the host of the page's address."
@@ -17150,7 +17095,7 @@
       }
     },
     "Keep" : {
-      "comment" : "Button on a download Clair warns about, in the sidebar's downloads popover. Keeps the file.",
+      "comment" : "Tooltip of the button on a download Clair warns about, in the sidebar's downloads list. Keeps the file.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20404,83 +20349,6 @@
         }
       }
     },
-    "No recent downloads" : {
-      "comment" : "Shown in the popover of the sidebar's downloads button while there are no downloads.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine aktuellen Downloads"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay descargas recientes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun téléchargement récent"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun download recente"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近のダウンロードはありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최근 다운로드가 없습니다"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geen recente downloads"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brak ostatnio pobranych plików"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum download recente"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет недавно скачанных файлов"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "近期没有下载内容"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有近期下載內容"
-          }
-        }
-      }
-    },
     "No tabs matching that search" : {
       "comment" : "A sidebar folder's popover, in place of its tabs, when none matches what was typed in its search field.",
       "localizations" : {
@@ -21099,6 +20967,9 @@
           }
         }
       }
+    },
+    "Open downloads folder" : {
+      "comment" : "Tooltip of the downloads button at the bottom of the sidebar, with no latest download to show in Finder."
     },
     "Open in Safari" : {
       "comment" : "Button on the message that Clair can't play a page's protected media. Opens the page in Safari."
@@ -22105,7 +21976,7 @@
       }
     },
     "Paused" : {
-      "comment" : "Status of a paused download in the sidebar's downloads popover.",
+      "comment" : "Status of a paused download in the sidebar's downloads list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22950,6 +22821,9 @@
           }
         }
       }
+    },
+    "Point at this button to see your downloads. Click it to show the latest one in Finder." : {
+      "comment" : "Text of the tip on the sidebar's downloads button, which shows once, as the first download starts."
     },
     "Previous Space" : {
       "comment" : "Spaces menu item. Shows the previous Space in the window.",
@@ -24360,6 +24234,9 @@
         }
       }
     },
+    "Remove from List" : {
+      "comment" : "Menu item of a download in the sidebar's downloads list whose file was deleted or moved to the Trash. Takes the download off the list."
+    },
     "Remove Link Rule" : {
       "comment" : "Tooltip and VoiceOver label of the button that removes a link rule.",
       "localizations" : {
@@ -25676,7 +25553,7 @@
       }
     },
     "Retry" : {
-      "comment" : "Tooltip of the button on a failed download, in the sidebar's downloads popover. Resumes it.",
+      "comment" : "Tooltip of the button on a failed download, in the sidebar's downloads list. Resumes it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27147,6 +27024,12 @@
     "Shortcut for Spaces" : {
       "comment" : "Settings › General: the label of the menu that picks the keys that show a Space. A noun phrase that reads whole by itself, not the start of a sentence the menu's value finishes."
     },
+    "Show Downloads" : {
+      "comment" : "VoiceOver's action on the sidebar's downloads button that opens the list of recent downloads."
+    },
+    "Show latest download in Finder" : {
+      "comment" : "Tooltip of the downloads button at the bottom of the sidebar, while its latest download's file is there."
+    },
     "Show Sidebar" : {
       "comment" : "View menu item, while the window's sidebar is hidden. Shows it.",
       "localizations" : {
@@ -27385,7 +27268,7 @@
       "comment" : "Settings › Advanced: a switch. When on, the toolbar above the page shows the page's whole address, not only its host. \"Toolbar\" is the choice in Settings › General › Location bar."
     },
     "Show in Finder" : {
-      "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads popover.",
+      "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32092,6 +31975,9 @@
           }
         }
       }
+    },
+    "Your Downloads" : {
+      "comment" : "Title of the tip on the sidebar's downloads button, which shows once, as the first download starts."
     },
     "Your Profiles" : {
       "comment" : "Settings › Profiles: the heading of the list of profiles.",

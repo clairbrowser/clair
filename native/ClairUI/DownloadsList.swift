@@ -5,192 +5,169 @@
 import AppKit
 import ClairHost
 
-/// What the downloads list says about a download, and what its row offers.
-enum DownloadsLogic {
-  /// The list shows the newest downloads, at most this many.
-  static let maximumRows = 8
-
-  /// What a row offers at its trailing end.
-  enum Control: Equatable {
-    /// Keep and Delete, for a file Clair warns about.
-    case decision
-    case cancel
-    case retry
-    case showInFinder
-    case none
-  }
-
-  static func control(for download: any ClairDownload) -> Control {
-    if download.needsDecision { return .decision }
-    switch download.state {
-    case .inProgress, .paused: return .cancel
-    case .interrupted where download.canResume: return .retry
-    case .complete: return .showInFinder
-    default: return .none
-    }
-  }
-
-  /// Whether the row shows a progress bar: while it downloads a file whose
-  /// size it knows.
-  static func showsProgress(_ download: any ClairDownload) -> Bool {
-    download.state == .inProgress && download.totalBytes > 0
-  }
-
-  /// The line under the file's name.
-  static func status(for download: any ClairDownload) -> String {
-    switch download.state {
-    case .inProgress:
-      if download.totalBytes > 0 {
-        let format = ByteCountFormatter()
-        let received = format.string(fromByteCount: download.receivedBytes)
-        let total = format.string(fromByteCount: download.totalBytes)
-        return String(
-          localized: "\(received) of \(total)", bundle: #bundle,
-          comment: """
-            Status of a download in the sidebar's downloads popover. The placeholders are the amount downloaded \
-            and the file's size, such as 1.2 MB and 4.5 MB.
-            """)
-      }
-      return String(
-        localized: "Downloading…", bundle: #bundle,
-        comment: "Status of a download in the sidebar's downloads popover while its size isn't known yet.")
-    case .paused:
-      return String(
-        localized: "Paused", bundle: #bundle,
-        comment: "Status of a paused download in the sidebar's downloads popover.")
-    case .complete: return ByteCountFormatter.string(fromByteCount: download.totalBytes, countStyle: .file)
-    case .cancelled:
-      return String(
-        localized: "Cancelled", bundle: #bundle,
-        comment: "Status of a cancelled download in the sidebar's downloads popover.")
-    case .interrupted:
-      return String(
-        localized: "Failed", bundle: #bundle,
-        comment: "Status of a failed download in the sidebar's downloads popover.")
-    @unknown default: return ""
-    }
-  }
-}
-
-/// Recent downloads, with their actions, in the popover that hangs from the
-/// sidebar's downloads button: system controls in stack views, whose sizes
-/// differ between macOS versions, so the popover's size is the content's
-/// fitting size, set before the popover shows and again as the downloads
-/// change. A new one each time it opens.
-final class DownloadsListViewController: NSViewController {
-  private let model: BrowserWindowModel
-  private weak var actions: (any WindowActions)?
-  private var sizeEffect: ModelEffect?
-  /// How many times the popover's size was set, for tests: each set can
-  /// start the popover's resize.
-  private(set) var sizeSets = 0
-
-  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
-    self.model = model
-    self.actions = actions
-    super.init(nibName: nil, bundle: nil)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override func loadView() {
-    let view = DownloadsListView(model: model, actions: actions)
-    self.view = view
-    // Before the popover reads it: a size set later shows as a jump. Then
-    // again as the downloads change, a turn after the model does, outside
-    // the view's layout.
-    sizeEffect = ModelEffect { [weak self, weak model] in
-      _ = model?.downloads
-      ModelEffect.untracked { self?.followContentSize() }
-    }
-  }
-
-  /// The popover's size: the content's, which its constraints make, set
-  /// only when it changed.
-  private func followContentSize() {
-    guard let view = viewIfLoaded as? DownloadsListView else { return }
-    let size = view.contentSize()
-    guard preferredContentSize != size else { return }
-    preferredContentSize = size
-    sizeSets += 1
-  }
-
-  /// With Full Keyboard Access, the first control has the keyboard, so Tab
-  /// starts from it: the window gives it as it becomes key, or the view
-  /// takes it as it appears.
-  override func viewWillAppear() {
-    super.viewWillAppear()
-    (view as? DownloadsListView)?.focusFirstControl(initially: true)
-  }
-
-  override func viewDidAppear() {
-    super.viewDidAppear()
-    (view as? DownloadsListView)?.focusFirstControl(initially: false)
-  }
-}
-
-/// The list: a column of the rows, or a line saying there are none, 12 pt in
-/// from each side of a content 240 pt wide, or wider when a translation of a
-/// row's "Keep" and "Delete" needs more.
-/// It reads the model's downloads as it updates its constraints, keeping
-/// each row by its download.
+/// The newest downloads, over the bottom of the tab list while the pointer is on
+/// the downloads button or on them: rows alone, with no panel behind them, the
+/// newest at the bottom, nearest the button. The sidebar's root places it, says
+/// how much room it has, and hides what's behind it.
+///
+/// It reaches down to the button, below its rows, so that a pointer on its way
+/// between the two stays over it; it takes no clicks there.
+///
+/// It reads the model's downloads as it updates its constraints, keeping each row
+/// by its download. Opening and closing, asking where the files are and saying that
+/// they were seen follow the model in a `ModelEffect`.
 final class DownloadsListView: NSView {
-  static let minimumWidth: CGFloat = 240
-  static let padding: CGFloat = 12
-  static let spacing: CGFloat = 8
+  private typealias M = Metrics.DownloadsList
+  /// How far below its rows it reaches: over the room under them and the footer's
+  /// above the button.
+  static let reach = M.bottomInset + (Metrics.Footer.height - Metrics.IconButton.regular) / 2
+  static let animationKey = "clair.downloadsList"
 
   private let model: BrowserWindowModel
   private weak var actions: (any WindowActions)?
+  private let pointer: DownloadsListHover
   private let stack = NSStackView()
-  let empty = NSTextField.label(
-    String(
-      localized: "No recent downloads", bundle: #bundle,
-      comment: "Shown in the popover of the sidebar's downloads button while there are no downloads."),
-    color: .secondaryLabelColor)
+  /// The rows, the newest last.
   private(set) var rows: [DownloadRowView] = []
+  /// Where each finished download's file was when the list last looked: as it
+  /// opened, or as the download finished or was used since.
+  private var files: [String: DownloadFile] = [:]
+  /// How many rows there's room for, which the root says as it's laid out.
+  var room = DownloadsLogic.maximumRows {
+    didSet { if room != oldValue { needsUpdateConstraints = true } }
+  }
+  /// Runs as it's laid out.
+  var onLayout: () -> Void = {}
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-  init(model: BrowserWindowModel, actions: (any WindowActions)?) {
+  private var isOpen = false
+  private var effect: ModelEffect?
+  /// Hides the list once its rows have gone.
+  private var closing: Timer?
+  /// Counts up how long ago the files came, a second at a time.
+  private(set) var clock: Timer?
+  private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in self?.pointer.isOverList = $0 }
+
+  init(model: BrowserWindowModel, actions: (any WindowActions)?, pointer: DownloadsListHover) {
     self.model = model
     self.actions = actions
-    super.init(frame: NSRect(x: 0, y: 0, width: Self.minimumWidth, height: 0))
+    self.pointer = pointer
+    super.init(frame: .zero)
+    wantsLayer = true
+    isHidden = true
+    setAccessibilityElement(true)
+    setAccessibilityRole(.group)
+    setAccessibilityLabel(DownloadsButtonView.name)
+    setAccessibilityIdentifier("clair.downloadsList")
     stack.orientation = .vertical
     stack.alignment = .leading
     stack.distribution = .fill
-    stack.spacing = Self.spacing
+    stack.spacing = M.spacing
     addSubview(constrained: stack)
-    stack.addArrangedSubview(empty)
-    // 240 pt wide, above what the rows' text would take and below what their
-    // buttons need. The bottom isn't required: the popover resizes the view
-    // over several frames, and a required bottom would fight it.
-    let width = widthAnchor.constraint(equalToConstant: Self.minimumWidth)
-    width.priority = .init(300)
-    let bottom = stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.padding)
-    bottom.priority = .init(999)
+    // Gives way in a sidebar with no width, as while it's hidden.
+    let trailing = stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.inset)
+    trailing.priority = .sidebarWidth - 10
     NSLayoutConstraint.activate([
-      width, widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumWidth), bottom,
-      stack.topAnchor.constraint(equalTo: topAnchor, constant: Self.padding),
-      stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
-      stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
-      empty.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
+      stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.inset), trailing,
+      stack.topAnchor.constraint(equalTo: topAnchor),
+      stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.reach),
     ])
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+  isolated deinit {
+    closing?.invalidate()
+    clock?.invalidate()
+  }
+
   override var isFlipped: Bool { true }
 
-  /// The model's downloads, the newest eight, each row kept by its download.
-  /// What the column holds changes here, not in a layout pass.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+    if window == nil {
+      effect = nil
+      HoverTracker.uncover(self)
+      endClosing()
+      followClock()
+    } else if effect == nil {
+      HoverTracker.cover(self)
+      effect = ModelEffect { [weak self] in self?.followModel() }
+    }
+  }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  // MARK: The model
+
+  private func followModel() {
+    let isOpen = model.isDownloadsListOpen
+    let downloads = isOpen ? model.downloads : []
+    let hasUnseen = isOpen && model.hasUnseenDownloads
+    ModelEffect.untracked { [weak self] in self?.follow(isOpen: isOpen, downloads: downloads, hasUnseen: hasUnseen) }
+  }
+
+  private func follow(isOpen: Bool, downloads: [any ClairDownload], hasUnseen: Bool) {
+    let changes = isOpen != self.isOpen
+    if isOpen {
+      // Each time it opens, and not on a timer: it costs a look at the disk.
+      if changes { files = [:] }
+      for download in downloads.prefix(DownloadsLogic.maximumRows)
+      where download.state == .complete && files[download.downloadID] == nil {
+        look(for: download.downloadID)
+      }
+      if changes || hasUnseen { actions?.downloadsListOpened() }
+    }
+    if changes {
+      self.isOpen = isOpen
+      if isOpen { open() } else { close() }
+    }
+    followClock()
+  }
+
+  /// Asks where a finished download's file is now.
+  @discardableResult
+  private func look(for downloadID: String) -> URL? {
+    let url = actions?.downloadedFile(downloadID)
+    let file = url.map(DownloadFile.at) ?? .gone
+    if files[downloadID] != file {
+      files[downloadID] = file
+      needsUpdateConstraints = true
+    }
+    return url
+  }
+
+  /// The model's newest downloads, each row kept by its download. What the column
+  /// holds changes here, not in a layout pass. A list that's closing keeps the
+  /// rows it had.
   override func updateConstraints() {
-    let downloads = model.downloads.prefix(DownloadsLogic.maximumRows)
+    if model.isDownloadsListOpen { showDownloads(DownloadsLogic.listed(model.downloads, room: room)) }
+    super.updateConstraints()
+  }
+
+  override func layout() {
+    super.layout()
+    onLayout()
+  }
+
+  private func showDownloads(_ downloads: [any ClairDownload]) {
     var kept: [String: DownloadRowView] = [:]
     for row in rows { kept[row.downloadID] = row }
     var shown: [DownloadRowView] = []
     for download in downloads {
       let row = kept.removeValue(forKey: download.downloadID) ?? makeRow(download.downloadID)
-      row.show(download)
+      row.show(download, file: files[download.downloadID])
       shown.append(row)
     }
     for row in kept.values { row.removeFromSuperview() }
@@ -207,138 +184,250 @@ final class DownloadsListView: NSView {
           stack.insertArrangedSubview(row, at: index)
         }
       }
-      stack.orderSubviews(shown + [empty])
+      stack.orderSubviews(shown)
     }
     rows = shown
-    empty.isHidden = !shown.isEmpty
-    super.updateConstraints()
   }
 
   private func makeRow(_ downloadID: String) -> DownloadRowView {
     let row = DownloadRowView(downloadID: downloadID)
     row.actions = actions
+    row.isListOpen = isOpen
+    row.onOpen = { [weak self] in
+      // A file that's gone since the list opened shows so, and doesn't open.
+      guard let self, self.look(for: downloadID) != nil else { return }
+      self.actions?.openDownload(downloadID)
+    }
+    row.fileToDrag = { [weak self] in self?.look(for: downloadID) }
+    row.onDrag = { [weak self] in self?.pointer.isHeld = $0 }
     return row
   }
 
-  /// The content's size, laid out as the model has it: twice, since a status
-  /// that wraps learns its width in the first pass, and its height from it
-  /// in the second.
-  func contentSize() -> CGSize {
-    layoutSubtreeIfNeeded()
-    layoutSubtreeIfNeeded()
-    return fittingSize
+  // MARK: Opening and closing
+
+  private func open() {
+    closing?.invalidate()
+    closing = nil
+    isHidden = false
+    // The rows are there, and in their places, before they move to them.
+    needsUpdateConstraints = true
+    superview?.layoutSubtreeIfNeeded()
+    for row in rows { row.isListOpen = true }
+    // At once: in a window that isn't key, AppKit only asks for the tracking areas
+    // with the pointer's next move, and the list would close before it had seen
+    // the pointer come from the button.
+    hover.update()
+    for row in rows { row.followPointer() }
+    for (index, row) in rows.reversed().enumerated() {
+      row.alphaValue = 1
+      guard let layer = row.layer, !reducesMotion() else { continue }
+      // Turned back as it closes, a row goes on from where it is.
+      let shown = Shown(of: layer)
+      let offset = shown?.offset ?? M.openOffset + M.openStep * CGFloat(index)
+      let move = CASpringAnimation(keyPath: "position.y", curve: M.openSpring)
+      move.isAdditive = true
+      move.fromValue = Self.down(offset, for: layer)
+      move.toValue = 0
+      let fade = CASpringAnimation(keyPath: "opacity", curve: M.openSpring)
+      fade.fromValue = shown?.opacity ?? 0
+      fade.toValue = 1
+      run(move, fade, on: layer, after: 0)
+    }
   }
 
-  /// The first control that takes the keyboard, if a row has one.
-  private var firstControl: NSView? { rows.lazy.compactMap(\.firstControl).first }
-
-  /// With no control to have it, the list takes the keyboard as it opens:
-  /// Esc reaches the popover only while something in it has the keyboard. Tab
-  /// doesn't stop at it.
-  override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled && firstControl == nil }
-  override var canBecomeKeyView: Bool { false }
-
-  /// Gives the keyboard to the first control, or to the list without one,
-  /// while Full Keyboard Access is on, so the keyboard can work the popover
-  /// from the start.
-  func focusFirstControl(initially: Bool) {
-    layoutSubtreeIfNeeded()
-    (firstControl ?? self).takeFocusAsPopoverOpens(initially: initially)
+  private func close() {
+    for row in rows { row.isListOpen = false }
+    guard !reducesMotion(), window != nil, !rows.isEmpty else {
+      endClosing()
+      return
+    }
+    for (index, row) in rows.reversed().enumerated() {
+      guard let layer = row.layer else { continue }
+      let shown = Shown(of: layer)
+      row.alphaValue = 0
+      let move = CABasicAnimation(keyPath: "position.y")
+      move.isAdditive = true
+      move.fromValue = Self.down(shown?.offset ?? 0, for: layer)
+      move.toValue = Self.down(M.closeOffset, for: layer)
+      let fade = CABasicAnimation(keyPath: "opacity")
+      fade.fromValue = shown?.opacity ?? 1
+      fade.toValue = 0
+      for animation in [move, fade] {
+        animation.duration = M.closeDuration
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+      }
+      run(move, fade, on: layer, after: M.closeStagger * Double(index))
+    }
+    // By the clock, not by the animation, which a window out of sight may never
+    // finish.
+    let timer = Timer(timeInterval: M.closeDuration + M.closeStagger * Double(rows.count - 1), repeats: false) {
+      [weak self] _ in MainActor.assumeIsolated { self?.endClosing() }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    closing = timer
   }
+
+  /// The rows have gone: the list is out of sight, and of VoiceOver's.
+  private func endClosing() {
+    closing?.invalidate()
+    closing = nil
+    isHidden = true
+    for row in rows { row.layer?.removeAnimation(forKey: Self.animationKey) }
+  }
+
+  /// Where a row that moves is drawn now.
+  private struct Shown {
+    let offset: CGFloat
+    let opacity: Float
+
+    init?(of layer: CALayer) {
+      guard layer.animation(forKey: DownloadsListView.animationKey) != nil, let shown = layer.presentation() else {
+        return nil
+      }
+      offset = DownloadsListView.down(shown.position.y - layer.position.y, for: layer)
+      opacity = shown.opacity
+    }
+  }
+
+  /// `distance` down the screen, as a translation of `layer` in the layer it's
+  /// in, and back.
+  private static func down(_ distance: CGFloat, for layer: CALayer) -> CGFloat {
+    layer.superlayer?.contentsAreFlipped() == false ? -distance : distance
+  }
+
+  private func run(_ move: CAAnimation, _ fade: CAAnimation, on layer: CALayer, after delay: TimeInterval) {
+    let group = CAAnimationGroup()
+    group.animations = [move, fade]
+    group.duration = max(move.duration, fade.duration)
+    // Where it starts from until it does.
+    group.fillMode = .backwards
+    group.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay
+    layer.add(group, forKey: Self.animationKey)
+  }
+
+  // MARK: The clock
+
+  /// Runs while the list is open with a file that came a while ago.
+  private func followClock() {
+    guard isOpen, window != nil, model.downloads.contains(where: { $0.state == .complete }) else {
+      clock?.invalidate()
+      clock = nil
+      return
+    }
+    guard clock == nil else { return }
+    let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.rows.forEach { $0.updateStatus() } }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    clock = timer
+  }
+
+  // MARK: The mouse
+
+  /// The rows take the clicks, and the room between them keeps them from the tabs
+  /// behind. A list that's closing, and the room under the rows, take none.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard model.isDownloadsListOpen, let superview,
+      convert(point, from: superview).y < bounds.maxY - Self.reach
+    else { return nil }
+    return super.hitTest(point)
+  }
+
+  override var mouseDownCanMoveWindow: Bool { false }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func mouseDown(with event: NSEvent) {}
 }
 
-/// A download: its icon, its name, its status and its bar, and what can be
-/// done with it at the trailing end, in a row of system controls. VoiceOver
-/// reads it as one element, as it read SwiftUI's row. A click on it,
-/// away from its buttons, opens a download that's done.
-final class DownloadRowView: NSView {
-  static let spacing: CGFloat = 8
-  static let textSpacing: CGFloat = 2
+/// A download: its picture, its name over its status, and what can be done with it
+/// at the trailing end. The whole row takes the pointer's fill. VoiceOver reads it
+/// as one element. A click on it, away from its buttons, opens a file that's there,
+/// and a drag takes the file out.
+///
+/// A file that's gone has its name struck through, and its row offers only to
+/// leave the list, in its menu.
+final class DownloadRowView: NSView, NSDraggingSource {
+  private typealias M = Metrics.DownloadsList
 
   let downloadID: String
   weak var actions: (any WindowActions)?
+  /// Opens the file.
+  var onOpen: () -> Void = {}
+  /// Where the file is, as a drag starts, or nil when it's gone.
+  var fileToDrag: () -> URL? = { nil }
+  /// A drag of the file starts, and ends.
+  var onDrag: (Bool) -> Void = { _ in }
 
-  private let row = NSStackView()
-  private let icon = VibrantSymbolView()
-  private let column = NSStackView()
-  let name = NSTextField.label(color: .labelColor, isElement: false, takesClicks: false)
-  /// The caption's size, 10 pt, wrapped to the room the row leaves it.
-  let status = WrappingLabel.make(font: .systemFont(ofSize: 10), maximumLines: 0, color: .secondaryLabelColor)
-  let bar = NSProgressIndicator()
-  /// The room between the text and the controls, which grows.
-  private let gap = NSView()
-  private let keep = NSButton(
-    title: String(
-      localized: "Keep", bundle: #bundle,
-      comment: "Button on a download Clair warns about, in the sidebar's downloads popover. Keeps the file."),
-    target: nil, action: nil)
-  private let delete = NSButton(
-    title: String(
-      localized: "Delete", bundle: #bundle,
-      comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so."),
-    target: nil, action: nil)
+  private let picture = DownloadPictureView()
+  let name = NSTextField.label(
+    font: .systemFont(ofSize: M.nameFontSize), color: DownloadsInk.nameColor, isElement: false, takesClicks: false)
+  let status = NSTextField.label(
+    font: .systemFont(ofSize: M.statusFontSize), color: DownloadsInk.statusColor, isElement: false, takesClicks: false)
+  private let controls = NSStackView()
   let symbolButton = RowSymbolButton()
+  let keepButton = RowSymbolButton()
+  let deleteButton = RowSymbolButton()
+  /// The text's end: before the controls, or the row's own.
+  private var textEnds: [NSLayoutConstraint] = []
 
   /// What it shows.
-  private var isComplete = false
+  private var download: (any ClairDownload)?
+  private var file: DownloadFile?
   private(set) var control = DownloadsLogic.Control.none
-  private var showsProgress = false
-  private var fraction = 0.0
   private var fileName = ""
-  private var statusText = ""
+
+  /// Whether the list is open: a closing one lights no row.
+  var isListOpen = false {
+    didSet { if isListOpen != oldValue { fillChanged() } }
+  }
+  private var isPressed = false {
+    didSet { if isPressed != oldValue { fillChanged() } }
+  }
+  private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.fillChanged() }
+  /// Whether it's drawn for a drag: on the pointer's fill, without its controls.
+  private var isDrawnForDrag = false
 
   init(downloadID: String) {
     self.downloadID = downloadID
     super.init(frame: .zero)
+    wantsLayer = true
+    layerContentsRedrawPolicy = .onSetNeedsDisplay
     translatesAutoresizingMaskIntoConstraints = false
-    row.orientation = .horizontal
-    row.alignment = .centerY
-    row.distribution = .fill
-    row.spacing = Self.spacing
-    addSubview(constrained: row)
-    NSLayoutConstraint.activate([
-      row.topAnchor.constraint(equalTo: topAnchor),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor),
-      row.leadingAnchor.constraint(equalTo: leadingAnchor),
-      row.trailingAnchor.constraint(equalTo: trailingAnchor),
-    ])
-    column.orientation = .vertical
-    column.alignment = .leading
-    column.distribution = .fill
-    column.spacing = Self.textSpacing
     name.lineBreakMode = .byTruncatingMiddle
-    status.setAccessibilityElement(false)
-    // The status wraps rather than widen the list.
-    status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    bar.style = .bar
-    bar.isIndeterminate = false
-    bar.minValue = 0
-    bar.maxValue = 1
-    bar.translatesAutoresizingMaskIntoConstraints = false
-    for view in [name, status, bar] as [NSView] { column.addArrangedSubview(view) }
-    // As wide as its widest text, or with a bar as wide as the row lets it
-    // be: its hugging, set as it shows a download, is the gap's rival.
-    for view in [name, status, bar] as [NSView] { column.holds(view) }
-    // A spacer, with 8 pt each side of it: it takes the room the text
-    // leaves, but none from a bar, which fills the text's room.
-    let noGap = gap.widthAnchor.constraint(equalToConstant: 0)
-    noGap.priority = .init(2)
-    NSLayoutConstraint.activate([
-      bar.widthAnchor.constraint(equalTo: column.widthAnchor),
-      gap.widthAnchor.constraint(greaterThanOrEqualToConstant: 0), noGap, gap.heightAnchor.constraint(equalToConstant: 0),
-    ])
-    for button in [keep, delete] {
-      button.bezelStyle = .push
-      button.target = self
-      button.setContentHuggingPriority(.required, for: .horizontal)
-      button.setContentCompressionResistancePriority(.required, for: .horizontal)
+    controls.orientation = .horizontal
+    controls.alignment = .centerY
+    controls.distribution = .fill
+    controls.spacing = 0
+    controls.hugsItsViewsAcross()
+    for button in [keepButton, deleteButton, symbolButton] {
+      controls.addArrangedSubview(button)
+      controls.holds(button)
     }
-    keep.action = #selector(keepDownload)
-    delete.action = #selector(discardDownload)
+    keepButton.show(.keep)
+    deleteButton.show(.delete)
+    keepButton.onClick = { [weak self] in self?.keepDownload() }
+    deleteButton.onClick = { [weak self] in self?.discardDownload() }
     symbolButton.onClick = { [weak self] in self?.symbolButtonClicked() }
-    for view in [icon, column, gap, keep, delete, symbolButton] as [NSView] { row.addArrangedSubview(view) }
-    row.hugsItsViewsAcross()
-    for view in [icon, column, keep, delete, symbolButton] as [NSView] { row.holds(view) }
+    for view in [picture, name, status, controls] as [NSView] { addSubview(constrained: view) }
+    // The text is cut short below the sidebar's chosen width, which gives a
+    // hidden sidebar's row no width at all.
+    for label in [name, status] {
+      let end = label.trailingAnchor.constraint(lessThanOrEqualTo: controls.leadingAnchor)
+      end.priority = .sidebarWidth - 20
+      textEnds.append(end)
+    }
+    let end = controls.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.buttonInset)
+    end.priority = .sidebarWidth - 10
+    NSLayoutConstraint.activate(
+      textEnds + [
+        heightAnchor.constraint(equalToConstant: M.rowHeight), end,
+        picture.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.pictureInset),
+        picture.centerYAnchor.constraint(equalTo: centerYAnchor),
+        name.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.textLeading),
+        status.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.textLeading),
+        name.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -M.nameRise),
+        status.centerYAnchor.constraint(equalTo: centerYAnchor, constant: M.statusDrop),
+        controls.centerYAnchor.constraint(equalTo: centerYAnchor),
+      ])
     setAccessibilityIdentifier("clair.downloadRow")
   }
 
@@ -347,84 +436,93 @@ final class DownloadRowView: NSView {
 
   override var isFlipped: Bool { true }
 
-  /// The first control that takes the keyboard.
-  var firstControl: NSView? {
-    switch control {
-    case .decision: keep
-    case .cancel, .retry, .showInFinder: symbolButton
-    case .none: nil
+  // MARK: The download
+
+  /// Whether there's a file to open and to drag.
+  private var hasFile: Bool { download?.state == .complete && download?.needsDecision == false && !isGone }
+  var isGone: Bool { file == .gone }
+
+  /// Shows the download as it is now, with its file where it was found.
+  func show(_ download: any ClairDownload, file: DownloadFile?) {
+    self.download = download
+    let isNewFile = file != self.file
+    self.file = file
+    // Its present name, once it's finished.
+    if case .at(let url) = file { fileName = url.lastPathComponent } else { fileName = download.fileName }
+    control = DownloadsLogic.control(for: download, isGone: isGone)
+    showName()
+    updateStatus()
+    showPicture(of: download, isNewFile: isNewFile)
+    keepButton.isHidden = control != .decision
+    deleteButton.isHidden = control != .decision
+    let symbol = RowSymbolButton.Symbol(control)
+    symbolButton.isHidden = symbol == nil
+    if let symbol { symbolButton.show(symbol) }
+    for end in textEnds {
+      end.constant = control == .none ? M.buttonInset - M.textTrailing : -M.textTrailing
     }
   }
 
-  /// Shows the download as it is now.
-  func show(_ download: any ClairDownload) {
-    fileName = download.fileName
-    statusText = download.warningText ?? DownloadsLogic.status(for: download)
-    isComplete = download.state == .complete
-    control = DownloadsLogic.control(for: download)
-    showsProgress = DownloadsLogic.showsProgress(download)
-    fraction = download.totalBytes > 0 ? Double(download.receivedBytes) / Double(download.totalBytes) : 0
-    if name.stringValue != fileName { name.stringValue = fileName }
-    if status.stringValue != statusText { status.stringValue = statusText }
-    let warns = download.needsDecision
-    icon.show(warns ? "exclamationmark.triangle.fill" : "doc", size: NSFont.systemFontSize)
-    icon.contentTintColor = warns ? .systemOrange : .secondaryLabelColor
-    icon.isVibrant = !warns
-    bar.isHidden = !showsProgress
-    bar.doubleValue = fraction
-    // With a bar, the text takes all its room; without one, only its own.
-    column.setHuggingPriority(showsProgress ? .init(1) : .init(249), for: .horizontal)
-    keep.isHidden = control != .decision
-    delete.isHidden = control != .decision
-    symbolButton.isHidden = Self.symbols[control] == nil
-    if let (symbol, help) = Self.symbols[control] {
-      symbolButton.show(symbol, help: help)
+  private func showName() {
+    let struck = isGone
+    guard name.stringValue != fileName || (name.attributedStringValue.length > 0 && struck != nameIsStruck) else { return }
+    nameIsStruck = struck
+    guard struck else {
+      name.stringValue = fileName
+      return
     }
+    // An attributed string brings its own font, colour and cut.
+    let style = NSMutableParagraphStyle()
+    style.lineBreakMode = .byTruncatingMiddle
+    name.attributedStringValue = NSAttributedString(
+      string: fileName,
+      attributes: [
+        .font: NSFont.systemFont(ofSize: M.nameFontSize), .foregroundColor: DownloadsInk.nameColor,
+        .strikethroughStyle: NSUnderlineStyle.single.rawValue, .paragraphStyle: style,
+      ])
+  }
+  private(set) var nameIsStruck = false
+
+  /// The status as it reads now: a finished file's says how long ago it came.
+  func updateStatus() {
+    guard let download else { return }
+    let text = download.warningText ?? DownloadsLogic.status(for: download)
+    if status.stringValue != text { status.stringValue = text }
   }
 
-  /// The symbol and tooltip of each button that is a symbol.
-  private static let symbols: [DownloadsLogic.Control: (String, String)] = [
-    .cancel: (
-      "xmark.circle",
-      String(
-        localized: "Cancel", bundle: #bundle,
-        comment: "Tooltip of the button that cancels a download in the sidebar's downloads list.")
-    ),
-    .retry: (
-      "arrow.clockwise",
-      String(
-        localized: "Retry", bundle: #bundle,
-        comment: "Tooltip of the button on a failed download, in the sidebar's downloads popover. Resumes it.")
-    ),
-    .showInFinder: (
-      "magnifyingglass",
-      String(
-        localized: "Show in Finder", bundle: #bundle,
-        comment: "Tooltip of the button on a finished download, in the sidebar's downloads popover.")
-    ),
-  ]
-
-  /// What VoiceOver calls a symbol button: the symbol's own name, with its
-  /// first letter capitalized.
-  private static func spokenName(of symbol: String) -> String? {
-    guard let name = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.accessibilityDescription,
-      let first = name.first
-    else { return nil }
-    return String(first).uppercased() + name.dropFirst()
+  private func showPicture(of download: any ClairDownload, isNewFile: Bool) {
+    switch DownloadsLogic.picture(of: download) {
+    case .progress(let progress): picture.content = .progress(progress)
+    case .warning: picture.content = .warning
+    case .none: picture.content = .none
+    case .file:
+      guard isNewFile else { return }
+      switch file {
+      case .at(let url):
+        let image = DownloadThumbnails.shared.picture(of: url, scale: window?.backingScaleFactor ?? 2) {
+          [weak self] image in
+          guard let self, self.file == .at(url) else { return }
+          self.picture.content = .image(image, opacity: 1)
+        }
+        picture.content = .image(image, opacity: 1)
+      case .gone: picture.content = .image(DownloadThumbnails.typeIcon(ofFileNamed: fileName), opacity: 0.5)
+      case nil: picture.content = .none
+      }
+    }
   }
 
   // MARK: Actions
 
-  @objc private func keepDownload() { actions?.keepDownload(downloadID) }
-  @objc private func discardDownload() { actions?.discardDownload(downloadID) }
+  private func keepDownload() { actions?.keepDownload(downloadID) }
+  private func discardDownload() { actions?.discardDownload(downloadID) }
 
   /// The symbol button's click: what it does as the press began, and nothing
   /// when the button has changed since, so a press on Cancel doesn't retry a
   /// download that failed meanwhile.
   private func symbolButtonClicked() {
-    let pressed = symbolButton.pressedFor ?? control
-    symbolButton.pressedFor = nil
-    guard pressed == control else { return }
+    let pressed = symbolButton.pressedSymbol ?? symbolButton.symbol
+    symbolButton.pressedSymbol = nil
+    guard pressed == symbolButton.symbol else { return }
     runSymbolButton()
   }
 
@@ -437,46 +535,155 @@ final class DownloadRowView: NSView {
     }
   }
 
-  // MARK: The row's click
+  // MARK: The fill
 
-  private var isTracking = false
+  private var showsHover: Bool { isListOpen && hover.isHovered }
+
+  private func fillChanged() {
+    needsDisplay = true
+    for button in [keepButton, deleteButton, symbolButton] { button.holdsFill = showsHover }
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    let fill: NSColor? =
+      if isDrawnForDrag { SidebarFill.hoverColor
+      } else if isListOpen, isPressed, hasFile { SidebarFill.activePillColor
+      } else if showsHover || (isListOpen && isPressed) { SidebarFill.hoverColor
+      } else { nil }
+    guard let fill, let context = NSGraphicsContext.current?.cgContext else { return }
+    context.addPath(.continuousRoundedRect(bounds, cornerRadius: M.cornerRadius))
+    context.setFillColor(fill.cgColor)
+    context.fillPath()
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    needsDisplay = true
+  }
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    needsDisplay = true
+  }
+
+  /// Looks where the pointer is.
+  func followPointer() { hover.update() }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    hover.update()
+  }
+
+  // MARK: The row's click and drag
+
+  /// Where the press on the row began, until it's a drag.
+  private var pressPoint: NSPoint?
 
   /// The row's, but for its buttons.
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard let hit = super.hitTest(point) else { return nil }
-    return hit is NSControl && !(hit is NSTextField) ? hit : self
+    return hit is NSButton ? hit : self
   }
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override var mouseDownCanMoveWindow: Bool { false }
 
   override func mouseDown(with event: NSEvent) {
-    isTracking = true
+    pressPoint = event.locationInWindow
+    isPressed = true
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    guard hasFile, let start = pressPoint else { return }
+    let point = event.locationInWindow
+    guard hypot(point.x - start.x, point.y - start.y) > M.dragDistance else { return }
+    pressPoint = nil
+    guard let url = fileToDrag() else {
+      isPressed = false
+      return
+    }
+    let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+    item.setDraggingFrame(bounds, contents: snapshot())
+    onDrag(true)
+    beginDraggingSession(with: [item], event: event, source: self)
   }
 
   override func mouseUp(with event: NSEvent) {
-    let inside = bounds.contains(convert(event.locationInWindow, from: nil))
-    if isTracking, inside { open() }
-    isTracking = false
+    let opens = pressPoint != nil && hasFile && bounds.contains(convert(event.locationInWindow, from: nil))
+    pressPoint = nil
+    isPressed = false
+    if opens { onOpen() }
   }
 
-  /// Opens a download that's done; any other does nothing.
-  private func open() {
-    if isComplete { actions?.openDownload(downloadID) }
+  /// The whole row on the pointer's fill, for the drag's image.
+  func snapshot() -> NSImage? {
+    guard let bitmap = bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
+    isDrawnForDrag = true
+    controls.alphaValue = 0
+    cacheDisplay(in: bounds, to: bitmap)
+    controls.alphaValue = 1
+    isDrawnForDrag = false
+    let image = NSImage(size: bounds.size)
+    image.addRepresentation(bitmap)
+    return image
   }
+
+  func draggingSession(
+    _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
+  ) -> NSDragOperation {
+    context == .outsideApplication ? [.copy, .generic] : .copy
+  }
+
+  /// The row stays pressed, and the list open, until the drop.
+  func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+    isPressed = false
+    hover.update()
+    onDrag(false)
+  }
+
+  /// A file that's gone can only leave the list.
+  override func menu(for event: NSEvent) -> NSMenu? {
+    isGone ? MenuBuilder.menu([.action(Self.removeTitle) { [weak self] in self?.discardDownload() }]) : nil
+  }
+
+  static let removeTitle = String(
+    localized: "Remove from List", bundle: #bundle,
+    comment: """
+      Menu item of a download in the sidebar's downloads list whose file was deleted or moved to the Trash. Takes the \
+      download off the list.
+      """)
 
   // MARK: Accessibility
 
-  /// The parts VoiceOver reads, joined: the name, the status, and the
-  /// buttons' names.
-  private var spokenParts: [String] {
-    var parts = [fileName, statusText]
-    switch control {
-    case .decision: parts += [keep.title, delete.title]
-    case .cancel, .retry, .showInFinder:
-      if let (symbol, _) = Self.symbols[control], let name = Self.spokenName(of: symbol) { parts.append(name) }
-    case .none: break
+  /// The parts VoiceOver reads, joined: the name and the status, and that a
+  /// file is gone, which the struck name shows.
+  private var spokenText: String {
+    var parts = [fileName, status.stringValue]
+    if isGone {
+      parts.append(
+        String(
+          localized: "Deleted", bundle: #bundle,
+          comment: """
+            What VoiceOver reads after the name of a file in the sidebar's downloads list that was deleted or moved to \
+            the Trash.
+            """))
     }
-    return parts
+    return parts.joined(separator: ", ")
+  }
+
+  private var progress: Double? {
+    if case .progress(let progress) = download.map(DownloadsLogic.picture(of:)) { return progress }
+    return nil
   }
 
   override func isAccessibilityElement() -> Bool { true }
@@ -484,19 +691,17 @@ final class DownloadRowView: NSView {
   override func accessibilityChildren() -> [Any]? { [] }
   nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? { self }
 
-  /// A progress indicator while it shows a bar, a button while it has a
-  /// control, and text otherwise.
+  /// A progress indicator while it downloads, a button with a file to open, and
+  /// text otherwise.
   override func accessibilityRole() -> NSAccessibility.Role? {
-    showsProgress ? .progressIndicator : control == .none ? .staticText : .button
+    progress != nil ? .progressIndicator : hasFile ? .button : .staticText
   }
 
-  override func accessibilityLabel() -> String? {
-    control == .none && !showsProgress ? nil : spokenParts.joined(separator: ", ")
-  }
+  override func accessibilityLabel() -> String? { progress != nil || hasFile ? spokenText : nil }
 
   override func accessibilityValue() -> Any? {
-    if showsProgress { return NSNumber(value: fraction) }
-    return control == .none ? spokenParts.joined(separator: ", ") : nil
+    if let progress { return NSNumber(value: progress) }
+    return hasFile ? nil : spokenText
   }
 
   override func accessibilityFrame() -> NSRect {
@@ -504,12 +709,13 @@ final class DownloadRowView: NSView {
   }
 
   override func accessibilityPerformPress() -> Bool {
-    open()
+    guard hasFile else { return false }
+    onOpen()
     return true
   }
 
-  /// What the row's controls do, for VoiceOver, which doesn't see the
-  /// controls themselves.
+  /// What the row's controls and its menu do, for VoiceOver, which doesn't see
+  /// them.
   override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
     func action(_ name: String, _ run: @escaping @MainActor () -> Void) -> NSAccessibilityCustomAction {
       NSAccessibilityCustomAction(name: name) {
@@ -517,62 +723,92 @@ final class DownloadRowView: NSView {
         return true
       }
     }
+    if isGone { return [action(Self.removeTitle) { [weak self] in self?.discardDownload() }] }
     switch control {
     case .decision:
       return [
-        action(keep.title) { [weak self] in self?.keepDownload() },
-        action(delete.title) { [weak self] in self?.discardDownload() },
+        action(keepButton.help) { [weak self] in self?.keepDownload() },
+        action(deleteButton.help) { [weak self] in self?.discardDownload() },
       ]
     case .cancel, .retry, .showInFinder:
-      guard let (_, help) = Self.symbols[control] else { return nil }
-      return [action(help) { [weak self] in self?.runSymbolButton() }]
-    case .none:
-      return nil
+      return [action(symbolButton.help) { [weak self] in self?.runSymbolButton() }]
+    case .none: return nil
     }
-  }
-
-  /// Its control's keyboard focus is the row's, since VoiceOver doesn't see
-  /// the control.
-  override func isAccessibilityFocused() -> Bool {
-    guard let responder = window?.firstResponder as? NSView else { return false }
-    return responder.isDescendant(of: self)
   }
 }
 
-/// A row's Cancel, Retry or Show in Finder: its symbol alone, in the label's
-/// colour, as large as its image, on `IconButton`. It remembers which of them
-/// it was when a press began, which its row compares with what it is at the
-/// click.
+/// A row's Cancel, Retry, Show in Finder, Keep or Delete: its glyph alone, in a box
+/// that takes a fill while the pointer is over the row. It remembers which of them it
+/// was when a press began, which its row compares with what it is at the click.
 final class RowSymbolButton: IconButton {
-  /// What the row's control was as the press under way began.
-  var pressedFor: DownloadsLogic.Control?
-  /// What the row's control is now, which a press takes.
-  private var current = DownloadsLogic.Control.none
+  enum Symbol: Equatable {
+    case cancel, retry, showInFinder, keep, delete
 
-  init() {
-    super.init(glyph: .symbol("xmark.circle", size: NSFont.systemFontSize, weight: .regular), size: .zero)
-    hasHoverBackground = false
-    foreground = .labelColor
-  }
+    /// The button of a row that offers one thing.
+    init?(_ control: DownloadsLogic.Control) {
+      switch control {
+      case .cancel: self = .cancel
+      case .retry: self = .retry
+      case .showInFinder: self = .showInFinder
+      case .decision, .none: return nil
+      }
+    }
 
-  /// Shows `symbol`, with `help` as its tooltip, as large as its image.
-  func show(_ symbol: String, help: String) {
-    glyph = .symbol(symbol, size: NSFont.systemFontSize, weight: .regular)
-    buttonSize = image?.size ?? .zero
-    self.help = help
-    current = Self.control(of: symbol)
-  }
+    fileprivate var name: String {
+      switch self {
+      case .cancel: "xmark"
+      case .retry: "arrow.clockwise"
+      case .showInFinder: "magnifyingglass"
+      case .keep: "checkmark"
+      case .delete: "trash"
+      }
+    }
 
-  private static func control(of symbol: String) -> DownloadsLogic.Control {
-    switch symbol {
-    case "xmark.circle": .cancel
-    case "arrow.clockwise": .retry
-    case "magnifyingglass": .showInFinder
-    default: .none
+    fileprivate var help: String {
+      switch self {
+      case .cancel:
+        String(
+          localized: "Cancel", bundle: #bundle,
+          comment: "Tooltip of the button that cancels a download in the sidebar's downloads list.")
+      case .retry:
+        String(
+          localized: "Retry", bundle: #bundle,
+          comment: "Tooltip of the button on a failed download, in the sidebar's downloads list. Resumes it.")
+      case .showInFinder:
+        String(
+          localized: "Show in Finder", bundle: #bundle,
+          comment: "Tooltip of the button on a finished download, in the sidebar's downloads list.")
+      case .keep:
+        String(
+          localized: "Keep", bundle: #bundle,
+          comment: "Tooltip of the button on a download Clair warns about, in the sidebar's downloads list. Keeps the file.")
+      case .delete:
+        String(
+          localized: "Delete", bundle: #bundle,
+          comment: "Button or menu item that deletes the thing it's on, after confirming where the dialog says so.")
+      }
     }
   }
 
+  private(set) var symbol = Symbol.cancel
+  /// What it was as the press under way began.
+  var pressedSymbol: Symbol?
+
+  init() {
+    typealias M = Metrics.DownloadsList
+    super.init(
+      glyph: .symbol(Symbol.cancel.name, size: M.buttonGlyphSize, weight: .regular),
+      size: NSSize(width: M.buttonSize, height: M.buttonSize))
+    foreground = DownloadsInk.statusColor
+  }
+
+  func show(_ symbol: Symbol) {
+    self.symbol = symbol
+    glyph = .symbol(symbol.name, size: Metrics.DownloadsList.buttonGlyphSize, weight: .regular)
+    help = symbol.help
+  }
+
   override func pressChanged() {
-    if isPressed { pressedFor = current }
+    if isPressed { pressedSymbol = symbol }
   }
 }

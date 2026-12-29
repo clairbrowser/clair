@@ -356,6 +356,14 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
   }
 
   /// Renames a profile; an empty name, or the one it has, changes nothing.
+  /// Where a profile's downloads are saved, and whether each asks instead.
+  func downloadSettings(ofProfile profileID: ProfileID, _ completion: @escaping (URL?, Bool) -> Void) {
+    guard let host else { return completion(nil, false) }
+    host.downloadSettings(forProfile: profileID) { directory, asks in
+      MainActor.assumeIsolated { completion(directory, asks) }
+    }
+  }
+
   func renameProfile(_ profileID: ProfileID, to name: String) {
     let name = SpacesLogic.cleanName(name)
     guard !name.isEmpty, let profile = profile(profileID), profile.name != name else { return }

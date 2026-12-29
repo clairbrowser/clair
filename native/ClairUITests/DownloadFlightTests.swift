@@ -23,58 +23,66 @@ struct DownloadFlightPathTests {
     abs(a - b) <= tolerance
   }
 
-  /// Arc's: 40 pt above the pointer and 17 pt towards the landing, on
-  /// either side of it.
-  @Test func theStartIsAboveThePointerTowardsTheLanding() {
-    let left = DownloadFlight(pointer: pointer, end: button)
-    #expect(left.start == CGPoint(x: 683, y: 540))
-    let right = DownloadFlight(pointer: pointer, end: CGPoint(x: 1176, y: 25))
-    #expect(right.start == CGPoint(x: 717, y: 540))
-  }
+  func flight(from start: CGPoint) -> DownloadFlight { DownloadFlight(start: start, landing: button, end: .below(0)) }
 
-  /// The top of the path is `rise` above the higher end, with the pointer
-  /// above the button and below it, at `topProgress`.
+  /// From the pointer itself, over a top `rise` above the higher end, with the
+  /// pointer above the button and below it, onto the button's centre.
   @Test(arguments: [CGPoint(x: 700, y: 500), CGPoint(x: 700, y: 10)])
   func thePathTopsRiseAboveTheHigherPoint(pointer: CGPoint) {
-    let flight = DownloadFlight(pointer: pointer, end: button)
-    let higher = max(flight.start.y, button.y)
-    #expect(flight.top == higher + M.rise)
-    let samples = (0...1000).map { flight.position(at: CGFloat($0) / 1000).y }
+    let flight = flight(from: pointer)
+    let higher = max(pointer.y, button.y)
+    #expect(close(flight.position(at: 0).x, pointer.x) && close(flight.position(at: 0).y, pointer.y))
+    let samples = (0...1000).map { flight.position(at: flight.duration * CGFloat($0) / 1000).y }
     #expect(close(samples.max() ?? 0, higher + M.rise, within: 0.01))
-    #expect(close(flight.position(at: flight.topProgress).y, higher + M.rise))
-    #expect(flight.topProgress > 0 && flight.topProgress < 1)
+    let landed = flight.position(at: flight.landingTime)
+    #expect(close(landed.x, button.x) && close(landed.y, button.y))
   }
 
-  /// 30 pt as it starts, 47 at the top of the path, the button's glyph as it
-  /// lands, and never bigger than at the top.
+  /// A longer drop takes longer: about 1.1 s from the top of a tall window. It goes
+  /// on through the button until none of it is in the window.
+  @Test func itFallsThroughTheButtonAndOut() {
+    let tall = DownloadFlight(start: CGPoint(x: 700, y: 1060), landing: button, end: .below(0))
+    #expect(close(tall.landingTime, 1.18, within: 0.03))
+    #expect(flight(from: pointer).landingTime < tall.landingTime)
+    #expect(tall.duration > tall.landingTime)
+    #expect(tall.position(at: tall.duration).y + tall.size(at: tall.duration) / 2 <= 0)
+  }
+
+  /// 32 pt as it starts, 48 at the top of the path, 10 at the button or the size it
+  /// lands at, and never bigger than at the top.
   @Test func theSizePeaksAtTheTop() {
-    let flight = DownloadFlight(pointer: pointer, end: button)
+    let flight = flight(from: pointer)
     #expect(flight.size(at: 0) == M.startSize)
-    #expect(close(flight.size(at: flight.topProgress), M.topSize))
-    #expect(close(flight.size(at: 1), Metrics.Footer.glyphSize))
-    for step in 0...100 {
-      #expect(flight.size(at: CGFloat(step) / 100) <= M.topSize + 0.001)
+    #expect(close(flight.size(at: flight.topTime), M.topSize))
+    #expect(close(flight.size(at: flight.landingTime), M.landingSize))
+    #expect(flight.size(at: 10) == M.smallestSize)
+    let landing = DownloadFlight(start: pointer, landing: button, end: .landed(size: 21))
+    #expect(close(landing.size(at: landing.duration), 21) && landing.duration == landing.landingTime)
+  }
+
+  /// It leans the same way whichever way it flies, and is upright by halfway.
+  @Test func itTurnsUprightByHalfway() {
+    for landing in [button, CGPoint(x: 1176, y: 25)] {
+      let flight = DownloadFlight(start: pointer, landing: landing, end: .below(0))
+      #expect(flight.turn(at: 0) == 45)
+      #expect(close(flight.turn(at: flight.landingTime / 4), 22.5))
+      #expect(flight.turn(at: flight.landingTime / 2) == 0)
     }
   }
 
   // MARK: Where it lands
 
-  let window = CGRect(x: 0, y: 0, width: 1200, height: 900)
-  let frame = CGRect(x: 8, y: 9, width: 32, height: 32)
-
-  /// The leading edge, at the button's height in the footer, with the
-  /// sidebar hidden or a page in full screen; the right edge right to left.
-  @Test func itLandsOnTheLeadingEdgeWhileTheButtonIsHidden() {
-    let hidden = DownloadFlightLanding.resolve(
-      buttonFrame: frame, buttonOnScreen: false, window: window, layoutDirection: .leftToRight)
-    #expect(hidden == .edge(CGPoint(x: 0, y: Metrics.Footer.height / 2)))
-    #expect(!hidden.isOnButton)
-    let noFrame = DownloadFlightLanding.resolve(
-      buttonFrame: nil, buttonOnScreen: true, window: window, layoutDirection: .leftToRight)
-    #expect(noFrame == hidden)
-    let rightToLeft = DownloadFlightLanding.resolve(
-      buttonFrame: frame, buttonOnScreen: false, window: window, layoutDirection: .rightToLeft)
-    #expect(rightToLeft == .edge(CGPoint(x: 1200, y: Metrics.Footer.height / 2)))
+  /// On the button while the sidebar shows it, on one over the page while it's
+  /// hidden, and nowhere over a page in full screen.
+  @Test func itLandsWhereThereIsAButton() {
+    let frame = CGRect(x: 8, y: 9, width: 32, height: 32)
+    func landing(sidebar: Bool, fullscreen: Bool = false, frame: CGRect? = frame) -> DownloadLanding {
+      .resolve(buttonFrame: frame, sidebarShows: sidebar, pageFullscreen: fullscreen)
+    }
+    #expect(landing(sidebar: true) == .button(button))
+    #expect(landing(sidebar: false) == .page)
+    #expect(landing(sidebar: true, frame: nil) == .page)
+    #expect(landing(sidebar: true, fullscreen: true) == .nothing)
   }
 }
 
@@ -107,7 +115,10 @@ struct DownloadFlightWindowTests {
   init() {
     let defaults = UserDefaults(suiteName: "ClairUITests.DownloadFlight.\(UUID().uuidString)")!
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults))
+      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
+      downloadsTipPreference: DownloadsTipPreference(defaults: defaults))
+    // The tip has a test of its own.
+    DownloadsTipPreference(defaults: defaults).hasShown = true
     browser.clairWindow = controller
     _ = browser.addTab(title: "Files", url: "https://files.example/")
     controller.resize(to: NSSize(width: 1200, height: 900))
@@ -146,7 +157,7 @@ struct DownloadFlightWindowTests {
   /// overlays' top-left corner at its own size.
   @Test func theGlyphTakesNoClicks() throws {
     point(at: NSPoint(x: 600, y: 500))
-    let view = try #require(flights.fly())
+    let view = try #require(flights.downloadStarted(fromPage: true))
     #expect(view.layer?.animation(forKey: DownloadFlightView.animationKey) != nil)
     root.layoutSubtreeIfNeeded()
     #expect(view.hitTest(NSPoint(x: 10, y: 10)) == nil)
@@ -159,7 +170,7 @@ struct DownloadFlightWindowTests {
   /// smallest and a large size.
   @Test func theOverlaysLayOutSoundlyWithAFlight() {
     point(at: NSPoint(x: 600, y: 500))
-    flights.fly()
+    flights.downloadStarted(fromPage: true)
     #expect(overlays.downloadFlights.count == 1)
     expectSoundLayout(of: root, sizes: [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)])
   }
@@ -169,11 +180,11 @@ struct DownloadFlightWindowTests {
   /// first, ends it once.
   @Test func theGlyphLeavesAsItLands() async throws {
     point(at: NSPoint(x: 600, y: 500))
-    let view = try #require(flights.fly())
+    let view = try #require(flights.downloadStarted(fromPage: true))
     var finishes = 0
     view.onFinish = { finishes += 1 }
     await turns()
-    #expect(clock.delays.contains(.seconds(M.duration + M.endMargin)))
+    #expect(clock.delays.count == 2)
     clock.run()
     await turns()
     #expect(view.superview == nil)
@@ -182,110 +193,134 @@ struct DownloadFlightWindowTests {
     #expect(finishes <= 1)
   }
 
-  /// Its first keyframe is just above the pointer, in the overlays' flipped
-  /// coordinates, and its last on the button.
-  @Test func theGlyphFliesFromThePointerToTheButton() throws {
-    point(at: NSPoint(x: 600, y: 500))
-    let view = try #require(flights.fly())
+  /// The centres its keyframes put it at, in the overlays' flipped coordinates.
+  private func centres(of view: DownloadFlightView) throws -> [CGPoint] {
     let group = try #require(view.layer?.animation(forKey: DownloadFlightView.animationKey) as? CAAnimationGroup)
     let keyframes = try #require(group.animations?.first as? CAKeyframeAnimation)
-    let values = try #require(keyframes.values as? [NSValue])
-    func centre(_ value: NSValue) -> CGPoint {
-      let side = DownloadFlightView.side / 2
-      return CGPoint(x: side, y: side).applying(CATransform3DGetAffineTransform(value.caTransform3DValue))
+    let side = DownloadFlightView.side / 2
+    return try #require(keyframes.values as? [NSValue]).map {
+      CGPoint(x: side, y: side).applying(CATransform3DGetAffineTransform($0.caTransform3DValue))
     }
-    let start = overlays.convert(NSPoint(x: 600 - M.startOffset.width, y: 500 + M.startOffset.height), from: nil)
-    let first = try #require(values.first), last = try #require(values.last)
-    #expect(abs(centre(first).x - start.x) < 0.01 && abs(centre(first).y - start.y) < 0.01)
-    let landing = overlays.convert(controller.downloadFlightLanding.point, from: nil)
-    #expect(abs(centre(last).x - landing.x) < 0.01 && abs(centre(last).y - landing.y) < 0.01)
+  }
+
+  /// Its first keyframe is at the pointer, and its last below the window.
+  @Test func theGlyphFliesFromThePointerAndOut() throws {
+    point(at: NSPoint(x: 600, y: 500))
+    let view = try #require(flights.downloadStarted(fromPage: true))
+    let centres = try centres(of: view)
+    let start = overlays.convert(NSPoint(x: 600, y: 500), from: nil)
+    let first = try #require(centres.first), last = try #require(centres.last)
+    #expect(abs(first.x - start.x) < 0.01 && abs(first.y - start.y) < 0.01)
+    #expect(last.y > overlays.bounds.maxY)
   }
 
   // MARK: The controller
 
   /// One download, one flight, and waits for the catch, as the glyph lands,
-  /// and for the flight's end.
+  /// and for the flight's end; two downloads, two of each.
   /// An off-screen window's animations end at once, so the flights are
   /// counted as they start.
-  @Test func oneDownloadFliesOnceAndIsCaught() async {
-    point(at: NSPoint(x: 600, y: 500))
-    browser.startDownload("a")
-    #expect(overlays.downloadFlights.count == 1)
-    await turns()
-    #expect(Set(clock.delays) == [.seconds(M.duration - M.catchLead), .seconds(M.duration + M.endMargin)])
-    #expect(clock.pending.count == 2)
-    clock.run()
-  }
-
-  /// Two downloads, two flights and two waits for the catch.
-  @Test func twoDownloadsFlyTwice() async {
-    point(at: NSPoint(x: 600, y: 500))
-    browser.startDownload("a")
-    browser.startDownload("b")
-    #expect(overlays.downloadFlights.count == 2)
-    await turns()
-    #expect(clock.delays.filter { $0 == .seconds(M.duration - M.catchLead) }.count == 2)
-    clock.run()
-  }
-
-  /// Each flight's catch runs once its wait ends, and only then.
-  @Test func eachFlightIsCaughtAsItLands() async {
+  @Test func eachDownloadFliesOnceAndIsCaught() async {
     final class Count { var value = 0 }
     let catches = Count()
     let flights = DownloadFlightController(
-      overlays: overlays, landing: { [controller] in controller.downloadFlightLanding },
-      catchLanding: { catches.value += 1 })
+      overlays: overlays, landing: { [controller] in controller.downloadLanding },
+      catchLanding: { catches.value += 1 }, landingClicked: {})
     let clock = clock
     flights.wait = { delay in await withCheckedContinuation { clock.pending.append((delay, $0)) } }
     flights.windowShows = { _ in true }
     flights.reducesMotion = { false }
-    flights.fly()
-    flights.fly()
+    for count in 1...2 {
+      flights.downloadStarted(fromPage: true)
+      #expect(overlays.downloadFlights.count == count)
+    }
     await turns()
-    #expect(catches.value == 0)
+    #expect(clock.pending.count == 4 && catches.value == 0)
     clock.run()
     await turns()
     #expect(catches.value == 2)
   }
 
-  /// With the sidebar hidden it flies to the leading edge at the button's
-  /// height, and nothing catches it; revealed, it lands on the button.
-  @Test func aHiddenSidebarFliesToTheEdgeWithNoCatch() async {
-    controller.model.sidebar.isHidden = true
-    settle()
-    #expect(controller.downloadFlightLanding == .edge(CGPoint(x: 0, y: Metrics.Footer.height / 2)))
-    browser.startDownload("a")
-    #expect(overlays.downloadFlights.count == 1)
-    await turns()
-    #expect(clock.delays == [.seconds(M.duration + M.endMargin)])
-    clock.run()
-    controller.model.sidebar.isRevealed = true
-    settle()
-    #expect(controller.downloadFlightLanding.isOnButton)
+  /// A download an address started isn't thrown from the pointer: the button
+  /// catches it at once.
+  @Test func anAddresssDownloadOnlyLands() throws {
+    let button = try #require(find("clair.downloads", in: root) as? DownloadsButtonView)
+    browser.startDownload("a", fromPage: false)
+    #expect(overlays.downloadFlights.isEmpty)
+    #expect(button.glyphLayer?.animation(forKey: DownloadsButtonView.catchKey) != nil)
   }
 
-  /// A page in full screen hides the button: the edge.
-  @Test func aPageInFullScreenFliesToTheEdge() {
+  /// With the sidebar hidden, a button comes in over the page's bottom corner, the
+  /// glyph lands on it, and it leaves a while later. A second download keeps it.
+  /// Revealed, the sidebar's own button catches the glyph.
+  @Test func aHiddenSidebarsDownloadLandsOnThePage() async throws {
+    controller.model.sidebar.isHidden = true
+    settle()
+    #expect(controller.downloadLanding == .page)
+    browser.startDownload("a")
+    let landing = try #require(overlays.downloadLanding)
+    landing.animated = false
+    // Before a turn of the run loop, which ends an off-screen window's animations.
+    let glyph = try #require(overlays.downloadFlights.first)
+    let last = try #require(centres(of: glyph).last)
+    let point = overlays.convert(landing.landingPoint, from: nil)
+    #expect(abs(last.x - point.x) < 0.01 && abs(last.y - point.y) < 0.01)
+    settle()
+    let card = controller.pageArea.card
+    let page = overlays.convert(card.bounds, from: card)
+    #expect(landing.frame.minX == page.minX && landing.frame.maxY == page.maxY)
+    #expect(landing.button.frame.size == NSSize(width: 46, height: 46))
+    #expect(!landing.showsLanded)
+    await turns()
+    // It has landed; another starts before the button leaves.
+    clock.run()
+    await turns()
+    #expect(landing.showsLanded)
+    browser.startDownload("b", fromPage: false)
+    #expect(overlays.downloadLanding === landing)
+    await turns()
+    clock.run()
+    await turns()
+    #expect(overlays.downloadLanding === landing)
+    clock.run()
+    await turns()
+    #expect(overlays.downloadLanding == nil && landing.superview == nil)
+    controller.model.sidebar.isRevealed = true
+    settle()
+    if case .button = controller.downloadLanding {} else { Issue.record("The revealed sidebar's button isn't used") }
+  }
+
+  /// A page in full screen keeps the whole screen.
+  @Test func aPageInFullScreenShowsNothing() {
     controller.model.isPageFullscreen = true
     settle()
-    #expect(!controller.downloadFlightLanding.isOnButton)
+    browser.startDownload("a")
+    #expect(overlays.downloadFlights.isEmpty && overlays.downloadLanding == nil)
   }
 
   /// The button's centre with the sidebar in place.
   @Test func itLandsOnTheButtonsCentre() throws {
-    let landing = controller.downloadFlightLanding
+    let landing = controller.downloadLanding
     let button = try #require(controller.controlFrames[.downloads])
     let frame = controller.sidebar.view.convert(button, to: nil)
     #expect(landing == .button(CGPoint(x: frame.midX, y: frame.midY)))
   }
 
-  /// Reduce Motion: no flight, and no catch.
-  @Test func reduceMotionFliesNothing() async {
+  /// Reduce Motion: no flight, and no catch. Over the page the button is there at
+  /// once, with the download on it.
+  @Test func reduceMotionFliesNothing() async throws {
     flights.reducesMotion = { true }
     browser.startDownload("a")
     await turns()
     #expect(overlays.downloadFlights.isEmpty)
     #expect(clock.pending.isEmpty)
+    controller.model.sidebar.isHidden = true
+    settle()
+    browser.startDownload("b")
+    let landing = try #require(overlays.downloadLanding)
+    #expect(landing.layer?.animation(forKey: DownloadLandingView.slideKey) == nil)
+    await turns()
+    #expect(clock.delays == [.zero])
   }
 
   /// A window that isn't on screen flies nothing.
@@ -298,13 +333,9 @@ struct DownloadFlightWindowTests {
   /// A pointer outside the window starts the path outside its bounds.
   @Test func aPointerOutsideTheWindowStartsOutsideIt() throws {
     point(at: NSPoint(x: 1500, y: 1200))
-    let view = try #require(flights.fly())
-    let group = try #require(view.layer?.animation(forKey: DownloadFlightView.animationKey) as? CAAnimationGroup)
-    let keyframes = try #require(group.animations?.first as? CAKeyframeAnimation)
-    let first = try #require((keyframes.values as? [NSValue])?.first)
-    let side = DownloadFlightView.side / 2
-    let centre = CGPoint(x: side, y: side).applying(CATransform3DGetAffineTransform(first.caTransform3DValue))
-    #expect(!overlays.bounds.contains(centre))
+    let view = try #require(flights.downloadStarted(fromPage: true))
+    let first = try #require(centres(of: view).first)
+    #expect(!overlays.bounds.contains(first))
   }
 
   // MARK: The catch

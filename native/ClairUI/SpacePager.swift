@@ -28,6 +28,9 @@ final class SpacePagerView: NSView {
     didSet { if isSidebarHovered != oldValue { page?.isSidebarHovered = isSidebarHovered } }
   }
 
+  /// Runs as it's laid out.
+  var onLayout: () -> Void = {}
+
   /// The page of the Space shown, while the form doesn't show.
   private(set) var page: SpacePageView?
   /// The page of the Space shown before, while it slides out.
@@ -322,6 +325,7 @@ final class SpacePagerView: NSView {
   override func layout() {
     placeTops()
     super.layout()
+    onLayout()
     if slide != nil && !slideStarted {
       RunLoop.main.perform(inModes: [.common]) { [weak self] in
         MainActor.assumeIsolated { self?.startSlideIfLaidOut() }

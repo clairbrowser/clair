@@ -25,18 +25,16 @@ final class SidebarFooterView: NSView {
   private weak var actions: (any WindowActions)?
   private let row = NSStackView()
   private let downloads = DownloadsButtonView()
-  /// The downloads button with its anchor over it.
-  private let downloadsSlot = DownloadsSlot()
   private let switcher: SpaceSwitcherView
   /// The plus's glyph, which turns into a × while its menu is open.
   let plusGlyph = RotatingGlyphView(symbol: "plus", size: Metrics.Footer.glyphSize, weight: Metrics.Footer.glyphWeight)
   let plus: IconButton
-  /// Where the downloads list hangs, over the button, which can't hold it:
-  /// while it shows, it's an accessibility element, so that AppKit lists the
-  /// popover in it, after the button and before the switcher.
-  private let anchor: PopoverAnchorView
-  /// The downloads list, while it shows.
-  var popover: NSPopover? { anchor.popover }
+  /// When the downloads list opens and closes, which where the pointer is in the
+  /// footer decides.
+  private let downloadsHover: DownloadsListHover
+  private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] in
+    self?.downloadsHover.isOverFooter = $0
+  }
   /// The system's Reduce Motion, which tests set.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// Turns the plus as its menu opens and closes.
@@ -44,26 +42,28 @@ final class SidebarFooterView: NSView {
   /// Whether the plus shows the menu open.
   private var plusShowsOpen = false
 
+  /// `downloadsHover` opens the downloads list, which the sidebar's root shows.
   /// `tooltips` is where the switcher's items show theirs: the app's, but in
   /// tests.
-  init(model: BrowserWindowModel, actions: (any WindowActions)?, tooltips: TooltipCenter = .shared) {
+  init(
+    model: BrowserWindowModel, actions: (any WindowActions)?, downloadsHover: DownloadsListHover? = nil,
+    tooltips: TooltipCenter = .shared
+  ) {
     self.model = model
     self.actions = actions
+    self.downloadsHover = downloadsHover ?? DownloadsListHover(model: model)
     plus = IconButton(
       glyph: .view(plusGlyph), size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
     switcher = SpaceSwitcherView(actions: actions, tooltips: tooltips)
-    anchor = PopoverAnchorView(
-      // Above the button: the anchor is flipped, so its top is minY.
-      edge: .minY, wants: { [weak model] in model?.isDownloadsListOpen ?? false },
-      content: { [weak actions] in DownloadsListViewController(model: model, actions: actions) },
-      closed: { [weak model] in model?.isDownloadsListOpen = false })
     super.init(frame: .zero)
     wantsLayer = true
     downloads.onClick = { [weak self] in
-      guard let self else { return }
-      self.model.isDownloadsListOpen.toggle()
-      if self.model.isDownloadsListOpen { self.actions?.downloadsListOpened() }
+      self?.downloadsHover.buttonClicked()
+      self?.actions?.showLatestDownload()
     }
+    downloads.onHover = { [weak self] in self?.downloadsHover.isOverButton = $0 }
+    downloads.hasLatest = { [weak self] in self?.actions?.hasLatestDownload() ?? false }
+    downloads.onToggleList = { [weak self] in self?.downloadsHover.toggle() }
     // The plus menu (sidebar spec, "Plus menu"): Clair's own popover, which
     // opens on the press. Arc's also offers Easels, Boosts and Split View,
     // which Clair hasn't. No tooltip, as Arc's: "New" is what VoiceOver
@@ -80,27 +80,15 @@ final class SidebarFooterView: NSView {
     }
     switcher.isHidden = true
 
-    // The button and its anchor are one place in the row, in the order
-    // VoiceOver reads them.
-    downloadsSlot.addSubview(constrained: downloads)
-    downloadsSlot.addSubview(constrained: anchor)
-    for view in [downloads, anchor] {
-      NSLayoutConstraint.activate([
-        view.leadingAnchor.constraint(equalTo: downloadsSlot.leadingAnchor),
-        view.trailingAnchor.constraint(equalTo: downloadsSlot.trailingAnchor),
-        view.topAnchor.constraint(equalTo: downloadsSlot.topAnchor),
-        view.bottomAnchor.constraint(equalTo: downloadsSlot.bottomAnchor),
-      ])
-    }
     row.orientation = .horizontal
     row.alignment = .centerY
     row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.Footer.inset, bottom: 0, right: Metrics.Footer.inset)
     // The buttons keep their places while the New Space form hides them.
     row.detachesHiddenViews = false
-    row.addView(downloadsSlot, in: .leading)
+    row.addView(downloads, in: .leading)
     row.addView(switcher, in: .center)
     row.addView(plus, in: .trailing)
-    row.setCustomSpacing(Metrics.Footer.switcherLeadingGap, after: downloadsSlot)
+    row.setCustomSpacing(Metrics.Footer.switcherLeadingGap, after: downloads)
     row.setCustomSpacing(Metrics.Footer.switcherTrailingGap, after: switcher)
     addSubview(constrained: row)
     // The row ends at the footer's edge, whatever the strip holds: a strip
@@ -145,9 +133,8 @@ final class SidebarFooterView: NSView {
       // Out of sight, of the mouse and of VoiceOver, keeping its place.
       button.isHidden = creating
     }
-    // A click while the list is open only closes it: the transient popover
-    // takes the press, and the button must not then open it again.
-    downloads.ignoresClicks = model.isDownloadsListOpen
+    downloads.isListOpen = model.isDownloadsListOpen
+    downloads.hasList = !model.downloads.isEmpty
     switcher.isWindowKey = isWindowKey
   }
 
@@ -170,11 +157,23 @@ final class SidebarFooterView: NSView {
     super.updateConstraints()
   }
 
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    hover.update()
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    hover.update()
+  }
+
   /// Where the downloads button is, in the footer's coordinates, for the
   /// popups that hang from it; the window asks when it needs one.
   func controlFrames() -> [AnchorControl: CGRect] {
     [.downloads: downloads.convert(downloads.bounds, to: self)]
   }
+
+  var downloadsButton: NSView { downloads }
 
   /// A download's glyph lands on the downloads button, which catches it.
   func catchDownloadLanding() {
@@ -184,17 +183,14 @@ final class SidebarFooterView: NSView {
   /// The footer's empty space moves the window, as the rest of the sidebar's.
   override func hitTest(_ point: NSPoint) -> NSView? {
     let hit = super.hitTest(point)
-    return [self, row, downloadsSlot].contains { $0 === hit } ? nil : hit
+    return [self, row].contains { $0 === hit } ? nil : hit
   }
 }
 
-/// The downloads button's place in the footer's row, with the popover's
-/// anchor over the button.
-private final class DownloadsSlot: NSView {}
-
 /// The downloads button, 32 pt as in Arc's footer, with the running
 /// downloads' progress on the glyph's circle and a dot for unseen downloads.
-/// Its glyph dips to catch a download's glyph as it lands.
+/// Its glyph dips to catch a download's glyph as it lands. The pointer over it
+/// opens the downloads list, and a click shows the latest download in Finder.
 final class DownloadsButtonView: IconButton {
   private let glyphView: DownloadsGlyph
   /// The catch, under this key on the glyph's layer.
@@ -210,17 +206,66 @@ final class DownloadsButtonView: IconButton {
     set { glyphView.hasUnseen = newValue }
   }
 
+  /// The pointer came over it, or left it.
+  var onHover: (Bool) -> Void = { _ in }
+  /// Whether there's a latest download for a click to show, asked as the pointer
+  /// comes over the button.
+  var hasLatest: () -> Bool = { false }
+  /// Opens and closes the downloads list, for VoiceOver.
+  var onToggleList: () -> Void = {}
+  var isListOpen = false
+  /// Whether there's a download to list.
+  var hasList = false
+
+  static let name = String(
+    localized: "Downloads", bundle: #bundle,
+    comment: """
+      What VoiceOver reads for the downloads button at the bottom of the sidebar, and for the list of recent downloads \
+      over it.
+      """)
+  /// The tooltip says what a click does.
+  static let showLatest = String(
+    localized: "Show latest download in Finder", bundle: #bundle,
+    comment: "Tooltip of the downloads button at the bottom of the sidebar, while its latest download's file is there.")
+  static let openFolder = String(
+    localized: "Open downloads folder", bundle: #bundle,
+    comment: "Tooltip of the downloads button at the bottom of the sidebar, with no latest download to show in Finder.")
+
   init() {
     let glyph = DownloadsGlyph()
     glyphView = glyph
     super.init(
       glyph: .view(glyph), size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
-    help = String(
-      localized: "Downloads", bundle: #bundle,
-      comment: "Tooltip of the downloads button at the bottom of the sidebar, which lists recent downloads.")
+    help = Self.showLatest
+    accessibilityText = Self.name
     setAccessibilityIdentifier("clair.downloads")
     // Its own layer, which the catch moves.
     glyph.wantsLayer = true
+  }
+
+  override func hoverChanged(_ isHovered: Bool) {
+    if isHovered { help = hasLatest() ? Self.showLatest : Self.openFolder }
+    super.hoverChanged(isHovered)
+    onHover(isHovered)
+  }
+
+  /// The list opens under a pointer, so VoiceOver gets an action that opens it.
+  override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+    guard hasList else { return nil }
+    let name =
+      isListOpen
+      ? String(
+        localized: "Hide Downloads", bundle: #bundle,
+        comment: "VoiceOver's action on the sidebar's downloads button that closes the list of recent downloads.")
+      : String(
+        localized: "Show Downloads", bundle: #bundle,
+        comment: "VoiceOver's action on the sidebar's downloads button that opens the list of recent downloads.")
+    return [
+      NSAccessibilityCustomAction(name: name) { [weak self] in
+        MainActor.assumeIsolated { self?.onToggleList() }
+        return true
+      }
+    ]
   }
 
   /// The glyph's layer, which the catch moves.

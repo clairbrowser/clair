@@ -28,7 +28,8 @@ struct PinWindow {
       // which another suite starts, is shared and kept in the real defaults.
       browser: browser, spaces: browser.spaces, protectedMedia: ProtectedMediaModel(siteOf: FakeHost.site),
       preferences: SidebarPreferences(defaults: defaults), peekPreference: PeekPreference(defaults: defaults),
-      pinsPreferences: PinsPreferences(defaults: defaults))
+      pinsPreferences: PinsPreferences(defaults: defaults),
+      downloadsTipPreference: DownloadsTipPreference(defaults: defaults))
     browser.clairWindow = controller
   }
 

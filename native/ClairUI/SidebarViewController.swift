@@ -163,6 +163,10 @@ struct WindowControlsPlacement: Equatable {
 /// update banner's slot and the footer, with no gaps but the list's top
 /// padding.
 ///
+/// Over the bottom of them all but the footer shows the downloads list, while the
+/// pointer is on the footer's downloads button or on it, and what's behind it
+/// goes meanwhile (`DownloadsListShade`).
+///
 /// It also holds what lies between them: the pointer being over the sidebar,
 /// which shows the URL field's buttons and Clear; the window drag from its
 /// empty areas; the favorites' drop zone's opener above the Space header; the
@@ -171,7 +175,8 @@ struct WindowControlsPlacement: Equatable {
 /// for when it needs one.
 ///
 /// It reads the model in `updateConstraints()`, which AppKit runs again when
-/// what it read changes; the banner's slide is an effect of the model.
+/// what it read changes; the banner's slide and the downloads list's shade are
+/// effects of the model.
 final class SidebarRootView: NSView {
   /// The pill shows, and the complete card closes, by sliding 15 pt down
   /// and fading, with ease-in over 0.12 s, as the list makes and takes back
@@ -205,6 +210,9 @@ final class SidebarRootView: NSView {
   private var banner: UpdateBannerView?
   private var bannerBottom: NSLayoutConstraint?
   private var bannerEffect: ModelEffect?
+  private(set) var downloadsList: DownloadsListView?
+  private(set) var downloadsShade: DownloadsListShade?
+  private var downloadsEffect: ModelEffect?
   /// Counts the slot's slides, so an earlier one's end doesn't end a later
   /// one.
   private var slotMotion = 0
@@ -235,7 +243,10 @@ final class SidebarRootView: NSView {
     let favorites = FavoritesView(model: model, actions: actions)
     let opener = FavoritesOpenerView(favorites: favorites)
     let pager = SpacePagerView(model: model, actions: actions)
-    let footer = SidebarFooterView(model: model, actions: actions)
+    let downloadsHover = DownloadsListHover(model: model)
+    let footer = SidebarFooterView(model: model, actions: actions, downloadsHover: downloadsHover)
+    let downloadsList = DownloadsListView(model: model, actions: actions, pointer: downloadsHover)
+    downloadsList.reducesMotion = { [weak self] in self?.reducesMotion() ?? false }
     let players = MediaPlayerStackView(model: model, actions: actions)
     players.reducesMotion = { [weak self] in self?.reducesMotion() ?? false }
     players.layoutSidebar = { [weak self] in self?.layoutSubtreeIfNeeded() }
@@ -260,13 +271,21 @@ final class SidebarRootView: NSView {
     // Over the column, where it takes only drags.
     addSubview(constrained: opener)
     let openerBottom = opener.bottomAnchor.constraint(equalTo: favorites.bottomAnchor)
+    addSubview(constrained: downloadsList)
     NSLayoutConstraint.activate([
       column.leadingAnchor.constraint(equalTo: leadingAnchor), column.trailingAnchor.constraint(equalTo: trailingAnchor),
       column.topAnchor.constraint(equalTo: topAnchor), column.bottomAnchor.constraint(equalTo: bottomAnchor),
       slotHeight, opener.leadingAnchor.constraint(equalTo: leadingAnchor),
       opener.trailingAnchor.constraint(equalTo: trailingAnchor), opener.topAnchor.constraint(equalTo: topAnchor),
-      openerBottom,
+      openerBottom, downloadsList.leadingAnchor.constraint(equalTo: leadingAnchor),
+      downloadsList.trailingAnchor.constraint(equalTo: trailingAnchor),
+      downloadsList.bottomAnchor.constraint(
+        equalTo: footer.topAnchor, constant: DownloadsListView.reach - Metrics.DownloadsList.bottomInset),
     ])
+    self.downloadsList = downloadsList
+    downloadsShade = DownloadsListShade(tabs: pager)
+    pager.onLayout = { [weak self] in self?.placeDownloadsList() }
+    downloadsList.onLayout = { [weak self] in self?.placeDownloadsList() }
     self.top = top
     self.favorites = favorites
     self.opener = opener
@@ -275,7 +294,7 @@ final class SidebarRootView: NSView {
     self.footer = footer
     self.players = players
     hoverChanged(hover.isHovered)
-    if window != nil { startBannerEffect() }
+    if window != nil { startEffects() }
     needsUpdateConstraints = true
   }
 
@@ -285,9 +304,10 @@ final class SidebarRootView: NSView {
     if window == nil {
       // Out of its window, the slot draws no frames: a slide ends at once.
       bannerEffect = nil
+      downloadsEffect = nil
       endSlotMotion()
     } else if top != nil {
-      startBannerEffect()
+      startEffects()
     }
   }
 
@@ -329,9 +349,10 @@ final class SidebarRootView: NSView {
 
   // MARK: The banner
 
-  private func startBannerEffect() {
+  private func startEffects() {
     guard bannerEffect == nil else { return }
     bannerEffect = ModelEffect { [weak self] in self?.followBanner() }
+    downloadsEffect = ModelEffect { [weak self] in self?.followDownloadsList() }
   }
 
   /// Shows the banner in its slot, or slides the slot out, keeping the last
@@ -348,6 +369,8 @@ final class SidebarRootView: NSView {
       guard let self else { return }
       self.showBanner(shown, animated: animated)
       self.banner?.reservesOpenRoom = hasPlayers
+      // One that comes while the downloads list is over it stays out of sight.
+      self.shadeDownloadsList()
     }
   }
 
@@ -449,6 +472,31 @@ final class SidebarRootView: NSView {
     slotHeight.constant = 0
   }
 
+  // MARK: The downloads list
+
+  private func followDownloadsList() {
+    _ = model.isDownloadsListOpen
+    ModelEffect.untracked { [weak self] in self?.shadeDownloadsList() }
+  }
+
+  private func shadeDownloadsList() {
+    guard let downloadsShade else { return }
+    let others = [players, banner].compactMap { $0 as NSView? }
+    downloadsShade.show(
+      model.isDownloadsListOpen, others: others, animated: window?.isVisible == true && !reducesMotion())
+  }
+
+  /// The list has the room from the Space's header down, and what's behind it
+  /// clears from its top. The tab list and the downloads list say when either was
+  /// laid out.
+  private func placeDownloadsList() {
+    guard let downloadsList, let pager, let footer else { return }
+    downloadsList.room = DownloadsLogic.rows(
+      fitting: footer.convert(footer.bounds, to: self).minY - Metrics.DownloadsList.bottomInset
+        - pager.convert(pager.bounds, to: self).minY)
+    downloadsShade?.place(listTop: pager.convert(downloadsList.bounds, from: downloadsList).minY + 1)
+  }
+
   // MARK: Hover
 
   private func hoverChanged(_ isHovered: Bool) {
@@ -471,6 +519,9 @@ final class SidebarRootView: NSView {
     return frames
   }
 
+  /// The footer's downloads button, for what hangs from it.
+  var downloadsButton: NSView? { footer?.downloadsButton }
+
   /// A download's glyph lands on the footer's downloads button.
   func catchDownloadLanding() {
     footer?.catchDownloadLanding()
@@ -481,6 +532,10 @@ final class SidebarRootView: NSView {
   /// A press on the column's own room, between the sections, is the root's.
   override func hitTest(_ point: NSPoint) -> NSView? {
     let hit = super.hitTest(point)
+    // What the downloads list cleared takes no press as it fades.
+    if model.isDownloadsListOpen, let hit, [players, banner].contains(where: { $0.map(hit.isDescendant(of:)) ?? false }) {
+      return self
+    }
     return hit === column || hit === slot ? self : hit
   }
 

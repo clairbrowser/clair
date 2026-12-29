@@ -358,6 +358,57 @@ enum Metrics {
     static let glyphWeight = NSFont.Weight.medium
   }
 
+  /// The downloads list, over the bottom of the tab list.
+  enum DownloadsList {
+    /// A row, which its hover fill takes, and the room between two.
+    static let rowHeight: CGFloat = 48
+    static let spacing: CGFloat = 8
+    static let cornerRadius: CGFloat = 10
+    /// The rows' room from the sidebar's sides, and from the footer.
+    static let inset: CGFloat = 4
+    static let bottomInset: CGFloat = 2
+    /// The picture, in from the row's leading edge, and where the text starts.
+    static let pictureSize: CGFloat = 40
+    static let pictureInset: CGFloat = 4
+    static let pictureCornerRadius: CGFloat = 6
+    static let textLeading: CGFloat = 57
+    /// The least room between the text and the row's end, or its controls.
+    static let textTrailing: CGFloat = 8
+    /// The middles of the name's and the status's lines, from the row's: the
+    /// lines overlap by a point.
+    static let nameRise: CGFloat = 6.5
+    static let statusDrop: CGFloat = 8.5
+    static let nameFontSize: CGFloat = 14
+    static let statusFontSize: CGFloat = 12
+    /// A running download's badge, in its picture's place.
+    static let badgeSize: CGFloat = 24
+    static let badgeRingWidth: CGFloat = 2
+    /// A row's button, its glyph, and its room from the row's end.
+    static let buttonSize: CGFloat = 24
+    static let buttonGlyphSize: CGFloat = 12
+    static let buttonInset: CGFloat = 5
+    /// How far the pointer goes before a press on a row drags its file.
+    static let dragDistance: CGFloat = 3
+    /// Opening, the rows fan out of a stack over the button on this spring,
+    /// from this far below their places, and this much further for each row
+    /// under them.
+    static let openSpring = SpringCurve(response: 2 * .pi / 45, dampingRatio: 1)
+    static let openOffset: CGFloat = 24
+    static let openStep: CGFloat = 42
+    /// Closing, they fall this far as they fade, the lowest first.
+    static let closeOffset: CGFloat = 56
+    static let closeDuration: TimeInterval = 0.11
+    static let closeStagger: TimeInterval = 0.015
+    /// The tab list is clear behind the rows, and fades in over this much above
+    /// them.
+    static let shadeHeight: CGFloat = 170
+    /// How fast what's behind the list goes, and comes back once the rows have
+    /// gone.
+    static let shadeOpenDuration: TimeInterval = 0.18
+    static let shadeCloseDuration: TimeInterval = 0.13
+    static let shadeCloseDelay: TimeInterval = 0.11
+  }
+
   /// The sidebar's media player, mostly as measured in Arc
   /// (docs/reference/arc-media-player.md).
   enum MediaPlayer {

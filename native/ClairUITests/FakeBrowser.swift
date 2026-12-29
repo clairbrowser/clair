@@ -369,10 +369,13 @@ final class FakeDownload: NSObject, ClairDownload {
   let warningText: String?
   let canResume: Bool
   let isSeen: Bool
+  let timeLeft: TimeInterval
+  let finishedAt: Date?
 
   init(
     id: String, fileName: String, state: DownloadState = .inProgress, received: Int64 = 0, total: Int64 = 0,
-    needsDecision: Bool = false, canResume: Bool = false, seen: Bool = false, warning: String? = nil
+    needsDecision: Bool = false, canResume: Bool = false, seen: Bool = false, warning: String? = nil,
+    timeLeft: TimeInterval = -1, finishedAt: Date? = nil
   ) {
     downloadID = id
     self.fileName = fileName
@@ -383,6 +386,8 @@ final class FakeDownload: NSObject, ClairDownload {
     warningText = warning ?? (needsDecision ? "This file may be dangerous" : nil)
     self.canResume = canResume
     isSeen = seen
+    self.timeLeft = timeLeft
+    self.finishedAt = finishedAt
   }
 }
 
@@ -1123,8 +1128,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
 
   /// Reports a download starting from this window, as Chromium does once its
   /// save path is decided.
-  func startDownload(_ downloadID: String) {
-    clairWindow?.downloadDidStart(downloadID)
+  func startDownload(_ downloadID: String, fromPage: Bool = true) {
+    clairWindow?.downloadDidStart(downloadID, fromPage: fromPage)
   }
 
   /// Closes the window as Chromium does once its tabs have closed.
@@ -1705,6 +1710,11 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func answerExtensionPrompt(_ promptID: Int, accepted: Bool) {
     record("answerPrompt \(promptID) \(accepted)")
   }
+  /// Where the finished downloads' files are; one that isn't here is gone.
+  var downloadedFiles: [String: URL] = [:]
+  var latestDownload: String?
+  func file(ofDownload downloadID: String) -> URL? { downloadedFiles[downloadID] }
+  func latestDownloadedFile() -> URL? { latestDownload.flatMap { downloadedFiles[$0] } }
   func openDownload(_ downloadID: String) { record("openDownload \(downloadID)") }
   func showDownloadInFinder(_ downloadID: String) { record("showDownload \(downloadID)") }
   func cancelDownload(_ downloadID: String) { record("cancelDownload \(downloadID)") }
@@ -1799,7 +1809,7 @@ final class RecordingWindow: NSObject, ClairWindow {
   func downloadsDidChange(_ downloads: [any ClairDownload], progress: DownloadProgress) {
     calls.append("downloads \(downloads.count)")
   }
-  func downloadDidStart(_ downloadID: String) { calls.append("downloadStarted \(downloadID)") }
+  func downloadDidStart(_ downloadID: String, fromPage: Bool) { calls.append("downloadStarted \(downloadID)") }
   func browserDidClose() { calls.append("closed") }
   func closeSelection() -> Bool { false }
   func peekDidKeepEscape(for duration: TimeInterval) { calls.append("keptEscape \(duration)") }

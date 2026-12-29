@@ -216,8 +216,8 @@ final class ProfilesTests: NativeWindowTestCase {
     let onlyHome = await Harness.wait(for: 30) { try await browser.pageTargets().count == 1 }
     try require(onlyHome, "Work's tabs didn't close: \(try await browser.pageTargets().map(\.url))")
     try await browser.openDownloads(count: 2, "Work has no tab")
-    let row = browser.downloadRows[0]
-    XCTAssertTrue(row.label.contains("slow.bin"), "The newest download isn't first: \(row.label)")
+    let row = browser.downloadRows[1]
+    XCTAssertTrue(row.label.contains("slow.bin"), "The newest download isn't last: \(row.label)")
     browser.clickButton(ofDownload: row)
     // Nothing keeps Work loaded now, so its rows may go too.
     let cancelled = await Harness.wait(for: 30) { !value().hasSuffix("%") }

@@ -856,23 +856,33 @@ struct SidebarFooterTests {
     #expect(button.accessibilityValue() as? String == "New")
   }
 
+  /// The pointer over the button opens the list, and its tooltip says what a click
+  /// does then, with a latest download to show or without. VoiceOver, with no
+  /// pointer, opens and closes the list with an action.
   @Test func theDownloadsButtonOpensTheList() throws {
     let button = try #require(view("clair.downloads") as? IconButton)
-    window.orderFront(nil)
-    defer { window.orderOut(nil) }
-    button.onClick()
+    #expect(button.accessibilityCustomActions() == nil)
+    w.browser.setDownloads([FakeDownload(id: "a", fileName: "a.txt", state: .complete)])
     settle()
+    #expect(button.accessibilityLabel() == "Downloads")
+    button.hoverChanged(true)
     #expect(w.model.isDownloadsListOpen)
-    #expect(footer.popover?.isShown == true)
-    // A click while it's open goes to the popover, which closes.
-    #expect(button.ignoresClicks)
-    footer.popover?.performClose(nil)
-    // After the popover's closing animation.
-    #expect(wait { !w.model.isDownloadsListOpen && footer.popover == nil })
+    #expect(button.help == "Open downloads folder")
+    button.hoverChanged(false)
+    w.browser.latestDownload = "a"
+    w.browser.downloadedFiles["a"] = URL(filePath: "/nowhere/a.txt")
+    button.hoverChanged(true)
+    #expect(button.help == "Show latest download in Finder")
+    button.hoverChanged(false)
+    w.model.showDownloadsList(false)
     settle()
-    #expect(!w.model.isDownloadsListOpen)
-    #expect(footer.popover == nil)
-    #expect(!button.ignoresClicks)
+    for (name, opens) in [("Show Downloads", true), ("Hide Downloads", false)] {
+      let action = try #require(button.accessibilityCustomActions()?.first)
+      #expect(action.name == name)
+      _ = action.handler?()
+      settle()
+      #expect(w.model.isDownloadsListOpen == opens)
+    }
   }
 
   /// The downloads button's frame, which Chromium's bubbles may hang from,

@@ -624,8 +624,10 @@ struct DownloadProgressTests {
     #expect(ring(DownloadProgress(count: 0, isIndeterminate: false, fraction: 0)) == nil)
   }
 
-  @Test func noRingWhileAnySizeIsUnknown() {
-    #expect(ring(DownloadProgress(count: 2, isIndeterminate: true, fraction: 0.4)) == nil)
+  /// Those of unknown size are left out: an empty ring when that's all of them.
+  @Test func unknownSizesAreLeftOut() {
+    #expect(ring(DownloadProgress(count: 2, isIndeterminate: true, fraction: 0.4)) == 0.4)
+    #expect(ring(DownloadProgress(count: 1, isIndeterminate: true, fraction: 0)) == 0)
   }
 
   @Test func unchangedProgressLeavesTheModelAlone() {
