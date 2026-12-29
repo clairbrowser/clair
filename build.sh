@@ -13,9 +13,10 @@ Usage: ./build.sh [-c] [-d] [-k] [-j JOBS] [-s SDK_PATH] [-t SECONDS] [STAGE...]
 
 Stages (run in the order given; default: all):
   fetch      Retrieve the Chromium source into build/src
-  prepare    Prune binaries, apply all patches, copy engine/overlay/, rebrand UI
-             strings, replace the icon and logos, apply domain substitution
-             and unpack platform toolchains.
+  prepare    Prune binaries, apply all patches, add the crates in
+             engine/crates.ini, copy engine/overlay/, rebrand UI strings,
+             replace the icon and logos, apply domain substitution and
+             unpack platform toolchains.
   update     Bring a tree prepared with -k up to date with Clair's patches
              in place, so ninja rebuilds only what changed. Falls back to
              "fetch prepare" when the tree can't be updated in place.
@@ -147,8 +148,9 @@ print_patch_tool() {
   echo "patch: $(command -v patch || echo "not found") ($(patch --version 2>/dev/null | head -n 1))"
 }
 
-# Clair's layer: its patch series, the overlay, UI string rebranding, the icon
-# and logos, and domain substitution, applied to the tree in $1.
+# Clair's layer: its patch series, its Rust crates, the overlay, UI string
+# rebranding, the icon and logos, and domain substitution, applied to the tree
+# in $1.
 apply_layer() {
   local tree="$1"
   # Without fuzz, so a patch whose context has changed fails. Upstream's own
@@ -171,6 +173,11 @@ apply_layer() {
     exit 1
   fi
   rm -f "$failed_list"
+  # The Rust crates Clair's code needs that Chromium's tree lacks. They're part
+  # of the layer, not of the base, so a change to them updates the tree in
+  # place. The overlay has their BUILD.gn files.
+  python3 "$_engine_dir/steps/add-crates.py" "$_main_repo/utils" \
+    "$_root_dir/build/download_cache" "$_engine_dir/crates.ini" "$tree"
   # Add Clair's new source files. Fails and names the file if one would shadow
   # a file that Chromium or a patch already has.
   "$_engine_dir/steps/apply-overlay.sh" "$tree" "$_engine_dir/overlay"
@@ -254,7 +261,8 @@ stage_prepare() {
   fi
   # Old versions of the downloads stay in the cache otherwise.
   python3 "$_engine_dir/steps/prune-download-cache.py" "$_main_repo/utils" \
-    "$_root_dir/build/download_cache" "$_main_repo/downloads.ini" "$_engine_dir/downloads-arm64.ini"
+    "$_root_dir/build/download_cache" "$_main_repo/downloads.ini" "$_engine_dir/downloads-arm64.ini" \
+    "$_engine_dir/crates.ini"
 
   if $_keep_base; then
     if python3 "$_sync_tree" clone "$_src_dir" "$_base_dir"; then

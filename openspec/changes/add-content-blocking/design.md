@@ -48,6 +48,8 @@ The author chose two over `docs/CONTRIBUTING.md`'s usual one. The runtime suite 
 
 Within the first, the crates come first because they carry the build risk. They are added in Clair's layer (D3), so the runner updates its tree in place for them as for a patch.
 
+The first went in as two, task group 1 and then groups 2 and 3, because CodeRabbit reviews no more than 100 files at a time and the crates' build files are over 50.
+
 *Alternatives.* Seven pull requests, the plan's first form, had smaller reviews but seven rounds of checks and three engine keys on `main`. Interface first, against a stub host, would show progress sooner, but its switches would do nothing in a release, and the contract would be designed before the engine that implements it.
 
 ### D2. adblock-rust in the engine, behind one `cxx` bridge
@@ -120,7 +122,7 @@ Chromium's tree already has, at versions `adblock` 0.14.0 accepts, `base64` 0.23
 
 **`thiserror` 2, not 1.** `adblock` declares `thiserror = "1.0"`, and the tree has 2.0.21. GN doesn't read the declaration, and `adblock` uses only `#[derive(Error)]` with `#[error("…")]`, which both take, so its `BUILD.gn` depends on the tree's `thiserror/v2`. No second epoch is downloaded.
 
-**Three of the tree's crates need a small change,** in `engine/patches/clair/content-blocking-crates.patch`: `regex/v1/BUILD.gn` and `siphasher/v1/BUILD.gn` are marked `testonly = true`, and `bitflags/v2/BUILD.gn` is built without the `serde` feature `adblock` derives from (the feature `serde` with `serde_core`, and a dependency on `serde_core/v1`). Brave patches `bitflags` the same way.
+**Four of the tree's crates need a small change,** in `engine/patches/clair/content-blocking-crates.patch`: `regex/v1/BUILD.gn` and `siphasher/v1/BUILD.gn` are marked `testonly = true`; `aho_corasick/v1/BUILD.gn`, which `regex` needs and nothing Chromium ships uses, says `allow_unsafe = false` although the crate has unsafe code, so it can't compile; and `bitflags/v2/BUILD.gn` is built without the `serde` feature `adblock` derives from (the features `serde` and `serde_core`, and a dependency on `serde_core/v1`). Brave patches `aho_corasick` and `bitflags` the same way.
 
 *Checked:* `adblock` 0.14.0 compiled outside Chromium with the tree's own `rustc`, with the features of D2, `thiserror` 2.0.21 and the tree's versions of the crates it has (but for `serde`, 1.0.230, since 1.0.229 has been withdrawn from crates.io). What's left to find out is GN's side.
 
@@ -316,7 +318,7 @@ The crate has its own tests upstream; the runtime test shows the bridge works.
 ## Risks / Trade-offs
 
 - **[The crates don't build under GN as hoped]** → They compile with the tree's own `rustc` and versions, and Brave builds nearly the same set with GN (D3), so what's left is build files. They come first, and the fallback is committing the crates to the overlay.
-- **[A Chromium update moves a hook, or a crate]** → Small hunks, each a call into the overlay, and changes of a few lines to three crates' build files. The engine update pull request's patch check names any that stop applying. A crate that the tree drops or moves to another epoch shows only when the engine compiles, so `docs/building.md`'s "Updating the engine" gains a step: check `adblock`'s dependencies against the new tree's `Cargo.lock`.
+- **[A Chromium update moves a hook, or a crate]** → Small hunks, each a call into the overlay, and changes of a few lines to four crates' build files. The engine update pull request's patch check names any that stop applying. A crate that the tree drops or moves to another epoch shows only when the engine compiles, so `docs/building.md`'s "Updating the engine" gains a step: check `adblock`'s dependencies against the new tree's `Cargo.lock`.
 - **[A list breaks a site]** → The Site Control Center's switch, and cookie banners off by default with a warning on the switch.
 - **[The defaults change every other test and probe launch]** → The app's copies of EasyList and EasyPrivacy block in them too. The runtime suite's pages are local and named by no list, and the night after the second pull request is read whole.
 - **[Rebuilding with many regional lists on is slow]** → It's off the main thread and requests pass meanwhile. About 0.3 seconds with every list on (D5); task 2.11 measures it in Clair.
