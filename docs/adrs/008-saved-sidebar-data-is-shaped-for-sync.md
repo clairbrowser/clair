@@ -35,7 +35,7 @@ Chosen option: "One record for each item, with its place and a sort key". A chan
 2. **No record lists its children,** so an item's place is stored once.
 3. **A pinned tab names its Space as well as its folder.** The folder's Space wins while the folder exists, and the tab's own is where it shows when another Mac deleted the folder.
 4. **A Space and a favorite name their profile by an ID of Clair's own** (`clair.profiles` maps it to a directory). "Profile 1" on one Mac isn't "Profile 1" on another, and the map is each Mac's.
-5. **What belongs to one Mac stays out of the records:** whether a folder is open (`clair.closed_groups`), the Space each window shows, the Space shown last, the tabs' session tags, and the removals Restore Last Closed Tab remembers.
+5. **What belongs to one Mac stays out of the records:** whether a folder is open (`clair.closed_groups`), the Space each window shows, the Space shown last, the tabs' session tags, and the removals Restore Last Closed Tab remembers. A pinned split's ratio and the pane focused last in it are the split's own, as its name is, and stay in its record.
 
 The stores are in Local State, not in a profile's preferences or `UserDefaults`: Local State is read before any profile loads, it follows `--user-data-dir`, and it is where Chromium keeps the profile list the records refer to.
 
