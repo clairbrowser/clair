@@ -149,7 +149,9 @@ refuses "a page in place of the tracking parameters" "Clair can't read"
 cp "$workdir/query-filter.json" "$brave/query-filter.json"
 refuses "a tag that isn't a release's" "not a release" --ublock ../main
 refuses "a release there isn't" "can't fetch" --ublock 9.9.9
-sed -i '' "s/'shared.fn' \] },\$/'gone.fn' ] },/" "$ublock/src/js/resources/scriptlets.js"
+# Not in place, which GNU sed and macOS's write differently.
+sed "s/'shared.fn' \] },\$/'gone.fn' ] },/" "$ublock/src/js/resources/scriptlets.js" >"$workdir/scriptlets.js"
+mv "$workdir/scriptlets.js" "$ublock/src/js/resources/scriptlets.js"
 pack 1.2.4
 refuses "a scriptlet that needs what there isn't" "needs gone.fn" --ublock 1.2.4
 

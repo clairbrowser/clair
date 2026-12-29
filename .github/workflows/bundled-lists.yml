@@ -1,0 +1,128 @@
+# Keeps one pull request open, from the branch bundled-lists-update, while the
+# content blocking files Clair ships are older than their publishers': uBlock
+# Origin's scriptlets and stand-ins, and Brave's list of tracking parameters.
+# They only ever change with the app (docs/content-blocking.md). It never merges.
+#
+# Two jobs, because the refresh runs JavaScript from uBlock Origin's release: the
+# first does that with no secret and a token that only reads, and the second has
+# the App's token and runs nothing the first one made. The App is the engine
+# update's, since a pull request opened with a workflow's own token starts no
+# checks.
+#
+# Once a week, or by hand: gh workflow run bundled-lists.yml
+name: Bundled lists
+
+on:
+  schedule:
+    - cron: "11 15 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bundled-lists
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Fetch the newest files
+    # The second job's environment is limited to main, and so is what this is for.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # With a token, since GitHub limits requests without one by address, which
+      # hosted runners share. The next step, which runs the release's code, has
+      # none.
+      - name: Find uBlock Origin's latest release
+        id: ublock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh api repos/gorhill/uBlock/releases/latest --jq .tag_name)"
+          if [[ ! "$tag" =~ ^[0-9][0-9A-Za-z.]*$ ]]; then
+            echo "::error::Not a release of uBlock Origin: $tag"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch and convert the files
+        env:
+          TAG: ${{ steps.ublock.outputs.tag }}
+        run: |
+          mkdir "$RUNNER_TEMP/lists"
+          ./scripts/update-bundled-lists.sh --ublock "$TAG" --out "$RUNNER_TEMP/lists" | tee "$RUNNER_TEMP/summary.txt"
+          mv "$RUNNER_TEMP/summary.txt" "$RUNNER_TEMP/lists/"
+
+      - name: Hand the files over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundled-lists
+          path: ${{ runner.temp }}/lists
+          if-no-files-found: error
+          retention-days: 7
+
+  pull-request:
+    name: Bundled lists pull request
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the App's client ID and private key; limited to main.
+    environment: engine-update
+    steps:
+      - name: Get the App's token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ENGINE_UPDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ENGINE_UPDATE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ steps.app.outputs.token }}
+          persist-credentials: false
+
+      - name: Take the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundled-lists
+          path: ${{ runner.temp }}/lists
+
+      - name: Find the App's bot user
+        id: bot
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          if [[ ! "$SLUG" =~ ^[a-z0-9-]+$ ]]; then
+            echo "::error::Unexpected App slug: $SLUG"
+            exit 1
+          fi
+          id="$(gh api "users/$SLUG%5Bbot%5D" --jq .id)"
+          if [[ ! "$id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not find the user ${SLUG}[bot]"
+            exit 1
+          fi
+          {
+            echo "name=${SLUG}[bot]"
+            echo "email=$id+${SLUG}[bot]@users.noreply.github.com"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open, update or close the pull request
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT_NAME: ${{ steps.bot.outputs.name }}
+          BOT_EMAIL: ${{ steps.bot.outputs.email }}
+        run: ./scripts/bundled-lists-pr.sh "$RUNNER_TEMP/lists"

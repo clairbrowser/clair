@@ -35,7 +35,7 @@ Every check, and the time it should stay under. The whole merge gate (`.github/w
 | Check | What it does | Runs for | Runner | Goal |
 | --- | --- | --- | --- | --- |
 | `Lint` | shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the ClairUI project's format | Every pull request push and merge group | Linux | 1 min |
-| `Script tests (Linux)` | The tests of the scripts that run on Linux: the engine update, the translation sync, the gate's own, the steps the patch check runs | The same, when `linux_scripts` changed | Linux | 1 min |
+| `Script tests (Linux)` | The tests of the scripts that run on Linux: the engine update, the bundled lists, the translation sync, the gate's own, the steps the patch check runs | The same, when `linux_scripts` changed | Linux | 1 min |
 | `Engine key`, `Engine check` | Works out the engine key; passes when it is unchanged or its engine is published | Every pull request push and merge group | Linux | 1 min |
 | `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos (`./build.sh -c fetch prepare`). Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | Linux | 15 min |
 | `ClairUI tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |

@@ -76,7 +76,11 @@ The catalog is `core/block_lists.cc`. A list's `id` is stored in preferences and
 
 ### Refreshing what ships in the app
 
-EasyList and EasyPrivacy block from the app's copies until the first download. Brave's list of tracking parameters, and uBlock Origin's scriptlets and stand-ins, only ever come with the app. Before a release, when the copies are more than a month or so old, or when the script says the lists name scriptlets the release lacks:
+EasyList and EasyPrivacy block from the app's copies until the first download. Brave's list of tracking parameters, and uBlock Origin's scriptlets and stand-ins, only ever come with the app.
+
+`.github/workflows/bundled-lists.yml` refreshes them once a week. It keeps one pull request open from `bundled-lists-update` while uBlock Origin's resources or the tracking parameters are newer than the repository's, with the day's EasyList and EasyPrivacy, which never open one by themselves. The description names what changed, since `resources.json` is in Base64, and any scriptlet the lists name that the release lacks. Closing it without merging declines those versions. It acts as the engine update App ([Building](building.md#the-engine-update-app)), and the code that runs uBlock Origin's JavaScript has no access to the App's token.
+
+By hand, `gh workflow run bundled-lists.yml`, or on this Mac:
 
 ```sh
 scripts/update-bundled-lists.sh
