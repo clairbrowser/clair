@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair pop-ups page</title>
+<script>
+  const at = (host, path) => `http://${host}:${location.port}/${path}`;
+  const open_ = {
+    ad: () => window.open(at('popups.test', 'pages/link.html?popup')) === null,
+    redirect: () => window.open('/redirect?' + at('popups.test', 'pages/link.html?popup-redirected')) !== null,
+    blank: () => {
+      const opened = window.open('about:blank');
+      setTimeout(() => { opened.location = at('popups.test', 'pages/link.html?popup-from-blank'); }, 200);
+      return opened !== null;
+    },
+    link: () => window.open(at('ads.test', 'pages/link.html?linked')) !== null,
+  };
+</script>

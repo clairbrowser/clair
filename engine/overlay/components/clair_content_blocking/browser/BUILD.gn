@@ -4,12 +4,42 @@
 
 source_set("browser") {
   sources = [
+    "content_blocking_service.cc",
+    "content_blocking_service.h",
+    "filter_checker.cc",
+    "filter_checker.h",
     "filter_engine.cc",
     "filter_engine.h",
+    "list_store.cc",
+    "list_store.h",
+    "list_updater.cc",
+    "list_updater.h",
+    "page_filter_host.cc",
+    "page_filter_host.h",
+    "popup_filter.cc",
+    "popup_filter.h",
+    "request_filter.cc",
+    "request_filter.h",
+    "sites.cc",
+    "sites.h",
   ]
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//components/clair_content_blocking/common:mojom",
+    "//components/clair_content_blocking/core",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+    "//url",
+  ]
   deps = [
     "//components/clair_content_blocking/rust:clair_adblock",
-    "//url",
+    "//components/prefs",
+    "//mojo/public/cpp/base",
+    "//mojo/public/cpp/system",
+    "//net",
+    "//net/traffic_annotation",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//third_party/blink/public/common",
   ]
 }

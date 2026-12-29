@@ -438,6 +438,8 @@ void NotifyTab(id<ClairTab> tab);
 void NotifyProtectedMediaRequest(content::WebContents* contents);
 // Pushes the profiles to the observers.
 void NotifyProfiles(NSArray<id<ClairProfile>>* profiles);
+// Tells the observers that the filter lists or the excluded sites changed.
+void NotifyContentBlocking();
 // (spaces spec, "Deleting a Space")
 void DeleteSpace(const std::string& space);
 // Within a profile the tab keeps its page; to a Space of another profile it

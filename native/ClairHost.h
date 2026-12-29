@@ -118,6 +118,16 @@ typedef NS_ENUM(NSInteger, ClairLinkRuleMatch) {
   ClairLinkRuleMatchDomain = 2,
 } NS_SWIFT_NAME(LinkRuleMatch);
 
+// The four sections the filter lists are in.
+typedef NS_ENUM(NSInteger, ClairBlockListSection) {
+  ClairBlockListSectionAds = 0,
+  ClairBlockListSectionTrackers = 1,
+  ClairBlockListSectionCookieBanners = 2,
+  // One per language or region.
+  ClairBlockListSectionRegional = 3,
+} NS_SWIFT_NAME(BlockListSection);
+
+@protocol ClairBlockList;
 @protocol ClairLinkRule;
 @protocol ClairPin;
 @protocol ClairPinnedItem;
@@ -441,6 +451,49 @@ NS_SWIFT_NAME(ClairHost)
 // host when it has none, as localhost, an IP address or a public suffix. Nil
 // for a URL without a host.
 - (nullable NSString *)siteForURL:(NSURL *)url NS_SWIFT_NAME(site(for:));
+
+// --- Content blocking ---
+// Chromium blocks what the filter lists that are on name: requests, pop-ups
+// and parts of pages. Which lists are on and which sites are excluded is for
+// the whole app, incognito windows included, and kept in Chromium's Local
+// State. Changes reach every observer through -[ClairSpacesObserver
+// contentBlockingDidChange], coalesced to once per run-loop turn.
+
+// Every filter list Clair offers, on or not, in the order to show them:
+// section by section.
+@property(nonatomic, readonly, copy) NSArray<id<ClairBlockList>> *blockLists;
+
+// The -listID of every list that's on, in the order of `blockLists`. None until
+// ClairUI sets some.
+@property(nonatomic, readonly, copy) NSArray<NSString *> *enabledBlockListIDs;
+
+// Turns exactly these lists on. IDs that aren't in `blockLists` are ignored. A
+// list turned off stops blocking at once. One turned on starts once Chromium
+// has read it, after downloading it if it has to. Pages that are open keep what
+// was done to them until they reload. `asDefaults` says that they are the
+// defaults and not what the user chose, and leaves `blockListsWereChosen` as it
+// is.
+- (void)setEnabledBlockListIDs:(NSArray<NSString *> *)listIDs
+                    asDefaults:(BOOL)asDefaults NS_SWIFT_NAME(setEnabledBlockListIDs(_:asDefaults:));
+
+// Whether the user ever chose which lists are on.
+@property(nonatomic, readonly) BOOL blockListsWereChosen;
+
+// Starts blocking with the lists that are on. Until then nothing is blocked,
+// whatever is on. ClairUI calls it once, from +startWithHost:, when it has the
+// settings that turn blocking off, after setting the defaults if it does. A
+// later call does nothing.
+- (void)startContentBlocking;
+
+// The sites whose pages nothing is blocked on, each as -siteForURL: gives it,
+// in no order that means anything.
+@property(nonatomic, readonly, copy) NSArray<NSString *> *contentBlockingExcludedSites;
+
+// Excludes `site`, or stops excluding it. It counts for a page by the page's own
+// site, whatever sites its frames are from, and applies when the page next
+// loads.
+- (void)setContentBlockingExcluded:(BOOL)excluded
+                           forSite:(NSString *)site NS_SWIFT_NAME(setContentBlockingExcluded(_:forSite:));
 
 // --- App settings ---
 
@@ -961,6 +1014,21 @@ NS_SWIFT_NAME(ClairLinkRule)
 @property(nonatomic, readonly, copy) ClairSpaceID spaceID;
 @end
 
+// A filter list Clair offers, as a snapshot. Chromium implements it.
+NS_SWIFT_UI_ACTOR
+NS_SWIFT_NAME(ClairBlockList)
+@protocol ClairBlockList <NSObject>
+// What tells it from the others. It never changes.
+@property(nonatomic, readonly, copy) NSString *listID;
+// Its publisher's name for it, which isn't translated.
+@property(nonatomic, readonly, copy) NSString *name;
+@property(nonatomic, readonly) ClairBlockListSection section;
+// Its publisher's page about it.
+@property(nonatomic, readonly, copy) NSURL *homePage;
+// Whether it's on until the user chooses.
+@property(nonatomic, readonly) BOOL isDefault;
+@end
+
 // A bookmark, as a snapshot. Chromium implements it.
 NS_SWIFT_UI_ACTOR
 NS_SWIFT_NAME(ClairBookmark)
@@ -1013,6 +1081,8 @@ NS_SWIFT_NAME(ClairSpacesObserver)
 // -[ClairHost profiles] returns it. A change of a Space's profile arrives
 // through -spacesDidChange:.
 - (void)profilesDidChange:(NSArray<id<ClairProfile>> *)profiles NS_SWIFT_NAME(profilesDidChange(_:));
+// The filter lists that are on, or the sites excluded from blocking, changed.
+- (void)contentBlockingDidChange;
 // A Space's pinned tabs or folders were added, removed, moved, renamed,
 // edited, bound or unbound, a folder was opened or closed, or a pin's title,
 // icon, place against its pinned URL or -isListed changed. `items` is the new

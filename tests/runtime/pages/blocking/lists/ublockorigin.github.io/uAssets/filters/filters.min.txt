@@ -1,0 +1,12 @@
+! Title: The runtime suite's uBlock filters
+! Version: 1
+! Expires: 12 hours
+site.test##.clair-card:has-text(Sponsored)
+site.test##.clair-gone:remove()
+site.test##.clair-by-path:matches-path(/pages/blocking)
+site.test##.clair-by-attribute:matches-attr("data-kind"="/^ad-[0-9]+$/")
+site.test##.clair-styled:style(opacity: 0.5 !important)
+site.test##+js(set-constant, clairFlag, true)
+site.test##+js(trusted-set-local-storage-item, clairConsent, accepted)
+||stub.test^$script,redirect=noop.js
+!#include parts/more.txt

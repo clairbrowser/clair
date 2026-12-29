@@ -19,7 +19,9 @@
 # CLAIR_ENGINE_REPO names), checked against its SHA-256 and cached by key (the
 # three most recently used keys are kept). A key with no published engine
 # stops the script with the engine.yml command that builds it. Arguments after
-# -- go to Clair, after --user-data-dir and --use-mock-keychain.
+# -- go to Clair, after --user-data-dir and --use-mock-keychain. It downloads no
+# filter list, unless they name a list server (docs/content-blocking.md,
+# "Testing").
 #
 # Clair's user defaults (ClairUI's sidebar width and state, Sparkle's state)
 # live in the bundle ID's domain, which an installed Clair shares. They're
@@ -200,11 +202,15 @@ cleanup() {
   "$root/scripts/clean-code-sign-clones.sh" || true
 }
 trap cleanup EXIT
+list_switches=(--clair-content-blocking-no-list-updates)
+for argument in "$@"; do
+  [[ "$argument" != --clair-content-blocking-list-server=* ]] || list_switches=()
+done
 echo "run-local: launching with the profile $profile" >&2
 status=0
 # Crashpad writes to the default data folder even with --user-data-dir
 # (chrome_paths.cc, DIR_CRASH_DUMPS); this keeps it in the profile.
 BREAKPAD_DUMP_LOCATION="$profile/Crashpad" "$app/Contents/MacOS/$product" \
   --user-data-dir="$profile" --use-mock-keychain --no-first-run --no-default-browser-check \
-  "$@" || status=$?
+  ${list_switches[@]+"${list_switches[@]}"} "$@" || status=$?
 exit "$status"

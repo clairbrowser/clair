@@ -1,0 +1,32 @@
+# Copyright 2026 The Clair Authors
+# You can use, redistribute, and/or modify this source code under
+# the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+action("page_filter_script") {
+  visibility = [ ":renderer" ]
+  script = "embed_script.py"
+  sources = [ "page_filter.js" ]
+  outputs = [ "$target_gen_dir/page_filter_script.h" ]
+  args = rebase_path(sources + outputs, root_build_dir)
+}
+
+source_set("renderer") {
+  sources = [
+    "page_filter_agent.cc",
+    "page_filter_agent.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/clair_content_blocking/common:mojom",
+    "//content/public/renderer",
+    "//mojo/public/cpp/bindings",
+  ]
+  deps = [
+    ":page_filter_script",
+    "//gin",
+    "//third_party/blink/public:blink",
+    "//third_party/blink/public/common",
+    "//url",
+    "//v8",
+  ]
+}

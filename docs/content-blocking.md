@@ -1,0 +1,111 @@
+# Content blocking
+
+Clair blocks ads, trackers and cookie banners from public filter lists, with [adblock-rust](https://github.com/brave/adblock-rust), Brave's engine, inside the browser process. What it must do is in the `content-blocking` spec. This page covers how it's built, how to look after the lists, and how to test it.
+
+## Where things are
+
+| Part | Where |
+|---|---|
+| The catalog of lists, their directives, and when one is due: plain C++ that a script test compiles | `engine/overlay/components/clair_content_blocking/core/` |
+| The bridge to adblock-rust, the only code that names the crate | `…/clair_content_blocking/rust/` |
+| The service, the lists' files and downloads, and the filters for requests, pop-ups and pages | `…/clair_content_blocking/browser/` |
+| The renderer's side: `PageFilterAgent`, and `page_filter.js`, adapted from Brave's (MPL-2.0) | `…/clair_content_blocking/renderer/` |
+| What it needs of Chrome (the data folder, the network) and the test switches | `engine/overlay/chrome/browser/clair/clair_content_blocking.mm` |
+| The hooks | `engine/patches/clair/content-blocking-{requests,popups,frames}.patch` |
+| The crates | `engine/crates.ini`, `engine/overlay/third_party/rust/`, `engine/patches/clair/content-blocking-crates.patch` |
+| What ships in the app: EasyList, EasyPrivacy, uBlock Origin's resources | `native/ContentBlocking/` |
+
+## How it works
+
+- **Nothing happens until `ClairUI` starts it.** `ContentBlockingService` applies no list until `-[ClairHost startContentBlocking]`, whatever the preferences hold, so a `ClairUI` without the switches to turn blocking off can't leave it on.
+- **Two sequences.** The build sequence reads and downloads lists and builds an engine from them. The check sequence holds the finished engine and answers everything else, so nothing a page does waits for a list. A change builds a whole new engine, which takes over once it's ready. Only turning a list off drops the old one at once.
+- **A second, small engine for pop-ups** stays on the UI thread, where Chromium wants its answer at once. It holds only the lines with a `popup` or `all` option.
+- **Preferences** are in Local State, under `clair.content_blocking`: `enabled_lists` (catalog IDs), `lists_chosen` (whether the user ever changed them) and `excluded_sites`.
+
+### Requests
+
+`FilteringFactory` sits between a page and the network, on the check sequence. It checks each `http` and `https` request, and each address it redirects to. A blocked request fails with `net::ERR_BLOCKED_BY_CLIENT` and takes no room in the page, unless its rule names a stand-in (`$redirect`), which then answers it. Whether a site is excluded is decided when the page loads. A shared or service worker outlives its page's reload, so for one it's decided at each request.
+
+It sees what pages, their frames and their workers ask for, the pages that frames load, what a service worker's script imports, and WebSockets. It leaves alone:
+
+- the page a tab goes to, which only gets the policies of `$csp` rules added, but for one that would report to a server;
+- what the browser, its own pages and extensions ask for, a content script's requests included;
+- WebTransport, which lists have no rule type for, and preloads from a `103 Early Hints` response, for which Chromium asks nobody;
+- `$removeparam` rules, which change an address and block nothing;
+- CNAME cloaking: a tracker behind a site's own subdomain is judged by the name the page uses. Brave looks up the real one, at the cost of a DNS query for each host.
+
+### Pages
+
+`PageFilterAgent` asks the browser what applies as each document commits, and waits for the answer: a scriptlet has to run before the page's first script. The browser answers from the engine it has, or with nothing at once.
+
+- **Hiding** is a user stylesheet with a rule for each selector, so one that Blink can't read loses only itself.
+- **Generic selectors** are too many to send. `page_filter.js` collects the classes and IDs a page uses, in an isolated world, and asks for the ones lists name.
+- **Procedural rules** (`:has-text()`, `:upward()`, `:remove()` and the like) are carried out by the same script, again as the page changes, but for no more than a tenth of the time.
+- **Scriptlets** run in the page's own world, from the browser, so neither the page's content security policy nor Trusted Types stops them.
+
+A document that had nothing to do when it committed is left alone for good, so turning blocking on changes no open page.
+
+## The lists
+
+The catalog is `core/block_lists.cc`. A list's `id` is stored in preferences and names its folder, so it never changes.
+
+- **Directives.** adblock-rust ignores `!#if` and `!#include`, so `core/list_text.cc` resolves them first. Clair is `ext_ublock`, `env_chromium` and `cap_user_stylesheet`; every other name is false. An include has to stay in its list's folder, and a list is 50 files at most.
+- **Trusted lists.** uBlock Origin's scriptlets that set a cookie or click for the user need trust, and only uBlock's own five lists have it. `resources.json` marks those scriptlets, and the lists are parsed with the matching permission.
+- **Files** are in `<data folder>/Content Blocking/lists/<id>/`, each list replaced whole. A folder that can't be read counts as none.
+- **Downloads** start a minute after launch has finished and are looked at hourly: a list is due once its `! Expires:` has passed, between 6 hours and 14 days, or 4 days when it doesn't say. A list turned on with no copy at all is fetched at once. A failure is tried again the next hour, and once a day after three. Requests carry no cookies, credentials or referrer, and go over HTTPS only.
+
+### Refreshing what ships in the app
+
+EasyList and EasyPrivacy block from the app's copies until the first download, and uBlock Origin's scriptlets and stand-ins only ever come with the app. Before a release, when the copies are more than a month or so old, or when the script says the lists name scriptlets the release lacks:
+
+```sh
+scripts/update-bundled-lists.sh
+```
+
+It needs `node`, takes uBlock Origin's latest release (`--ublock <tag>` for another), and rewrites `native/ContentBlocking/`. That's an app input: no engine build.
+
+### Checking the addresses
+
+A publisher that moves its list breaks its downloads, and nothing tells: Clair keeps its copy. To check them all:
+
+```sh
+sed -n 's/^ *\.url = "\(.*\)".*/\1/p' engine/overlay/components/clair_content_blocking/core/block_lists.cc |
+  xargs -n 1 curl -sSL -o /dev/null -w '%{http_code} %{url_effective}\n'
+```
+
+uBlock Origin's `assets/assets.json` has a current address for each regional list, under its region's code. The catalog is an engine input, so a new address needs an engine build.
+
+## The crates
+
+adblock-rust and the crates Chromium's tree lacks are downloaded by the engine build. `engine/crates.ini` pins each one's version and SHA-256, and `engine/steps/add-crates.py` puts them where Chromium keeps its own. They can't be in `downloads-arm64.ini` ([Building](building.md#rust-crates)).
+
+**To update `adblock`:** change its version in `crates.ini`, then compare its `Cargo.toml`'s dependencies with the tree's `third_party/rust/chromium_crates_io/Cargo.lock` and with `crates.ini`. Each needs a version one of them has. A crate that's added needs its lines in `crates.ini`, and a `BUILD.gn` and `README.chromium` in the overlay: Brave's `third_party/rust/` usually has a model. Then check the format of `resources.json` against the crate's `Resource`, since nothing else does.
+
+## Measured
+
+On a packaged build on the development Mac, with the lists of 29 December 2026, 12 seconds after a launch with the lists already downloaded:
+
+| | Default lists | Every list |
+|---|---|---|
+| Building the engines, from the lists' files | 0.16 s | 0.36 s |
+| The browser process's memory, over 58 MB with nothing on | + 12 MB | + 33 MB |
+
+## Testing
+
+- **`scripts/engine/content-blocking.test.sh`** compiles `core/` with the system's clang: the catalog, directives, includes, the lines for the pop-up engine, and when a list is due.
+- **`ContentBlockingTests`**, in the runtime suite, has the rest, with its own lists in `tests/runtime/pages/blocking/lists/`.
+- **By hand,** `tests/probe/launch-clair.sh` with these switches:
+
+| Switch | Does |
+|---|---|
+| `--clair-content-blocking-lists=<id>,…` | Turns exactly these lists on and starts blocking, as if the user had chosen them |
+| `--clair-content-blocking-list-server=<url>` | Downloads the list at `https://a.test/b.txt` from `<url>/a.test/b.txt`. Plain HTTP is allowed for `localhost` |
+| `--clair-content-blocking-no-list-updates` | Downloads nothing. Every launcher passes it, unless given a list server |
+
+```sh
+# The default lists, from their publishers.
+tests/probe/launch-clair.sh --list-updates --flag \
+  --clair-content-blocking-lists=easylist,ublock-ads,ublock-unbreak,ublock-quick-fixes,easyprivacy,ublock-privacy
+```
+
+`--list-updates` leaves out the last switch, and `--list-server <url>` gives the one before it. Clair logs a line each time an engine is ready ("Clair content blocking: ready with 6 of 6 lists in 120 ms"), and one for each download that fails: add `--flag --enable-logging=stderr`, or read the profile's `chrome_debug.log` with `--flag --enable-logging`.

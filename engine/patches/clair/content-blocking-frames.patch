@@ -1,0 +1,114 @@
+# Lets Clair's content blocking hide ads and run scriptlets in pages
+# (content-blocking, "Ads hidden in pages"). What is hidden and run is decided
+# in the overlay: PageFilterAgent, in the renderer, asks PageFilterHost, in the
+# browser.
+# - chrome_content_renderer_client.cc: gives each frame an agent, and has it run
+#   before the page's first script. It goes before the extensions there, since
+#   the frame may be gone after theirs.
+# - chrome_isolated_world_ids.h: a world for its script, which the page and
+#   extensions can't reach.
+# - chrome_browser_interface_binders.cc: the browser's end.
+# - chrome_content_browser_client_binder_policies.cc: Chromium holds back an
+#   interface it has no policy for while a page prerenders. A frame waits for
+#   this one's answer, so the page would hang.
+# - chrome/renderer/BUILD.gn: links the overlay's code.
+
+--- a/chrome/browser/chrome_browser_interface_binders.cc
++++ b/chrome/browser/chrome_browser_interface_binders.cc
+@@ -39,6 +39,8 @@
+ #include "chrome/common/pref_names.h"
+ #include "chrome/services/speech/buildflags/buildflags.h"
+ #include "components/autofill/content/browser/content_autofill_client.h"
++#include "components/clair_content_blocking/browser/page_filter_host.h"
++#include "components/clair_content_blocking/common/page_filter.mojom.h"
+ #include "components/credential_management/content_credential_manager.h"
+ #include "components/language_detection/content/common/language_detection.mojom.h"
+ #include "components/live_caption/caption_util.h"
+@@ -467,6 +469,9 @@
+   }
+   map->Add<image_annotation::mojom::Annotator>(&BindImageAnnotator);
+ 
++  // Clair: content blocking.
++  map->Add<clair::mojom::PageFilterHost>(&clair::BindPageFilterHost);
++
+   map->Add<blink::mojom::ScriptToolHost>(
+       &actor::ActorScriptToolReceiver::Create);
+ 
+--- a/chrome/browser/chrome_content_browser_client_binder_policies.cc
++++ b/chrome/browser/chrome_content_browser_client_binder_policies.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "chrome/browser/ui/webui/bluetooth_internals/bluetooth_internals.mojom.h"
+ #include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
++#include "components/clair_content_blocking/common/page_filter.mojom.h"
+ #include "components/page_load_metrics/common/page_load_metrics.mojom.h"
+ #include "components/subresource_filter/content/mojom/subresource_filter.mojom.h"
+ #include "extensions/buildflags/buildflags.h"
+@@ -27,6 +28,11 @@
+   // policy for interfaces registered by WebUI.
+   policy_map.SetNonAssociatedPolicy<::mojom::BluetoothInternalsHandler>(
+       content::MojoBinderNonAssociatedPolicy::kUnexpected);
++
++  // Clair: a page waits for its answer as it commits, so a deferred one would
++  // hang it. It only reads.
++  policy_map.SetNonAssociatedPolicy<clair::mojom::PageFilterHost>(
++      content::MojoBinderNonAssociatedPolicy::kGrant);
+ }
+ 
+ // Registers policies for channel-associated interfaces registered in
+--- a/chrome/common/chrome_isolated_world_ids.h
++++ b/chrome/common/chrome_isolated_world_ids.h
+@@ -30,6 +30,9 @@
+   ISOLATED_WORLD_ID_APPLESCRIPT,
+ #endif  // BUILDFLAG(IS_MAC)
+ 
++  // Clair: isolated world ID for content blocking.
++  ISOLATED_WORLD_ID_CLAIR_CONTENT_BLOCKING,
++
+   // Numbers for isolated worlds for extensions are set in
+   // extensions/renderer/script_injection.cc, and are are greater than or equal
+   // to this number.
+--- a/chrome/renderer/BUILD.gn
++++ b/chrome/renderer/BUILD.gn
+@@ -145,6 +145,7 @@
+     "//components/autofill/core/common:features",
+     "//components/base32",
+     "//components/cdm/renderer",
++    "//components/clair_content_blocking/renderer",
+     "//components/commerce/content/renderer",
+     "//components/content_capture/common",
+     "//components/content_capture/renderer",
+--- a/chrome/renderer/chrome_content_renderer_client.cc
++++ b/chrome/renderer/chrome_content_renderer_client.cc
+@@ -80,6 +80,7 @@
+ #include "components/autofill/content/renderer/password_generation_agent.h"
+ #include "components/autofill/core/common/autofill_features.h"
+ #include "components/commerce/content/renderer/commerce_web_extractor.h"
++#include "components/clair_content_blocking/renderer/page_filter_agent.h"
+ #include "components/content_capture/common/content_capture_features.h"
+ #include "components/content_capture/renderer/content_capture_sender.h"
+ #include "components/content_settings/core/common/content_settings_pattern.h"
+@@ -657,6 +658,10 @@
+ 
+   new prerender::NoStatePrefetchRenderFrameObserver(render_frame);
+ 
++  // Clair: content blocking.
++  clair::PageFilterAgent::Create(render_frame,
++                                 ISOLATED_WORLD_ID_CLAIR_CONTENT_BLOCKING);
++
+   auto content_settings_delegate =
+       std::make_unique<ChromeContentSettingsAgentDelegate>(render_frame);
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+@@ -1509,6 +1514,12 @@
+ 
+ void ChromeContentRendererClient::RunScriptsAtDocumentStart(
+     content::RenderFrame* render_frame) {
++  // Clair: content blocking, before the extensions, whose scripts may remove
++  // the frame. So may its own.
++  if (!clair::PageFilterAgent::RunAtDocumentStart(render_frame)) {
++    return;
++  }
++
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   extensions::ExtensionsRendererClient::Get()->RunScriptsAtDocumentStart(
+       render_frame);

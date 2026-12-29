@@ -221,6 +221,12 @@ else
   check "launches with the mock keychain and passes extra arguments through" fail
 fi
 
+if launched_arg --clair-content-blocking-no-list-updates; then
+  check "launches with no downloads of filter lists" pass
+else
+  check "launches with no downloads of filter lists" fail
+fi
+
 profile="$(profile_arg)"
 if [[ "$profile" == "$work/profiles/"* ]] && grep -qx "profile-existed=yes" "$launch_log"; then
   check "launches with a throwaway profile under the work directory" pass

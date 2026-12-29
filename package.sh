@@ -200,6 +200,15 @@ while IFS= read -r -d '' file; do
   fi
 done < <(find "$frameworks/Sparkle.framework/Versions/B" -type f -print0)
 
+# --- Content blocking ---------------------------------------------------------------
+# The filter lists Clair starts with, and uBlock Origin's scriptlets
+# (native/ContentBlocking/README.md).
+mkdir "$app/Contents/Resources/ContentBlocking"
+for file in easylist.txt easyprivacy.txt resources.json; do
+  cp "$root/native/ContentBlocking/$file" "$app/Contents/Resources/ContentBlocking/$file" ||
+    die "no $file in native/ContentBlocking"
+done
+
 # --- Info.plist ---------------------------------------------------------------------
 plist_set() {
   local key="$1" type="$2" value="$3"

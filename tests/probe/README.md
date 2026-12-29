@@ -48,7 +48,8 @@ tests/probe/serve.sh stop
   `build/probe/clair/` and launches it with a fresh throwaway profile and the
   mock keychain, then prints its windows. The top of the script describes
   each option (`--language`, `--double-strings`, `--first-run`,
-  `--keep-profile`, `--flag`, `--env`, `--port`, `--app`). What to know:
+  `--keep-profile`, `--flag`, `--env`, `--port`, `--app`, `--list-server`,
+  `--list-updates`). What to know:
   - It runs in English with the United States region, whatever the Mac's
     language. The language is written into Clair's preferences for the
     launch and put back once the test copy has started: an installed Clair
@@ -56,6 +57,10 @@ tests/probe/serve.sh stop
   - Its updater checks a feed that doesn't answer, unless `--env` gives
     `CLAIR_TEST_FEED_URL`: from the real feed, it would download a newer
     release and install it over the test copy as the copy quits.
+  - It downloads no filter list, so a check doesn't depend on the publishers.
+    `--list-updates` lets it, for a check against their lists, and
+    `--list-server <url>` gives a server of your own to stand for them
+    ([Content blocking](../../docs/content-blocking.md#testing)).
   - Launching again quits the previous test copy, and the probe stops with
     it: start the probe again.
 - `probe.sh start [bundle id]` builds the probe once, starts it, and attaches

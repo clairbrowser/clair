@@ -1,0 +1,76 @@
+# Lets Clair's content blocking stop the windows that open for ads
+# (content-blocking, "Pop-ups that lists block"). A list says which; the
+# overlay asks it, in popup_filter.h.
+# - chrome_content_browser_client.cc, CanCreateWindow: Chromium's own question
+#   before a page's window opens, so a window that a list blocks never shows and
+#   the page gets null, as from Chromium's pop-up blocker.
+# - browser_web_contents_delegate.cc, WebContentsCreated: every window a page
+#   opens passes here before it loads anything. Many open blank or on an address
+#   that redirects to the ad, so Clair has to know them when they navigate.
+# - chrome_content_browser_client_navigation_throttles.cc: closes such a window
+#   when it goes where a list blocks. Beside Clair's throttle for pinned links.
+
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -258,6 +258,7 @@
+ #include "components/autofill/core/common/autofill_switches.h"
+ #include "components/blocked_content/popup_blocker.h"
+ #include "components/captive_portal/core/buildflags.h"
++#include "components/clair_content_blocking/browser/popup_filter.h"
+ #include "components/clair_content_blocking/browser/request_filter.h"
+ #include "components/content_settings/browser/page_specific_content_settings.h"
+ #include "components/content_settings/browser/ui/javascript_optimizer_setting.h"
+@@ -4588,6 +4589,12 @@
+     }
+   }
+ 
++  // Clair: a window that a filter list blocks.
++  if (clair::BlocksNewWindow(opener, target_url,
++                             features.user_chose_disposition)) {
++    return false;
++  }
++
+   // If the opener is trying to create a background window but doesn't have
+   // the appropriate permission, fail the attempt.
+   if (container_type == content::mojom::WindowContainerType::BACKGROUND) {
+--- a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
++++ b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+@@ -52,6 +52,7 @@
+ #include "chrome/common/pref_names.h"
+ #include "components/captive_portal/content/captive_portal_service.h"
+ #include "components/captive_portal/core/buildflags.h"
++#include "components/clair_content_blocking/browser/popup_filter.h"
+ #include "components/contextual_tasks/public/features.h"
+ #include "components/custom_handlers/protocol_handler_navigation_throttle.h"
+ #include "components/error_page/content/browser/net_error_auto_reloader.h"
+@@ -314,6 +315,10 @@
+     // in a Peek.
+     clair::ClairPinnedLinkThrottle::MaybeCreateAndAdd(registry);
+ 
++    // Clair: closes a window a page opened that goes where a filter list
++    // blocks.
++    clair::MaybeAddPopupThrottle(registry);
++
+     // Appends the X-Geo header to the navigation request if needed.
+     if (auto throttle =
+             GeolocationNavigationThrottle::MaybeCreateThrottleFor(registry)) {
+--- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
++++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
+@@ -64,6 +64,7 @@
+ #include "chrome/browser/web_applications/web_app_utils.h"
+ #include "components/blocked_content/popup_blocker.h"
+ #include "components/blocked_content/popup_tracker.h"
++#include "components/clair_content_blocking/browser/popup_filter.h"
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+ #include "components/custom_handlers/protocol_handler.h"
+ #include "components/custom_handlers/protocol_handler_registry.h"
+@@ -1187,6 +1188,9 @@
+   // to track `new_contents` after it is added to its TabModel this override can
+   // be removed.
+   CreateSessionServiceTabHelper(new_contents);
++
++  // Clair: a filter list may block where the window goes next.
++  clair::WatchNewWindow(opener_id, new_contents);
+ }
+ 
+ void BrowserWebContentsDelegate::RendererUnresponsive(

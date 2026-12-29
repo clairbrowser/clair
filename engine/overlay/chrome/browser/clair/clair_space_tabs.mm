@@ -2888,6 +2888,12 @@ void NotifyProfiles(NSArray<id<ClairProfile>>* profiles) {
   }
 }
 
+void NotifyContentBlocking() {
+  for (id<ClairSpacesObserver> observer in Observers().allObjects) {
+    [observer contentBlockingDidChange];
+  }
+}
+
 void KeepLastUsedProfileOnASpace() {
   ProfileManager* manager = g_browser_process->profile_manager();
   if (!manager) {

@@ -315,6 +315,16 @@ So a request alone says little, and the streaming services make theirs only when
 - **A script in the page** that wraps the calls misses a player in another site's frame, and a page can tell it's there.
 - **Chromium's use counter** for these calls, which needs no patch, counts once a page, so a second attempt in a single-page app is missed, and it doesn't say which key system was asked for.
 
+## Content blocking
+
+The engine blocks; `ClairUI` chooses ([Content blocking](content-blocking.md) has the engine's side). The contract's calls, all on `ClairHost`:
+
+- **The lists:** `blockLists` is the catalog, in the order to show it, and `enabledBlockListIDs` the ones that are on. `-setEnabledBlockListIDs:asDefaults:` turns exactly those on. No category is stored: whether one is on follows from its lists.
+- **Defaults:** the engine has none. `blockListsWereChosen` says whether the user ever chose, and setting the lists with `asDefaults` leaves it as it is.
+- **Starting:** nothing is blocked until `-startContentBlocking`. Only a `ClairUI` with the settings to turn blocking off may call it, once, from `+startWithHost:`.
+- **Excluded sites:** `contentBlockingExcludedSites` and `-setContentBlockingExcluded:forSite:`, by site as `-siteForURL:` gives it. It counts from the page's next load, so whoever sets it for a page that shows reloads it.
+- **Changes** reach `-[ClairSpacesObserver contentBlockingDidChange]`, once per run-loop turn.
+
 ## Working on it
 
 - **`ClairUI` only:** `scripts/run-local.sh` packages the checkout's `ClairUI` with the published engine and opens it with a throwaway profile (see "Running Clair locally" in [`building.md`](building.md)). Unit tests use `FakeBrowser` and `FakeHost`, so most window logic can be tested without an engine.

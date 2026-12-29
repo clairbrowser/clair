@@ -5,6 +5,7 @@
 #
 #   launch-clair.sh [--port <n>] [--flag <switch>]... [--env <NAME=value>]...
 #                   [--language <id>[,<id>]...] [--double-strings] [--keep-profile]
+#                   [--list-server <url> | --list-updates]
 #                   [--first-run] [--app <path>] [url]...
 #
 # --first-run launches it as Chromium's first run of its profile (--force-first-run in place of --no-first-run), so
@@ -26,6 +27,9 @@
 # resize-walk.sh reads those. Unless --env gives CLAIR_TEST_FEED_URL, Sparkle checks a feed that doesn't answer:
 # from the real one, it would download a newer release and install it over the test copy as the copy quits.
 #
+# It downloads no filter list, unless --list-server gives a server to stand for their publishers, or --list-updates lets
+# it ask the publishers themselves (docs/content-blocking.md, "Testing").
+#
 # Like scripts/run-local.sh, it needs the published engine for the
 # checkout's engine key.
 #
@@ -39,7 +43,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # compare.sh or resize-walk.sh, it's under their lock already.
 hold_preferences "$@"
 
-port="" app="" urls=() flags=() envs=(--env CLAIR_LAYOUT_CHECK=1) keep="" first_run="" languages="en" locale="en_US" double=NO
+port="" app="" urls=() flags=() envs=(--env CLAIR_LAYOUT_CHECK=1) keep="" first_run="" lists=--clair-content-blocking-no-list-updates languages="en" locale="en_US" double=NO
 while (($# > 0)); do
   case "$1" in
     --port) port="${2-}"; shift 2 || die "--port needs a number" ;;
@@ -56,6 +60,10 @@ while (($# > 0)); do
     --double-strings) double=YES; shift ;;
     --keep-profile) keep=1; shift ;;
     --first-run) first_run=1; shift ;;
+    --list-server)
+      [[ "${2-}" == http*://* ]] || die "--list-server needs a URL"
+      lists="--clair-content-blocking-list-server=$2"; shift 2 ;;
+    --list-updates) lists=""; shift ;;
     --app)
       [[ -x "${2-}/Contents/MacOS/Clair" ]] || die "--app needs a packaged Clair.app"
       app="$(cd "$2" && pwd -P)"
@@ -74,6 +82,7 @@ args=(--user-data-dir="$profile" --use-mock-keychain)
 if [[ -n "$first_run" ]]; then args+=(--force-first-run); else args+=(--no-first-run); fi
 args+=(--no-default-browser-check)
 [[ -n "$port" ]] && args+=(--remote-debugging-port="$port")
+[[ -n "$lists" ]] && args+=("$lists")
 ((${#flags[@]} > 0)) && args+=("${flags[@]}")
 ((${#urls[@]} > 0)) && args+=("${urls[@]}")
 if [[ "${CLAIR_PROBE_PRINT_ARGUMENTS-}" == 1 ]]; then

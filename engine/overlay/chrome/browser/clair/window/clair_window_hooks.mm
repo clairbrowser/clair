@@ -44,6 +44,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "components/autofill/core/common/autofill_prefs.h"
+#include "components/clair_content_blocking/browser/content_blocking_service.h"
 #include "components/download/public/common/download_item.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -445,6 +446,8 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   ClairBookmarkBarDrain::RegisterPrefs(registry);
   // The IDs the stores save for profiles.
   ClairProfiles::RegisterPrefs(registry);
+  // Which filter lists are on, and the sites excluded from them.
+  ContentBlockingService::RegisterPrefs(registry);
   // Whether onboarding is unfinished, and the Today tabs an import keeps for
   // the first window.
   RegisterOnboardingPrefs(registry);

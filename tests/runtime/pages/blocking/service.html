@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair service worker page</title>
+<script>
+  // Whether an ad loads when this page's service worker fetches it.
+  const loadsThroughWorker = async () => {
+    await navigator.serviceWorker.register('service-worker.js');
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve));
+    }
+    const answer = await fetch('/through-the-worker?' + location.port);
+    return await answer.text() === 'loaded';
+  };
+</script>
