@@ -140,19 +140,38 @@ struct OverlaySizeTests {
     #expect(capsule.accessibilityRole() == .staticText)
     #expect(capsule.accessibilityIdentifier() == "clair.toast")
     #expect(capsule.accessibilityValue() as? String == "Copied Link")
-    // It takes the clicks on it, as on main, and the toast's 20 pt beyond.
+    // It takes the clicks on it.
     capsule.frame = CGRect(x: 100, y: 100, width: 100, height: 28)
     #expect(capsule.hitTest(NSPoint(x: 150, y: 110)) === capsule)
     #expect(capsule.hitTest(NSPoint(x: 150, y: 90)) == nil)
-    capsule.clickOutset = 20
-    #expect(capsule.hitTest(NSPoint(x: 150, y: 90)) === capsule)
-    #expect(capsule.hitTest(NSPoint(x: 150, y: 150)) == nil)
     #expect(capsule.hitTest(NSPoint(x: 99, y: 110)) == nil)
     #expect(capsule.label.lineBreakMode == .byTruncatingMiddle)
     #expect(!capsule.label.isAccessibilityElement())
     capsule.text = "Image copied"
     #expect(capsule.accessibilityValue() as? String == "Image copied")
     #expect(capsule.label.stringValue == "Image copied")
+  }
+
+  /// The words the modifier keys put around a link's address are dimmer than
+  /// it, and still cut in their middle; an address alone has one colour.
+  @Test func theWordsAroundAnAddressAreDim() {
+    let address = "https://docs.example/"
+    let capsule = CapsuleLabelView(text: address, font: CapsuleLabelView.statusFont, identifier: "clair.status")
+    func color(at index: Int) -> NSColor? {
+      capsule.label.attributedStringValue.attribute(.foregroundColor, at: index, effectiveRange: nil) as? NSColor
+    }
+    let plain = capsule.label.intrinsicContentSize
+    capsule.show("Open \(address) in Peek", address: address)
+    #expect(capsule.label.stringValue == "Open \(address) in Peek")
+    #expect(color(at: 0) == OverlayStyle.secondaryColor && color(at: 5 + address.count) == OverlayStyle.secondaryColor)
+    #expect(color(at: 5) == OverlayStyle.strongTextColor && color(at: 4 + address.count) == OverlayStyle.strongTextColor)
+    let style = capsule.label.attributedStringValue.attribute(.paragraphStyle, at: 0, effectiveRange: nil)
+    #expect((style as? NSParagraphStyle)?.lineBreakMode == .byTruncatingMiddle)
+    #expect(capsule.accessibilityValue() as? String == "Open \(address) in Peek")
+    capsule.show(address, address: address)
+    #expect(color(at: 0) == .labelColor && color(at: address.count - 1) == .labelColor)
+    #expect(capsule.label.intrinsicContentSize == plain)
+    #expect(capsule.label.lineBreakMode == .byTruncatingMiddle)
   }
 
   /// New words, as the ones Option adds to the link status, widen the
@@ -194,28 +213,34 @@ struct OverlaySizeTests {
     #expect(content.show(Tooltip(text: "Downloads")) == plain)
   }
 
-  /// A long URL goes on in more lines, up to a limit, in a capsule no wider
-  /// than its text may get; a short one is as wide as it.
-  @Test func aLongURLWrapsInTheTooltip() {
+  /// A long text goes on in more lines, up to three, and an address up to
+  /// ten, in a capsule no wider than its text may get; a short one is as wide
+  /// as it.
+  @Test(arguments: [false, true])
+  func aLongTextWrapsInTheTooltip(isAddress: Bool) {
     typealias Metrics = TooltipContentView.Metrics
     let content = TooltipContentView()
-    let short = "https://example.com/"
-    #expect(content.show(Tooltip(text: short, wraps: true)) == content.show(Tooltip(text: short)))
+    let short = isAddress ? "https://example.com/" : "A page's title "
+    let more = isAddress ? "path/" : "goes on "
+    let lines = CGFloat(isAddress ? Metrics.addressLines : Metrics.wrappedLines)
+    #expect(content.show(Tooltip(text: short, isAddress: isAddress)).height == 28 + 2 * TooltipContentView.margin)
     let around = 2 * (Metrics.horizontalPadding + TooltipContentView.margin)
-    let long = content.show(Tooltip(text: short + String(repeating: "path/", count: 40), wraps: true))
+    let long = content.show(Tooltip(text: short + String(repeating: more, count: 10), isAddress: isAddress))
     #expect(long.width <= Metrics.wrappedWidth + around + 1)
     #expect(long.height > 2 * TooltipContentView.margin + TooltipContentView.height)
     let line = TextSize.of("x", font: Metrics.font).height
-    let longest = content.show(Tooltip(text: short + String(repeating: "path/", count: 4000), wraps: true))
-    #expect(longest.height > long.height)
-    #expect(longest.height < CGFloat(Metrics.wrappedLines + 2) * line + 2 * TooltipContentView.margin)
+    let longest = content.show(Tooltip(text: short + String(repeating: more, count: 4000), isAddress: isAddress))
+    #expect(longest.width <= Metrics.wrappedWidth + around + 1)
+    #expect(longest.height > (lines - 0.5) * line + 2 * TooltipContentView.margin)
+    #expect(longest.height < (lines + 1.5) * line + 2 * TooltipContentView.margin)
   }
 
   /// Its layout holds for a line, keys, two lines and a text that wraps.
   @Test(arguments: [
     Tooltip(text: "Go back"), Tooltip(text: "Close tab", shortcut: ["⌘", "W"]),
     Tooltip(text: "Counter\nDouble-click to rename"), Tooltip(text: "Work", shortcut: ["⌃", "2"], chip: "Office"),
-    Tooltip(text: "https://example.com/" + String(repeating: "path/", count: 40), wraps: true),
+    Tooltip(text: "https://example.com/" + String(repeating: "path/", count: 40), isAddress: true),
+    Tooltip(text: String(repeating: "A long title ", count: 40) + "\nDouble-click to rename", shortcut: ["⌘", "W"]),
   ])
   func tooltipLayoutIsSound(_ tooltip: Tooltip) {
     let content = TooltipContentView()

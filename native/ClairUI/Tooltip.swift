@@ -27,9 +27,9 @@ struct Tooltip: Equatable {
   /// user's, as a Space's profile.
   var chip: String?
   var placement = Placement.pointer
-  /// Whether a long text, such as a URL, goes on in more lines, rather than
-  /// make the capsule as wide as it.
-  var wraps = false
+  /// Whether the text is a page's address, which breaks anywhere and shows
+  /// whole, over more lines than another long text gets.
+  var isAddress = false
   /// Controls whose tooltips share a group pass a showing tooltip on: from
   /// one to another, it changes at once, without the delay.
   var group: String?
@@ -333,8 +333,8 @@ final class TooltipWindow: NSPanel {
 /// in, and 18 pt key caps. Arc tints it with the Space's colour; Clair, with
 /// no Spaces yet, with the accent colour. A tooltip with a second line, as a
 /// row's "Double-click to rename", shows it lighter under the first, which
-/// is semibold. One that wraps goes on in as many lines as it needs, up to a
-/// limit. VoiceOver doesn't read it: the control says the same.
+/// is semibold. A long line goes on in more, up to a limit, and ends in "…"
+/// past it. VoiceOver doesn't read it: the control says the same.
 ///
 /// A row of its text, one or two lines in a column, its chip and its key
 /// caps, in the middle of the capsule, which is as big as the row and its padding, at
@@ -353,9 +353,11 @@ final class TooltipContentView: NSView {
     static let keysSpacing: CGFloat = 6
     static let keySpacing: CGFloat = 3
     static let twoLineCornerRadius: CGFloat = 12
-    /// How wide a text that wraps gets, and how many lines of it show.
-    static let wrappedWidth: CGFloat = 400
-    static let wrappedLines = 10
+    /// How wide a text gets before it wraps, and how many lines of it show,
+    /// or of an address.
+    static let wrappedWidth: CGFloat = 280
+    static let wrappedLines = 3
+    static let addressLines = 10
     static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.22, 7, 3)
     static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
     static let titleFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
@@ -386,8 +388,11 @@ final class TooltipContentView: NSView {
     capsule.shadowRadius = Metrics.shadow.radius
     capsule.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
     layer?.addSublayer(capsule)
-    // The text is whole: the tooltip is as wide as it.
+    // The tooltip is as wide as its text, up to where that wraps.
     for label in [title, hint] {
+      label.preferredMaxLayoutWidth = Metrics.wrappedWidth
+      label.maximumNumberOfLines = Metrics.wrappedLines
+      label.lineBreakMode = .byWordWrapping
       label.setContentCompressionResistancePriority(.required, for: .horizontal)
       lines.addArrangedSubview(label)
     }
@@ -462,9 +467,8 @@ final class TooltipContentView: NSView {
       title.stringValue = lines.first ?? ""
       hint.stringValue = lines.count > 1 ? lines[1] : ""
       hint.isHidden = lines.count < 2
-      title.preferredMaxLayoutWidth = tooltip.wraps ? Metrics.wrappedWidth : 0
-      title.maximumNumberOfLines = tooltip.wraps ? Metrics.wrappedLines : 1
-      title.lineBreakMode = tooltip.wraps ? .byCharWrapping : .byTruncatingTail
+      title.maximumNumberOfLines = tooltip.isAddress ? Metrics.addressLines : Metrics.wrappedLines
+      title.lineBreakMode = tooltip.isAddress ? .byCharWrapping : .byWordWrapping
       if keys.map(\.key) != tooltip.shortcut {
         keys.forEach { $0.removeFromSuperview() }
         keys = tooltip.shortcut.map(KeyCapView.init(key:))

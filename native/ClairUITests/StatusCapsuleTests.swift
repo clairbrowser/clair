@@ -69,6 +69,41 @@ struct StatusCapsuleTests {
     #expect(!tick(&state, at: 2))
     #expect(state.shownText == "https://b.example/")
   }
+
+  /// A long address is whole once the pointer has been on its link for a
+  /// second, whatever words the modifier keys put around it, and stays so as
+  /// it fades out.
+  @Test func aLongAddressIsWholeAfterASecondOnItsLink() {
+    var state = StatusCapsuleState()
+    state.report("https://a.example/", at: 0)
+    #expect(tick(&state, at: 0.5))
+    #expect(!state.showsWhole)
+    state.report("Open https://a.example/ in Peek", link: "https://a.example/", at: 0.8)
+    #expect(state.nextDeadline == 1)
+    #expect(tick(&state, at: 1))
+    #expect(state.showsWhole)
+    state.report("https://a.example/", at: 1.2)
+    #expect(state.showsWhole && state.nextDeadline == nil)
+    state.report(nil, at: 2)
+    #expect(state.showsWhole)
+    #expect(tick(&state, at: 2.5))
+    #expect(!state.showsWhole && state.link == nil)
+  }
+
+  /// Another link is cut short again, with a second of its own, and leaving
+  /// the links ends the wait.
+  @Test func anotherLinkIsCutShortAgain() {
+    var state = StatusCapsuleState()
+    state.report("https://a.example/", at: 0)
+    _ = tick(&state, at: 0.5)
+    _ = tick(&state, at: 1)
+    state.report("https://b.example/", at: 3)
+    #expect(!state.showsWhole)
+    #expect(state.nextDeadline == 4)
+    state.report(nil, at: 3.8)
+    #expect(!tick(&state, at: 4))
+    #expect(!state.showsWhole)
+  }
 }
 
 /// Keys in the popup's text, labelled "esc" as Arc labels them.

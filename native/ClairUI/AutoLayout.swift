@@ -27,7 +27,7 @@ extension NSLayoutConstraint.Priority {
   /// push the sidebar or the window; above the split views' holding
   /// priorities.
   static let pageContent = NSLayoutConstraint.Priority(rawValue: 300)
-  /// How hard an overlay over the page or the window (the toast, the link
+  /// How hard an overlay over the page or the window (the notice, the link
   /// status, find, the command bar) holds to the room it's given there, as
   /// at most the pane's width less its margins. Below the panes' holding
   /// priority (250) and everything else the page and the window hold to, so

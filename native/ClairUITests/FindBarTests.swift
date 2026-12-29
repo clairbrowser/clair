@@ -17,6 +17,9 @@ struct FindKeyTests {
     #expect(FindKey.action(for: newline, modifiers: .shift, isRepeat: false) == .find(forward: false))
     #expect(FindKey.action(for: newline, modifiers: [], isRepeat: true) == .nothing)
     #expect(FindKey.action(for: #selector(NSResponder.cancelOperation(_:)), modifiers: [], isRepeat: false) == .close)
+    // ↑ and ↓ step to the match before and after, held down too.
+    #expect(FindKey.action(for: #selector(NSResponder.moveUp(_:)), modifiers: [], isRepeat: false) == .find(forward: false))
+    #expect(FindKey.action(for: #selector(NSResponder.moveDown(_:)), modifiers: [], isRepeat: true) == .find(forward: true))
   }
 }
 

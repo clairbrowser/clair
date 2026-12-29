@@ -433,7 +433,6 @@ final class BrowserWindowModel {
   /// modifier keys held, and the page it's in.
   var statusIsLink = false
   var statusTabID: TabID = ClairTabIDNone
-  var toast: Toast?
   var exclusiveAccessNotice: String?
   /// The popup in the card's top-trailing corner.
   let notice = NoticeState()
@@ -649,13 +648,6 @@ struct SpaceSlide: Identifiable {
   let fromTrailing: Bool
   /// Its pinned items.
   var fromItems: [any ClairPinnedItem] = []
-}
-
-/// A toast at the bottom of the card. Each has its own ID, so the same
-/// message twice still shows twice.
-struct Toast: Equatable, Identifiable {
-  let id = UUID()
-  let message: String
 }
 
 /// Why a hidden sidebar stays revealed over the page wherever the pointer

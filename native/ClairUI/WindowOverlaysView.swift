@@ -5,14 +5,13 @@
 import AppKit
 import ClairHost
 
-/// What shows over the page and the window: find, the link status, the toast,
-/// the notice, and the command bar with its scrim, above the sidebar; and a
+/// What shows over the page and the window: find, the link status, the
+/// notice, and the command bar with its scrim, above the sidebar; and a
 /// download's glyph on its way to the downloads button.
 ///
 /// Pinned to the window's edges, it places its overlays by constraints to
 /// the root's layout guides: find and the notice at the focused pane's
-/// top-trailing corner, below its header; the toast at the bottom of the page
-/// area; the link status at the bottom-leading corner of the page that holds
+/// top-trailing corner, below its header; the link status at the bottom-leading corner of the page that holds
 /// the link, or its Peek; the command bar a third of the way down the window,
 /// centred on it, or over the focused pane's middle for its URL. Each is as big as its
 /// content, and no bigger than its room, which it holds to at `.overlayFit`,
@@ -31,27 +30,12 @@ final class WindowOverlaysView: NSView {
   var findView: FindBarView? { didSet { replace(oldValue, with: findView) } }
   /// The link status, while it shows or fades.
   var statusView: CapsuleLabelView? { didSet { replace(oldValue, with: statusView) } }
-  /// The toast's message, while one shows: one capsule, updated in place and
-  /// out of the window without a toast.
-  var toast: String? {
-    didSet {
-      guard toast != oldValue else { return }
-      if let toast {
-        if let toastView {
-          toastView.text = toast
-        } else {
-          let view = CapsuleLabelView(text: toast, font: CapsuleLabelView.toastFont, identifier: "clair.toast")
-          view.clickOutset = Self.toastClickOutset
-          toastView = view
-          replace(nil, with: view)
-        }
-      } else if let toastView {
-        self.toastView = nil
-        replace(toastView, with: nil)
-      }
-    }
+  /// Whether the link status may be as wide as its page, to show a long
+  /// address whole, or is cut short at `statusWidth`.
+  var showsWholeStatus = false {
+    didSet { statusCut?.isActive = !showsWholeStatus }
   }
-  private(set) var toastView: CapsuleLabelView?
+  private var statusCut: NSLayoutConstraint?
   /// The popup in the focused pane's top-trailing corner, always in the
   /// window and above every other overlay; empty without a notice.
   let noticeView: NoticePopupView
@@ -86,18 +70,17 @@ final class WindowOverlaysView: NSView {
   /// split comes and goes.
   private var commandBarPlaces: (window: [NSLayoutConstraint], pane: [NSLayoutConstraint])?
 
-  /// The toast's bottom edge above the page area's, and how far above and
-  /// below the toast its clicks reach.
-  static let toastBottom: CGFloat = 36
-  static let toastClickOutset: CGFloat = 20
   /// Find's and the notice's inset from the focused pane's top-trailing
-  /// corner, below its header, as in Arc; the link status's from its page's
+  /// corner, below its header; the link status's from its page's
   /// bottom-leading corner.
   static let findInset: CGFloat = 10
-  static let noticeInset: CGFloat = 8
+  static let noticeInset = CGSize(width: 9, height: 8)
   static let statusInset: CGFloat = 8
-  /// The toast's and the command bar's least margin to their room's edges.
-  static let toastMargin: CGFloat = 20
+  /// The link status's greatest width while it's cut short, and how much
+  /// narrower than its page it always is.
+  static let statusWidth: CGFloat = 528
+  static let statusMargin: CGFloat = 12
+  /// The command bar's least margin to the window's edges.
   static let commandBarMargin: CGFloat = 40
   /// The least from the window's edges to a command bar over a split's pane.
   static let commandBarPaneMargin: CGFloat = 80
@@ -190,18 +173,13 @@ final class WindowOverlaysView: NSView {
         fitting(view.widthAnchor.constraint(lessThanOrEqualTo: pane.widthAnchor, constant: -2 * Self.findInset)),
       ]
     case statusView:
-      // At most half its page's width.
+      let cut = fitting(view.widthAnchor.constraint(lessThanOrEqualToConstant: Self.statusWidth))
+      statusCut = cut
+      cut.isActive = !showsWholeStatus
       return [
         view.leadingAnchor.constraint(equalTo: statusGuide.leadingAnchor, constant: Self.statusInset),
         view.bottomAnchor.constraint(equalTo: statusGuide.bottomAnchor, constant: -Self.statusInset),
-        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: statusGuide.widthAnchor, multiplier: 0.5)),
-      ]
-    case toastView:
-      let area = pageAreaGuide
-      return [
-        view.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-        view.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -Self.toastBottom),
-        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, constant: -2 * Self.toastMargin)),
+        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: statusGuide.widthAnchor, constant: -Self.statusMargin)),
       ]
     case commandBarView:
       // Its usual width, but in the window. The width holds above the text it
@@ -347,19 +325,22 @@ final class WindowOverlaysView: NSView {
     ]
   }
 
-  /// The notice, 8 pt inside the focused pane's top-trailing corner, below
-  /// its header, as in Arc; the view has a margin around the popup for its
-  /// shadow.
+  /// The notice, inside the focused pane's top-trailing corner, below its
+  /// header, and no wider than the pane where its text can be cut short; the
+  /// view has a margin around the popup for its shadow.
   private var noticePinned = false
 
   private func pinNotice() {
     guard !noticePinned, superview != nil else { return }
     noticePinned = true
-    let margin = NoticePopupView.margin
+    let margin = NoticePopupView.margin, inset = Self.noticeInset
+    let fit = noticeView.widthAnchor.constraint(
+      lessThanOrEqualTo: focusedPaneGuide.widthAnchor, constant: 2 * (margin - inset.width))
+    fit.priority = .overlayFit
     NSLayoutConstraint.activate([
       noticeView.trailingAnchor.constraint(
-        equalTo: focusedPaneGuide.trailingAnchor, constant: margin - Self.noticeInset),
-      noticeView.topAnchor.constraint(equalTo: focusedPaneGuide.topAnchor, constant: Self.noticeInset - margin),
+        equalTo: focusedPaneGuide.trailingAnchor, constant: margin - inset.width),
+      noticeView.topAnchor.constraint(equalTo: focusedPaneGuide.topAnchor, constant: inset.height - margin), fit,
     ])
   }
 

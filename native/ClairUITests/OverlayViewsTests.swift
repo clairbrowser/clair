@@ -290,7 +290,8 @@ struct NoticePopupViewTests {
     layOut(root)
     #expect(view.isAccessibilityElement())
     #expect(view.frame.size == CGSize(width: bubble.frame.width + 24, height: 70))
-    #expect(bubble.frame.origin == CGPoint(x: 12, y: 12))
+    #expect(view.holder?.frame.origin == CGPoint(x: 12, y: 12))
+    #expect(view.holder?.frame.size == bubble.frame.size)
     let message = try message(in: bubble)
     #expect(message.accessibilityIdentifier() == "clair.copiedURL")
     #expect(message.accessibilityValue() as? String == "Copied Current URL")
@@ -385,38 +386,79 @@ struct NoticePopupViewTests {
     share.mouseUp(with: try #require(mouse(.leftMouseUp)))
     #expect(shared.map(\.host) == ["b.example"])
   }
-}
 
-/// The toast and the link status in the window (browser-window spec,
-/// "Toasts").
-@MainActor
-struct ToastViewTests {
-  private func settle(_ condition: () -> Bool) async {
-    for _ in 0..<100 where !condition() {
-      await Task.yield()
-    }
+  /// A short confirmation is the capsule, a static text, and another notice
+  /// takes its place in the same popup.
+  @Test func aConfirmationIsACapsuleInThePopup() async throws {
+    let view = NoticePopupView(state: state)
+    place(view)
+    let window = window(for: root)
+    defer { window.close() }
+    state.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
+    state.show(Notice(text: "Copied Link", look: .capsule, identifier: "clair.toast"))
+    await settle { view.capsule != nil }
+    let holder = view.holder, capsule = try #require(view.capsule)
+    layOut(root)
+    #expect(capsule.accessibilityIdentifier() == "clair.toast")
+    #expect(capsule.accessibilityValue() as? String == "Copied Link")
+    #expect(holder?.frame.size == capsule.frame.size && capsule.frame.height == 28)
+    state.show(Notice(text: "Copied Links", look: .capsule, identifier: "clair.toast"))
+    await settle { capsule.text == "Copied Links" }
+    #expect(view.capsule === capsule, "A newer confirmation made a new capsule")
+    state.show(Notice(text: "110%", identifier: "clair.zoomNotice"))
+    await settle { view.bubble != nil }
+    layOut(root)
+    #expect(view.holder === holder && capsule.superview == nil)
+    #expect(holder?.frame.height == 46)
   }
 
-  @Test func theToastIsOneCapsuleThatLeavesTheTreeWithoutAToast() async {
-    let (_, _, controller) = spacesWindow()
-    controller.toastWait = { _ in try? await Task.sleep(for: .seconds(60)) }
-    let root = controller.overlays
-    #expect(root.toastView == nil)
-    controller.showToast("Copied Link")
-    await settle { root.toastView != nil }
-    let toast = root.toastView
-    #expect(toast?.superview === root)
-    #expect(toast?.accessibilityIdentifier() == "clair.toast")
-    #expect(toast?.accessibilityValue() as? String == "Copied Link")
-    controller.showToast("Image copied")
-    await settle { root.toastView?.text == "Image copied" }
-    #expect(root.toastView === toast, "A newer toast made a new capsule")
-    #expect(toast?.text == "Image copied")
-    #expect(toast?.accessibilityValue() as? String == "Image copied")
-    controller.model.toast = nil
-    await settle { root.toastView == nil }
-    #expect(root.toastView == nil)
-    #expect(toast?.superview == nil)
-    #expect(!root.subviews.contains { $0.accessibilityIdentifier() == "clair.toast" })
+  /// It springs in with no fade, bumps for another notice, and shrinks and
+  /// fades out; with Reduce Motion on it only fades.
+  @Test(arguments: [false, true])
+  func thePopupsMotion(reducesMotion: Bool) throws {
+    let holder = NoticeHolderView(notice: Notice(text: "110%", identifier: "a"))
+    let layer = try #require(holder.layer)
+    holder.enter(reducesMotion: reducesMotion)
+    let enter = try #require(layer.animation(forKey: "enter") as? CAPropertyAnimation)
+    #expect(enter.keyPath == (reducesMotion ? "opacity" : "transform"))
+    layer.removeAllAnimations()
+    holder.bump(reducesMotion: reducesMotion)
+    #expect((layer.animation(forKey: "enter") == nil) == reducesMotion)
+    holder.leave(reducesMotion: reducesMotion)
+    let leave = try #require(layer.animation(forKey: "leave") as? CAAnimationGroup)
+    let paths = leave.animations?.compactMap { ($0 as? CAPropertyAnimation)?.keyPath }
+    #expect(paths == (reducesMotion ? ["opacity"] : ["transform", "opacity"]))
+  }
+
+  /// A drag of 16 pt up or towards the edge sends the popup away, whatever it
+  /// has; the close button does for a notice that stays.
+  @Test func aDragOrTheCloseButtonSendsItAway() async throws {
+    let view = NoticePopupView(state: state)
+    place(view)
+    let window = window(for: root)
+    defer { window.close() }
+    let notice = Notice(text: "Can't play protected media", stays: true, identifier: "a")
+    state.show(notice)
+    await settle { view.holder != nil }
+    let holder = try #require(view.holder)
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: NSPoint(x: x, y: y), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+          context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    holder.mouseDown(with: try mouse(.leftMouseDown, 200, 400))
+    holder.mouseDragged(with: try mouse(.leftMouseDragged, 190, 380))
+    #expect(state.isShown)
+    holder.mouseDragged(with: try mouse(.leftMouseDragged, 202, 416))
+    #expect(!state.isShown)
+    await settle { view.holder == nil }
+    state.show(Notice(text: "110%", identifier: "b"))
+    await settle { view.bubble != nil }
+    #expect(view.bubble?.closeButton.isHidden == true)
+    state.show(notice)
+    await settle { view.bubble?.closeButton.isHidden == false }
+    view.bubble?.closeButton.performClick(nil)
+    #expect(!state.isShown)
   }
 }

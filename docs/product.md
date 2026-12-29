@@ -34,6 +34,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **Folders.** The icon is 16 pt and shaded, and grey in Dark Mode, where Arc's takes its Space's colour in both. The name is medium, not semibold, and two quick clicks on it rename the folder, where Arc renames one only from its menu.
 - **Tab rows and drags.** A tab's row comes and goes in 0.22 seconds, where Arc's takes 0.1. A folder takes a drop on the middle of its row while it lists tabs too, a Today tab dropped on a pinned tab's row makes a pinned split of the two, where Arc makes a Today split with a copy, and a Cmd+click takes the active tab's row out of a selection, where Arc selects another.
 - **The drop zone says what it does.** A tab dragged over a half of the page shows "Add Left Split" or "Add Right Split" in the drop zone, where Arc's is blank.
+- **A short confirmation is a capsule.** "Copied Link", "Copied Links" and "Cannot Add New Pane" show where the notices do, with their motion and time, but in a small capsule of the window's colour, not a tinted card.
 - **A shared tab's row has a ring,** yellow as its page's border, where Arc shows the red dot it has for the camera and the microphone. The dot keeps that one meaning on a row.
 
 ## Left out

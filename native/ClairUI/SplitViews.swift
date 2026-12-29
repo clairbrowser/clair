@@ -200,7 +200,7 @@ final class PageDropView: NSView {
 
 /// The drop zone: the accent colour at low opacity with a 2 pt accent
 /// border, as Arc's (docs/reference/arc-page.md, "Split view"), with what a
-/// drop does in a capsule in its middle, the toast's. The page area places it
+/// drop does in a capsule in its middle, a confirmation's. The page area places it
 /// by constraints.
 final class DropZoneView: NSView {
   /// The half it's in.

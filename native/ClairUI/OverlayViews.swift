@@ -23,6 +23,9 @@ protocol OverlayActions: AnyObject {
 enum OverlayStyle {
   static let backgroundColor = NSColor.windowBackgroundColor
   static let secondaryColor = NSColor.secondaryLabelColor
+  /// White in Dark Mode, the label colour in Light Mode: a notice's text, and
+  /// the address in the link status's words.
+  static let strongTextColor = NSColor(name: nil) { $0.isDark ? .white : .labelColor }
   /// The accent that tints the notice popup, the tooltip and their key caps:
   /// the system's, as the user sets it.
   static let accentColor = NSColor.controlAccentColor

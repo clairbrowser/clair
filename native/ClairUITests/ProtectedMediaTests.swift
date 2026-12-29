@@ -574,6 +574,7 @@ struct ProtectedMediaWindowTests {
     let notice = try #require(model.notice.notice)
     #expect(notice.text == "Can't play protected media")
     #expect(notice.action?.title == "Open in Safari")
+    #expect(notice.stays, "The notice goes before it's answered")
     // The address the page has when it's pressed.
     browser.change(tab.with(url: "https://www.netflix.com/watch/1"))
     settle()
@@ -600,6 +601,22 @@ struct ProtectedMediaWindowTests {
     model.protectedMedia.setOff(true, for: "hulu.com")
     settle()
     #expect(model.notice.isShown)
+  }
+
+  /// The notice, which waits to be answered, goes with the page it's about.
+  @Test func leavingThePageHidesItsNotice() {
+    defer { close() }
+    controller.pageFullscreenDidChange(true)
+    let first = browser.addTab(title: "First", url: "https://first.example/")
+    let tab = browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    #expect(model.notice.isShown)
+    browser.change(tab.with(url: "https://www.netflix.com/watch/1"))
+    settle()
+    #expect(model.notice.isShown, "Another page of the site hid the notice")
+    browser.activate(tab: first.tabID)
+    settle()
+    #expect(!model.notice.isShown)
   }
 
   @Test func openInSafariOpensThePageAsItIsNow() throws {
@@ -655,13 +672,18 @@ struct ProtectedMediaWindowTests {
     let bubble = NoticeBubbleView(
       notice: Notice(
         text: "Can't play protected media", action: NoticeAction(title: "Open in Safari", identifier: "a") {},
-        identifier: "b"))
+        stays: true, identifier: "b"))
     let size = bubble.fittingSize
     expectSoundLayout(of: bubble, sizes: [size])
     let button = try #require(bubble.actionButton)
     #expect(button.frame.width >= button.intrinsicContentSize.width)
+    // The close button after it, as far from the end as from the top.
+    let close = bubble.closeButton
+    let end = bubble.convert(close.bounds, from: close)
+    #expect(end.minX - bubble.convert(button.bounds, from: button).maxX == NoticeBubbleView.Metrics.closeSpacing)
+    #expect(size.width - end.maxX == NoticeBubbleView.Metrics.closeTrailing && end.minY == NoticeBubbleView.Metrics.closeTrailing)
     // Another notice, in place, has no button of the last one's.
     bubble.notice = Notice(text: "110%", identifier: "c")
-    #expect(bubble.actionButton == nil && button.superview == nil)
+    #expect(bubble.actionButton == nil && button.superview == nil && close.isHidden)
   }
 }

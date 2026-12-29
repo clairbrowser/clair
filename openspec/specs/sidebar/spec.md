@@ -51,6 +51,13 @@ The sidebar's controls SHALL have Clair's own tooltips, never the system's, in A
 - **WHEN** a pinned extension has set its action's title to "3 logins for this site" and the pointer rests on its tile
 - **THEN** a tooltip reads "3 logins for this site"
 
+### Requirement: Long tooltips
+A tooltip's line wider than 280 points SHALL go on in more lines of that width, three at most, ending in "…" where there's more. An address SHALL have up to ten (`page-toolbar`).
+
+#### Scenario: A long title
+- **WHEN** the pointer rests on the row of a tab whose title is 500 characters long
+- **THEN** the tooltip shows three lines of it, the last ending in "…", with "Double-click to rename" below
+
 ### Requirement: Icon controls
 Every icon control in the sidebar, buttons and menus alike, SHALL highlight under the pointer, as in Arc, except while disabled, and SHALL dim while the window isn't key. A tab's speaker and close buttons SHALL keep their grey while the window isn't key, as their row looks the same then, and a pinned extension keeps its own icon. Each icon control SHALL have a VoiceOver label in its tooltip's words.
 

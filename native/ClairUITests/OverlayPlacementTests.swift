@@ -10,8 +10,7 @@ import Testing
 
 /// What shows over the page and the window, pinned to the root's layout
 /// guides: find and the notice at the focused pane's top-trailing corner
-/// below its header, the toast at the page area's bottom, the link status at
-/// its page's bottom-leading corner, the command bar a third of the way down,
+/// below its header, the link status at its page's bottom-leading corner, the command bar a third of the way down,
 /// centred on the window, or on the focused pane for its URL. Each follows the model with
 /// nothing telling it.
 @MainActor
@@ -30,7 +29,6 @@ struct OverlayPlacementTests {
       browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
       peekPreference: PeekPreference(defaults: defaults), toolbarPreference: toolbar)
     browser.clairWindow = controller
-    controller.toastWait = { _ in try? await Task.sleep(for: .seconds(60)) }
     controller.model.notice.wait = { _ in try? await Task.sleep(for: .seconds(60)) }
     docs = browser.addTab(title: "Docs", url: "https://docs.example/")
     mail = browser.addTab(title: "Mail", url: "https://mail.example/")
@@ -107,9 +105,10 @@ struct OverlayPlacementTests {
     #expect(near(frame(of: find).maxX, frame(of: leading).maxX - 10))
   }
 
-  /// The notice, 8 pt inside the focused pane's top-trailing corner, below
-  /// its header, its margin around it; it follows the notice's state with
-  /// nothing telling it.
+  /// The notice, 8 pt below the focused pane's header and 9 pt in from its
+  /// trailing edge, its margin around it; it follows the notice's state with
+  /// nothing telling it. A short confirmation is there too, its text cut
+  /// short in a pane too narrow for it.
   @Test func theNoticeSitsInTheFocusedPanesCorner() throws {
     let notice = overlays.noticeView
     #expect(notice.bubble == nil)
@@ -118,33 +117,26 @@ struct OverlayPlacementTests {
     settle()
     let bubble = try #require(notice.bubble)
     let card = area.card
-    #expect(near(frame(of: bubble).maxX, frame(of: card).maxX - 8))
+    #expect(near(frame(of: bubble).maxX, frame(of: card).maxX - 9))
     #expect(near(frame(of: bubble).minY, frame(of: card.surface).minY + 8))
     #expect(overlays.subviews.last === notice, "The notice isn't above the other overlays")
     _ = try openFind()
     #expect(overlays.subviews.last === notice)
+    controller.showToast(String(repeating: "A long confirmation that runs on ", count: 20))
+    settle()
+    let capsule = try #require(notice.capsule)
+    #expect(near(frame(of: capsule).maxX, frame(of: card).maxX - 9))
+    #expect(near(frame(of: capsule).minX, frame(of: card).minX + 9))
+    #expect(near(frame(of: capsule).minY, frame(of: card.surface).minY + 8))
+    #expect(capsule.label.frame.width < capsule.label.intrinsicContentSize.width, "The text isn't cut short")
   }
 
-  // MARK: The toast and the link status
-
-  /// The toast, centred on the page area, 36 pt above its bottom, and no
-  /// wider than it less 20 pt each side.
-  @Test func theToastSitsAtThePageAreasBottom() throws {
-    controller.showToast("Copied Link")
-    settle()
-    let toast = try #require(overlays.toastView)
-    let cards = root.convert(area.cardGuide.frame, from: area)
-    #expect(near(frame(of: toast).midX, cards.midX))
-    #expect(near(frame(of: toast).maxY, cards.maxY - 36))
-    controller.showToast(String(repeating: "A long toast that runs on ", count: 20))
-    settle()
-    #expect(frame(of: toast).width <= cards.width - 40 + 1)
-    #expect(toast.label.frame.width < toast.label.intrinsicContentSize.width, "The text isn't cut short")
-  }
+  // MARK: The link status
 
   /// The link status at the bottom-leading corner of the page holding the
-  /// link, 8 pt in, at most half its width: the page area, a split's pane,
-  /// the Peek. It follows the model's tab with nothing telling it.
+  /// link, 8 pt in: the page area, a split's pane, the Peek. It follows the
+  /// model's tab with nothing telling it. A long address is cut short at 528
+  /// pt, or shows as far as the page's width less 12 pt.
   @Test func theLinkStatusFollowsThePageThatHoldsTheLink() throws {
     let capsule = CapsuleLabelView(text: "https://a.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
     overlays.statusView = capsule
@@ -152,6 +144,15 @@ struct OverlayPlacementTests {
     let cards = root.convert(area.cardGuide.frame, from: area)
     #expect(near(frame(of: capsule).minX, cards.minX + 8))
     #expect(near(frame(of: capsule).maxY, cards.maxY - 8))
+    let short = capsule.text
+    capsule.text = String(repeating: "https://a.long.example/", count: 60)
+    settle()
+    #expect(near(frame(of: capsule).width, 528))
+    overlays.showsWholeStatus = true
+    settle()
+    #expect(near(frame(of: capsule).width, cards.width - 12))
+    overlays.showsWholeStatus = false
+    capsule.text = short
     makeSplit()
     controller.model.statusTabID = docs.tabID
     settle()
@@ -162,9 +163,11 @@ struct OverlayPlacementTests {
     settle()
     let mailCard = docsCard === area.card ? area.secondCard : area.card
     #expect(near(frame(of: capsule).minX, frame(of: mailCard).minX + 8))
+    controller.resize(to: NSSize(width: 1000, height: 700))
     capsule.text = String(repeating: "https://a.long.example/", count: 30)
     settle()
-    #expect(frame(of: capsule).width <= frame(of: mailCard).width / 2 + 1)
+    #expect(frame(of: mailCard).width < 528)
+    #expect(near(frame(of: capsule).width, frame(of: mailCard).width - 12))
   }
 
   @Test func theLinkStatusShowsAtThePeeksCorner() throws {
@@ -270,12 +273,13 @@ struct OverlayPlacementTests {
   @Test func theRootLaysOutSoundlyWithEachOverlay() throws {
     let sizes = [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)]
     _ = try openFind()
-    controller.showToast("Copied Link")
     controller.model.notice.show(Notice(text: "Press |esc| to exit", identifier: "clair.fullscreenNotice"))
     overlays.statusView = CapsuleLabelView(
       text: "https://a.example/", font: CapsuleLabelView.statusFont, identifier: "clair.status")
     settle()
     expectSoundLayout(of: root, sizes: sizes)
+    controller.showToast("Copied Link")
+    settle()
     makeSplit()
     expectSoundLayout(of: root, sizes: sizes)
     controller.showCommandBar(mode: .currentTab)

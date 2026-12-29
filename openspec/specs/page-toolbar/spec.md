@@ -112,7 +112,7 @@ The toolbar SHALL show the active tab's host as the URL field shows it, centred 
 - **THEN** the tab's URL is on the pasteboard, and the "Copied Current URL" popup shows
 
 ### Requirement: The host's tooltip
-Resting the pointer on the toolbar's host SHALL show the page's whole URL, without a user name or password, in a tooltip that goes along with the pointer. The placeholder SHALL have none.
+Resting the pointer on the toolbar's host SHALL show the page's whole URL, without a user name or password, in a tooltip that goes along with the pointer. The tooltip SHALL be as wide as Clair's others at most, over up to ten lines. The placeholder SHALL have none.
 
 #### Scenario: Whole URL
 - **WHEN** the toolbar shows `example.com` for `https://example.com/docs?page=2`, and the pointer rests on the host and then moves along it

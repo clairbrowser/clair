@@ -5,17 +5,31 @@
 import AppKit
 import Observation
 
-/// Arc's popup in the card's top-trailing corner: "Copied Current URL" with a
-/// share button, the full-screen and hidden-cursor notices, and the zoom
-/// level. It springs in from its top centre and shrinks back there.
+/// What the popup in the card's top-trailing corner says: "Copied Current URL"
+/// with a share button, the full-screen and hidden-cursor notices, the zoom
+/// level, and short confirmations such as "Copied Link".
 struct Notice: Equatable, Identifiable {
+  /// How it looks: a card in the accent colour, or, for a short
+  /// confirmation, the small capsule the link status has.
+  enum Look {
+    case card
+    case capsule
+  }
+
   let id = UUID()
   var text: String
   /// The URL the share button shares, or nil for no share button.
   var shareURL: URL?
   /// The button before it, or nil for none.
   var action: NoticeAction?
+  /// Whether it stays until it's answered or closed, with a close button,
+  /// rather than go after `NoticeState.duration`.
+  var stays = false
+  var look = Look.card
   var identifier: String
+
+  /// Whether it offers something to click, so its time waits for the pointer.
+  var hasButton: Bool { shareURL != nil || action != nil }
 }
 
 /// A notice's own button: its title and what it does.
@@ -35,14 +49,10 @@ final class NoticeState {
   private(set) var isShown = false
   @ObservationIgnored private var hiding: Task<Void, Never>?
 
-  /// Every notice's time: Arc keeps "Copied Current URL" up for about 5 s.
-  static let duration: Duration = .seconds(5)
-  /// Arc's: in with a slight overshoot in about 0.2 s, out in about 0.17 s.
-  static let showResponse: TimeInterval = 0.28
-  static let showDamping: CGFloat = 0.72
-  static let hideDuration: TimeInterval = 0.17
+  /// Every notice's time, but for one that `stays`.
+  static let duration: Duration = .milliseconds(4850)
   /// How long the popup stays in the window after it starts to leave: the
-  /// way out, and a margin.
+  /// longer way out, the fade of Reduce Motion, and a margin.
   static let removalDelay: Duration = .milliseconds(200)
 
   /// Waits out a notice's time; tests replace it so they don't depend on the
@@ -51,14 +61,30 @@ final class NoticeState {
     try? await Task.sleep(for: duration)
   }
 
+  /// Whether the pointer is over the popup. A notice with a button stays up
+  /// meanwhile, and has its whole time again once the pointer leaves.
+  @ObservationIgnored var isPointerOver = false {
+    didSet {
+      guard isPointerOver != oldValue, isShown, notice?.hasButton == true else { return }
+      startTime()
+    }
+  }
+
   /// Shows `notice`, replacing any other, and hides it after `duration`. A
-  /// notice that replaces a shown one takes its place without moving; any
-  /// other springs in, from where a leaving one has got to.
+  /// notice that replaces a shown one takes its place with a bump; any other
+  /// springs in, from where a leaving one has got to.
   func show(_ notice: Notice) {
-    hiding?.cancel()
-    hiding = nil
     self.notice = notice
     isShown = true
+    startTime()
+  }
+
+  /// Starts the notice's time over, or stops it for one that stays or that
+  /// the pointer holds.
+  private func startTime() {
+    hiding?.cancel()
+    hiding = nil
+    guard let notice, !notice.stays, !(isPointerOver && notice.hasButton) else { return }
     let wait = wait
     hiding = Task { [weak self] in
       await wait(Self.duration)
@@ -67,7 +93,7 @@ final class NoticeState {
     }
   }
 
-  /// Shrinks the popup away, then removes it.
+  /// Sends the popup away, then removes it.
   func hide() {
     hiding?.cancel()
     hiding = nil
@@ -81,14 +107,11 @@ final class NoticeState {
   }
 }
 
-/// The popup, measured from Arc: 46 pt high with a 12 pt corner radius, the
-/// text 14 pt semibold 13 pt in, and a 31 pt share button 8 pt from the end.
-/// Arc tints it with the Space's colour; Clair with the accent colour.
-///
-/// It stays in the window, empty and without a size, while no notice shows.
-/// A margin around the popup, for its shadow, takes no clicks. The popup
-/// comes and goes, and springs in and out, from a `ModelEffect` on the state:
-/// adding a view and starting an animation aren't layout.
+/// The popup's place in the window. It stays there, empty and without a size,
+/// while no notice shows. A margin around the popup, for its shadow, takes no
+/// clicks. The popup comes and goes, and moves in and out, from a
+/// `ModelEffect` on the state: adding a view and starting an animation aren't
+/// layout.
 final class NoticePopupView: ElementView {
   /// Room around the popup for its shadow.
   static let margin: CGFloat = 12
@@ -96,11 +119,18 @@ final class NoticePopupView: ElementView {
   let state: NoticeState
   /// Shares the notice's URL, from the share button.
   var share: ((URL) -> Void)?
+  /// The system's Reduce Motion, which tests set.
+  var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   private var effect: ModelEffect?
-  private(set) var bubble: NoticeBubbleView?
-  /// Whether the bubble was last shown or sent away.
-  private var bubbleIsShown = false
+  private(set) var holder: NoticeHolderView?
+  /// The popup's card, or its capsule, whichever its notice has.
+  var bubble: NoticeBubbleView? { holder?.content as? NoticeBubbleView }
+  var capsule: CapsuleLabelView? { holder?.content as? CapsuleLabelView }
+  /// Whether the popup was last shown or sent away.
+  private var holderIsShown = false
+  /// Takes what's left of a swipe that sent the popup away.
+  private let swipeMonitors = EventMonitors()
 
   init(state: NoticeState) {
     self.state = state
@@ -135,53 +165,78 @@ final class NoticePopupView: ElementView {
 
   private func show(_ notice: Notice?, isShown: Bool) {
     guard let notice else {
-      bubble?.removeFromSuperview()
-      bubble = nil
-      bubbleIsShown = false
+      holder?.removeFromSuperview()
+      holder = nil
+      holderIsShown = false
       setAccessibilityElement(false)
       return
     }
-    if let bubble {
-      if bubble.notice.id != notice.id {
-        bubble.notice = notice
-      }
-    } else {
-      let bubble = NoticeBubbleView(notice: notice)
-      bubble.onShare = { [weak self] url in self?.share?(url) }
-      addSubview(constrained: bubble)
-      let margin = Self.margin
-      NSLayoutConstraint.activate([
-        bubble.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
-        bubble.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
-        bubble.topAnchor.constraint(equalTo: topAnchor, constant: margin),
-        bubble.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin),
-      ])
-      setAccessibilityElement(true)
-      self.bubble = bubble
-      bubbleIsShown = false
-    }
-    guard let bubble, isShown != bubbleIsShown else { return }
-    bubbleIsShown = isShown
-    // The popup's place, before it springs from its top centre.
+    let holder = holder ?? addHolder(for: notice)
+    let isNew = holder.notice.id != notice.id
+    holder.notice = notice
+    let wasShown = holderIsShown
+    holderIsShown = isShown
+    guard isShown != wasShown || (isShown && isNew) else { return }
+    // The popup's place and size, before it moves about its top centre.
     (window?.contentView ?? superview ?? self).layoutSubtreeIfNeeded()
-    if isShown {
-      bubble.springIn()
+    let reducesMotion = reducesMotion()
+    if !isShown {
+      holder.leave(reducesMotion: reducesMotion)
+    } else if wasShown {
+      holder.bump(reducesMotion: reducesMotion)
     } else {
-      bubble.shrinkAway()
+      holder.enter(reducesMotion: reducesMotion)
     }
   }
 
-  /// The margin takes no clicks; the popup takes them all.
+  private func addHolder(for notice: Notice) -> NoticeHolderView {
+    let holder = NoticeHolderView(notice: notice)
+    holder.onShare = { [weak self] url in self?.share?(url) }
+    holder.onClose = { [weak self] in self?.state.hide() }
+    holder.onSwipe = { [weak self] in
+      self?.takeRestOfSwipe()
+      self?.state.hide()
+    }
+    holder.onDrag = { [weak self] in self?.state.hide() }
+    holder.onHover = { [weak self] in self?.state.isPointerOver = $0 }
+    addSubview(constrained: holder)
+    let margin = Self.margin
+    NSLayoutConstraint.activate([
+      holder.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin),
+      holder.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -margin),
+      holder.topAnchor.constraint(equalTo: topAnchor, constant: margin),
+      holder.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -margin),
+    ])
+    setAccessibilityElement(true)
+    self.holder = holder
+    return holder
+  }
+
+  /// Takes the scrolling left in the swipe that sent the popup away, its
+  /// momentum included, which would scroll the page the popup was over. The
+  /// next gesture ends it.
+  private func takeRestOfSwipe() {
+    swipeMonitors.add(
+      NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+        let isRest = !event.phase.isDisjoint(with: [.changed, .stationary, .ended, .cancelled]) || !event.momentumPhase.isEmpty
+        if isRest { return nil }
+        self?.swipeMonitors.removeAll()
+        return event
+      })
+  }
+
+  /// The margin takes no clicks, and neither does a popup on its way out;
+  /// one that shows takes them all.
   override func hitTest(_ point: NSPoint) -> NSView? {
-    guard let superview, bubble != nil else { return nil }
+    guard let superview, holderIsShown else { return nil }
     let local = convert(point, from: superview)
     guard bounds.insetBy(dx: Self.margin, dy: Self.margin).contains(local) else { return nil }
     return super.hitTest(point)
   }
 
-  /// Marks a bare "Esc" as a key labelled "esc", as Arc labels it, so the
-  /// text never says it as well as the key cap: "To exit full screen, press
-  /// Esc" reads as "…press [esc]".
+  /// Marks a bare "Esc" as a key labelled "esc", so the text never says it as
+  /// well as the key cap: "To exit full screen, press Esc" reads as
+  /// "…press [esc]".
   static func markingKeys(in text: String) -> String {
     guard !text.contains("|") else { return text }
     return text.replacingOccurrences(of: #"\bEsc\b"#, with: "|esc|", options: .regularExpression)
@@ -204,10 +259,10 @@ final class NoticePopupView: ElementView {
   }
 }
 
-/// The popup itself: its tinted gradient with a hairline and a shadow, and a
-/// row of the message, its words and its keys, its action and the share
-/// button. Its
-/// width is its content's.
+/// A notice's card: a gradient of the accent colour with a hairline and a
+/// shadow, and a row of the message, its words and its keys, its action, the
+/// share button and, for a notice that stays, a close button. It's 46 pt high
+/// with a 12 pt corner radius, and as wide as its content.
 final class NoticeBubbleView: ElementView {
   enum Metrics {
     static let height: CGFloat = 46
@@ -224,14 +279,19 @@ final class NoticeBubbleView: ElementView {
     static let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
     static let borderWidth: CGFloat = 0.5
     static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.18, 8, 3)
-    /// How small it is where it springs from and shrinks to.
-    static let startScale: CGFloat = 0.1
+    /// The close button's round side, its glyph, the gap before it and its
+    /// room at the end, which is what it has above and below.
+    static let closeSize: CGFloat = 26
+    static let closeSymbolSize: CGFloat = 11
+    static let closeSpacing: CGFloat = 6
+    static let closeTrailing: CGFloat = 10
   }
 
   var notice: Notice {
     didSet { if notice != oldValue { showContent() } }
   }
   var onShare: ((URL) -> Void)?
+  var onClose: (() -> Void)?
 
   /// The fill's shadow, the gradient, and the hairline over it with a shadow
   /// of its own: the shadow falls from the fill and the hairline each, so
@@ -247,6 +307,11 @@ final class NoticeBubbleView: ElementView {
   private let shareButton = NoticeShareButton()
   /// The notice's own button, made for each notice that has one.
   private(set) var actionButton: NoticeShareButton?
+  let closeButton = IconButton(
+    glyph: .symbol("xmark", size: Metrics.closeSymbolSize, weight: .semibold),
+    size: NSSize(width: Metrics.closeSize, height: Metrics.closeSize))
+  /// What takes its own presses; the rest of the card is there to drag.
+  var buttons: [NSView] { [shareButton, closeButton] + [actionButton].compactMap { $0 } }
 
   init(notice: Notice) {
     self.notice = notice
@@ -280,6 +345,7 @@ final class NoticeBubbleView: ElementView {
     row.spacing = Metrics.spacing
     row.addArrangedSubview(message)
     row.addArrangedSubview(shareButton)
+    row.addArrangedSubview(closeButton)
     addSubview(constrained: row)
     NSLayoutConstraint.activate([
       parts.leadingAnchor.constraint(equalTo: message.leadingAnchor),
@@ -296,21 +362,27 @@ final class NoticeBubbleView: ElementView {
       guard let self, let url = self.notice.shareURL else { return }
       self.onShare?(url)
     }
+    closeButton.cornerRadius = Metrics.closeSize / 2
+    closeButton.foreground = OverlayStyle.strongTextColor
+    closeButton.help = String(
+      localized: "Close", bundle: #bundle, comment: "Button or menu item that closes the thing it's on.")
+    closeButton.setAccessibilityIdentifier("clair.closeNotice")
+    closeButton.onClick = { [weak self] in self?.onClose?() }
     showContent()
     updateColors()
   }
 
   override var mouseDownCanMoveWindow: Bool { false }
 
-  /// The message's words and keys, its action's button, and the share button
-  /// while the notice has a URL.
+  /// The message's words and keys, its action's button, the share button
+  /// while the notice has a URL, and the close button while it stays.
   private func showContent() {
     parts.arrangedSubviews.forEach { $0.removeFromSuperview() }
     let pieces = NoticePopupView.parts(of: notice.text)
     for piece in pieces {
       switch piece {
       case .text(let words):
-        let label = NSTextField.label(words, font: Metrics.font, color: Self.textColor, isElement: false)
+        let label = NSTextField.label(words, font: Metrics.font, color: OverlayStyle.strongTextColor, isElement: false)
         label.setContentCompressionResistancePriority(.control, for: .horizontal)
         parts.addArrangedSubview(label)
         parts.holds(label)
@@ -326,14 +398,19 @@ final class NoticeBubbleView: ElementView {
     }
     parts.spacing = Metrics.partSpacing
     let hasShare = notice.shareURL != nil
-    row.edgeInsets = NSEdgeInsets(
-      top: 0, left: Metrics.leading, bottom: 0, right: hasShare || notice.action != nil ? Metrics.shareTrailing : Metrics.trailing)
+    let trailing =
+      notice.stays ? Metrics.closeTrailing : notice.hasButton ? Metrics.shareTrailing : Metrics.trailing
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.leading, bottom: 0, right: trailing)
     showAction(notice.action)
+    let beforeClose = hasShare ? shareButton : actionButton ?? message
+    for view in [message, shareButton] { row.setCustomSpacing(NSStackView.useDefaultSpacing, after: view) }
+    if notice.stays { row.setCustomSpacing(Metrics.closeSpacing, after: beforeClose) }
     message.setAccessibilityIdentifier(notice.identifier)
     message.setAccessibilityValue(notice.text.replacingOccurrences(of: "|", with: ""))
     // A press on Share for the notice before doesn't share this one's page.
     shareButton.cancelPress()
     shareButton.isHidden = !hasShare
+    closeButton.isHidden = !notice.stays
   }
 
   private func showAction(_ action: NoticeAction?) {
@@ -347,15 +424,12 @@ final class NoticeBubbleView: ElementView {
     actionButton = button
   }
 
-  /// White in Dark Mode, the label colour in Light Mode.
-  static let textColor = NSColor(name: nil) { $0.isDark ? .white : .labelColor }
-
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
     updateColors()
   }
 
-  /// Arc's tinted gradient: in Dark Mode the accent mixed into deep grey,
+  /// Its tinted gradient: in Dark Mode the accent mixed into deep grey,
   /// not black, about (54, 77, 122) to (42, 62, 101); in Light Mode into the
   /// window's background.
   private func updateColors() {
@@ -386,64 +460,6 @@ final class NoticeBubbleView: ElementView {
     shadowLayer.frame = bounds
     shadowLayer.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: Metrics.cornerRadius)
     CATransaction.commit()
-  }
-  // MARK: Animation
-
-  /// The transform that shrinks the popup to `scale` about its top centre.
-  private func shrunk(_ scale: CGFloat) -> CATransform3D {
-    guard let layer else { return CATransform3DIdentity }
-    let point = CGPoint(x: frame.midX, y: frame.minY)
-    let dx = (1 - scale) * (point.x - layer.position.x)
-    let dy = (1 - scale) * (point.y - layer.position.y)
-    return CATransform3DConcat(CATransform3DMakeScale(scale, scale, 1), CATransform3DMakeTranslation(dx, dy, 0))
-  }
-
-  /// Springs in from its top centre, or from where it's got to on its way
-  /// out.
-  func springIn() {
-    guard let layer else { return }
-    let presentation = layer.presentation()
-    let leaving = layer.animation(forKey: "noticeOut") != nil
-    let fromTransform = leaving ? presentation?.transform ?? shrunk(Metrics.startScale) : shrunk(Metrics.startScale)
-    let fromOpacity = leaving ? presentation?.opacity ?? 0 : 0
-    layer.removeAllAnimations()
-    let response = NoticeState.showResponse, damping = NoticeState.showDamping
-    for (key, from, to) in [
-      ("transform", NSValue(caTransform3D: fromTransform), NSValue(caTransform3D: CATransform3DIdentity)),
-      ("opacity", NSNumber(value: fromOpacity), NSNumber(value: 1)),
-    ] as [(String, Any, Any)] {
-      let spring = CASpringAnimation(keyPath: key)
-      // A spring given by its response and damping fraction: mass 1,
-      // stiffness (2π/response)², damping 4π·dampingFraction/response.
-      spring.mass = 1
-      spring.stiffness = pow(2 * .pi / response, 2)
-      spring.damping = 4 * .pi * damping / response
-      spring.fromValue = from
-      spring.toValue = to
-      spring.duration = spring.settlingDuration
-      layer.add(spring, forKey: "noticeIn.\(key)")
-    }
-  }
-
-  /// Shrinks back to its top centre and fades, then stays so until the
-  /// popup removes it.
-  func shrinkAway() {
-    guard let layer else { return }
-    let presentation = layer.presentation()
-    let group = CAAnimationGroup()
-    let shrink = CABasicAnimation(keyPath: "transform")
-    shrink.fromValue = NSValue(caTransform3D: presentation?.transform ?? CATransform3DIdentity)
-    shrink.toValue = NSValue(caTransform3D: shrunk(Metrics.startScale))
-    let fade = CABasicAnimation(keyPath: "opacity")
-    fade.fromValue = presentation?.opacity ?? 1
-    fade.toValue = 0
-    group.animations = [shrink, fade]
-    group.duration = NoticeState.hideDuration
-    group.timingFunction = CAMediaTimingFunction(name: .easeIn)
-    group.fillMode = .forwards
-    group.isRemovedOnCompletion = false
-    layer.removeAllAnimations()
-    layer.add(group, forKey: "noticeOut")
   }
 }
 
