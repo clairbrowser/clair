@@ -99,9 +99,10 @@ struct DownloadFlightWindowTests {
   final class Clock {
     var pending: [(delay: Duration, resume: CheckedContinuation<Void, Never>)] = []
     var delays: [Duration] { pending.map(\.delay) }
-    func run() {
-      let due = pending
-      pending = []
+    /// Ends the waits of `delay`, or all of them.
+    func run(_ delay: Duration? = nil) {
+      let due = pending.filter { delay == nil || $0.delay == delay }
+      pending.removeAll { delay == nil || $0.delay == delay }
       for entry in due { entry.resume.resume() }
     }
     /// A wait the test left is resumed as it ends, rather than leaked.
@@ -288,6 +289,50 @@ struct DownloadFlightWindowTests {
     controller.model.sidebar.isRevealed = true
     settle()
     if case .button = controller.downloadLanding {} else { Issue.record("The revealed sidebar's button isn't used") }
+  }
+
+  /// The window's content lays out soundly with the button over the page, at its
+  /// smallest and a large size, and the button goes as a page takes the whole screen.
+  /// On its way in, where it will be takes no click.
+  @Test func theButtonOverThePageLaysOutSoundly() throws {
+    controller.model.sidebar.isHidden = true
+    settle()
+    let landing = overlays.showDownloadLanding(animated: true)
+    root.layoutSubtreeIfNeeded()
+    let middle = landing.convert(NSPoint(x: landing.button.frame.midX, y: landing.button.frame.midY), to: overlays)
+    #expect(landing.hitTest(middle) == nil)
+    expectSoundLayout(of: root, sizes: [NSSize(width: 500, height: 300), NSSize(width: 2000, height: 1400)])
+    #expect(!landing.isHidden)
+    controller.model.isPageFullscreen = true
+    root.layoutSubtreeIfNeeded()
+    #expect(landing.isHidden)
+  }
+
+  /// It leaves a while after the last landing, whichever download started last: one
+  /// thrown from close by lands before an earlier one from afar.
+  @Test func theButtonWaitsForTheLastLanding() async {
+    let landing = DownloadLandingView()
+    landing.animated = false
+    var hasLeft = false
+    landing.onLeft = { hasLeft = true }
+    let clock = clock
+    let wait: (Duration) async -> Void = { delay in
+      await withCheckedContinuation { clock.pending.append((delay, $0)) }
+    }
+    landing.land(after: 1.2, wait: wait)
+    landing.land(after: 0.6, wait: wait)
+    await turns()
+    clock.run(.seconds(0.6))
+    await turns()
+    clock.run(.seconds(2))
+    await turns()
+    #expect(landing.showsLanded && !hasLeft)
+    clock.run(.seconds(1.2))
+    await turns()
+    #expect(!hasLeft)
+    clock.run(.seconds(2))
+    await turns()
+    #expect(hasLeft)
   }
 
   /// A page in full screen keeps the whole screen.

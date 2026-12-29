@@ -155,8 +155,9 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// Work's downloads, listed while the window shows Home, on the default
-  /// profile: a PDF, which opens in Work, and a download still running once
-  /// Work has no tab, which can be cancelled.
+  /// profile: a PDF, moved and renamed since, which opens in Work from where it
+  /// is, and a download still running once Work has no tab, which can be
+  /// cancelled.
   ///
   /// A runtime test for the engine: it follows each profile's downloads,
   /// opens a file in the profile it's from, and keeps a profile loaded while
@@ -193,12 +194,15 @@ final class ProfilesTests: NativeWindowTestCase {
     try require(shown, "Ctrl+1 didn't show Home")
     let marked = await Harness.wait(for: 30) { value() == "New" }
     XCTAssertTrue(marked, "Home doesn't mark Work's finished download")
+    let moved = folder.appending(path: "Moved/renamed.pdf")
+    try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: folder.appending(path: "clair.pdf"), to: moved)
     try await browser.openDownloads(count: 1, "Work's PDF is done")
     browser.downloadRows[0].click()
     shown = await browser.waitForSpace("Work", seconds: 30)
     XCTAssertTrue(shown, "Work's PDF didn't open in Work: \(browser.spaceName)")
-    let opened = await browser.waitForTarget("/clair.pdf", seconds: 30)
-    XCTAssertTrue(opened, "The PDF didn't open in a tab")
+    let opened = await browser.waitForTarget("/Moved/renamed.pdf", seconds: 30)
+    XCTAssertTrue(opened, "The moved PDF didn't open in a tab")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The PDF opened a second window")
 
     // A running one, once Work's tabs have closed and its browser with them.

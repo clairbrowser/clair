@@ -18,7 +18,8 @@ final class DownloadLandingView: NSView {
   static let side = M.inset + M.size + M.margin
 
   let button: IconButton
-  private let landed = LandedGlyphView()
+  /// The download's glyph, once one has landed.
+  private let glyph = LandedGlyphView()
   /// What a click does.
   var onClick: () -> Void = {}
   /// It has left, and its owner takes it out of the window.
@@ -26,7 +27,11 @@ final class DownloadLandingView: NSView {
   /// Whether the button slides.
   var animated = true
   private(set) var isLeaving = false
-  /// Counts the downloads that land on it: each keeps it a while longer.
+  /// Whether the button is still on its way in: where it will be shows nothing yet.
+  private var isEntering = false
+  /// How many downloads are on their way to it, and how many have landed: it leaves
+  /// a while after the last landing, whichever download started last.
+  private var coming = 0
   private var landings = 0
 
   init() {
@@ -44,19 +49,19 @@ final class DownloadLandingView: NSView {
     button.help = DownloadsButtonView.name
     button.setAccessibilityIdentifier("clair.downloadLanding")
     button.onClick = { [weak self] in self?.onClick() }
-    landed.isHidden = true
+    glyph.isHidden = true
     let tile = TileView()
     addSubview(constrained: tile)
     addSubview(constrained: button)
-    addSubview(constrained: landed)
+    addSubview(constrained: glyph)
     NSLayoutConstraint.activate([
       button.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.inset),
       button.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -M.inset),
       tile.leadingAnchor.constraint(equalTo: button.leadingAnchor),
       tile.trailingAnchor.constraint(equalTo: button.trailingAnchor),
       tile.topAnchor.constraint(equalTo: button.topAnchor), tile.bottomAnchor.constraint(equalTo: button.bottomAnchor),
-      landed.centerXAnchor.constraint(equalTo: button.trailingAnchor, constant: -M.landedInset.width),
-      landed.centerYAnchor.constraint(equalTo: button.topAnchor, constant: M.landedInset.height),
+      glyph.centerXAnchor.constraint(equalTo: button.trailingAnchor, constant: -M.landedInset.width),
+      glyph.centerYAnchor.constraint(equalTo: button.topAnchor, constant: M.landedInset.height),
     ])
   }
 
@@ -68,33 +73,43 @@ final class DownloadLandingView: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? {
     let hit = super.hitTest(point)
-    return hit === button && !isLeaving ? hit : nil
+    return hit === button && !isEntering && !isLeaving ? hit : nil
   }
 
   /// Where the glyph's centre lands, in window coordinates, once it's laid out.
-  var landingPoint: CGPoint { convert(CGPoint(x: landed.frame.midX, y: landed.frame.midY), to: nil) }
-  var showsLanded: Bool { !landed.isHidden }
+  var landingPoint: CGPoint { convert(CGPoint(x: glyph.frame.midX, y: glyph.frame.midY), to: nil) }
+  var showsLanded: Bool { !glyph.isHidden }
 
   /// Slides in, from the side its leading edge is on.
   func enter() {
+    guard animated else { return }
+    isEntering = true
     slide(from: -1, to: 0, timing: .easeOut)
+    after(M.slideDuration) { [weak self] in self?.isEntering = false }
   }
 
   /// A download lands on it after `delay` seconds, and it leaves a while after the
   /// last one has.
   func land(after delay: TimeInterval, wait: @escaping (Duration) async -> Void) {
-    landings += 1
-    let landing = landings
+    coming += 1
     Task { [weak self] in
       await wait(.seconds(delay))
-      self?.landed.isHidden = false
+      guard let landing = self?.landed() else { return }
       await wait(.seconds(M.stay))
-      while let self, self.landings == landing, !self.isLeaving {
+      while let self, self.coming == 0, self.landings == landing, !self.isLeaving {
         // Someone is about to click it.
         guard self.button.hover.isHovered else { return self.leave() }
         await wait(.seconds(M.stayUnderPointer))
       }
     }
+  }
+
+  /// A download is on the button. Returns which landing that is.
+  private func landed() -> Int {
+    coming -= 1
+    landings += 1
+    glyph.isHidden = false
+    return landings
   }
 
   /// Slides out, and is gone.
@@ -103,10 +118,12 @@ final class DownloadLandingView: NSView {
     isLeaving = true
     guard animated, window != nil else { return onLeft() }
     slide(from: 0, to: -1, timing: .easeIn)
-    // By the clock: a window out of sight may never finish the animation.
-    let timer = Timer(timeInterval: M.slideDuration, repeats: false) { [weak self] _ in
-      MainActor.assumeIsolated { self?.onLeft() }
-    }
+    after(M.slideDuration) { [weak self] in self?.onLeft() }
+  }
+
+  /// By the clock: a window out of sight may never finish an animation.
+  private func after(_ delay: TimeInterval, _ action: @escaping @MainActor () -> Void) {
+    let timer = Timer(timeInterval: delay, repeats: false) { _ in MainActor.assumeIsolated { action() } }
     RunLoop.main.add(timer, forMode: .common)
   }
 

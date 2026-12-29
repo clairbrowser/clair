@@ -91,6 +91,10 @@ final class DownloadsListView: NSView {
     if window == nil {
       effect = nil
       HoverTracker.uncover(self)
+      // Closed until it's in a window again, as when a revealed sidebar is docked:
+      // it opens there if the model still has it open.
+      isOpen = false
+      for row in rows { row.isListOpen = false }
       endClosing()
       followClock()
     } else if effect == nil {

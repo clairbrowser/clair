@@ -46,8 +46,15 @@ final class DownloadsListHover {
   var isOverButton = false {
     didSet {
       guard isOverButton != oldValue else { return }
-      if !isOverButton { isDismissed = false }
-      pointerMoved()
+      if isOverButton {
+        // Looks at once, and again as the button's marks change under a pointer that
+        // rests there.
+        marks.start()
+      } else {
+        marks.stop()
+        isDismissed = false
+        pointerMoved()
+      }
     }
   }
   var isOverFooter = false {
@@ -67,6 +74,12 @@ final class DownloadsListHover {
   /// the button.
   private var isDismissed = false
   private var pending: Task<Void, Never>?
+  /// Follows what the button shows while the pointer is on it.
+  private lazy var marks = ModelEffect(starts: false) { [weak self] in
+    guard let self else { return }
+    _ = (self.isMarked, self.model.downloads.isEmpty)
+    ModelEffect.untracked { [weak self] in self?.pointerMoved() }
+  }
   /// Waits out a delay; tests replace it so they don't depend on the clock.
   var wait: (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
 
@@ -78,11 +91,13 @@ final class DownloadsListHover {
     isOverButton ? .button : isOverList ? .list : isOverFooter ? .footer : .elsewhere
   }
 
+  /// Whether the button shows a download that runs, or one not seen.
+  private var isMarked: Bool { model.downloadProgress != nil || model.hasUnseenDownloads }
+
   private func pointerMoved() {
     pending?.cancel()
     pending = nil
     guard !isHeld, !isDismissed else { return }
-    let isMarked = model.downloadProgress != nil || model.hasUnseenDownloads
     switch Self.step(at: place, isOpen: model.isDownloadsListOpen, isMarked: isMarked) {
     case .open(let delay): set(true, after: delay)
     case .close(let delay): set(false, after: delay)

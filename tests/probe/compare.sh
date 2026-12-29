@@ -651,6 +651,7 @@ elements() {
     /Application,/ { next }
     / (identifier|label|title|value|placeholderValue): / {
       sub(/, 0x[0-9a-f]+/, ""); sub(/ID\(id: [0-9]+\)/, "ID"); sub(/^ */, "")
+      sub(/[0-9]+ (second|minute)s? ago/, "a while ago")
       sub(/, \{\{[-0-9.]+, [-0-9.]+\}, \{[-0-9.]+, [-0-9.]+\}\}/, ""); print
     }'
 }
@@ -680,11 +681,18 @@ hover_more() {
   hover clair.spaceMore
   tree
 }
-# In the downloads list, which shows while the pointer is on its button or on it.
+# In the downloads list, which shows while the pointer is on its button or on it. A
+# base from before it did opens a popover instead, with a click.
 hover_in_downloads() {
   find_spot clair.downloads
   probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
-  hover "$@"
+  if [[ "$side" == base && -z "$(spot "$1")" ]]; then
+    probe "click $x $y" "sleep 1" tree >"$tree_file"
+    hover "$@"
+    probe "key escape" "sleep 0.5" >/dev/null
+  else
+    hover "$@"
+  fi
   tree
 }
 # Holds the button down on it, then lets go away from it, which does nothing.

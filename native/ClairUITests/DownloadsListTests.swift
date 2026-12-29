@@ -160,6 +160,18 @@ struct DownloadsListHoverTests {
     #expect(!model.isDownloadsListOpen)
   }
 
+  /// A download that starts under a pointer resting on the button opens the list,
+  /// which had nothing to show as the pointer came.
+  @Test func aDownloadUnderARestingPointerOpensIt() async {
+    model.setDownloads([], progress: DownloadProgress())
+    hover.isOverButton = true
+    await pass()
+    #expect(!model.isDownloadsListOpen)
+    list(.complete)
+    runLoopTurn()
+    #expect(model.isDownloadsListOpen)
+  }
+
   /// Out of the footer, the longer wait there gives way to the short one.
   @Test func leavingTheFooterClosesItSooner() async {
     model.showDownloadsList(true)
@@ -326,6 +338,19 @@ struct DownloadsListTests {
     #expect(list.isHidden && list.clock == nil)
   }
 
+  /// An open list whose sidebar moves to another place in the window, as when a
+  /// revealed one is docked, still shows there.
+  @Test func itStaysOpenAsItsSidebarMoves() throws {
+    show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, finishedAt: .now)])
+    let content = try #require(window.contentView)
+    list.removeFromSuperview()
+    #expect(list.isHidden && list.clock == nil)
+    content.addSubview(constrained: list)
+    list.bottomAnchor.constraint(equalTo: content.bottomAnchor).isActive = true
+    settle()
+    #expect(w.model.isDownloadsListOpen && !list.isHidden && list.clock != nil)
+  }
+
   /// A file moved or renamed since shows its present name. One that's gone is
   /// struck through, doesn't open, drags nothing and only offers to leave the list.
   @Test func aFileIsShownWhereItIsNow() throws {
@@ -382,10 +407,11 @@ struct DownloadsListTests {
     ]
     #expect(w.browser.commands.suffix(5) == acted)
     // VoiceOver doesn't see a row's controls, so the row offers what they do.
+    let count = w.browser.commands.count
     for id in ["run", "fail", "done", "warn"] {
       for action in try row(id).accessibilityCustomActions() ?? [] { _ = action.handler?() }
     }
-    #expect(w.browser.commands.suffix(5) == acted)
+    #expect(Array(w.browser.commands.dropFirst(count)) == acted)
   }
 
   /// A press on Cancel outlasts progress, but not a change of what the
