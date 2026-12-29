@@ -26,6 +26,7 @@
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
+#include "chrome/browser/clair/window/clair_downloads.h"
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -424,6 +425,8 @@ void RegisterProfilePrefOverrides(user_prefs::PrefRegistrySyncable* registry) {
   }
   // Which of Clair's site searches the profile has been given.
   RegisterSiteSearchPrefs(registry);
+  // Where the files of its last downloads are.
+  ClairDownloads::RegisterProfilePrefs(registry);
 }
 
 void ApplyStartupPref(SessionStartupPref* pref) {
