@@ -139,6 +139,17 @@ When a Space's tabs reopen in a new profile, no page SHALL ask before leaving, s
 - **WHEN** the user moves a tab to a Space using the same profile
 - **THEN** the tab keeps its page as it is
 
+### Requirement: Moving a split to a Space of another profile
+A split moved to a Space of another profile, in Today or pinned, SHALL be a split there, with its panes in their order, its ratio and the pane focused last focused. Its pages SHALL reopen as a tab's does ("Moving a tab to a Space of another profile").
+
+#### Scenario: The shown split
+- **WHEN** a window shows a split of "News" and "Docs", focused on "News", and the user moves it to "Work", which uses another profile
+- **THEN** the window shows "Work" on the split, both pages reopened in its profile, with "News" focused
+
+#### Scenario: A pinned split that isn't shown
+- **WHEN** a pinned split was last focused on "News", its leading pane, the window shows another tab, and the user moves it to "Work" and later clicks its row there
+- **THEN** the split shows with "News" focused
+
 ### Requirement: No Chromium profile menu or picker
 The menu bar SHALL have no Profiles menu, and Clair's Dock menu no Profiles section. Clair SHALL NOT show Chromium's profile picker at launch, however many profiles exist. A window SHALL open on a Space, never on a profile chosen in Chromium's own profile UI.
 
