@@ -1210,32 +1210,55 @@ A Today tab or pinned tab dropped in the list's empty space below the last Today
 - **WHEN** the user drops the folder "Docs" there
 - **THEN** "Docs" stays where it was
 
-### Requirement: Selecting on the press
-A Today tab's or pinned tab's row SHALL select its tab when the primary mouse button goes down on it, as in Arc, not when the button is released. A folder's row and the "New Tab" row SHALL act when the button is released. A press on one of the row's buttons, or with Control held, SHALL NOT select. A press with Command or Shift held, or on a row selected with others, SHALL follow `tab-selection` instead.
+### Requirement: Opening on the release
+A Today tab's, a pinned tab's or a split's row SHALL show its tab or split as the primary mouse button is released over it, not as it goes down, so that it can be dragged without opening. It SHALL NOT wait for a second click. A folder's row and the "New Tab" row SHALL act on the release too. A press that becomes a drag, one on a row's button and one with Control held SHALL open nothing. A press with Command or Shift held SHALL follow `tab-selection` instead.
 
-#### Scenario: Pressing a tab's row
-- **WHEN** the user presses the mouse button on the row of the Today tab "News" and holds it
-- **THEN** "News" is the active tab and its row is highlighted, before the button is released
+#### Scenario: Holding the button
+- **WHEN** "Mail" is the active tab and the user presses the mouse button on the row of the Today tab "News" and holds it
+- **THEN** "Mail" is still the active tab, and its page still shows
+
+#### Scenario: Releasing it
+- **WHEN** the user then releases the button over the row of "News"
+- **THEN** "News" is the active tab at once, and its row is highlighted
 
 #### Scenario: A pinned tab
-- **WHEN** the user presses the mouse button on the row of the pinned tab "Mail", whose page is closed
-- **THEN** the page of "Mail" opens and shows
+- **WHEN** the user clicks the row of the pinned tab "Mail", whose page is closed
+- **THEN** the page of "Mail" opens and shows on the release
+
+#### Scenario: A split
+- **WHEN** the user presses the mouse button on either chip of a split that isn't shown, and releases it there
+- **THEN** the split shows on the release
 
 #### Scenario: Dragging a row
-- **WHEN** the user presses the row of "News" and drags it above the first tab
-- **THEN** "News" is the active tab and the first in the list
+- **WHEN** "Mail" is the active tab and the user presses the row of "News" and drags it above the first tab
+- **THEN** "News" is the first in the list, and "Mail" is still the active tab
+
+#### Scenario: A double-click
+- **WHEN** the user double-clicks the row of the Today tab "News", which isn't active
+- **THEN** "News" is active on the first release, and its title becomes a field on the second
 
 #### Scenario: A folder
 - **WHEN** the user presses the mouse button on a folder's row and holds it
 - **THEN** the folder stays as it is until the button is released over the row
 
 #### Scenario: The close button
-- **WHEN** the user presses the mouse button on the close button of a tab that isn't active
-- **THEN** the tab isn't selected
+- **WHEN** the user clicks the close button of a tab that isn't active
+- **THEN** the tab isn't shown first
 
 #### Scenario: With Command held
 - **WHEN** "Mail" is the active tab and the user presses the row of "News" with Command held
 - **THEN** "Mail" is still the active tab, and "News" is selected with it
+
+### Requirement: The row a release acts on
+The release SHALL act on the row that was pressed, wherever it's listed by then, and only over that row: released off it, or once it has left the list, the press SHALL do nothing.
+
+#### Scenario: A row that closes under the press
+- **WHEN** the user holds the button down on the row of "News", its page closes itself, and the row of "Docs" moves up under the pointer
+- **THEN** the release opens nothing
+
+#### Scenario: A row that moves
+- **WHEN** a tab opens above "News" while the button is down on its row, and the user releases it over the row of "News" where it is now
+- **THEN** "News" is the active tab
 
 ### Requirement: Pressing a row
 While the primary mouse button is down on a Today tab's, a pinned tab's or a split's row, the "New Tab" row or a favorite's tile, it SHALL be drawn slightly smaller about its centre, until the button is released or a drag of it starts: a row at 0.992 of its size, a tile at 0.99, each springing there and back, a little past it each way. With Reduce Motion on, both SHALL change at once. A folder's row, a row whose button is pressed, and the divider and Clear above "New Tab" SHALL keep their size.
@@ -1413,7 +1436,7 @@ When a tab becomes active, whatever made it so, or opens in the background, the 
 
 #### Scenario: A row cut off at the edge
 - **WHEN** the last row that shows is cut in half, and the user presses it, then releases the button
-- **THEN** its tab is active on the press, and the list scrolls to show the whole row on the release
+- **THEN** the list stays as it is under the press, and on the release the row's tab is active and the list scrolls to show the whole row
 
 ### Requirement: Space switcher follows the sidebar's width
 The footer's Space switcher SHALL follow the sidebar's width. Its items SHALL narrow evenly when the room between the buttons runs out. Once they would be narrower than 22 points, the strip SHALL be compact: every Space's item but the current one's SHALL be a small dot, icons too, while the current one's SHALL keep 22 points, the others narrowing to 8 at the least, and show its icon or its dot. The strip SHALL turn compact, and whole again, without an animation.
