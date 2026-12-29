@@ -37,7 +37,7 @@ check "Swift is native" "native" "native/ClairUI/App.swift${nl}"
 check "a unit test is native" "native" "native/ClairUITests/SplitTests.swift${nl}"
 check "Markdown under native/ is native" "native" "native/README.md${nl}"
 check "the logos ClairUI bundles are native, swapped in by the patch check and read by script tests" "native patch mac_scripts" \
-  "resources/icon/logo-mono-large.svg${nl}resources/icon/logo-mono-tile.svg${nl}"
+  "resources/icon/logo-mono-large.svg${nl}resources/icon/logo-mono-sunglasses.svg${nl}resources/icon/logo-mono-tile.svg${nl}"
 check "the Sparkle fetch is native and a script" "native mac_scripts linux_scripts" "scripts/package/fetch-sparkle.sh${nl}"
 check "the localization check is native and a script" "native mac_scripts linux_scripts" "scripts/check-localization.sh${nl}"
 check "the contract header is native, patched in and read by script tests" "native patch mac_scripts" "native/ClairHost.h${nl}"

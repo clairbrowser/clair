@@ -49,7 +49,7 @@ The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A 
 
 | Area | Paths |
 | --- | --- |
-| `native` | `native/**`, `resources/icon/logo-mono-large.svg`, `resources/icon/logo-mono-tile.svg`, `scripts/package/fetch-sparkle.sh`, `scripts/check-localization.sh` |
+| `native` | `native/**`, `resources/icon/logo-mono-large.svg`, `resources/icon/logo-mono-sunglasses.svg`, `resources/icon/logo-mono-tile.svg`, `scripts/package/fetch-sparkle.sh`, `scripts/check-localization.sh` |
 | `patch` | `engine/**` but for `*.test.sh`, `resources/icon/**`, `ungoogled-chromium`, `build.sh`, `native/ClairHost.h` |
 | `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h` |
 | `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**` |

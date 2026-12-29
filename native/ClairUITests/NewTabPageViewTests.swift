@@ -419,11 +419,16 @@ struct NewTabPageWindowTests {
     #expect(root.secondCard.newTabPageView != nil)
   }
 
-  @Test func anIncognitoWindowsNewTabPage() async {
+  @Test func anIncognitoWindowsNewTabPage() async throws {
     let (browser, controller) = makeWindow(profileKind: .incognito)
     browser.addTab(title: "New Tab", url: "chrome://newtab/")
     let card = controller.pageArea.card
     await settle { card.newTabPageView != nil }
-    #expect(card.newTabPageView != nil)
+    // The cabbit in sunglasses, also with the system in Light Mode.
+    let view = try #require(card.newTabPageView as? NewTabPageView)
+    let logo = try #require(NewTabPageView.incognitoLogoImage)
+    #expect(view.logoView.image === logo)
+    view.appearance = NSAppearance(named: .aqua)
+    #expect(view.logoView.image === logo)
   }
 }
