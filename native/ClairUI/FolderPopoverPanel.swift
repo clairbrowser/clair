@@ -10,9 +10,6 @@ import ClairHost
 protocol FolderPopoverActions: AnyObject {
   func openPin(_ pinID: PinID)
   func showSplit(of tabID: TabID)
-  /// Opens the split of `pinID`, which isn't open, with the keyboard in its
-  /// page.
-  func openSplitPage(_ pinID: PinID)
   func removePin(_ pinID: PinID)
   func closeKeepingPin(_ pinID: PinID)
   func closeSplit(of tabID: TabID)
@@ -323,7 +320,6 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     switch rows[index].choice {
     case .openPin(let pinID): actions?.openPin(pinID)
     case .showSplit(let tabID): actions?.showSplit(of: tabID)
-    case .openSplitPage(let pinID): actions?.openSplitPage(pinID)
     }
     onChoose?()
   }
@@ -535,9 +531,7 @@ final class FolderPopoverRowView: ElementView {
     pageCount = row.pins.count
     makeIcons(row.icons.count)
     for (view, icon) in zip(iconViews, row.icons) {
-      view.icon = .pin(
-        icon.image, isLoading: icon.isLoading,
-        placeholder: .globe(size: Metrics.Row.faviconSize * PageIconView.pinGlobeShare))
+      view.icon = .row(icon.image, isLoading: icon.isLoading)
     }
     makeTitles(row.titles.count)
     for (label, title) in zip(titleLabels, row.titles) where label.stringValue != title { label.stringValue = title }

@@ -47,7 +47,7 @@ final class FolderCell: TabListTitleCell {
     icon.setState(
       PinsLogic.folderIcon(folder),
       animated: isSameRow && window != nil && !reducesMotion())
-    showTitle(folder.name)
+    showTitle(folder.name, hint: .rename)
     showRename(
       content.rename.map { rename in
         RenameField.Content(
@@ -199,9 +199,7 @@ final class FolderIconView: ElementView {
   override func updateLayer() {
     var colors = Colors(tint: .controlAccentColor, isDark: false)
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      colors = Colors(
-        tint: .controlAccentColor,
-        isDark: effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+      colors = Colors(tint: .controlAccentColor, isDark: effectiveAppearance.isDark)
     }
     CATransaction.begin()
     CATransaction.setDisableActions(true)

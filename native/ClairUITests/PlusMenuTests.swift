@@ -390,6 +390,34 @@ struct PlusMenuPresenterTests {
     #expect(actions.calls == ["newFolder"])
   }
 
+  /// "Another press in the popover": it chooses the row under its release,
+  /// whichever it began on, and none beside the rows.
+  @Test func aPressInThePopoverChoosesTheRowUnderItsRelease() throws {
+    defer { finish() }
+    presenter.press(.began, on: button)
+    let panel = try #require(presenter.panel)
+    let view = try #require(presenter.view)
+    func event(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+          windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    func middle(_ row: Int) -> NSPoint {
+      let row = view.rows[row]
+      return view.convert(NSPoint(x: row.bounds.midX, y: row.bounds.midY), from: row)
+    }
+    // A release alone, as of the press that opened it elsewhere.
+    view.mouseUp(with: try event(.leftMouseUp, at: middle(1)))
+    view.mouseDown(with: try event(.leftMouseDown, at: middle(0)))
+    view.mouseUp(with: try event(.leftMouseUp, at: NSPoint(x: 1, y: 1)))
+    #expect(presenter.isOpen && actions.calls.isEmpty)
+    view.mouseDown(with: try event(.leftMouseDown, at: middle(0)))
+    view.mouseDragged(with: try event(.leftMouseDragged, at: middle(1)))
+    view.mouseUp(with: try event(.leftMouseUp, at: middle(1)))
+    #expect(actions.calls == ["newFolder"])
+  }
+
   /// ⌘T, which the main menu takes while the popover has the keyboard,
   /// opens the command bar, and the popover goes.
   @Test func theCommandBarClosesIt() throws {

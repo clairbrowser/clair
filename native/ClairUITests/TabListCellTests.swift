@@ -66,7 +66,7 @@ struct TabListCellTests {
   @Test func itsNameReplacesItsTitle() {
     let cell = cell(TabCell.self, tab(FakeTab(id: 1, title: "News", name: "Daily")))
     #expect(cell.box.accessibilityLabel() == "Daily")
-    #expect(cell.box.tooltip == "Daily")
+    #expect(cell.box.titleTooltip == TitleTooltip(title: "Daily", hint: .rename))
   }
 
   @Test func theSpeakerMakesRoom() throws {
@@ -822,7 +822,8 @@ struct TabListMotionTests {
   }
 
   private static func list(
-    _ tabs: [TabID], active: TabID, selected: Set<TabID> = [], onOpen: @escaping (Int) -> Void = { _ in }
+    _ tabs: [TabID], active: TabID, selected: Set<TabID> = [], onOpen: @escaping (Int) -> Void = { _ in },
+    onDrop: @escaping (SidebarDropTarget) -> Void = { _ in }
   ) -> TabListTable {
     let rows = tabs.map { tabID in
       TabListTable.Row(
@@ -841,10 +842,14 @@ struct TabListMotionTests {
         default: nil
         }
       },
-      target: { place, _, _ in
-        if case .split = place { .split(onto: .tab(tabs[0]), side: .leading) } else { .today(0) }
+      target: { place, _, row in
+        switch place {
+        case .split: .split(onto: .tab(tabs[0]), side: .leading)
+        case .gap(let gap): .today(row.map { $0 < gap } == true ? gap - 1 : gap)
+        default: nil
+        }
       },
-      onDrop: { _, _ in }, onOpen: onOpen, menuItems: nil,
+      onDrop: { _, target in onDrop(target) }, onOpen: onOpen, menuItems: nil,
       subjects: TabListReveal.Subjects(
         active: TabListReveal.Subjects.Tab(id: active, row: tabs.contains(active) ? "tab-\(active)" : nil)))
   }
@@ -920,6 +925,31 @@ struct TabListMotionTests {
     show([1, 4, 3])
     coordinator.mouseUp(try mouseEvent(.leftMouseUp, y: 101))
     #expect(opened == [2])
+  }
+
+  /// sidebar, "A row let go in its own place": it opens, but only a row of
+  /// this list dragged alone.
+  @Test func aRowLetGoInItsOwnPlaceOpens() throws {
+    defer { window.close() }
+    var opened: [Int] = []
+    var dropped: [SidebarDropTarget] = []
+    coordinator.update(
+      Self.list([1, 2, 3], active: 1, onOpen: { opened.append($0) }, onDrop: { dropped.append($0) }))
+    let drag = FakeDrag(.tab(2), over: table)
+    let drop = { (y: CGFloat) in
+      drag.point = NSPoint(x: 60, y: y)
+      #expect(self.coordinator.tableView(self.table, acceptDrop: drag, row: 0, dropOperation: .above))
+    }
+    coordinator.draggedClick = "tab-2"
+    // Either half of its own row, and the near halves of those beside it.
+    for y in [45, 75, 35, 90] as [CGFloat] { drop(y) }
+    #expect(opened == [1, 1, 1, 1] && dropped.isEmpty)
+    drop(5)
+    #expect(opened.count == 4 && dropped == [.today(0)])
+    // Another window's, or several rows.
+    coordinator.draggedClick = nil
+    drop(45)
+    #expect(opened.count == 4 && dropped == [.today(0), .today(1)])
   }
 
   /// sidebar, "Dragging a row": the rows a drag carries are faint while it's

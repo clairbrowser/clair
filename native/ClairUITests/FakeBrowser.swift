@@ -1322,14 +1322,13 @@ final class FakeBrowser: NSObject, ClairBrowser {
         tab.splitPartnerID == ClairTabIDNone, other.splitPartnerID == ClairTabIDNone
       else { return }
       // A pinned tab's or favorite's page stays with its pin, and its copy
-      // joins the split. The split's row takes the place of the tab listed
-      // first, as the engine's does, so the newer tab moves beside the older
-      // one (ClairUI's own copies too).
+      // joins the split. The split's row takes `tabID`'s place, or the Today
+      // tab's where that's a copy.
       let first = copyOfPinned(tab), second = copyOfPinned(other)
-      if second > first {
-        moveRow(second, beside: first, after: side == .trailing)
-      } else {
+      if first != tabID, second == otherID {
         moveRow(first, beside: second, after: side == .leading)
+      } else {
+        moveRow(second, beside: first, after: side == .trailing)
       }
       // Both come here first, as a take does.
       for row in [first, second].compactMap(rowTab) where row.browserID != browserID {

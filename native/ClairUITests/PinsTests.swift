@@ -223,10 +223,10 @@ struct PinsLogicTests {
     #expect(!PinsLogic.showsClear(todayRowCount: 2, showsPins: false, isSidebarHovered: true))
   }
 
-  @Test func tooltipsShowTheNameAloneOrTheTitleWithTheHint() {
-    #expect(PinsLogic.tooltip(title: "Example Domain", name: "Fruit Co") == "Fruit Co")
-    #expect(PinsLogic.tooltip(title: "Example Domain", name: nil) == "Example Domain\nDouble-click to rename")
-    #expect(PinsLogic.tooltip(title: "", name: nil) == nil)
+  @Test func aTitlesTooltipSaysWhatAClickDoesToo() {
+    #expect(TitleTooltip(title: "Example Domain").text == "Example Domain")
+    #expect(TitleTooltip(title: "Fruit Co", hint: .rename).text == "Fruit Co\nDouble-click to rename")
+    #expect(TitleTooltip(title: "", hint: .rename).text == nil)
   }
 
   @Test func keepingANameRenamesClearsOrChangesNothing() {
@@ -320,38 +320,45 @@ struct PinsLogicTests {
   /// "Favorite menu".
   @Test func theMenusListTheirGroupsInOrder() {
     #expect(
-      titles(PinsLogic.todayMenu(isMuted: false, canPin: true)) == [
+      titles(PinsLogic.todayMenu(sound: .playing, canPin: true)) == [
         "Copy Link", "Pin Tab", "|", "Rename…", "Mute", "|", "Split with Tab", "Duplicate", "Move to", "|", "Close Tab",
         "Close Tabs Below",
       ])
     #expect(
-      titles(PinsLogic.pinnedMenu(isOpen: true, isMuted: false)) == [
+      titles(PinsLogic.pinnedMenu(sound: .playing)) == [
         "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "Move to", "|",
         "Remove Pin",
       ])
     #expect(
-      titles(PinsLogic.favoriteMenu(isAudible: true, isMuted: false)) == [
+      titles(PinsLogic.favoriteMenu(sound: .playing)) == [
         "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "|",
         "Remove Favorite",
       ])
   }
 
-  /// pinned-tabs, "A closed pinned tab", and favorites, "A favorite that makes
-  /// no sound": the same items, with Mute disabled.
+  /// sidebar, "Mute in menus": the same items in each menu, with Mute disabled
+  /// where nothing plays; a muted page can always be unmuted.
   @Test func aMenuWithNothingToMuteOnlyDisablesMute() {
-    for (open, closed) in [
-      (PinsLogic.pinnedMenu(isOpen: true, isMuted: false), PinsLogic.pinnedMenu(isOpen: false, isMuted: false)),
-      (
-        PinsLogic.favoriteMenu(isAudible: true, isMuted: false),
-        PinsLogic.favoriteMenu(isAudible: false, isMuted: false)
-      ),
-    ] {
-      #expect(titles(closed) == titles(open))
-      #expect(open.allSatisfy { $0?.isEnabled != false })
-      #expect(closed.compactMap { $0 }.filter { !$0.isEnabled }.map(\.command) == [.mute])
+    let menus: [(PinsLogic.Sound) -> [PinsLogic.MenuItem?]] = [
+      { PinsLogic.todayMenu(sound: $0, canPin: true) }, PinsLogic.pinnedMenu(sound:), PinsLogic.favoriteMenu(sound:),
+      { PinsLogic.splitPageMenu(PinsLogic.SplitMenuPage(title: "Docs", sound: $0)) },
+      { PinsLogic.selectionMenu(PinsLogic.SelectionMenuState(count: 2, sound: $0)) },
+    ]
+    for menu in menus {
+      #expect(titles(menu(.none)) == titles(menu(.playing)))
+      #expect(menu(.playing).allSatisfy { $0?.isEnabled != false })
+      #expect(menu(.none).compactMap { $0 }.filter { !$0.isEnabled }.map(\.command) == [.mute])
+      #expect(menu(.muted).contains { $0?.command == .unmute && $0?.isEnabled == true })
     }
-    // A muted favorite makes no sound, and can be unmuted.
-    #expect(PinsLogic.favoriteMenu(isAudible: false, isMuted: true).allSatisfy { $0?.isEnabled != false })
+  }
+
+  /// What several rows' Mute says: the quiet ones don't count.
+  @Test func theSoundOfSeveralTabs() {
+    let quiet = FakeTab(id: 1, title: "Quiet"), muted = FakeTab(id: 2, title: "Muted", isMuted: true)
+    let playing = FakeTab(id: 3, title: "Playing", isAudible: true)
+    #expect(PinsLogic.Sound(of: [quiet]) == .none)
+    #expect(PinsLogic.Sound(of: [quiet, muted]) == .muted)
+    #expect(PinsLogic.Sound(of: [quiet, muted, playing]) == .playing)
   }
 
   /// split-view, "The split row's menu" and "The menu of a pinned or
@@ -400,18 +407,14 @@ struct PinsLogicTests {
     #expect(menu.compactMap { $0 }.first { $0.command == .page(0) }?.title == shown)
   }
 
-  /// split-view, "A page's submenu in the split's menu": Mute is disabled
-  /// for a page that isn't open.
-  @Test(arguments: [true, false])
-  func aSplitPagesSubmenu(isOpen: Bool) {
-    let menu = PinsLogic.splitPageMenu(PinsLogic.SplitMenuPage(title: "Docs", isOpen: isOpen, isMuted: false))
-    #expect(titles(menu) == ["Copy Link", "Duplicate", "Mute"])
-    #expect(menu.first { $0.command == .mute }?.isEnabled == isOpen)
+  /// split-view, "A page's submenu in the split's menu".
+  @Test func aSplitPagesSubmenu() {
+    #expect(titles(PinsLogic.splitPageMenu(PinsLogic.SplitMenuPage(title: "Docs"))) == ["Copy Link", "Duplicate", "Mute"])
   }
 
   /// sidebar, "Incognito": no pin item, Rename… or Move to.
   @Test func privateWindowsMenusHaveNoPinItems() {
-    let today = titles(PinsLogic.todayMenu(isMuted: true, canPin: false))
+    let today = titles(PinsLogic.todayMenu(sound: .muted, canPin: false))
     #expect(
       today == ["Copy Link", "|", "Unmute", "|", "Split with Tab", "Duplicate", "|", "Close Tab", "Close Tabs Below"])
   }

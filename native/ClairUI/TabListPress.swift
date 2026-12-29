@@ -146,8 +146,8 @@ enum TabListPress {
       let speakerGap = navigated ? Metrics.PinnedRow.slashWidth : Metrics.Row.speakerLeading
       if showsSpeaker && speaker(isRecording, speakerGap) { return Effect() }
       if navigated {
-        // Arc's 38 pt button, from 10 pt before the icon (PinCell), or
-        // while it records, from the dot's end.
+        // From before the icon (PinCell), or while it records, from the dot's
+        // end.
         let button = Metrics.PinnedRow.backButton(isRecording: isRecording)
         let backMinX = iconMinX(isRecording) - button.leading
         if point.x >= backMinX && point.x < backMinX + button.size { return Effect() }

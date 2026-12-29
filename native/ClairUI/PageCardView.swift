@@ -774,10 +774,7 @@ final class PageCardView: NSView {
     ghost.layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
     ghost.layer?.cornerRadius = PeekLayout.cornerRadius
     ghost.layer?.cornerCurve = .continuous
-    ghost.layer?.shadowColor = NSColor.black.cgColor
-    ghost.layer?.shadowOpacity = PeekLayout.shadowOpacity
-    ghost.layer?.shadowRadius = PeekLayout.shadowRadius
-    ghost.layer?.shadowOffset = .zero
+    ghost.castShadow(opacity: CGFloat(PeekLayout.shadowOpacity), radius: PeekLayout.shadowRadius)
     if let peekPicture { ghost.layer?.addSublayer(peekPicture) }
     peek.addSubview(ghost)
     let wash = DynamicFillView(color: PeekWash.color)

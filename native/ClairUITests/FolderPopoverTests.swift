@@ -71,7 +71,7 @@ struct FolderPopoverListTests {
     // Closed: a click opens it. With a name, it reads that alone.
     let named = FakePinnedSplit(id: "s", pins: [pin("A"), pin("B")], name: "Reading")
     let closed = rows(folder("Docs", FakePinnedItem(split: named)))
-    #expect(closed.map(\.choice) == [.openSplitPage("A")])
+    #expect(closed.map(\.choice) == [.openPin("A")])
     #expect(closed.map(\.titles) == [["Reading"]] && closed.map(\.icons.count) == [2])
   }
 
@@ -541,7 +541,6 @@ final class RecordingFolderPopoverActions: FolderPopoverActions {
 
   func openPin(_ pinID: PinID) { calls.append("openPin \(pinID)") }
   func showSplit(of tabID: TabID) { calls.append("showSplit \(tabID)") }
-  func openSplitPage(_ pinID: PinID) { calls.append("openSplitPage \(pinID)") }
   func removePin(_ pinID: PinID) { calls.append("removePin \(pinID)") }
   func closeKeepingPin(_ pinID: PinID) { calls.append("closeKeepingPin \(pinID)") }
   func closeSplit(of tabID: TabID) { calls.append("closeSplit \(tabID)") }
@@ -727,7 +726,6 @@ struct FolderPopoverViewTests {
     let news = try #require(w.host.boundTab(of: pins[0]))
     #expect(w.model.activeTabID == news.tabID)
     #expect(w.model.shownSplit != nil)
-    #expect(w.controller.pendingSplitPage == nil)
   }
 
   /// "A row's menu": Copy Link, or a split's Copy Links, which holds the

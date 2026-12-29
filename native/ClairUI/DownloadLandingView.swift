@@ -43,6 +43,7 @@ final class DownloadLandingView: NSView {
     layer?.masksToBounds = true
     button.cornerRadius = M.cornerRadius
     button.hasHoverBackground = false
+    button.shrinksWhole = true
     button.dimsWhenInactive = false
     button.foreground = .white
     button.showsTooltip = false
@@ -150,9 +151,7 @@ final class DownloadLandingView: NSView {
       layer?.masksToBounds = false
       layer?.cornerRadius = M.cornerRadius
       layer?.cornerCurve = .continuous
-      layer?.shadowOpacity = M.shadow.opacity
-      layer?.shadowRadius = M.shadow.radius
-      layer?.shadowOffset = .zero
+      castShadow(opacity: CGFloat(M.shadow.opacity), radius: M.shadow.radius)
       setAccessibilityElement(false)
     }
 

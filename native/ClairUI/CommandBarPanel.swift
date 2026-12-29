@@ -136,7 +136,7 @@ enum CommandBarKey: Equatable {
     }
   }
 
-  /// Where Return opens the row with `modifiers` held.
+  /// Where Return, or a click, opens the row with `modifiers` held.
   static func target(for modifiers: NSEvent.ModifierFlags) -> CommandBarTarget {
     if modifiers.contains(.shift) { return .newTab }
     if modifiers.contains(.command) { return .backgroundTab }
@@ -388,7 +388,9 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     for index in 0..<CommandBarModel.maxRows {
       let row = SuggestionRowView(index: index)
       row.isHidden = true
-      row.onClick = { [weak self] index, suggestionID in self?.click(row: index, showing: suggestionID) }
+      row.onClick = { [weak self] index, suggestionID, modifiers in
+        self?.click(row: index, showing: suggestionID, modifiers)
+      }
       row.onDelete = { [weak self] suggestionID in self?.delete(suggestionID) ?? false }
       rows.append(row)
       rowsColumn.addArrangedSubview(row)
@@ -626,14 +628,14 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     model.hover(row.index)
   }
 
-  private func click(row index: Int, showing suggestionID: Int) {
+  private func click(row index: Int, showing suggestionID: Int, _ modifiers: NSEvent.ModifierFlags) {
     // The release opens the row the press began on, or nothing if its
     // results changed meanwhile.
     guard model.suggestions.indices.contains(index), model.suggestions[index].suggestionID == suggestionID else {
       return
     }
     model.select(index)
-    model.submit()
+    model.submit(CommandBarKey.target(for: modifiers))
   }
 
   /// Asks to delete the suggestion `suggestionID` names, if the bar still
@@ -764,7 +766,11 @@ private final class KeywordChipView: ElementView {
     }
   }
   var color: NSColor? {
-    didSet { if color != oldValue { updateColors() } }
+    didSet {
+      guard color != oldValue else { return }
+      label.textColor = SiteSearchColor.inkColor(on: color)
+      updateColors()
+    }
   }
 
   init() {
@@ -934,9 +940,9 @@ final class SuggestionRowView: ElementView {
   }
 
   let index: Int
-  /// A click on the row: its index, and the suggestion it showed when the
-  /// press began.
-  var onClick: (Int, Int) -> Void = { _, _ in }
+  /// A click on the row: its index, the suggestion it showed when the press
+  /// began, and the modifier keys held.
+  var onClick: (Int, Int, NSEvent.ModifierFlags) -> Void = { _, _, _ in }
   /// Asks to delete a suggestion, and says whether it did.
   var onDelete: (Int) -> Bool = { _ in false }
 
@@ -993,7 +999,7 @@ final class SuggestionRowView: ElementView {
       row.topAnchor.constraint(equalTo: topAnchor),
       row.bottomAnchor.constraint(equalTo: bottomAnchor),
     ])
-    deleteButton.onPress = { [weak self] in self?.pressedDeleteID = self?.suggestion?.suggestionID }
+    deleteButton.willPress = { [weak self] in self?.pressedDeleteID = self?.suggestion?.suggestionID }
     // The release deletes the suggestion the press began on, and nothing if
     // the row shows another by then, as a row's click opens.
     deleteButton.onClick = { [weak self] in
@@ -1004,7 +1010,7 @@ final class SuggestionRowView: ElementView {
     }
     onAccessibilityPress = { [weak self] in
       guard let self, let id = self.suggestion?.suggestionID else { return }
-      self.onClick(self.index, id)
+      self.onClick(self.index, id, [])
     }
   }
 
@@ -1151,7 +1157,7 @@ final class SuggestionRowView: ElementView {
   override func mouseUp(with event: NSEvent) {
     defer { pressedSuggestionID = nil }
     guard let pressed = pressedSuggestionID, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-    onClick(index, pressed)
+    onClick(index, pressed, event.modifierFlags)
   }
 }
 
@@ -1278,125 +1284,33 @@ private final class ArrowTileView: NSView {
 /// pt `xmark`, under the pointer a background that darkens the row by about
 /// 6% in Light Mode and lightens it by about 7% in Dark Mode. It dims while
 /// pressed. VoiceOver finds the row's action instead.
-final class SuggestionDeleteButton: NSControl {
-  static let pressedOpacity: CGFloat = 0.75
+final class SuggestionDeleteButton: IconButton {
+  private static let hoverColor = NSColor(name: nil) { .labelColor.faded($0.isDark ? 0.07 : 0.06, in: $0) }
+
   /// The press that may click, as it begins.
-  var onPress: () -> Void = {}
-  var onClick: () -> Void = {}
+  var willPress: () -> Void = {}
   var isOnSelectedRow = false {
-    didSet { if isOnSelectedRow != oldValue { updateLook() } }
+    didSet { foreground = isOnSelectedRow ? .white : OverlayStyle.secondaryColor }
   }
 
-  private let chrome = CALayer()
-  private let symbol = NSImageView.symbol("xmark", size: 12)
-  private(set) lazy var hover = HoverTracker(self) { [weak self] _ in self?.hoverChanged() }
-  private var isTracking = false
-  private var isPressed = false {
-    didSet { if isPressed != oldValue { updateLook() } }
+  init() {
+    let side = SuggestionRowView.Metrics.tileSize
+    super.init(glyph: .symbol("xmark", size: 12, weight: .regular), size: NSSize(width: side, height: side))
+    foreground = OverlayStyle.secondaryColor
+    hoverColor = Self.hoverColor
+    fadesHoverBackground = false
+    showsPress = false
+    help = SuggestionDisplay.deleteSuggestion
+    shortcut = ["⌥", "⌘", "⌫"]
   }
 
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    translatesAutoresizingMaskIntoConstraints = false
-    wantsLayer = true
-    chrome.cornerCurve = .continuous
-    chrome.cornerRadius = 6
-    layer?.addSublayer(chrome)
-    addSubview(constrained: symbol)
-    NSLayoutConstraint.activate([
-      symbol.centerXAnchor.constraint(equalTo: centerXAnchor),
-      symbol.centerYAnchor.constraint(equalTo: centerYAnchor),
-    ])
-    for orientation in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
-      setContentHuggingPriority(.defaultHigh, for: orientation)
-      setContentCompressionResistancePriority(.control, for: orientation)
-    }
-    updateLook()
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-  override var isFlipped: Bool { true }
-  override var mouseDownCanMoveWindow: Bool { false }
-  override var intrinsicContentSize: NSSize {
-    NSSize(width: SuggestionRowView.Metrics.tileSize, height: SuggestionRowView.Metrics.tileSize)
-  }
   override func isAccessibilityElement() -> Bool { false }
   override var acceptsFirstResponder: Bool { false }
 
-  private func updateLook() {
-    symbol.contentTintColor = isOnSelectedRow ? .white : OverlayStyle.secondaryColor
-    let isDark = effectiveAppearance.isDark
-    effectiveAppearance.performAsCurrentDrawingAppearance {
-      CATransaction.begin()
-      CATransaction.setDisableActions(true)
-      chrome.backgroundColor =
-        hover.isHovered ? NSColor.primary(opacity: isDark ? 0.07 : 0.06).cgColor : NSColor.clear.cgColor
-      CATransaction.commit()
-    }
-    alphaValue = isPressed ? Self.pressedOpacity : 1
-  }
-
-  private func hoverChanged() {
-    updateLook()
-    TooltipCenter.shared.pointer(
-      isOver: hover.isHovered, self,
-      tooltip: Tooltip(text: SuggestionDisplay.deleteSuggestion, shortcut: ["⌥", "⌘", "⌫"]))
-  }
-
-  override func viewDidChangeEffectiveAppearance() {
-    super.viewDidChangeEffectiveAppearance()
-    updateLook()
-  }
-
-  /// The hover fill, in its own bounds.
-  override func layout() {
-    super.layout()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    chrome.frame = bounds
-    CATransaction.commit()
-  }
-
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    hover.update()
-  }
-
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    hover.update()
-  }
-
-  override func viewDidHide() {
-    super.viewDidHide()
-    hover.update()
-  }
-
-  override func viewDidUnhide() {
-    super.viewDidUnhide()
-    hover.update()
-  }
-
-  override func hitTest(_ point: NSPoint) -> NSView? {
-    !isHidden && frame.contains(point) ? self : nil
-  }
+  override func pressChanged() { alphaValue = isPressed ? Self.pressedOpacity : restingOpacity }
 
   override func mouseDown(with event: NSEvent) {
-    isTracking = true
-    isPressed = true
-    onPress()
-  }
-
-  override func mouseDragged(with event: NSEvent) {
-    isPressed = isTracking && bounds.contains(convert(event.locationInWindow, from: nil))
-  }
-
-  override func mouseUp(with event: NSEvent) {
-    let clicked = isTracking && bounds.contains(convert(event.locationInWindow, from: nil))
-    isTracking = false
-    isPressed = false
-    if clicked { onClick() }
+    willPress()
+    super.mouseDown(with: event)
   }
 }

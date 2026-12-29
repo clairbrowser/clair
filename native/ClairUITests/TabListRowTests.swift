@@ -443,20 +443,6 @@ struct TabListRowLayoutTests {
     #expect(try animated() == (nil, nil))
   }
 
-  /// tab-selection, "Cmd+click on the active tab's row": taken out, it's drawn
-  /// and read as a row that isn't selected.
-  @Test func theActiveRowLeftOutLooksUnselected() {
-    let cell = TabCell(frame: .zero)
-    let content = TabListContent.tab(TabCell.Content(tab: FakeTab(id: 1, title: "Mail"), isActive: true))
-    cell.show(content, id: "tab", indent: 0)
-    #expect(cell.pill.fill != nil && cell.box.isAccessibilitySelected())
-    cell.isLeftOut = true
-    #expect(cell.pill.fill == nil && !cell.box.isAccessibilitySelected())
-    // Nor does a cell given another row keep it.
-    cell.show(content, id: "other", indent: 0)
-    #expect(cell.pill.fill != nil && cell.box.isAccessibilitySelected())
-  }
-
   /// A press springs the row smaller and back, at once under Reduce Motion,
   /// and a cell given another row drops the spring.
   @Test func aPressSpringsUnlessMotionIsReduced() throws {
@@ -966,9 +952,18 @@ struct TabListObservationTests {
     w.browser.change(try current(news).with(indicators: []))
     settle()
     #expect(!leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
+    // One that's shared has the ring of a tab's row, with the dot or alone.
+    #expect(leading.sharedRing.isHidden)
+    w.browser.change(try current(mail).with(indicators: [.microphone, .shared]))
+    settle()
+    #expect(!leading.recordingDot.isHidden && !leading.sharedRing.isHidden && trailing.sharedRing.isHidden)
+    #expect(leading.sharedRing.frame == leading.bounds)
+    w.browser.change(try current(mail).with(indicators: .shared))
+    settle()
+    #expect(leading.recordingDot.isHidden && !leading.sharedRing.isHidden)
     w.browser.change(try current(mail).with(indicators: .screenCapture))
     settle()
-    #expect(leading.recordingDot.isHidden && trailing.recordingDot.isHidden)
+    #expect(leading.recordingDot.isHidden && trailing.recordingDot.isHidden && leading.sharedRing.isHidden)
   }
 
   @Test func theSelectedRowFollowsTheActiveTab() throws {

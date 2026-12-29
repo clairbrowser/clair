@@ -18,8 +18,9 @@ final class HistoryButtonView: IconButton {
 
   /// Starts the history menu, or returns nil when the tab can't go that way.
   var makeHistoryMenu: () -> HistoryMenuBuilder? = { nil }
-  /// What a click with Cmd held does, in place of `onClick`.
-  var onCommandClick: () -> Void = {}
+  /// What a click that opens the page in a new tab does, in place of
+  /// `onClick`.
+  var onNewTabClick: (OpenDisposition) -> Void = { _ in }
   /// `holdDelay`, which tests shorten.
   var holdDelay = HistoryButtonView.holdDelay
   /// The open menu's session, kept while it shows.
@@ -72,12 +73,13 @@ final class HistoryButtonView: IconButton {
       }
       highlight(false)
       if isInside, isEnabled {
-        if event.modifierFlags.contains(.command) { onCommandClick() } else { onClick() }
+        let disposition = OpenDisposition(clickedWith: event.modifierFlags)
+        if disposition == .currentTab { onClick() } else { onNewTabClick(disposition) }
       }
       return
     }
-    highlight(false)
     showHistoryMenu(under: press)
+    highlight(false)
   }
 
   /// The history, as a menu: not AppKit's own context menu, which would
@@ -100,11 +102,8 @@ final class HistoryButtonView: IconButton {
       NSApp.postEvent(release, atStart: true)
     }
     let below = isFlipped ? bounds.maxY + 4 : -4
-    builder.menu.followWindow(of: self)
-    builder.menu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: self)
+    popUp(builder.menu, at: NSPoint(x: 0, y: below))
     openMenu = nil
-    // The menu took the pointer's events.
-    hover.update()
   }
 }
 
@@ -285,16 +284,14 @@ final class PressedGlyphView: NSView, TintedGlyph {
 }
 
 /// The split button, as in Arc, with Dia's menu: Split with Tab on a single
-/// page, Move Left or Right, Separate Tabs and Close This Tab in a pane. Its
-/// click opens the menu below it, its trailing edge at the button's when it's
-/// wider, as the button sits at the toolbar's trailing end.
+/// page, Move Left or Right, Separate Tabs and Close This Tab in a pane. The
+/// menu opens below it on the press, its trailing edge at the button's when
+/// it's wider, as the button sits at the toolbar's trailing end.
 final class SplitButtonView: IconButton {
   static let symbol = "square.split.2x1"
 
-  /// Builds the menu, as it opens. Not `IconButton`'s pull-down, which
-  /// VoiceOver reads as a menu button and which opens at the leading edge:
-  /// this one stays a button, as it was.
-  var makeSplitMenu: () -> NSMenu = { NSMenu() }
+  /// VoiceOver reads it as a button.
+  override var isPullDown: Bool { false }
 
   init() {
     super.init(
@@ -304,7 +301,6 @@ final class SplitButtonView: IconButton {
       localized: "Split view", bundle: #bundle,
       comment: "Tooltip of the toolbar button that opens the split view menu, to show pages side by side.")
     setAccessibilityIdentifier("clair.splitButton")
-    onClick = { [weak self] in self?.openMenu() }
   }
 
   /// The menu for `entries`: a heading as a section header, a tab with its
@@ -337,12 +333,7 @@ final class SplitButtonView: IconButton {
     return menu
   }
 
-  private func openMenu() {
-    let menu = makeSplitMenu()
-    menu.followWindow(of: self)
-    let x = min(0, bounds.width - menu.size.width)
-    menu.popUp(positioning: nil, at: NSPoint(x: x, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
-    // The menu took the pointer's events.
-    hover.update()
+  override func menuPlace(_ menu: NSMenu) -> NSPoint {
+    NSPoint(x: min(0, bounds.width - menu.size.width), y: isFlipped ? bounds.maxY + 4 : -4)
   }
 }

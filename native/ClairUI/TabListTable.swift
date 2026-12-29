@@ -95,11 +95,15 @@ struct TabListTable {
   /// Whether "New Tab" is drawn as the open tab, in place of the active one's
   /// row.
   var isNewTabLit = false
-  /// Whether the active tab's row was taken out of the selection, and is drawn
-  /// as one that isn't selected.
-  var leavesOutActive = false
   /// What the list may scroll to.
   var subjects = TabListReveal.Subjects()
+
+  /// Whether a drop of `item`, dragged from the row at `row`, at `target`
+  /// leaves it where it is: where a drop right under it goes. Not for a
+  /// folder, which can't go under its own row while it lists others.
+  func stays(_ item: SidebarDragItem, from row: Int, at target: SidebarDropTarget) -> Bool {
+    target == self.target(.gap(row + 1), item, row)
+  }
 
   var state: TabListChange.State {
     TabListChange.State(space: space, rows: rows.map(\.listRow), pinsCollapsed: pinsCollapsed)
@@ -172,6 +176,9 @@ struct TabListTable {
     private var isDropTargeted = false
     /// Whether a row of this list is being dragged.
     private var isDragging = false
+    /// The row being dragged by itself that a click opens: let go where it
+    /// stays, it opens. Tests set it.
+    var draggedClick: String?
     /// The dragged rows while the drag is over the list, whose content is
     /// faint.
     private var dimmed: Set<String> = [] {
@@ -458,7 +465,6 @@ struct TabListTable {
       let row = parent.rows[index]
       cell.show(row.content, id: ids[index], indent: row.indent, slide: slide)
       cell.yieldsToNewTab = parent.isNewTabLit
-      cell.isLeftOut = parent.leavesOutActive
       cell.isSelected = row.isSelected
       cell.isPressed = ids[index] == shrunkID
       cell.setDimmed(dimmed.contains(ids[index]), animated: false)
@@ -886,7 +892,13 @@ struct TabListTable {
       isDropTargeted = false
       clearFeedback()
       guard let drop else { return false }
-      parent.onDrop(drop.item, drop.target)
+      // Let go where it stays, the row is clicked: the pointer strayed.
+      if let row = draggedClick.flatMap(ids.firstIndex(of:)), parent.stays(drop.item, from: row, at: drop.target) {
+        parent.onSelect(.end)
+        parent.onOpen(row)
+      } else {
+        parent.onDrop(drop.item, drop.target)
+      }
       return true
     }
 
@@ -1012,6 +1024,7 @@ struct TabListTable {
       // The row as it's listed now, if it still is.
       guard let row = ids.firstIndex(of: press.id) else { return }
       beginDrag(of: row, with: event, in: table)
+      if isDragging, press.effect.opens, !parent.rows[row].isSelectedWithOthers { draggedClick = press.id }
     }
 
     func mouseUp(_ event: NSEvent) {
@@ -1127,8 +1140,8 @@ struct TabListTable {
       let area = table.convert(pill, to: cell.box)
       guard let bitmap = cell.box.bitmapImageRepForCachingDisplay(in: area) else { return nil }
       cell.box.cacheDisplay(in: area, to: bitmap)
-      let isDark = table.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-      return TabListTable.liftedImage(of: bitmap, size: pill.size, isDark: isDark, count: count)
+      return TabListTable.liftedImage(
+        of: bitmap, size: pill.size, isDark: table.effectiveAppearance.isDark, count: count)
     }
 
     func draggingSession(
@@ -1143,6 +1156,7 @@ struct TabListTable {
       _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
     ) {
       isDragging = false
+      draggedClick = nil
       SidebarDragItem.endDrag()
       dragEnded()
       updateHovers()

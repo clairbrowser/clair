@@ -113,9 +113,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   var newPaneRequest: (target: TabID, known: Set<TabID>)?
   /// When a closed folder's popover shows and goes, and its panel.
   let folderPopover: FolderPopoverController
-  /// A page of a split that wasn't open, chosen in a folder's popover, which
-  /// takes the keyboard once the split is open.
-  var pendingSplitPage: PinID?
   private(set) lazy var folderPopoverPresenter: FolderPopoverPresenter = {
     let presenter = FolderPopoverPresenter(model: model, controller: folderPopover, actions: self)
     presenter.onKeyChange = { [weak self] in self?.windowKeyChanged() }
@@ -859,7 +856,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       cancelCommandBarForEngine()
     }
     model.setActiveTab(tabID)
-    forgetPendingSplitPage(unlessShowing: tabID)
     noteShownTab()
     if switched {
       model.reloadStop.tabSwitched(isLoading: model.activeTab?.isLoading == true)
@@ -1439,8 +1435,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     browser?.goForward()
   }
 
-  func openNearestPage(_ direction: HistoryDirection) {
-    historyMenu(direction)?.openNearest(.newForegroundTab)
+  func openNearestPage(_ direction: HistoryDirection, _ disposition: OpenDisposition) {
+    historyMenu(direction)?.openNearest(disposition)
   }
 
   func historyMenu(_ direction: HistoryDirection) -> HistoryMenuBuilder? {

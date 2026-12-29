@@ -337,18 +337,6 @@ enum PinsLogic {
 
   // MARK: Tab names (tab-names spec)
 
-  /// A tab row's tooltip: its name alone, or its title with the hint.
-  static func tooltip(title: String, name: String?) -> String? {
-    if let name, !name.isEmpty {
-      return name
-    }
-    return title.isEmpty
-      ? nil
-      : String(
-        localized: "\(title)\nDouble-click to rename", bundle: #bundle,
-        comment: "Tooltip of a tab's row, on two lines. The placeholder is the page's title.")
-  }
-
   /// What keeping `draft` in the rename field does.
   enum NameChange: Equatable {
     /// The row keeps the name it has.
@@ -534,8 +522,8 @@ enum PinsLogic {
     let gap = min(max(destination, 0), rows.count)
     if collapsed {
       // Only the selected tab shows: before it is its own place, after it
-      // the end of the section.
-      return gap < rows.count && gap != moving ? place(of: rows[gap]) : end
+      // the end of the section. Dragged itself, it stays.
+      return lifted.map { place(of: $0) } ?? (gap < rows.count ? place(of: rows[gap]) : end)
     }
     if let moving, let lifted, gap > moving {
       // A dragged folder leaves with every row under it.
@@ -650,12 +638,31 @@ enum PinsLogic {
       comment: "Menu item of a pinned tab or favorite, with a submenu that changes the address it's pinned to."),
     command: .editPinnedPage)
 
-  private static func mute(_ isMuted: Bool, isEnabled: Bool = true) -> MenuItem {
-    MenuItem(
+  /// What the pages of a menu's rows sound like, which its Mute follows, and
+  /// a row's speaker.
+  enum Sound {
+    /// None plays or is muted, or is open.
+    case none
+    case playing
+    /// None is heard, muted.
+    case muted
+
+    init(of tabs: [any ClairTab]) {
+      let heard = tabs.filter { $0.isAudible || $0.isMuted }
+      self = heard.isEmpty ? .none : heard.allSatisfy(\.isMuted) ? .muted : .playing
+    }
+
+    init(of tab: (any ClairTab)?) { self.init(of: tab.map { [$0] } ?? []) }
+  }
+
+  /// Mute, only while there's a sound to mute, or Unmute.
+  private static func mute(_ sound: Sound) -> MenuItem {
+    let isMuted = sound == .muted
+    return MenuItem(
       title: isMuted
         ? String(localized: "Unmute", bundle: #bundle, comment: "Menu item of a muted tab. Lets it play sound again.")
         : String(localized: "Mute", bundle: #bundle, comment: "Menu item of a tab. Silences its sound."),
-      command: isMuted ? .unmute : .mute, isEnabled: isEnabled)
+      command: isMuted ? .unmute : .mute, isEnabled: sound != .none)
   }
 
   /// A menu of `groups`, with a divider (nil) between each; a group left
@@ -684,30 +691,30 @@ enum PinsLogic {
   /// A Today tab's menu (sidebar spec, "Today tab menu"): nil entries are
   /// dividers. Incognito and guest windows (`canPin` false) have no Pin Tab,
   /// Rename… or Move to ›.
-  static func todayMenu(isMuted: Bool, canPin: Bool) -> [MenuItem?] {
+  static func todayMenu(sound: Sound, canPin: Bool) -> [MenuItem?] {
     joined([
       [copyLink] + (canPin ? [pinTab] : []),
-      (canPin ? [rename] : []) + [mute(isMuted)],
+      (canPin ? [rename] : []) + [mute(sound)],
       [splitWithTab, duplicate] + (canPin ? [moveTo] : []),
       [closeTab, closeTabsBelow],
     ])
   }
 
   /// A pinned tab's menu (pinned-tabs spec, "Pinned tab menu").
-  static func pinnedMenu(isOpen: Bool, isMuted: Bool) -> [MenuItem?] {
+  static func pinnedMenu(sound: Sound) -> [MenuItem?] {
     joined([
       [copyLink],
-      [rename, mute(isMuted, isEnabled: isOpen), editPinnedPage],
+      [rename, mute(sound), editPinnedPage],
       [splitWithTab, duplicate, moveTo],
       [removePin],
     ])
   }
 
   /// A favorite's menu (favorites spec, "Favorite menu").
-  static func favoriteMenu(isAudible: Bool, isMuted: Bool) -> [MenuItem?] {
+  static func favoriteMenu(sound: Sound) -> [MenuItem?] {
     joined([
       [copyLink],
-      [rename, mute(isMuted, isEnabled: isAudible || isMuted), editPinnedPage],
+      [rename, mute(sound), editPinnedPage],
       [splitWithTab, duplicate],
       [removeFavorite],
     ])
@@ -731,11 +738,10 @@ enum PinsLogic {
   }
 
   /// A page of a split, as its menu shows it: its title, as its chip shows
-  /// it, and whether it's open and muted.
+  /// it, and what it sounds like.
   struct SplitMenuPage: Equatable {
     let title: String
-    var isOpen = true
-    var isMuted = false
+    var sound = Sound.none
   }
 
   /// The heading over a split's pages in its menu.
@@ -776,10 +782,9 @@ enum PinsLogic {
   }
 
   /// A page's submenu in its split's menu: Copy Link, Duplicate, and Mute or
-  /// Unmute, disabled while it isn't open (split-view spec, "A page's submenu
-  /// in the split's menu").
+  /// Unmute (split-view spec, "A page's submenu in the split's menu").
   static func splitPageMenu(_ page: SplitMenuPage) -> [MenuItem] {
-    [copyLink, duplicate, mute(page.isMuted, isEnabled: page.isOpen)]
+    [copyLink, duplicate, mute(page.sound)]
   }
 
   // MARK: The menu of rows selected together
@@ -794,10 +799,8 @@ enum PinsLogic {
     /// How many folders deep the tallest selected folder is, counting
     /// itself; 0 without a folder.
     var tallestFolder = 0
-    /// Whether a selected tab's page is open, and whether every open one is
-    /// muted.
-    var hasOpenPage = false
-    var allMuted = false
+    /// What the selected tabs' pages sound like.
+    var sound = Sound.none
     /// Whether the window shows pins: not an incognito or guest window.
     var showsPins = true
     var canMoveToSpace = false
@@ -850,7 +853,7 @@ enum PinsLogic {
       command: .remove)
     return joined([
       [copyLinks] + (state.showsPins && state.allToday ? [pinTabs] : []),
-      [mute(state.allMuted, isEnabled: state.hasOpenPage), duplicate] + (state.showsPins ? [moveTo, newFolder] : []),
+      [mute(state.sound), duplicate] + (state.showsPins ? [moveTo, newFolder] : []),
       [state.allPinned ? removePins : closeTabs],
     ])
   }

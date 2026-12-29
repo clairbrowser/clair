@@ -17,8 +17,8 @@ final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelega
 
   let menu = NSMenu()
   private var session: (any ClairHistoryMenu)?
-  /// Whether Cmd is held as an item is chosen; tests replace it.
-  var isCommandKeyDown: () -> Bool = { NSApp.currentEvent?.modifierFlags.contains(.command) == true }
+  /// The modifier keys held as an item is chosen; tests replace it.
+  var modifiers: () -> NSEvent.ModifierFlags = { NSApp.currentEvent?.modifierFlags ?? [] }
 
   /// Starts a session for the active tab, or returns nil when the tab can't
   /// go that way.
@@ -84,7 +84,7 @@ final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelega
   // MARK: Choosing
 
   @objc func choose(_ sender: NSMenuItem) {
-    session?.open(item: sender.tag, disposition: isCommandKeyDown() ? .newBackgroundTab : .currentTab)
+    session?.open(item: sender.tag, disposition: OpenDisposition(clickedWith: modifiers()))
     session = nil
   }
 
@@ -109,5 +109,18 @@ final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelega
     DispatchQueue.main.async { [weak self] in
       self?.close()
     }
+  }
+}
+
+extension OpenDisposition {
+  /// Where a click on a page of the tab's history opens it, as a click on a
+  /// link does: in the tab, in one behind it with Cmd held, or in front with
+  /// Shift too.
+  init(clickedWith modifiers: NSEvent.ModifierFlags) {
+    guard modifiers.contains(.command) else {
+      self = .currentTab
+      return
+    }
+    self = modifiers.contains(.shift) ? .newForegroundTab : .newBackgroundTab
   }
 }

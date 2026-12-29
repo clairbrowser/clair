@@ -128,6 +128,7 @@ final class InfobarView: ElementView {
       localized: "Dismiss", bundle: #bundle,
       comment: "Tooltip of the × button on a bar a page shows above itself (an infobar). Closes the bar.")
     dismiss.hasHoverBackground = false
+    dismiss.shrinksWhole = true
     dismiss.dimsWhenInactive = false
     dismiss.foreground = .labelColor
     dismiss.onClick = { [weak self] in self?.chose(.dismiss) }

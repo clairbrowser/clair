@@ -15,10 +15,11 @@ enum TabMenus {
   static func items(
     tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
-    let tabID = tab.tabID, isMuted = tab.isMuted
-    let menu = PinsLogic.todayMenu(isMuted: isMuted, canPin: canPin)
+    let tabID = tab.tabID
+    let menu = PinsLogic.todayMenu(sound: PinsLogic.Sound(of: tab), canPin: canPin)
     return menu.compactMap { item -> MenuBuilder.Entry? in
       guard let item else { return .separator }
+      guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
       case .copyLink: return .action(item.title) { actions?.copyLink(of: tabID) }
       case .rename:
@@ -26,7 +27,7 @@ enum TabMenus {
           actions?.beginRenaming(RowRename(row: .tab(tabID)))
         }
       case .duplicate: return .action(item.title) { actions?.duplicate(tab: tabID) }
-      case .mute, .unmute: return .action(item.title) { actions?.setMuted(!isMuted, tab: tabID) }
+      case .mute, .unmute: return .action(item.title) { actions?.setMuted(item.command == .mute, tab: tabID) }
       case .pin: return .action(item.title) { actions?.pin(tab: tabID) }
       case .moveTo:
         return MoveToMenu.submenu(

@@ -84,7 +84,7 @@ final class PageDropView: NSView {
 
   private var item: SidebarDragItem?
   private var current: SplitLogic.DropZone?
-  private var originals: [Int: (offset: CGPoint, size: CGSize, components: [NSDraggingImageComponent])] = [:]
+  private lazy var picture = DragPicture(over: self)
   private var card: NSImage?
 
   override init(frame: NSRect) {
@@ -106,7 +106,7 @@ final class PageDropView: NSView {
     item = payload.flatMap(SidebarDragItem.init(payload:))
     // Several rows make no split: the zones stay shut and the pill a pill.
     if case .rows = item { item = nil }
-    originals = [:]
+    picture.forget()
     card = nil
     return update(sender)
   }
@@ -116,7 +116,7 @@ final class PageDropView: NSView {
   }
 
   override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-    if let sender { restore(sender) }
+    if let sender { picture.restore(for: sender) }
     setZone(nil)
     onLeave?()
   }
@@ -130,7 +130,7 @@ final class PageDropView: NSView {
 
   override func draggingEnded(_ sender: any NSDraggingInfo) {
     item = nil
-    originals = [:]
+    picture.forget()
     setZone(nil)
     onLeave?()
   }
@@ -145,12 +145,12 @@ final class PageDropView: NSView {
     guard let item else { return [] }
     let point = convert(sender.draggingLocation, from: nil)
     guard let zone = zone?(item, point) else {
-      restore(sender)
+      picture.restore(for: sender)
       setZone(nil)
       return []
     }
     setZone(zone)
-    morph(sender, at: point)
+    picture.show(cardImage(), for: sender)
     return sender.draggingSourceOperationMask.contains(.move) ? .move : .generic
   }
 
@@ -162,39 +162,6 @@ final class PageDropView: NSView {
       icon: description.icon, title: description.title, scale: window?.backingScaleFactor ?? 2,
       appearance: effectiveAppearance)
     return card
-  }
-
-  private func morph(_ sender: any NSDraggingInfo, at point: CGPoint) {
-    guard let image = cardImage() else { return }
-    sender.enumerateDraggingItems(
-      options: [], for: self, classes: [NSPasteboardItem.self], searchOptions: [:]
-    ) { [self] draggingItem, index, _ in
-      if originals[index] == nil {
-        let frame = draggingItem.draggingFrame
-        originals[index] = (
-          CGPoint(x: frame.minX - point.x, y: frame.minY - point.y), frame.size, draggingItem.imageComponents ?? []
-        )
-      }
-      let size = image.size
-      draggingItem.setDraggingFrame(
-        NSRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height),
-        contents: image)
-    }
-  }
-
-  private func restore(_ sender: any NSDraggingInfo) {
-    guard !originals.isEmpty else { return }
-    let point = convert(sender.draggingLocation, from: nil)
-    sender.enumerateDraggingItems(
-      options: [], for: self, classes: [NSPasteboardItem.self], searchOptions: [:]
-    ) { [self] draggingItem, index, _ in
-      guard let original = originals[index] else { return }
-      let components = original.components
-      draggingItem.draggingFrame = NSRect(
-        origin: CGPoint(x: point.x + original.offset.x, y: point.y + original.offset.y), size: original.size)
-      draggingItem.imageComponentsProvider = { components }
-    }
-    originals = [:]
   }
 }
 
@@ -421,9 +388,9 @@ enum SplitRows {
     let pages = pins.map { pin in
       let tab = model.tab(ofPin: pin)
       return SplitChipPage(
-        title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab), tab: tab, pin: pin,
+        title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.rowIcon(of: pin, tab: tab), tab: tab, pin: pin,
         state: tab.map(model.rowState(of:)),
-        describe: { (PinsLogic.title(of: pin, tab: $0), PinsLogic.icon(of: pin, tab: $0)) })
+        describe: { (PinsLogic.title(of: pin, tab: $0), PinsLogic.rowIcon(of: pin, tab: $0)) })
     }
     let isActive = pins.contains { $0.tabID != ClairTabIDNone && $0.tabID == highlighted }
     let openTab = pins.first { $0.tabID != ClairTabIDNone }?.tabID
@@ -468,7 +435,7 @@ enum SplitRows {
   }
 
   /// Shows an open pinned split with the pane focused last, or opens its
-  /// pages: a click on its row or tile.
+  /// pages: a click anywhere on its row or tile.
   static func open(_ split: any ClairPinnedSplit, actions: (any WindowActions)?) {
     open(
       openTab: split.pins.first { $0.tabID != ClairTabIDNone }?.tabID, firstPin: split.pins.first?.pinID,
@@ -526,7 +493,7 @@ enum SplitMenus {
     let openTab = pages.lazy.compactMap { $0.tab?.tabID }.first
     let firstPin = pages.first?.pin?.pinID
     let menuPages = pages.map {
-      PinsLogic.SplitMenuPage(title: $0.shown.title, isOpen: $0.tab != nil, isMuted: $0.tab?.isMuted == true)
+      PinsLogic.SplitMenuPage(title: $0.shown.title, sound: PinsLogic.Sound(of: $0.tab))
     }
     let menu = PinsLogic.splitMenu(kind: kind, canPin: canPin, pages: menuPages)
     return menu.compactMap { item -> MenuBuilder.Entry? in

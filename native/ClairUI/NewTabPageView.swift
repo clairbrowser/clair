@@ -216,7 +216,7 @@ final class NewTabPageView: NSView {
   /// The logo for `appearance`: the cabbit alone in a dark one, in its tile in
   /// a light one.
   static func logoImage(for appearance: NSAppearance) -> NSImage? {
-    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? logoImage : tiledLogoImage
+    appearance.isDark ? logoImage : tiledLogoImage
   }
 
   let shortcuts: [NewTabPageShortcut]

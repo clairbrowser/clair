@@ -140,8 +140,7 @@ final class SidebarFooterView: NSView {
   }
 
   /// The plus springs into a × as its menu opens, and back as it closes;
-  /// with Reduce Motion, it changes at once. The button keeps its fill
-  /// meanwhile.
+  /// with Reduce Motion, it changes at once. The button looks held meanwhile.
   private func followPlusMenu() {
     let isOpen = model.isPlusMenuOpen
     guard isOpen != plusShowsOpen else { return }

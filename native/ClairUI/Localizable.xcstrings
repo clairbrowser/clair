@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@\nBack to Pinned URL" : {
-      "comment" : "Tooltip of a renamed pinned tab's icon while the tab is away from its pinned page, on two lines. The placeholder is the name the user gave the pinned tab; keep the line break.",
+      "comment" : "Tooltip of a pinned tab's icon while the tab is away from its pinned page, on two lines. The placeholder is the tab's name or its page's title; keep the line break.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -79,7 +79,7 @@
       }
     },
     "%@\nDouble-click to rename" : {
-      "comment" : "Tooltip of a tab's row, on two lines. The placeholder is the page's title.",
+      "comment" : "Tooltip of a tab's or folder's row in the sidebar, on two lines. The placeholder is its name or its page's title; keep the line break.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

@@ -232,6 +232,9 @@ struct FolderRowsTests {
   @Test func aCollapsedSectionDropsBeforeTheActiveRowOrAtTheEnd() {
     #expect(drop(0, collapsed: true) == .folder("G", 0))
     #expect(drop(1, collapsed: true) == .pinned(5))
+    // The active row itself, dropped on either half of its row, stays.
+    #expect(drop(0, moving: 0, collapsed: true) == .folder("G", 0))
+    #expect(drop(1, moving: 0, collapsed: true) == .folder("G", 0))
   }
 
   // MARK: Gaps around nested folders

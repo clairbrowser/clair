@@ -19,7 +19,7 @@ import ClairHost
 /// Its pages' segments are layout guides side by side, a 1 pt line apart,
 /// each with its icon in the middle, by constraints; the grid makes it as
 /// wide as its column, and it's a favorite tile's height.
-final class FavoriteTileView: ElementView {
+final class FavoriteTileView: TitledElementView {
   /// One page of the tile: a favorite's, or a pane of a favorited split.
   struct Page {
     let title: String
@@ -32,6 +32,9 @@ final class FavoriteTileView: ElementView {
     /// One page, or a split's two.
     let pages: [Page]
     let isSelected: Bool
+    /// Whether "New Tab" is drawn as the open tab in its place: it then looks
+    /// as the other tiles do.
+    var yieldsToNewTab = false
     /// The page the window shows, or has the focus in, while it's selected:
     /// the tile leans toward its icon's colour.
     var shownPage = 0
@@ -50,6 +53,8 @@ final class FavoriteTileView: ElementView {
     var onClick: (FavoriteClick, Int) -> Void = { _, _ in }
 
     var isSplit: Bool { pages.count > 1 }
+    /// Whether the tile is drawn as the open tab.
+    var showsActive: Bool { isSelected && !yieldsToNewTab }
   }
 
   /// The lifted tile's shadow, black at 18%, a 3 pt radius 1 pt down, given
@@ -107,7 +112,6 @@ final class FavoriteTileView: ElementView {
   /// Over the tile, above its icon, placed by anchors so the icon keeps its
   /// place, while its page plays on a music site.
   let notes = MusicNotesView(driftsToLeading: true)
-  private lazy var hover = HoverTracker(self) { [weak self] _ in self?.updateFill(animated: true) }
   /// Where the press that may click or drag began, in the window.
   private var pressStart: NSPoint? {
     didSet { isPressed = pressStart != nil }
@@ -120,6 +124,7 @@ final class FavoriteTileView: ElementView {
 
   init() {
     super.init(.button, identifier: "clair.favoriteTile")
+    onHover = { [weak self] _ in self?.updateFill(animated: true) }
     wantsLayer = true
     layer?.masksToBounds = false
     shownShadow.cornerRadius = Metrics.FavoriteTile.cornerRadius
@@ -169,11 +174,13 @@ final class FavoriteTileView: ElementView {
     setAccessibilityLabel(content.pages.map(\.title).joined(separator: ", "))
     setAccessibilitySelected(content.isSelected)
     onAccessibilityPress = content.open
+    // A split's two pages each say their own.
+    titleTooltip = content.isSplit ? nil : content.pages.first.map { TitleTooltip(title: $0.title) }
     showPages(content)
     ring.colors =
-      content.isSelected ? content.pages.map { PinFill.shownRingColor(tint: IconColor.tint(of: $0.icon)) } : []
-    ring.isHidden = !content.isSelected
-    shownShadow.isHidden = !content.isSelected
+      content.showsActive ? content.pages.map { PinFill.shownRingColor(tint: IconColor.tint(of: $0.icon)) } : []
+    ring.isHidden = !content.showsActive
+    shownShadow.isHidden = !content.showsActive
     if let peek = content.peek { badge.show(peek) }
     showBadge(content.peek != nil, animated: !isNew)
     let showsDot = content.indicators.isRecording && !content.isSplit
@@ -193,9 +200,12 @@ final class FavoriteTileView: ElementView {
       icon.icon =
         page.icon.map { .favicon($0) } ?? .globe(size: Metrics.FavoriteTile.iconSize * PageIconView.pinGlobeShare)
       // The shown tile is light in Dark Mode too.
-      icon.isOnLightFill = content.isSelected
+      icon.isOnLightFill = content.showsActive
     }
-    for (chip, page) in zip(chips, content.pages) { chip.setAccessibilityLabel(page.title) }
+    for (chip, page) in zip(chips, content.pages) {
+      chip.setAccessibilityLabel(page.title)
+      chip.titleTooltip = TitleTooltip(title: page.title)
+    }
   }
 
   /// Makes the views of `count` pages, a line between each two, and, for a
@@ -263,7 +273,7 @@ final class FavoriteTileView: ElementView {
   /// The tile's tint, lighter while shown, darker under the pointer; the
   /// hover fades over `IconButton.hoverFade`, as the sidebar's other hovers do.
   private func updateFill(animated: Bool) {
-    guard let content, content.isSelected else {
+    guard let content, content.showsActive else {
       fill.show(PinFill.tileColor(hovered: hover.isHovered), animated: animated)
       return
     }
@@ -372,31 +382,6 @@ final class FavoriteTileView: ElementView {
       CGRect(x: bounds.minX + CGFloat(index) * (width + 1), y: bounds.minY, width: width, height: bounds.height)
     }
   }
-
-  // MARK: Hover
-
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    hover.update()
-  }
-
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    hover.update()
-  }
-
-  override func viewDidHide() {
-    super.viewDidHide()
-    hover.update()
-  }
-
-  override func viewDidUnhide() {
-    super.viewDidUnhide()
-    hover.update()
-  }
-
-  /// Looks again at whether the pointer is over the tile, as after a drag.
-  func updateHover() { hover.update() }
 
   // MARK: The mouse
 
@@ -571,7 +556,7 @@ private final class RingView: NSView {
 
 /// A split tile's page, which VoiceOver and the runtime suite find; the tile
 /// takes its clicks.
-private final class ChipElement: ElementView {
+private final class ChipElement: TitledElementView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 

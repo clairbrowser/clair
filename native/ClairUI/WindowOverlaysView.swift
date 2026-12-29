@@ -72,14 +72,12 @@ final class WindowOverlaysView: NSView {
 
   /// Find's and the notice's inset from the focused pane's top-trailing
   /// corner, below its header; the link status's from its page's
-  /// bottom-leading corner.
+  /// bottom-leading corner, and the least from the trailing edge.
   static let findInset: CGFloat = 10
   static let noticeInset = CGSize(width: 9, height: 8)
   static let statusInset: CGFloat = 8
-  /// The link status's greatest width while it's cut short, and how much
-  /// narrower than its page it always is.
+  /// The link status's greatest width while it's cut short.
   static let statusWidth: CGFloat = 528
-  static let statusMargin: CGFloat = 12
   /// The command bar's least margin to the window's edges.
   static let commandBarMargin: CGFloat = 40
   /// The least from the window's edges to a command bar over a split's pane.
@@ -179,7 +177,7 @@ final class WindowOverlaysView: NSView {
       return [
         view.leadingAnchor.constraint(equalTo: statusGuide.leadingAnchor, constant: Self.statusInset),
         view.bottomAnchor.constraint(equalTo: statusGuide.bottomAnchor, constant: -Self.statusInset),
-        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: statusGuide.widthAnchor, constant: -Self.statusMargin)),
+        fitting(view.widthAnchor.constraint(lessThanOrEqualTo: statusGuide.widthAnchor, constant: -2 * Self.statusInset)),
       ]
     case commandBarView:
       // Its usual width, but in the window. The width holds above the text it

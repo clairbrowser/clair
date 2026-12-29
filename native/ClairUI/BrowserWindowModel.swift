@@ -393,7 +393,7 @@ final class BrowserWindowModel {
   var selectedRows: [SidebarDragItem] {
     guard !selection.isEmpty else { return [] }
     let listed = listedRows
-    return TabSelectionLogic.selected(selection, activeRow: listed.active, listed: listed.rows)
+    return TabSelectionLogic.selected(picked: selection.picked, activeRow: listed.active, listed: listed.rows)
   }
 
   /// Cmd+click on `row`.
@@ -439,6 +439,9 @@ final class BrowserWindowModel {
   var spaceSlide: SpaceSlide?
   var sidebar: SidebarState
   var commandBar: CommandBarModel?
+  /// Whether the command bar is open for a new tab, which draws "New Tab" as
+  /// the open tab in place of the active one's row or tile.
+  var opensNewTab: Bool { commandBar?.mode == .newTab }
   var find: FindState?
   var statusText: String?
   /// Whether `statusText` is a link's URL, which the capsule words with the

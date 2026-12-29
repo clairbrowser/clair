@@ -148,7 +148,7 @@ struct TabList {
     let listed = isLive && !model.selection.isEmpty ? model.listedRows : nil
     let selected =
       listed.map {
-        TabSelectionLogic.selected(model.selection, activeRow: $0.active, listed: $0.rows)
+        TabSelectionLogic.selected(picked: model.selection.picked, activeRow: $0.active, listed: $0.rows)
       } ?? []
     let selectedSet = Set(selected.map(\.payload))
     let isSelected = { (item: Item) in item.dragItem.map { selectedSet.contains($0.payload) } ?? false }
@@ -197,10 +197,8 @@ struct TabList {
       selectionMenu: selected.count > 1
         ? { [model, weak actions] in SelectionMenus.items(model: model, actions: actions) } : nil,
       selectionCount: selected.count,
-      selectionLead: listed?.active.flatMap { active in
-        selected.contains(active) ? listItems.firstIndex { $0.dragItem == active } : nil
-      },
-      isNewTabLit: opensNewTab, leavesOutActive: model.selection.leavesOutActive && !selected.isEmpty,
+      selectionLead: listed?.active.flatMap { active in listItems.firstIndex { $0.dragItem == active } },
+      isNewTabLit: model.opensNewTab,
       subjects: TabListReveal.Subjects(
         active: TabListReveal.Subjects.Tab(
           id: highlighted, row: listItems.first { $0.isRow(of: highlighted) }?.id),
@@ -377,10 +375,6 @@ struct TabList {
 
   // MARK: Rows
 
-  /// Whether the command bar is open for a new tab, which draws "New Tab" as
-  /// the open tab in place of the active one's row.
-  private var opensNewTab: Bool { model.commandBar?.mode == .newTab }
-
   /// Whether the row of the tab, or of the pinned tab, shows the recording
   /// dot.
   private func isRecording(_ item: Item) -> Bool {
@@ -395,8 +389,8 @@ struct TabList {
   /// muted, a pinned tab's too.
   private func showsSpeaker(_ item: Item) -> Bool {
     switch item {
-    case .pinned(.pin(let pin, _)): model.tab(ofPin: pin).map { $0.isAudible || $0.isMuted } ?? false
-    case .tab(let tab): tab.isAudible || tab.isMuted
+    case .pinned(.pin(let pin, _)): PinsLogic.Sound(of: model.tab(ofPin: pin)) != .none
+    case .tab(let tab): PinsLogic.Sound(of: tab) != .none
     default: false
     }
   }
@@ -445,7 +439,7 @@ struct TabList {
           showsClear: PinsLogic.showsClear(
             todayRowCount: TabListLogic.rowCount(tabs), showsPins: model.showsPins,
             isSidebarHovered: isSidebarHovered),
-          isHighlighted: opensNewTab,
+          isHighlighted: model.opensNewTab,
           menuItems: model.showsSpaces && actions != nil ? sidebarMenuItems : nil, actions: actions))
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone:
       // A split's row, its chips in pane order.

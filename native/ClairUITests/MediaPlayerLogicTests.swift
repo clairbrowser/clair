@@ -239,6 +239,13 @@ struct MediaPlayerStateTests {
     await last.value
     #expect(cards.isEmpty && second.model.mediaPlayers.cards.isEmpty)
     #expect(media.endings.isEmpty)
+
+    // Another page in its place, whose load also ends a wait under way.
+    browser.change(music.with(mediaPlayback: .playing))
+    browser.change(music.with(isLoading: true, mediaPlayback: .playing))
+    #expect(cards == [music.tabID])
+    browser.change(music.with(isLoading: true, mediaPlayback: MediaPlayback.none))
+    #expect(cards.isEmpty && second.model.mediaPlayers.cards.isEmpty && media.endings.isEmpty)
   }
 
   /// A tab played and paused in the one window, which still shows it, was out
@@ -333,11 +340,12 @@ struct MediaPlayerStateTests {
     #expect(cards == [music.tabID])
   }
 
-  @Test func aClosedTabLosesItsCard() {
+  @Test func aClosedTabLosesItsCardInEveryWindow() {
+    let second = Self.controller(of: FakeBrowser(host: host))
     browser.change(music.with(mediaPlayback: .playing))
-    #expect(cards == [music.tabID])
+    #expect(cards == [music.tabID] && second.model.mediaPlayers.cards == [music.tabID])
     browser.closeTabNow(music.tabID)
-    #expect(cards.isEmpty)
+    #expect(cards.isEmpty && second.model.mediaPlayers.cards.isEmpty)
   }
 
   /// The model records when each tab's media first started, from its changes:

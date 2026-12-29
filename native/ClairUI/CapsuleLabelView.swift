@@ -44,7 +44,10 @@ final class CapsuleLabelView: ElementView {
     layer?.masksToBounds = false
     for shape in [fill, stroke] {
       shape.cornerCurve = .continuous
-      Self.castShadow(shape)
+      shape.shadowColor = NSColor.black.cgColor
+      shape.shadowOpacity = Metrics.shadow.opacity
+      shape.shadowRadius = Metrics.shadow.radius
+      shape.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
       layer?.addSublayer(shape)
     }
     stroke.borderWidth = Metrics.borderWidth
@@ -61,7 +64,9 @@ final class CapsuleLabelView: ElementView {
       label.topAnchor.constraint(equalTo: topAnchor, constant: Metrics.verticalPadding),
       label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Metrics.verticalPadding),
     ])
-    if let textLayer = label.layer { Self.castShadow(textLayer) }
+    label.castShadow(
+      opacity: CGFloat(Metrics.shadow.opacity), radius: Metrics.shadow.radius,
+      offset: CGSize(width: 0, height: Metrics.shadow.y))
     setAccessibilityValue(text)
     updateColors()
   }
@@ -85,13 +90,6 @@ final class CapsuleLabelView: ElementView {
       label.stringValue = text
     }
     setAccessibilityValue(text)
-  }
-
-  private static func castShadow(_ layer: CALayer) {
-    layer.shadowColor = NSColor.black.cgColor
-    layer.shadowOpacity = Metrics.shadow.opacity
-    layer.shadowRadius = Metrics.shadow.radius
-    layer.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
   }
 
   /// The capsule takes the clicks on it, and does nothing with them, so the
