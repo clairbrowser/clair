@@ -714,6 +714,30 @@ struct FakePinsTests {
     #expect(w.model.activeTab?.canGoBack == true)
   }
 
+  /// peek, "Going back to the pinned URL": the Peek stayed open over the
+  /// page that went back. A favorite clicked shows before its Peek closes, or
+  /// the click would select a Peek that is gone.
+  @Test(arguments: [nil, FavoriteClick.goBack, .moveToToday])
+  func goingBackToThePinnedURLClosesThePeek(click: FavoriteClick?) throws {
+    let w = PinWindow()
+    let pinID = w.host.addPin(url: "https://docs.example/", title: "Docs", inSpace: click == nil ? FakeHost.homeID : nil)
+    w.controller.openPin(pinID)
+    let page = try #require(w.host.boundTab(of: pinID))
+    let peekID: TabID = 9_999
+    w.host.rebind(pinID, to: page.with(url: "https://docs.example/guide", peekID: peekID))
+    let before = w.browser.commands.count
+    if let click {
+      w.controller.clickFavorite(pinID, click)
+    } else {
+      w.controller.returnToPinnedURL(pinID)
+    }
+    #expect(w.host.boundTab(of: pinID)?.urlText == "https://docs.example/")
+    let shown = click == nil ? [] : ["activate \(peekID)"]
+    #expect(
+      w.browser.commands.dropFirst(before).filter { $0.hasPrefix("activate") || $0.hasPrefix("closePeek") }
+        == shown + ["closePeek \(page.tabID)"])
+  }
+
   @Test func replaceAndEditSetThePinnedURL() {
     let w = PinWindow()
     let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")

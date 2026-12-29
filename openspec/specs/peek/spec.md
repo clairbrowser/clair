@@ -106,7 +106,7 @@ A link followed with a plain click inside a Peek SHALL navigate the Peek. A link
 - **THEN** the link opens in a new active tab directly below the Peek's parent tab, and the Peek stays open on its tab
 
 ### Requirement: Closing a Peek
-Clicking the Close button, pressing Cmd+W, clicking the parent page outside the card, or pressing Esc when the page doesn't use it SHALL close the Peek and show its parent tab's page as it was. Cmd+W SHALL close only the Peek, not the parent tab.
+Clicking the Close button, pressing Cmd+W, clicking the parent page outside the card, or pressing Esc when the page doesn't use it SHALL close the Peek and show its parent tab's page as it was. Cmd+W SHALL close only the Peek, not the parent tab. Taking a pinned tab or favorite back to its pinned URL (`pinned-tabs`, `favorites`) SHALL close its Peek too, whether or not the Peek shows, as Arc does for a favorite.
 
 #### Scenario: Close button
 - **WHEN** the user clicks the Peek's Close button
@@ -123,6 +123,10 @@ Clicking the Close button, pressing Cmd+W, clicking the parent page outside the 
 #### Scenario: Esc
 - **WHEN** focus is in a Peek's page that doesn't use Esc and the user presses Esc
 - **THEN** the Peek closes
+
+#### Scenario: Going back to the pinned URL
+- **WHEN** a Peek is open over a pinned tab that is away from its pinned URL, and the user clicks Back to Pinned URL on its row
+- **THEN** the pinned tab loads its pinned URL, and its Peek closes
 
 ### Requirement: Esc the page keeps
 The Peek's page SHALL have an Esc first, and the Peek SHALL stay open when the page uses it, by preventing its default action or because a text field takes it. Half a second after an Esc the page hasn't handed back, the Close button SHALL show Confirm for about one second. Pressing Esc again before Confirm shows or while it does, or clicking it, SHALL close the Peek without the page receiving that Esc. Holding Esc down SHALL count as one press.

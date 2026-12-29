@@ -161,7 +161,7 @@ A middle-click on a pinned tab's row SHALL do what the row's button does: on the
 - **THEN** "Docs" leaves the pinned section, and Restore Last Closed Tab brings it back
 
 ### Requirement: Navigated away from the pinned URL
-While a pinned tab's page is at another URL than its pinned URL, its row SHALL show the current page's icon, a grey "/" and the current page's title, or its custom name. Hovering the icon SHALL turn it into a button with the pinned page's icon and show "Back to Pinned URL" under the title. Clicking it SHALL load the pinned URL as a new navigation. As in Arc, another query or fragment, or a redirect from the pinned URL, is still at it.
+While a pinned tab's page is at another URL than its pinned URL, its row SHALL show the current page's icon, a grey "/" and the current page's title, or its custom name. Hovering the icon SHALL turn it into a button with the pinned page's icon and show "Back to Pinned URL" under the title. Clicking it SHALL load the pinned URL as a new navigation and close the tab's Peek, if it has one (`peek`, "Closing a Peek"). As in Arc, another query or fragment, or a redirect from the pinned URL, is still at it.
 
 #### Scenario: Following a link
 - **WHEN** the pinned tab "Docs" at `https://docs.example.com/` follows a link to `https://docs.example.com/guide` titled "Guide"

@@ -162,7 +162,12 @@ extension BrowserWindowController {
   }
 
   func returnToPinnedURL(_ pinID: PinID) {
+    let tab = model.spaces.pin(pinID).flatMap { model.tab(ofPin: $0) }
     model.spaces.returnToPinnedURL(pinID)
+    // peek spec, "Closing a Peek": it was opened from the page that goes.
+    if let tab, tab.peekID != ClairTabIDNone {
+      browser?.closePeek(of: tab.tabID)
+    }
   }
 
   func replacePinnedURL(_ pinID: PinID) {
@@ -261,8 +266,9 @@ extension BrowserWindowController {
       // pin: it has the page's history, but loads again. It's made before the
       // page goes back.
       guard copy(ofPin: pinID) != nil else { return }
-      goBackToPinnedURL(pin)
+      // Opened first: going back closes its Peek, which opening it selects.
       openFavorite(pin)
+      goBackToPinnedURL(pin)
     case .split:
       let shown = shownRowTabID
       guard canAddSplitView, model.shownSplit == nil, shown != pin.tabID, let copy = copy(ofPin: pinID) else {
