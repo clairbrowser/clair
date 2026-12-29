@@ -71,8 +71,8 @@ Answer every finding, once you have checked it against the code:
    - **Not fixed:** `@coderabbitai`, then the technical reason the code stands.
 
    A finding in the review's summary has no thread: answer all of those in one comment on the pull request that starts with `@coderabbitai`.
-3. **Read each answer**, which usually comes within 3 minutes. CodeRabbit resolves a thread it's satisfied with; resolve one yourself if it agrees but leaves it open. If it says something is still wrong, go through these steps once more for that finding. Where you still disagree, say why in the thread and leave it open.
-4. **Ask for the approval** with the comment `@coderabbitai approve`, and nothing else in it, once every finding is settled, or the only ones left are those you disagree with and have answered, or have replied to twice. It resolves the threads still open, so don't send it before you have read every answer. Say which findings you left.
+3. **Read each answer**, which usually comes within 3 minutes. CodeRabbit resolves a thread it's satisfied with; resolve one yourself if it agrees but leaves it open. If it says something is still wrong and it's right, fix that too and reply again. Where you still disagree, say why in the thread and leave it open.
+4. **Ask for the approval** with the comment `@coderabbitai approve`, and nothing else in it, once every finding is settled, or the only ones left are those you disagree with and have answered. It resolves the threads still open, so don't send it before you have read every answer. Say which findings you left.
 
 These replies don't count as reviews. They have a limit of their own, 25 messages an hour for each person, shared by every pull request and session, and `@coderabbitai review` and `@coderabbitai approve` count too. A message over the limit is dropped, not queued: wait the time CodeRabbit gives, then send it again.
 
@@ -93,7 +93,7 @@ Read a job's log with `gh run view --job <id> --log`, or `gh api --allow-escape-
 
 ### The merge queue
 
-The queue runs the merge gate on the commit that will land, with the macOS jobs the pull request's own run never ran, then merges it ([What runs](testing.md#what-runs)). A merge group that fails removes the pull request from the queue: fix what failed, rebase, push, and queue it again. A branch can't be pushed to while its pull request is in the queue. The quality checks run that night, not in the queue.
+The queue runs the merge gate on the commit that will land, with the macOS jobs the pull request's own run never ran, then merges it ([What runs](testing.md#what-runs)). A merge group that fails removes the pull request from the queue: fix what failed, rebase, push, get it approved, and queue it again. A branch can't be pushed to while its pull request is in the queue. The quality checks run that night, not in the queue.
 
 Once it has merged, remove the worktree, then switch the main checkout to `main` and pull. If the main checkout has local changes, stop and ask the author.
 
