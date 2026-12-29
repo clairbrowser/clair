@@ -93,7 +93,7 @@ advisories="$(fetch -H 'Content-Type: application/json' --data "$query" https://
 # one that isn't in the usual form is refused.
 found="$(jq -r --argjson query "$query" '
   if (.results | length) != ($query.queries | length) then error("an answer is missing") else . end
-  | if all(.results[]; type == "object" and (.vulns == null or (.vulns | type) == "array")) then . else error("not an answer") end
+  | if all(.results[]; type == "object" and ((has("vulns") | not) or (.vulns | type) == "array")) then . else error("not an answer") end
   | .results | to_entries[] | .key as $i | ((.value.vulns // []) | map(.id) | sort) | select(length > 0)
   | if all(test("^[A-Za-z]+-[A-Za-z0-9-]+$")) then . else error("not an advisory: \(.)") end
   | " `\($query.queries[$i].package.name)` \($query.queries[$i].version) has an advisory: "

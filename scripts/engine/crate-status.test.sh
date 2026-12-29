@@ -107,6 +107,9 @@ refuses "an empty answer in place of a crate's"
 echo '{"results":[{},{"vulns":"none"}]}' >"$work/osv"
 run
 refuses "advisories that aren't a list"
+echo '{"results":[{},{"vulns":null}]}' >"$work/osv"
+run
+refuses "advisories that are nothing"
 : >"$work/osv"
 run
 refuses "no answer from OSV.dev"
