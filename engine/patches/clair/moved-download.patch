@@ -1,0 +1,43 @@
+# Lets Clair tell a finished download where its file is once the user moved or
+# renamed it (sidebar spec, "Downloaded files are followed"). Chromium opens and
+# shows a download only at the path it saved it to, and refuses once it has
+# found nothing there. ClairDownloads finds the file by its bookmark and calls
+# this, so that Chromium's own OpenDownload() and ShowDownloadInShell() do the
+# rest; its download history saves the new path, as for a rename.
+
+--- a/components/download/internal/common/download_item_impl.cc
++++ b/components/download/internal/common/download_item_impl.cc
+@@ -1517,6 +1517,20 @@
+ void DownloadItemImpl::OnDownloadedFileRemoved() {
+   file_externally_removed_ = true;
+   DVLOG(20) << __func__ << "() download=" << DebugString(true);
++  UpdateObservers();
++}
++
++void DownloadItemImpl::OnDownloadedFileMoved(const base::FilePath& path) {
++  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++
++  if (state_ != COMPLETE_INTERNAL || path.empty() ||
++      (path == destination_info_.target_path &&
++       path == destination_info_.current_path && !file_externally_removed_)) {
++    return;
++  }
++  destination_info_.target_path = path;
++  destination_info_.current_path = path;
++  file_externally_removed_ = false;
+   UpdateObservers();
+ }
+ 
+--- a/components/download/public/common/download_item_impl.h
++++ b/components/download/public/common/download_item_impl.h
+@@ -403,6 +403,10 @@
+   // removing these from the public interface.
+ 
+   virtual void OnDownloadedFileRemoved();
++
++  // Clair: the file of a finished download is at `path` now, moved or renamed
++  // outside the browser. It's opened and shown there from here on.
++  void OnDownloadedFileMoved(const base::FilePath& path);
+ 
+   // Provide a weak pointer reference to a DownloadDestinationObserver
+   // for use by download destinations.

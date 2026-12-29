@@ -15,24 +15,18 @@
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
-#include "chrome/browser/download/download_item_model.h"
 #include "chrome/browser/download/download_status_updater.h"
-#include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
 #include "components/download/public/common/download_item.h"
+#include "components/download/public/common/download_item_impl.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
-#include "content/public/browser/page_navigator.h"
-#include "net/base/filename_util.h"
 #include "ui/base/page_transition_types.h"
-#include "ui/base/window_open_disposition.h"
 
 @interface ClairChromiumDownload : NSObject <ClairDownload>
 @property(nonatomic, copy) NSString* downloadID;
@@ -388,47 +382,30 @@ NSURL* ClairDownloads::LatestFile() {
   return latest ? CurrentFile(latest_manager, latest) : nil;
 }
 
-void ClairDownloads::Open(const std::string& guid) {
+// Chromium opens and shows a download where it saved it, so it's told where the
+// file is first.
+download::DownloadItem* ClairDownloads::ItemWithFile(const std::string& guid) {
   download::DownloadItem* item = Find(guid);
   NSURL* file = item ? FileOf(guid) : nil;
   if (!file) {
-    return;
+    return nullptr;
   }
-  seen_.insert(guid);
-  Changed();
-  const base::FilePath path = base::apple::NSURLToFilePath(file);
-  if (path == item->GetTargetFilePath()) {
+  static_cast<download::DownloadItemImpl*>(item)->OnDownloadedFileMoved(
+      base::apple::NSURLToFilePath(file));
+  return item;
+}
+
+void ClairDownloads::Open(const std::string& guid) {
+  if (download::DownloadItem* item = ItemWithFile(guid)) {
+    seen_.insert(guid);
     item->OpenDownload();
-    return;
-  }
-  // A file that moved: Chromium opens a download only where it saved it. As
-  // ChromeDownloadManagerDelegate::OpenDownload does, in a tab of the download's
-  // profile for one the browser shows.
-  Profile* profile = Profile::FromBrowserContext(
-      content::DownloadItemUtils::GetBrowserContext(item));
-  if (!DownloadItemModel(item).ShouldPreferOpeningInBrowser()) {
-    platform_util::OpenItem(profile, path, platform_util::OPEN_FILE,
-                            platform_util::OpenOperationCallback());
-    return;
-  }
-  chrome::ScopedTabbedBrowserDisplayer displayer(profile);
-  if (BrowserWindowInterface* browser = displayer.browser_window_interface()) {
-    browser->OpenURL(content::OpenURLParams::CreateBrowserInitiated(
-                         net::FilePathToFileURL(path),
-                         WindowOpenDisposition::kNewForegroundTab,
-                         ui::PAGE_TRANSITION_LINK),
-                     /*navigation_handle_callback=*/{});
+    Changed();
   }
 }
 
 void ClairDownloads::ShowInFinder(const std::string& guid) {
-  download::DownloadItem* item = Find(guid);
-  NSURL* file = item ? FileOf(guid) : nil;
-  if (file) {
-    platform_util::ShowItemInFolder(
-        Profile::FromBrowserContext(
-            content::DownloadItemUtils::GetBrowserContext(item)),
-        base::apple::NSURLToFilePath(file));
+  if (download::DownloadItem* item = ItemWithFile(guid)) {
+    item->ShowDownloadInShell();
   }
 }
 

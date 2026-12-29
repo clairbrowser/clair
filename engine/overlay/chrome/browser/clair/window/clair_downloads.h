@@ -114,6 +114,8 @@ class ClairDownloads : public ProfileManagerObserver,
   std::vector<download::DownloadItem*> SessionItems();
   // GUIDs are unique across profiles.
   download::DownloadItem* Find(const std::string& guid);
+  // A finished download whose file is there, once it knows where; else null.
+  download::DownloadItem* ItemWithFile(const std::string& guid);
   bool IsFromThisSession(download::DownloadItem* item) const;
   // Keeps a bookmark of a finished download's file, unless it has one.
   void KeepFile(content::DownloadManager* manager,

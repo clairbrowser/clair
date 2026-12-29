@@ -73,3 +73,4 @@ clair/scrollbar-under-pointer.patch
 clair/site-search.patch
 clair/protected-media-request.patch
 clair/first-window-size.patch
+clair/moved-download.patch
