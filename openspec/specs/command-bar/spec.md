@@ -77,7 +77,7 @@ The command bar SHALL float over the window, horizontally centered on the whole 
 - **THEN** it shrinks to leave 40 points to the window's edge at each side
 
 ### Requirement: The icon before the field
-The icon before the field SHALL say what Return opens: the icon of the row the arrow keys are on, or else of the first row, being the page's favicon, a globe for an address without one, and a magnifier for a search. While its text is what it opened with and no arrow key moved the selection, a command bar opened with Cmd+L on a page SHALL show the page's favicon, or a globe without one. A command bar for a new tab, and a site search, SHALL show the magnifier. The favicon SHALL be drawn as a row's that isn't selected ("A row's favicon").
+The icon before the field SHALL say what Return opens: the icon of the row the arrow keys are on, or else of the first row, being the page's favicon, a globe for an address without one, and a magnifier for a search. While its text is what it opened with and no arrow key moved the selection, a command bar opened with Cmd+L on a page SHALL show the page's favicon, or a globe without one. A command bar for a new tab, and a site search, SHALL show the magnifier.
 
 #### Scenario: Cmd+L
 - **WHEN** the user presses Cmd+L on a page with a favicon
@@ -94,6 +94,13 @@ The icon before the field SHALL say what Return opens: the icon of the row the a
 #### Scenario: In a site search
 - **WHEN** the user types `wikipedia.org`, whose icon the profile has, and presses Tab
 - **THEN** the magnifier is before the site's name
+
+### Requirement: The favicon before the field
+A page's favicon before the field SHALL be drawn as a row's that isn't selected ("A row's favicon").
+
+#### Scenario: A black glyph in Dark Mode
+- **WHEN** the Mac is in Dark Mode and the user presses Cmd+L on a page whose favicon is a black shape on nothing
+- **THEN** the shape before the address is white
 
 ### Requirement: Suggestions from Chromium's autocomplete
 As the user types, the command bar SHALL list suggestions from Chromium's autocomplete for the window's profile, from the sources the omnibox uses: what-you-typed, history, bookmarks, open tabs and the default search engine. A bookmark SHALL be suggested by its title or URL even if the user has never visited it, and a page that's both visited and bookmarked SHALL be listed once. The first row SHALL be selected.
