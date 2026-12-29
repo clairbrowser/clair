@@ -225,6 +225,10 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertEqual(
       browser.downloadRows.map { $0.label.prefix(while: { $0 != "," }) }, ["renamed.pdf", "clair.pdf"],
       "The moved PDF is taken for the one that has its old path")
+    // Away from there before it leaves the list: only a download that's still listed
+    // or in the history keeps its file from passing for the first PDF.
+    let kept = folder.appending(path: "Moved/insecure.pdf")
+    try FileManager.default.moveItem(at: overHTTP, to: kept)
 
     // A file the server doesn't have, whose error page is HTML, and one that would
     // be saved over itself, which never gets a file's name.
@@ -268,7 +272,7 @@ final class ProfilesTests: NativeWindowTestCase {
     let removed = await Harness.wait(for: 15) { browser.downloadRows.first?.label.hasPrefix("renamed.pdf") == true }
     XCTAssertTrue(removed, "Remove from List didn't take the PDF off the list: \(browser.downloadRows.map(\.label))")
     try await browser.openDownloads(count: 4, "The PDF over HTTP is off the list")
-    XCTAssertTrue(FileManager.default.fileExists(atPath: overHTTP.path), "Remove from List deleted the PDF")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path), "Remove from List deleted the PDF")
     let row = browser.downloadRows[3]
     XCTAssertTrue(row.label.contains("slow.bin"), "The wrong download left the list: \(row.label)")
     browser.clickButton(ofDownload: row)
