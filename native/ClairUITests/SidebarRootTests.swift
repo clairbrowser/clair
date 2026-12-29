@@ -68,6 +68,41 @@ struct SidebarRootTests {
     view.map { $0.convert($0.bounds, to: sidebar) }
   }
 
+  // MARK: The downloads list
+
+  /// The list stands just above the footer, with as many rows as fit below the
+  /// Space's header, at the window's smallest size too, and clears the tab list
+  /// behind it. The downloads button's tooltip stays below it, also at the bottom of
+  /// the screen.
+  @Test func theDownloadsListStandsAboveTheFooter() throws {
+    browser.setDownloads((0..<5).map { FakeDownload(id: "\($0)", fileName: "\($0).txt") })
+    let root = try #require(sidebar as? SidebarRootView), list = try #require(root.downloadsList)
+    root.reducesMotion = { true }
+    let pager = try #require(first(SpacePagerView.self))
+    for (size, rows) in [(NSSize(width: 1200, height: 900), 4), (NSSize(width: 500, height: 300), nil)] {
+      controller.resize(to: size)
+      controller.model.showDownloadsList(true)
+      settle()
+      #expect(list.rows.count == rows ?? list.rows.count)
+      let top = try #require(frame(of: list)).minY, footerTop = try #require(frame(of: footer)).minY
+      let last = try #require(frame(of: list.rows.last)), tabs = try #require(frame(of: pager))
+      #expect(last.maxY == footerTop - 2)
+      #expect(list.rows.count == 1 || top >= tabs.minY)
+      #expect(pager.layer?.mask != nil && root.players?.isHidden == true)
+      let screen = NSRect(x: 0, y: 0, width: 1920, height: 1080)
+      let button = try #require(frame(of: view("clair.downloads")))
+      let tooltip = TooltipWindow.kept(
+        TooltipWindow.frame(
+          size: TooltipContentView().show(Tooltip(text: DownloadsButtonView.showLatest)), placement: .pointer,
+          pointer: NSPoint(x: button.midX, y: button.height)), in: screen
+      ).insetBy(dx: TooltipContentView.margin, dy: TooltipContentView.margin)
+      #expect(tooltip.maxY <= Metrics.Footer.height + Metrics.DownloadsList.bottomInset)
+      controller.model.showDownloadsList(false)
+      settle()
+      #expect(list.isHidden && pager.layer?.mask == nil && root.players?.isHidden == false)
+    }
+  }
+
   // MARK: The controls' frames
 
   /// The window gets the downloads button and the URL field's site-controls

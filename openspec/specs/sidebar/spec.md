@@ -29,7 +29,7 @@ The sidebar's top row SHALL hold, after the window controls, a button that hides
 - **THEN** the sidebar's top row shows the window controls and the hide-sidebar button where they were, and back, forward and reload are in the pane headers
 
 ### Requirement: Tooltips in Arc's wording
-The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also "Downloads", and a pinned extension's action title, or its name when that's empty.
+The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also the downloads button's, and a pinned extension's action title, or its name when that's empty.
 
 #### Scenario: Tooltip on back
 - **WHEN** the pointer rests on the back button
@@ -240,26 +240,171 @@ The sidebar SHALL show the actions of extensions the user has pinned as tiles wi
 - **THEN** the sidebar shows no row for it, and its tile is in the toolbar
 
 ### Requirement: Downloads indicator
-The sidebar SHALL always show a downloads button in its footer, where Arc has its library button. It SHALL mark finished downloads the user hasn't looked at. Clicking it SHALL open, above the button, a list of recent downloads that can open, reveal in Finder, cancel or retry each one; with no downloads from this session, the list SHALL say so. The list SHALL hold nothing else: no link to `chrome://downloads`.
+The sidebar SHALL always show a downloads button in its footer. It SHALL mark finished downloads the user hasn't looked at. Resting the pointer on it SHALL show the downloads list. Its tooltip SHALL say what a click does, "Show latest download in Finder", or "Open downloads folder" with no download to show, and SHALL NOT cover the list.
 
-#### Scenario: Opening a finished download
-- **WHEN** the user opens the downloads list and clicks a finished download
-- **THEN** the file opens in its default app, and the button stops marking unseen downloads
+#### Scenario: Pointer on the button
+- **WHEN** the pointer rests on the downloads button after a file was downloaded
+- **THEN** the list opens above the button and the tooltip, "Show latest download in Finder", shows below the list
+
+### Requirement: Clicking the downloads button
+Clicking the downloads button SHALL show the newest finished download whose file is still there selected in Finder, of every profile's downloads, wherever the file is now, after a relaunch too. With none, a click SHALL open the profile's download folder, or the user's Downloads folder when the profile asks where to save each file.
+
+#### Scenario: Latest download
+- **WHEN** the user downloads a file, moves it to another folder on the same volume and clicks the downloads button
+- **THEN** Finder shows that folder with the file selected
+
+#### Scenario: Latest download after a relaunch
+- **WHEN** the user downloads a file, quits Clair, opens it again and clicks the downloads button
+- **THEN** Finder shows the file selected
+
+#### Scenario: Latest file deleted
+- **WHEN** the user downloads two files, moves the later one to the Trash and clicks the downloads button
+- **THEN** Finder shows the earlier one selected
+
+#### Scenario: Every file deleted
+- **WHEN** every downloaded file is in the Trash and the user clicks the downloads button
+- **THEN** Finder opens the profile's download folder
+
+#### Scenario: Profile that asks where to save
+- **WHEN** the profile asks where to save each file, nothing has been downloaded and the user clicks the downloads button
+- **THEN** Finder opens the user's Downloads folder
+
+### Requirement: Downloads list
+The downloads list SHALL show the newest downloads, at most four, and fewer in a sidebar with no room for them, as rows over the bottom of the tab list, the newest at the bottom, with no panel behind them. While it's open, the tab list SHALL fade out behind it, and the media player's cards and the update banner SHALL be hidden. The rows SHALL fan out from the button as it opens and fall back as it closes; with Reduce Motion on, all of this SHALL change at once.
+
+#### Scenario: Over the tabs
+- **WHEN** two files were downloaded and the downloads list opens
+- **THEN** the later one is the lowest row, just above the footer, and the tabs behind the rows and just above them fade out
+
+#### Scenario: Media player playing
+- **WHEN** the media player shows a card and the downloads list opens
+- **THEN** the card is hidden while the list is open, and comes back once it has closed
+
+#### Scenario: Small window
+- **WHEN** the window is 300 points tall and the list opens with four downloads
+- **THEN** it shows the newest that fit between the Space's name and the footer
+
+### Requirement: When the downloads list opens and closes
+The downloads list SHALL open once the pointer has rested on the downloads button for 0.125 seconds, or at once while the button shows progress or marks a download. It SHALL close 0.07 seconds after the pointer leaves the button and the list, or 0.5 seconds while the pointer is in the rest of the footer. With no downloads from this session, or none whose file is still there, nothing SHALL open. VoiceOver SHALL offer an action on the button that opens and closes the list.
+
+#### Scenario: Pointer rests on the button
+- **WHEN** a file was downloaded and the pointer rests on the downloads button
+- **THEN** the list shows the file, and the button stops marking unseen downloads
+
+#### Scenario: From the button to the list
+- **WHEN** the list is open and the pointer moves from the button up to a row
+- **THEN** the list stays open, until the pointer leaves it for the page or the tabs
 
 #### Scenario: No downloads yet
-- **WHEN** the user opens the downloads list before downloading anything in this session, in any window
-- **THEN** the list says there are no recent downloads, and shows nothing below that
+- **WHEN** nothing has been downloaded in this session, in any window, and the pointer rests on the downloads button
+- **THEN** no list opens
+
+### Requirement: Rows of the downloads list
+A finished download's row SHALL show a picture of its file, its name and how long ago it finished, kept up to date while the list is open. A click on it SHALL open the file, a drag SHALL take the file out of the window, and its button SHALL show the file in Finder. The row under the pointer SHALL have a fill.
+
+#### Scenario: Opening a finished download
+- **WHEN** the user clicks a finished download in the list
+- **THEN** the file opens in its default app
+
+#### Scenario: Dragging a file out
+- **WHEN** the user drags a finished download's row to a Finder window
+- **THEN** the row's image follows the pointer, the list stays open meanwhile, and the file is copied to that window's folder
+
+### Requirement: Menu of a finished download
+A finished download's row SHALL have a context menu with Open, Copy and Show in Finder, then Remove from List and Move to Trash. Open and Copy SHALL name the file's kind, the first that fits of Image, Disk Image, PDF, Movie, Audio, Zip Archive and Archive, or else its extension, or "File" without one. Copy SHALL put the file itself on the pasteboard. The list SHALL stay open while a row's menu is.
+
+#### Scenario: Copying a file
+- **WHEN** the user right-clicks the row of "notes.txt", chooses "Copy txt" and pastes in a Finder window
+- **THEN** a copy of the file is in that window's folder
+
+#### Scenario: Names of the kinds
+- **WHEN** the user right-clicks the rows of "photo.png", "Installer.dmg" and "LICENSE"
+- **THEN** their menus start with "Open Image", "Open Disk Image" and "Open File"
+
+#### Scenario: Pointer on the menu
+- **WHEN** the user right-clicks a row and moves the pointer out of the sidebar along the menu
+- **THEN** the list stays open until the menu closes
+
+### Requirement: Taking a download off the list
+Remove from List SHALL take the download off the list, in every window, and out of the download history, and SHALL leave a downloaded file where it is. Move to Trash SHALL move the file to the Trash, from where Finder can put it back, and its row SHALL leave the list.
+
+#### Scenario: Removing a finished download
+- **WHEN** the user chooses Remove from List in a finished download's menu
+- **THEN** the row leaves the list, and the file is still in its folder
+
+#### Scenario: Moving a file to the Trash
+- **WHEN** the user chooses Move to Trash in a finished download's menu, and later puts the file back in Finder
+- **THEN** the row leaves the list, and is back the next time the list opens
+
+### Requirement: Menus of unfinished downloads
+A running or paused download's row SHALL have a context menu with Show in Finder, once its partial file exists, then Cancel Download. A failed or cancelled one's SHALL offer Remove from List, and a download Clair warns about, Keep and Delete, as its buttons do. VoiceOver SHALL offer what each row's menu does as the row's actions, and Retry for a failed download that can go on.
+
+#### Scenario: Running download's menu
+- **WHEN** the user right-clicks the row of a running download and chooses Show in Finder
+- **THEN** Finder shows the partial file selected, and the download goes on
+
+#### Scenario: Keeping a download over HTTP
+- **WHEN** a disk image downloads over plain HTTP, which Clair warns about, and the user chooses Keep
+- **THEN** the download finishes and its row shows the file
+
+### Requirement: Rows of unfinished downloads
+A running download's row SHALL show its progress in place of a picture, an empty ring while the size isn't known, and, for a known size, the amount downloaded, the size and the time left; its button SHALL cancel it. A failed one that can go on SHALL have a button that resumes it, and a download Clair warns about, buttons that keep or delete it.
+
+#### Scenario: Running download
+- **WHEN** a 24 MB file is downloading with 4.7 MB of it here and 12 seconds left
+- **THEN** its row says "4.7/24.0 MB · 12s", and the button at its end cancels it
+
+### Requirement: Downloaded files are followed
+Clair SHALL follow a downloaded file that's moved or renamed on its volume, after a relaunch too: its row SHALL show its present name, and opening it, showing it in Finder and dragging it SHALL use the file where it is. What Clair keeps to follow a file SHALL be the profile's own, SHALL NOT be saved for an incognito or guest window's downloads, and SHALL go when the download leaves Chromium's download history.
+
+#### Scenario: File renamed
+- **WHEN** the user renames a downloaded file in Finder and opens the downloads list
+- **THEN** the row shows the new name, and clicking it opens the file
+
+#### Scenario: History cleared
+- **WHEN** the user clears the profile's download history and clicks the downloads button
+- **THEN** Finder opens the profile's download folder
+
+### Requirement: Downloaded files that are gone
+The downloads list SHALL leave out a finished download whose file was deleted or is in the Trash, and older downloads SHALL take the free rows. It SHALL look for the files each time it opens. The download SHALL stay in the download history. A file that goes while the list is open SHALL leave it once the user acts on its row, and nothing else SHALL happen.
+
+#### Scenario: File in the Trash
+- **WHEN** five files were downloaded, the user moves the newest to the Trash and opens the downloads list
+- **THEN** it shows the other four
+
+#### Scenario: File put back
+- **WHEN** the user then puts the file back and opens the list again
+- **THEN** the file is the lowest row
+
+#### Scenario: Every file gone
+- **WHEN** the file of every download was deleted and the pointer rests on the downloads button
+- **THEN** no list opens, and the button stops marking unseen downloads
 
 ### Requirement: Download progress
-While downloads run, the downloads button SHALL show the same progress as the Dock icon, in every window: the running downloads of every profile, paused ones included, and no progress while any of them has an unknown size.
+While downloads run, the downloads button SHALL show their progress together, in every window: the running downloads of every profile, paused ones included. Those of unknown size SHALL be left out of it, so that the ring is empty when that's all of them.
 
 #### Scenario: Download in progress
 - **WHEN** a download starts
 - **THEN** the downloads button shows the download's progress until it finishes
 
+#### Scenario: Unknown size
+- **WHEN** the only running download has an unknown size
+- **THEN** the downloads button shows an empty ring until it finishes
+
 #### Scenario: Download in another profile
 - **WHEN** a download runs in one profile while a window of another profile is open
-- **THEN** both windows' downloads buttons show the same progress as the Dock, and clear it when the download ends
+- **THEN** both windows' downloads buttons show the same progress, and clear it when the download ends
+
+### Requirement: Tip on the downloads button
+The first time a download lands on the downloads button, a tip on the button SHALL say that pointing at it shows the downloads and clicking it shows the latest one in Finder. It SHALL show once, SHALL leave the keyboard where it was, and SHALL close with its close button or as the downloads list opens.
+
+#### Scenario: First download
+- **WHEN** a download starts for the first time and its glyph lands on the downloads button
+- **THEN** the tip shows, and what the user types still goes to the page
+
+#### Scenario: Next downloads
+- **WHEN** another download starts, in this launch or a later one
+- **THEN** no tip shows
 
 ### Requirement: Sidebar footer
 The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu, and SHALL show no tooltip, as Arc's.
@@ -706,15 +851,15 @@ While Chromium rates the active tab's page as not secure, the URL field SHALL sh
 - **THEN** the icon doesn't respond and nothing opens
 
 ### Requirement: A revealed sidebar waits for its popovers
-While the Site Control Center, the downloads list, a folder's popover (`tab-folders`) or the plus menu is open from a revealed sidebar, the sidebar SHALL stay revealed, wherever the pointer is. Once the popover closes, the sidebar SHALL conceal as usual if the pointer is outside it.
+While the Site Control Center, a folder's popover (`tab-folders`) or the plus menu is open from a revealed sidebar, the sidebar SHALL stay revealed, wherever the pointer is. Once the popover closes, the sidebar SHALL conceal as usual if the pointer is outside it.
 
 #### Scenario: Site Control Center open
 - **WHEN** the Site Control Center is open from a revealed sidebar and the pointer moves over the page
 - **THEN** the sidebar stays revealed
 
 #### Scenario: Downloads list open
-- **WHEN** the downloads list is open from a revealed sidebar and the pointer moves over the page
-- **THEN** the sidebar stays revealed
+- **WHEN** the downloads list is open in a revealed sidebar and the pointer moves away over the page
+- **THEN** the list closes and the sidebar conceals
 
 #### Scenario: A folder's popover open
 - **WHEN** a folder's popover shows beside a revealed sidebar and the pointer moves into it
@@ -1153,15 +1298,15 @@ The keyboard SHALL go to the active tab's page when Tab leaves a Space's name fi
 - **THEN** the field closes, and the next key pressed goes to the page
 
 ### Requirement: Download start animation
-When a download starts from a tab of the window, a download glyph SHALL fly along a curved path, shrinking, in about 0.8 seconds, into the downloads button while it is on screen, whose glyph SHALL dip and come back up to catch it. A download starts once where its file is saved is decided: at once when saving to a folder, or when the user confirms the save dialog. Each download SHALL have its own flight.
+When a download starts from a tab of the window, a download glyph SHALL be thrown from the pointer and fall as under gravity, shrinking, through the downloads button while it's on screen, whose glyph SHALL dip to catch it, and on out of the window. A download starts once where its file is saved is decided: at once when saving to a folder, or when the user confirms the save dialog. Each download SHALL have its own flight.
 
 #### Scenario: Download saved to a folder
 - **WHEN** downloads are saved to a folder, the sidebar shows the downloads button, and the user clicks a link to a file
-- **THEN** a download glyph appears just above the pointer as the download starts and flies along a curved path into the downloads button, shrinking as it lands, and the button's glyph dips and comes back up as it lands
+- **THEN** a download glyph appears at the pointer as the download starts and flies along a curved path through the downloads button, shrinking, and the button's glyph dips and comes back up as it lands
 
 #### Scenario: Asking where to save
 - **WHEN** each download asks where to save and the user clicks a link to a file
-- **THEN** the save dialog shows and no glyph flies until the user confirms it, and then a glyph flies from just above where the pointer is to the downloads button
+- **THEN** the save dialog shows and no glyph flies until the user confirms it, and then a glyph flies from where the pointer is to the downloads button
 
 #### Scenario: Save dialog cancelled
 - **WHEN** the user cancels the save dialog
@@ -1172,22 +1317,25 @@ When a download starts from a tab of the window, a download glyph SHALL fly alon
 - **THEN** a second glyph flies, and the first one's flight carries on
 
 ### Requirement: Where the download animation starts and lands
-The glyph SHALL start just above where the pointer is as the download starts, as Arc's does, with the pointer inside the window or outside it, and SHALL be drawn inside the window only. While the downloads button isn't on screen, the glyph SHALL fly to the window's leading edge at the button's height, and the sidebar SHALL stay hidden.
+The glyph SHALL start where the pointer is as the download starts, with the pointer inside the window or outside it, and SHALL be drawn inside the window only. While the downloads button isn't on screen, it SHALL land on the page ("Landing on the page while the sidebar is hidden").
 
 #### Scenario: Save confirmed with the keyboard
 - **WHEN** the user confirms the save dialog with Return while the pointer rests somewhere else in the window
-- **THEN** the glyph starts just above where the pointer rests
+- **THEN** the glyph starts where the pointer rests
 
 #### Scenario: Pointer outside the window
 - **WHEN** a download starts while the pointer is outside the window
-- **THEN** the glyph's path starts just above the pointer, and the glyph shows only once it is inside the window
+- **THEN** the glyph's path starts at the pointer, and the glyph shows only once it is inside the window
+
+### Requirement: Landing on the page while the sidebar is hidden
+When a download starts while the sidebar is hidden and not revealed, a button SHALL slide in over the page's bottom-leading corner, the glyph SHALL land on it and stay, and the button SHALL leave 2 seconds later, or once the pointer has left it. Clicking it SHALL do what clicking the downloads button does. The sidebar SHALL stay hidden. With Reduce Motion on, the button SHALL come and go at once, with the download on it.
 
 #### Scenario: Sidebar hidden
 - **WHEN** a download starts while the sidebar is hidden and not revealed
-- **THEN** the glyph flies to the window's leading edge at the height of the downloads button, the sidebar stays hidden, and nothing dips
+- **THEN** a button slides in over the page's bottom-leading corner, the glyph lands on it, the button leaves 2 seconds later, and the sidebar stays hidden
 
 ### Requirement: When no download animation shows
-Only the window whose tab started the download SHALL show the flight, and a download that no tab of a window started SHALL show none. A download SHALL fly once only, whichever window its tab is moved to afterwards. With Reduce Motion on, no glyph SHALL fly. The flight SHALL take no clicks, and SHALL NOT change the downloads button's progress, its mark for unseen downloads or the downloads list.
+Only the window whose tab started a download SHALL show the flight, and one that no tab started SHALL show none. A download SHALL fly once only, whichever window its tab is moved to afterwards. With Reduce Motion on, over a page in full screen, or for a download an address started, typed or opened from another app, none SHALL fly. The flight SHALL take no clicks, and SHALL NOT change the downloads button's progress, its mark for unseen downloads or the downloads list.
 
 #### Scenario: Two windows of one profile
 - **WHEN** a profile has two windows and a download starts from a tab of the first
@@ -1200,6 +1348,14 @@ Only the window whose tab started the download SHALL show the flight, and a down
 #### Scenario: Download that no tab started
 - **WHEN** a download starts that no tab of a window started, such as one an extension starts
 - **THEN** no glyph flies, and the downloads button shows its progress
+
+#### Scenario: Typed address
+- **WHEN** the user types a file's address in the command bar and it downloads
+- **THEN** no glyph flies, and the downloads button dips
+
+#### Scenario: Page in full screen
+- **WHEN** a page in full screen starts a download
+- **THEN** no glyph flies and no button comes in over the page
 
 #### Scenario: Reduce Motion
 - **WHEN** Reduce Motion is on and a download starts
@@ -1551,7 +1707,7 @@ While a Space's item is dragged along the switcher, it SHALL follow the pointer 
 - **THEN** the item stops in the first place, and dropping it there makes "Travel" the first Space
 
 ### Requirement: Downloads of the whole app
-The downloads list SHALL show the same downloads in every window, newest first: this session's downloads of every Space and profile, and of open incognito and guest windows. Each row's actions SHALL work from any window.
+The downloads list SHALL show the same downloads in every window: this session's downloads of every Space and profile, and of open incognito and guest windows. Each row's actions SHALL work from any window.
 
 #### Scenario: Download in another profile
 - **WHEN** the user downloads a file in a Space using "Work", switches to a Space using another profile and opens the downloads list

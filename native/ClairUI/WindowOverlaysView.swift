@@ -242,6 +242,31 @@ final class WindowOverlaysView: NSView {
     ])
   }
 
+  /// The button over the page that a download lands on while the sidebar is
+  /// hidden, from its way in to its way out.
+  private(set) var downloadLanding: DownloadLandingView?
+
+  /// The button there, or a new one, sliding in below the glyphs that fly to it and
+  /// over the link status, whose corner it shares.
+  func showDownloadLanding(animated: Bool) -> DownloadLandingView {
+    if let downloadLanding, !downloadLanding.isLeaving { return downloadLanding }
+    let view = DownloadLandingView()
+    view.animated = animated
+    view.onLeft = { [weak self, weak view] in
+      view?.removeFromSuperview()
+      if let self, self.downloadLanding === view { self.downloadLanding = nil }
+    }
+    downloadLanding = view
+    addSubview(constrained: view, positioned: .below, relativeTo: noticeView)
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: pageAreaGuide.leadingAnchor),
+      view.bottomAnchor.constraint(equalTo: pageAreaGuide.bottomAnchor),
+    ])
+    layoutSubtreeIfNeeded()
+    view.enter()
+    return view
+  }
+
   // MARK: Following the model
 
   /// The link status's page: a pane's card, its Peek's card, or the page
@@ -291,6 +316,9 @@ final class WindowOverlaysView: NSView {
       statusPlace = place
     }
     updateCommandBarPlace()
+    // A page in full screen keeps the whole screen.
+    let isPageFullscreen = model.isPageFullscreen
+    downloadLanding?.isHidden = isPageFullscreen
     super.updateConstraints()
   }
 

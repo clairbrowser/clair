@@ -155,19 +155,22 @@ final class ProfilesTests: NativeWindowTestCase {
   }
 
   /// Work's downloads, listed while the window shows Home, on the default
-  /// profile: a PDF, which opens in Work, and a download still running once
-  /// Work has no tab, which can be cancelled.
+  /// profile: a PDF, moved and renamed since, which opens in Work from where it
+  /// is and leaves the list from its menu, one over plain HTTP, which Clair
+  /// warns about, and a download still running once Work has no tab, which can
+  /// be cancelled.
   ///
   /// A runtime test for the engine: it follows each profile's downloads,
-  /// opens a file in the profile it's from, and keeps a profile loaded while
-  /// it downloads.
+  /// opens a file in the profile it's from, keeps a download that waits for the
+  /// user, leaves the file of one it takes off the list, and keeps a profile
+  /// loaded while it downloads.
   func testDownloadsOfAnotherProfile() async throws {
     try Harness.setRestoreWindows(false)
     let browser = try Browser()
     self.browser = browser
     let folder = browser.workDirectory.appending(path: "downloads")
     try browser.addProfile("Work", savingDownloadsTo: folder)
-    try await browser.start()
+    try await browser.start(arguments: ["--host-resolver-rules=MAP insecure.test 127.0.0.1"])
     let home = try await browser.open(counter("home"))
     home.close()
     browser.ui.activate()
@@ -193,13 +196,30 @@ final class ProfilesTests: NativeWindowTestCase {
     try require(shown, "Ctrl+1 didn't show Home")
     let marked = await Harness.wait(for: 30) { value() == "New" }
     XCTAssertTrue(marked, "Home doesn't mark Work's finished download")
+    let moved = folder.appending(path: "Moved/renamed.pdf")
+    try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: folder.appending(path: "clair.pdf"), to: moved)
     try await browser.openDownloads(count: 1, "Work's PDF is done")
     browser.downloadRows[0].click()
     shown = await browser.waitForSpace("Work", seconds: 30)
     XCTAssertTrue(shown, "Work's PDF didn't open in Work: \(browser.spaceName)")
-    let opened = await browser.waitForTarget("/clair.pdf", seconds: 30)
-    XCTAssertTrue(opened, "The PDF didn't open in a tab")
+    let opened = await browser.waitForTarget("/Moved/renamed.pdf", seconds: 30)
+    XCTAssertTrue(opened, "The moved PDF didn't open in a tab")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The PDF opened a second window")
+
+    // One that waits for the user to keep it. Clair checks it only where
+    // DevTools doesn't set the folder, so not in `DownloadsTests`.
+    let insecure = fixture.baseURL.replacing(/\/\/[^:]+/, with: "//insecure.test")
+    _ = try await work.evaluate("location.href = '\(insecure)/download/clair.pdf'; 1")
+    try await browser.openDownloads(count: 2, "A PDF over HTTP is here")
+    browser.downloadRows[1].rightClick()
+    let keep = browser.ui.menuItems["Keep"]
+    try require(keep.waitForExistence(timeout: 5), "The PDF over HTTP has no Keep")
+    keep.click()
+    let kept = await Harness.wait(for: 15) {
+      FileManager.default.fileExists(atPath: folder.appending(path: "clair.pdf").path)
+    }
+    XCTAssertTrue(kept, "Keep didn't keep the PDF")
 
     // A running one, once Work's tabs have closed and its browser with them.
     _ = try await work.evaluate("location.href = '/slow-download'; 1")
@@ -215,9 +235,20 @@ final class ProfilesTests: NativeWindowTestCase {
     }
     let onlyHome = await Harness.wait(for: 30) { try await browser.pageTargets().count == 1 }
     try require(onlyHome, "Work's tabs didn't close: \(try await browser.pageTargets().map(\.url))")
-    try await browser.openDownloads(count: 2, "Work has no tab")
-    let row = browser.downloadRows[0]
-    XCTAssertTrue(row.label.contains("slow.bin"), "The newest download isn't first: \(row.label)")
+    try await browser.openDownloads(count: 3, "Work has no tab")
+    XCTAssertTrue(
+      browser.downloadRows[2].label.contains("slow.bin"),
+      "The newest download isn't last: \(browser.downloadRows[2].label)")
+    browser.downloadRows[0].rightClick()
+    let remove = browser.ui.menuItems["Remove from List"]
+    try require(remove.waitForExistence(timeout: 5), "The PDF's row has no menu")
+    remove.click()
+    let removed = await Harness.wait(for: 15) { value().hasSuffix("%") && browser.downloadRows.count < 3 }
+    XCTAssertTrue(removed, "Remove from List didn't take the PDF off the list")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path), "Remove from List deleted the PDF")
+    try await browser.openDownloads(count: 2, "The PDF is off the list")
+    let row = browser.downloadRows[1]
+    XCTAssertTrue(row.label.contains("slow.bin"), "The wrong download left the list: \(row.label)")
     browser.clickButton(ofDownload: row)
     // Nothing keeps Work loaded now, so its rows may go too.
     let cancelled = await Harness.wait(for: 30) { !value().hasSuffix("%") }

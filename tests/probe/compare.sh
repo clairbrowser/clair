@@ -63,7 +63,7 @@ tolerance=2
 #              headers and keep the tab rows' spinners out;
 #   page-…     the page area: every page's card, a split's panes and a Peek;
 #   panel-…    a child panel's own window, such as the tab switcher's;
-#   popover-…  a popover's own window, such as the downloads list's;
+#   popover-…  a popover's own window, such as the Site Control Center's;
 #   bar-…      the command bar, with room for its shadow.
 # Those of a window of their own, and the command bar, also record where they
 # are from the browser window's corner, so a window that moves differs even if
@@ -118,7 +118,6 @@ menu-split        L   menu clair.splitChip.1 2
 menu-newTab       L   menu clair.newTabRow
 [footer]
 panel-menu-new    LD  plus_menu
-downloads-list    LD  click_open clair.downloads
 [sidebar]
 menu-more         LD  menu_more
 menu-topRow       N   click_open clair.topRowMenu
@@ -247,7 +246,8 @@ downloading-inactive LD relaunched --download,running inactive
 downloaded        LDN relaunched --download,done rest
 downloaded-hover  LD  relaunched --download,done hover clair.downloads
 downloaded-inactive LD relaunched --download,done inactive
-downloaded-list   LD  relaunched --download,done click_open clair.downloads
+downloaded-row    LD  relaunched --download,done hover_in_downloads clair.downloadRow
+download-failed   LD  relaunched --download,failed hover clair.downloads
 overflow          LDN relaunched --many-tabs rest
 [sidebar]
 banner-complete   LDN relaunched --update,complete rest
@@ -280,7 +280,7 @@ page-infobar      LD  relaunched --automation rest
 [foundations]
 page-toast        LD  with_split key_shot = ctrl,shift
 panel-switcher    LD  switcher
-popover-downloads LD  click_open clair.downloads
+popover-controls  LD  in_controls rest
 [switcher-peek]
 panel-switcher-two LD incognito with_tabs 2 switcher
 panel-switcher-five LD recent_five switcher
@@ -298,10 +298,6 @@ page-peek-beside-confirm LD full_screen with_peek_on field confirm
 page-peek-in-split LD with_split with_peek_in_pane rest
 page-peek-in-split-hover LD with_split with_peek_in_pane hover clair.peekClose
 [popovers]
-popover-downloads-none LD click_open clair.downloads
-popover-downloads-running LD relaunched --download,running click_open clair.downloads
-popover-downloads-done LD relaunched --download,done click_open clair.downloads
-popover-downloads-failed LD relaunched --download,failed click_open clair.downloads
 popover-controls-none LD in_controls rest
 popover-controls-three LD relaunched --extensions,--more-extensions,1 in_controls rest
 popover-controls-hover LD relaunched --extensions,--more-extensions,1 in_controls hover clair.siteControlsExtension 3
@@ -655,6 +651,7 @@ elements() {
     /Application,/ { next }
     / (identifier|label|title|value|placeholderValue): / {
       sub(/, 0x[0-9a-f]+/, ""); sub(/ID\(id: [0-9]+\)/, "ID"); sub(/^ */, "")
+      sub(/[0-9]+ (second|minute)s? ago/, "a while ago")
       sub(/, \{\{[-0-9.]+, [-0-9.]+\}, \{[-0-9.]+, [-0-9.]+\}\}/, ""); print
     }'
 }
@@ -682,6 +679,20 @@ hover_more() {
   find_spot clair.spaceHeader
   probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
   hover clair.spaceMore
+  tree
+}
+# In the downloads list, which shows while the pointer is on its button or on it. A
+# base from before it did opens a popover instead, with a click.
+hover_in_downloads() {
+  find_spot clair.downloads
+  probe "hover $x $y" "sleep 0.8" tree >"$tree_file"
+  if [[ "$side" == base && -z "$(spot "$1")" ]]; then
+    probe "click $x $y" "sleep 1" tree >"$tree_file"
+    hover "$@"
+    probe "key escape" "sleep 0.5" >/dev/null
+  else
+    hover "$@"
+  fi
   tree
 }
 # Holds the button down on it, then lets go away from it, which does nothing.

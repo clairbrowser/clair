@@ -1136,13 +1136,20 @@ NS_SWIFT_NAME(ClairDownload)
 @protocol ClairDownload <NSObject>
 // Chromium's download GUID.
 @property(nonatomic, readonly, copy) NSString *downloadID;
-// The name of the file it saves to.
+// The name of the file it saves to. -[ClairBrowser fileOfDownload:] says what a
+// finished one's is called now.
 @property(nonatomic, readonly, copy) NSString *fileName;
 @property(nonatomic, readonly) ClairDownloadState state;
 // How much has arrived, in bytes.
 @property(nonatomic, readonly) int64_t receivedBytes;
 // The total size, or 0 when it isn't known.
 @property(nonatomic, readonly) int64_t totalBytes;
+// How many seconds it has left, as Chromium works it out from its speed over
+// the last ones; negative while it can't tell, as when it's paused or its size
+// isn't known.
+@property(nonatomic, readonly) NSTimeInterval timeLeft;
+// When it finished, or nil until it has.
+@property(nonatomic, readonly, copy, nullable) NSDate *finishedAt;
 // Whether Chromium needs the user to keep or discard it, as for a dangerous
 // file type, and what it says about it.
 @property(nonatomic, readonly) BOOL needsDecision;
@@ -1415,7 +1422,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // that Space, and the window swapped in activates the tab. Ignored for an
 // unknown tab and the still's placeholder.
 - (void)showTab:(ClairTabID)tabID NS_SWIFT_NAME(show(tab:));
-// A preview of the tab's page for the tab switcher, `size` in points: the
+// A preview of the tab's page, for the tab switcher and for the colour its
+// toolbar takes from the page's top, `size` in points: the
 // shown tab's page as it is now; any other tab's as it was when this or
 // another window last hid it, cut from its top to `size`'s shape; nil when
 // there is none (never shown, crashed, or a copy that failed). A Peek's parent
@@ -1583,13 +1591,28 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)answerExtensionPrompt:(NSInteger)promptID accepted:(BOOL)accepted
     NS_SWIFT_NAME(answerExtensionPrompt(_:accepted:));
 
-// --- Downloads: open a finished one in its default app (which counts as
-// seen), reveal it in Finder, cancel it, or resume an interrupted one ---
+// --- Downloads ---
+// Where a finished download's file is now: the engine keeps a bookmark of it,
+// so one moved or renamed on its volume is found, after a relaunch too. Nil for
+// a file that's gone (deleted, or in the Trash). A running or paused one's is
+// the partial file it's being written to, or nil until that's there. It looks at
+// the disk each time, so ask when the answer is needed, not for each change.
+- (nullable NSURL *)fileOfDownload:(NSString *)downloadID NS_SWIFT_NAME(file(ofDownload:));
+// Where the file of the download that finished last is now, of those whose file
+// is still there: the newest of every loaded profile's, earlier sessions' too,
+// and of the open incognito and guest windows'. Nil when there is none. It
+// looks at the disk from the newest download back until it finds one.
+- (nullable NSURL *)latestDownloadedFile;
+// Open a finished one's file, wherever it is now, in its default app or, for one
+// Clair shows, in a tab (which counts as seen), reveal it, or a running one's
+// partial file, in Finder, cancel it, or resume an interrupted one.
 - (void)openDownload:(NSString *)downloadID NS_SWIFT_NAME(openDownload(_:));
 - (void)showDownloadInFinder:(NSString *)downloadID NS_SWIFT_NAME(showDownloadInFinder(_:));
 - (void)cancelDownload:(NSString *)downloadID NS_SWIFT_NAME(cancelDownload(_:));
 - (void)resumeDownload:(NSString *)downloadID NS_SWIFT_NAME(resumeDownload(_:));
-// For a download that needs a decision: keep or discard it.
+// Keep or discard a download that needs a decision. Discarding any other that
+// has ended takes it off the list and out of the history, and leaves a finished
+// one's file where it is.
 - (void)keepDownload:(NSString *)downloadID NS_SWIFT_NAME(keepDownload(_:));
 - (void)discardDownload:(NSString *)downloadID NS_SWIFT_NAME(discardDownload(_:));
 // The user looked at the downloads list: finished downloads count as seen, in
@@ -1825,8 +1848,11 @@ NS_SWIFT_NAME(ClairWindow)
 // A download started from one of this window's tabs, split panes or Peeks:
 // where it's saved was just decided, after the save dialog when the profile
 // asks. Sent once per download, only to this window, and before the
-// snapshot that lists it. ClairUI flies a glyph to the downloads button.
-- (void)downloadDidStart:(NSString *)downloadID NS_SWIFT_NAME(downloadDidStart(_:));
+// snapshot that lists it. `fromPage` says whether something in the page started
+// it, as a click on a link does, and not an address, typed in the command bar or
+// opened from another app. ClairUI shows the download landing on its button.
+- (void)downloadDidStart:(NSString *)downloadID
+                fromPage:(BOOL)fromPage NS_SWIFT_NAME(downloadDidStart(_:fromPage:));
 
 // --- Rows selected together ---
 // Close Tab (Cmd+W) asks first, after a Peek's own: with more than one row of

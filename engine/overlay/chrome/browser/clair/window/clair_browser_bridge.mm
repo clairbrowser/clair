@@ -1117,6 +1117,16 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 
 // --- ClairBrowser: downloads ---
 
+- (NSURL*)fileOfDownload:(NSString*)downloadID {
+  return _browserWindow
+             ? ClairDownloads::Get().FileOf(base::SysNSStringToUTF8(downloadID))
+             : nil;
+}
+
+- (NSURL*)latestDownloadedFile {
+  return _browserWindow ? ClairDownloads::Get().LatestFile() : nil;
+}
+
 - (void)openDownload:(NSString*)downloadID {
   if (_browserWindow) {
     ClairDownloads::Get().Open(base::SysNSStringToUTF8(downloadID));

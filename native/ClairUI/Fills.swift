@@ -89,6 +89,18 @@ enum SidebarFill {
   static let edgeLineColor = NSColor(light: NSColor(white: 0, alpha: 0.05), dark: NSColor(white: 1, alpha: 0.07))
 }
 
+/// The downloads list's text and controls, and a running download's badge.
+enum DownloadsInk {
+  static let nameColor = NSColor(light: NSColor(white: 0, alpha: 0.82), dark: NSColor(white: 1, alpha: 0.82))
+  static let statusColor = NSColor(light: NSColor(white: 0, alpha: 0.5), dark: NSColor(white: 1, alpha: 0.5))
+  /// The badge's disc: white with a little of the accent colour, in both modes.
+  static let badgeColor = NSColor(name: nil) { appearance in
+    NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+      .blended(withFraction: 0.1, of: NSColor.controlAccentColor.faded(1, in: appearance)) ?? .white
+  }
+  static let badgeTrackColor = NSColor.accent(opacity: 0.3)
+}
+
 /// An icon button's glyph.
 enum GlyphInk {
   /// At rest.

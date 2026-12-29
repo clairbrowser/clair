@@ -55,8 +55,8 @@
 # which holds "3", and so on to "7", the deepest, which holds a tab.
 #
 # It changes Clair's preferences (the toolbar, the sidebar's width, the
-# collapsed Spaces, the caret's blinking, the version last run, Sparkle's last
-# check), which compare.sh puts back. --update waiting also empties Sparkle's
+# collapsed Spaces, the caret's blinking, the downloads button's tip, the version
+# last run, Sparkle's last check), which compare.sh puts back. --update waiting also empties Sparkle's
 # download cache, which only holds updates Sparkle downloads again. It quits
 # the test copy that's running.
 
@@ -123,6 +123,8 @@ for key in ClairCollapsedPinnedSpaces ClairFavoritesHintDone; do
 done
 defaults write "$clair_id" ClairShowsToolbar -bool NO
 defaults write "$clair_id" ClairRestoreWindows -bool YES
+# The tip on the downloads button shows for the first download.
+defaults write "$clair_id" ClairDownloadsTipShown -bool YES
 defaults write "$clair_id" ClairSidebarHidden -bool NO
 defaults write "$clair_id" ClairSidebarWidth -float "$width"
 [[ -n "$hint" ]] || defaults write "$clair_id" ClairFavoritesHintDone -array Default

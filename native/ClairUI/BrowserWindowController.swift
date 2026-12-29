@@ -100,8 +100,12 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   private(set) lazy var tabSwitcher = TabSwitcher(host: self)
   /// The glyphs that fly to the downloads button as downloads start.
   private(set) lazy var downloadFlights = DownloadFlightController(
-    overlays: overlays, landing: { [weak self] in self?.downloadFlightLanding },
-    catchLanding: { [weak self] in self?.sidebar.sidebarView.catchDownloadLanding() })
+    overlays: overlays, landing: { [weak self] in self?.downloadLanding ?? .nothing },
+    catchLanding: { [weak self] in self?.sidebar.sidebarView.catchDownloadLanding() },
+    landingClicked: { [weak self] in self?.showLatestDownload() })
+  /// Shows files in Finder; tests set it.
+  var finder: any FinderOpener = WorkspaceFinderOpener()
+  let downloadsTip: DownloadsTipPresenter
   /// Add Split View and New Tab asked for a new pane, which the command bar
   /// opens on once it's active: the tab to split, and the tabs the window
   /// listed then, by which the pane is told from any other (`SplitLogic
@@ -158,7 +162,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     dragPreference: WindowDragPreference = WindowDragPreference(),
     peekPreference: PeekPreference = PeekPreference(), pinsPreferences: PinsPreferences = PinsPreferences(),
     toolbarPreference: ToolbarPreference = ToolbarPreference(),
-    spaceShortcutPreference: SpaceShortcutPreference = SpaceShortcutPreference()
+    spaceShortcutPreference: SpaceShortcutPreference = SpaceShortcutPreference(),
+    downloadsTipPreference: DownloadsTipPreference = DownloadsTipPreference()
   ) {
     self.browser = browser
     self.browserWindow = browser.window
@@ -168,6 +173,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     self.pinsPreferences = pinsPreferences
     self.toolbarPreference = toolbarPreference
     self.spaceShortcutPreference = spaceShortcutPreference
+    downloadsTip = DownloadsTipPresenter(preference: downloadsTipPreference)
     let spaces = spaces ?? NativeLayer.current?.spaces ?? .detached
     let updateBanner = updateBanner ?? NativeLayer.current?.updates?.bannerState ?? .detached
     let model = BrowserWindowModel(
@@ -252,6 +258,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.isWindowKey = browserWindow.isKeyWindow
     model.isWindowVisible = browserWindow.occlusionState.contains(.visible)
     observeWindow()
+    downloadFlights.onLanded = { [weak self] in self?.showDownloadsTip() }
     overlaysEffect = ModelEffect { [weak self] in self?.updateOverlays() }
     selectionEffect = ModelEffect { [weak self] in self?.followSelection() }
     setUpWindowDrag()
@@ -290,6 +297,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         }
       })
     model.setExtensionActions(browser.extensionActions)
+    model.findDownloadFile = { [weak self] in self?.browser?.file(ofDownload: $0) }
     model.setDownloads(browser.downloads, progress: browser.downloadProgress)
     stillDidChange()
     activeTabDidChange(browser.activeTabID)
@@ -1295,25 +1303,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     extensionPrompts.dismiss(promptID)
   }
 
-  func downloadsDidChange(_ downloads: [any ClairDownload], progress: DownloadProgress) {
-    model.setDownloads(downloads, progress: progress)
-  }
-
-  func downloadDidStart(_ downloadID: String) {
-    downloadFlights.fly()
-  }
-
-  /// Where a download's glyph lands: on the downloads button while the
-  /// sidebar shows it, in place or revealed, else on the window's leading
-  /// edge at the button's height.
-  var downloadFlightLanding: DownloadFlightLanding {
-    let button = controlFrames[.downloads].map { sidebar.view.convert($0, to: nil) }
-    let onScreen = !model.isPageFullscreen && (model.sidebar.isShownInPlace || model.sidebar.isRevealed)
-    return .resolve(
-      buttonFrame: button, buttonOnScreen: onScreen, window: overlays.convert(overlays.bounds, to: nil),
-      layoutDirection: overlays.userInterfaceLayoutDirection)
-  }
-
   func browserDidClose() {
     // The pages belong to Chromium; let go of them and of the browser.
     model.spaces.removeListener(self)
@@ -1321,6 +1310,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // The site-controls popover closes with its button: its anchor stays in
     // the window that's closing.
     model.siteControlsPopover = nil
+    downloadsTip.close()
     closeExtensionPopup()
     dialogs.cancelAll()
     pageArea.card.show(page: nil)
@@ -1525,34 +1515,6 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func setExtension(_ extensionID: String, pinned: Bool) {
     browser?.setExtensionAction(extensionID, pinned: pinned)
-  }
-
-  func openDownload(_ downloadID: String) {
-    browser?.openDownload(downloadID)
-  }
-
-  func showDownloadInFinder(_ downloadID: String) {
-    browser?.showDownloadInFinder(downloadID)
-  }
-
-  func cancelDownload(_ downloadID: String) {
-    browser?.cancelDownload(downloadID)
-  }
-
-  func resumeDownload(_ downloadID: String) {
-    browser?.resumeDownload(downloadID)
-  }
-
-  func keepDownload(_ downloadID: String) {
-    browser?.keepDownload(downloadID)
-  }
-
-  func discardDownload(_ downloadID: String) {
-    browser?.discardDownload(downloadID)
-  }
-
-  func downloadsListOpened() {
-    browser?.markDownloadsSeen()
   }
 
   func setToolbarShown(_ shown: Bool) {

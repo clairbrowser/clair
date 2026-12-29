@@ -232,9 +232,9 @@ extension Browser {
   }
 
   /// Has the default profile and a second one, named `profile`, which it
-  /// makes, save their downloads to `folder` without asking. Called before
-  /// the first launch: it writes the data folder's files, and a profile added
-  /// later starts with preferences of its own. DevTools' override,
+  /// makes, save their downloads to `folder` without asking, however many a
+  /// page starts. Called before the first launch: it writes the data folder's
+  /// files, and a profile added later starts with preferences of its own. DevTools' override,
   /// allowDownloads(to:), reaches one profile, and a file it saves never opens
   /// in Clair.
   func addProfile(_ profile: String, savingDownloadsTo folder: URL) throws {
@@ -244,6 +244,7 @@ extension Browser {
       "download": [
         "default_directory": folder.path, "prompt_for_download": false, "directory_upgrade": true,
       ],
+      "profile": ["default_content_setting_values": ["automatic_downloads": 1]],
     ]
     let data = try JSONSerialization.data(withJSONObject: preferences)
     for profile in ["Default", "Profile 1"] {
@@ -255,14 +256,17 @@ extension Browser {
     try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
   }
 
-  /// The rows of the downloads list that's open.
+  /// The rows of the downloads list that's open, the newest last.
   var downloadRows: [XCUIElement] {
     ui.descendants(matching: .any).matching(identifier: "clair.downloadRow").allElementsBoundByIndex
   }
 
-  /// Opens the window's downloads list and waits for it to have `count` rows.
+  /// Opens the window's downloads list, by resting the pointer on its button, and
+  /// waits for it to have `count` rows.
   func openDownloads(count: Int, _ step: String) async throws {
-    element("clair.downloads").click()
+    // From elsewhere: a pointer that's on the button already opens nothing.
+    card.hover()
+    element("clair.downloads").hover()
     let listed = await Harness.wait(for: 15) { self.downloadRows.count == count }
     try require(listed, "\(step): the list has \(downloadRows.map(\.label)), not \(count) rows")
   }
@@ -270,7 +274,7 @@ extension Browser {
   /// Clicks the button at a download row's trailing end: Cancel, Retry or
   /// Show in Finder. The row is one accessibility element, so by its place.
   func clickButton(ofDownload row: XCUIElement) {
-    row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -7, dy: 0)).click()
+    row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -17, dy: 0)).click()
   }
 
   /// Closes the native window that shows `tab` with its close button, as the
@@ -1122,7 +1126,8 @@ final class ExtensionActionTests: NativeWindowTestCase {
   }
 }
 
-/// The downloads button and list.
+/// The downloads button and list. Runtime tests for the engine, which reports the
+/// downloads and keeps track of their files, and for what a relaunch reads back.
 @MainActor
 final class DownloadsTests: NativeWindowTestCase {
   func testDownloadsButtonShowsProgressAndUnseenDownloads() async throws {
@@ -1159,17 +1164,40 @@ final class DownloadsTests: NativeWindowTestCase {
     XCTAssertTrue(progress, "The downloads button shows no progress")
     _ = try await URLSession.shared.data(from: URL(string: "\(fixture.baseURL)/slow-download/finish")!)
 
+    let slow = folder.appending(path: "slow.bin")
+    let done = await Harness.wait(for: 30) { FileManager.default.fileExists(atPath: slow.path) }
+    try require(done, "The slow download didn't finish")
+    // It moves to another folder under another name, and the file that comes
+    // after it goes.
+    let moved = folder.appending(path: "Moved files/renamed.bin")
+    try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: slow, to: moved)
+    let deleted = folder.appending(path: "clair.txt")
+    _ = try await tab.evaluate("location.href = '/download/clair.txt'; 1")
+    let saved = await Harness.wait(for: 30) { FileManager.default.fileExists(atPath: deleted.path) }
+    try require(saved, "The second download didn't finish")
     // The button's mark for an unseen download is part of the button, which
     // says "New" as its value.
     let unseen = await Harness.wait(for: 30) { (button.value as? String) == "New" }
     XCTAssertTrue(unseen, "The finished download isn't marked")
-    button.click()
-    let row = browser.ui.descendants(matching: .any).matching(identifier: "clair.downloadRow").firstMatch
-    try require(row.waitForExistence(timeout: 10), "The downloads list is empty")
-    row.click()
+    try FileManager.default.removeItem(at: deleted)
+    try await browser.openDownloads(count: 1, "One file is there and one is gone")
     let seen = await Harness.wait(for: 15) { (button.value as? String) != "New" }
-    XCTAssertTrue(seen, "Opening the download didn't clear its mark")
-    _ = try? Harness.run("/usr/bin/pkill", ["-x", "TextEdit"])
+    XCTAssertTrue(seen, "Opening the list didn't clear the mark")
+    XCTAssertTrue(
+      browser.downloadRows[0].label.hasPrefix("renamed.bin"),
+      "The list doesn't show the moved file alone, by its present name: \(browser.downloadRows[0].label)")
+
+    // The newest file that's still there is in Finder at a click, wherever it
+    // is, after a relaunch too, when the list has none of it.
+    try await browser.relaunch()
+    let again = browser.element("clair.downloads")
+    try require(again.waitForExistence(timeout: 30), "No downloads button appeared after the relaunch")
+    again.click()
+    let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+    let revealed = await Harness.wait(for: 20) { finder.windows["Moved files"].exists }
+    XCTAssertTrue(revealed, "Finder doesn't show the moved file's folder")
+    if revealed { finder.windows["Moved files"].buttons[XCUIIdentifierCloseWindow].click() }
   }
 }
 

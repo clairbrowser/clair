@@ -26,6 +26,10 @@
 class Profile;
 class ProfileManager;
 
+namespace user_prefs {
+class PrefRegistrySyncable;
+}  // namespace user_prefs
+
 namespace download {
 class DownloadItem;
 }  // namespace download
@@ -34,11 +38,24 @@ class DownloadItem;
 // of every loaded profile, incognito and guest ones included, as snapshots, and
 // the list's actions on them. One for the app. A profile's downloads go when
 // Chromium unloads it.
+//
+// It keeps a bookmark of each finished download's file in the profile's prefs,
+// so that a file moved or renamed on its volume is still found, after a
+// relaunch too:
+//
+//   clair.downloads.files  [ { "id": "<GUID>", "bookmark": "<Base64>" }, … ]
+//
+// The oldest first, at most kMaxFiles of them. A download Chromium forgets, as
+// when the user clears the browsing data, takes its bookmark with it, and an
+// off-the-record profile's prefs are never written to disk.
 class ClairDownloads : public ProfileManagerObserver,
                        public ProfileObserver,
                        public download::AllDownloadItemNotifier::Observer {
  public:
   static ClairDownloads& Get();
+
+  // browser_prefs.cc, through clair::RegisterProfilePrefOverrides.
+  static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
   ClairDownloads(const ClairDownloads&) = delete;
   ClairDownloads& operator=(const ClairDownloads&) = delete;
@@ -54,6 +71,13 @@ class ClairDownloads : public ProfileManagerObserver,
   // The whole app's download progress, from the DownloadStatusUpdater that
   // drives the Dock icon.
   static ClairDownloadProgress Progress();
+
+  // Where a finished download's file is now, or nil when it's gone. A running
+  // one's is the file it's being written to, once that's there.
+  NSURL* FileOf(const std::string& guid);
+  // Where the file of the download that finished last is now, of those whose
+  // file is still there, of any session and of every profile followed, or nil.
+  NSURL* LatestFile();
 
   void Open(const std::string& guid);
   void ShowInFinder(const std::string& guid);
@@ -91,7 +115,14 @@ class ClairDownloads : public ProfileManagerObserver,
   std::vector<download::DownloadItem*> SessionItems();
   // GUIDs are unique across profiles.
   download::DownloadItem* Find(const std::string& guid);
+  // A download whose file is there, once it knows where; else null.
+  download::DownloadItem* ItemWithFile(const std::string& guid);
   bool IsFromThisSession(download::DownloadItem* item) const;
+  // Keeps a bookmark of a finished download's file, unless it has one.
+  void KeepFile(content::DownloadManager* manager,
+                download::DownloadItem* item);
+  void ForgetFile(content::DownloadManager* manager,
+                  download::DownloadItem* item);
   // Tells the window whose page started a download that it started, once.
   void ReportIfStarted(download::DownloadItem* item);
   void Changed();

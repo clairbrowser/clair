@@ -5,9 +5,15 @@
 #include "chrome/browser/clair/window/clair_downloads.h"
 
 #include <algorithm>
+#include <optional>
+#include <utility>
 
+#include "base/apple/foundation_util.h"
+#include "base/base64.h"
+#include "base/files/file_path.h"
 #include "base/process/process.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/download/download_status_updater.h"
@@ -15,8 +21,13 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser.h"
 #include "components/download/public/common/download_item.h"
+#include "components/download/public/common/download_item_impl.h"
+#include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
+#include "ui/base/page_transition_types.h"
 
 @interface ClairChromiumDownload : NSObject <ClairDownload>
 @property(nonatomic, copy) NSString* downloadID;
@@ -24,6 +35,8 @@
 @property(nonatomic) ClairDownloadState state;
 @property(nonatomic) int64_t receivedBytes;
 @property(nonatomic) int64_t totalBytes;
+@property(nonatomic) NSTimeInterval timeLeft;
+@property(nonatomic, copy, nullable) NSDate* finishedAt;
 @property(nonatomic) BOOL needsDecision;
 @property(nonatomic, copy, nullable) NSString* warningText;
 @property(nonatomic) BOOL canResume;
@@ -34,6 +47,14 @@
 @end
 
 namespace {
+
+// The bookmarks of a profile's downloaded files, as clair_downloads.h says.
+constexpr char kFilesPref[] = "clair.downloads.files";
+constexpr char kFileID[] = "id";
+constexpr char kFileBookmark[] = "bookmark";
+// The downloads list shows fewer, and the button goes further back only past
+// files that are gone; an older one is looked for where it was saved.
+constexpr size_t kMaxFiles = 20;
 
 ClairDownloadState StateOf(download::DownloadItem* item) {
   switch (item->GetState()) {
@@ -61,6 +82,93 @@ base::Time SessionStart() {
   return start;
 }
 
+// Whether the user asked for the download: a store install's isn't one.
+bool IsUserDownload(download::DownloadItem* item) {
+  return !item->IsTransient() &&
+         item->GetDownloadSource() !=
+             download::DownloadSource::EXTENSION_INSTALLER;
+}
+
+// Whether something in a page started the download, and not an address the user
+// typed or chose in the command bar or opened from another app.
+bool IsFromPage(download::DownloadItem* item) {
+  const ui::PageTransition transition = item->GetTransitionType();
+  return ui::PageTransitionCoreTypeIs(transition, ui::PAGE_TRANSITION_LINK) ||
+         ui::PageTransitionCoreTypeIs(transition,
+                                      ui::PAGE_TRANSITION_FORM_SUBMIT) ||
+         ui::PageTransitionCoreTypeIs(transition,
+                                      ui::PAGE_TRANSITION_AUTO_SUBFRAME) ||
+         ui::PageTransitionCoreTypeIs(transition,
+                                      ui::PAGE_TRANSITION_MANUAL_SUBFRAME);
+}
+
+PrefService* PrefsOf(content::DownloadManager* manager) {
+  return Profile::FromBrowserContext(manager->GetBrowserContext())->GetPrefs();
+}
+
+// The kept file of the download `guid`, or null.
+const base::DictValue* KeptFile(const base::ListValue& files,
+                                const std::string& guid) {
+  for (const base::Value& file : files) {
+    const std::string* id =
+        file.is_dict() ? file.GetDict().FindString(kFileID) : nullptr;
+    if (id && *id == guid) {
+      return &file.GetDict();
+    }
+  }
+  return nullptr;
+}
+
+// Whether the file is in a Trash, its volume's or the user's.
+bool IsInTrash(NSURL* file) {
+  NSURLRelationship relationship = NSURLRelationshipOther;
+  return [NSFileManager.defaultManager getRelationship:&relationship
+                                           ofDirectory:NSTrashDirectory
+                                              inDomain:0
+                                           toItemAtURL:file
+                                                 error:nil] &&
+         relationship == NSURLRelationshipContains;
+}
+
+// Where a finished download's file is now: where its bookmark leads, or where it
+// was saved for one with no bookmark, as from before Clair kept them. Nil for a
+// file that's deleted or in the Trash. A running one's is the file it's being
+// written to, once that's there.
+NSURL* CurrentFile(content::DownloadManager* manager,
+                   download::DownloadItem* item) {
+  if (item->GetState() == download::DownloadItem::IN_PROGRESS &&
+      !item->GetFullPath().empty()) {
+    NSURL* partial = base::apple::FilePathToNSURL(item->GetFullPath());
+    return [partial checkResourceIsReachableAndReturnError:nil] ? partial : nil;
+  }
+  if (item->GetState() != download::DownloadItem::COMPLETE) {
+    return nil;
+  }
+  NSURL* file = nil;
+  if (const base::DictValue* kept = KeptFile(
+          PrefsOf(manager)->GetList(kFilesPref), item->GetGuid())) {
+    const std::string* text = kept->FindString(kFileBookmark);
+    std::optional<std::vector<uint8_t>> bookmark =
+        text ? base::Base64Decode(*text) : std::nullopt;
+    if (!bookmark) {
+      return nil;
+    }
+    file = [NSURL
+        URLByResolvingBookmarkData:[NSData dataWithBytes:bookmark->data()
+                                                  length:bookmark->size()]
+                           options:NSURLBookmarkResolutionWithoutUI |
+                                   NSURLBookmarkResolutionWithoutMounting
+                     relativeToURL:nil
+               bookmarkDataIsStale:nil
+                             error:nil];
+  } else if (!item->GetTargetFilePath().empty()) {
+    file = base::apple::FilePathToNSURL(item->GetTargetFilePath());
+  }
+  return [file checkResourceIsReachableAndReturnError:nil] && !IsInTrash(file)
+             ? file
+             : nil;
+}
+
 // The window whose browser has this session ID, if it's still open.
 ClairBrowserWindow* WindowWithID(SessionID id) {
   for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
@@ -77,6 +185,12 @@ ClairBrowserWindow* WindowWithID(SessionID id) {
 ClairDownloads& ClairDownloads::Get() {
   static base::NoDestructor<ClairDownloads> downloads;
   return *downloads;
+}
+
+// static
+void ClairDownloads::RegisterProfilePrefs(
+    user_prefs::PrefRegistrySyncable* registry) {
+  registry->RegisterListPref(kFilesPref);
 }
 
 ClairDownloads::ClairDownloads() : session_start_(SessionStart()) {
@@ -142,10 +256,7 @@ ClairDownloadProgress ClairDownloads::Progress() {
 }
 
 bool ClairDownloads::IsFromThisSession(download::DownloadItem* item) const {
-  // A store install's download isn't one the user asked for.
-  return !item->IsTransient() &&
-         item->GetDownloadSource() !=
-             download::DownloadSource::EXTENSION_INSTALLER &&
+  return IsUserDownload(item) &&
          (session_start_.is_null() || item->GetStartTime() >= session_start_);
 }
 
@@ -182,6 +293,12 @@ NSArray<id<ClairDownload>>* ClairDownloads::Snapshot() {
     download.state = StateOf(item);
     download.receivedBytes = item->GetReceivedBytes();
     download.totalBytes = std::max<int64_t>(item->GetTotalBytes(), 0);
+    base::TimeDelta left;
+    download.timeLeft = item->TimeRemaining(&left) ? left.InSecondsF() : -1;
+    download.finishedAt = item->GetState() == download::DownloadItem::COMPLETE &&
+                                  !item->GetEndTime().is_null()
+                              ? item->GetEndTime().ToNSDate()
+                              : nil;
     download.needsDecision = item->IsDangerous() || item->IsInsecure();
     download.canResume = item->CanResume();
     download.isSeen = item->GetOpened() || seen_.contains(item->GetGuid());
@@ -201,8 +318,105 @@ download::DownloadItem* ClairDownloads::Find(const std::string& guid) {
   return nullptr;
 }
 
+void ClairDownloads::KeepFile(content::DownloadManager* manager,
+                              download::DownloadItem* item) {
+  if (item->GetState() != download::DownloadItem::COMPLETE ||
+      item->GetTargetFilePath().empty() ||
+      KeptFile(PrefsOf(manager)->GetList(kFilesPref), item->GetGuid())) {
+    return;
+  }
+  NSData* bookmark =
+      [base::apple::FilePathToNSURL(item->GetTargetFilePath())
+                 bookmarkDataWithOptions:0
+          includingResourceValuesForKeys:nil
+                           relativeToURL:nil
+                                   error:nil];
+  if (!bookmark) {
+    return;
+  }
+  ScopedListPrefUpdate files(PrefsOf(manager), kFilesPref);
+  files->Append(base::DictValue()
+                    .Set(kFileID, item->GetGuid())
+                    .Set(kFileBookmark,
+                         base::Base64Encode(base::apple::NSDataToSpan(bookmark))));
+  while (files->size() > kMaxFiles) {
+    files->erase(files->begin());
+  }
+}
+
+void ClairDownloads::ForgetFile(content::DownloadManager* manager,
+                                download::DownloadItem* item) {
+  if (KeptFile(PrefsOf(manager)->GetList(kFilesPref), item->GetGuid())) {
+    ScopedListPrefUpdate(PrefsOf(manager), kFilesPref)
+        ->EraseIf([item](const base::Value& file) {
+          const std::string* id =
+              file.is_dict() ? file.GetDict().FindString(kFileID) : nullptr;
+          return id && *id == item->GetGuid();
+        });
+  }
+}
+
+NSURL* ClairDownloads::FileOf(const std::string& guid) {
+  for (const auto& [profile, notifier] : notifiers_) {
+    content::DownloadManager* manager = notifier->GetManager();
+    if (download::DownloadItem* item =
+            manager ? manager->GetDownloadByGuid(guid) : nullptr) {
+      return CurrentFile(manager, item);
+    }
+  }
+  return nil;
+}
+
+NSURL* ClairDownloads::LatestFile() {
+  std::vector<std::pair<content::DownloadManager*, download::DownloadItem*>>
+      finished;
+  for (const auto& [profile, notifier] : notifiers_) {
+    content::DownloadManager* manager = notifier->GetManager();
+    if (!manager) {
+      continue;
+    }
+    content::DownloadManager::DownloadVector items;
+    manager->GetAllDownloads(&items);
+    for (download::DownloadItem* item : items) {
+      if (item->GetState() == download::DownloadItem::COMPLETE &&
+          IsUserDownload(item)) {
+        finished.emplace_back(manager, item);
+      }
+    }
+  }
+  // From the newest back, looking at the disk only until a file is there. A
+  // heap, as a long history needn't be sorted for its first few.
+  const auto ended_before = [](const auto& a, const auto& b) {
+    return a.second->GetEndTime() < b.second->GetEndTime();
+  };
+  std::ranges::make_heap(finished, ended_before);
+  while (!finished.empty()) {
+    std::ranges::pop_heap(finished, ended_before);
+    const auto [manager, item] = finished.back();
+    finished.pop_back();
+    if (NSURL* file = CurrentFile(manager, item)) {
+      return file;
+    }
+  }
+  return nil;
+}
+
+// Chromium opens and shows a download where it saved it, so it's told where the
+// file is first.
+download::DownloadItem* ClairDownloads::ItemWithFile(const std::string& guid) {
+  download::DownloadItem* item = Find(guid);
+  NSURL* file = item ? FileOf(guid) : nil;
+  if (!file) {
+    return nullptr;
+  }
+  static_cast<download::DownloadItemImpl*>(item)->OnDownloadedFileMoved(
+      base::apple::NSURLToFilePath(file));
+  return item;
+}
+
 void ClairDownloads::Open(const std::string& guid) {
-  if (download::DownloadItem* item = Find(guid);
+  // Chromium would open a running one once it finishes.
+  if (download::DownloadItem* item = ItemWithFile(guid);
       item && item->GetState() == download::DownloadItem::COMPLETE) {
     seen_.insert(guid);
     item->OpenDownload();
@@ -211,7 +425,7 @@ void ClairDownloads::Open(const std::string& guid) {
 }
 
 void ClairDownloads::ShowInFinder(const std::string& guid) {
-  if (download::DownloadItem* item = Find(guid)) {
+  if (download::DownloadItem* item = ItemWithFile(guid)) {
     item->ShowDownloadInShell();
   }
 }
@@ -229,8 +443,15 @@ void ClairDownloads::Resume(const std::string& guid) {
 }
 
 void ClairDownloads::Keep(const std::string& guid) {
+  // It finishes once neither holds it back, so the second is asked only of one
+  // that hasn't.
   if (download::DownloadItem* item = Find(guid)) {
-    item->ValidateDangerousDownload();
+    if (item->IsDangerous()) {
+      item->ValidateDangerousDownload();
+    }
+    if (item->IsInsecure()) {
+      item->ValidateInsecureDownload();
+    }
   }
 }
 
@@ -288,7 +509,8 @@ void ClairDownloads::ReportIfStarted(download::DownloadItem* item) {
   started_.insert(guid);
   origins_.erase(guid);
   if (id<ClairWindow> window = holder->clair_window()) {
-    [window downloadDidStart:base::SysUTF8ToNSString(guid)];
+    [window downloadDidStart:base::SysUTF8ToNSString(guid)
+                    fromPage:IsFromPage(item)];
   }
 }
 
@@ -296,6 +518,7 @@ void ClairDownloads::OnDownloadCreated(content::DownloadManager* manager,
                                        download::DownloadItem* item) {
   if (IsFromThisSession(item)) {
     ReportIfStarted(item);
+    KeepFile(manager, item);
   }
   // Also for a download the list leaves out: the progress may count it.
   Changed();
@@ -317,6 +540,7 @@ void ClairDownloads::OnDownloadRemoved(content::DownloadManager* manager,
   seen_.erase(item->GetGuid());
   started_.erase(item->GetGuid());
   origins_.erase(item->GetGuid());
+  ForgetFile(manager, item);
   Changed();
 }
 

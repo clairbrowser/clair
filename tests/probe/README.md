@@ -326,7 +326,7 @@ format when a change to the captures would make older ones compare falsely.
   | `media` | the sidebar's media player |
   | `overlays` | what shows over the page, and tooltips |
   | `switcher-peek` | the tab switcher's panel and Peek's buttons |
-  | `popovers` | the downloads list and the Site Control Center |
+  | `popovers` | the Site Control Center |
   | `command-bar-find` | the command bar and find |
   | `foundations` | one state of each kind of capture |
 
@@ -339,7 +339,7 @@ format when a change to the captures would make older ones compare falsely.
   page loads; `page-…` the page area, the frames of every page's card, a
   split's panes and a Peek, for what shows over the page, such as a toast; `panel-…` a child panel's own
   window, such as the tab switcher's; `popover-…` a popover's own window,
-  such as the downloads list's; and `bar-…` the command bar, with room for
+  such as the Site Control Center's; and `bar-…` the command bar, with room for
   its shadow. A child panel is the frontmost window of the
   test copy that isn't the browser window, and a popover the one the
   accessibility tree lists, so that a tooltip in front of it isn't taken for

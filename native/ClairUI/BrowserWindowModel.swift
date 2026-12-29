@@ -331,6 +331,18 @@ final class BrowserWindowModel {
 
   private(set) var extensionActions: [any ClairExtensionAction] = []
   private(set) var downloads: [any ClairDownload] = []
+  /// Where each finished download's file was when the downloads list last looked: as
+  /// it opened, or as the download finished or was used since.
+  private var downloadFiles: [String: DownloadFile] = [:]
+  /// Asks the engine where a download's file is now, which looks at the disk: nil
+  /// when it's gone, or not there yet.
+  @ObservationIgnored var findDownloadFile: (_ downloadID: String) -> URL? = { _ in nil }
+
+  /// What the downloads list shows, the newest first: a download whose file is gone
+  /// is left out, and stays in Chromium's history.
+  var listedDownloads: [any ClairDownload] {
+    downloads.filter { downloadFiles[$0.downloadID] != .gone }
+  }
   /// The whole app's download progress, as the Dock shows it.
   private(set) var appDownloadProgress = DownloadProgress()
 
@@ -344,12 +356,12 @@ final class BrowserWindowModel {
     downloads.contains { $0.state == .complete && !$0.isSeen }
   }
 
-  /// The progress ring's value, 0 to 1, as the Dock shows it: every
-  /// profile's running downloads, and no ring when none runs or any has an
-  /// unknown size.
+  /// The progress ring's value, 0 to 1, for every profile's running downloads
+  /// together, and no ring when none runs. Those of unknown size are left out,
+  /// so the ring is empty when that's all of them.
   var downloadProgress: Double? {
     let progress = appDownloadProgress
-    guard progress.count > 0, !progress.isIndeterminate else { return nil }
+    guard progress.count > 0 else { return nil }
     return min(max(progress.fraction, 0), 1)
   }
 
@@ -447,7 +459,8 @@ final class BrowserWindowModel {
   var siteControlsPopover: SiteControlsPopover?
   /// The site-controls button it hangs from, which alone shows it.
   var siteControlsPopoverPlace = SiteControlsPopoverPlace.sidebar
-  var isDownloadsListOpen = false
+  /// Whether the downloads list shows, over the bottom of the tab list.
+  private(set) var isDownloadsListOpen = false
   /// Whether the user last used the sidebar's controls rather than a pane
   /// header's, while both show them: a split with the toolbar off.
   var usedSidebarControls = false
@@ -590,6 +603,53 @@ final class BrowserWindowModel {
   func setDownloads(_ downloads: [any ClairDownload], progress: DownloadProgress) {
     self.downloads = downloads
     setDownloadProgress(progress)
+    if isDownloadsListOpen { fillDownloadsList() }
+  }
+
+  /// Opens the downloads list, which with no download to show stays closed, or
+  /// closes it. Each time it opens, and not on a timer, it looks for the files again.
+  func showDownloadsList(_ shows: Bool) {
+    guard shows != isDownloadsListOpen else { return }
+    guard shows else {
+      isDownloadsListOpen = false
+      return
+    }
+    downloadFiles = [:]
+    fillDownloadsList()
+  }
+
+  /// Looks for the files of the finished downloads the list has room for, from the
+  /// newest back, and opens it, or closes it with none to show.
+  private func fillDownloadsList() {
+    var rows = 0
+    for download in downloads {
+      guard rows < DownloadsLogic.maximumRows else { break }
+      let id = download.downloadID
+      if download.state == .complete, downloadFiles[id] == nil {
+        downloadFiles[id] = findDownloadFile(id).map(DownloadFile.at) ?? .gone
+      }
+      if downloadFiles[id] != .gone { rows += 1 }
+    }
+    let isOpen = rows > 0
+    if isOpen != isDownloadsListOpen { isDownloadsListOpen = isOpen }
+  }
+
+  /// Where a listed download's file was when the list last looked.
+  func listedFile(ofDownload downloadID: String) -> URL? {
+    if case .at(let url) = downloadFiles[downloadID] { return url }
+    return nil
+  }
+
+  /// Where a download's file is now, as something is about to use it. One that's
+  /// gone since the list opened leaves it.
+  func file(ofDownload downloadID: String) -> URL? {
+    let url = findDownloadFile(downloadID)
+    if downloads.first(where: { $0.downloadID == downloadID })?.state == .complete {
+      let file = url.map(DownloadFile.at) ?? .gone
+      if downloadFiles[downloadID] != file { downloadFiles[downloadID] = file }
+      if isDownloadsListOpen { fillDownloadsList() }
+    }
+    return url
   }
 
   /// Takes the app-wide progress, leaving the model alone when nothing

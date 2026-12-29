@@ -19,8 +19,29 @@ import AppKit
 /// The view keeps the tracker and calls `update()` from its
 /// `updateTrackingAreas()`, which AppKit calls as the view moves or resizes,
 /// and from `viewDidMoveToWindow()` and `viewDidHide()`.
+///
+/// AppKit's areas know nothing of what's in front of them, so a view that shows
+/// over others, as the downloads list over the tabs, says so with `cover(_:)`:
+/// nothing under it hovers, or shows its tooltip, where it is.
 @MainActor
 final class HoverTracker: NSObject {
+  /// The views that cover others in their windows.
+  private static let covers = NSHashTable<NSView>.weakObjects()
+
+  static func cover(_ view: NSView) { covers.add(view) }
+  static func uncover(_ view: NSView) { covers.remove(view) }
+
+  /// Whether a view the tracker's isn't in, and doesn't hold, is over it where
+  /// the pointer is.
+  private var isCovered: Bool {
+    guard let view, let window = view.window else { return false }
+    return Self.covers.allObjects.contains { cover in
+      cover.window === window && !cover.isHiddenOrHasHiddenAncestor && !view.isDescendant(of: cover)
+        && !cover.isDescendant(of: view)
+        && cover.bounds.contains(cover.convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+  }
+
   private weak var view: NSView?
   private let staysWithoutKey: Bool
   private let onChange: (Bool) -> Void
@@ -123,7 +144,7 @@ final class HoverTracker: NSObject {
   private var isPointerOver: Bool {
     if let pointerIsOverForTests { return canBeHovered && pointerIsOverForTests() }
     guard canBeHovered, let view, let window = view.window,
-      trackedRect.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil))
+      trackedRect.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil)), !isCovered
     else { return false }
     // Another window may be in front of one that isn't key.
     return window.isKeyForHover
@@ -142,7 +163,7 @@ final class HoverTracker: NSObject {
   }
 
   @objc(mouseEntered:) func mouseEntered(with event: NSEvent) {
-    isHovered = true
+    if !isCovered { isHovered = true }
   }
 
   @objc(mouseExited:) func mouseExited(with event: NSEvent) {
