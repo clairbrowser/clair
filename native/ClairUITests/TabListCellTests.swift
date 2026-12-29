@@ -850,7 +850,8 @@ struct TabListMotionTests {
         switch place {
         case .split: .split(onto: .tab(tabs[0]), side: .leading)
         case .gap(let gap): .today(row.map { $0 < gap } == true ? gap - 1 : gap)
-        default: nil
+        case .ownRow: row.map { .today($0) }
+        case .intoFolder, .nowhere: nil
         }
       },
       onDrop: { _, target in onDrop(target) }, onOpen: onOpen, menuItems: nil,
