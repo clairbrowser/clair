@@ -213,6 +213,8 @@ PreprocessedText PreprocessList(std::string_view text) {
     bool held;
   };
   std::vector<Block> blocks;
+  // How many of them don't apply. A line counts when none does.
+  size_t inactive = 0;
   std::string_view line;
   while (NextLine(text, line)) {
     std::string_view argument;
@@ -220,22 +222,27 @@ PreprocessedText PreprocessList(std::string_view text) {
       if (IsDirective(line, "!#if", argument)) {
         const bool holds = Condition::Holds(argument);
         blocks.push_back({.applies = holds, .held = holds});
+        inactive += !holds;
         continue;
       }
       if (IsDirective(line, "!#else", argument)) {
         if (!blocks.empty()) {
-          blocks.back().applies = !blocks.back().held;
+          Block& block = blocks.back();
+          inactive -= !block.applies;
+          block.applies = !block.held;
+          inactive += !block.applies;
         }
         continue;
       }
       if (IsDirective(line, "!#endif", argument)) {
         if (!blocks.empty()) {
+          inactive -= !blocks.back().applies;
           blocks.pop_back();
         }
         continue;
       }
     }
-    if (!std::ranges::all_of(blocks, &Block::applies)) {
+    if (inactive > 0) {
       continue;
     }
     if (IsDirective(line, "!#include", argument)) {

@@ -132,6 +132,7 @@ static void CheckConditions() {
             "!#if env_safari\n!#if env_chromium\na\n!#else\nb\n!#endif\nc\n!#endif\nd\n", "d\n");
   CheckText("a block inside one that applies is judged by itself",
             "!#if env_chromium\n!#if env_safari\na\n!#endif\nb\n!#endif\n", "b\n");
+  CheckText("a second !#else changes nothing", "!#if env_safari\na\n!#else\nb\n!#else\nc\n!#endif\nd\n", "b\nc\nd\n");
   CheckText("a block that is never closed ends with the text", "a\n!#if env_safari\nb\nc\n", "a\n");
   CheckText("an !#endif or !#else alone changes nothing", "a\n!#endif\nb\n!#else\nc\n", "a\nb\nc\n");
   CheckText("Windows line ends are read", "!#if env_safari\r\na\r\n!#endif\r\nb\r\n", "b\n");
@@ -207,6 +208,11 @@ static void CheckSchedule() {
   check("it's 4 days without a line that can be read",
         ListLifetime("! Title: x\n||a^\n") == 4 * kSecondsPerDay && ListLifetime("! Expires: soon\n") == 4 * kSecondsPerDay &&
             ListLifetime("") == 4 * kSecondsPerDay);
+  check("a unit may be short, or missing for days",
+        ListLifetime("! Expires: 5d\n") == 5 * kSecondsPerDay && ListLifetime("! Expires: 12h\n") == 12 * kSecondsPerHour &&
+            ListLifetime("! Expires: 3\n") == 3 * kSecondsPerDay && ListLifetime("! Expires: 2 days (updates)\n") == 2 * kSecondsPerDay);
+  check("it's 4 days with a unit that can't be read",
+        ListLifetime("! Expires: 12 bananas\n") == 4 * kSecondsPerDay && ListLifetime("! Expires: 12huh\n") == 4 * kSecondsPerDay);
   check("Version is read", ListVersion("! Version: 202612281423\n") == 202612281423);
   check("a list may have no version", !ListVersion("! Title: x\n"));
 

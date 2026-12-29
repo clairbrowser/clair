@@ -47,7 +47,9 @@ final class ContentBlockingTests: NativeWindowTestCase {
   func testWhatListsDo() async throws {
     let browser = try Browser()
     self.browser = browser
-    try await browser.start(arguments: [Self.hosts, Self.lists], listServer: listServer)
+    let extensionPath = Fixture.directory.appending(path: "extensions/blocked-request").path
+    try await browser.start(
+      arguments: [Self.hosts, Self.lists, "--load-extension=\(extensionPath)"], listServer: listServer)
     let tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
     defer { tab.close() }
     try await waitForBlocking(in: tab)
@@ -68,6 +70,7 @@ final class ContentBlockingTests: NativeWindowTestCase {
     expect("exceptedFrame", true, "A frame that a list excepts takes no room")
     expect("flagAtStart", true, "The scriptlet ran after the page's first script")
     expect("stored", "clairConsent", "A trusted scriptlet has to run for uBlock's list, and only for it")
+    expect("socket", "failed", "The shared worker's WebSocket got an answer, or the worker didn't run")
     expect("banner", false, "A site's rule hides nothing")
     expect("generic", false, "A rule for every site hides nothing")
     expect("genericExcepted", true, "A rule excepted on the site hides all the same")
@@ -82,12 +85,20 @@ final class ContentBlockingTests: NativeWindowTestCase {
     expect("styled", "0.5", "A rule's style isn't applied")
     expect("late", false, "An ad added later shows")
     expect("lateCard", false, "A card added later shows, though its text matches")
+    expect("edited", false, "A card shows, though its text came to match")
+    expect("relabelled", false, "An element shows, though its attribute came to match")
     expect("srcdoc", false, "An ad in a frame with no address shows")
     // What the page can't tell apart: the server had no request at all.
     for blocked in ["link.html?ad", "?included", "?stub", "?frame", "?from-a-worker"] {
       let count = try await hits(blocked)
       XCTAssertEqual(count, 0, "The server was asked for \(blocked)")
     }
+
+    // What an extension asks for itself is its own.
+    let worker = try await extensionWorker(browser, named: "Clair Test Request")
+    let ownRequest = try await worker.evaluate("loads('\(at("ads.test", "pages/link.html?from-an-extension"))')") as? Bool
+    XCTAssertEqual(ownRequest, true, "An extension's own request was blocked")
+    worker.close()
 
     // The page a tab goes to is never blocked, whatever its host.
     try await tab.navigate(to: at("ads.test", "pages/link.html?typed"))
@@ -141,6 +152,21 @@ final class ContentBlockingTests: NativeWindowTestCase {
     let asked = try await ask("paths", "?popup").split(separator: "\n").filter { $0.hasPrefix("/pages/") }
     XCTAssertEqual(asked, [], "The server was asked for a pop-up's page")
 
+    // A tab the user asks for with Cmd is theirs, whatever a list says.
+    let link = try await tab.evaluate(
+      "(({x, y}) => [x + 20, y + 20])(document.getElementById('ad-link').getBoundingClientRect())") as? [Double]
+    let point = try XCTUnwrap(link)
+    for type in ["mousePressed", "mouseReleased"] {
+      // 4 is Cmd.
+      try await tab.send(
+        "Input.dispatchMouseEvent",
+        ["type": type, "x": point[0], "y": point[1], "button": "left", "clickCount": 1, "modifiers": 4])
+    }
+    let chosen = await Harness.wait(for: 10) {
+      try await browser.pageTargets().contains { $0.url.hasSuffix("?popup-chosen") }
+    }
+    XCTAssertTrue(chosen, "Cmd+click on a link to a blocked pop-up opened no tab")
+
     // A rule that doesn't name pop-ups leaves a window alone.
     let linked = try await tab.evaluate("open_.link()") as? Bool
     XCTAssertEqual(linked, true, "A window for a host blocked only inside pages was refused")
@@ -151,13 +177,14 @@ final class ContentBlockingTests: NativeWindowTestCase {
   }
 
   /// The lists' downloads and files, and excluded sites, over three launches:
-  /// the first downloads the lists; the second checks them again, one of them
-  /// damaged, with a site excluded; and the third has no list switch, so
-  /// nothing starts blocking.
+  /// the first downloads the lists; the second checks them again, with one of
+  /// them damaged, another whose new copy can't be had whole, and two sites
+  /// excluded; and the third has no list switch, so nothing starts blocking.
   func testListsAndExcludedSitesAcrossLaunches() async throws {
+    let lists = Self.lists + ",ublock-unbreak"
     let browser = try Browser()
     self.browser = browser
-    try await browser.start(arguments: [Self.hosts, Self.lists], listServer: listServer)
+    try await browser.start(arguments: [Self.hosts, lists], listServer: listServer)
     // localhost, where Chromium allows a service worker over HTTP.
     let service = url("blocking/service.html")
     var tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
@@ -166,60 +193,77 @@ final class ContentBlockingTests: NativeWindowTestCase {
     var loads = try await tab.evaluate("loadsThroughWorker()") as? Bool
     XCTAssertEqual(loads, false, "A service worker's request for an ad loaded")
 
-    let first = try await ask("headers", "lists/easylist.to/easylist/easylist.txt").lowercased()
+    let first = try await ask("headers", "/lists/easylist.to/easylist/easylist.txt").lowercased()
     XCTAssertTrue(first.contains("user-agent: mozilla/5.0"), "The download's user agent isn't Clair's usual one: \(first)")
     for header in ["cookie:", "authorization:", "referer:", "origin:", "if-modified-since:", "x-client"] {
       XCTAssertFalse(first.contains(header), "A list's first download sent \(header)")
     }
     let others = try await ask("paths", "/lists/").split(separator: "\n")
     XCTAssertEqual(
-      Set(others.map { String($0.split(separator: "/").last ?? "") }), ["easylist.txt", "filters.min.txt", "more.txt"],
-      "Lists that are off were asked for")
+      Set(others.map { String($0.split(separator: "/").last ?? "") }),
+      ["easylist.txt", "filters.min.txt", "more.txt", "unbreak.min.txt"], "Lists that are off were asked for")
     tab.close()
     try await browser.quit()
 
-    // Both lists are due again, and one can't be read.
     let folder = browser.dataDirectory.appending(path: "Content Blocking/lists")
-    let metadata = folder.appending(path: "easylist/metadata.json")
-    var easylist = try XCTUnwrap(
-      JSONSerialization.jsonObject(with: Data(contentsOf: metadata)) as? [String: Any])
-    easylist["checked"] = "0"
-    try JSONSerialization.data(withJSONObject: easylist).write(to: metadata)
-    try Data("damaged".utf8).write(to: folder.appending(path: "ublock-ads/0.txt"))
+    /// Has a list checked again at the next launch.
+    func expire(_ list: String) throws {
+      let file = folder.appending(path: "\(list)/metadata.json")
+      var metadata = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+      metadata["checked"] = "0"
+      try JSONSerialization.data(withJSONObject: metadata).write(to: file)
+    }
+    try expire("easylist")
+    try expire("ublock-ads")
+    try Data("damaged".utf8).write(to: folder.appending(path: "ublock-unbreak/0.txt"))
     try browser.editClairState { state in
       var blocking = state["content_blocking"] as? [String: Any] ?? [:]
-      blocking["excluded_sites"] = ["localhost"]
+      blocking["excluded_sites"] = ["localhost", "ads.test"]
       state["content_blocking"] = blocking
     }
 
-    try await browser.start(arguments: [Self.hosts, Self.lists], listServer: listServer)
+    try await browser.start(arguments: [Self.hosts, lists], listServer: "\(fixture.baseURL)/pages/blocking/lists-later")
     tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
-    try await waitForBlocking(in: tab)
-    let checked = await Harness.wait(for: 20) {
-      try await self.ask("headers", "lists/easylist.to/easylist/easylist.txt").lowercased().contains("if-modified-since:")
+    let checked = await Harness.wait(for: 30) {
+      let headers = try await self.ask("headers", "/lists-later/easylist.to/easylist/easylist.txt").lowercased()
+      return headers.contains("if-modified-since:")
     }
     XCTAssertTrue(checked, "The second check of a list didn't say which copy Clair has")
+    let tried = await Harness.wait(for: 20) { try await self.hits("parts/gone.txt") ?? 0 > 0 }
+    XCTAssertTrue(tried, "The later copy's included file wasn't asked for")
+    // From the copy of a list whose later one couldn't be had whole.
+    try await waitForBlocking(in: tab)
+    let repaired = await Harness.wait(for: 20) {
+      try await tab.evaluate("loads(at('damaged.test', 'link.html?probe'))") as? Bool == false
+    }
+    XCTAssertTrue(repaired, "The damaged list wasn't downloaded again")
     // The worker the first launch registered, on a site that's excluded now.
     try await tab.navigate(to: service)
     loads = try await tab.evaluate("loadsThroughWorker()") as? Bool
     XCTAssertEqual(loads, true, "A service worker's request was blocked on an excluded site")
-    // The site of the page counts, not a frame's.
+    // The site of the page counts, not that of a frame, which is excluded.
     try await tab.navigate(to: at("site.test", "pages/blocking/page.html"))
     let framed = try await tab.evaluate("frameHeight(at('ads.test', 'link.html?frame-again'))") as? Int
-    XCTAssertEqual(framed, 0, "An excluded site changed what another site's page loads")
+    XCTAssertEqual(framed, 0, "A frame loaded in another site's page because the frame's own site is excluded")
     tab.close()
     try await browser.quit()
 
-    // The lists are still on, but nothing turned blocking on.
-    let downloads = try await hits("/lists/")
-    try await browser.start(arguments: [Self.hosts])
+    // The lists are still on, one is due and one is missing, and nothing turns
+    // blocking on.
+    try expire("easylist")
+    try FileManager.default.removeItem(at: folder.appending(path: "ublock-ads"))
+    let downloads = try await hits("/lists")
+    try await browser.start(arguments: [Self.hosts], listServer: listServer)
     tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
     defer { tab.close() }
+    // Nothing shows that no check will come. With a list server, one comes a
+    // second after Clair has started.
+    try await Task.sleep(for: .seconds(5))
     let ad = try await tab.evaluate("loads(at('ads.test', 'link.html?not-started'))") as? Bool
     XCTAssertEqual(ad, true, "Something was blocked before anything started blocking")
     let shows = try await tab.evaluate("shows('.clair-ad')") as? Bool
     XCTAssertEqual(shows, true, "Something was hidden before anything started blocking")
-    let after = try await hits("/lists/")
-    XCTAssertEqual(after, downloads, "A launch with no list server asked for a list")
+    let after = try await hits("/lists")
+    XCTAssertEqual(after, downloads, "A list was asked for before anything started blocking")
   }
 }

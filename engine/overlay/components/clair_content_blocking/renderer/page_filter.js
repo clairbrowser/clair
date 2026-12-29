@@ -436,48 +436,69 @@
   };
 
   const observer = new MutationObserver((mutations) => {
+    const added = new Set();
     let count = 0;
-    for (const {type, target, addedNodes} of mutations) {
+    for (const {type, target, attributeName, addedNodes} of mutations) {
       if (type === 'attributes') {
-        collect(target);
-        ++count;
+        if (usesGeneric && /^(?:id|class)$/.test(attributeName)) {
+          collect(target);
+          ++count;
+        }
         continue;
       }
       for (const node of addedNodes) {
-        if (nodeTypeOf(node) !== Node.ELEMENT_NODE) {
-          continue;
-        }
-        ++count;
-        if (usesGeneric) {
-          collect(node);
-          if (firstChildOf(node) !== null) {
-            count += collectWithin(node);
-          }
+        if (nodeTypeOf(node) === Node.ELEMENT_NODE) {
+          added.add(node);
         }
       }
     }
+    let busy = isBusy(count + added.size);
     if (usesGeneric) {
+      for (const node of added) {
+        // Too much to look through piece by piece: once over the whole page is
+        // less.
+        if (busy) {
+          break;
+        }
+        // Looking through its parent finds it.
+        if (added.has(parentOf(node))) {
+          continue;
+        }
+        collect(node);
+        busy = firstChildOf(node) !== null && isBusy(collectWithin(node));
+      }
       askSoon();
     }
     if (compiled.size > 0) {
       applySoon();
     }
-    if (isBusy(count)) {
+    if (busy) {
       lookNowAndThen();
     }
   });
 
+  // What else than new elements a rule goes by.
+  const uses = (...types) => rules.some(
+      ({selector}) => selector.some(({type}) => types.includes(type)));
+  const usesText = uses('has-text', 'min-text-length');
+  const usesAttributes = uses('matches-attr');
+
   const watch = () => {
     // The document and not its root element, which document.open() replaces.
+    // The attributes that styleFor() adds may be seen too, but change nothing
+    // more, so they cost one more look.
     observer.observe(document, {
       subtree: true,
       childList: true,
-      ...(usesGeneric && {attributeFilter: ['id', 'class']}),
+      characterData: usesText,
+      attributes: true,
+      ...(!usesAttributes && {attributeFilter: ['id', 'class']}),
     });
   };
 
   const lookNowAndThen = () => {
     observer.disconnect();
+    lookAtEverything();
     const end = performance.now() + kBusyTime;
     const timer = setInterval(() => {
       if (performance.now() > end) {

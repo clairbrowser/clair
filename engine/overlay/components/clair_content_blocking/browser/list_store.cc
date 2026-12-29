@@ -103,10 +103,12 @@ std::optional<ListStore::Copy> ListStore::Read(std::string_view id) const {
 }
 
 bool ListStore::Write(std::string_view id, const Copy& copy) const {
-  // Written beside the copy there is, then put in its place. A crash in
-  // between leaves no copy, which the next check downloads again.
+  // Written beside the copy there is, which is set aside until this one is in
+  // its place. A crash in between leaves no copy, and the next check downloads
+  // the list again.
   const base::FilePath folder = FolderOf(id);
   const base::FilePath next = folder.AddExtensionASCII("new");
+  const base::FilePath previous = folder.AddExtensionASCII("old");
   base::DeletePathRecursively(next);
   bool written = base::CreateDirectory(next);
 
@@ -127,12 +129,19 @@ bool ListStore::Write(std::string_view id, const Copy& copy) const {
           .Set(kFiles, std::move(files)));
   written = written && json &&
             base::WriteFile(next.AppendASCII(kMetadataFile), *json) &&
-            base::DeletePathRecursively(folder) && base::Move(next, folder);
+            base::DeletePathRecursively(previous) &&
+            (!base::PathExists(folder) || base::Move(folder, previous));
+  if (written && !base::Move(next, folder)) {
+    base::Move(previous, folder);
+    written = false;
+  }
   if (!written) {
     PLOG(ERROR) << "Clair content blocking: can't save " << id;
     base::DeletePathRecursively(next);
+    return false;
   }
-  return written;
+  base::DeletePathRecursively(previous);
+  return true;
 }
 
 bool ListStore::IsBundled(std::string_view id) const {

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <string>
 #include <string_view>
 
 namespace clair {
@@ -61,6 +62,10 @@ std::optional<int64_t> TakeNumber(std::string_view& text) {
   return number;
 }
 
+bool IsLetter(char c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
 // `text` without the byte order mark it may start with.
 std::string_view WithoutMark(std::string_view text) {
   if (text.starts_with("\xEF\xBB\xBF")) {
@@ -77,8 +82,18 @@ int64_t ListLifetime(std::string_view text) {
   if (!count) {
     return kDefaultLifetime;
   }
+  // "4 days", "12 hours (update frequency)" or "5d". uBlock Origin takes a
+  // number alone as days.
   value = SkipSpace(value);
-  const bool hours = value.starts_with('h') || value.starts_with('H');
+  std::string unit;
+  while (unit.size() < value.size() && IsLetter(value[unit.size()])) {
+    unit += static_cast<char>(value[unit.size()] | 0x20);
+  }
+  const bool hours = unit == "h" || unit == "hour" || unit == "hours";
+  if (!hours && !unit.empty() && unit != "d" && unit != "day" &&
+      unit != "days") {
+    return kDefaultLifetime;
+  }
   // Clamped first, so that a huge number can't overflow.
   return std::clamp(
       std::min<int64_t>(*count, 1000) * (hours ? kSecondsPerHour

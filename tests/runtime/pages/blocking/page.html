@@ -12,6 +12,8 @@
 <p class="clair-for-chromium">What Chromium hides</p>
 <div class="clair-card" id="sponsored"><b>Sponsored</b> by nobody</div>
 <div class="clair-card" id="news">News</div>
+<div class="clair-card" id="edited"><b>Not yet</b></div>
+<p class="clair-by-attribute" id="relabelled" data-kind="news">What becomes an ad</p>
 <form class="clair-card" id="form">Sponsored form<input name="textContent"><input name="getAttribute"></form>
 <p class="clair-by-path">What a rule for this path hides</p>
 <p class="clair-by-attribute" data-kind="ad-12">What a rule by attribute hides</p>
@@ -41,7 +43,19 @@
     frame.src = url;
     document.body.append(frame);
   });
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // What a shared worker says of its WebSocket, or that it didn't start.
+  const workerSocket = () => new Promise((resolve) => {
+    const worker = new SharedWorker('socket-worker.js?' + location.port);
+    worker.onerror = () => resolve('no worker');
+    worker.port.onmessage = (event) => resolve(event.data);
+  });
+  // Waits for `condition`, for 5 seconds at most.
+  const until = async (condition) => {
+    const end = performance.now() + 5000;
+    while (!condition() && performance.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
 
   // What the lists did to this page, by name.
   const results = async () => {
@@ -55,8 +69,11 @@
     card.id = 'late-card';
     card.textContent = 'Sponsored, later';
     document.body.append(card);
-    const socket = new SharedWorker('socket-worker.js?' + location.port);
+    // Two that a rule matches only once they change where they are.
+    document.querySelector('#edited b').firstChild.data = 'Sponsored';
+    document.getElementById('relabelled').dataset.kind = 'ad-7';
     const answers = {
+      socket: await workerSocket(),
       ad: await loads(at('ads.test', 'link.html?ad')),
       excepted: await loads(at('ads.test', 'link.html?excepted')),
       included: await loads(at('included.test', 'link.html?included')),
@@ -66,7 +83,8 @@
       exceptedFrame: await frameHeight(at('ads.test', 'link.html?excepted')) > 0,
     };
     // Generic selectors and procedural rules follow the page within a moment.
-    await wait(1000);
+    const followers = ['.clair-ad', '#late', '#late-card', '#sponsored', '#form', '#edited', '#relabelled'];
+    await until(() => !followers.some((selector) => shows(selector)));
     return JSON.stringify({
       ...answers,
       flagAtStart: flagAtStart === true,
@@ -84,6 +102,8 @@
       removed: document.querySelector('.clair-gone') === null,
       styled: getComputedStyle(document.querySelector('.clair-styled')).opacity,
       late: shows('#late'),
+      edited: shows('#edited'),
+      relabelled: shows('#relabelled'),
       lateCard: shows('#late-card'),
       srcdoc: shows('.clair-ad', document.getElementById('srcdoc').contentDocument),
     });

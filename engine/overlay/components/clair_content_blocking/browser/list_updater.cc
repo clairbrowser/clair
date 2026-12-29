@@ -120,6 +120,11 @@ class ListUpdater::ListDownload
     const int code =
         head && head->headers ? head->headers->response_code() : 0;
     if (success && code == net::HTTP_NOT_MODIFIED && stored_file_) {
+      size_ += stored_file_->text.size();
+      if (size_ > kMaxListSize) {
+        Fail("it's too large");
+        return;
+      }
       file_ = *stored_file_;
     } else if (success && code == net::HTTP_OK) {
       file_.etag = head->headers->GetNormalizedHeader("ETag").value_or("");

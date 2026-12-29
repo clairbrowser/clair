@@ -1,8 +1,10 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Clair pop-ups page</title>
+<a id="ad-link" target="_blank" style="display: block; font-size: 40px">A link to an ad</a>
 <script>
   const at = (host, path) => `http://${host}:${location.port}/${path}`;
+  document.getElementById('ad-link').href = at('popups.test', 'pages/link.html?popup-chosen');
   const open_ = {
     ad: () => window.open(at('popups.test', 'pages/link.html?popup')) === null,
     redirect: () => window.open('/redirect?' + at('popups.test', 'pages/link.html?popup-redirected')) !== null,
