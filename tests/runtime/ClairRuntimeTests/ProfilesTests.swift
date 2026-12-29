@@ -219,6 +219,8 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertGreaterThan(
       getxattr(overHTTP.path, "com.apple.quarantine", nil, 0, 0, 0), 0,
       "The PDF over HTTP isn't marked for macOS to check")
+    // Seen, so that only what fails next marks the button.
+    try await browser.openDownloads(count: 2, "A PDF over HTTP is here")
 
     // A file the server doesn't have, and one that would be saved over itself,
     // which never gets a file's name.
