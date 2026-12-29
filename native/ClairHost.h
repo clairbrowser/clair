@@ -1594,22 +1594,25 @@ NS_SWIFT_NAME(ClairBrowser)
 // --- Downloads ---
 // Where a finished download's file is now: the engine keeps a bookmark of it,
 // so one moved or renamed on its volume is found, after a relaunch too. Nil for
-// a file that's gone (deleted, or in the Trash) and for a download that hasn't
-// finished. It looks at the disk each time, so ask when the answer is needed,
-// not for each change.
+// a file that's gone (deleted, or in the Trash). A running or paused one's is
+// the partial file it's being written to, or nil until that's there. It looks at
+// the disk each time, so ask when the answer is needed, not for each change.
 - (nullable NSURL *)fileOfDownload:(NSString *)downloadID NS_SWIFT_NAME(file(ofDownload:));
-// Where the file of the download that finished last is now: the newest of every
-// loaded profile's, earlier sessions' too, and of the open incognito and guest
-// windows'. Nil when there is none, or when that file is gone.
+// Where the file of the download that finished last is now, of those whose file
+// is still there: the newest of every loaded profile's, earlier sessions' too,
+// and of the open incognito and guest windows'. Nil when there is none. It
+// looks at the disk from the newest download back until it finds one.
 - (nullable NSURL *)latestDownloadedFile;
 // Open a finished one's file, wherever it is now, in its default app or, for one
-// Clair shows, in a tab (which counts as seen), reveal it in Finder, cancel it,
-// or resume an interrupted one.
+// Clair shows, in a tab (which counts as seen), reveal it, or a running one's
+// partial file, in Finder, cancel it, or resume an interrupted one.
 - (void)openDownload:(NSString *)downloadID NS_SWIFT_NAME(openDownload(_:));
 - (void)showDownloadInFinder:(NSString *)downloadID NS_SWIFT_NAME(showDownloadInFinder(_:));
 - (void)cancelDownload:(NSString *)downloadID NS_SWIFT_NAME(cancelDownload(_:));
 - (void)resumeDownload:(NSString *)downloadID NS_SWIFT_NAME(resumeDownload(_:));
-// For a download that needs a decision: keep or discard it.
+// Keep or discard a download that needs a decision. Discarding any other that
+// has ended takes it off the list and out of the history, and leaves a finished
+// one's file where it is.
 - (void)keepDownload:(NSString *)downloadID NS_SWIFT_NAME(keepDownload(_:));
 - (void)discardDownload:(NSString *)downloadID NS_SWIFT_NAME(discardDownload(_:));
 // The user looked at the downloads list: finished downloads count as seen, in

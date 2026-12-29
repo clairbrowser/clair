@@ -72,10 +72,11 @@ class ClairDownloads : public ProfileManagerObserver,
   // drives the Dock icon.
   static ClairDownloadProgress Progress();
 
-  // Where a finished download's file is now, or nil when it's gone.
+  // Where a finished download's file is now, or nil when it's gone. A running
+  // one's is the file it's being written to, once that's there.
   NSURL* FileOf(const std::string& guid);
-  // Where the file of the download that finished last is now, of any session
-  // and of every profile followed, or nil.
+  // Where the file of the download that finished last is now, of those whose
+  // file is still there, of any session and of every profile followed, or nil.
   NSURL* LatestFile();
 
   void Open(const std::string& guid);
@@ -114,7 +115,7 @@ class ClairDownloads : public ProfileManagerObserver,
   std::vector<download::DownloadItem*> SessionItems();
   // GUIDs are unique across profiles.
   download::DownloadItem* Find(const std::string& guid);
-  // A finished download whose file is there, once it knows where; else null.
+  // A download whose file is there, once it knows where; else null.
   download::DownloadItem* ItemWithFile(const std::string& guid);
   bool IsFromThisSession(download::DownloadItem* item) const;
   // Keeps a bookmark of a finished download's file, unless it has one.

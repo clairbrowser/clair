@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "base/apple/foundation_util.h"
 #include "base/base64.h"
@@ -51,8 +52,8 @@ namespace {
 constexpr char kFilesPref[] = "clair.downloads.files";
 constexpr char kFileID[] = "id";
 constexpr char kFileBookmark[] = "bookmark";
-// The downloads list shows fewer of a session's, and only the newest of the
-// earlier ones' is ever asked for.
+// The downloads list shows fewer, and the button goes further back only past
+// files that are gone; an older one is looked for where it was saved.
 constexpr size_t kMaxFiles = 20;
 
 ClairDownloadState StateOf(download::DownloadItem* item) {
@@ -131,9 +132,15 @@ bool IsInTrash(NSURL* file) {
 
 // Where a finished download's file is now: where its bookmark leads, or where it
 // was saved for one with no bookmark, as from before Clair kept them. Nil for a
-// file that's deleted or in the Trash.
+// file that's deleted or in the Trash. A running one's is the file it's being
+// written to, once that's there.
 NSURL* CurrentFile(content::DownloadManager* manager,
                    download::DownloadItem* item) {
+  if (item->GetState() == download::DownloadItem::IN_PROGRESS &&
+      !item->GetFullPath().empty()) {
+    NSURL* partial = base::apple::FilePathToNSURL(item->GetFullPath());
+    return [partial checkResourceIsReachableAndReturnError:nil] ? partial : nil;
+  }
   if (item->GetState() != download::DownloadItem::COMPLETE) {
     return nil;
   }
@@ -361,8 +368,8 @@ NSURL* ClairDownloads::FileOf(const std::string& guid) {
 }
 
 NSURL* ClairDownloads::LatestFile() {
-  content::DownloadManager* latest_manager = nullptr;
-  download::DownloadItem* latest = nullptr;
+  std::vector<std::pair<content::DownloadManager*, download::DownloadItem*>>
+      finished;
   for (const auto& [profile, notifier] : notifiers_) {
     content::DownloadManager* manager = notifier->GetManager();
     if (!manager) {
@@ -372,14 +379,26 @@ NSURL* ClairDownloads::LatestFile() {
     manager->GetAllDownloads(&items);
     for (download::DownloadItem* item : items) {
       if (item->GetState() == download::DownloadItem::COMPLETE &&
-          IsUserDownload(item) &&
-          (!latest || item->GetEndTime() > latest->GetEndTime())) {
-        latest_manager = manager;
-        latest = item;
+          IsUserDownload(item)) {
+        finished.emplace_back(manager, item);
       }
     }
   }
-  return latest ? CurrentFile(latest_manager, latest) : nil;
+  // From the newest back, looking at the disk only until a file is there. A
+  // heap, as a long history needn't be sorted for its first few.
+  const auto ended_before = [](const auto& a, const auto& b) {
+    return a.second->GetEndTime() < b.second->GetEndTime();
+  };
+  std::ranges::make_heap(finished, ended_before);
+  while (!finished.empty()) {
+    std::ranges::pop_heap(finished, ended_before);
+    const auto [manager, item] = finished.back();
+    finished.pop_back();
+    if (NSURL* file = CurrentFile(manager, item)) {
+      return file;
+    }
+  }
+  return nil;
 }
 
 // Chromium opens and shows a download where it saved it, so it's told where the
@@ -396,7 +415,9 @@ download::DownloadItem* ClairDownloads::ItemWithFile(const std::string& guid) {
 }
 
 void ClairDownloads::Open(const std::string& guid) {
-  if (download::DownloadItem* item = ItemWithFile(guid)) {
+  // Chromium would open a running one once it finishes.
+  if (download::DownloadItem* item = ItemWithFile(guid);
+      item && item->GetState() == download::DownloadItem::COMPLETE) {
     seen_.insert(guid);
     item->OpenDownload();
     Changed();
