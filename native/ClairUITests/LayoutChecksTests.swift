@@ -192,11 +192,15 @@ struct LayoutCheckTests {
     window.showOffScreen()
     defer { window.orderOut(nil) }
     var reports: [String] = []
-    let check = LayoutCheck(interval: 1) { reports.append($0) }
+    let check = LayoutCheck(interval: 1) {
+      reports.append($0)
+      CFRunLoopStop(CFRunLoopGetMain())
+    }
     check.watch(window)
     check.startObserving()
     defer { check.stopObserving() }
-    RunLoop.main.run(until: .now + 0.4)
+    // Until the report, with no turn of the test's own to look again in.
+    CFRunLoopRunInMode(.defaultMode, 0.8, false)
     #expect(reports.count == 1)
   }
 
