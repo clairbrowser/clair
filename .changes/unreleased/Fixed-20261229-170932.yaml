@@ -1,0 +1,3 @@
+kind: Fixed
+body: Going back to a pinned tab's or favorite's pinned URL closes its Peek, which stayed open over the page.
+time: 2026-12-29T17:09:32.000000-05:00

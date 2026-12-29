@@ -173,7 +173,7 @@ While a pinned tab's page is at another URL than its pinned URL, its row SHALL s
 
 #### Scenario: Back to Pinned URL
 - **WHEN** the user then clicks the row's icon
-- **THEN** the tab loads `https://docs.example.com/`, the row shows its plain title again, and Back returns to "Guide"
+- **THEN** the tab loads `https://docs.example.com/`, its Peek closes if it has one (`peek`, "Closing a Peek"), the row shows its plain title again, and Back returns to "Guide"
 
 #### Scenario: Another query
 - **WHEN** the pinned tab at `https://docs.example.com/search?q=a` follows a link to `https://docs.example.com/search?q=b`
