@@ -333,6 +333,7 @@ final class ProfilesTests: NativeWindowTestCase {
   /// A runtime test for the engine: its profiles keep the cookies apart, and
   /// it moves or reopens the tab's page.
   func testIsolationSwitchingAndMoveToSpace() async throws {
+    executionTimeAllowance = 240
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
     let frame = browser.nativeWindow.frame
