@@ -336,7 +336,7 @@ struct ProtectedMediaWindowTests {
       pinsPreferences: PinsPreferences(defaults: defaults), toolbarPreference: toolbar)
     browser.clairWindow = controller
     controller.pageOpener = opener
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     settle()
   }
 

@@ -265,8 +265,6 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   /// hovered.
   private var listedIDs: [Int] = []
   private var restingPointer: NSPoint?
-  /// Where the pointer is on the screen. Tests replace it.
-  var pointerLocation: () -> NSPoint = { NSEvent.mouseLocation }
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// The site's colour while a site search is entered: round the panel, and
   /// through it.
@@ -429,7 +427,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     let ids = suggestions.map(\.suggestionID)
     if ids != listedIDs {
       listedIDs = ids
-      restingPointer = pointerLocation()
+      restingPointer = SystemInput.current.pointer(for: window)
     }
     for (index, row) in rows.enumerated() {
       if index < suggestions.count {
@@ -620,7 +618,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   /// come under it.
   override func mouseMoved(with event: NSEvent) {
     if let restingPointer {
-      guard pointerLocation() != restingPointer else { return }
+      guard SystemInput.current.pointer(for: window) != restingPointer else { return }
       self.restingPointer = nil
     }
     guard let row = rows.first(where: { !$0.isHidden && $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) })

@@ -256,8 +256,8 @@ enum SplitLogic {
   /// Arc's portrait card for a tab dragged over the page.
   static let dragCardSize = CGSize(width: 216, height: 250)
   /// How long the page takes to slide aside, and two swapped panes to change
-  /// places, ease-out, as in Arc.
-  static let slideDuration: TimeInterval = 0.2
+  /// places, ease-out, as in Arc. Tests lengthen it.
+  static var slideDuration: TimeInterval = 0.2
 
   /// Whether the panes went from `old` to `new` by changing places.
   static func isSwap(from old: [TabID], to new: [TabID]) -> Bool {

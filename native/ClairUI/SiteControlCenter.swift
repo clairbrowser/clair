@@ -976,7 +976,7 @@ extension NSView {
         self.noteFocusRingMaskChanged()
       }
     }
-    guard !window.isKeyWindow else { return }
+    guard !SystemInput.current.hasKeyboard(window) else { return }
     let observer = FocusRingRedraw(self)
     observer.token = NotificationCenter.default.addObserver(
       forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main

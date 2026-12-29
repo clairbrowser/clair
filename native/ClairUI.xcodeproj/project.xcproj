@@ -91,6 +91,7 @@
           "$(SRCROOT)/../build/sparkle",
         ],
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_KEY_NSPrincipalClass": "ClairUITestsSetUp",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "$(SRCROOT)/../build/sparkle",

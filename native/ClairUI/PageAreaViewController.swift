@@ -82,7 +82,7 @@ final class PageAreaViewController: NSViewController {
     WindowMotion.run({ [pageArea] context in
       context.duration = animated ? SplitLogic.slideDuration : 0
       context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-      pageArea.slide(to: side)
+      pageArea.slide(to: side, animated: animated)
     }) { [weak self] in
       guard let self, self.slideMotion == motion else { return }
       self.isSliding = false
@@ -420,11 +420,17 @@ final class PageAreaView: NSView {
   /// Moves the panes, as a whole, to the half `side` doesn't free, or back
   /// to the whole page area, through their pins' animators, in the current
   /// animation group. The page stays in its pane.
-  func slide(to side: SplitSide?) {
+  func slide(to side: SplitSide?, animated: Bool) {
     slideSide = side
     let pins = pinConstants(for: side, inWidth: cardGuide.frame.width)
     leadingPin.animator().constant = pins.leading
     trailingPin.animator().constant = pins.trailing
+    guard !animated else { return }
+    // The animator ends a slide under way, but sets even a value with no
+    // duration only at its next frame, which left the panes at the half for
+    // the layout that follows.
+    leadingPin.constant = pins.leading
+    trailingPin.constant = pins.trailing
   }
 
   /// The pins' constants for the panes slid to the half `side` doesn't

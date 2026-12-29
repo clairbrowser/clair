@@ -9,7 +9,7 @@ import AppKit
 /// `ModelEffect`, a block given to `RunLoop.perform`, a timer that's due,
 /// AppKit's own layout and display. It returns as the run loop would go to
 /// sleep, so it costs what that work costs and no fixed time; `limit` only
-/// ends a run loop that never rests.
+/// ends each round of a run loop that never rests.
 ///
 /// The unit tests share the main thread, and a test that runs the run loop
 /// keeps every other test waiting: a fixed 20 ms here and 50 ms there, a few
@@ -22,7 +22,6 @@ import AppKit
 /// block waits for the test to `await`.
 @MainActor
 func runLoopTurn(limit: TimeInterval = 0.05) {
-  let deadline = CFAbsoluteTimeGetCurrent() + limit
   // Two rounds: a block that a first round's effect gave the run loop, such
   // as an effect of the effect's own change, runs in the second.
   for _ in 0..<2 {
@@ -34,7 +33,7 @@ func runLoopTurn(limit: TimeInterval = 0.05) {
       CFRunLoopStop(CFRunLoopGetMain())
     }
     CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .defaultMode)
-    CFRunLoopRunInMode(.defaultMode, max(0, deadline - CFAbsoluteTimeGetCurrent()), false)
+    CFRunLoopRunInMode(.defaultMode, limit, false)
     CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .defaultMode)
   }
 }

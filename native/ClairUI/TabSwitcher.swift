@@ -69,9 +69,7 @@ final class TabSwitcher {
   /// The clock and the wait for the panel's delay, injected by tests.
   var now: () -> ContinuousClock.Instant = { .now }
   var wait: (Duration) async -> Void = { duration in try? await Task.sleep(for: duration) }
-  /// The pointer's place on screen and the system's Reduce Motion, which
-  /// tests set.
-  var pointerLocation: () -> NSPoint = { NSEvent.mouseLocation }
+  /// The system's Reduce Motion, which tests set.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   private var keyMonitor: Any?
@@ -284,7 +282,7 @@ final class TabSwitcher {
     panelModel.cards = cards
     requestPreviews(for: cards, known: Set(old.flatMap(\.paneIDs)), opening: opening)
     // The cards moved under a pointer that didn't.
-    restingPointer = pointerLocation()
+    restingPointer = SystemInput.current.pointer(for: panel)
     render()
     if state.isPanelShown, !reducesMotion() {
       panel.content.slideContents(of: changed)
@@ -316,7 +314,7 @@ final class TabSwitcher {
     let size = panel.content.panelSize()
     panel.setFrame(SwitcherLayout.panelFrame(size: size, window: window.frame, visible: visible), display: false)
     if panel.parent == nil {
-      restingPointer = pointerLocation()
+      restingPointer = SystemInput.current.pointer(for: panel)
       window.addChildWindow(panel, ordered: .above)
     }
     panel.orderFront(nil)
@@ -357,7 +355,7 @@ final class TabSwitcher {
   /// The pointer moved in the panel, to `point` in its window: highlights the
   /// card under it, if there is one.
   func pointerMoved(to point: CGPoint) {
-    guard state.isPanelShown, pointerLocation() != restingPointer else { return }
+    guard state.isPanelShown, SystemInput.current.pointer(for: panel) != restingPointer else { return }
     restingPointer = nil
     guard let index = panel.content.card(at: point), index != state.selection else { return }
     state.point(at: index)

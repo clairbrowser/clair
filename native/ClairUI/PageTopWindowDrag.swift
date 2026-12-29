@@ -170,7 +170,7 @@ final class PageTopDragStrip: NSView {
       hasModifiers: !event.modifierFlags.intersection(Self.modifiers).isEmpty,
       cursorIsArrow: NSCursor.current === NSCursor.arrow,
       isOverScrollbar: asksScrollbar && isOverScrollbar())
-    if PageTopWindowDrag.takesPress(observed, isWindowKey: window?.isKeyWindow ?? false) {
+    if PageTopWindowDrag.takesPress(observed, isWindowKey: window.map(SystemInput.current.hasKeyboard) ?? false) {
       return self
     }
     if rule.handle(observed, isEnabled: isEnabled()) {

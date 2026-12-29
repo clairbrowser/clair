@@ -29,8 +29,6 @@ final class DownloadFlightController {
   /// Runs once a download has landed on the downloads button.
   var onLanded: () -> Void = {}
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-  /// Where the pointer is, in screen coordinates.
-  var pointer: () -> NSPoint = { NSEvent.mouseLocation }
   /// Whether the window shows: visible, and not in the Dock. A window
   /// that isn't key still flies.
   var windowShows: (NSWindow) -> Bool = { $0.isVisible && !$0.isMiniaturized }
@@ -57,7 +55,7 @@ final class DownloadFlightController {
   func downloadStarted(fromPage: Bool) -> DownloadFlightView? {
     guard let overlays, let window = overlays.window, windowShows(window) else { return nil }
     let still = reducesMotion()
-    let start = fromPage && !still ? window.convertPoint(fromScreen: pointer()) : nil
+    let start = fromPage && !still ? window.convertPoint(fromScreen: SystemInput.current.pointer(for: window)) : nil
     switch landing() {
     case .nothing: return nil
     case .button(let point):

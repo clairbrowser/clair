@@ -30,7 +30,7 @@ struct TabListPerformanceTests {
     }
     let window = w.controller.browserWindow
     w.controller.resize(to: NSSize(width: 1200, height: 800))
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let root = w.controller.rootViewController.view
     func turn() {

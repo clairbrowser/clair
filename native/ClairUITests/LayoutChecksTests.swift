@@ -62,7 +62,7 @@ struct LayoutCheckTests {
 
   @Test func namesAViewWithNoWidth() throws {
     let window = Self.window(holding: Widthless(), sound: false)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     var reports: [String] = []
     let check = LayoutCheck(interval: 0) { reports.append($0) }
@@ -94,7 +94,7 @@ struct LayoutCheckTests {
   /// the watched window's child windows, which the check walks too.
   @Test func namesAViewInAPopoverAndInAChildPanel() throws {
     let window = Self.window(holding: Widthless(), sound: true)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let anchor = try #require(window.contentView?.subviews.first)
     let content = NSViewController()
@@ -130,7 +130,7 @@ struct LayoutCheckTests {
 
   @Test func passesASoundLayout() {
     let window = Self.window(holding: Widthless(), sound: true)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     var reports: [String] = []
     let check = LayoutCheck(interval: 0) { reports.append($0) }
@@ -145,7 +145,7 @@ struct LayoutCheckTests {
   /// in the layout before its first pass, so a sound view read as ambiguous.
   @Test func passesASoundViewAddedSinceTheLastLayoutPass() throws {
     let window = Self.window(holding: Widthless(), sound: true)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let content = try #require(window.contentView)
     let toast = CapsuleLabelView(
@@ -165,7 +165,7 @@ struct LayoutCheckTests {
   /// Once started, it checks after the run loop's turn, without being asked.
   @Test func checksAfterATurnOfTheRunLoop() {
     let window = Self.window(holding: Widthless(), sound: false)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     var reports: [String] = []
     let check = LayoutCheck(interval: 0) { reports.append($0) }

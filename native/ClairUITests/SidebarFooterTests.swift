@@ -324,9 +324,9 @@ struct SidebarFooterTests {
     let ids = addFourteenSpaces()
     let views = itemViews
     hover(views[0])
+    #expect(views[0].isWide)
     w.controller.showSpace(ids[12])
     settle()
-    #expect(views[0].isWide)
     #expect(try isInView(views[13]))
     hover(views[0], false)
   }
@@ -390,7 +390,7 @@ struct SidebarFooterTests {
   /// Puts the test's pointer on `view`, or takes it off, and lets the
   /// switcher settle.
   private func hover(_ view: SpaceSwitcherItemView, _ isOver: Bool = true) {
-    view.hover.pointerIsOverForTests = { isOver }
+    if isOver { view.takePointer() } else { view.losePointer() }
     view.hover.update()
     settle()
   }
@@ -515,7 +515,7 @@ struct SidebarFooterTests {
   @Test(arguments: [false, true])
   func aHoverAnimatesUnlessReduceMotionIsOn(reducesMotion: Bool) throws {
     addNineSpaces()
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     try switcherView.reducesMotion = { reducesMotion }
     // So slow that it's still under way when the test looks.
@@ -538,7 +538,7 @@ struct SidebarFooterTests {
   @Test func anotherSpaceShownInACompactStripDoesntSlide() throws {
     let ids = w.host.addSpaces("2", "3", "4", "5", "6", "7", "8", "9")
     setWidth(SidebarState.defaultWidth)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     try switcherView.reducesMotion = { false }
     let views = itemViews
@@ -713,7 +713,7 @@ struct SidebarFooterTests {
   func aPassedItemSlidesAside(reducesMotion: Bool) throws {
     let (views, pitch) = try threeSpaces()
     let (work, travel) = (views[1], views[2])
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     // On the screen, so its layers are ones Core Animation animates.
     try #require(settle { work.fill.presentation() != nil })
@@ -758,7 +758,8 @@ struct SidebarFooterTests {
   func thePlusTurnsIntoAnX(reducesMotion: Bool) {
     footer.reducesMotion = { reducesMotion }
     let glyph = footer.plusGlyph
-    footer.plus.hover.pointerIsOverForTests = { false }
+    glyph.holdAnimations()
+    footer.plus.losePointer()
     footer.plus.hover.update()
     var fill: CGFloat { footer.plus.fillLayer.backgroundColor?.alpha ?? 0 }
     #expect(fill == 0)
@@ -773,7 +774,7 @@ struct SidebarFooterTests {
     #expect(fill == 0)
   }
 
-  /// The press, with its drag and release, or Esc, posted for the button to
+  /// The press, with its drag and its release or Esc, posted for the button to
   /// follow as it opens the popover; returns whether it was open before the
   /// release.
   private func press(
@@ -793,20 +794,34 @@ struct SidebarFooterTests {
         windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
         isARepeat: false, keyCode: 53))
     var wasOpen = false
+    var next: PressEvents?
+    /// Gives the button its next event, once it has had the one before.
+    func post(_ event: NSEvent?) {
+      next?.end()
+      next = event.map { PressEvents([$0]) }
+      next?.post()
+    }
+    var release: NSEvent?
     let original = try #require(button.onPress)
     defer { button.onPress = original }
     button.onPress = { [window] press in
       original(press)
-      guard press == .began else { return }
-      wasOpen = presenter.isOpen
-      guard let panel = presenter.panel, let row = presenter.view?.rows[row] else { return }
-      let middle = row.convert(NSPoint(x: row.bounds.midX, y: row.bounds.midY), to: nil)
-      let target = window.convertPoint(fromScreen: panel.convertPoint(toScreen: middle))
-      if let posted = try? event(.leftMouseDragged, at: target) { NSApp.postEvent(posted, atStart: false) }
-      if escapes { NSApp.postEvent(escape, atStart: false) }
-      if let posted = try? event(.leftMouseUp, at: target) { NSApp.postEvent(posted, atStart: false) }
+      switch press {
+      case .began:
+        wasOpen = presenter.isOpen
+        guard let panel = presenter.panel, let row = presenter.view?.rows[row] else { return }
+        let middle = row.convert(NSPoint(x: row.bounds.midX, y: row.bounds.midY), to: nil)
+        let target = window.convertPoint(fromScreen: panel.convertPoint(toScreen: middle))
+        release = try? event(.leftMouseUp, at: target)
+        post(try? event(.leftMouseDragged, at: target))
+      case .moved: post(escapes ? escape : release)
+      default: break
+      }
     }
     button.mouseDown(with: try event(.leftMouseDown, at: start))
+    next?.end()
+    // The release after an Esc: the button no longer follows the press.
+    if escapes, let release { window.sendEvent(release) }
     return wasOpen
   }
 
@@ -814,7 +829,8 @@ struct SidebarFooterTests {
   /// releasing on New Folder makes a folder, through the button's own
   /// following of the pointer.
   @Test func pressMoveAndReleaseChooses() throws {
-    window.makeKeyAndOrderFront(nil)
+    window.showOffScreen()
+    window.takeKeyboard()
     defer { window.orderOut(nil) }
     let presenter = w.controller.plusMenuPresenter
     presenter.reducesMotion = { true }
@@ -828,7 +844,8 @@ struct SidebarFooterTests {
   /// A regression: Esc while the press was held didn't reach the popover,
   /// and the release over New Folder still made a folder.
   @Test func escWhileThePressIsHeldChoosesNothing() throws {
-    window.makeKeyAndOrderFront(nil)
+    window.showOffScreen()
+    window.takeKeyboard()
     defer { window.orderOut(nil) }
     let presenter = w.controller.plusMenuPresenter
     presenter.reducesMotion = { true }
@@ -1018,7 +1035,7 @@ struct SpaceSwitcherPressTests {
     let last = try #require(views.last)
     #expect(views[0].isWide && last.isCompact)
     last.mouseDown(with: try mouse(.leftMouseDown, last))
-    last.hover.pointerIsOverForTests = { true }
+    last.takePointer()
     last.hover.update()
     settle()
     #expect(views[0].isWide && !last.isWide, "The wide item changed during a press")
@@ -1032,7 +1049,7 @@ struct SpaceSwitcherPressTests {
     // Released, the item under the pointer is the wide one.
     #expect(last.isWide)
     // Off it, for the app's tooltip, which other suites read.
-    last.hover.pointerIsOverForTests = { false }
+    last.losePointer()
     last.hover.update()
   }
 
@@ -1076,7 +1093,8 @@ struct SpaceSwitcherPressTests {
 
   /// Esc during the drag goes through the window's key monitor and stops
   /// there: the view that has the keyboard, as a page would, never gets it
-  /// or its release, while other keys reach it.
+  /// or its release, while other keys reach it. AppKit gives a
+  /// key to its own key window, which this one stays until the run loop runs.
   @Test func escNeverReachesThePage() throws {
     let recorder = KeyRecorderView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
     controller.pageArea.card.addSubview(recorder)
@@ -1104,7 +1122,7 @@ struct SpaceSwitcherPressTests {
   /// scrim doesn't take presses in the sidebar.
   @Test func theFirstClickOnASpaceUnderTheCommandBarSwitches() async throws {
     // On screen, so the press finds its window.
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     controller.showSpace(host.spaces[1].spaceID)
     try await settleTasks()

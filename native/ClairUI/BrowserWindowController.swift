@@ -210,7 +210,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       guard let self else { return true }
       // A press, as a drag over the row; a menu; another window, a dialog's
       // sheet or the tab switcher.
-      return NSEvent.pressedMouseButtons != 0 || self.folderPopoverPresenter.isMenuOpen || self.model.isPlusMenuOpen
+      return SystemInput.current.pressedButtons != 0 || self.folderPopoverPresenter.isMenuOpen || self.model.isPlusMenuOpen
         || !self.browserWindow.isKeyForHover || self.browserWindow.attachedSheet != nil
         || self.dialogs.showing != nil || self.tabSwitcher.state.isOpen
     }
@@ -252,7 +252,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     browserWindow.contentViewController = rootViewController
     browserWindow.setFrame(frame, display: false)
     LayoutCheck.current?.watch(browserWindow)
-    model.isWindowKey = browserWindow.isKeyWindow
+    model.isWindowKey = SystemInput.current.hasKeyboard(browserWindow)
     model.isWindowVisible = browserWindow.occlusionState.contains(.visible)
     observeWindow()
     downloadFlights.onLanded = { [weak self] in self?.showDownloadsTip() }
@@ -415,7 +415,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     windowFullscreenChanged()
     let isKey = browserWindow.isKeyForHover
     model.isWindowKey = isKey
-    if browserWindow.isKeyWindow {
+    if SystemInput.current.hasKeyboard(browserWindow) {
       model.mediaPlayers.windowShown()
     } else {
       // Another window or app: the switcher closes without switching.
@@ -1154,7 +1154,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.statusText = text
     model.statusIsLink = isLink && text != nil
     model.statusTabID = tabID
-    model.statusModifiers = NSEvent.modifierFlags
+    model.statusModifiers = SystemInput.current.modifiers
   }
 
   /// A short confirmation, Clair's own or one Chromium shows as a toast: a

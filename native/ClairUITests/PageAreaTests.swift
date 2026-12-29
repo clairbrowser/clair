@@ -388,7 +388,7 @@ struct PageAreaTests {
   func showWindow() {
     controller.resize(to: NSSize(width: 900, height: 600))
     panes.reducesMotion = { false }
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     settle()
   }
 
@@ -578,18 +578,25 @@ struct PageAreaTests {
   @Test func aSlideInterruptedEndsWhereTheStateSays() {
     controller.resize(to: NSSize(width: 900, height: 600))
     controller.rootViewController.split.pageArea.reducesMotion = { false }
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     let pageArea = controller.rootViewController.split.pageArea
+    // Each slide that something interrupts is so long that it's under way,
+    // however slow the machine.
+    let (duration, deadline) = (SplitLogic.slideDuration, WindowMotion.deadline)
+    defer { (SplitLogic.slideDuration, WindowMotion.deadline) = (duration, deadline) }
+    (SplitLogic.slideDuration, WindowMotion.deadline) = (20, 60)
     controller.model.pageDrop = .half(.trailing)
     #expect(run(within: 1) { pageArea.isSliding })
+    (SplitLogic.slideDuration, WindowMotion.deadline) = (duration, deadline)
     controller.model.pageDrop = nil
     #expect(run(within: 2) { !pageArea.isSliding && area.panesAtRest && panesFrame == area.paneArea })
+    (SplitLogic.slideDuration, WindowMotion.deadline) = (20, 60)
     controller.model.pageDrop = .half(.leading)
     #expect(run(within: 1) { pageArea.isSliding })
     controller.model.isPageFullscreen = true
-    #expect(run(within: 0.1) { !pageArea.isSliding && area.panesAtRest })
+    #expect(run(within: 2) { !pageArea.isSliding && area.panesAtRest })
     #expect(area.dropZone.isHidden)
     settle()
     #expect(frame(of: area.card) == area.bounds, "\(frame(of: area.card)) in \(area.bounds), panes \(panesFrame)")

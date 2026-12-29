@@ -49,7 +49,7 @@ struct PopoverAnchorViewTests {
     window.isReleasedWhenClosed = false
     window.contentView?.addSubview(owner)
     Self.windows.append(window)
-    window.orderFront(nil)
+    window.showOffScreen()
   }
 
   /// Lets the run loop's pending blocks run, and a popover's animation end.

@@ -513,7 +513,8 @@ struct SpaceActionsTests {
       contentRect: NSRect(x: 0, y: 0, width: 260, height: 600), styleMask: [.titled], backing: .buffered,
       defer: false)
     window.contentView = form
-    window.makeKeyAndOrderFront(nil)
+    window.showOffScreen()
+    window.takeKeyboard()
     defer { window.orderOut(nil) }
     // The form focuses its name field once it appears.
     RunLoop.main.run(until: .now + 0.5)

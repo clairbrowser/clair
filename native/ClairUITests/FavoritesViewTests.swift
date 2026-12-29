@@ -347,7 +347,7 @@ struct FavoritesViewTests {
   @Test func aDraggedFavoritesTileDoesntFade() throws {
     let pins = (0..<2).map { w.host.addPin(url: "https://\($0).example/", title: "\($0)", inSpace: nil) }
     let window = try #require(view.window)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     settle()
     let duration = FavoritesView.roomDuration
@@ -371,7 +371,7 @@ struct FavoritesViewTests {
   func theRoomSlidesUnlessReduceMotionIsOn(reducesMotion: Bool) throws {
     addFavorites(2)
     let window = try #require(view.window)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     view.reducesMotion = { reducesMotion }
     settle()
@@ -396,7 +396,7 @@ struct FavoritesViewTests {
     addFavorites(2)
     let window = try #require(view.window)
     // On screen, so the tiles move a frame at a time.
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let superview = try #require(view.superview)
     w.model.favoritesDropSlot = 1
@@ -419,7 +419,7 @@ struct FavoritesViewTests {
   @Test func favoritesRemovedWhileTheRoomMoves() throws {
     addFavorites(1)
     let window = try #require(view.window)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     w.model.favoritesDropSlot = 0
     settle(for: 0.02)
@@ -849,7 +849,7 @@ struct FavoritesViewTests {
       tile.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
       tile.bottomAnchor.constraint(equalTo: superview.bottomAnchor), tile.widthAnchor.constraint(equalToConstant: 47),
     ])
-    window.orderFront(nil)
+    window.showOffScreen()
     defer {
       window.orderOut(nil)
       tile.removeFromSuperview()

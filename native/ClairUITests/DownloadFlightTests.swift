@@ -148,8 +148,7 @@ struct DownloadFlightWindowTests {
 
   /// The pointer at `point` in the window.
   func point(at point: NSPoint) {
-    let window = window
-    flights.pointer = { window.convertPoint(toScreen: point) }
+    window.movePointer(to: point)
   }
 
   // MARK: The view

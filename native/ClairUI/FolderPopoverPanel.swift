@@ -669,14 +669,14 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   var isMenuOpen: Bool { openMenus > 0 }
 
   /// Whether the popover's panel has the keyboard.
-  var isKey: Bool { panel?.isKeyWindow ?? false }
+  var isKey: Bool { panel.map(SystemInput.current.hasKeyboard) ?? false }
 
   func showPopover(of folderID: FolderID, beside row: NSView) {
     guard let parent = row.window, let controller else { return }
     // Whether a popover still has the keyboard, the one showing or one
     // shrinking away: it moves from there at once, as the browser window
     // doesn't take part.
-    let popoverHasKeyboard = panel?.isKeyWindow == true || leaving.contains { $0.panel.isKeyWindow }
+    let popoverHasKeyboard = isKey || leaving.contains { SystemInput.current.hasKeyboard($0.panel) }
     stopPassingKeys()
     removePanel()
     let view = FolderPopoverView(model: model, folderID: folderID, actions: actions)
@@ -743,7 +743,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   private func takeKeyboard() {
     stopPassingKeys()
     guard let panel, let view else { return }
-    panel.makeKeyAndOrderFront(nil)
+    SystemInput.current.giveKeyboard(to: panel, front: true)
     view.takeKeyboard()
   }
 
@@ -760,7 +760,9 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
       // A key typed by a test may come without its window: the key one's.
       let isFrom = event.window == nil || event.window === from
       let target = MainActor.assumeIsolated { () -> NSWindow? in
-        guard let self, let from, let to, from.isKeyWindow, isFrom, !isShortcut || withShortcuts else { return nil }
+        guard let self, let from, let to, SystemInput.current.hasKeyboard(from), isFrom,
+          !isShortcut || withShortcuts
+        else { return nil }
         self.stopPassingKeys()
         move()
         return to
@@ -810,7 +812,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     // Inclusive of its edges: the pointer on the popover's or the row's edge
     // is between them too.
     let between = Metrics.FolderPopover.between(row: rowFrame, popover: panel.frame).insetBy(dx: -1, dy: -1)
-    return between.contains(NSEvent.mouseLocation)
+    return between.contains(SystemInput.current.pointer(for: panel))
   }
 
   func cancelPreparation() {
@@ -913,7 +915,7 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
     }
     leaving.append(animation)
     animation.start()
-    if panel.isKeyWindow, let parent {
+    if SystemInput.current.hasKeyboard(panel), let parent {
       passKeys(from: panel, to: parent, withShortcuts: true) { Self.giveKeyboardBack(from: panel, to: parent) }
     }
   }
@@ -921,7 +923,9 @@ final class FolderPopoverPresenter: FolderPopoverPresenting {
   /// The browser window takes the keyboard back from `panel`, if it still
   /// has it, which gives it to the view that had it.
   private static func giveKeyboardBack(from panel: NSWindow, to parent: NSWindow?) {
-    if panel.isKeyWindow, let parent, parent.isVisible { parent.makeKey() }
+    if SystemInput.current.hasKeyboard(panel), let parent, parent.isVisible {
+      SystemInput.current.giveKeyboard(to: parent)
+    }
   }
 
   private func stopObservingPanel() {

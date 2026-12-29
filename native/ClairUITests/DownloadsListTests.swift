@@ -582,7 +582,7 @@ struct DownloadsButtonTests {
   /// list it's about opens, and never comes back.
   @Test func theTipShowsOnce() throws {
     let window = w.controller.browserWindow
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let tip = w.controller.downloadsTip
     defer { tip.close() }

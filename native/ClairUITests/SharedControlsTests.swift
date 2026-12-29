@@ -77,7 +77,7 @@ struct SharedControlsTests {
     window.isReleasedWhenClosed = false
     window.contentView?.addSubview(button)
     button.frame = NSRect(origin: NSPoint(x: 10, y: 10), size: size)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     var clicks = 0
     button.onClick = { clicks += 1 }
@@ -91,8 +91,10 @@ struct SharedControlsTests {
           with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
           windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
     }
-    NSApp.postEvent(try mouse(.leftMouseUp), atStart: false)
+    let release = PressEvents([try mouse(.leftMouseUp)])
+    release.post()
     button.mouseDown(with: try mouse(.leftMouseDown))
+    release.end()
     #expect(clicks == 1)
     #expect(!button.isPressed)
 
@@ -154,7 +156,7 @@ struct SharedControlsTests {
 
   /// In a window, the glyph gets there after a moment. One that's more opaque
   /// than that at rest stays as it is.
-  @Test func aPressFadesTheGlyph() async throws {
+  @Test func aPressFadesTheGlyph() throws {
     let button = IconButton(glyph: .symbol("plus", size: 18, weight: .medium), size: size)
     button.pressReducesMotion = { false }
     button.foreground = .black.withAlphaComponent(0.5)
@@ -163,17 +165,12 @@ struct SharedControlsTests {
       backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView?.addSubview(button)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
-    var seen: [CGFloat] = []
+    func opacity() -> CGFloat { button.contentTintColor?.usingColorSpace(.sRGB)?.alphaComponent ?? 0 }
     try #require(button.cell as? NSButtonCell).highlight(true, withFrame: button.bounds, in: button)
-    let end = ContinuousClock.now + .seconds(5)
-    while (seen.last ?? 0) < GlyphInk.pressedOpacity - 0.001, ContinuousClock.now < end {
-      seen.append(try #require(button.contentTintColor?.usingColorSpace(.sRGB)).alphaComponent)
-      try await Task.sleep(for: .milliseconds(5))
-    }
-    #expect(seen.first == 0.5)
-    #expect(abs((seen.last ?? 0) - GlyphInk.pressedOpacity) < 0.001)
+    #expect(opacity() == 0.5)
+    #expect(runLoop(within: 5) { abs(opacity() - GlyphInk.pressedOpacity) < 0.001 })
     #expect(GlyphInk.color(.systemRed, press: 1).usingColorSpace(.sRGB)?.alphaComponent == 1)
   }
 

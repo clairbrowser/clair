@@ -46,7 +46,7 @@ struct NavigationButtonTests {
   @Test func aPressOnBackClicksOrOpensTheHistory() throws {
     let back = HistoryButtonView(.back, glyphSize: 16, size: size)
     show(back)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.close() }
     var done: [String] = []
     back.onClick = { done.append("back") }
@@ -57,8 +57,10 @@ struct NavigationButtonTests {
     }
     func press(_ later: NSEvent...) throws -> [String] {
       done = []
-      for event in later { NSApp.postEvent(event, atStart: false) }
+      let events = PressEvents(later)
+      events.post()
       back.mouseDown(with: try mouse(.leftMouseDown))
+      events.end()
       #expect(!back.isPressed)
       return done
     }

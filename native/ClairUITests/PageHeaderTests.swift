@@ -29,11 +29,8 @@ struct PageHeaderTests {
     let toolbar = ToolbarPreference(defaults: defaults)
     toolbar.isOn = true
     browser = FakeBrowser(host: host)
-    // And its own colours: once a test has started the native layer, windows
-    // share its record, and every fake host counts its tabs from the same ID,
-    // so a tab here would have the colour of another test's.
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, pageColors: PageColors(),
+      browser: browser, spaces: browser.spaces,
       preferences: SidebarPreferences(defaults: defaults),
       peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
       toolbarPreference: toolbar)
@@ -215,8 +212,9 @@ struct PageHeaderTests {
     model.isWindowVisible = true
     let header = header(width: 600).header
     header.reducesMotion = { false }
-    header.window?.orderFront(nil)
+    header.window?.showOffScreen()
     defer { header.window?.orderOut(nil) }
+    header.holdAnimations()
     func fades() -> Bool { header.layer?.animation(forKey: PageHeaderView.backgroundFadeKey) != nil }
     let docs = browser.addTab(title: "Docs", url: "https://docs.example/")
     showPage(of: docs, color: .black)
@@ -510,7 +508,7 @@ struct PageHeaderTests {
       FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
     ])
     let window = controller.browserWindow
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     let header = controller.toolbar
     func button(_ id: String) -> NSView? { header.extensions.first { $0.extensionID == id } }
@@ -729,14 +727,24 @@ struct PageHeaderTests {
 
   // MARK: The fade
 
+  /// Has a fade last so long that it's still under way as the test looks,
+  /// however slow the machine, and returns the time it had and the motions'
+  /// deadline, for the test to put back.
+  private func lengthenFades() -> (CFTimeInterval, TimeInterval) {
+    defer { (PageHeaderView.paneFade, WindowMotion.deadline) = (20, 60) }
+    return (PageHeaderView.paneFade, WindowMotion.deadline)
+  }
+
   /// The pointer over the other pane fades its controls in, and leaving
   /// fades them out: they keep their place until they're out.
   @Test func theOtherPanesControlsFade() {
     split()
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     let header = controller.toolbar
     header.reducesMotion = { false }
+    let (fade, deadline) = lengthenFades()
+    defer { (PageHeaderView.paneFade, WindowMotion.deadline) = (fade, deadline) }
     settle()
     #expect(!header.isShown(header.siteControls))
     model.hoveredPane = 0
@@ -745,6 +753,11 @@ struct PageHeaderTests {
     // Going: still in its place, fading, from the turn the fade starts.
     #expect(wait { !header.isShown(header.siteControls) })
     #expect(!header.siteControls.isHiddenOrHasHiddenAncestor)
+    // Back and gone again, in the time it takes.
+    (PageHeaderView.paneFade, WindowMotion.deadline) = (fade, deadline)
+    model.hoveredPane = 0
+    #expect(wait { header.isShown(header.siteControls) })
+    model.hoveredPane = nil
     // Left out once the fade ends: its group hides what it leaves out.
     #expect(wait { header.siteControls.isHiddenOrHasHiddenAncestor })
   }
@@ -754,10 +767,12 @@ struct PageHeaderTests {
   /// leading edge of their group, where it had left them out.
   @Test func theOtherPanesControlsFadeInWhereTheyBelong() {
     split()
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     let header = controller.toolbar
     header.reducesMotion = { false }
+    let (fade, deadline) = lengthenFades()
+    defer { (PageHeaderView.paneFade, WindowMotion.deadline) = (fade, deadline) }
     settle()
     model.hoveredPane = 0
     #expect(wait { header.split.layer?.animation(forKey: "opacity") != nil })
@@ -767,7 +782,7 @@ struct PageHeaderTests {
   /// Under Reduce Motion the controls go at once.
   @Test func reduceMotionLeavesThemOutAtOnce() {
     split()
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     let header = controller.toolbar
     header.reducesMotion = { true }
@@ -784,10 +799,12 @@ struct PageHeaderTests {
   /// at once, its controls all in.
   @Test func aSplitEndingDuringTheFade() {
     let (mail, _) = split()
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     let header = controller.toolbar
     header.reducesMotion = { false }
+    let (fade, deadline) = lengthenFades()
+    defer { (PageHeaderView.paneFade, WindowMotion.deadline) = (fade, deadline) }
     model.hoveredPane = 0
     #expect(wait { header.isShown(header.siteControls) })
     model.hoveredPane = nil
@@ -1048,7 +1065,7 @@ struct PageHeaderTests {
 
   @Test func theToolbarsButtonPresentsIt() {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
@@ -1067,7 +1084,7 @@ struct PageHeaderTests {
   /// popover open: each did nothing, and the popover stayed.
   @Test func quickClicksOpenAndCloseIt() {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     for isOpen in [true, false, true, false] {
@@ -1081,7 +1098,7 @@ struct PageHeaderTests {
   /// opens it there.
   @Test func hidingTheToolbarClosesIt() throws {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
@@ -1102,7 +1119,7 @@ struct PageHeaderTests {
 
   @Test func pageFullScreenClosesIt() {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
@@ -1124,7 +1141,7 @@ struct PageHeaderTests {
   /// other pane's button.
   @Test func thePaneLosingTheFocusClosesIt() {
     let (mail, _) = split()
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.secondToolbar)
@@ -1141,7 +1158,7 @@ struct PageHeaderTests {
   /// header focused before never shows it.
   @Test func theOtherPanesButtonPresentsIt() {
     split()
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)
@@ -1159,7 +1176,7 @@ struct PageHeaderTests {
   func itGoesWithThePeek(how: String) throws {
     let other = browser.addTab(title: "Other", url: "https://other.example/")
     let (parent, _) = try openPeek()
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     let peek = controller.peekToolbar
@@ -1186,7 +1203,7 @@ struct PageHeaderTests {
 
   @Test func closingTheWindowClosesIt() {
     browser.addTab(title: "Example", url: "https://example.com/")
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     openSiteControlCenter(from: controller.toolbar)

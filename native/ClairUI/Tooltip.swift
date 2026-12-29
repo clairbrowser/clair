@@ -138,7 +138,7 @@ final class TooltipCenter {
   /// The pointer moved over `view`: its tooltip, while it shows, goes along.
   func follow(_ view: NSView) {
     guard let current, currentOwner == ObjectIdentifier(view) else { return }
-    window?.show(current, over: view.window, at: NSEvent.mouseLocation)
+    window?.show(current, over: view.window, at: SystemInput.current.pointer(for: view.window))
   }
 
   /// Hides the tooltip until the pointer moves to another control.
@@ -206,7 +206,8 @@ final class TooltipCenter {
     currentOwner = entry.id
     let window = self.window ?? TooltipWindow()
     self.window = window
-    window.show(entry.tooltip, over: entry.view?.window, at: NSEvent.mouseLocation)
+    let owner = entry.view?.window
+    window.show(entry.tooltip, over: owner, at: SystemInput.current.pointer(for: owner))
   }
 
   /// Hides the tooltip that shows, leaving the owner's delay running.

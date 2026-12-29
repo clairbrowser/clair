@@ -95,7 +95,7 @@ struct ObservationTrackingTests {
     let model = Model()
     let view = CountingView(model, reading: method)
     let window = Self.window(holding: view)
-    window.orderFront(nil)
+    window.showOffScreen()
     defer { window.orderOut(nil) }
     view.needsUpdateConstraints = true
     view.needsLayout = true

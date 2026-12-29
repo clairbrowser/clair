@@ -165,7 +165,7 @@ struct SidebarRootTests {
   @Test func theWindowControlsAreReadOnlyAtRest() async throws {
     let root = controller.rootViewController
     root.reducesMotion = { false }
-    controller.browserWindow.orderFront(nil)
+    controller.browserWindow.showOffScreen()
     defer { controller.browserWindow.orderOut(nil) }
     settle()
     let start = LayoutLogMark()
@@ -208,7 +208,7 @@ struct SidebarRootTests {
     settle()
     // The waiting card open, at its tallest.
     if let card = bannerView?.shownCard as? WaitingCardView {
-      card.region.hover.pointerIsOverForTests = { true }
+      card.region.takePointer()
       card.region.hover.update()
       settle()
       #expect(card.isOpen)
