@@ -4,7 +4,7 @@
 
 - [x] 1.1 Give the pages of a split that opens one last active time, and the leading pane the tie (D3).
 - [x] 1.2 Add the entry point's method and the patch that calls it from the Bookmarks and History menus (D4).
-- [ ] 1.3 Build the engine.
+- [x] 1.3 Build the engine.
 
 ## 2. ClairUI
 
@@ -14,5 +14,5 @@
 
 ## 3. Checks
 
-- [ ] 3.1 Run the extended `testPinnedSplits` against the new engine.
-- [ ] 3.2 Look at the Bookmarks and History menus in Light and Dark Mode with a black, a white and a coloured favicon, highlighted and not.
+- [x] 3.1 Run the extended `testPinnedSplits` against the new engine.
+- [x] 3.2 Look at the Bookmarks and History menus in Light and Dark Mode with a black, a white and a coloured favicon, highlighted and not.
