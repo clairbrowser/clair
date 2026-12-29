@@ -68,6 +68,7 @@ struct LayoutCheckTests {
     let check = LayoutCheck(interval: 0) { reports.append($0) }
     check.watch(window)
     check.check()
+    check.check()
     let report = try #require(reports.first)
     #expect(reports.count == 1)
     #expect(report.hasPrefix(LayoutCheck.marker))
@@ -124,6 +125,7 @@ struct LayoutCheckTests {
     let check = LayoutCheck(interval: 0) { reports.append($0) }
     check.watch(window)
     check.check()
+    check.check()
     #expect(reports.contains { $0.contains("Widthless (clair.inPopover) has an ambiguous layout") }, "\(reports)")
     #expect(reports.contains { $0.contains("Widthless (clair.inPanel) has an ambiguous layout") }, "\(reports)")
   }
@@ -135,6 +137,7 @@ struct LayoutCheckTests {
     var reports: [String] = []
     let check = LayoutCheck(interval: 0) { reports.append($0) }
     check.watch(window)
+    check.check()
     check.check()
     #expect(reports.isEmpty)
   }
@@ -159,20 +162,41 @@ struct LayoutCheckTests {
     let check = LayoutCheck(interval: 0) { reports.append($0) }
     check.watch(window)
     check.check()
+    check.check()
     #expect(reports.isEmpty, "\(reports)")
   }
 
-  /// Once started, it checks after the run loop's turn, without being asked.
+  /// Regression: the runtime suite failed on "CommandBarPanelView
+  /// (clair.commandBar) has an ambiguous layout", with every view in it at its
+  /// right place: one read, between a change and the layout engine's next
+  /// solution. Only a view still ambiguous at the next look is reported.
+  @Test func passesAViewAmbiguousForAMoment() throws {
+    let window = Self.window(holding: Widthless(), sound: false)
+    window.showOffScreen()
+    defer { window.orderOut(nil) }
+    let view = try #require(window.contentView?.subviews.first)
+    var reports: [String] = []
+    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    check.watch(window)
+    check.check()
+    view.widthAnchor.constraint(equalToConstant: 50).isActive = true
+    check.check()
+    check.check()
+    #expect(reports.isEmpty, "\(reports)")
+  }
+
+  /// Once started, it checks after the run loop's turn, without being asked,
+  /// and looks again at an ambiguous view well before the next second's check.
   @Test func checksAfterATurnOfTheRunLoop() {
     let window = Self.window(holding: Widthless(), sound: false)
     window.showOffScreen()
     defer { window.orderOut(nil) }
     var reports: [String] = []
-    let check = LayoutCheck(interval: 0) { reports.append($0) }
+    let check = LayoutCheck(interval: 1) { reports.append($0) }
     check.watch(window)
     check.startObserving()
     defer { check.stopObserving() }
-    RunLoop.main.run(until: .now + 0.1)
+    RunLoop.main.run(until: .now + 0.4)
     #expect(reports.count == 1)
   }
 
