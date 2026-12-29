@@ -93,7 +93,7 @@ Read a job's log with `gh run view --job <id> --log`, or `gh api --allow-escape-
 
 ### The merge queue
 
-The queue runs the merge gate on the commit that will land, with the macOS jobs the pull request's own run never ran, then merges it ([What runs](testing.md#what-runs)). A merge group that fails removes the pull request from the queue: fix what failed, then rebase and push. A branch can't be pushed to while its pull request is in the queue. The quality checks run that night, not in the queue.
+The queue runs the merge gate on the commit that will land, with the macOS jobs the pull request's own run never ran, then merges it ([What runs](testing.md#what-runs)). A merge group that fails removes the pull request from the queue: fix what failed, rebase, push, and queue it again. A branch can't be pushed to while its pull request is in the queue. The quality checks run that night, not in the queue.
 
 Once it has merged, remove the worktree, then switch the main checkout to `main` and pull. If the main checkout has local changes, stop and ask the author.
 
