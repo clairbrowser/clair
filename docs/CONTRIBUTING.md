@@ -49,7 +49,7 @@ When the work needs an engine, because it changes a patch, the overlay or `Clair
 1. **Open it** once the work is complete.
 2. **Rebase and push.** After opening it, and again if the merge queue removes it, fetch `main`, rebase the branch onto `origin/main` and push with `git push --force-with-lease`. The branch `engine-update` is the exception: it is never rebased or force-pushed ([Updating the engine](building.md#updating-the-engine)).
 3. **Get it reviewed** ([Review](#review)).
-4. **Wait for it** in the background, one watcher for each pull request, so each result is reported as it happens ([Waiting](#waiting)).
+4. **Wait for its checks and review, and for the merge once it's queued,** in the background, one watcher for each pull request, so each result is reported as it happens ([Waiting](#waiting)).
 
 For a pull request that changes the engine key, check before rebasing whether `main` has changed an engine input since the branch was cut: `git diff --name-only HEAD...origin/main`, against the inputs `scripts/engine/engine-key.sh --manifest` lists. If it has, build the rebased branch's engine too: the merge queue checks the key of the merged result, not the branch's.
 
