@@ -66,10 +66,13 @@ class ListStore {
 
   // The app's scriptlets and redirect resources. Empty when it has none.
   std::string ReadResources() const;
+  // The app's list of tracking parameters. Empty when it has none.
+  std::string ReadTrackingParameters() const;
 
  private:
   base::FilePath FolderOf(std::string_view id) const;
   std::optional<std::string> ReadBundled(std::string_view id) const;
+  std::string ReadBundledFile(std::string_view name) const;
 
   const base::FilePath lists_dir_;
   const base::FilePath bundle_dir_;

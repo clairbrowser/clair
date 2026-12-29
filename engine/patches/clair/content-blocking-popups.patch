@@ -18,9 +18,9 @@
  #include "components/captive_portal/core/buildflags.h"
 +#include "components/clair_content_blocking/browser/popup_filter.h"
  #include "components/clair_content_blocking/browser/request_filter.h"
+ #include "components/clair_content_blocking/browser/tracking_parameters.h"
  #include "components/content_settings/browser/page_specific_content_settings.h"
- #include "components/content_settings/browser/ui/javascript_optimizer_setting.h"
-@@ -4588,6 +4589,12 @@
+@@ -4589,6 +4590,12 @@
      }
    }
  

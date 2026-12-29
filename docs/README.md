@@ -7,7 +7,7 @@ Where do I find...
 - **[Contributing](CONTRIBUTING.md).** How a change gets to `main`: the worktree, when it needs an OpenSpec change, commits and release notes, review and the merge queue.
 - **[Building](building.md).** The engine and the app, and how each is built: in GitHub Actions, locally, the native layer, packaging, running a checkout, editing patches, updating the engine.
 - **[The native window](native-window.md).** `ClairUI`'s architecture and its contract with Chromium, the rules and traps of AppKit layout and observation, localization, and how to add a hook.
-- **[Content blocking](content-blocking.md).** How requests, pop-ups and pages are filtered, the filter lists and where they come from, refreshing the app's copies, and updating adblock-rust.
+- **[Content blocking](content-blocking.md).** How requests, pop-ups and pages are filtered, how tracking parameters come off addresses, the filter lists and where they come from, refreshing the app's copies, and updating adblock-rust.
 - **[Testing](testing.md).** Every check, where it runs and how long it may take; which kind of test a behavior belongs to; when to add one and how to keep it cheap.
 - **[The probe](../tests/probe/README.md).** Driving Clair or Dia from scripts: recordings, measurements, and comparing two builds.
 - **[Scripts](../scripts/README.md)** and **[CI scripts](../.github/scripts/README.md).** What each script is for and where a new one goes.

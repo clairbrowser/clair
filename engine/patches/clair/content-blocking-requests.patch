@@ -5,6 +5,10 @@
 # - chrome_content_browser_client.cc, WillCreateURLLoaderFactory: every factory
 #   for a page's, a frame's or a worker's requests is made here. After the
 #   extensions' own, so an extension still sees a request first.
+# - The same file, CreateURLLoaderThrottles: the address a tab or a frame goes
+#   to loses its tracking parameters (clair::FilterNavigation) before a service
+#   worker can answer for it. First, so a throttle of Chromium's that also
+#   changes the address has the last word.
 # - websocket_connector_impl.{h,cc}, content_browser_client.{h,cc}: WebSockets
 #   don't go through a factory. Chromium lets the embedder intercept them, but
 #   not a shared or service worker's, and without saying which page asks. The
@@ -41,15 +45,26 @@
        "//components/os_crypt/common:switches",
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -258,6 +258,7 @@
+@@ -258,6 +258,8 @@
  #include "components/autofill/core/common/autofill_switches.h"
  #include "components/blocked_content/popup_blocker.h"
  #include "components/captive_portal/core/buildflags.h"
 +#include "components/clair_content_blocking/browser/request_filter.h"
++#include "components/clair_content_blocking/browser/tracking_parameters.h"
  #include "components/content_settings/browser/page_specific_content_settings.h"
  #include "components/content_settings/browser/ui/javascript_optimizer_setting.h"
  #include "components/content_settings/core/browser/content_settings_utils.h"
-@@ -7016,6 +7017,10 @@
+@@ -6297,6 +6299,9 @@
+     return result;
+   }
+ 
++  // Clair: content blocking.
++  clair::FilterNavigation(request, result);
++
+   ChromeNavigationUIData* chrome_navigation_ui_data =
+       static_cast<ChromeNavigationUIData*>(navigation_ui_data);
+ 
+@@ -7016,6 +7021,10 @@
    }
  #endif
  
@@ -60,7 +75,7 @@
    // Install the HTTP Header Injection proxying factory.
    enterprise_custom_headers::HttpHeaderInjectionProxyingURLLoaderFactory::
        MaybeProxyRequest(browser_context, factory_builder);
-@@ -7166,6 +7171,14 @@
+@@ -7166,6 +7175,14 @@
    return prefetch_handler;
  }
  

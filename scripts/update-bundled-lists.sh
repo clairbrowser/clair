@@ -1,8 +1,9 @@
 #!/bin/bash
 # Refreshes what Clair ships for content blocking, in native/ContentBlocking/:
-# EasyList and EasyPrivacy, which block until the first download, and uBlock
-# Origin's scriptlets and redirect resources (docs/content-blocking.md). Run by
-# hand before a release when the copies are old, and commit what it changes.
+# EasyList and EasyPrivacy, which block until the first download, Brave's list of
+# tracking parameters, and uBlock Origin's scriptlets and redirect resources
+# (docs/content-blocking.md). Run by hand before a release when the copies are
+# old, and commit what it changes.
 #
 #   update-bundled-lists.sh [options]
 #
@@ -69,6 +70,19 @@ for list in easylist easyprivacy; do
     die "what $(address_of "$list") sends isn't a filter list"
 done
 
+# Clair reads less in a pattern than Brave does (tracking_rules.h), so one in
+# another form would match nothing.
+parameters="https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/query-filter.json"
+fetch "$parameters" "$work/new/query-filter.json"
+node -e '
+  const rules = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  const every = (list, test) => Array.isArray(list) && list.every((item) => typeof item === "string" && test(item));
+  const isPattern = (item) => /^(\*|https?):\/\/(\*|(\*\.)?[a-z0-9.-]+)\/[^\s#]*$/.test(item);
+  const isRule = (rule) => rule !== null && typeof rule === "object" && every(rule.include, isPattern) &&
+      every(rule.exclude, isPattern) && every(rule.params, (item) => item !== "");
+  process.exit(Array.isArray(rules) && rules.length > 0 && rules.every(isRule) ? 0 : 1);
+' "$work/new/query-filter.json" 2>/dev/null || die "Clair can't read what $parameters sends"
+
 if [[ -z "$tag" ]]; then
   fetch "https://api.github.com/repos/gorhill/uBlock/releases/latest" "$work/release.json"
   tag="$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$work/release.json" | head -n 1)"
@@ -88,7 +102,7 @@ node "$root/scripts/ublock-resources.mjs" "$work/ublock" "$work/new/resources.js
 echo "$tag" >"$work/new/ublock-version"
 
 mkdir -p "$out"
-for file in easylist.txt easyprivacy.txt resources.json ublock-version; do
+for file in easylist.txt easyprivacy.txt query-filter.json resources.json ublock-version; do
   mv "$work/new/$file" "$out/$file"
 done
 echo "EasyList $(sed -n 's/^! Version: //p' "$out/easylist.txt" | head -n 1), EasyPrivacy $(sed -n 's/^! Version: //p' "$out/easyprivacy.txt" | head -n 1)"

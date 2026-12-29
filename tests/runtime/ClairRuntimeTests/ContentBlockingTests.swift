@@ -6,7 +6,8 @@ import XCTest
 
 /// Content blocking (content-blocking spec). Runtime tests because the engine
 /// does it: the requests of real pages, frames and workers, what a page shows,
-/// the windows it opens, and the lists' downloads and files. The lists are the
+/// the windows it opens, the tracking parameters of addresses, and the lists'
+/// downloads and files. The lists are the
 /// suite's own, `pages/blocking/lists`, which its server serves in the
 /// publishers' place; `scripts/engine/content-blocking.test.sh` covers how
 /// lists are read and when they're due.
@@ -49,7 +50,7 @@ final class ContentBlockingTests: NativeWindowTestCase {
     self.browser = browser
     let extensionPath = Fixture.directory.appending(path: "extensions/blocked-request").path
     try await browser.start(
-      arguments: [Self.hosts, Self.lists, "--load-extension=\(extensionPath)"], listServer: listServer)
+      arguments: [Self.hosts, Self.lists + ",easyprivacy", "--load-extension=\(extensionPath)"], listServer: listServer)
     let tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
     defer { tab.close() }
     try await waitForBlocking(in: tab)
@@ -131,6 +132,50 @@ final class ContentBlockingTests: NativeWindowTestCase {
     XCTAssertEqual(private_, false, "An incognito window's request for an ad loaded")
 
     try await checkPopups(browser, tab)
+    try await checkTrackingParameters(tab)
+  }
+
+  /// The pages asked for with `text` in their address. A redirect's own address
+  /// has the one it leads to.
+  private func pagesAsked(_ text: String) async throws -> [String] {
+    try await ask("paths", text).split(separator: "\n").map(String.init).filter { $0.hasPrefix("/pages/") }
+  }
+
+  /// The parameters that only track the user, on their way to another site.
+  /// Which ones those are is `content-blocking.test.sh`'s.
+  private func checkTrackingParameters(_ tab: DevToolsSession) async throws {
+    let page = at("shop.test", "pages/blocking/page.html")
+    func search() async throws -> String? { try await tab.evaluate("location.search") as? String }
+
+    try await tab.navigate(to: page + "?keep=typed&gclid=typed")
+    var left = try await search()
+    XCTAssertEqual(left, "?keep=typed", "A typed address kept its tracking parameter")
+    try await tab.navigate(to: at("site.test", "redirect?\(page)?gclid=redirected&keep=redirected"))
+    left = try await search()
+    XCTAssertEqual(left, "?keep=redirected", "A redirect to another site kept its tracking parameter")
+
+    // From this page, a request, one that is redirected and a frame.
+    let requests = [
+      "loads(at('other.test', 'link.html?gclid=request&keep=request'))",
+      "loads('/redirect?' + at('other.test', 'link.html?gclid=sent-on&keep=sent-on'))",
+      "frameHeight(at('other.test', 'link.html?gclid=frame&keep=frame')).then((height) => height > 0)",
+    ]
+    for (request, name) in zip(requests, ["request", "sent-on", "frame"]) {
+      let loaded = try await tab.evaluate(request) as? Bool
+      XCTAssertEqual(loaded, true, "\(name): it didn't load without its tracking parameter")
+      let asked = try await pagesAsked("keep=\(name)")
+      XCTAssertEqual(asked, ["/pages/link.html?keep=\(name)"], "\(name): it kept its tracking parameter")
+    }
+    for name in ["typed", "redirected"] {
+      let asked = try await pagesAsked("gclid=\(name)")
+      XCTAssertEqual(asked, [], "\(name): the server was told the tracking parameter")
+    }
+
+    // A site may have them in its own addresses.
+    let own = try await tab.evaluate("loads('link.html?gclid=own')") as? Bool
+    XCTAssertEqual(own, true, "A site's own request didn't load")
+    let asked = try await pagesAsked("gclid=own")
+    XCTAssertEqual(asked.count, 1, "A site's own address lost a parameter")
   }
 
   /// The windows a page opens after a click, one at a time.
@@ -192,6 +237,10 @@ final class ContentBlockingTests: NativeWindowTestCase {
     try await tab.navigate(to: service)
     var loads = try await tab.evaluate("loadsThroughWorker()") as? Bool
     XCTAssertEqual(loads, false, "A service worker's request for an ad loaded")
+    // No list of trackers is on.
+    try await tab.navigate(to: at("site.test", "pages/link.html?gclid=no-trackers"))
+    var search = try await tab.evaluate("location.search") as? String
+    XCTAssertEqual(search, "?gclid=no-trackers", "An address lost its tracking parameter with no list of trackers on")
 
     let first = try await ask("headers", "/lists/easylist.to/easylist/easylist.txt").lowercased()
     XCTAssertTrue(first.contains("user-agent: mozilla/5.0"), "The download's user agent isn't Clair's usual one: \(first)")
@@ -228,7 +277,8 @@ final class ContentBlockingTests: NativeWindowTestCase {
       state["content_blocking"] = blocking
     }
 
-    try await browser.start(arguments: [Self.hosts, lists], listServer: "\(fixture.baseURL)/pages/blocking/lists-later")
+    try await browser.start(
+      arguments: [Self.hosts, lists + ",easyprivacy"], listServer: "\(fixture.baseURL)/pages/blocking/lists-later")
     tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
     let checked = await Harness.wait(for: 30) {
       let headers = try await self.ask("headers", "/lists-later/easylist.to/easylist/easylist.txt").lowercased()
@@ -247,6 +297,9 @@ final class ContentBlockingTests: NativeWindowTestCase {
     try await tab.navigate(to: service)
     loads = try await tab.evaluate("loadsThroughWorker()") as? Bool
     XCTAssertEqual(loads, true, "A service worker's request was blocked on an excluded site")
+    try await tab.navigate(to: url("link.html?gclid=excluded"))
+    search = try await tab.evaluate("location.search") as? String
+    XCTAssertEqual(search, "?gclid=excluded", "An excluded site's address lost its tracking parameter")
     // The site of the page counts, not that of a frame, which is excluded.
     try await tab.navigate(to: at("site.test", "pages/blocking/page.html"))
     let framed = try await tab.evaluate("frameHeight(at('ads.test', 'link.html?frame-again'))") as? Int

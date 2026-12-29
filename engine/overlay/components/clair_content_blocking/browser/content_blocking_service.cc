@@ -24,6 +24,7 @@
 #include "components/clair_content_blocking/browser/filter_engine.h"
 #include "components/clair_content_blocking/browser/list_store.h"
 #include "components/clair_content_blocking/browser/list_updater.h"
+#include "components/clair_content_blocking/browser/tracking_parameters.h"
 #include "components/clair_content_blocking/core/block_lists.h"
 #include "components/clair_content_blocking/core/list_text.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -70,9 +71,11 @@ ContentBlockingService::Params& ContentBlockingService::Params::operator=(
     Params&&) = default;
 ContentBlockingService::Params::~Params() = default;
 
+// Each may be null, for none.
 struct ContentBlockingService::Engines {
   std::unique_ptr<FilterEngine> all;
   std::unique_ptr<FilterEngine> popups;
+  scoped_refptr<const TrackingParameters> tracking_parameters;
 };
 
 // static
@@ -272,6 +275,12 @@ void ContentBlockingService::OnBuilt(std::unique_ptr<Engines> engines) {
 
 void ContentBlockingService::UseEngines(std::unique_ptr<Engines> engines) {
   popup_engine_ = engines ? std::move(engines->popups) : nullptr;
+  tracking_parameters_ =
+      engines ? std::move(engines->tracking_parameters) : nullptr;
+  check_runner_->PostTask(
+      FROM_HERE, base::BindOnce(&FilterChecker::SetTrackingParameters,
+                                base::Unretained(checker_.get()),
+                                tracking_parameters_));
   check_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&FilterChecker::SetEngine,
@@ -290,11 +299,19 @@ std::unique_ptr<ContentBlockingService::Engines> ContentBlockingService::Build(
         const std::string json = store->ReadResources();
         return FilterEngine::Resources::Load(json.empty() ? "[]" : json);
       }());
+  static const base::NoDestructor<scoped_refptr<const TrackingParameters>>
+      tracking_parameters(
+          TrackingParameters::Parse(store->ReadTrackingParameters()));
+
+  auto engines = std::make_unique<Engines>();
 
   std::vector<FilterEngine::List> lists;
   std::vector<FilterEngine::List> popup_lists;
   for (const std::string& id : ids) {
     const BlockList& list = *FindBlockList(id);
+    if (list.section == BlockListSection::kTrackers) {
+      engines->tracking_parameters = *tracking_parameters;
+    }
     std::optional<std::string> rules = store->ReadRules(list);
     // One that hasn't been downloaded yet, or can't be read, blocks nothing.
     if (!rules) {
@@ -304,9 +321,8 @@ std::unique_ptr<ContentBlockingService::Engines> ContentBlockingService::Build(
     lists.push_back({.text = *std::move(rules), .trusted = list.is_trusted});
   }
   if (lists.empty()) {
-    return nullptr;
+    return engines;
   }
-  auto engines = std::make_unique<Engines>();
   const size_t count = lists.size();
   engines->all = FilterEngine::Build(std::move(lists), **resources);
   engines->popups = FilterEngine::Build(std::move(popup_lists), **resources);

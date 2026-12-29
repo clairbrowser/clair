@@ -37,6 +37,7 @@ class FilterChecker;
 class FilterEngine;
 class ListStore;
 class ListUpdater;
+class TrackingParameters;
 
 // Clair's blocking of ads, trackers and cookie banners (content-blocking
 // spec): which lists are on, which sites are excluded, and the engines built
@@ -105,6 +106,12 @@ class ContentBlockingService {
   // Whether a list blocks `url` as a pop-up of a page at `source`.
   bool BlocksPopup(const GURL& url, const GURL& source) const;
 
+  // What takes the tracking parameters off addresses. Null while no list of
+  // trackers is on.
+  const TrackingParameters* tracking_parameters() const {
+    return tracking_parameters_.get();
+  }
+
   // Lives on `check_runner()`, as long as the process.
   FilterChecker* checker() const { return checker_; }
   const scoped_refptr<base::SequencedTaskRunner>& check_runner() const {
@@ -143,6 +150,8 @@ class ContentBlockingService {
   bool discard_build_ = false;
 
   std::unique_ptr<FilterEngine> popup_engine_;
+  // The check sequence has it too.
+  scoped_refptr<const TrackingParameters> tracking_parameters_;
 
   scoped_refptr<base::SequencedTaskRunner> build_runner_;
   scoped_refptr<base::SequencedTaskRunner> check_runner_;

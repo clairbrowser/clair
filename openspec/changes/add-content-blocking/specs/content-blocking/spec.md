@@ -33,6 +33,56 @@ Clair SHALL apply the filter lists that are on to the pages it shows: it SHALL b
 - **WHEN** no list is on
 - **THEN** every page loads as it does in the same ungoogled-chromium release
 
+### Requirement: Tracking parameters taken off addresses
+While a list of the Trackers category is on, Clair SHALL take the parameters that only track the user, by Brave's list in the app, off an address reached from another site or opened by the user: that of the page a tab or a frame goes to, of what a page asks for, and where a redirect leads. A tab or a frame, its page's scripts and its site's service worker SHALL see the address they're at without them. A page needn't be told that what it asks for changed.
+
+#### Scenario: A link from another site
+- **WHEN** "Block trackers" is on and a click on a page of `social.test` opens `https://shop.test/shoe?size=9&fbclid=abc`
+- **THEN** Clair asks `shop.test` for `/shoe?size=9` only, and the tab's address is `https://shop.test/shoe?size=9`
+
+#### Scenario: A typed address
+- **WHEN** the user pastes `https://shop.test/?gclid=abc` into the command bar and presses Return
+- **THEN** the page that loads is `https://shop.test/`
+
+#### Scenario: A redirect to another site
+- **WHEN** a link goes to `https://short.test/x`, which redirects to `https://shop.test/?gclid=abc`
+- **THEN** Clair asks `shop.test` for `/`
+
+#### Scenario: A page a service worker answers for
+- **WHEN** a link from another site goes to an address with `fbclid` of a site whose service worker answers for its pages
+- **THEN** neither the service worker nor the page sees `fbclid`
+
+#### Scenario: A parameter for one site
+- **WHEN** links from another site go to `https://x.com/post?s=20` and to `https://shop.test/list?s=20`
+- **THEN** `s` goes from the first, where it only tracks the user, and stays in the second
+
+### Requirement: Addresses that keep their tracking parameters
+Clair SHALL leave alone an address reached from its own site, by a link or a redirect, that of an excluded site's page and of what that page and its frames ask for, a request that isn't a `GET`, and a parameter that the address needs, as an email's unsubscribe link does. Where it does take parameters off, the others SHALL stay as they are, in their order.
+
+#### Scenario: A site's own link
+- **WHEN** a page of `shop.test` links to `https://www.shop.test/cart?gclid=abc`
+- **THEN** the address stays as it is
+
+#### Scenario: An unsubscribe link
+- **WHEN** a link in a web mail page goes to `https://news.test/unsubscribe?mkt_tok=abc`
+- **THEN** the address stays as it is
+
+#### Scenario: An excluded site
+- **WHEN** `shop.test` is excluded and a link from another site goes to `https://shop.test/?gclid=abc`
+- **THEN** the address stays as it is
+
+#### Scenario: A link out of an excluded site
+- **WHEN** `social.test` is excluded and a link on one of its pages goes to `https://shop.test/?gclid=abc`
+- **THEN** the page that loads is `https://shop.test/`, since blocking applies to `shop.test`
+
+#### Scenario: An excluded site inside another page
+- **WHEN** `shop.test` is excluded and a page of `other.test` asks for `https://shop.test/pixel?gclid=abc`
+- **THEN** Clair asks `shop.test` for `/pixel`, since the page's site is what counts
+
+#### Scenario: Trackers off
+- **WHEN** "Block ads" is on, "Block trackers" is off, and a link from another site goes to `https://shop.test/?gclid=abc`
+- **THEN** the address stays as it is
+
 ### Requirement: Rules meant for another browser
 Where a list says, with `!#if`, that some of its rules are for one browser or blocker, Clair SHALL apply those meant for uBlock Origin in a Chromium browser and no others. A list that includes other files of its publisher's (`!#include`) SHALL be applied with them.
 

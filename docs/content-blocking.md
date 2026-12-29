@@ -11,9 +11,10 @@ Clair blocks ads, trackers and cookie banners from public filter lists, with [ad
 | The service, the lists' files and downloads, and the filters for requests, pop-ups and pages | `…/clair_content_blocking/browser/` |
 | The renderer's side: `PageFilterAgent`, and `page_filter.js`, adapted from Brave's (MPL-2.0) | `…/clair_content_blocking/renderer/` |
 | What it needs of Chrome (the data folder, the network) and the test switches | `engine/overlay/chrome/browser/clair/clair_content_blocking.mm` |
+| The tracking parameters taken off addresses: the matching, adapted from Brave's (MPL-2.0), and when it applies | `…/core/tracking_rules.cc`, `…/browser/tracking_parameters.cc` |
 | The hooks | `engine/patches/clair/content-blocking-{requests,popups,frames}.patch` |
 | The crates | `engine/crates.ini`, `engine/overlay/third_party/rust/`, `engine/patches/clair/content-blocking-crates.patch` |
-| What ships in the app: EasyList, EasyPrivacy, uBlock Origin's resources | `native/ContentBlocking/` |
+| What ships in the app: EasyList, EasyPrivacy, Brave's list of tracking parameters, uBlock Origin's resources | `native/ContentBlocking/` |
 
 ## How it works
 
@@ -31,8 +32,17 @@ It sees what pages, their frames and their workers ask for, the pages that frame
 - the page a tab goes to, which only gets the policies of `$csp` rules added, but for one that would report to a server;
 - what the browser, its own pages and extensions ask for, a content script's requests included;
 - WebTransport, which lists have no rule type for, and preloads from a `103 Early Hints` response, for which Chromium asks nobody;
-- `$removeparam` rules, which change an address and block nothing;
-- CNAME cloaking: a tracker behind a site's own subdomain is judged by the name the page uses. Brave looks up the real one, at the cost of a DNS query for each host.
+- the lists' `$removeparam` rules, since adblock-rust can't read some of their exceptions ([Tracking parameters](#tracking-parameters) go by another list);
+- CNAME cloaking: a tracker behind a site's own subdomain is judged by the name the page uses. Brave looks up the real one, at the cost of a DNS query, but in its Standard mode only for requests to another site, so there it lets a tracker behind the site's own subdomain through too. Only its Aggressive mode catches that one. It looks nothing up over Tor or behind most proxies, where the query would go around them.
+
+### Tracking parameters
+
+While a list of the Trackers category is on, parameters such as `fbclid` and `gclid` come off addresses, as in Brave and by its list. That's apart from the filter lists: which tracker list is on, and what it says, doesn't matter.
+
+- **When:** for a `GET` to another site than the one that asks, or that nobody asks for, as when the user types it, and for a redirect to another site. A site's own links and redirects keep theirs, as do an excluded site's pages and what they ask for. A link out of an excluded site goes by the site it leads to.
+- **The address a tab or a frame goes to** changes in a throttle (`FilterNavigation`), which Chromium turns into a redirect. The tab shows the new address, and a service worker never sees the old one.
+- **Redirects and what a page asks for** change in `FilteringFactory`. The page isn't told that its request went elsewhere. Lists judge a request by the address the page gave, but a frame by its new one.
+- **Which parameters** is in `query-filter.json`, by address. Four more that some addresses need, such as `mkt_tok` in an unsubscribe link, are in `core/tracking_rules.cc`, as they are in Brave's code. Look there when Brave's `components/query_filter/browser/utils.cc` changes.
 
 ### Pages
 
@@ -56,7 +66,7 @@ The catalog is `core/block_lists.cc`. A list's `id` is stored in preferences and
 
 ### Refreshing what ships in the app
 
-EasyList and EasyPrivacy block from the app's copies until the first download, and uBlock Origin's scriptlets and stand-ins only ever come with the app. Before a release, when the copies are more than a month or so old, or when the script says the lists name scriptlets the release lacks:
+EasyList and EasyPrivacy block from the app's copies until the first download. Brave's list of tracking parameters, and uBlock Origin's scriptlets and stand-ins, only ever come with the app. Before a release, when the copies are more than a month or so old, or when the script says the lists name scriptlets the release lacks:
 
 ```sh
 scripts/update-bundled-lists.sh
@@ -92,7 +102,7 @@ On a packaged build on the development Mac, with the lists of 29 December 2026, 
 
 ## Testing
 
-- **`scripts/engine/content-blocking.test.sh`** compiles `core/` with the system's clang: the catalog, directives, includes, the lines for the pop-up engine, and when a list is due.
+- **`scripts/engine/content-blocking.test.sh`** compiles `core/` with the system's clang: the catalog, directives, includes, the lines for the pop-up engine, when a list is due, and which parameters come off an address.
 - **`ContentBlockingTests`**, in the runtime suite, has the rest, with its own lists in `tests/runtime/pages/blocking/lists/`.
 - **By hand,** `tests/probe/launch-clair.sh` with these switches:
 

@@ -27,6 +27,7 @@
 #include "components/clair_content_blocking/browser/filter_checker.h"
 #include "components/clair_content_blocking/browser/filter_engine.h"
 #include "components/clair_content_blocking/browser/sites.h"
+#include "components/clair_content_blocking/browser/tracking_parameters.h"
 #include "content/public/browser/render_frame_host.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -201,7 +202,8 @@ bool AnswerWith(const std::string& data_url,
 }
 
 // Sits between a page and the network: checks each request, and each place it
-// redirects to, and blocks it or passes it on. It lives on the check sequence,
+// redirects to, and blocks it or passes it on, without the parameters that only
+// track the user. It lives on the check sequence,
 // beside the engine, so a check needs no hop of its own. It deletes itself once
 // nothing uses it.
 class FilteringFactory : public network::mojom::URLLoaderFactory {
@@ -244,10 +246,15 @@ class FilteringFactory : public network::mojom::URLLoaderFactory {
       Block(match, request, request.url, *remote);
       return;
     }
-    auto proxy = std::make_unique<Request>(*this, request, std::move(loader),
+    network::ResourceRequest changed = request;
+    if (std::optional<GURL> url = AddressFor(request)) {
+      // The page isn't told, so a request that may not be redirected goes too.
+      changed.url = *std::move(url);
+    }
+    auto proxy = std::make_unique<Request>(*this, changed, std::move(loader),
                                            std::move(client));
     target_->CreateLoaderAndStart(proxy->BindLoader(), request_id, options,
-                                  request, proxy->BindClient(),
+                                  changed, proxy->BindClient(),
                                   traffic_annotation);
     requests_.insert(std::move(proxy));
   }
@@ -304,8 +311,9 @@ class FilteringFactory : public network::mojom::URLLoaderFactory {
       // loader it's passed on to.
       if (target_loader_) {
         target_loader_->FollowRedirect(std::move(headers_update_params),
-                                       new_url);
+                                       new_url ? new_url : redirect_url_);
       }
+      redirect_url_.reset();
     }
     void SetPriority(net::RequestPriority priority,
                      int32_t intra_priority_value) override {
@@ -329,14 +337,23 @@ class FilteringFactory : public network::mojom::URLLoaderFactory {
     }
     void OnReceiveRedirect(const net::RedirectInfo& redirect_info,
                            network::mojom::URLResponseHeadPtr head) override {
-      url_ = redirect_info.new_url;
+      const GURL source = std::exchange(url_, redirect_info.new_url);
       const FilterEngine::Match match = factory_->Check(request_, url_);
       if (match.blocked) {
         Block(match, request_, url_, *client_);
         factory_->Remove(this);
         return;
       }
-      client_->OnReceiveRedirect(redirect_info, std::move(head));
+      redirect_url_ = factory_->AddressForRedirect(redirect_info, source);
+      if (!redirect_url_) {
+        client_->OnReceiveRedirect(redirect_info, std::move(head));
+        return;
+      }
+      // As if the server had sent it there.
+      url_ = *redirect_url_;
+      net::RedirectInfo changed = redirect_info;
+      changed.new_url = *redirect_url_;
+      client_->OnReceiveRedirect(changed, std::move(head));
     }
     void OnUploadProgress(int64_t current_position,
                           int64_t total_size,
@@ -377,6 +394,9 @@ class FilteringFactory : public network::mojom::URLLoaderFactory {
     const network::ResourceRequest request_;
     // Where it is now, after any redirects.
     GURL url_;
+    // Where it goes in place of where its last redirect said, until it's
+    // followed.
+    std::optional<GURL> redirect_url_;
     mojo::Receiver<network::mojom::URLLoader> loader_receiver_;
     mojo::Remote<network::mojom::URLLoaderClient> client_;
     mojo::Remote<network::mojom::URLLoader> target_loader_;
@@ -442,6 +462,33 @@ class FilteringFactory : public network::mojom::URLLoaderFactory {
         url, AddressOf(InitiatorOf(request)),
         info_.kind == FactoryInfo::Kind::kFrame ? "sub_frame"
                                                 : TypeOf(request));
+  }
+
+  // Where a request goes without its tracking parameters. Nullopt when it has
+  // none, or keeps them. For what a tab or a frame loads, FilterNavigation()
+  // has seen to it.
+  std::optional<GURL> AddressFor(
+      const network::ResourceRequest& request) const {
+    if (!checker_->tracking_parameters() ||
+        info_.kind == FactoryInfo::Kind::kPage ||
+        info_.kind == FactoryInfo::Kind::kFrame) {
+      return std::nullopt;
+    }
+    return checker_->tracking_parameters()->ForRequest(
+        request.url, request.method, InitiatorOf(request));
+  }
+
+  // The same for a redirect from `source`.
+  std::optional<GURL> AddressForRedirect(const net::RedirectInfo& redirect,
+                                         const GURL& source) const {
+    if (!checker_->tracking_parameters() ||
+        // Only now is it known which site a tab goes to.
+        (info_.kind == FactoryInfo::Kind::kPage &&
+         checker_->IsExcluded(SiteOf(redirect.new_url)))) {
+      return std::nullopt;
+    }
+    return checker_->tracking_parameters()->ForRedirect(
+        redirect.new_url, redirect.new_method, source);
   }
 
   // Adds the policies `$csp` rules have for a page or a frame. One more header

@@ -28,9 +28,9 @@ This plan was checked against the code, the crates, Chromium 159.0.8154.112's so
 **Non-Goals:**
 - Parity with Brave Shields or uBlock Origin beyond what the lists and the crate give: no element picker, no logger.
 - **Rules that rewrite a page's body:** `$replace` and HTML filtering (`##^`). adblock-rust supports neither, uBlock Origin can't do them in Chromium, and Brave has only the groundwork for `$replace`, switched off. `$permissions`, 11 rules in all the lists, is left out too.
-- **Taking tracking parameters off addresses** (`$removeparam`, 278 rules in the default lists). Most are for the page a tab navigates to, which this change leaves alone, and adblock-rust rejects the exceptions (nine, `web.archive.org` and Agoda's booking pages among them), so applying the rest would strip parameters where the lists say not to. The crate's rewritten addresses are ignored.
+- **The lists' own rules for taking parameters off addresses** (`$removeparam`, 278 in the default lists). adblock-rust rejects their exceptions (nine, `web.archive.org` and Agoda's booking pages among them), so applying the rest would strip parameters where the lists say not to. The crate's rewritten addresses are ignored, as Brave ignores its default lists'. Tracking parameters go by Brave's own list instead (D14).
 - **Rules with an option adblock-rust doesn't know,** which it leaves out whole: `header`, `cname`, `popunder`, `strict1p`, `strict3p`, `ipaddress` and `ehide`, about 130 in the default lists.
-- **Looking up a request's real host** (CNAME), to catch a tracker behind a site's own subdomain, as Brave does. It adds a DNS query to every request that isn't blocked, and mustn't run behind some proxies. A later change could add it.
+- **Looking up a request's real host** (CNAME), to catch a tracker behind a site's own subdomain. Brave does, but in its Standard mode only for requests to another site, so there it doesn't catch that one either. It adds a DNS query to requests that aren't blocked, and mustn't run behind some proxies. A later change could add it.
 - Reusing Chromium's `subresource_filter` or `declarativeNetRequest` for the lists (see D2's alternatives).
 - Applying a change to pages already open.
 - Sharing list files with an installed uBlock Origin.
@@ -49,6 +49,8 @@ The author chose two over `docs/CONTRIBUTING.md`'s usual one. The runtime suite 
 Within the first, the crates come first because they carry the build risk. They are added in Clair's layer (D3), so the runner updates its tree in place for them as for a patch.
 
 The first went in as two, task group 1 and then groups 2 and 3, because CodeRabbit reviews no more than 100 files at a time and the crates' build files are over 50.
+
+The author asked for the tracking parameters (D14) once the first had merged. They change the engine, so they came in a pull request of their own before the second.
 
 *Alternatives.* Seven pull requests, the plan's first form, had smaller reviews but seven rounds of checks and three engine keys on `main`. Interface first, against a stub host, would show progress sooner, but its switches would do nothing in a release, and the contract would be designed before the engine that implements it.
 
@@ -324,6 +326,22 @@ By `docs/testing.md`'s kinds, so there is no unit test target in the engine:
 
 The crate has its own tests upstream; the runtime test shows the bridge works.
 
+### D14. Tracking parameters, as Brave takes them off
+
+Brave has this apart from its filter lists, in `components/query_filter/`: a JSON list of parameters by address (`brave/adblock-lists`, `brave-lists/query-filter.json`), four more in its code that some addresses need, and rules for when it applies. Clair copies the three.
+
+- **When:** a `GET` whose initiator is another site or nobody, or a redirect from another site. By registrable domain, private registries included.
+- **A page's or a frame's address** changes in a `URLLoaderThrottle` in the browser process, as in Brave: Chromium turns a throttle's change into a redirect, so the tab, the page's scripts and `document.referrer` have the new address, and it comes before a service worker, which could answer without any request. The hook is `ChromeContentBrowserClient::CreateURLLoaderThrottles`, in `content-blocking-requests.patch`.
+- **Redirects and a page's own requests** change in the proxy of D6, which sees both already. A redirect is handed on with the new address, and followed with `FollowRedirect`'s `new_url`, as a throttle does it. A request's address changes without a word to the page. Brave redirects it, which fails one that may not be redirected (`fetch()` with `redirect: 'error'`).
+- **What a list blocks** is checked by the address as the page gave it, but for a frame's, which the throttle has changed by then, as in Brave. None of the lists' rules names a parameter that comes off (checked).
+- **Excluded sites** count as they do for blocking: the site of the page, not that of what it asks for, and for a page a tab goes to, where it goes. So a link out of an excluded site loses its parameters.
+
+Where Clair differs from Brave:
+
+- **It goes with the Trackers category.** Brave's is on wherever its Shields are up, with no switch but a policy. Clair has no such switch either, and one of its own for a detail like this would be one too many. A tracker list's own content doesn't matter: having one on is what says that the user wants trackers stopped.
+- **The list ships in the app** and is refreshed with the other bundled files, where Brave's comes through its component updater. It has changed three times since April 2026, and a download would add a host and a format to the updater (D10).
+- **A pattern's host is matched as a host.** Brave looks for `*://*.x.com/*` anywhere in the address, so it also takes `s` and `t` off another site's address that has one of x.com in its query. The script that fetches the list refuses a pattern in a form Clair can't read.
+
 ## Risks / Trade-offs
 
 - **[The crates don't build under GN as hoped]** → They compile with the tree's own `rustc` and versions, and Brave builds nearly the same set with GN (D3), so what's left is build files. They come first, and the fallback is committing the crates to the overlay.
@@ -333,6 +351,7 @@ The crate has its own tests upstream; the runtime test shows the bridge works.
 - **[Rebuilding with many regional lists on is slow]** → It's off the main thread and requests pass meanwhile. About 0.3 seconds with every list on (D5); 0.36 seconds as measured in Clair.
 - **[Memory]** → One engine in the browser process, about 75 MB at its peak with the defaults, 160 MB with every list on (D5), and twice the engine's share while a new one takes over.
 - **[A trusted list can set cookies and click buttons on any site]** → Only uBlock's own lists can, as in uBlock Origin, over HTTPS from their publisher, and the scriptlets themselves ship in the app: a list can only name one.
+- **[A site needs a parameter that Brave's list takes off]** → The Site Control Center's switch for the site, or "Block trackers". The list is the one Brave's users have, so such a site shows up there first.
 - **[A `$popup` rule stops a window the user wanted]** → Nothing says that it was stopped, as in uBlock Origin. The Site Control Center's switch lets the site's windows through. Clair stops only what a list names as a pop-up.
 - **[A page waits for the browser as it commits]** → For the engine's answer and any checks before it, a few milliseconds at most, never for a build (D5), and not at all when there is no engine yet (D9).
 - **[List hosts see users' IP addresses]** → Accepted: it's what uBlock Origin does, and the request carries nothing else (`content-blocking`, "What a list download sends").
