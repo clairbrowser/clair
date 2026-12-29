@@ -61,7 +61,7 @@ For a pull request that changes the engine key, check before rebasing whether `m
 - **It doesn't:** approve it straight away with the comment `@coderabbitai approve`, and say that it was approved without a review.
 - **The author says otherwise:** add the label to one they want reviewed, and approve one they say needs none.
 
-The review usually arrives within 10 minutes of the label, or about 15 for a large pull request, and approves the pull request when it finds nothing. Its check passing only means the review ran: read its decision (`gh pr view <number> --json reviewDecision,mergeStateStatus,reviews`) and its inline threads, which that command doesn't return (the pull request's `reviewThreads`, through `gh api graphql`), before calling the pull request ready. Read them directly once 15 minutes have passed, whatever a watcher says. If it says its review limit is reached, wait the time it gives and ask once with the comment `@coderabbitai review`.
+The review usually arrives within 10 minutes of the label, and approves the pull request when it finds nothing. Its check passing only means the review ran: read its decision (`gh pr view <number> --json reviewDecision,mergeStateStatus,reviews`) and its inline threads, which that command doesn't return (the pull request's `reviewThreads`, through `gh api graphql`), before calling the pull request ready. Read them directly once 15 minutes have passed, whatever a watcher says. If it says its review limit is reached, wait the time it gives and ask once with the comment `@coderabbitai review`.
 
 Answer every finding, once you have checked it against the code:
 
@@ -71,7 +71,7 @@ Answer every finding, once you have checked it against the code:
    - **Not fixed:** `@coderabbitai`, then the technical reason the code stands.
 
    A finding in the review's summary has no thread: answer all of those in one comment on the pull request that starts with `@coderabbitai`.
-3. **Read each answer**, which usually comes within 3 minutes. CodeRabbit resolves a thread it's satisfied with; resolve one yourself if it agrees but leaves it open. If it says something is still wrong, go through these steps once more for that finding: reply at most twice in a thread. If the second answer still finds something wrong, fix and push what's right, leave the thread open, and tell the author what's left.
+3. **Read each answer**, which usually comes within 3 minutes. CodeRabbit resolves a thread it's satisfied with; resolve one yourself if it agrees but leaves it open. If it says something is still wrong, go through these steps once more for that finding. Where you still disagree, say why in the thread and leave it open.
 4. **Ask for the approval** with the comment `@coderabbitai approve`, and nothing else in it, once every finding is settled, or the only ones left are those you disagree with and have answered, or have replied to twice. It resolves the threads still open, so don't send it before you have read every answer. Say which findings you left.
 
 These replies don't count as reviews. They have a limit of their own, 25 messages an hour for each person, shared by every pull request and session, and `@coderabbitai review` and `@coderabbitai approve` count too. A message over the limit is dropped, not queued: wait the time CodeRabbit gives, then send it again.
