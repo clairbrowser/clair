@@ -7,7 +7,7 @@ Clair's built-in blocking of ads, trackers and cookie banners: what it blocks an
 ## ADDED Requirements
 
 ### Requirement: Blocking by filter lists
-Clair SHALL apply the filter lists that are on to the pages it shows: it SHALL block the requests a list blocks, hide the page elements a list hides, and run the scriptlets and redirects a list asks for, as uBlock Origin does with the same list. With no list on, Clair SHALL change nothing a page loads or shows.
+Clair SHALL apply the filter lists that are on to the pages it shows: it SHALL block the requests a list blocks, hide the page elements a list hides, and run the scriptlets and redirects a list asks for, for every kind of rule adblock-rust supports. Clair MAY ignore the others, and rules that take parameters off an address (`$removeparam`) or set a page's permissions (`$permissions`). With no list on, Clair SHALL change nothing a page loads or shows.
 
 #### Scenario: A blocked request
 - **WHEN** EasyList is on and a page asks for a script from a host EasyList blocks
@@ -21,16 +21,85 @@ Clair SHALL apply the filter lists that are on to the pages it shows: it SHALL b
 - **WHEN** one list that is on blocks a request and another that is on has an exception rule for it
 - **THEN** the request loads
 
+#### Scenario: A procedural rule
+- **WHEN** a list that is on hides elements of class `box` that contain the text "Sponsored", and a page has one with that text and one without
+- **THEN** only the first is hidden
+
+#### Scenario: A content security policy
+- **WHEN** a list that is on adds the policy `worker-src 'none'` to a site's pages with `$csp`
+- **THEN** a page of the site can't start a worker, and any policy of its own still holds
+
 #### Scenario: Nothing on
 - **WHEN** no list is on
 - **THEN** every page loads as it does in the same ungoogled-chromium release
 
+### Requirement: Rules meant for another browser
+Where a list says, with `!#if`, that some of its rules are for one browser or blocker, Clair SHALL apply those meant for uBlock Origin in a Chromium browser and no others. A list that includes other files of its publisher's (`!#include`) SHALL be applied with them.
+
+#### Scenario: A rule for Safari
+- **WHEN** a list that is on has a blocking rule inside `!#if env_safari`
+- **THEN** the request it names loads
+
+#### Scenario: A rule for Chromium
+- **WHEN** a list that is on has a blocking rule inside `!#if env_chromium`
+- **THEN** the request it names is blocked
+
+#### Scenario: A list of included files
+- **WHEN** RU AdList, whose own file only includes others, is on and downloaded
+- **THEN** the rules of the files it includes apply
+
+#### Scenario: An included file can't be fetched
+- **WHEN** a list's newer copy includes a file whose download fails
+- **THEN** Clair keeps the whole copy it had, and tries again later
+
+### Requirement: Pop-ups a list blocks
+When a page opens a window or tab whose address a list that is on blocks as a pop-up (`$popup`, `$all`), Clair SHALL NOT open it, whether or not a click asked for it. When the window opens blank or elsewhere and then goes to such an address before it has shown a page, Clair SHALL close it. A rule that doesn't name pop-ups SHALL NOT stop a window. A page on an excluded site MAY open any window, and one the user opens themselves, as with Cmd+click, SHALL open.
+
+#### Scenario: An ad tab from a click
+- **WHEN** EasyList is on and a click on a page opens a tab at an address EasyList blocks as a pop-up
+- **THEN** no tab opens, and the page stays as it is
+
+#### Scenario: A redirect to the ad
+- **WHEN** a click opens a tab at an address no list blocks, which redirects to one a list blocks as a pop-up
+- **THEN** the tab closes, and the tab that opened it is active again
+
+#### Scenario: A blank window
+- **WHEN** a page opens a blank window and then sends it to an address a list blocks as a pop-up
+- **THEN** the window closes
+
+#### Scenario: A link to a site lists block elsewhere
+- **WHEN** a list blocks a host's requests with a rule that doesn't name pop-ups, and the user clicks a link to that host that opens in a new tab
+- **THEN** the tab opens
+
+#### Scenario: Cmd+click
+- **WHEN** the user Cmd+clicks a link to an address a list blocks as a pop-up
+- **THEN** the tab opens
+
+### Requirement: Trusted scriptlets
+Clair SHALL run the scriptlets uBlock Origin keeps for trusted lists, such as those that set a cookie or click a button for the user, only for uBlock's own lists. The scriptlets SHALL be the ones in the app: a list SHALL only name them, never bring its own.
+
+#### Scenario: uBlock's cookie list
+- **WHEN** "uBlock – Cookie Notices" is on and has a rule that sets a site's consent cookie
+- **THEN** the cookie is set when a page of the site loads
+
+#### Scenario: Another list
+- **WHEN** EasyList Germany is on and has a rule that names a trusted scriptlet
+- **THEN** the scriptlet doesn't run, and the list's other rules apply
+
 ### Requirement: Where blocking applies
-Blocking SHALL apply to `http`, `https`, `ws` and `wss` requests made by web pages and their frames and workers, in every profile and in incognito windows. Clair SHALL NOT block the page the user navigates to, a request an extension makes for itself, a `chrome:`, `devtools:` or extension page, or a request Clair makes itself, such as an update check or a list download.
+Blocking SHALL apply to `http`, `https`, `ws` and `wss` requests made by web pages and their frames and workers, the page a frame loads among them, in every profile and in incognito windows. Clair SHALL NOT block the page a tab navigates to, a request an extension makes for itself, a `chrome:`, `devtools:` or extension page, or a request Clair makes itself, such as an update check or a list download.
 
 #### Scenario: Incognito
 - **WHEN** EasyList is on and an incognito window loads a page with a request EasyList blocks
 - **THEN** the request is blocked
+
+#### Scenario: An ad's frame
+- **WHEN** EasyList is on and a page embeds a frame whose address EasyList blocks
+- **THEN** the frame's page isn't requested, and no error page shows in its place
+
+#### Scenario: A worker's WebSocket
+- **WHEN** a list that is on blocks a host and a page's shared worker opens a WebSocket to it
+- **THEN** the connection fails
 
 #### Scenario: Navigating to a blocked host
 - **WHEN** the user types the address of a host a list blocks and presses Return
@@ -55,12 +124,24 @@ Clair SHALL keep a list of excluded sites. On a page whose site is excluded, Cla
 - **WHEN** a page on `http://localhost:8765/` is excluded
 - **THEN** `localhost` is excluded on every port, and no other host is
 
+#### Scenario: A site with a service worker
+- **WHEN** a page's requests go through its site's service worker, and the user excludes the site and reloads the page
+- **THEN** none of them is blocked
+
+#### Scenario: Another site's open page
+- **WHEN** a page of `other.test` is open with elements hidden and the user excludes `example.com`
+- **THEN** the page of `other.test` goes on hiding what its lists hide
+
+#### Scenario: From an incognito window
+- **WHEN** the user excludes a site from an incognito window
+- **THEN** it's excluded in every window, and stays so after the incognito window closes
+
 #### Scenario: Another profile
 - **WHEN** a site is excluded in a window of one profile
 - **THEN** it's excluded in every other profile's windows too
 
 ### Requirement: Categories and their lists
-Clair SHALL offer a fixed catalog of lists in four sections: Ad Blockers (EasyList, uBlock - Ads, uBlock - Unbreak), Trackers (EasyPrivacy, uBlock - Privacy), Cookie Banners (EasyList - Cookie Notices, uBlock – Cookie Notices), and Regional Ad Blockers (the regional lists Arc offers). Each list SHALL be on or off, the same for the whole app and kept across launches. A list's name SHALL be its publisher's, shown untranslated.
+Clair SHALL offer a fixed catalog of lists in four sections: Ad Blockers (EasyList, uBlock - Ads, uBlock - Unbreak, uBlock - Quick fixes), Trackers (EasyPrivacy, uBlock - Privacy), Cookie Banners (EasyList - Cookie Notices, uBlock – Cookie Notices), and Regional Ad Blockers (Arc's 35). Each list SHALL be on or off, the same for the whole app and kept across launches. A list's name SHALL be its publisher's, shown untranslated.
 
 #### Scenario: The catalog
 - **WHEN** the lists are shown
@@ -83,7 +164,7 @@ Clair SHALL offer a fixed catalog of lists in four sections: Ad Blockers (EasyLi
 
 #### Scenario: A regional list alone
 - **WHEN** no Ad Blockers or regional list is on and the user turns EasyList Germany on
-- **THEN** "Block ads" is on, and EasyList, uBlock - Ads and uBlock - Unbreak stay off
+- **THEN** "Block ads" is on, and every Ad Blockers list stays off
 
 ### Requirement: Switching a category
 Turning "Block trackers" or "Block cookie banners" on SHALL turn every list of its section on, and turning it off SHALL turn them all off. Turning "Block ads" on SHALL turn every Ad Blockers list on and leave the regional lists as they are; turning it off SHALL turn every Ad Blockers list and every regional list off. Clair SHALL NOT remember which lists were on before a switch.
@@ -98,7 +179,7 @@ Turning "Block trackers" or "Block cookie banners" on SHALL turn every list of i
 
 #### Scenario: Turning ads back on
 - **WHEN** the user then turns "Block ads" on again
-- **THEN** EasyList, uBlock - Ads and uBlock - Unbreak are on, and EasyList Germany stays off
+- **THEN** every Ad Blockers list is on, and EasyList Germany stays off
 
 #### Scenario: A list turned off by hand, then the switch
 - **WHEN** the user turns uBlock - Unbreak off, turns "Block ads" off, and turns it on again
@@ -120,7 +201,7 @@ When the user has never chosen, every Ad Blockers list and every Trackers list S
 - **THEN** all three are off
 
 ### Requirement: A change applies to pages loaded afterwards
-Turning a list on or off, or excluding a site, SHALL apply to every page loaded from then on, in every window, without relaunching Clair. Clair SHALL NOT reload the pages already open, except as `site-control-center` says for its switch.
+Turning a list on or off, or excluding a site, SHALL apply to every page loaded from then on, in every window, without relaunching Clair. Clair SHALL NOT reload the pages already open, except as `site-control-center` says for its switch. What a page that loaded with blocking on requests or adds later MAY be filtered by the lists that are on by then. A list's own update SHALL NOT end the filtering of a page already open.
 
 #### Scenario: Turning ads off
 - **WHEN** the user turns "Block ads" off and reloads a page whose ads were blocked
@@ -131,15 +212,19 @@ Turning a list on or off, or excluding a site, SHALL apply to every page loaded 
 - **THEN** the page stays as it is until it's reloaded
 
 #### Scenario: An open page that adds elements later
-- **WHEN** the user turns "Block ads" on while a page shows, and the page then adds an element a list hides
+- **WHEN** a page loads with every category off, the user turns "Block ads" on, and the page then adds an element a list hides
 - **THEN** the element shows, until the page is reloaded
 
 ### Requirement: Blocking never holds a page back
-A page SHALL NOT wait on Clair's lists. While the lists that are on are still being read at launch, or a list that was just turned on is still downloading, requests SHALL load unfiltered by the lists that aren't ready. A list that can't be read or parsed SHALL block nothing and SHALL NOT stop the other lists.
+A page SHALL NOT wait for Clair's lists to be read or downloaded. While the lists that are on are still being read at launch, or a list that was just turned on is still downloading, requests SHALL load unfiltered by the lists that aren't ready. A list that can't be read or parsed SHALL block nothing and SHALL NOT stop the other lists.
 
 #### Scenario: A page restored at launch
 - **WHEN** Clair launches and restores a tab before its lists are ready
 - **THEN** the tab loads without waiting, and pages loaded once the lists are ready are filtered
+
+#### Scenario: A list updated while browsing
+- **WHEN** a list's newer copy arrives while pages load
+- **THEN** requests are answered from the lists Clair had until the new copy is ready, without waiting for it
 
 #### Scenario: A damaged list
 - **WHEN** a downloaded list's file can't be read
@@ -176,10 +261,14 @@ Clair SHALL carry a copy of EasyList and of EasyPrivacy in its app, and SHALL us
 - **THEN** it uses the downloaded copy, and the app's copy only if the downloaded one is older than the app's
 
 ### Requirement: Lists are kept current
-Clair SHALL check each list that is on for a newer copy once the list's own expiry has passed, taken from the list's `Expires` line, no sooner than a day and no later than 14 days after the last successful check. A check SHALL send the validator the publisher gave with the copy Clair has, so an unchanged list isn't downloaded again. A failed check SHALL keep the copy Clair has and SHALL be tried again later.
+Clair SHALL check each list that is on for a newer copy once the list's own expiry has passed, taken from the list's `Expires` line, no sooner than 6 hours and no later than 14 days after the last successful check. A check SHALL send the validator the publisher gave with the copy Clair has, so an unchanged list isn't downloaded again. A failed check SHALL keep the copy Clair has and SHALL be tried again later.
 
 #### Scenario: An expired list
 - **WHEN** EasyList's copy says it expires in 4 days and 4 days have passed since Clair got it
+- **THEN** Clair checks its publisher for a newer copy
+
+#### Scenario: A list that changes several times a day
+- **WHEN** uBlock - Quick fixes says it expires in 12 hours and 12 hours have passed since Clair got it
 - **THEN** Clair checks its publisher for a newer copy
 
 #### Scenario: An unchanged list
@@ -191,7 +280,7 @@ Clair SHALL check each list that is on for a newer copy once the list's own expi
 - **THEN** Clair keeps blocking with the copy it has and checks again later
 
 ### Requirement: What a list download sends
-A list download SHALL be a plain request for the list's address, with the validator of the copy Clair has. It SHALL carry no cookies, no credentials, no referrer and no header that names the user, a profile, the sites visited or the lists chosen beyond the one asked for, and it SHALL store no cookie the answer sets. Clair SHALL send no report of what it blocked to anyone.
+A list download SHALL be a plain request for the address of the list or of a file it includes, with the validator of the copy Clair has. It SHALL carry no cookies, no credentials, no referrer and no header that names the user, a profile, the sites visited or the lists chosen beyond the one asked for, and it SHALL store no cookie the answer sets. Clair SHALL send no report of what it blocked to anyone.
 
 #### Scenario: Reading a list download
 - **WHEN** a list download is captured
