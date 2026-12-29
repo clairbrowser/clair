@@ -26,6 +26,9 @@ final class NativeLayer {
   /// where it has shown.
   let protectedMedia: ProtectedMediaModel
 
+  /// Which filter lists are on, and the sites nothing is blocked on.
+  let contentBlocking: ContentBlockingModel
+
   /// The pages' colours, which their toolbars take.
   let pageColors = PageColors()
 
@@ -72,7 +75,8 @@ final class NativeLayer {
     protectedMedia = ProtectedMediaModel(
       sites: ProtectedMediaSites(environment: ProcessInfo.processInfo.environment),
       preference: ProtectedMediaPreference(), siteOf: { host.site(for: $0) })
-    onboarding = OnboardingWindowController(host: host)
+    contentBlocking = ContentBlockingModel(host: host, spaces: spaces)
+    onboarding = OnboardingWindowController(host: host, contentBlocking: contentBlocking)
     onboarding.onFinish = { [onboardingMenus] in onboardingMenus.end() }
   }
 
@@ -86,7 +90,7 @@ final class NativeLayer {
     let about = AboutWindowController(host: host, info: AboutInfo(bundle: .main, host: host))
     about.install(in: NSApp.mainMenu)
     self.about = about
-    let settings = SettingsWindowController(host: host, spaces: spaces)
+    let settings = SettingsWindowController(host: host, spaces: spaces, contentBlocking: contentBlocking)
     settings.install(in: NSApp.mainMenu)
     self.settings = settings
     MainMenuTitles.apply(to: NSApp.mainMenu)
@@ -161,6 +165,7 @@ final class NativeLayer {
     let layer = NativeLayer(host: host)
     current = layer
     layer.startInApp()
+    layer.contentBlocking.start()
     ObservationCheck.runAtLaunch()
     LayoutCheck.start()
     logger.info(

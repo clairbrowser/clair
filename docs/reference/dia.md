@@ -89,3 +89,7 @@ In points from the window's leading edge. "The list" is the sidebar's scroll vie
 - **A drag far inwards closes it.** A drag of the revealed edge to 30 took the sidebar away, and a drag of the docked edge to 30 hid the sidebar, the page starting at 5. Revealed again, it was 190 wide.
 
 Not measured: a window too narrow for the revealed sidebar at its widest beside the page, and a double-click on the revealed edge.
+
+## Settings › Privacy
+
+Seen on 2026-12-12 in Dia 1.60.1. The page is third in Settings' sidebar, after General and Tabs, with a half-filled shield. Under the heading "Content blocking", one rounded card has three rows, each a 20 pt rounded-square icon, a label and a switch at the trailing edge: "Block ads" (a white hand on red), "Block cookie banners" (a cookie on orange) and "Block trackers" (sunglasses on yellow). Below the card, at its trailing edge, is a button, "Advanced Settings". A "Data" section follows, with one switch, "Share content data to help improve Dia".

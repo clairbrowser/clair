@@ -72,9 +72,9 @@ struct SettingsWindowTests {
     let window = try #require(settings.window)
     #expect(window.title == "General")
     let tabs = try #require(window.contentViewController as? NSTabViewController)
-    #expect(tabs.tabViewItems.map(\.label) == ["General", "Profiles", "Links", "Advanced"])
+    #expect(tabs.tabViewItems.map(\.label) == ["General", "Profiles", "Privacy", "Links", "Advanced"])
 
-    tabs.selectedTabViewItemIndex = 3
+    tabs.selectedTabViewItemIndex = try #require(SettingsPage.allCases.firstIndex(of: .advanced))
     #expect(window.title == "Advanced")
     window.close()
     settings.show()
@@ -559,7 +559,7 @@ struct LinkRulesButtonTests {
     settings.show()
     let window = try #require(settings.window)
     let tabs = try #require(window.contentViewController as? NSTabViewController)
-    tabs.selectedTabViewItemIndex = 2
+    tabs.selectedTabViewItemIndex = try #require(SettingsPage.allCases.firstIndex(of: .links))
     #expect(window.title == "Links")
     #expect(LinksSettingsView.linkRulesLabel == "Choose where links open inside Clair")
     #expect(LinksSettingsView.linkRulesButton == "Link Rules…")

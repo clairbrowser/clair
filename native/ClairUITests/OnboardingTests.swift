@@ -32,7 +32,9 @@ struct OnboardingTests {
     let host = host
     let apps = apps
     let environment = fixture.environment()
-    return OnboardingModel(host: host, toolbar: ToolbarPreference(defaults: defaults)) {
+    return OnboardingModel(
+      host: host, contentBlocking: ContentBlockingModel(host: host), toolbar: ToolbarPreference(defaults: defaults)
+    ) {
       ImportFlow(host: host, environment: environment, apps: apps)
     }
   }
@@ -67,7 +69,7 @@ struct OnboardingTests {
     #expect(model.flow === flow)
   }
 
-  @Test func skipOnEachStepBeforeTheImportShowsTheLocationBar() {
+  @Test func skipOnEachStepBeforeTheImportShowsThePrivacyScreen() {
     defer { fixture.remove() }
     for steps in 0..<3 {
       let model = model()
@@ -83,7 +85,7 @@ struct OnboardingTests {
         #expect(flow.step == .extensions)
       }
       model.skip()
-      #expect(model.screen.name == "locationBar")
+      #expect(model.screen.name == "privacy")
       #expect(host.importPlans.isEmpty)
     }
   }
@@ -94,6 +96,7 @@ struct OnboardingTests {
     // The welcome screen has nothing to skip or continue.
     model.skip()
     model.continueAfterImport()
+    model.continueAfterPrivacy()
     model.getStarted()
     #expect(model.screen.name == "welcome")
     model.next()
@@ -104,11 +107,21 @@ struct OnboardingTests {
     flow.back()
     #expect(model.screen.name == "import")
     #expect(flow.step == .choose)
+    model.continueAfterPrivacy()
+    #expect(model.screen.name == "import")
     model.skip()
-    // The location bar screen: nothing goes back.
+    // The privacy screen, then the location bar screen: nothing goes back, and
+    // only the last one finishes.
     model.next()
     model.skip()
     model.continueAfterImport()
+    model.getStarted()
+    #expect(model.screen.name == "privacy")
+    model.continueAfterPrivacy()
+    model.next()
+    model.skip()
+    model.continueAfterImport()
+    model.continueAfterPrivacy()
     #expect(model.screen.name == "locationBar")
     #expect(host.finishOnboardingCount == 0)
   }
@@ -132,7 +145,7 @@ struct OnboardingTests {
     #expect(model.screen.name == "import")
   }
 
-  @Test func aFailedImportContinuesToTheLocationBar() async {
+  @Test func aFailedImportContinuesToThePrivacyScreen() async {
     defer { fixture.remove() }
     host.importSummary = ImportSummary(skipped: [ImportSkip(reason: .importFailed, name: "Arc")])
     let model = model()
@@ -144,7 +157,7 @@ struct OnboardingTests {
     #expect(flow.title == "Import Failed")
     #expect(titles(buttons(model).trailing) == ["Continue"])
     model.continueAfterImport()
-    #expect(model.screen.name == "locationBar")
+    #expect(model.screen.name == "privacy")
   }
 
   @Test func getStartedFinishesOnboardingOnce() {
@@ -154,6 +167,7 @@ struct OnboardingTests {
     model.onFinish = { closed += 1 }
     model.next()
     model.skip()
+    model.continueAfterPrivacy()
     model.getStarted()
     model.getStarted()
     #expect(host.finishOnboardingCount == 1)
@@ -210,6 +224,25 @@ struct OnboardingTests {
     #expect(!titles(summary.trailing).contains("Done"))
     #expect(summary.escape != nil)
     summary.escape?()
+    #expect(model.screen.name == "privacy")
+  }
+
+  /// "The privacy screen's buttons": Customize…, which no key chooses, and
+  /// Continue. No Back, no Skip, and nothing for Esc.
+  @Test func thePrivacyScreensButtons() {
+    defer { fixture.remove() }
+    let model = model()
+    var customized = 0
+    model.customizeBlocking = { customized += 1 }
+    model.next()
+    model.skip()
+    let row = buttons(model)
+    #expect(titles(row.leading) == ["Customize…"] && row.leading.map(\.kind) == [.leading])
+    #expect(titles(row.trailing) == ["Continue"] && row.trailing.map(\.button.role) == [.default])
+    #expect(row.escape == nil)
+    row.leading[0].press()
+    #expect(customized == 1 && model.screen.name == "privacy")
+    row.trailing[0].press()
     #expect(model.screen.name == "locationBar")
   }
 
@@ -220,6 +253,9 @@ struct OnboardingTests {
     model.next()
     #expect(buttons(model).leading.map(\.identifier) == ["clair.onboarding.skip"])
     model.skip()
+    #expect(buttons(model).leading.map(\.identifier) == ["clair.customizeBlocking"])
+    #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.privacyContinue"])
+    model.continueAfterPrivacy()
     #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.getStarted"])
   }
 

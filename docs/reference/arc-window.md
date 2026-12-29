@@ -215,6 +215,25 @@ A 684×650 window with an icon toolbar of eight panes: account, General, Profile
 
 **Air Traffic Control** (seen on 2026-11-15) is a sheet over the Links pane. Its card on the pane is one row at the bottom: "Choose where links open inside Arc. ⓘ" with an "Air Traffic Control…" button. The sheet has a New Route button; a route reads "URL", a popup (Contains), a text field and a − to remove it, then "Open in" with a popup of Spaces and "Most Recent Space". Below the routes, "Default" chooses where every other link opens, Little Arc here.
 
+### The ad blocker
+
+Seen on 2026-12-12 in Arc 1.177.0. Settings › General has a card titled "Arc's Ad Blocker" with a "Turn Off All" button, a switch each for "Block Ads", "Block Trackers" and "Block Cookie Banners", and "Advanced Ad Block Settings…", which opens this sheet:
+
+![Arc's dialog of ad block lists, over Settings › General](pictures/ad-block-lists.jpg)
+
+A message with a "Learn more" link, then headed sections of checkbox rows, each with an ⓘ button at its trailing edge, and Done (↩). The list scrolls; Done doesn't.
+
+| Section | Rows, in order | Checked in a new Arc |
+|---|---|---|
+| Ad Blockers | EasyList; uBlock - Ads; uBlock - Unbreak | all |
+| Trackers | EasyPrivacy; uBlock - Privacy | all |
+| Cookie Banners | EasyList - Cookie Notices; uBlock – Cookie Notices | none |
+| Regional Ad Blockers | EasyList - Polska lista, then the rest, not captured | none |
+
+- **The catalog** is `manifest.json` in the app's `ARCClients_BlockListClient` bundle: for each list an ID, a name, a type (`generic`, `privacy`, `cookies`, `regional`), an info URL and download URLs, all through Arc's own mirror. The bundled copy is older than the dialog. Clair's 35 regional lists are its regional ones, in its order (`engine/overlay/components/clair_content_blocking/core/block_lists.cc`).
+- **State** is `BlockList.json` in Arc's data folder: `enabledBlockLists` (IDs), `excludedDomains` (the switch for each site), and for each list its files' text, `etag` and `lastUpdated`.
+- **Refresh** follows each file's `! Expires:` line, 4 to 7 days, with a conditional request on its ETag. `EasyList.txt` and `EasyPrivacy.txt` ship in the app for the first run.
+
 ## Storage model (key structure only)
 
 `~/Library/Application Support/Arc/StorableSidebar.json` holds one flat item graph per container:

@@ -4,11 +4,29 @@
 
 import XCTest
 
+extension Browser {
+  /// Opens Settings on its Privacy page.
+  func openPrivacyPage() throws {
+    ui.typeKey(",", modifierFlags: .command)
+    let page = ui.toolbars.buttons["Privacy"]
+    try require(page.waitForExistence(timeout: 15), "Settings has no Privacy page")
+    page.click()
+    try require(ui.windows["Privacy"].waitForExistence(timeout: 10), "The Privacy page didn't open")
+  }
+
+  /// The Privacy page's switch for a category.
+  func blockingSwitch(_ category: String) -> XCUIElement {
+    ui.windows["Privacy"].descendants(matching: .any).matching(identifier: "clair.blocking.\(category)").firstMatch
+  }
+
+  func isBlocking(_ category: String) -> Bool? { PeekTests.isOn(blockingSwitch(category)) }
+}
+
 /// Content blocking (content-blocking spec). Runtime tests because the engine
 /// does it: the requests of real pages, frames and workers, what a page shows,
 /// the windows it opens, the tracking parameters of addresses, and the lists'
-/// downloads and files. The lists are the
-/// suite's own, `pages/blocking/lists`, which its server serves in the
+/// downloads and files, and what the interface's switches do to a page. The
+/// lists are the suite's own, `pages/blocking/lists`, which its server serves in the
 /// publishers' place; `scripts/engine/content-blocking.test.sh` covers how
 /// lists are read and when they're due.
 @MainActor
@@ -224,7 +242,9 @@ final class ContentBlockingTests: NativeWindowTestCase {
   /// The lists' downloads and files, and excluded sites, over three launches:
   /// the first downloads the lists; the second checks them again, with one of
   /// them damaged, another whose new copy can't be had whole, and two sites
-  /// excluded; and the third has no list switch, so nothing starts blocking.
+  /// excluded; and the third has no list switch and a ClairUI that doesn't
+  /// start blocking, as one without the settings to turn it off, so nothing
+  /// does.
   func testListsAndExcludedSitesAcrossLaunches() async throws {
     let lists = Self.lists + ",ublock-unbreak"
     let browser = try Browser()
@@ -312,7 +332,8 @@ final class ContentBlockingTests: NativeWindowTestCase {
     try expire("easylist")
     try FileManager.default.removeItem(at: folder.appending(path: "ublock-ads"))
     let downloads = try await hits("/lists")
-    try await browser.start(arguments: [Self.hosts], listServer: listServer)
+    try await browser.start(
+      arguments: [Self.hosts], environment: ["CLAIR_TEST_NO_CONTENT_BLOCKING": "1"], listServer: listServer)
     tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
     defer { tab.close() }
     // Nothing shows that no check will come. With a list server, one comes a
@@ -324,5 +345,59 @@ final class ContentBlockingTests: NativeWindowTestCase {
     XCTAssertEqual(shows, true, "Something was hidden before anything started blocking")
     let after = try await hits("/lists")
     XCTAssertEqual(after, downloads, "A list was asked for before anything started blocking")
+  }
+
+  /// The way through the interface, with no list switch: a new data folder
+  /// blocks ads and trackers, the Site Control Center's switch turns that off
+  /// for the page's site and reloads it, and what Settings turns off stays off
+  /// after a relaunch. ClairUI's unit tests cover which lists a switch turns.
+  func testTheInterfacesSwitches() async throws {
+    let browser = try Browser()
+    self.browser = browser
+    try await browser.start(arguments: [Self.hosts], listServer: listServer)
+    var tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
+    try await waitForBlocking(in: tab)
+    try await tab.navigate(to: at("shop.test", "pages/blocking/page.html?gclid=interface"))
+    let search = try await tab.evaluate("location.search") as? String
+    XCTAssertEqual(search, "", "A new data folder doesn't block trackers")
+
+    let loadsAd = "loads(at('ads.test', 'link.html?switched'))"
+    _ = try await tab.evaluate("window.before = true")
+    browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
+    let toggle = browser.ui.descendants(matching: .any).matching(identifier: "clair.blockAds").firstMatch
+    try require(toggle.waitForExistence(timeout: 10), "The Site Control Center has no Block Ads & Trackers")
+    XCTAssertEqual(PeekTests.isOn(toggle), true, "The switch is off on a site that isn't excluded")
+    toggle.click()
+    let reloaded = await Harness.wait(for: 15) {
+      try await tab.evaluate("window.before === undefined && document.readyState === 'complete'") as? Bool == true
+    }
+    XCTAssertTrue(reloaded, "The switch didn't reload the page")
+    var ad = try await tab.evaluate(loadsAd) as? Bool
+    XCTAssertEqual(ad, true, "An excluded site's page is still blocked")
+    XCTAssertTrue(toggle.exists, "The switch closed the Site Control Center")
+    XCTAssertEqual(PeekTests.isOn(toggle), false, "The switch didn't turn off")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+
+    try browser.openPrivacyPage()
+    XCTAssertEqual(browser.isBlocking("cookieBanners"), false, "Cookie banners are blocked by default")
+    for category in ["ads", "trackers"] {
+      XCTAssertEqual(browser.isBlocking(category), true, "\(category): not blocked by default")
+      browser.blockingSwitch(category).click()
+      let off = await Harness.wait(for: 5) { browser.isBlocking(category) == false }
+      XCTAssertTrue(off, "\(category): its switch didn't turn off")
+    }
+    tab.close()
+    try await browser.quit()
+
+    try await browser.start(arguments: [Self.hosts], listServer: listServer)
+    // A site that isn't excluded.
+    tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
+    defer { tab.close() }
+    try browser.openPrivacyPage()
+    for category in ["ads", "trackers", "cookieBanners"] {
+      XCTAssertEqual(browser.isBlocking(category), false, "\(category): back on after a relaunch")
+    }
+    ad = try await tab.evaluate(loadsAd) as? Bool
+    XCTAssertEqual(ad, true, "An ad is blocked with everything off")
   }
 }

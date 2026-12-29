@@ -24,6 +24,9 @@ struct OnboardingView: View {
     trailing: (insets.leading + insets.trailing) / 2)
   /// The location bar picker, about twice its size in Settings.
   static let pickerWidth: CGFloat = 460
+  static let changeLater = String(
+    localized: "You can change this later in Settings.", bundle: #bundle,
+    comment: "Onboarding, privacy and location bar screens: the message under the title.")
 
   var body: some View {
     let step = model.flow.map { ImportStepContent.current(of: $0, chooseFile: chooseFile) }
@@ -90,16 +93,25 @@ struct OnboardingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
+    case .privacy:
+      VStack(alignment: .leading, spacing: 0) {
+        title(
+          String(
+            localized: "Block ads and trackers?", bundle: #bundle,
+            comment: """
+              Onboarding, privacy screen: its title, above the switches that block ads, trackers and cookie banners.
+              """))
+        message(Self.changeLater)
+        PrivacyCard(model: model.contentBlocking)
+          .padding(.top, 28)
+      }
     case .locationBar:
       VStack(alignment: .leading, spacing: 0) {
         title(
           String(
             localized: "Where do you want the location bar?", bundle: #bundle,
             comment: "Onboarding, last screen: its title, above the choice between a toolbar and the sidebar."))
-        message(
-          String(
-            localized: "You can change this later in Settings.", bundle: #bundle,
-            comment: "Onboarding, last screen: the message under its title."))
+        message(Self.changeLater)
         LocationBarPicker(showsToolbar: Self.showsToolbar(of: model))
           .frame(width: Self.pickerWidth)
           .frame(maxWidth: .infinity)
@@ -131,10 +143,36 @@ struct OnboardingView: View {
   }
 
   private func items(_ items: [OnboardingButtons.Item]) -> some View {
-    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+    // By identifier, not place: a button that went on from the last screen's
+    // disabled one, which has no key, never got its own.
+    ForEach(items, id: \.identifier) { item in
       ClairDialogButtonView(button: item.button, isLeading: item.kind != .keyed, identifier: item.identifier) {
         item.press()
       }
     }
+  }
+}
+
+/// Settings › Privacy's card on onboarding's own background, which a grouped
+/// form would cover.
+private struct PrivacyCard: View {
+  let model: ContentBlockingModel
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    VStack(spacing: 0) {
+      ForEach(ContentBlockingCategory.allCases, id: \.self) { category in
+        if category != ContentBlockingCategory.allCases.first {
+          Divider().padding(.horizontal, 12)
+        }
+        ContentBlockingRow(category: category, model: model)
+          .font(.system(size: 13))
+          .padding(.horizontal, 12)
+          .frame(height: 44)
+      }
+    }
+    .background(
+      RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
+    .accessibilityElement(children: .contain)
   }
 }

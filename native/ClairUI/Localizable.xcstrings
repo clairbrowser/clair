@@ -3396,6 +3396,9 @@
         }
       }
     },
+    "About %@" : {
+      "comment" : "Customize Ad Block Lists dialog: the tooltip of a filter list's info button, which opens its publisher's web page. The placeholder is the list's name, such as “EasyList”."
+    },
     "About Clair" : {
       "comment" : "The About window's title, which VoiceOver reads.",
       "localizations" : {
@@ -3549,6 +3552,9 @@
           }
         }
       }
+    },
+    "Ad Blockers" : {
+      "comment" : "Customize Ad Block Lists dialog: the heading above the filter lists that block ads."
     },
     "Add Extension" : {
       "comment" : "Extension install dialog: the button that installs the extension.\nTooltip of the + tile at the end of the Site Control Center's extensions. Opens the Chrome Web Store to find extensions.",
@@ -5326,6 +5332,24 @@
           }
         }
       }
+    },
+    "Block ads" : {
+      "comment" : "Settings › Privacy and onboarding's privacy screen: the switch that blocks ads on websites."
+    },
+    "Block Ads & Trackers" : {
+      "comment" : "Label of a switch in the Site Control Center. Turned off, Clair blocks nothing on this website: no ads, trackers or cookie banners."
+    },
+    "Block ads and trackers?" : {
+      "comment" : "Onboarding, privacy screen: its title, above the switches that block ads, trackers and cookie banners."
+    },
+    "Block cookie banners" : {
+      "comment" : "Settings › Privacy and onboarding's privacy screen: the switch that hides websites' requests to accept cookies."
+    },
+    "Block trackers" : {
+      "comment" : "Settings › Privacy and onboarding's privacy screen: the switch that blocks what follows the user from one website to another."
+    },
+    "Blocking cookie banners may cause pages to load incorrectly" : {
+      "comment" : "Settings › Privacy and onboarding's privacy screen: the tooltip of the info icon beside “Block cookie banners”."
     },
     "Bookmark" : {
       "comment" : "VoiceOver, after a command bar suggestion's title and address: the suggestion is a bookmark.",
@@ -9429,8 +9453,11 @@
         }
       }
     },
+    "Content blocking" : {
+      "comment" : "Settings › Privacy: the heading above the switches that block ads, trackers and cookie banners."
+    },
     "Continue" : {
-      "comment" : "Button in the import dialog. Goes to the next step.\nImport dialog, first step: the button that goes on to the browser's details.\nOnboarding, import screen: the button under the import's summary that goes on to the next screen.",
+      "comment" : "Button in the import dialog. Goes to the next step.\nImport dialog, first step: the button that goes on to the browser's details.\nOnboarding: the button under the import's summary, and on the privacy screen, that goes on to the next screen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9508,6 +9535,9 @@
     },
     "Control (⌃1–9)" : {
       "comment" : "Settings › General: the choice of Shortcut for Spaces that shows a Space with Control and its number, 1 to 9. Control is the key's name. ⌃ is its symbol and must stay."
+    },
+    "Cookie Banners" : {
+      "comment" : "Customize Ad Block Lists dialog: the heading above the filter lists that hide cookie banners."
     },
     "Copied Current URL" : {
       "comment" : "Notice after Copy URL copies the page's address. It also offers a button to share the page.",
@@ -10536,6 +10566,12 @@
           }
         }
       }
+    },
+    "Customize Ad Block Lists" : {
+      "comment" : "Title of the dialog that lists the filter lists Clair blocks ads, trackers and cookie banners with."
+    },
+    "Customize…" : {
+      "comment" : "Settings › Privacy and onboarding's privacy screen: the button that opens the dialog of filter lists, where each can be turned on or off."
     },
     "Default browser" : {
       "comment" : "Settings › General: the default browser row's title, which VoiceOver also reads for the row's checkmark while Clair is the default.",
@@ -23045,6 +23081,9 @@
         }
       }
     },
+    "Privacy" : {
+      "comment" : "Settings window: the toolbar button and title of the page about blocking ads and trackers."
+    },
     "Privacy and Security" : {
       "comment" : "Settings › Profiles: a row that opens the profile's privacy and security settings in a tab.",
       "localizations" : {
@@ -23814,6 +23853,9 @@
           }
         }
       }
+    },
+    "Regional Ad Blockers" : {
+      "comment" : "Customize Ad Block Lists dialog: the heading above the filter lists that block ads on one language's or region's websites."
     },
     "Reload" : {
       "comment" : "Button shown in place of a page that crashed. Loads the page again.\nItem in the … menu at the top of a narrow sidebar. Reloads the page.",
@@ -29957,6 +29999,9 @@
         }
       }
     },
+    "Trackers" : {
+      "comment" : "Customize Ad Block Lists dialog: the heading above the filter lists that block trackers."
+    },
     "Turn “%@” into Space" : {
       "comment" : "Menu item of a folder in the sidebar. Makes a new Space of its tabs. The placeholder is the folder's name.",
       "localizations" : {
@@ -31658,7 +31703,7 @@
       }
     },
     "You can change this later in Settings." : {
-      "comment" : "Onboarding, last screen: the message under its title.",
+      "comment" : "Onboarding, privacy and location bar screens: the message under the title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

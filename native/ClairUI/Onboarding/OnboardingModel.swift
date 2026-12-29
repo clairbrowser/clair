@@ -15,6 +15,7 @@ final class OnboardingModel {
     case welcome
     /// The import's steps, of the one flow made when Next showed them.
     case importing(ImportFlow)
+    case privacy
     case locationBar
 
     /// For tests and the runtime suite's identifiers.
@@ -22,6 +23,7 @@ final class OnboardingModel {
       switch self {
       case .welcome: "welcome"
       case .importing: "import"
+      case .privacy: "privacy"
       case .locationBar: "locationBar"
       }
     }
@@ -32,6 +34,11 @@ final class OnboardingModel {
   /// happens.
   private(set) var isFinished = false
 
+  /// What's blocked, the setting itself: Settings › Privacy shows the same.
+  @ObservationIgnored let contentBlocking: ContentBlockingModel
+  /// "Customize…" on the privacy screen: opens the lists dialog on the window.
+  @ObservationIgnored var customizeBlocking: (@MainActor () -> Void)?
+
   @ObservationIgnored private let host: any ClairHost
   @ObservationIgnored private let makeFlow: @MainActor () -> ImportFlow
   @ObservationIgnored private let toolbar: ToolbarPreference
@@ -40,10 +47,11 @@ final class OnboardingModel {
   @ObservationIgnored var onFinish: (@MainActor () -> Void)?
 
   init(
-    host: any ClairHost, toolbar: ToolbarPreference = ToolbarPreference(),
+    host: any ClairHost, contentBlocking: ContentBlockingModel, toolbar: ToolbarPreference = ToolbarPreference(),
     makeFlow: @escaping @MainActor () -> ImportFlow
   ) {
     self.host = host
+    self.contentBlocking = contentBlocking
     self.toolbar = toolbar
     self.makeFlow = makeFlow
     showsToolbar = toolbar.isOn
@@ -61,15 +69,21 @@ final class OnboardingModel {
   }
 
   /// Skip, on each import step before the import runs: nothing is imported,
-  /// and the location bar screen shows. The flow is let go.
+  /// and the privacy screen shows. The flow is let go.
   func skip() {
     guard let flow, flow.step != .importing, flow.step != .summary else { return }
-    screen = .locationBar
+    screen = .privacy
   }
 
   /// The summary's Continue, after an import that completed or failed.
   func continueAfterImport() {
     guard let flow, flow.step == .summary else { return }
+    screen = .privacy
+  }
+
+  /// The privacy screen's Continue. Its switches have applied already.
+  func continueAfterPrivacy() {
+    guard case .privacy = screen else { return }
     screen = .locationBar
   }
 

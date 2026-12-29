@@ -18,6 +18,7 @@ Clair's architecture decisions. Each file is one ADR, in the [MADR](https://adr.
 | [6](006-one-sender-for-web-notifications.md)                         | One sender for web notifications                         | 2026-12-11 | Accepted |
 | [7](007-which-google-services-clair-turns-back-on.md)                | Which Google services Clair turns back on                | 2026-11-17 | Accepted |
 | [8](008-saved-sidebar-data-is-shaped-for-sync.md)                    | Saved sidebar data is shaped for sync                    | 2026-11-25 | Accepted |
+| [9](009-content-blocking-with-adblock-rust.md)                        | Content blocking with adblock-rust, in the engine        | 2026-12-29 | Accepted |
 
 ## Adding or updating an ADR
 

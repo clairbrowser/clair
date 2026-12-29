@@ -104,6 +104,7 @@ final class SiteControlCenterViewController: NSViewController {
       guard let view else { return }
       _ = view.tileCount
       _ = view.safariSuggestionSite
+      _ = view.blockingSite
       ModelEffect.untracked { self?.followContentSize() }
     }
   }
@@ -150,6 +151,12 @@ final class SiteControlCenterView: NSView {
       Label of a switch in the Site Control Center. While it's on, Clair says on this website that it can't play \
       its protected video or audio, and offers to open the page in Safari.
       """)
+  static let blockAdsTitle = String(
+    localized: "Block Ads & Trackers", bundle: #bundle,
+    comment: """
+      Label of a switch in the Site Control Center. Turned off, Clair blocks nothing on this website: no ads, \
+      trackers or cookie banners.
+      """)
   static let moreOptions = String(
     localized: "More options", bundle: #bundle,
     comment: """
@@ -167,6 +174,9 @@ final class SiteControlCenterView: NSView {
   private let lower = NSStackView()
   let settingsHeading = NSTextField.label(
     SiteControlCenterView.settings, font: SiteControlCenterView.headingFont, color: .labelColor)
+  /// First, as every web page has it: it keeps its place as the other row
+  /// comes and goes.
+  let blockAds = SiteSettingRowView(SiteControlCenterView.blockAdsTitle)
   let suggestSafari = SiteSettingRowView(SiteControlCenterView.suggestSafariTitle)
   /// The site the switch is for, and the page's host it showed for: a switch
   /// turned on again stays while the popover shows the same host.
@@ -213,9 +223,14 @@ final class SiteControlCenterView: NSView {
     lower.distribution = .fill
     lower.spacing = SiteControlCenterMetrics.gap
     settingsHeading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    for view in [settingsHeading, suggestSafari, divider] as [NSView] { lower.addArrangedSubview(view) }
+    for view in [settingsHeading, blockAds, suggestSafari, divider] as [NSView] { lower.addArrangedSubview(view) }
     lower.setCustomSpacing(SiteControlCenterMetrics.lineGapAbove, after: suggestSafari)
-    for view in [settingsHeading, suggestSafari] as [NSView] { view.isHidden = true }
+    for view in [settingsHeading, blockAds, suggestSafari] as [NSView] { view.isHidden = true }
+    blockAds.onChange = { [weak self] isOn in
+      guard let self, let site = self.blockingSite else { return }
+      self.actions?.setContentBlocked(isOn, site: site)
+    }
+    blockAds.toggle.setAccessibilityIdentifier("clair.blockAds")
     suggestSafari.onChange = { [weak self] isOn in
       guard let self, let suggestion = self.suggestion else { return }
       self.model.protectedMedia.setOff(!isOn, for: suggestion.site)
@@ -225,7 +240,7 @@ final class SiteControlCenterView: NSView {
     for view in [headingLabel, grid, lower, footer] as [NSView] { addSubview(constrained: view) }
     let pad = SiteControlCenterMetrics.padding
     NSLayoutConstraint.activate(
-      [settingsHeading, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
+      [settingsHeading, blockAds, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
         + [headingLabel, lower, footer].flatMap {
           [
             $0.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
@@ -267,14 +282,15 @@ final class SiteControlCenterView: NSView {
     siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: tab?.url)
     siteInfo.level = tab?.securityLevel ?? .none
     showSettings()
-    let gap = suggestion == nil ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.sectionGap
+    let gap = settingsHeading.isHidden ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.sectionGap
     // Measured from the tiles, which end short of the grid.
     belowGrid.constant = gap - SiteControlCenterMetrics.badgeOverhang
     super.updateConstraints()
   }
 
-  /// The switch for the page's site, if it has one.
+  /// The switches for the page's site, those it has.
   private func showSettings() {
+    showBlocking()
     let url = model.activeTab?.url
     let host = ProtectedMediaSites.webHost(of: url)
     if let site = safariSuggestionSite {
@@ -282,9 +298,27 @@ final class SiteControlCenterView: NSView {
     } else if suggestion?.host != host {
       suggestion = nil
     }
-    for view in [settingsHeading, suggestSafari] as [NSView] { view.isHidden = suggestion == nil }
+    suggestSafari.isHidden = suggestion == nil
     if let suggestion { suggestSafari.isOn = !model.protectedMedia.offSites.contains(suggestion.site) }
+    settingsHeading.isHidden = blockAds.isHidden && suggestSafari.isHidden
+    // Above the line when it's the last row.
+    lower.setCustomSpacing(
+      suggestSafari.isHidden ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.gap, after: blockAds)
   }
+
+  /// On while something is blocked on the site; with every category off
+  /// there is nothing to turn off for one site.
+  private func showBlocking() {
+    let blocking = model.contentBlocking
+    let site = blockingSite
+    blockAds.isHidden = site == nil
+    guard let site else { return }
+    blockAds.isEnabled = blocking.isAnyOn
+    blockAds.isOn = blocking.isAnyOn && !blocking.excludedSites.contains(site)
+  }
+
+  /// The site "Block Ads & Trackers" is for: a web page's own.
+  var blockingSite: String? { model.contentBlocking.site(for: model.activeTab?.url) }
 
   /// The site the switch is for, as the model has it: what else changes the
   /// content's size with the tiles.
@@ -341,7 +375,8 @@ final class SiteControlCenterView: NSView {
 
 /// A setting for the page's site: its label, and the system's switch at the
 /// trailing edge, which VoiceOver reads by the label. A click on the label
-/// turns the switch as one on the switch does.
+/// turns the switch as one on the switch does. Disabled, it's dimmed and takes
+/// neither.
 final class SiteSettingRowView: NSView {
   let label: NSTextField
   let toggle = NSSwitch()
@@ -350,6 +385,15 @@ final class SiteSettingRowView: NSView {
   var isOn: Bool {
     get { toggle.state == .on }
     set { if newValue != isOn { toggle.state = newValue ? .on : .off } }
+  }
+
+  var isEnabled: Bool {
+    get { toggle.isEnabled }
+    set {
+      guard newValue != isEnabled else { return }
+      toggle.isEnabled = newValue
+      label.textColor = newValue ? .labelColor : .disabledControlTextColor
+    }
   }
 
   init(_ title: String) {
@@ -368,6 +412,10 @@ final class SiteSettingRowView: NSView {
     row.alignment = .centerY
     row.distribution = .fill
     row.hugsItsViewsAcross()
+    // Over the popover's own height, at 501, which is its last one as it
+    // changes: the row would take the room of a row that went, and keep the
+    // popover tall. Under its views' own priorities, which it mustn't squeeze.
+    row.setHuggingPriority(.init(600), for: .vertical)
     label.setContentHuggingPriority(.init(1), for: .horizontal)
     for view in [label, toggle] as [NSView] {
       row.addArrangedSubview(view)
@@ -383,7 +431,11 @@ final class SiteSettingRowView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-  @objc private func toggled() { onChange(isOn) }
+  /// AppKit's switch turns for `performClick(_:)`, as an accessibility client
+  /// may send, even while it's disabled.
+  @objc private func toggled() {
+    if isEnabled { onChange(isOn) } else { isOn.toggle() }
+  }
 
   // MARK: The label's click
 
@@ -397,7 +449,7 @@ final class SiteSettingRowView: NSView {
   override func mouseDown(with event: NSEvent) {}
 
   override func mouseUp(with event: NSEvent) {
-    if bounds.contains(convert(event.locationInWindow, from: nil)) { toggle.performClick(nil) }
+    if isEnabled, bounds.contains(convert(event.locationInWindow, from: nil)) { toggle.performClick(nil) }
   }
 }
 
