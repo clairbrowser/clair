@@ -328,7 +328,6 @@ final class SplitChipView: TitledElementView {
     row.distribution = .fill
     row.spacing = Self.inset
     row.edgeInsets = NSEdgeInsets(top: 0, left: Self.inset, bottom: 0, right: Self.titleTrailing)
-    icon.adaptsFavicon = true
     row.addArrangedSubview(icon)
     row.addArrangedSubview(titleLabel)
     sharedRing.isHidden = true

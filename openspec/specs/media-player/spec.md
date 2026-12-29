@@ -143,6 +143,13 @@ A card at rest SHALL be one row of five controls spread evenly: the tab's favico
 - **WHEN** the sidebar is 392 points wide
 - **THEN** previous, play or pause and next stay together in the card's middle, 58 points apart, with the favicon and the mute toggle 22 points from its edges
 
+### Requirement: A card's favicon
+A card's favicon SHALL have rounded corners, 3.5 points of its 16. One that is only a black or a white shape, and would be lost on the card, black in Dark Mode or white in Light Mode, SHALL be drawn in white at 92 % in Dark Mode and in black at 85 % in Light Mode.
+
+#### Scenario: A black glyph in Dark Mode
+- **WHEN** the Mac is in Dark Mode and a card shows for a tab whose favicon is a black shape on nothing
+- **THEN** the card shows the shape in white
+
 ### Requirement: A card without a favicon
 For a tab whose page has no favicon, a card SHALL show a rounded square in the favicon's place, as in Arc: 16 points across with 4-point corners, black at 15 % in Light Mode and white at 15 % in Dark Mode. While such a page loads, the card SHALL show a spinner instead.
 

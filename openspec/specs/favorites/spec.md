@@ -367,7 +367,7 @@ Option+click on a favorite's tile SHALL make a split of the open tab and a copy 
 - **THEN** "Mail" shows alone, as after a click
 
 ### Requirement: A favicon on a favorite's tile
-A favicon on a favorite's tile, or on the tile a drag shows, SHALL have rounded corners, a continuous radius of 22 % of its side. One that is only a black or a white shape SHALL be drawn in an ink that shows where its own colour would be lost on the tile: white at 92 % for a black one on a dark tile, and black at 85 % for a white one on a light tile. The tile of the favorite the window shows SHALL count as light in Dark Mode too.
+A favicon on a favorite's tile, or on the tile a drag shows, SHALL have rounded corners, a continuous radius of 22 % of its side. One that is only a black or a white shape SHALL be drawn in an ink that shows where its own colour would be lost on the tile: white at 92 % for a black one on a dark tile, and black at 85 % for a white one on a light tile. The tile of the favorite the window shows SHALL count as light in Dark Mode too. The favicon in the badge of the tile's Peek SHALL be drawn the same way, for the tile it lies on.
 
 #### Scenario: A black glyph in Dark Mode
 - **WHEN** the system is in Dark Mode and a favorite that isn't shown has a black glyph for its favicon

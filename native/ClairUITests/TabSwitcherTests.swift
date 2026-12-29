@@ -819,26 +819,54 @@ struct SwitcherCardTests {
   }
 }
 
-// MARK: A card's favicon
+// MARK: A favicon's drawing
 
-struct IconGlyphToneTests {
+struct FaviconDrawingTests {
+  /// A 16 pt favicon of one colour, `inset` from its edges.
+  private func icon(_ color: NSColor, inset: CGFloat = 4) -> NSImage {
+    NSImage(size: NSSize(width: 16, height: 16), flipped: false) { place in
+      color.setFill()
+      place.insetBy(dx: inset, dy: inset).fill()
+      return true
+    }
+  }
+
   /// "A favicon on a card": only a glyph of one near-black or near-white
   /// colour on nothing has a tone; not a coloured one, nor a filled square,
   /// which shows on any background.
   @Test func onlyAOneColourGlyphHasATone() {
-    func icon(_ color: NSColor, inset: CGFloat = 4) -> NSImage {
-      NSImage(size: NSSize(width: 16, height: 16), flipped: false) { place in
-        color.setFill()
-        place.insetBy(dx: inset, dy: inset).fill()
-        return true
-      }
-    }
     #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.1, alpha: 1))) == .black)
     #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.95, alpha: 1))) == .white)
     #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.5, alpha: 1))) == nil)
     #expect(IconColor.glyphTone(of: icon(NSColor(srgbRed: 0.4, green: 0, blue: 0, alpha: 1))) == nil)
     #expect(IconColor.glyphTone(of: icon(NSColor(white: 0.1, alpha: 1), inset: 0)) == nil)
     #expect(IconColor.glyphTone(of: icon(.clear)) == nil)
+  }
+
+  /// A glyph takes the ink only where its own colour would be lost, and a
+  /// filled square loses its corners and keeps its colour.
+  @Test func onlyALostGlyphTakesTheInk() throws {
+    func pixel(_ favicon: NSImage, onDark: Bool, x: Int = 8, y: Int = 8) throws -> NSColor {
+      let bitmap = try #require(
+        NSBitmapImageRep(
+          bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16, bitsPerSample: 8, samplesPerPixel: 4,
+          hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+      NSGraphicsContext.saveGraphicsState()
+      defer { NSGraphicsContext.restoreGraphicsState() }
+      NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+      FaviconDrawing.draw(
+        favicon, in: NSRect(x: 0, y: 0, width: 16, height: 16), onDark: onDark,
+        ink: NSColor(deviceRed: 0, green: 0, blue: 1, alpha: 1))
+      return try #require(bitmap.colorAt(x: x, y: y))
+    }
+    let black = icon(NSColor(deviceWhite: 0, alpha: 1)), white = icon(NSColor(deviceWhite: 1, alpha: 1))
+    #expect(try pixel(black, onDark: true).blueComponent > 0.9)
+    #expect(try pixel(black, onDark: false).blueComponent < 0.1)
+    #expect(try pixel(white, onDark: false).redComponent < 0.1)
+    #expect(try pixel(white, onDark: true).redComponent > 0.9)
+    let square = icon(NSColor(deviceWhite: 0, alpha: 1), inset: 0)
+    #expect(try pixel(square, onDark: true).blueComponent < 0.1)
+    #expect(try pixel(square, onDark: true, x: 0, y: 0).alphaComponent < 0.5)
   }
 }
 

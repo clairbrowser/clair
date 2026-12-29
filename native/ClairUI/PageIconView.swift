@@ -41,25 +41,18 @@ final class PageIconView: ElementView {
     }
   }
 
-  /// Whether a favicon's corners are clipped, and one of a single colour that
-  /// would be lost on what's behind it, dark in Dark Mode or light in Light
-  /// Mode, is drawn in an ink that shows.
-  var adaptsFavicon = false {
-    didSet { if adaptsFavicon != oldValue { needsDisplay = true } }
-  }
-  /// Whether what's behind it is light in Dark Mode too.
+  /// Whether what's behind it is light in Dark Mode too, which a favicon is
+  /// drawn for (`FaviconDrawing`).
   var isOnLightFill = false {
     didSet { if isOnLightFill != oldValue { needsDisplay = true } }
   }
-  /// A clipped favicon's corner radius, as a share of its side.
-  private static let faviconCornerShare: CGFloat = 0.22
 
   /// The symbol it draws, in its colour, for `.globe` and `.incognito`.
   private var symbol: (image: NSImage, color: NSColor)?
   private var spinner: NSProgressIndicator?
 
-  init() {
-    super.init(identifier: "clair.tabFavicon")
+  override init(_ role: NSAccessibility.Role = .unknown, identifier: String = "clair.tabFavicon") {
+    super.init(role, identifier: identifier)
     wantsLayer = true
     // What it draws is in its middle, so it's drawn again as it resizes.
     layerContentsRedrawPolicy = .duringViewResize
@@ -117,12 +110,9 @@ final class PageIconView: ElementView {
   override func draw(_ dirtyRect: NSRect) {
     switch icon {
     case .favicon(let favicon):
-      let place = centred(NSSize(width: faviconSize, height: faviconSize))
-      if adaptsFavicon {
-        Self.drawAdapted(favicon, in: place, onDark: effectiveAppearance.isDark && !isOnLightFill)
-      } else {
-        Self.draw(favicon, in: place)
-      }
+      FaviconDrawing.draw(
+        favicon, in: centred(NSSize(width: faviconSize, height: faviconSize)),
+        onDark: effectiveAppearance.isDark && !isOnLightFill)
     case .blank(let blank):
       blank.draw(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe, .incognito:
@@ -133,30 +123,6 @@ final class PageIconView: ElementView {
         scale: scale, context: context)
     case .spinner, nil:
       break
-    }
-  }
-
-  private static func draw(_ favicon: NSImage, in place: NSRect) {
-    NSGraphicsContext.current?.imageInterpolation = .high
-    favicon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-  }
-
-  /// Draws a favicon as `adaptsFavicon` says, on something dark or light, in
-  /// the current context.
-  static func drawAdapted(_ favicon: NSImage, in place: NSRect, onDark: Bool) {
-    guard let context = NSGraphicsContext.current?.cgContext else { return }
-    context.saveGState()
-    defer { context.restoreGState() }
-    context.addPath(CGPath.continuousRoundedRect(place, cornerRadius: place.width * faviconCornerShare))
-    context.clip()
-    let isLost = IconColor.glyphTone(of: favicon) == (onDark ? .black : .white)
-    if isLost { context.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
-    draw(favicon, in: place)
-    if isLost {
-      context.setBlendMode(.sourceIn)
-      context.setFillColor(FaviconFill.inkColor(onDark: onDark).cgColor)
-      context.fill(place)
-      context.endTransparencyLayer()
     }
   }
 
@@ -192,6 +158,47 @@ final class PageIconView: ElementView {
     case nil: drawn = bounds
     }
     return window.convertToScreen(convert(drawn, to: nil))
+  }
+}
+
+/// How a favicon is drawn wherever Clair shows one: with its corners clipped,
+/// and, where it's only a black or a white shape that would be lost on what's
+/// behind it, in an ink that shows.
+enum FaviconDrawing {
+  /// The corners' radius, as a share of the favicon's side.
+  private static let cornerShare: CGFloat = 0.22
+
+  /// Draws `favicon` in the current context, on something dark or light. One
+  /// that would be lost there takes `ink`, or `FaviconFill`'s without one.
+  static func draw(_ favicon: NSImage, in place: NSRect, onDark: Bool, ink: NSColor? = nil) {
+    guard let graphics = NSGraphicsContext.current else { return }
+    let context = graphics.cgContext
+    context.saveGState()
+    defer { context.restoreGState() }
+    context.addPath(CGPath.continuousRoundedRect(place, cornerRadius: place.width * cornerShare))
+    context.clip()
+    let isLost = IconColor.glyphTone(of: favicon) == (onDark ? .black : .white)
+    if isLost { context.beginTransparencyLayer(in: place, auxiliaryInfo: nil) }
+    graphics.imageInterpolation = .high
+    favicon.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    if isLost {
+      context.setBlendMode(.sourceIn)
+      context.setFillColor((ink ?? FaviconFill.inkColor(onDark: onDark)).cgColor)
+      context.fill(place)
+      context.endTransparencyLayer()
+    }
+  }
+
+  /// `favicon` for a menu's item. A black or white shape is a template, which
+  /// the menu draws in its text's colour, a highlighted item's included.
+  static func menuImage(_ favicon: NSImage, size: NSSize) -> NSImage {
+    let image = NSImage(size: size, flipped: false) { place in
+      // A template is opaque where it shows.
+      draw(favicon, in: place, onDark: false, ink: .black)
+      return true
+    }
+    image.isTemplate = IconColor.glyphTone(of: favicon) != nil
+    return image
   }
 }
 

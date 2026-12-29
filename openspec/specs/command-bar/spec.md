@@ -77,7 +77,7 @@ The command bar SHALL float over the window, horizontally centered on the whole 
 - **THEN** it shrinks to leave 40 points to the window's edge at each side
 
 ### Requirement: The icon before the field
-The icon before the field SHALL say what Return opens: the icon of the row the arrow keys are on, or else of the first row, being the page's favicon, a globe for an address without one, and a magnifier for a search. While its text is what it opened with and no arrow key moved the selection, a command bar opened with Cmd+L on a page SHALL show the page's favicon, or a globe without one. A command bar for a new tab, and a site search, SHALL show the magnifier.
+The icon before the field SHALL say what Return opens: the icon of the row the arrow keys are on, or else of the first row, being the page's favicon, a globe for an address without one, and a magnifier for a search. While its text is what it opened with and no arrow key moved the selection, a command bar opened with Cmd+L on a page SHALL show the page's favicon, or a globe without one. A command bar for a new tab, and a site search, SHALL show the magnifier. The favicon SHALL be drawn as a row's that isn't selected ("A row's favicon").
 
 #### Scenario: Cmd+L
 - **WHEN** the user presses Cmd+L on a page with a favicon
@@ -151,6 +151,17 @@ A suggestion's icon SHALL be the page's favicon when the profile's favicon datab
 #### Scenario: Open tab
 - **WHEN** a bookmarked page is open in a tab and the user types part of its address
 - **THEN** its "Switch to Tab" row shows the page's favicon, or a globe without one, not the bookmark icon
+
+### Requirement: A row's favicon
+A row's favicon SHALL have rounded corners, a continuous radius of 22 % of its side. The selected row's SHALL be on a white tile, in Dark Mode too. One that is only a black or a white shape SHALL be drawn in an ink that shows where its own colour would be lost: on a row that isn't selected, white at 92 % for a black one in Dark Mode and black at 85 % for a white one in Light Mode; on the selected row's tile, the row's accent colour for a white one.
+
+#### Scenario: A black glyph in Dark Mode
+- **WHEN** the Mac is in Dark Mode and a row that isn't selected is for a page whose favicon is a black shape on nothing
+- **THEN** the row shows the shape in white, and in black on the white tile once the row is selected
+
+#### Scenario: A white glyph on the selected row
+- **WHEN** the selected row is for a page whose favicon is a white shape on nothing
+- **THEN** its tile shows the shape in the accent colour
 
 ### Requirement: Switching to an open tab
 A suggestion for a page that is already open in a tab of the same profile SHALL show "Switch to Tab" and an arrow at its end, and choosing it SHALL activate that tab, in its window, instead of opening the page again. Its icon SHALL be the page's favicon, or, for a page without one, a globe, as in Arc, not an icon for open tabs.

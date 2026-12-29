@@ -546,7 +546,6 @@ final class TabCell: TabListTitleCell {
     box.elementOrder = { [unowned self] in
       [sharedRing, recordingDot, icon, speakerView, field, titleLabel, button, peekBadgeView]
     }
-    icon.adaptsFavicon = true
     button.show(
       "xmark",
       help: String(localized: "Close tab", bundle: #bundle, comment: "Tooltip of the × on a tab's row in the sidebar."),
@@ -758,6 +757,12 @@ final class PeekBadgeView: ElementView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+  /// Whether what's behind the badge is light in Dark Mode too.
+  var isOnLightFill: Bool {
+    get { icon.isOnLightFill }
+    set { icon.isOnLightFill = newValue }
+  }
+
   /// The title the label was last worded from.
   private var labelTitle: String?
 
@@ -875,7 +880,6 @@ final class PinCell: TabListTitleCell {
     box.elementOrder = { [unowned self] in
       [sharedRing, recordingDot, icon, slash, speakerView, field, titleLabel, backLabel, backButton, button, peekBadge]
     }
-    icon.adaptsFavicon = true
     peekBadge.isHidden = true
     slash.isHidden = true
     backButton.isHidden = true
