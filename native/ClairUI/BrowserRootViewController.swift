@@ -361,6 +361,7 @@ final class BrowserRootViewController: NSViewController {
       // The edge shows once the panel rests where its cursor rectangle is.
       guard let self, self.panelMotion == current, self.panelIsIn, !self.isDocking else { return }
       self.revealedEdge.isHidden = false
+      self.revealedPanel.updateAllTrackingAreas()
     }
   }
 
@@ -602,6 +603,20 @@ final class RevealedSidebarPanel: NSView {
   func hold(_ sidebar: NSView) {
     addSubview(constrained: sidebar)
     NSLayoutConstraint.activate(Self.pin(sidebar, to: self))
+  }
+
+  /// Has every view in the panel follow where the panel came to rest. AppKit
+  /// doesn't ask them to while the pointer is outside the window, as when it
+  /// reveals the sidebar from beside it, nor as the pointer then comes in:
+  /// they would keep the empty areas they had outside the window, and nothing
+  /// in the sidebar would hover. `invalidateCursorRects(for:)` and
+  /// `resetCursorRects()` don't make AppKit ask either.
+  func updateAllTrackingAreas() {
+    func update(_ view: NSView) {
+      view.updateTrackingAreas()
+      view.subviews.forEach(update)
+    }
+    update(self)
   }
 
   private static func pin(_ view: NSView, to container: NSView) -> [NSLayoutConstraint] {

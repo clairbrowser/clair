@@ -649,6 +649,28 @@ struct SidebarPaneTests {
     #expect(edge.isHidden, "The edge shows with the sidebar docked")
   }
 
+  /// The revealed sidebar's controls hear the pointer once the panel rests.
+  /// Revealed with the pointer beside the window, they kept the empty tracking
+  /// areas they had been given outside it, and none hovered until a click.
+  @Test func theRevealedSidebarsControlsHearThePointer() throws {
+    let (browser, controller) = makeShownWindow(hidden: true)
+    defer { browser.window.orderOut(nil) }
+    let root = controller.rootViewController
+    controller.browserWindow.takeKeyboard()
+    controller.browserWindow.movePointer(to: point(-40, in: controller))
+    controller.model.sidebar.isRevealed = true
+    #expect(run(within: 3) { !root.revealedEdge.isHidden }, "The revealed sidebar didn't come to rest")
+    func buttons(in view: NSView) -> [IconButton] {
+      view.subviews.flatMap { ($0 as? IconButton).map { [$0] } ?? buttons(in: $0) }
+    }
+    let shown = buttons(in: controller.sidebar.view).filter { !$0.isHiddenOrHasHiddenAncestor }
+    #expect(!shown.isEmpty)
+    for button in shown {
+      let area = try #require(button.trackingAreas.first { $0.owner === button.hover })
+      #expect(area.rect == button.bounds, "\(button.accessibilityIdentifier())")
+    }
+  }
+
   /// The edge goes as the panel starts to slide away, where its cursor
   /// rectangle would stay behind.
   @Test func theRevealedEdgeHidesWhileThePanelSlidesAway() {
