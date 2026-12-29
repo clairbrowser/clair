@@ -29,7 +29,7 @@ The sidebar's top row SHALL hold, after the window controls, a button that hides
 - **THEN** the sidebar's top row shows the window controls and the hide-sidebar button where they were, and back, forward and reload are in the pane headers
 
 ### Requirement: Tooltips in Arc's wording
-The sidebar's controls SHALL have Clair's own tooltips, never the system's, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also the downloads button's, and a pinned extension's action title, or its name when that's empty.
+The sidebar's controls SHALL have Clair's own tooltips, but for the New Space form's (i) and icon button, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also the downloads button's, and a pinned extension's action title, or its name when that's empty.
 
 #### Scenario: Tooltip on back
 - **WHEN** the pointer rests on the back button
@@ -70,7 +70,7 @@ Every icon control in the sidebar, buttons and menus alike, SHALL highlight unde
 - **THEN** the sidebar's icon controls dim, and a hovered tab's close button keeps its grey
 
 ### Requirement: A pressed icon button
-While an icon button is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL turn to 92 % opacity, both over 0.15 seconds, and back on release. The sidebar button, the button that copies the URL and the site-controls button SHALL shrink whole instead, their glyphs included, in the sidebar and in the toolbar. With Reduce Motion on, a press SHALL show at once. Tiles, pills and badges SHALL dim to three quarters instead.
+While an icon button is pressed, its highlight SHALL shrink to 93 % of its size about its middle and its glyph SHALL turn to 92 % opacity, over 0.15 seconds, and back on release. The sidebar, copy and site-controls buttons and one with no highlight SHALL shrink whole instead, glyph included. With Reduce Motion on, a press SHALL show at once. A pinned extension's and the Site Control Center's tiles, pills and badges SHALL dim to three quarters instead.
 
 #### Scenario: Press
 - **WHEN** the user holds the mouse button down on a hovered tab's close button
@@ -84,6 +84,17 @@ While an icon button is pressed, its highlight SHALL shrink to 93 % of its size 
 - **WHEN** the pointer leaves the button during a press
 - **THEN** the button goes back to its resting look
 
+### Requirement: A button while its menu or popover is open
+A button that opens a menu SHALL open it on the press, so that one press, a move onto an item and a release choose it. While its menu or popover is open, an icon button SHALL look pressed, with its highlight, wherever the pointer is: a pull-down, back and forward with their history, the split button, the plus button and the site-controls button.
+
+#### Scenario: Press, move and release
+- **WHEN** the user presses the split button, moves onto Close This Tab while holding, and releases
+- **THEN** the menu closes and the tab closes
+
+#### Scenario: The site-controls button
+- **WHEN** the Site Control Center is open and the pointer is in it
+- **THEN** its button is still drawn pressed, with its highlight, until it closes
+
 ### Requirement: Glyphs that move with a press
 While back or forward is pressed, its arrow SHALL move 2.8 points the way it points. While reload is pressed, its arrow SHALL turn a quarter clockwise about its circle; stop SHALL stay as it is. Each SHALL spring there and back, and SHALL go back when the press leaves the button. With Reduce Motion on, they SHALL move at once.
 
@@ -96,11 +107,7 @@ While back or forward is pressed, its arrow SHALL move 2.8 points the way it poi
 - **THEN** its arrow moves a little to the left until the press ends
 
 ### Requirement: Tab titles and clicks in tooltips
-Resting the pointer on a tab row for about 2 seconds SHALL show a tooltip as `tab-names` defines: the tab's custom name, or else its full title with "Double-click to rename". A click on a control, including the right click that opens a context menu, SHALL put its tooltip away until the pointer leaves the control.
-
-#### Scenario: Full title of a tab
-- **WHEN** the pointer rests on the row of a tab without a custom name for 2 seconds
-- **THEN** a tooltip shows the tab's full title, and "Double-click to rename" below it
+A tooltip SHALL show a title in full as `tab-names` defines ("Titles in tooltips"). A click on a control, including the right click that opens a context menu, SHALL put its tooltip away until the pointer leaves the control.
 
 #### Scenario: Context menu on a tab
 - **WHEN** the user right-clicks a tab row and leaves its context menu open
@@ -453,14 +460,18 @@ Below the pinned section, the sidebar SHALL show a "New Tab" row and then every 
 - **THEN** the second window's list shows it too
 
 ### Requirement: "New Tab" while a new tab opens
-While the command bar is open for a new tab, the "New Tab" row SHALL be drawn as the active tab's: its fill, its shadow in Light Mode, and its plus and label in the titles' colour. The active tab's row, pinned or in Today, a split's included, SHALL then be drawn as one that isn't active, so that only "New Tab" is lit. VoiceOver SHALL still read the active tab's row as selected.
+While the command bar is open for a new tab, the "New Tab" row SHALL be drawn as the active tab's: its fill, its shadow in Light Mode, and its plus and label in the titles' colour. The active tab's row, pinned or in Today, a split's included, or the open favorite's tile, SHALL then be drawn as one that isn't active, so that only "New Tab" is lit. VoiceOver SHALL still read it as selected.
 
 #### Scenario: Opening the command bar
 - **WHEN** the window shows "News" and the user presses Cmd+T
 - **THEN** "New Tab" is drawn as the active row, and the row of "News" has no fill
 
+#### Scenario: A favorite is open
+- **WHEN** the window shows the favorite "Mail" and the user presses Cmd+T
+- **THEN** the tile of "Mail" looks as the other favorites' do, without its ring
+
 #### Scenario: Closing it
-- **WHEN** the user then presses Esc
+- **WHEN** the window shows "News" and the user closes the command bar with Esc
 - **THEN** the row of "News" is highlighted again, and "New Tab" isn't
 
 #### Scenario: The current URL
@@ -775,7 +786,7 @@ In the back and forward buttons' menus, the item of a page without a favicon SHA
 - **THEN** its item shows the square, and its title lines up with the other items' titles
 
 ### Requirement: Choosing a history entry
-Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab below the active tab, as a link opened in the background ("Links opened in the background"), and leave the active tab where it is.
+Choosing an entry in the history menu SHALL take the tab to that page. Choosing it with Cmd held SHALL open that page in a new background tab below the active tab, as a link opened in the background ("Links opened in the background"), and leave the active tab where it is. With Shift held too, the new tab SHALL be in front.
 
 #### Scenario: Going back two pages
 - **WHEN** the user has visited pages A, B and C in one tab, right-clicks back and chooses A
@@ -786,11 +797,15 @@ Choosing an entry in the history menu SHALL take the tab to that page. Choosing 
 - **THEN** a new tab opens below the active tab on that page, in the background, and the active tab doesn't navigate
 
 ### Requirement: Back and forward in a new tab
-Clicking back or forward with Cmd held SHALL open the page it would go to in a new tab in front, and SHALL leave the tab where it is.
+Clicking back or forward with Cmd held SHALL open the page it would go to as Cmd-choosing its entry in the history menu does ("Choosing a history entry"): in a new background tab, or in front with Shift held too, leaving the tab where it is.
 
 #### Scenario: Cmd+click on back
 - **WHEN** the user has gone from page A to page B in a tab and Cmd+clicks back
-- **THEN** a new tab in front shows A, and the first tab still shows B
+- **THEN** a new tab opens on A in the background, and the first tab still shows B
+
+#### Scenario: With Shift
+- **WHEN** the user then Cmd+Shift+clicks back
+- **THEN** a new tab in front shows A
 
 ### Requirement: Pinned extensions wrap to the sidebar's width
 Pinned extensions SHALL be tiles of equal width that fill the row. At most five SHALL fit across, and fewer if a tile would be under 29 points wide. They SHALL take as few rows as that allows and as few columns as those rows allow. A shorter last row SHALL stay at the leading edge with tiles of the same width.
@@ -962,6 +977,17 @@ A Today tab's context menu SHALL offer, with a divider between each group: Copy 
 - **WHEN** the user right-clicks a tab's row in an incognito window
 - **THEN** the menu offers Copy Link, a divider, Mute, a divider, Split with Tab, Duplicate, a divider, Close Tab and Close Tabs Below
 
+### Requirement: Mute in menus
+In every menu, a tab's, a pinned tab's, a favorite's, a split's page's and a selection's, Mute SHALL be enabled only while the tab makes sound, and Unmute SHALL take its place, always enabled, while the tab is muted. For several selected tabs, those that make no sound and aren't muted SHALL NOT count.
+
+#### Scenario: A quiet tab
+- **WHEN** the user right-clicks the row of a tab, pinned or not, that makes no sound
+- **THEN** the menu's Mute is disabled
+
+#### Scenario: A muted tab
+- **WHEN** the user right-clicks the row of a muted tab
+- **THEN** the menu offers Unmute, enabled
+
 ### Requirement: Plus menu
 The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line, New Split (⌃⇧=, `split-view`) and New Tab (⌘T), which opens the command bar as Cmd+T does: Arc's rows but Easel and Boost. Each row SHALL show an icon before its title, and its shortcut, if any, at its trailing end. Incognito and guest windows SHALL offer New Tab only.
 
@@ -1050,6 +1076,10 @@ New Tab SHALL be highlighted as the plus menu opens, as in Arc. The row under th
 - **WHEN** the user clicks New Tab in the popover
 - **THEN** the popover closes and the command bar opens for a new tab
 
+#### Scenario: Another press in the popover
+- **WHEN** the user presses New Tab in the open popover, moves onto New Folder while holding, and releases
+- **THEN** the popover closes and a new folder shows with its name field open, as in a menu
+
 ### Requirement: Keys in the plus menu
 The keyboard SHALL be the plus menu's while it's open, and go back where it was when it closes without a choice. While a row is highlighted, Up and Down SHALL move the highlight over the rows, going round the ends, and Return SHALL choose the highlighted row and close the popover. Once the pointer has left the rows and none is highlighted, Down SHALL highlight the first row that can be chosen and Up the last, and Return SHALL do nothing; Esc SHALL still close the popover.
 
@@ -1109,11 +1139,11 @@ The plus menu SHALL close on Esc, on a click outside it, on a click on the plus 
 - **THEN** the popover shows without a fade
 
 ### Requirement: The plus button while its menu is open
-While the plus menu is open, the plus button's glyph SHALL be a ×: the plus SHALL start to turn into it as soon as the popover opens, and back as soon as it closes, each way on a spring that goes a little past its end and settles. The button SHALL show its hover fill meanwhile, wherever the pointer is. With Reduce Motion, the glyph SHALL change without turning. VoiceOver SHALL read the button as a menu button named "New" either way, and the popover's rows as a menu's items.
+While the plus menu is open, the plus button's glyph SHALL be a ×: the plus SHALL start to turn into it as soon as the popover opens, and back as soon as it closes, each way on a spring that goes a little past its end and settles, or without turning with Reduce Motion. The button SHALL look pressed meanwhile ("A button while its menu or popover is open"). VoiceOver SHALL read it as a menu button named "New" either way, and the popover's rows as a menu's items.
 
 #### Scenario: Opening
 - **WHEN** the user clicks the plus button
-- **THEN** the plus turns an eighth of a turn into a ×, going a little past it and back, and the button keeps its hover fill as the pointer moves onto the popover
+- **THEN** the plus turns an eighth of a turn into a ×, going a little past it and back, and the button keeps its highlight as the pointer moves onto the popover
 
 #### Scenario: Closing
 - **WHEN** the plus menu closes
@@ -1211,7 +1241,7 @@ A Today tab or pinned tab dropped in the list's empty space below the last Today
 - **THEN** "Docs" stays where it was
 
 ### Requirement: Opening on the release
-A Today tab's, a pinned tab's or a split's row SHALL show its tab or split as the primary mouse button is released over it, not as it goes down, so that it can be dragged without opening. It SHALL NOT wait for a second click. A folder's row and the "New Tab" row SHALL act on the release too. A press that becomes a drag, one on a row's button and one with Control held SHALL open nothing. A press with Command or Shift held SHALL follow `tab-selection` instead.
+A Today tab's, a pinned tab's or a split's row SHALL show its tab or split as the primary mouse button is released over it, not as it goes down, so that it can be dragged without opening. It SHALL NOT wait for a second click. A folder's row and the "New Tab" row SHALL act on the release too. A press on a row's button or with Control held SHALL open nothing, nor SHALL a drag but one "A row let go in its own place" ends. A press with Command or Shift held SHALL follow `tab-selection` instead.
 
 #### Scenario: Holding the button
 - **WHEN** "Mail" is the active tab and the user presses the mouse button on the row of the Today tab "News" and holds it
@@ -1248,6 +1278,25 @@ A Today tab's, a pinned tab's or a split's row SHALL show its tab or split as th
 #### Scenario: With Command held
 - **WHEN** "Mail" is the active tab and the user presses the row of "News" with Command held
 - **THEN** "Mail" is still the active tab, and "News" is selected with it
+
+### Requirement: A row let go in its own place
+A Today tab's, a pinned tab's or a split's row dragged by itself and dropped in the list where it stays where it was SHALL act as its click does: its tab or split shows, and a selection ends. A drag cancelled with Esc or let go outside the list, one that moves the row or makes something of it, and one that carries several selected rows SHALL open nothing.
+
+#### Scenario: A click that strays
+- **WHEN** "Mail" is the active tab and the user presses the row of "News", moves the pointer 6 pt and releases it, still over that row
+- **THEN** "News" is the active tab, in the place it had
+
+#### Scenario: Back from another place
+- **WHEN** the user drags the row of "News" down the list and back, and drops it over its own row
+- **THEN** "News" is the active tab, in the place it had
+
+#### Scenario: Cancelled
+- **WHEN** the user drags the row of "News" and presses Esc
+- **THEN** the row goes back, and "Mail" is still the active tab
+
+#### Scenario: Several rows
+- **WHEN** "Mail" is active, "News" and "Docs" are selected with it, and the user drags the three and drops them where they are
+- **THEN** nothing moves, and "Mail" is still the active tab
 
 ### Requirement: The row a release acts on
 The release SHALL act on the row that was pressed, wherever it's listed by then, and only over that row: released off it, or once it has left the list, the press SHALL do nothing.
@@ -1514,14 +1563,14 @@ The dot's red core SHALL fade to about a third of its opacity and back every 1.5
 - **THEN** the core stays at full red
 
 ### Requirement: The recording dot explains itself
-The recording dot SHALL have the tooltip "This tab is using your camera or microphone", or, in a split's chip or on a favorite's tile, "This tab is being shared" while the page is shared, whatever else it uses, in Clair's language, and VoiceOver SHALL read the same text for it, before the tab's title. Clicking the dot SHALL do what clicking its row or tile there does.
+The recording dot SHALL have the tooltip "This tab is using your camera or microphone", or, on a favorite's tile, "This tab is being shared" while the page is shared, whatever else it uses, in Clair's language, and VoiceOver SHALL read the same text for it, before the tab's title. Clicking the dot SHALL do what clicking its row or tile there does.
 
 #### Scenario: Tooltip
 - **WHEN** the user rests the pointer on a row's recording dot
 - **THEN** the tooltip "This tab is using your camera or microphone" shows
 
 #### Scenario: Tooltip of a shared tab
-- **WHEN** the user rests the pointer on the recording dot of a split's chip whose page is shared
+- **WHEN** the user rests the pointer on the recording dot of a favorite whose page is shared
 - **THEN** the tooltip "This tab is being shared" shows
 
 #### Scenario: Clicking the dot

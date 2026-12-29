@@ -549,7 +549,7 @@ While the pointer rests on a closed folder's row, a popover SHALL show beside th
 - **THEN** the popover shows beside the revealed sidebar
 
 ### Requirement: The popover's tabs
-The popover SHALL list every pinned tab in the folder, at any depth, in the sidebar's order, as one flat list without rows for the folders in it, and each pinned split as one row. A row SHALL show the tab's icon and its name, or else its title. A split's SHALL show an icon for each page, 20 points apart, and its name, or else both titles with a line between, the longer cut first where they don't fit. A tab without a favicon SHALL show a globe, or a spinner while its page loads.
+The popover SHALL list every pinned tab in the folder, at any depth, in the sidebar's order, as one flat list without rows for the folders in it, and each pinned split as one row. A row SHALL show the tab's icon and its name, or else its title, as its row in the sidebar does. A split's SHALL show an icon for each page, 20 points apart, and its name, or else both titles with a line between, the longer cut first where they don't fit.
 
 #### Scenario: The order
 - **WHEN** "Docs" holds "Spec" and then "Plan", and "Plan" was shown last
@@ -567,9 +567,16 @@ The popover SHALL list every pinned tab in the folder, at any depth, in the side
 - **WHEN** the user has named that split "Reading"
 - **THEN** its row shows both icons and "Reading"
 
+### Requirement: Icons in the popover
+A row's icon in the popover SHALL be the one the tab's row in the sidebar shows (`pinned-tabs`): away from its pinned URL, the current page's. A tab without a favicon SHALL show the faint square of "A row without a favicon" (`sidebar`), or a spinner while its page loads.
+
+#### Scenario: Away from the pinned URL
+- **WHEN** "Spec", in the closed folder "Docs", shows a page of another site
+- **THEN** its row in the popover shows that page's icon and title
+
 #### Scenario: A tab without a favicon
 - **WHEN** "Docs" holds "Spec", whose page has no favicon and isn't loading
-- **THEN** the row of "Spec" in the popover shows a globe before its name
+- **THEN** the row of "Spec" in the popover shows a faint square before its name
 
 ### Requirement: Buttons on the popover's rows
 A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") on the selected tab and × ("Remove Pin") on any other, its page open or not, as `pinned-tabs` defines. On a split it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.

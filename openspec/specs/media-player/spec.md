@@ -72,7 +72,7 @@ Every regular window SHALL show the cards of the tabs every regular window holds
 - **THEN** each window shows the card of its own tab alone, and a second incognito window shows neither
 
 ### Requirement: When a card goes
-A tab's card SHALL stay while its media is paused. It SHALL go when the tab closes and while the tab shows. When the media ends, or the page stops offering it, as by navigating away, the card SHALL show as paused and SHALL go 2.5 seconds later, unless the tab has media again by then, as a playlist's next track, which SHALL keep the card and its place.
+A tab's card SHALL stay while its media is paused. It SHALL go when the tab closes, when another page takes the place of the one that played, and while the tab shows. When the media ends on its page, or the page stops offering it, the card SHALL show as paused and SHALL go 2.5 seconds later, unless the tab has media again by then, as a playlist's next track, which SHALL keep the card and its place.
 
 #### Scenario: Paused
 - **WHEN** the user pauses a background tab's media
@@ -91,8 +91,8 @@ A tab's card SHALL stay while its media is paused. It SHALL go when the tab clos
 - **THEN** its card stays, with the pause glyph once the next one plays
 
 #### Scenario: Navigated away
-- **WHEN** a background tab with a card navigates to a page without media
-- **THEN** its card goes within 2.5 seconds
+- **WHEN** a background tab with a card goes to another page, without media
+- **THEN** its card goes at once
 
 ### Requirement: The card's place
 The cards SHALL sit at the bottom of the sidebar, across its width with the inset the update banner has, directly above the update banner when one shows and above the footer otherwise. The tab list SHALL end above them. They SHALL show in incognito and guest windows too, for those windows' tabs.

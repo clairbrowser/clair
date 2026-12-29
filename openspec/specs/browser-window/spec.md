@@ -301,7 +301,7 @@ Hovering a link SHALL show its URL in a small capsule at the bottom-leading corn
 - **THEN** the link's URL fades in at the Peek's bottom-leading corner
 
 ### Requirement: A long address in the link status
-The link status SHALL be at most 528 points wide, with a longer address cut in its middle, until the pointer has been on the link for a second. It SHALL then grow at once to show the whole address, up to the width of the page less 12 points. Another link SHALL start over.
+The link status SHALL be at most 528 points wide, with a longer address cut in its middle, until the pointer has been on the link for a second. It SHALL then grow at once to show the whole address, up to 8 points from the page's trailing edge, as far as it starts from the leading one. Another link SHALL start over.
 
 #### Scenario: Resting on a long link
 - **WHEN** the pointer rests on a link whose address is wider than 528 points, in a wide window

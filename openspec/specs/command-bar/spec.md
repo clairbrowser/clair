@@ -208,7 +208,7 @@ Once Up or Down moved the selection, the list SHALL stay as it is until the user
 - **THEN** its row leaves the list, no other comes in, and the row that was selected still is
 
 ### Requirement: Selecting with the pointer
-The pointer SHALL select the row it moves over, and clicking a row SHALL choose it. A row that comes under a pointer that hasn't moved since the list changed SHALL NOT be selected. The gap between two rows SHALL take no hover and no click. The field SHALL keep its text and icon as the pointer selects.
+The pointer SHALL select the row it moves over, and clicking a row SHALL choose it, as Return would with the same modifier keys held ("Opening a row in another tab", "Opening a row in a split"). A row that comes under a pointer that hasn't moved since the list changed SHALL NOT be selected. The gap between two rows SHALL take no hover and no click. The field SHALL keep its text and icon as the pointer selects.
 
 #### Scenario: Moving over a row
 - **WHEN** the user types a query and moves the pointer over the third row
@@ -224,6 +224,10 @@ Shift+Return SHALL open the selected row in a new tab in front, also from a comm
 #### Scenario: Several in the background
 - **WHEN** the user presses Cmd+L, types a query, presses Command+Return, then Down and Command+Return
 - **THEN** the first two rows' pages open in two background tabs, and the command bar is still open over the page
+
+#### Scenario: With the pointer
+- **WHEN** the user presses Cmd+T, types a query and Command+clicks the second row, then the third
+- **THEN** their pages open in two background tabs, and the command bar is still open over the page
 
 #### Scenario: Shift+Return
 - **WHEN** the user presses Cmd+L, types `example.org` and presses Shift+Return
@@ -264,7 +268,7 @@ When the query starts with a search engine's keyword, the command bar SHALL offe
 - **THEN** the offer hides and Tab does nothing, and Up shows it again
 
 ### Requirement: The colour of a site search
-In a site search, the engine's name SHALL be white on a pill of the site's colour. The colour SHALL be Clair's own for a well-known site, whichever keyword its engine has; for any other, the main colour of the engine's icon; and the accent colour without an icon, or with one that's black, white or grey.
+In a site search, the engine's name SHALL be white on a pill of the site's colour. The colour SHALL be Clair's own for a well-known site, whichever keyword its engine has; for any other, the main colour of the engine's icon; and the accent colour without an icon, or with one that's black, white or grey. In Dark Mode, the pill of a site whose colour is black, X's, SHALL be light grey with dark text.
 
 #### Scenario: A well-known site
 - **WHEN** a new profile's user types `you` and presses Tab

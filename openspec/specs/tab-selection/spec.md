@@ -45,7 +45,7 @@ The selection SHALL hold rows of the tab list of the Space the window shows: Tod
 - **THEN** the tile does what a Cmd+click on it did before, and it isn't selected
 
 ### Requirement: The active tab's row is selected
-While a row is selected, the row of the window's active tab SHALL count as selected with it: a drag, the menu and Cmd+W include it, unless it was taken out. A Cmd+click on it SHALL take it out, and another, or a Shift+click's range over it, SHALL put it back; the tab stays active. While the active tab has no row in the list, as a favorite's, the selection SHALL be the picked rows alone.
+While a row is selected, the row of the window's active tab SHALL count as selected with it: a drag, the menu and Cmd+W include it, and a Cmd+click on it SHALL NOT take it out. While the active tab has no row in the list, as a favorite's, the selection SHALL be the picked rows alone.
 
 #### Scenario: Counted with the others
 - **WHEN** "Mail" is the active Today tab and the user Cmd+clicks "News" and "Docs", then right-clicks "News"
@@ -53,11 +53,7 @@ While a row is selected, the row of the window's active tab SHALL count as selec
 
 #### Scenario: Cmd+click on the active tab's row
 - **WHEN** "Mail" is active, "News" is selected, and the user Cmd+clicks the row of "Mail"
-- **THEN** "Mail" is still active, showing its page, and "News" alone is selected
-
-#### Scenario: Cmd+click on it again
-- **WHEN** the user then Cmd+clicks the row of "Mail" once more
-- **THEN** "Mail" and "News" are selected
+- **THEN** nothing changes: "Mail" is still active, showing its page, and both are selected
 
 #### Scenario: Cmd+click on it with no other row selected
 - **WHEN** "Mail" is active, no row is selected, and the user Cmd+clicks its row
@@ -87,15 +83,11 @@ A click with Shift held on a row SHALL select every listed row from the anchor t
 - **THEN** "A" and "C" to "F" are selected, and "B" isn't
 
 ### Requirement: A selected row's look
-A selected row SHALL show a fill of its own, about twice as dark as the fill of a row under the pointer, as in Arc, in a window that is key or not, and the active tab's row SHALL keep its own look, unless it was taken out of the selection: it then looks as any row that isn't selected. A selected row under the pointer SHALL keep that fill and show its buttons as any row does.
+A selected row SHALL show a fill of its own, about twice as dark as the fill of a row under the pointer, as in Arc, in a window that is key or not, and the active tab's row SHALL keep its own look. A selected row under the pointer SHALL keep that fill and show its buttons as any row does.
 
 #### Scenario: Selected and active
 - **WHEN** "Mail" is active and "News" is selected
 - **THEN** the row of "News" has the selection's fill with the pointer elsewhere, and the row of "Mail" looks as an active tab's does
-
-#### Scenario: The active tab's row taken out
-- **WHEN** "Mail" is active, "News" is selected, and the user Cmd+clicks the row of "Mail" and moves the pointer away
-- **THEN** the row of "Mail" has no fill, until it's selected again or the selection ends
 
 #### Scenario: Beside a row under the pointer
 - **WHEN** "News" is selected and the pointer is over the row of "Blog", which isn't
@@ -257,7 +249,7 @@ While more than one row is selected, a right click or Control+click on a selecte
 - **THEN** the menu closes and the rows are still selected
 
 ### Requirement: The menu of selected tabs
-For a selection without a folder, the menu SHALL offer, with a divider between each group: Copy Links, and Pin Tabs when every row is in Today; Mute or Unmute, Duplicate, Move to › (`spaces`) and New Folder with N Items; Remove Pins when every row is pinned, and otherwise Close Tabs. Mute SHALL be disabled while no selected tab's page is open. It SHALL NOT offer Rename…, Split with Tab ›, Edit Pinned Page ›, Unpin Tabs or Close Tabs Below.
+For a selection without a folder, the menu SHALL offer, with a divider between each group: Copy Links, and Pin Tabs when every row is in Today; Mute or Unmute, Duplicate, Move to › (`spaces`) and New Folder with N Items; Remove Pins when every row is pinned, and otherwise Close Tabs. It SHALL NOT offer Rename…, Split with Tab ›, Edit Pinned Page ›, Unpin Tabs or Close Tabs Below.
 
 #### Scenario: Three Today tabs
 - **WHEN** the user right-clicks one of three selected Today tabs
@@ -277,7 +269,7 @@ For a selection without a folder, the menu SHALL offer, with a divider between e
 
 #### Scenario: No open page
 - **WHEN** two pinned tabs without open pages are selected
-- **THEN** Mute is disabled, as in a pinned tab's own menu (`pinned-tabs`), and the menu still ends with Remove Pins
+- **THEN** Mute is disabled, as in a pinned tab's own menu, and the menu still ends with Remove Pins
 
 ### Requirement: The menu of a selection with a folder
 For a selection with a folder in it, the menu SHALL offer Copy Links, then a divider, Move to › with the other Spaces alone, since favorites hold no folders, and New Folder with N Items, then a divider and Remove, whether or not a selected tab's page is open. Move to › SHALL be absent with one Space. New Folder with N Items SHALL be disabled when a selected folder would then nest deeper than folders may (`tab-folders`).
@@ -299,7 +291,7 @@ For a selection with a folder in it, the menu SHALL offer Copy Links, then a div
 - **THEN** the menu has no Move to
 
 ### Requirement: Commands act on every selected row
-Each command of the selection's menu SHALL do to every selected row, in the list's order, what the same command does to one row (`sidebar`, `pinned-tabs`, `favorites`, `spaces`, `tab-folders`). Copy Links SHALL copy the URLs one per line: both pages of a split, and every tab of a selected folder. Mute SHALL mute every selected tab with an open page, playing sound or not, and the item SHALL read Unmute, and unmute them, when all of them are muted.
+Each command of the selection's menu SHALL do to every selected row, in the list's order, what the same command does to one row (`sidebar`, `pinned-tabs`, `favorites`, `spaces`, `tab-folders`). Copy Links SHALL copy the URLs one per line: both pages of a split, and every tab of a selected folder. Mute SHALL mute every selected tab with an open page, playing sound or not, and Unmute SHALL unmute them (`sidebar`, "Mute in menus").
 
 #### Scenario: Copy Links
 - **WHEN** "News" and "Docs" are selected with the active "Mail", listed in the order "Mail", "News", "Docs", and the user chooses Copy Links
