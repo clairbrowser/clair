@@ -1606,6 +1606,9 @@ final class FakeBrowser: NSObject, ClairBrowser {
         }
         if panes.count == 2, host.tab(panes[0])?.splitPartnerID != panes[1] {
           host.setSplit(panes[0], panes[1], ratio: split.ratio)
+          // The pane opened last has the focus, as in Chromium.
+          setActive(panes[1])
+          return
         }
         showSplit(of: panes[0])
         return

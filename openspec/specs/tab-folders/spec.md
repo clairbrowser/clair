@@ -668,7 +668,7 @@ The first row SHALL be highlighted as the popover shows and after each change of
 
 #### Scenario: A split that isn't open
 - **WHEN** the user clicks the row of a split of "News" and "Plan" whose pages aren't open
-- **THEN** both load as a split, with the keyboard in the page of "News"
+- **THEN** both load as a split, with the keyboard in the page of "Plan", as from its row in the sidebar
 
 #### Scenario: Return with no match
 - **WHEN** the popover shows "No tabs matching that search", and the user presses Return

@@ -773,17 +773,17 @@ struct FavoritesViewTests {
     let tile = try #require(view.tiles.first)
     let focused = { self.w.host.tab(self.w.model.activeTabID)?.pinID }
     // Not open: as its row opens it.
-    try click(tile, at: 0.75)
-    #expect(focused() == pins[0])
-    for pin in pins { try navigateAway(pin) }
-    w.controller.focusPane(try #require(w.host.boundTab(of: pins[1])).tabID)
-    w.browser.activate(tab: w.browser.addTab(title: "Other", url: "https://other.example/").tabID)
-    settle()
     try click(tile, at: 0.25)
     #expect(focused() == pins[1])
-    try click(tile, at: 0.25, count: 2)
-    #expect(goesBack(pins[0]) == 1 && goesBack(pins[1]) == 0)
-    #expect(focused() == pins[1])
+    for pin in pins { try navigateAway(pin) }
+    w.controller.focusPane(try #require(w.host.boundTab(of: pins[0])).tabID)
+    w.browser.activate(tab: w.browser.addTab(title: "Other", url: "https://other.example/").tabID)
+    settle()
+    try click(tile, at: 0.75)
+    #expect(focused() == pins[0])
+    try click(tile, at: 0.75, count: 2)
+    #expect(goesBack(pins[1]) == 1 && goesBack(pins[0]) == 0)
+    #expect(focused() == pins[0])
   }
 
   /// sidebar, "\"New Tab\" while a new tab opens": the open favorite's tile
