@@ -9,7 +9,8 @@ import AppKit
 /// suite and the probe's launcher set it; a shipped Clair never does. At the
 /// end of a turn of the run loop, at most once a second, it lays out each
 /// watched window, and its child windows, walks their views, and logs an
-/// error naming each view whose layout is ambiguous, once.
+/// error naming each view whose layout is ambiguous, and still is a tenth of
+/// a second later, once.
 /// `tests/runtime/run.sh` and `tests/probe/resize-walk.sh` fail on the error,
 /// which starts with `LayoutCheck.marker`.
 ///
@@ -28,9 +29,14 @@ final class LayoutCheck {
 
   private let report: (String) -> Void
   private let interval: TimeInterval
+  /// How soon it looks again at a view it found ambiguous.
+  private var secondLook: TimeInterval { min(interval, 0.1) }
   private var windows = NSHashTable<NSWindow>.weakObjects()
   /// The views already reported, so each is reported once.
   private var reported = NSHashTable<NSView>.weakObjects()
+  /// The views the last check found ambiguous for the first time, which the
+  /// next one reports if they still are.
+  private var suspects = NSHashTable<NSView>.weakObjects()
   private var observer: CFRunLoopObserver?
   private var lastCheck = Date.distantPast
 
@@ -88,17 +94,26 @@ final class LayoutCheck {
 
   private func checkIfDue() {
     let now = Date()
-    guard now.timeIntervalSince(lastCheck) >= interval else { return }
+    let wait = suspects.anyObject == nil ? interval : secondLook
+    guard now.timeIntervalSince(lastCheck) >= wait else { return }
     lastCheck = now
     check()
+    guard suspects.anyObject != nil else { return }
+    // A turn of the run loop to look again in, when nothing else brings one.
+    DispatchQueue.main.asyncAfter(deadline: .now() + secondLook) {}
   }
 
-  /// Reports each view of the watched windows whose layout is ambiguous and
-  /// that wasn't reported yet. It lays each window out first, as AppKit is
+  /// Reports each view of the watched windows whose layout is ambiguous, as
+  /// the check before found it too, and that wasn't reported yet. Once isn't
+  /// enough: a view whose constraints decide everything can read as ambiguous
+  /// for a moment, as the command bar did in a new Space, with every view in it
+  /// at its right place. It lays each window out first, as AppKit is
   /// about to: AppKit doesn't always lay a window out in the turn a view was
   /// added to it, and until its first pass a view has no size in the layout,
   /// so a sound one reads as ambiguous, as a toast did at {{0, 0}, {0, 0}}.
   func check() {
+    let suspected = suspects
+    suspects = .weakObjects()
     var seen = Set<ObjectIdentifier>()
     var queue = windows.allObjects
     while let window = queue.popLast() {
@@ -107,6 +122,10 @@ final class LayoutCheck {
       guard window.isVisible else { continue }
       window.layoutIfNeeded()
       for view in Self.ambiguousViews(in: window) where !reported.contains(view) {
+        guard suspected.contains(view) else {
+          suspects.add(view)
+          continue
+        }
         reported.add(view)
         report(Self.message(for: view))
       }
