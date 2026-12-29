@@ -865,12 +865,12 @@ struct SidebarFooterTests {
     w.browser.setDownloads([FakeDownload(id: "a", fileName: "a.txt", state: .complete)])
     settle()
     #expect(button.accessibilityLabel() == "Downloads")
+    w.browser.downloadedFiles["a"] = URL(filePath: "/nowhere/a.txt")
     button.hoverChanged(true)
     #expect(w.model.isDownloadsListOpen)
     #expect(button.help == "Open downloads folder")
     button.hoverChanged(false)
     w.browser.latestDownload = "a"
-    w.browser.downloadedFiles["a"] = URL(filePath: "/nowhere/a.txt")
     button.hoverChanged(true)
     #expect(button.help == "Show latest download in Finder")
     button.hoverChanged(false)

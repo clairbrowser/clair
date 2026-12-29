@@ -14,8 +14,8 @@ import ClairHost
 /// between the two stays over it; it takes no clicks there.
 ///
 /// It reads the model's downloads as it updates its constraints, keeping each row
-/// by its download. Opening and closing, asking where the files are and saying that
-/// they were seen follow the model in a `ModelEffect`.
+/// by its download. Opening and closing, and saying that they were seen, follow the
+/// model in a `ModelEffect`.
 final class DownloadsListView: NSView {
   private typealias M = Metrics.DownloadsList
   /// How far below its rows it reaches: over the room under them and the footer's
@@ -29,9 +29,6 @@ final class DownloadsListView: NSView {
   private let stack = NSStackView()
   /// The rows, the newest last.
   private(set) var rows: [DownloadRowView] = []
-  /// Where each finished download's file was when the list last looked: as it
-  /// opened, or as the download finished or was used since.
-  private var files: [String: DownloadFile] = [:]
   /// How many rows there's room for, which the root says as it's laid out.
   var room = DownloadsLogic.maximumRows {
     didSet { if room != oldValue { needsUpdateConstraints = true } }
@@ -117,22 +114,15 @@ final class DownloadsListView: NSView {
 
   private func followModel() {
     let isOpen = model.isDownloadsListOpen
-    let downloads = isOpen ? model.downloads : []
+    // The clock runs while a finished one shows.
+    _ = isOpen ? model.listedDownloads : []
     let hasUnseen = isOpen && model.hasUnseenDownloads
-    ModelEffect.untracked { [weak self] in self?.follow(isOpen: isOpen, downloads: downloads, hasUnseen: hasUnseen) }
+    ModelEffect.untracked { [weak self] in self?.follow(isOpen: isOpen, hasUnseen: hasUnseen) }
   }
 
-  private func follow(isOpen: Bool, downloads: [any ClairDownload], hasUnseen: Bool) {
+  private func follow(isOpen: Bool, hasUnseen: Bool) {
     let changes = isOpen != self.isOpen
-    if isOpen {
-      // Each time it opens, and not on a timer: it costs a look at the disk.
-      if changes { files = [:] }
-      for download in downloads.prefix(DownloadsLogic.maximumRows)
-      where download.state == .complete && files[download.downloadID] == nil {
-        look(for: download.downloadID)
-      }
-      if changes || hasUnseen { actions?.downloadsListOpened() }
-    }
+    if isOpen, changes || hasUnseen { actions?.downloadsListOpened() }
     if changes {
       self.isOpen = isOpen
       if isOpen { open() } else { close() }
@@ -140,23 +130,11 @@ final class DownloadsListView: NSView {
     followClock()
   }
 
-  /// Asks where a finished download's file is now.
-  @discardableResult
-  private func look(for downloadID: String) -> URL? {
-    let url = actions?.downloadedFile(downloadID)
-    let file = url.map(DownloadFile.at) ?? .gone
-    if files[downloadID] != file {
-      files[downloadID] = file
-      needsUpdateConstraints = true
-    }
-    return url
-  }
-
   /// The model's newest downloads, each row kept by its download. What the column
   /// holds changes here, not in a layout pass. A list that's closing keeps the
   /// rows it had.
   override func updateConstraints() {
-    if model.isDownloadsListOpen { showDownloads(DownloadsLogic.listed(model.downloads, room: room)) }
+    if model.isDownloadsListOpen { showDownloads(DownloadsLogic.listed(model.listedDownloads, room: room)) }
     super.updateConstraints()
   }
 
@@ -171,7 +149,7 @@ final class DownloadsListView: NSView {
     var shown: [DownloadRowView] = []
     for download in downloads {
       let row = kept.removeValue(forKey: download.downloadID) ?? makeRow(download.downloadID)
-      row.show(download, file: files[download.downloadID])
+      row.show(download, file: model.listedFile(ofDownload: download.downloadID))
       shown.append(row)
     }
     for row in kept.values { row.removeFromSuperview() }
@@ -197,12 +175,7 @@ final class DownloadsListView: NSView {
     let row = DownloadRowView(downloadID: downloadID)
     row.actions = actions
     row.isListOpen = isOpen
-    row.onOpen = { [weak self] in
-      // A file that's gone since the list opened shows so, and doesn't open.
-      guard let self, self.look(for: downloadID) != nil else { return }
-      self.actions?.openDownload(downloadID)
-    }
-    row.findFile = { [weak self] in self?.look(for: downloadID) }
+    row.findFile = { [weak self] in self?.model.file(ofDownload: downloadID) }
     row.onHold = { [weak self] isHeld in
       guard let self else { return }
       // Where the pointer is by now, which decides whether the list stays.
@@ -318,7 +291,7 @@ final class DownloadsListView: NSView {
 
   /// Runs while the list is open with a file that came a while ago.
   private func followClock() {
-    guard isOpen, window != nil, model.downloads.contains(where: { $0.state == .complete }) else {
+    guard isOpen, window != nil, model.listedDownloads.contains(where: { $0.state == .complete }) else {
       clock?.invalidate()
       clock = nil
       return
@@ -349,20 +322,15 @@ final class DownloadsListView: NSView {
 
 /// A download: its picture, its name over its status, and what can be done with it
 /// at the trailing end. The whole row takes the pointer's fill. VoiceOver reads it
-/// as one element. A click on it, away from its buttons, opens a file that's there,
-/// and a drag takes the file out. A finished one's menu does the same, and takes the
-/// download off the list.
-///
-/// A file that's gone has its name struck through, and its row offers only to
-/// leave the list.
+/// as one element. A click on a finished one, away from its button, opens its file,
+/// and a drag takes the file out. Its menu is `DownloadMenu`'s.
 final class DownloadRowView: NSView, NSDraggingSource {
   private typealias M = Metrics.DownloadsList
 
   let downloadID: String
   weak var actions: (any WindowActions)?
-  /// Opens the file.
-  var onOpen: () -> Void = {}
-  /// Where the file is, as a drag starts or the menu opens, or nil when it's gone.
+  /// Where the file is, as a drag starts or the menu opens, or nil when it's gone,
+  /// or not there yet.
   var findFile: () -> URL? = { nil }
   /// The list has to stay open, wherever the pointer is, while the file is dragged
   /// or the menu is open.
@@ -382,7 +350,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
 
   /// What it shows.
   private var download: (any ClairDownload)?
-  private var file: DownloadFile?
+  private var file: URL?
   private(set) var control = DownloadsLogic.Control.none
   private var fileName = ""
 
@@ -418,8 +386,8 @@ final class DownloadRowView: NSView, NSDraggingSource {
     }
     keepButton.show(.keep)
     deleteButton.show(.delete)
-    keepButton.onClick = { [weak self] in self?.keepDownload() }
-    deleteButton.onClick = { [weak self] in self?.discardDownload() }
+    keepButton.onClick = { [weak self] in self?.run(.keep) }
+    deleteButton.onClick = { [weak self] in self?.run(.delete) }
     symbolButton.onClick = { [weak self] in self?.symbolButtonClicked() }
     for view in [picture, name, status, controls] as [NSView] { addSubview(constrained: view) }
     // The text is cut short below the sidebar's chosen width, which gives a
@@ -453,19 +421,17 @@ final class DownloadRowView: NSView, NSDraggingSource {
   // MARK: The download
 
   /// Whether there's a file to open and to drag.
-  private var hasFile: Bool { isFinished && !isGone }
   private var isFinished: Bool { download?.state == .complete && download?.needsDecision == false }
-  var isGone: Bool { file == .gone }
 
   /// Shows the download as it is now, with its file where it was found.
-  func show(_ download: any ClairDownload, file: DownloadFile?) {
+  func show(_ download: any ClairDownload, file: URL?) {
     self.download = download
     let isNewFile = file != self.file
     self.file = file
     // Its present name, once it's finished.
-    if case .at(let url) = file { fileName = url.lastPathComponent } else { fileName = download.fileName }
-    control = DownloadsLogic.control(for: download, isGone: isGone)
-    showName()
+    fileName = file?.lastPathComponent ?? download.fileName
+    if name.stringValue != fileName { name.stringValue = fileName }
+    control = DownloadsLogic.control(for: download)
     updateStatus()
     showPicture(of: download, isNewFile: isNewFile)
     keepButton.isHidden = control != .decision
@@ -477,26 +443,6 @@ final class DownloadRowView: NSView, NSDraggingSource {
       end.constant = control == .none ? M.buttonInset - M.textTrailing : -M.textTrailing
     }
   }
-
-  private func showName() {
-    let struck = isGone
-    guard name.stringValue != fileName || (name.attributedStringValue.length > 0 && struck != nameIsStruck) else { return }
-    nameIsStruck = struck
-    guard struck else {
-      name.stringValue = fileName
-      return
-    }
-    // An attributed string brings its own font, colour and cut.
-    let style = NSMutableParagraphStyle()
-    style.lineBreakMode = .byTruncatingMiddle
-    name.attributedStringValue = NSAttributedString(
-      string: fileName,
-      attributes: [
-        .font: NSFont.systemFont(ofSize: M.nameFontSize), .foregroundColor: DownloadsInk.nameColor,
-        .strikethroughStyle: NSUnderlineStyle.single.rawValue, .paragraphStyle: style,
-      ])
-  }
-  private(set) var nameIsStruck = false
 
   /// The status as it reads now: a finished file's says how long ago it came.
   func updateStatus() {
@@ -511,28 +457,32 @@ final class DownloadRowView: NSView, NSDraggingSource {
     case .warning: picture.content = .warning
     case .none: picture.content = .none
     case .file:
-      guard isNewFile else { return }
-      switch file {
-      case .at(let url):
-        let image = DownloadThumbnails.shared.picture(of: url, scale: window?.backingScaleFactor ?? 2) {
-          [weak self] image in
-          guard let self, self.file == .at(url) else { return }
-          self.picture.content = .image(image, opacity: 1)
-        }
-        picture.content = .image(image, opacity: 1)
-      case .gone: picture.content = .image(DownloadThumbnails.typeIcon(ofFileNamed: fileName), opacity: 0.5)
-      case nil: picture.content = .none
+      guard isNewFile, let file else { return }
+      let image = DownloadThumbnails.shared.picture(of: file, scale: window?.backingScaleFactor ?? 2) {
+        [weak self] image in
+        guard let self, self.file == file else { return }
+        self.picture.content = .image(image)
       }
+      picture.content = .image(image)
     }
   }
 
   // MARK: Actions
 
-  private func keepDownload() { actions?.keepDownload(downloadID) }
-  /// Deletes the file of a download Clair warns about. A finished one only leaves the
-  /// list and the history: its file stays.
-  private func discardDownload() { actions?.discardDownload(downloadID) }
-  private func showInFinder() { actions?.showDownloadInFinder(downloadID) }
+  private func open() { actions?.openDownload(downloadID) }
+
+  /// What the menu, the buttons and VoiceOver do.
+  private func run(_ item: DownloadMenu.Item) {
+    switch item {
+    case .open: open()
+    case .copy: actions?.copyDownload(downloadID)
+    case .showInFinder: actions?.showDownloadInFinder(downloadID)
+    case .moveToTrash: actions?.trashDownload(downloadID)
+    case .cancel: actions?.cancelDownload(downloadID)
+    case .keep: actions?.keepDownload(downloadID)
+    case .delete, .removeFromList: actions?.discardDownload(downloadID)
+    }
+  }
 
   /// The symbol button's click: what it does as the press began, and nothing
   /// when the button has changed since, so a press on Cancel doesn't retry a
@@ -546,9 +496,9 @@ final class DownloadRowView: NSView, NSDraggingSource {
 
   private func runSymbolButton() {
     switch control {
-    case .cancel: actions?.cancelDownload(downloadID)
+    case .cancel: run(.cancel)
     case .retry: actions?.resumeDownload(downloadID)
-    case .showInFinder: showInFinder()
+    case .showInFinder: run(.showInFinder)
     case .decision, .none: break
     }
   }
@@ -565,7 +515,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
   override func draw(_ dirtyRect: NSRect) {
     let fill: NSColor? =
       if isDrawnForDrag { SidebarFill.hoverColor
-      } else if isListOpen, isPressed, hasFile { SidebarFill.activePillColor
+      } else if isListOpen, isPressed, isFinished { SidebarFill.activePillColor
       } else if showsHover || (isListOpen && isPressed) { SidebarFill.hoverColor
       } else { nil }
     guard let fill, let context = NSGraphicsContext.current?.cgContext else { return }
@@ -626,7 +576,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
   }
 
   override func mouseDragged(with event: NSEvent) {
-    guard hasFile, let start = pressPoint else { return }
+    guard isFinished, let start = pressPoint else { return }
     let point = event.locationInWindow
     guard hypot(point.x - start.x, point.y - start.y) > M.dragDistance else { return }
     pressPoint = nil
@@ -641,10 +591,10 @@ final class DownloadRowView: NSView, NSDraggingSource {
   }
 
   override func mouseUp(with event: NSEvent) {
-    let opens = pressPoint != nil && hasFile && bounds.contains(convert(event.locationInWindow, from: nil))
+    let opens = pressPoint != nil && isFinished && bounds.contains(convert(event.locationInWindow, from: nil))
     pressPoint = nil
     isPressed = false
-    if opens { onOpen() }
+    if opens { open() }
   }
 
   /// The whole row on the pointer's fill, for the drag's image.
@@ -675,19 +625,17 @@ final class DownloadRowView: NSView, NSDraggingSource {
 
   // MARK: The menu
 
-  /// A finished download's. A file that's gone can only leave the list.
+  /// What can be done with the download now. A finished one's file that's gone since
+  /// the list opened leaves nothing, and the row leaves the list.
+  private func menuGroups() -> [[DownloadMenu.Item]] {
+    download.map { DownloadMenu.groups(for: $0, file: findFile()) } ?? []
+  }
+
   override func menu(for event: NSEvent) -> NSMenu? {
-    guard isFinished else { return nil }
-    let isThere = findFile() != nil
-    func onFile(_ title: String, _ run: @escaping () -> Void) -> MenuBuilder.Entry {
-      isThere ? .action(title, run) : .disabled(title)
+    let groups = menuGroups().map { group in
+      group.map { item in MenuBuilder.Entry.action(item.title) { [weak self] in self?.run(item) } }
     }
-    return MenuBuilder.menu([
-      onFile(Self.openTitle) { [weak self] in self?.onOpen() },
-      onFile(RowSymbolButton.Symbol.showInFinder.help) { [weak self] in self?.showInFinder() },
-      .separator,
-      .action(Self.removeTitle) { [weak self] in self?.discardDownload() },
-    ])
+    return groups.isEmpty ? nil : MenuBuilder.menu(Array(groups.joined(separator: [.separator])))
   }
 
   override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
@@ -702,37 +650,10 @@ final class DownloadRowView: NSView, NSDraggingSource {
     onHold(false)
   }
 
-  /// Its own key: as a folder's state, VoiceOver reads the same English.
-  private static let openTitle = String(
-    localized: "Download menu: Open", defaultValue: "Open", bundle: #bundle,
-    comment: """
-      Menu item of a finished download in the sidebar's downloads list, and VoiceOver's name for the same action. A \
-      verb: opens the file.
-      """)
-  private static let removeTitle = String(
-    localized: "Remove from List", bundle: #bundle,
-    comment: """
-      Menu item of a finished download in the sidebar's downloads list. Takes the download off the list and out of the \
-      history, and leaves its file where it is.
-      """)
-
   // MARK: Accessibility
 
-  /// The parts VoiceOver reads, joined: the name and the status, and that a
-  /// file is gone, which the struck name shows.
-  private var spokenText: String {
-    var parts = [fileName, status.stringValue]
-    if isGone {
-      parts.append(
-        String(
-          localized: "Deleted", bundle: #bundle,
-          comment: """
-            What VoiceOver reads after the name of a file in the sidebar's downloads list that was deleted or moved to \
-            the Trash.
-            """))
-    }
-    return parts.joined(separator: ", ")
-  }
+  /// The parts VoiceOver reads, joined.
+  private var spokenText: String { [fileName, status.stringValue].joined(separator: ", ") }
 
   private var progress: Double? {
     if case .progress(let progress) = download.map(DownloadsLogic.picture(of:)) { return progress }
@@ -747,14 +668,14 @@ final class DownloadRowView: NSView, NSDraggingSource {
   /// A progress indicator while it downloads, a button with a file to open, and
   /// text otherwise.
   override func accessibilityRole() -> NSAccessibility.Role? {
-    progress != nil ? .progressIndicator : hasFile ? .button : .staticText
+    progress != nil ? .progressIndicator : isFinished ? .button : .staticText
   }
 
-  override func accessibilityLabel() -> String? { progress != nil || hasFile ? spokenText : nil }
+  override func accessibilityLabel() -> String? { progress != nil || isFinished ? spokenText : nil }
 
   override func accessibilityValue() -> Any? {
     if let progress { return NSNumber(value: progress) }
-    return hasFile ? nil : spokenText
+    return isFinished ? nil : spokenText
   }
 
   override func accessibilityFrame() -> NSRect {
@@ -762,36 +683,25 @@ final class DownloadRowView: NSView, NSDraggingSource {
   }
 
   override func accessibilityPerformPress() -> Bool {
-    guard hasFile else { return false }
-    onOpen()
+    guard isFinished else { return false }
+    open()
     return true
   }
 
-  /// What the row's controls and its menu do, for VoiceOver, which doesn't see
-  /// them.
+  /// What the row's menu and its controls do, for VoiceOver, which doesn't see
+  /// them. Only Retry isn't in the menu.
   override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-    func action(_ name: String, _ run: @escaping @MainActor () -> Void) -> NSAccessibilityCustomAction {
-      NSAccessibilityCustomAction(name: name) {
-        MainActor.assumeIsolated { run() }
-        return true
-      }
-    }
-    if isFinished {
-      let onFile = [
-        action(Self.openTitle) { [weak self] in self?.onOpen() },
-        action(RowSymbolButton.Symbol.showInFinder.help) { [weak self] in self?.showInFinder() },
-      ]
-      return (hasFile ? onFile : []) + [action(Self.removeTitle) { [weak self] in self?.discardDownload() }]
-    }
-    switch control {
-    case .decision:
-      return [
-        action(keepButton.help) { [weak self] in self?.keepDownload() },
-        action(deleteButton.help) { [weak self] in self?.discardDownload() },
-      ]
-    case .cancel, .retry:
-      return [action(symbolButton.help) { [weak self] in self?.runSymbolButton() }]
-    case .showInFinder, .none: return nil
+    var actions = menuGroups().joined().map { item in action(item.title) { $0.run(item) } }
+    if control == .retry { actions.insert(action(symbolButton.help) { $0.runSymbolButton() }, at: 0) }
+    return actions.isEmpty ? nil : actions
+  }
+
+  private func action(_ name: String, _ run: @escaping @MainActor (DownloadRowView) -> Void)
+    -> NSAccessibilityCustomAction
+  {
+    NSAccessibilityCustomAction(name: name) { [weak self] in
+      MainActor.assumeIsolated { if let self { run(self) } }
+      return true
     }
   }
 }
@@ -823,7 +733,7 @@ final class RowSymbolButton: IconButton {
       }
     }
 
-    fileprivate var help: String {
+    var help: String {
       switch self {
       case .cancel:
         String(
@@ -836,7 +746,7 @@ final class RowSymbolButton: IconButton {
       case .showInFinder:
         String(
           localized: "Show in Finder", bundle: #bundle,
-          comment: "Tooltip of the button on a finished download, in the sidebar's downloads list, and its menu item.")
+          comment: "Tooltip of the button on a finished download, in the sidebar's downloads list, and a download's menu item.")
       case .keep:
         String(
           localized: "Keep", bundle: #bundle,

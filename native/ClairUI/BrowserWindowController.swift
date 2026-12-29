@@ -297,6 +297,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         }
       })
     model.setExtensionActions(browser.extensionActions)
+    model.findDownloadFile = { [weak self] in self?.browser?.file(ofDownload: $0) }
     model.setDownloads(browser.downloads, progress: browser.downloadProgress)
     stillDidChange()
     activeTabDidChange(browser.activeTabID)

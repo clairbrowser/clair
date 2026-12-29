@@ -5,16 +5,25 @@
 import AppKit
 import ClairHost
 
-/// What shows files and folders in Finder; tests have their own.
+/// What Finder shows and does with files; tests have their own.
 protocol FinderOpener {
   /// Selects the file in a window of its folder.
   func reveal(_ file: URL)
   func open(folder: URL)
+  /// Puts the file itself on the pasteboard, as Finder's Copy does.
+  func copy(_ file: URL)
+  /// Moves the file to the Trash, from where Finder can put it back.
+  func trash(_ file: URL)
 }
 
 struct WorkspaceFinderOpener: FinderOpener {
   func reveal(_ file: URL) { NSWorkspace.shared.activateFileViewerSelecting([file]) }
   func open(folder: URL) { NSWorkspace.shared.open(folder) }
+  func copy(_ file: URL) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.writeObjects([file as NSURL])
+  }
+  func trash(_ file: URL) { try? FileManager.default.trashItem(at: file, resultingItemURL: nil) }
 }
 
 /// The downloads button, its list and what lands on it.
@@ -59,9 +68,21 @@ extension BrowserWindowController {
     }
   }
 
-  func downloadedFile(_ downloadID: String) -> URL? { browser?.file(ofDownload: downloadID) }
-  func openDownload(_ downloadID: String) { browser?.openDownload(downloadID) }
-  func showDownloadInFinder(_ downloadID: String) { browser?.showDownloadInFinder(downloadID) }
+  // A file that's gone since the list opened leaves it, and nothing else happens.
+  func openDownload(_ downloadID: String) {
+    if model.file(ofDownload: downloadID) != nil { browser?.openDownload(downloadID) }
+  }
+  func copyDownload(_ downloadID: String) {
+    if let file = model.file(ofDownload: downloadID) { finder.copy(file) }
+  }
+  func showDownloadInFinder(_ downloadID: String) {
+    if model.file(ofDownload: downloadID) != nil { browser?.showDownloadInFinder(downloadID) }
+  }
+  func trashDownload(_ downloadID: String) {
+    guard let file = model.file(ofDownload: downloadID) else { return }
+    finder.trash(file)
+    _ = model.file(ofDownload: downloadID)
+  }
   func cancelDownload(_ downloadID: String) { browser?.cancelDownload(downloadID) }
   func resumeDownload(_ downloadID: String) { browser?.resumeDownload(downloadID) }
   func keepDownload(_ downloadID: String) { browser?.keepDownload(downloadID) }

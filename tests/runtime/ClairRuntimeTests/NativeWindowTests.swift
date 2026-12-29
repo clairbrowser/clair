@@ -1161,33 +1161,31 @@ final class DownloadsTests: NativeWindowTestCase {
     try require(button.waitForExistence(timeout: 30), "No downloads button appeared")
     let progress = await Harness.wait(for: 30) { (button.value as? String)?.hasSuffix("%") == true }
     XCTAssertTrue(progress, "The downloads button shows no progress")
-    // A file that's gone by the time the list opens.
-    let deleted = folder.appending(path: "clair.txt")
-    _ = try await tab.evaluate("location.href = '/download/clair.txt'; 1")
-    let saved = await Harness.wait(for: 30) { FileManager.default.fileExists(atPath: deleted.path) }
-    try require(saved, "The small download didn't finish")
     _ = try await URLSession.shared.data(from: URL(string: "\(fixture.baseURL)/slow-download/finish")!)
 
     // The button's mark for an unseen download is part of the button, which
     // says "New" as its value.
     let unseen = await Harness.wait(for: 30) { (button.value as? String) == "New" }
     XCTAssertTrue(unseen, "The finished download isn't marked")
-    // One file moves to another folder under another name, and one goes.
+    // It moves to another folder under another name, and the file that comes
+    // after it goes.
     let moved = folder.appending(path: "Moved files/renamed.bin")
     try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
     try FileManager.default.moveItem(at: folder.appending(path: "slow.bin"), to: moved)
+    let deleted = folder.appending(path: "clair.txt")
+    _ = try await tab.evaluate("location.href = '/download/clair.txt'; 1")
+    let saved = await Harness.wait(for: 30) { FileManager.default.fileExists(atPath: deleted.path) }
+    try require(saved, "The second download didn't finish")
     try FileManager.default.removeItem(at: deleted)
-    try await browser.openDownloads(count: 2, "Both are done")
+    try await browser.openDownloads(count: 1, "One file is there and one is gone")
     let seen = await Harness.wait(for: 15) { (button.value as? String) != "New" }
     XCTAssertTrue(seen, "Opening the list didn't clear the mark")
     XCTAssertTrue(
       browser.downloadRows[0].label.hasPrefix("renamed.bin"),
-      "The moved file's row doesn't show its present name: \(browser.downloadRows[0].label)")
-    let gone = browser.downloadRows[1].value as? String ?? ""
-    XCTAssertTrue(gone.hasPrefix("clair.txt") && gone.hasSuffix("Deleted"), "The deleted file isn't shown gone: \(gone)")
+      "The list doesn't show the moved file alone, by its present name: \(browser.downloadRows[0].label)")
 
-    // The latest file, wherever it is, is in Finder at a click, after a relaunch
-    // too, when the list has none of it.
+    // The newest file that's still there is in Finder at a click, wherever it
+    // is, after a relaunch too, when the list has none of it.
     try await browser.relaunch()
     let again = browser.element("clair.downloads")
     try require(again.waitForExistence(timeout: 30), "No downloads button appeared after the relaunch")

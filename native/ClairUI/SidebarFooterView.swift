@@ -64,6 +64,7 @@ final class SidebarFooterView: NSView {
     downloads.onHover = { [weak self] in self?.downloadsHover.isOverButton = $0 }
     downloads.hasLatest = { [weak self] in self?.actions?.hasLatestDownload() ?? false }
     downloads.onToggleList = { [weak self] in self?.downloadsHover.toggle() }
+    self.downloadsHover.onNothingLeft = { [weak self] in self?.actions?.downloadsListOpened() }
     // The plus menu (sidebar spec, "Plus menu"): Clair's own popover, which
     // opens on the press. Arc's also offers Easels, Boosts and Split View,
     // which Clair hasn't. No tooltip, as Arc's: "New" is what VoiceOver
@@ -226,10 +227,10 @@ final class DownloadsButtonView: IconButton {
   /// The tooltip says what a click does.
   static let showLatest = String(
     localized: "Show latest download in Finder", bundle: #bundle,
-    comment: "Tooltip of the downloads button at the bottom of the sidebar, while its latest download's file is there.")
+    comment: "Tooltip of the downloads button at the bottom of the sidebar, while the file of one of the downloads is there.")
   static let openFolder = String(
     localized: "Open downloads folder", bundle: #bundle,
-    comment: "Tooltip of the downloads button at the bottom of the sidebar, with no latest download to show in Finder.")
+    comment: "Tooltip of the downloads button at the bottom of the sidebar, with no download's file to show in Finder.")
 
   init() {
     let glyph = DownloadsGlyph()

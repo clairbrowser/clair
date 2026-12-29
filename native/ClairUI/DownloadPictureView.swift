@@ -4,14 +4,13 @@
 
 import AppKit
 import QuickLookThumbnailing
-import UniformTypeIdentifiers
 
 /// What stands at a downloads list's row's leading end: the file's picture, cut to
 /// a square with round corners, a running download's progress in a badge, or a
 /// warning.
 final class DownloadPictureView: NSView {
   enum Content: Equatable {
-    case image(NSImage, opacity: CGFloat)
+    case image(NSImage)
     case progress(Double)
     case warning
     case none
@@ -37,7 +36,7 @@ final class DownloadPictureView: NSView {
 
   override func draw(_ dirtyRect: NSRect) {
     switch content {
-    case .image(let image, let opacity): draw(image, opacity: opacity)
+    case .image(let image): draw(image)
     case .progress(let progress): drawBadge(progress)
     case .warning: draw(symbol: "exclamationmark.triangle.fill", size: 20, weight: .regular, color: .systemOrange)
     case .none: break
@@ -45,7 +44,7 @@ final class DownloadPictureView: NSView {
   }
 
   /// The image fills the square, and what's past it is cut off.
-  private func draw(_ image: NSImage, opacity: CGFloat) {
+  private func draw(_ image: NSImage) {
     guard image.size.width > 0, image.size.height > 0, let context = NSGraphicsContext.current?.cgContext else { return }
     let scale = max(bounds.width / image.size.width, bounds.height / image.size.height)
     let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -55,7 +54,7 @@ final class DownloadPictureView: NSView {
     context.addPath(.continuousRoundedRect(bounds, cornerRadius: Metrics.DownloadsList.pictureCornerRadius))
     context.clip()
     image.draw(
-      in: rect, from: .zero, operation: .sourceOver, fraction: opacity, respectFlipped: true,
+      in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true,
       hints: [.interpolation: NSImageInterpolation.high.rawValue])
     context.restoreGState()
   }
@@ -141,11 +140,5 @@ final class DownloadThumbnails {
     kept.removeAll { $0.key.url == key.url }
     kept.append((key, image))
     if kept.count > Self.limit { kept.removeFirst() }
-  }
-
-  /// The picture of a file that's gone: its type's.
-  static func typeIcon(ofFileNamed name: String) -> NSImage {
-    let type = UTType(filenameExtension: (name as NSString).pathExtension) ?? .data
-    return NSWorkspace.shared.icon(for: type)
   }
 }

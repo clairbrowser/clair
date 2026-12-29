@@ -47,20 +47,21 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func runExtension(_ extensionID: String, pinned: Bool)
   func setExtension(_ extensionID: String, pinned: Bool)
   func contextMenu(forExtension extensionID: String) -> NSMenu?
-  /// Where a finished download's file is now, or nil when it's gone. It looks at
-  /// the disk.
-  func downloadedFile(_ downloadID: String) -> URL?
-  /// Whether the file of the latest download is still there for the downloads
-  /// button to show.
+  /// Whether a download's file is still there for the downloads button to show. It
+  /// looks at the disk.
   func hasLatestDownload() -> Bool
-  /// The downloads button's click: the latest download's file in Finder, or the
-  /// download folder.
+  /// The downloads button's click: the newest download's file that's still there, in
+  /// Finder, or the download folder.
   func showLatestDownload()
   func openDownload(_ downloadID: String)
+  func copyDownload(_ downloadID: String)
   func showDownloadInFinder(_ downloadID: String)
+  func trashDownload(_ downloadID: String)
   func cancelDownload(_ downloadID: String)
   func resumeDownload(_ downloadID: String)
   func keepDownload(_ downloadID: String)
+  /// Deletes a download Clair warns about. Any other only leaves the list and the
+  /// history: a finished one's file stays.
   func discardDownload(_ downloadID: String)
   func downloadsListOpened()
   /// The footer's plus button's press, which opens its menu and chooses in

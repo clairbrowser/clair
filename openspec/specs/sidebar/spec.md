@@ -240,14 +240,14 @@ The sidebar SHALL show the actions of extensions the user has pinned as tiles wi
 - **THEN** the sidebar shows no row for it, and its tile is in the toolbar
 
 ### Requirement: Downloads indicator
-The sidebar SHALL always show a downloads button in its footer. It SHALL mark finished downloads the user hasn't looked at. Resting the pointer on it SHALL show the downloads list. Its tooltip SHALL say what a click does, "Show latest download in Finder", or "Open downloads folder" with no latest download to show, and SHALL NOT cover the list.
+The sidebar SHALL always show a downloads button in its footer. It SHALL mark finished downloads the user hasn't looked at. Resting the pointer on it SHALL show the downloads list. Its tooltip SHALL say what a click does, "Show latest download in Finder", or "Open downloads folder" with no download to show, and SHALL NOT cover the list.
 
 #### Scenario: Pointer on the button
 - **WHEN** the pointer rests on the downloads button after a file was downloaded
 - **THEN** the list opens above the button and the tooltip, "Show latest download in Finder", shows below the list
 
 ### Requirement: Clicking the downloads button
-Clicking the downloads button SHALL show the most recently finished download's file selected in Finder, wherever the file is now, after a relaunch too. With no download, or when that file is gone, a click SHALL open the profile's download folder, or the user's Downloads folder when the profile asks where to save each file.
+Clicking the downloads button SHALL show the newest finished download whose file is still there selected in Finder, of every profile's downloads, wherever the file is now, after a relaunch too. With none, a click SHALL open the profile's download folder, or the user's Downloads folder when the profile asks where to save each file.
 
 #### Scenario: Latest download
 - **WHEN** the user downloads a file, moves it to another folder on the same volume and clicks the downloads button
@@ -258,7 +258,11 @@ Clicking the downloads button SHALL show the most recently finished download's f
 - **THEN** Finder shows the file selected
 
 #### Scenario: Latest file deleted
-- **WHEN** the most recent download's file is in the Trash and the user clicks the downloads button
+- **WHEN** the user downloads two files, moves the later one to the Trash and clicks the downloads button
+- **THEN** Finder shows the earlier one selected
+
+#### Scenario: Every file deleted
+- **WHEN** every downloaded file is in the Trash and the user clicks the downloads button
 - **THEN** Finder opens the profile's download folder
 
 #### Scenario: Profile that asks where to save
@@ -281,7 +285,7 @@ The downloads list SHALL show the newest downloads, at most four, and fewer in a
 - **THEN** it shows the newest that fit between the Space's name and the footer
 
 ### Requirement: When the downloads list opens and closes
-The downloads list SHALL open once the pointer has rested on the downloads button for 0.125 seconds, or at once while the button shows progress or marks a download. It SHALL close 0.07 seconds after the pointer leaves the button and the list, or 0.5 seconds while the pointer is in the rest of the footer. With no downloads from this session nothing SHALL open. VoiceOver SHALL offer an action on the button that opens and closes the list.
+The downloads list SHALL open once the pointer has rested on the downloads button for 0.125 seconds, or at once while the button shows progress or marks a download. It SHALL close 0.07 seconds after the pointer leaves the button and the list, or 0.5 seconds while the pointer is in the rest of the footer. With no downloads from this session, or none whose file is still there, nothing SHALL open. VoiceOver SHALL offer an action on the button that opens and closes the list.
 
 #### Scenario: Pointer rests on the button
 - **WHEN** a file was downloaded and the pointer rests on the downloads button
@@ -307,11 +311,37 @@ A finished download's row SHALL show a picture of its file, its name and how lon
 - **THEN** the row's image follows the pointer, the list stays open meanwhile, and the file is copied to that window's folder
 
 ### Requirement: Menu of a finished download
-A finished download's row SHALL have a context menu with Open, Show in Finder and Remove from List, and VoiceOver SHALL offer the same as the row's actions. Remove from List SHALL take the download off the list and out of the download history, and SHALL leave its file where it is. The list SHALL stay open while the menu is.
+A finished download's row SHALL have a context menu with Open, Copy and Show in Finder, then Remove from List and Move to Trash. Open and Copy SHALL name the file's kind, the first that fits of Image, Disk Image, PDF, Movie, Audio, Zip Archive and Archive, or else its extension, or "File" without one. Copy SHALL put the file itself on the pasteboard. The list SHALL stay open while a row's menu is.
 
-#### Scenario: Removing a download from the list
-- **WHEN** the user right-clicks a finished download's row, moves the pointer out of the sidebar along the menu and chooses Remove from List
-- **THEN** the row leaves the list in every window, and the file is still in its folder
+#### Scenario: Copying a file
+- **WHEN** the user right-clicks the row of "notes.txt", chooses "Copy txt" and pastes in a Finder window
+- **THEN** a copy of the file is in that window's folder
+
+#### Scenario: Names of the kinds
+- **WHEN** the user right-clicks the rows of "photo.png", "Installer.dmg" and "LICENSE"
+- **THEN** their menus start with "Open Image", "Open Disk Image" and "Open File"
+
+#### Scenario: Pointer on the menu
+- **WHEN** the user right-clicks a row and moves the pointer out of the sidebar along the menu
+- **THEN** the list stays open until the menu closes
+
+### Requirement: Taking a download off the list
+Remove from List SHALL take the download off the list, in every window, and out of the download history, and SHALL leave a downloaded file where it is. Move to Trash SHALL move the file to the Trash, from where Finder can put it back, and its row SHALL leave the list.
+
+#### Scenario: Removing a finished download
+- **WHEN** the user chooses Remove from List in a finished download's menu
+- **THEN** the row leaves the list, and the file is still in its folder
+
+#### Scenario: Moving a file to the Trash
+- **WHEN** the user chooses Move to Trash in a finished download's menu, and later puts the file back in Finder
+- **THEN** the row leaves the list, and is back the next time the list opens
+
+### Requirement: Menus of unfinished downloads
+A running or paused download's row SHALL have a context menu with Show in Finder, once its partial file exists, then Cancel Download. A failed or cancelled one's SHALL offer Remove from List, and a download Clair warns about, Keep and Delete, as its buttons do. VoiceOver SHALL offer what each row's menu does as the row's actions, and Retry for a failed download that can go on.
+
+#### Scenario: Running download's menu
+- **WHEN** the user right-clicks the row of a running download and chooses Show in Finder
+- **THEN** Finder shows the partial file selected, and the download goes on
 
 ### Requirement: Rows of unfinished downloads
 A running download's row SHALL show its progress in place of a picture, an empty ring while the size isn't known, and, for a known size, the amount downloaded, the size and the time left; its button SHALL cancel it. A failed one that can go on SHALL have a button that resumes it, and a download Clair warns about, buttons that keep or delete it.
@@ -332,15 +362,19 @@ Clair SHALL follow a downloaded file that's moved or renamed on its volume, afte
 - **THEN** Finder opens the profile's download folder
 
 ### Requirement: Downloaded files that are gone
-As the downloads list opens, a file that was deleted or is in the Trash SHALL have its name struck through. Its row SHALL NOT open, drag or show it in Finder: its context menu SHALL show Open and Show in Finder disabled, and offer Remove from List. VoiceOver SHALL offer only that action.
+The downloads list SHALL leave out a finished download whose file was deleted or is in the Trash, and older downloads SHALL take the free rows. It SHALL look for the files each time it opens. The download SHALL stay in the download history. A file that goes while the list is open SHALL leave it once the user acts on its row, and nothing else SHALL happen.
 
 #### Scenario: File in the Trash
-- **WHEN** the user moves a downloaded file to the Trash and opens the downloads list
-- **THEN** its name is struck through and clicking the row does nothing
+- **WHEN** five files were downloaded, the user moves the newest to the Trash and opens the downloads list
+- **THEN** it shows the other four
 
-#### Scenario: Removing a file that's gone
-- **WHEN** the user right-clicks the row of a file that's gone and chooses Remove from List
-- **THEN** the row leaves the list in every window
+#### Scenario: File put back
+- **WHEN** the user then puts the file back and opens the list again
+- **THEN** the file is the lowest row
+
+#### Scenario: Every file gone
+- **WHEN** the file of every download was deleted and the pointer rests on the downloads button
+- **THEN** no list opens, and the button stops marking unseen downloads
 
 ### Requirement: Download progress
 While downloads run, the downloads button SHALL show their progress together, in every window: the running downloads of every profile, paused ones included. Those of unknown size SHALL be left out of it, so that the ring is empty when that's all of them.

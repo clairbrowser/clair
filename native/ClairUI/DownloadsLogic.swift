@@ -5,7 +5,8 @@
 import ClairHost
 import Foundation
 
-/// Where a finished download's file is, as the downloads list last looked.
+/// Where a finished download's file is, as the downloads list last looked. The list
+/// leaves out one whose file is gone.
 enum DownloadFile: Equatable {
   case at(URL)
   /// Deleted, or in the Trash.
@@ -37,7 +38,7 @@ enum DownloadsLogic {
 
   /// What stands at a row's leading end.
   enum Picture: Equatable {
-    /// The file, or the type of one that's gone.
+    /// The file.
     case file
     /// How far a running download has got, from 0 to 1: 0 while its size isn't
     /// known.
@@ -69,13 +70,12 @@ enum DownloadsLogic {
     case none
   }
 
-  /// A file that's gone can't be shown in Finder.
-  static func control(for download: any ClairDownload, isGone: Bool = false) -> Control {
+  static func control(for download: any ClairDownload) -> Control {
     if download.needsDecision { return .decision }
     switch download.state {
     case .inProgress, .paused: return .cancel
     case .interrupted where download.canResume: return .retry
-    case .complete: return isGone ? .none : .showInFinder
+    case .complete: return .showInFinder
     default: return .none
     }
   }

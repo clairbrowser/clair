@@ -52,9 +52,9 @@ struct DownloadsLogicTests {
 
   @Test func eachStateHasItsControlAndItsPicture() {
     func check(
-      _ download: FakeDownload, _ control: DownloadsLogic.Control, _ picture: DownloadsLogic.Picture, isGone: Bool = false
+      _ download: FakeDownload, _ control: DownloadsLogic.Control, _ picture: DownloadsLogic.Picture
     ) {
-      #expect(DownloadsLogic.control(for: download, isGone: isGone) == control)
+      #expect(DownloadsLogic.control(for: download) == control)
       #expect(DownloadsLogic.picture(of: download) == picture)
     }
     check(FakeDownload(id: "a", fileName: "a", needsDecision: true), .decision, .warning)
@@ -66,7 +66,16 @@ struct DownloadsLogicTests {
     check(FakeDownload(id: "a", fileName: "a", state: .interrupted), .none, .none)
     check(FakeDownload(id: "a", fileName: "a", state: .cancelled), .none, .none)
     check(FakeDownload(id: "a", fileName: "a", state: .complete), .showInFinder, .file)
-    check(FakeDownload(id: "a", fileName: "a", state: .complete), .none, .file, isGone: true)
+  }
+
+  /// Open and Copy name the file by its kind, the first that fits, or else by its
+  /// extension.
+  @Test(arguments: [
+    ("a.JPG", DownloadMenu.Kind.image), ("a.dmg", .diskImage), ("a.pdf", .pdf), ("a.mov", .movie), ("a.mp3", .audio),
+    ("a.zip", .zip), ("a.tar.gz", .archive), ("a.txt", .other("txt")), ("a.Unknown", .other("Unknown")), ("a", .file),
+  ])
+  func eachFileHasItsKind(name: String, kind: DownloadMenu.Kind) {
+    #expect(DownloadMenu.Kind(URL(filePath: "/nowhere/\(name)")) == kind)
   }
 
   /// The newest four, the newest last, or as many as there's room for: one at
@@ -108,6 +117,7 @@ struct DownloadsListHoverTests {
 
   init() {
     hover = DownloadsListHover(model: model)
+    model.findDownloadFile = { URL(filePath: "/nowhere/\($0)") }
     let clock = clock
     hover.wait = { delay in await withCheckedContinuation { clock.pending.append((delay, $0)) } }
     list(.complete, seen: true)
@@ -170,6 +180,18 @@ struct DownloadsListHoverTests {
     list(.complete)
     runLoopTurn()
     #expect(model.isDownloadsListOpen)
+  }
+
+  /// With every file gone, nothing opens, and the button is told there's nothing left
+  /// to mark.
+  @Test func withEveryFileGoneNothingOpens() async {
+    var isNothingLeft = false
+    hover.onNothingLeft = { isNothingLeft = true }
+    model.findDownloadFile = { _ in nil }
+    list(.complete)
+    hover.isOverButton = true
+    await pass()
+    #expect(!model.isDownloadsListOpen && isNothingLeft)
   }
 
   /// Out of the footer, the longer wait there gives way to the short one.
@@ -351,78 +373,98 @@ struct DownloadsListTests {
     #expect(w.model.isDownloadsListOpen && !list.isHidden && list.clock != nil)
   }
 
-  /// A file moved or renamed since shows its present name. One that's gone is
-  /// struck through, doesn't open, drags nothing and only offers to leave the list:
-  /// its menu's other items can't be chosen.
+  /// A file moved or renamed since shows its present name. One that's gone isn't
+  /// listed, and an older download takes its row.
   @Test func aFileIsShownWhereItIsNow() throws {
-    w.browser.downloadedFiles["moved"] = URL(filePath: "/elsewhere/renamed.txt")
-    w.browser.setDownloads([
-      FakeDownload(id: "moved", fileName: "old.txt", state: .complete),
-      FakeDownload(id: "gone", fileName: "gone.txt", state: .complete, finishedAt: .now),
-    ])
+    show(
+      (0..<6).map { FakeDownload(id: "\($0)", fileName: "\($0).txt", state: .complete, finishedAt: .now) },
+      gone: ["0", "2"])
+    #expect(list.rows.map(\.downloadID) == ["5", "4", "3", "1"])
+    w.model.showDownloadsList(false)
+    w.browser.downloadedFiles["1"] = URL(filePath: "/elsewhere/renamed.txt")
+    // Put back, as from the Trash.
+    w.browser.downloadedFiles["2"] = URL(filePath: "/nowhere/2.txt")
     w.model.showDownloadsList(true)
     settle()
-    let moved = try row("moved"), gone = try row("gone")
-    #expect(moved.name.stringValue == "renamed.txt" && !moved.nameIsStruck)
-    #expect(gone.name.stringValue == "gone.txt" && gone.nameIsStruck)
-    #expect(gone.accessibilityRole() == .staticText)
-    #expect(gone.accessibilityValue() as? String == "gone.txt, 1 second ago, Deleted")
-    let commands = w.browser.commands.count
-    try click(gone)
-    #expect(w.browser.commands.count == commands)
-    let menu = try menu(of: gone)
-    #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == ["Open", "Show in Finder", "Remove from List"])
-    #expect(menu.items.filter(\.isEnabled).map(\.title).filter { !$0.isEmpty } == ["Remove from List"])
-    #expect(gone.accessibilityCustomActions()?.map(\.name) == ["Remove from List"])
-    menu.performActionForItem(at: 3)
-    #expect(w.browser.commands.last == "discardDownload gone")
+    #expect(list.rows.map(\.downloadID) == ["4", "3", "2", "1"])
+    #expect(try row("1").name.stringValue == "renamed.txt")
   }
 
-  private func menu(of row: DownloadRowView) throws -> NSMenu {
-    try #require(row.menu(for: try mouse(.rightMouseDown, at: .zero, in: row)))
-  }
-
-  /// A finished download's menu opens its file, shows it and takes the download off
-  /// the list. The list stays open, with the pointer on the menu, until it closes. A
-  /// download that hasn't finished has none.
-  @Test func aFinishedDownloadHasAMenu() throws {
-    show(everyKind)
-    for id in ["run", "fail", "warn"] {
-      #expect(try row(id).menu(for: try mouse(.rightMouseDown, at: .zero, in: row(id))) == nil)
+  /// A file that goes while the list is open leaves it as something is done with it,
+  /// and nothing else happens. With the last one gone, the list closes.
+  @Test func aFileThatGoesMeanwhileLeavesTheList() throws {
+    let downloads = ["a", "b"].map {
+      FakeDownload(id: $0, fileName: "\($0).txt", state: .complete, seen: true, finishedAt: .now)
     }
-    let done = try row("done")
-    let menu = try menu(of: done)
-    let count = w.browser.commands.count
-    for (index, item) in menu.items.enumerated() where !item.isSeparatorItem {
-      #expect(item.isEnabled)
-      menu.performActionForItem(at: index)
-    }
-    #expect(w.browser.commands.dropFirst(count) == ["openDownload done", "showDownload done", "discardDownload done"])
-
-    let event = try mouse(.rightMouseDown, at: .zero, in: done)
-    done.willOpenMenu(menu, with: event)
-    #expect(pointer.isHeld)
-    done.didCloseMenu(menu, with: event)
-    #expect(!pointer.isHeld)
-  }
-
-  /// A file that goes while the list is open is found gone at the click, and one
-  /// that comes back, as from the Trash, as the list opens again.
-  @Test func aFileThatGoesMeanwhileDoesntOpen() throws {
-    let download = FakeDownload(id: "a", fileName: "a.txt", state: .complete)
-    show([download])
+    show(downloads)
     try click(try row("a"))
     #expect(w.browser.commands.last == "openDownload a")
     let commands = w.browser.commands.count
+    let a = try row("a")
+    w.browser.downloadedFiles["a"] = nil
+    try click(a)
+    settle()
+    #expect(list.rows.map(\.downloadID) == ["b"])
+    let b = try row("b")
     w.browser.downloadedFiles = [:]
-    try click(try row("a"))
-    settle()
+    #expect(b.menu(for: try mouse(.rightMouseDown, at: .zero, in: b)) == nil)
     #expect(w.browser.commands.count == commands)
-    #expect(try row("a").nameIsStruck)
-    w.model.showDownloadsList(false)
-    settle()
-    show([download])
-    #expect(try !row("a").nameIsStruck)
+    #expect(!w.model.isDownloadsListOpen)
+  }
+
+  /// The menu does what it says, and VoiceOver, which sees neither it nor a row's
+  /// controls, gets the same actions.
+  @Test func eachRowHasAMenu() throws {
+    let finder = FakeFinder()
+    w.controller.finder = finder
+    show(everyKind)
+    w.browser.downloadedFiles["run"] = URL(filePath: "/nowhere/run.crdownload")
+    let done = ["openDownload done", "showDownload done", "discardDownload done"]
+    let acts: [String: (titles: [String], commands: [String])] = [
+      "run": (["Show in Finder", "", "Cancel Download"], ["showDownload run", "cancelDownload run"]),
+      "fail": (["Remove from List"], ["discardDownload fail"]),
+      "warn": (["Keep", "Delete"], ["keepDownload warn", "discardDownload warn"]),
+      "done": (["Open txt", "Copy txt", "Show in Finder", "", "Remove from List", "Move to Trash"], done),
+    ]
+    for (id, expected) in acts {
+      let row = try row(id)
+      let menu = try #require(row.menu(for: try mouse(.rightMouseDown, at: .zero, in: row)))
+      #expect(menu.items.map(\.title) == expected.titles)
+      var count = w.browser.commands.count
+      for (index, item) in menu.items.enumerated() where !item.isSeparatorItem { menu.performActionForItem(at: index) }
+      #expect(Array(w.browser.commands.dropFirst(count)) == expected.commands)
+      count = w.browser.commands.count
+      let actions = try #require(row.accessibilityCustomActions())
+      let retry = id == "fail" ? ["Retry"] : []
+      #expect(actions.map(\.name) == retry + expected.titles.filter { !$0.isEmpty })
+      for action in actions { _ = action.handler?() }
+      let resumed = id == "fail" ? ["resumeDownload fail"] : []
+      #expect(Array(w.browser.commands.dropFirst(count)) == resumed + expected.commands)
+    }
+    #expect(finder.log == Array(repeating: ["copy /nowhere/done.txt", "trash /nowhere/done.txt"], count: 2).flatMap { $0 })
+  }
+
+  /// The list stays open while a row's menu is, with the pointer on the menu.
+  @Test func anOpenMenuKeepsTheListOpen() throws {
+    show(everyKind)
+    let row = try row("fail")
+    let event = try mouse(.rightMouseDown, at: .zero, in: row)
+    let menu = try #require(row.menu(for: event))
+    row.willOpenMenu(menu, with: event)
+    #expect(pointer.isHeld)
+    row.didCloseMenu(menu, with: event)
+    #expect(!pointer.isHeld)
+  }
+
+  /// A file moved to the Trash leaves the list, which closes with its last.
+  @Test func aTrashedFileLeavesTheList() throws {
+    let finder = FakeFinder()
+    finder.onTrash = { w.browser.downloadedFiles = [:] }
+    w.controller.finder = finder
+    show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, finishedAt: .now)])
+    w.controller.trashDownload("a")
+    #expect(finder.log == ["trash /nowhere/a.txt"])
+    #expect(!w.model.isDownloadsListOpen)
   }
 
   @Test func eachStatesControlActs() throws {
@@ -436,17 +478,6 @@ struct DownloadsListTests {
       "cancelDownload run", "resumeDownload fail", "showDownload done", "keepDownload warn", "discardDownload warn",
     ]
     #expect(w.browser.commands.suffix(5) == acted)
-    // VoiceOver doesn't see a row's controls, so the row offers what they do, and a
-    // finished one what its menu does.
-    let count = w.browser.commands.count
-    for id in ["run", "fail", "done", "warn"] {
-      for action in try row(id).accessibilityCustomActions() ?? [] { _ = action.handler?() }
-    }
-    #expect(
-      Array(w.browser.commands.dropFirst(count)) == [
-        "cancelDownload run", "resumeDownload fail", "openDownload done", "showDownload done", "discardDownload done",
-        "keepDownload warn", "discardDownload warn",
-      ])
   }
 
   /// A press on Cancel outlasts progress, but not a change of what the
@@ -490,24 +521,30 @@ struct DownloadsListTests {
   }
 }
 
+/// Stands for Finder, and says what it was asked.
+private final class FakeFinder: FinderOpener {
+  var log: [String] = []
+  var onTrash: () -> Void = {}
+  func reveal(_ file: URL) { log.append("reveal \(file.path)") }
+  func open(folder: URL) { log.append("open \(folder.path)") }
+  func copy(_ file: URL) { log.append("copy \(file.path)") }
+  func trash(_ file: URL) {
+    log.append("trash \(file.path)")
+    onTrash()
+  }
+}
+
 /// The downloads button's click, and the tip for the first download.
 @MainActor
 @Suite(.serialized)
 struct DownloadsButtonTests {
-  private struct FakeFinder: FinderOpener {
-    let log: Log
-    func reveal(_ file: URL) { log.entries.append("reveal \(file.path)") }
-    func open(folder: URL) { log.entries.append("open \(folder.path)") }
-  }
-  private final class Log { var entries: [String] = [] }
-
   private let w = PinWindow(suite: "DownloadsButtonTests")
-  private let log = Log()
+  private let finder = FakeFinder()
 
-  init() { w.controller.finder = FakeFinder(log: log) }
+  init() { w.controller.finder = finder }
 
-  /// The latest download's file, or the profile's folder once that's gone, or the
-  /// user's own Downloads for a profile that asks.
+  /// The latest download's file, or the profile's folder with none, or the user's own
+  /// Downloads for a profile that asks.
   @Test func aClickShowsTheLatestDownload() throws {
     let profile = try #require(w.model.profileID)
     w.browser.latestDownload = "a"
@@ -518,7 +555,7 @@ struct DownloadsButtonTests {
     w.controller.showLatestDownload()
     w.host.setAsksWhereToSave(true, forProfile: profile)
     w.controller.showLatestDownload()
-    #expect(log.entries == ["reveal /moved/a.txt", "open /Users/test/Files", "open \(URL.downloadsDirectory.path)"])
+    #expect(finder.log == ["reveal /moved/a.txt", "open /Users/test/Files", "open \(URL.downloadsDirectory.path)"])
   }
 
   /// The tip shows for the first download that lands on the button, goes as the
