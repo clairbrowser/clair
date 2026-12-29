@@ -206,15 +206,21 @@ final class ContentBlockingTests: NativeWindowTestCase {
     try await browser.quit()
 
     let folder = browser.dataDirectory.appending(path: "Content Blocking/lists")
-    /// Has a list checked again at the next launch.
-    func expire(_ list: String) throws {
+    /// Has a list checked again at the next launch. The suite's files all have
+    /// the time they were copied, so a list whose new copy matters forgets
+    /// which one it has: the server would say that nothing changed.
+    func expire(_ list: String, forgettingItsCopy: Bool = false) throws {
       let file = folder.appending(path: "\(list)/metadata.json")
       var metadata = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
       metadata["checked"] = "0"
+      if forgettingItsCopy {
+        let files = try XCTUnwrap(metadata["files"] as? [[String: Any]])
+        metadata["files"] = files.map { $0.merging(["last_modified": ""]) { _, new in new } }
+      }
       try JSONSerialization.data(withJSONObject: metadata).write(to: file)
     }
     try expire("easylist")
-    try expire("ublock-ads")
+    try expire("ublock-ads", forgettingItsCopy: true)
     try Data("damaged".utf8).write(to: folder.appending(path: "ublock-unbreak/0.txt"))
     try browser.editClairState { state in
       var blocking = state["content_blocking"] as? [String: Any] ?? [:]
