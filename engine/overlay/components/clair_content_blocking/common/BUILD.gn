@@ -1,0 +1,10 @@
+# Copyright 2026 The Clair Authors
+# You can use, redistribute, and/or modify this source code under
+# the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import("//mojo/public/tools/bindings/mojom.gni")
+
+mojom("mojom") {
+  sources = [ "page_filter.mojom" ]
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+}

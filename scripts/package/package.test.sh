@@ -240,6 +240,13 @@ else
   check "embeds ClairUI.framework and Sparkle.framework" fail
 fi
 
+if diff <(cd "$root/native/ContentBlocking" && shasum easylist.txt easyprivacy.txt resources.json) \
+    <(cd "$app/Contents/Resources/ContentBlocking" && shasum ./* | sed 's, \./, ,'); then
+  check "carries the filter lists and their resources, and nothing else of theirs" pass
+else
+  check "carries the filter lists and their resources, and nothing else of theirs" fail
+fi
+
 if [[ ! -e "$app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" && ! -L "$app/Contents/Frameworks/Sparkle.framework/XPCServices" ]]; then
   check "leaves out Sparkle's XPC services" pass
 else

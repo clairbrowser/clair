@@ -27,6 +27,7 @@
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
 #import "chrome/browser/clair/ClairHost.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/clair/clair_content_blocking.h"
 #include "chrome/browser/clair/clair_data_reset.h"
 #include "chrome/browser/clair/clair_importer.h"
 #import "chrome/browser/clair/clair_pin_store.h"
@@ -47,6 +48,9 @@
 #include "chrome/browser/mac/clair_update_relaunch.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
+#include "components/clair_content_blocking/browser/content_blocking_service.h"
+#include "components/clair_content_blocking/browser/sites.h"
+#include "components/clair_content_blocking/core/block_lists.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
@@ -56,7 +60,6 @@
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/apple/url_conversions.h"
-#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
@@ -143,6 +146,29 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
   return ClairLinkRuleMatchContains;
 }
 
+ClairBlockListSection ContractSectionOf(clair::BlockListSection section) {
+  switch (section) {
+    case clair::BlockListSection::kAds:
+      return ClairBlockListSectionAds;
+    case clair::BlockListSection::kTrackers:
+      return ClairBlockListSectionTrackers;
+    case clair::BlockListSection::kCookieBanners:
+      return ClairBlockListSectionCookieBanners;
+    case clair::BlockListSection::kRegional:
+      return ClairBlockListSectionRegional;
+  }
+  return ClairBlockListSectionAds;
+}
+
+NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
+  NSMutableArray<NSString*>* array =
+      [NSMutableArray arrayWithCapacity:strings.size()];
+  for (const std::string& string : strings) {
+    [array addObject:base::SysUTF8ToNSString(string)];
+  }
+  return array;
+}
+
 }  // namespace
 
 // A link rule, as a snapshot.
@@ -160,6 +186,30 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
     _match = ContractMatchOf(rule.match);
     _text = base::SysUTF8ToNSString(rule.text);
     _spaceID = base::SysUTF8ToNSString(rule.space);
+  }
+  return self;
+}
+@end
+
+// A filter list Clair offers.
+@interface ClairChromiumBlockList : NSObject <ClairBlockList>
+- (instancetype)initWithList:(const clair::BlockList&)list;
+@end
+
+@implementation ClairChromiumBlockList
+@synthesize listID = _listID;
+@synthesize name = _name;
+@synthesize section = _section;
+@synthesize homePage = _homePage;
+@synthesize isDefault = _isDefault;
+
+- (instancetype)initWithList:(const clair::BlockList&)list {
+  if ((self = [super init])) {
+    _listID = base::SysUTF8ToNSString(list.id);
+    _name = base::SysUTF8ToNSString(list.name);
+    _section = ContractSectionOf(list.section);
+    _homePage = net::NSURLWithGURL(GURL(list.home_page));
+    _isDefault = list.is_default;
   }
   return self;
 }
@@ -684,13 +734,55 @@ ClairLinkRuleMatch ContractMatchOf(clair::LinkRuleMatch match) {
 
 - (NSString*)siteForURL:(NSURL*)url {
   CHECK([NSThread isMainThread]);
-  const GURL gurl = net::GURLWithNSURL(url);
-  std::string site = net::registry_controlled_domains::GetDomainAndRegistry(
-      gurl, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
-  if (site.empty()) {
-    site = gurl.HostNoBrackets();
-  }
+  const std::string site = clair::SiteOf(net::GURLWithNSURL(url));
   return site.empty() ? nil : base::SysUTF8ToNSString(site);
+}
+
+// --- Content blocking ---
+
+- (NSArray<id<ClairBlockList>>*)blockLists {
+  CHECK([NSThread isMainThread]);
+  NSMutableArray<id<ClairBlockList>>* lists = [NSMutableArray array];
+  for (const clair::BlockList& list : clair::BlockLists()) {
+    [lists addObject:[[ClairChromiumBlockList alloc] initWithList:list]];
+  }
+  return lists;
+}
+
+- (NSArray<NSString*>*)enabledBlockListIDs {
+  CHECK([NSThread isMainThread]);
+  return StringArrayOf(clair::ContentBlockingService::Get()->EnabledLists());
+}
+
+- (void)setEnabledBlockListIDs:(NSArray<NSString*>*)listIDs
+                    asDefaults:(BOOL)asDefaults {
+  CHECK([NSThread isMainThread]);
+  std::vector<std::string> ids;
+  for (NSString* listID in listIDs) {
+    ids.push_back(base::SysNSStringToUTF8(listID));
+  }
+  clair::ContentBlockingService::Get()->SetEnabledLists(ids, asDefaults);
+}
+
+- (BOOL)blockListsWereChosen {
+  CHECK([NSThread isMainThread]);
+  return clair::ContentBlockingService::Get()->WereListsChosen();
+}
+
+- (void)startContentBlocking {
+  CHECK([NSThread isMainThread]);
+  clair::ContentBlockingService::Get()->Start();
+}
+
+- (NSArray<NSString*>*)contentBlockingExcludedSites {
+  CHECK([NSThread isMainThread]);
+  return StringArrayOf(clair::ContentBlockingService::Get()->ExcludedSites());
+}
+
+- (void)setContentBlockingExcluded:(BOOL)excluded forSite:(NSString*)site {
+  CHECK([NSThread isMainThread]);
+  clair::ContentBlockingService::Get()->SetExcluded(
+      base::SysNSStringToUTF8(site), excluded);
 }
 
 // --- App settings ---
@@ -908,6 +1000,9 @@ void StartNativeLayer() {
     [defaults removeObjectForKey:kRelaunchedInBackgroundKey];
     g_stay_in_background_until = base::TimeTicks::Now() + base::Minutes(1);
   }
+
+  // Before ClairUI asks for it. An engine without ClairUI has it for tests.
+  InitContentBlocking();
 
   const base::FilePath path = base::apple::OuterBundlePath()
                                   .Append("Contents")

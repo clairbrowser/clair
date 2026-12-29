@@ -140,7 +140,7 @@ The catalog is a table in the overlay, of 43 lists: for each list an ID that nev
 
 **Directives are resolved before the crate sees them.** The crate also ignores `!#if`, so it would apply every rule meant for Safari, Firefox, mobile or uBlock Origin Lite (checked: a rule inside `!#if false` blocks). A function in the overlay, `PreprocessList`, drops the blocks whose condition fails, with nesting, `!#else`, `!`, `&&`, `||` and parentheses, and gives back the includes that remain. `ext_ublock`, `env_chromium` and `cap_user_stylesheet` are true; every other name, `cap_html_filtering` and names it doesn't know included, is false. (The lists use 21 names between them.) It includes no Chromium header either.
 
-Downloaded files, included ones too, live in `<data folder>/Content Blocking/lists/<id>/`, each with a small metadata file: the URL, the validator (`ETag`, else `Last-Modified`), when it was fetched, and when it expires. The folder is beside the profile folders, as Local State is, so no profile owns it, and a reset (`data-reset`) deletes it with the data folder, with no work here.
+Downloaded files, included ones too, live in `<data folder>/Content Blocking/lists/<id>/`, with one small metadata file for the list: when it was last checked and how long it's good for, and each file's name, size and validator (`ETag`, else `Last-Modified`). A list is replaced whole, folder and all, so it never mixes two versions. The folder is beside the profile folders, as Local State is, so no profile owns it, and a reset (`data-reset`) deletes it with the data folder, with no work here.
 
 EasyList's and EasyPrivacy's shipped copies are in the app bundle, `Clair.app/Contents/Resources/ContentBlocking/`, put there by `package.sh`, before it signs, from `native/ContentBlocking/`. They are app inputs, not engine inputs, so refreshing them needs no engine build. `scripts/update-bundled-lists.sh` downloads them and uBlock Origin's resources (D9) and rewrites the folder; it's run by hand before a release when the copies are old. The engine reads the bundle's copy when the data folder has none or an older one, comparing the lists' `! Version:` lines, which both have. A bare engine has no such folder, and blocks nothing until it has downloaded.
 
@@ -154,7 +154,7 @@ EasyList's and EasyPrivacy's shipped copies are in the app bundle, `Clair.app/Co
 - **At launch** the service reads the files of the lists that are on and builds the engine from them.
 - **A change** (a list turned on or off, a list file updated) builds another engine on the build sequence, and hands it over whole once it's ready. The old one answers until then, except when a list was turned off: then it goes at once, the pop-up engine with it, and checks answer "allow" for the tenth of a second or so until the new one is ready. Otherwise a page reloaded right after the switch could still be blocked by the list that was turned off. Changes that arrive during a build coalesce into one more, and the files of one round of the updater (D10) make one build, not one each. Two engines are in memory for that moment.
 - **Until an engine is ready**, a check answers "allow" (`content-blocking`, "Blocking never holds a page back").
-- **Excluded sites** aren't in the engine: the service keeps them as a set on the UI thread and asks it first, so excluding a site needs no rebuild.
+- **Excluded sites** aren't in the engine: the service keeps them as a set on the UI thread, with a copy on the check sequence for what is decided there, so excluding a site needs no rebuild.
 
 One engine for all the lists, not one per category: the lists' exception rules are written to work across lists, and uBlock - Unbreak exists only to add exceptions to the others.
 
@@ -171,11 +171,13 @@ One engine for all the lists, not one per category: the lists' exception rules a
 | One pop-up check | under 0.2 ms | about 0.2 ms |
 | The process's peak memory | 75 MB | 162 MB |
 
+*Measured* in Clair (task 2.11): 0.16 seconds and 12 MB more in the browser process with the default lists, 0.36 seconds and 33 MB with every list.
+
 *Alternative:* a serialized engine cached on disk, as this plan first had. Brave has one. Loading it takes 2 ms in place of about 100, but nothing waits for either, and the cache would be 10 MB of state with a tag to keep true to the lists' files and to the crate's format, which changed in 0.14.0. It can be added later behind the same interface.
 
 ### D6. Requests are filtered by a proxying `URLLoaderFactory`
 
-A hook in `ChromeContentBrowserClient::WillCreateURLLoaderFactory` hands the factory being made to the overlay, which wraps it when its requests are a page's and at least one list is on. The proxy sends each `http` or `https` request's URL, its initiator, and its type to the check sequence, and on the answer either forwards the request or completes it with `net::ERR_BLOCKED_BY_CLIENT`. It checks a redirect's target too. The hook goes after the extensions' (`MaybeProxyURLLoaderFactory`), so an extension that blocks or redirects a request still does so first.
+A hook in `ChromeContentBrowserClient::WillCreateURLLoaderFactory` hands the factory being made to the overlay, which wraps it when its requests are a page's and at least one list is on. The proxy lives on the check sequence itself, so a request needs no hop of its own there and back: it asks the engine about each `http` or `https` request's URL, its initiator and its type, and either forwards the request or completes it with `net::ERR_BLOCKED_BY_CLIENT`. It checks a redirect's target too. The hook goes after the extensions' (`MaybeProxyURLLoaderFactory`), so an extension that blocks or redirects a request still does so first.
 
 **What is wrapped,** by factory type (checked, with each caller):
 
@@ -202,7 +204,7 @@ Also left alone, as the spec requires: requests whose initiator is an extension,
 
 *Alternative:* a `URLLoaderThrottle`. It's less code, but subresource throttles run in the renderer, where the engine isn't, so each would need a synchronous call to the browser.
 
-**`$csp` rules** (about 190 in all the lists) add a `Content-Security-Policy` to a page, to stop inline scripts or workers that no request shows. As a page's or a frame's response arrives, the proxy asks the engine for its directives, adds them as one more header, which can only make the page's own policy stricter, and parses the headers again (`content::GetNetworkService()->ParseHeaders`), since that parsed form is what Chromium takes the policy from. Chromium's web request proxy and Brave's do the same.
+**`$csp` rules** (about 190 in all the lists) add a `Content-Security-Policy` to a page, to stop inline scripts or workers that no request shows. As a page's or a frame's response arrives, the proxy asks the engine for its directives, adds them as one more header, which can only make the page's own policy stricter, and drops the parsed form of the headers, which is what Chromium takes the policy from: a navigation parses them again when it's missing (`NavigationURLLoaderImpl::ParseHeaders`).
 
 **Pop-ups.** Chromium's blocker stops the windows a page opens by itself, and lets through those a click opened, which is how ad tabs open. Lists stop these with `$popup` rules, 3,000 in the default lists. Two hooks:
 
@@ -258,7 +260,7 @@ The interface is granted, not deferred, while a page prerenders (`chrome_content
 
 - **Hiding** is a user-level stylesheet added to the document, one rule per selector, `display: none !important`. One rule each means a selector Blink rejects, though the crate accepted it, loses only itself.
 - **Generic selectors.** The observer collects the classes and IDs the document uses, at load and through a mutation observer, sends the new ones to the browser in batches, and adds the selectors that come back. Batches are spaced so a page that churns its DOM can't flood the browser, and past a threshold of changes the observer gives way to polling for a while, as Brave's `content_cosmetic.ts` does.
-- **Scriptlets** run in the main world at document start, before the page's scripts. Brave adds them as a script element from its isolated world, whose empty content security policy keeps the page's own from refusing them, and takes the element out again.
+- **Scriptlets** run in the main world at document start, before the page's scripts, through `WebLocalFrame::ExecuteScript`. Brave adds them as a script element from its isolated world, whose empty content security policy keeps the page's own from refusing them, and takes the element out again.
 - **Procedural rules** (`:has-text()`, `:upward()`, `:remove()`, `:style()` and the like, about 1,300 in uBlock's ad list) come from the crate as JSON, for a script to carry out. The observer runs one in an isolated world, only in a document that has such rules, and again as the DOM changes, with the batches' spacing. It's adapted from Brave's `procedural_filters.ts` (692 lines, MPL-2.0), kept in the overlay as a resource of the engine. A rule that is only `:style()` on a plain selector goes in the stylesheet.
 - **Frames without an address of their own** (`about:blank`, `srcdoc`), where ads are often written, are asked for with their origin's address, which is their parent's.
 
@@ -272,7 +274,14 @@ With the resources loaded, the request filter of D6 also applies the crate's red
 
 **To settle in task 3.1,** and record here: the Mojo interface and where its browser end is bound, the batches' spacing and the polling threshold, how a scriptlet reaches the main world of a page that requires Trusted Types, and how the interface behaves for a frame that is committing while the browser shuts down.
 
-**Resolved in task 3.1:** _(written there)_
+**Resolved in task 3.1:**
+
+- **The interface** is `clair.mojom.PageFilterHost`: `GetPageFilter(url)`, `[Sync]`, and `GetGenericSelectors(classes, ids, exceptions)`. A frame asks for it through its `BrowserInterfaceBroker` the first time it needs it, and keeps it for every document it has. `PopulateChromeFrameBinders` binds it: a frame inside a page is told its page's site then, on the UI thread, and the receiver moves to the check sequence, so later calls don't touch the UI thread. While no list is on the browser drops the receiver, which fails the call at once, and the frame asks again at its next document.
+- **When it's asked:** `ReadyToCommitNavigation` runs once the new document is in place, with its origin and address, so the stylesheet goes in there. A frame's first, empty document never commits, but a page can write into it: that one is asked for at `RunScriptsAtDocumentStart`.
+- **Spacing:** new classes and IDs are sent at most every 100 ms. Procedural rules run again at most every 100 ms, and for no more than a tenth of the time, up to 5 seconds apart. Past 1,000 changed elements in a second the script stops watching and looks at the whole page every 500 ms for 10 seconds. The first, third and last are Brave's defaults.
+- **Trusted Types:** `ExecuteScript` runs as the browser's own script, which neither a content security policy nor Trusted Types applies to, so no script element is needed. uBlock Origin's scriptlets expect an object called `scriptletGlobals` around them; they get one in a function of their own.
+- **Shutting down:** the check sequence skips its tasks at shutdown and the pipe closes with the browser process, which ends the call as a failure. The frame then does nothing. The browser never waits on a renderer, so neither can hold up the other.
+- **Order at document start:** Clair's hook goes before the extensions', whose content scripts may remove the frame. A scriptlet could too, so the hook says whether the frame is still there.
 
 ### D10. The updater
 
@@ -282,7 +291,7 @@ A timer on the service, first firing 60 seconds after blocking starts and hourly
 - **A fetch** is a `SimpleURLLoader` on the system network context, not a profile's: `credentials_mode` omit, no referrer, `If-None-Match` or `If-Modified-Since` from the stored validator, HTTPS only including across redirects, a 50 MB cap for a whole list and a 60 second timeout for each file. A `304` resets the expiry. A `200` whose body doesn't look like a filter list (no rule or comment line in its first lines) is discarded as a failure. (Every host tried sends an `ETag`.)
 - **A failure** keeps the file Clair has and retries at the next hourly tick, backing off to once a day after three in a row.
 - **What decides is apart from what fetches.** Reading a list's header, the clamp, the next check's time, the backoff, whether a body is a list, and which of two copies is newer are plain functions with no Chromium header, so a script test covers them.
-- **Tests.** `--clair-content-blocking-list-server=<origin>` rewrites every catalog URL to that origin, keeping host and path as the path, and allows plain HTTP to `localhost`. `--clair-content-blocking-no-list-updates` stops every fetch. Every test launcher passes the second unless it passes the first: `Harness.swift`, `tests/probe/launch-clair.sh`, `scripts/run-local.sh` and `scripts/engine/smoke-test.sh`. `launch-clair.sh` also takes `--list-updates`, which leaves downloads on, for the checks by hand that need the publishers' lists.
+- **Tests.** `--clair-content-blocking-list-server=<url>` downloads the list at `https://<host>/<path>` from `<url>/<host>/<path>`, and allows plain HTTP to `localhost`. `--clair-content-blocking-no-list-updates` stops every fetch. Every test launcher passes the second unless it passes the first: `Harness.swift`, `tests/probe/launch-clair.sh`, `scripts/run-local.sh` and `scripts/engine/smoke-test.sh`. `launch-clair.sh` also takes `--list-updates`, which leaves downloads on, for the checks by hand that need the publishers' lists.
 
 ### D11. The contract
 
@@ -321,7 +330,7 @@ The crate has its own tests upstream; the runtime test shows the bridge works.
 - **[A Chromium update moves a hook, or a crate]** → Small hunks, each a call into the overlay, and changes of a few lines to four crates' build files. The engine update pull request's patch check names any that stop applying. A crate that the tree drops or moves to another epoch shows only when the engine compiles, so `docs/building.md`'s "Updating the engine" gains a step: check `adblock`'s dependencies against the new tree's `Cargo.lock`.
 - **[A list breaks a site]** → The Site Control Center's switch, and cookie banners off by default with a warning on the switch.
 - **[The defaults change every other test and probe launch]** → The app's copies of EasyList and EasyPrivacy block in them too. The runtime suite's pages are local and named by no list, and the night after the second pull request is read whole.
-- **[Rebuilding with many regional lists on is slow]** → It's off the main thread and requests pass meanwhile. About 0.3 seconds with every list on (D5); task 2.11 measures it in Clair.
+- **[Rebuilding with many regional lists on is slow]** → It's off the main thread and requests pass meanwhile. About 0.3 seconds with every list on (D5); 0.36 seconds as measured in Clair.
 - **[Memory]** → One engine in the browser process, about 75 MB at its peak with the defaults, 160 MB with every list on (D5), and twice the engine's share while a new one takes over.
 - **[A trusted list can set cookies and click buttons on any site]** → Only uBlock's own lists can, as in uBlock Origin, over HTTPS from their publisher, and the scriptlets themselves ship in the app: a list can only name one.
 - **[A `$popup` rule stops a window the user wanted]** → Nothing says that it was stopped, as in uBlock Origin. The Site Control Center's switch lets the site's windows through. Clair stops only what a list names as a pop-up.

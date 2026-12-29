@@ -1,0 +1,46 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+module clair.mojom;
+
+import "url/mojom/url.mojom";
+
+// A `:style()` rule that plain CSS can carry out.
+struct StyleRule {
+  string selector;
+  // Declarations, as they go between the braces.
+  string style;
+};
+
+// What to do in a document, before its first script runs.
+struct PageFilter {
+  // CSS selectors of the elements to hide.
+  array<string> hide_selectors;
+  array<StyleRule> style_rules;
+  // Rules that need a script, each as JSON. page_filter.js carries them out.
+  array<string> procedural_rules;
+  // Generic selectors that don't apply here, for GetGenericSelectors().
+  array<string> exceptions;
+  // The scriptlets, as one script for the page's own world. Empty for none.
+  string script;
+  // Whether generic selectors don't apply here at all.
+  bool generic_hide_disabled;
+};
+
+// Tells a frame what the filter lists hide and run in its documents. A frame
+// binds it once, for every document it has.
+interface PageFilterHost {
+  // The frame waits for the answer as it commits a document, since a scriptlet
+  // has to run before the page's first script. It's always given at once, from
+  // the engine there is: null when there is nothing to do, or no engine yet.
+  // `url` is the document's address, or its origin's when it has none of its
+  // own, as about:blank.
+  [Sync]
+  GetPageFilter(url.mojom.Url url) => (PageFilter? filter);
+
+  // The generic selectors that hide elements with one of these classes or IDs.
+  GetGenericSelectors(array<string> classes,
+                      array<string> ids,
+                      array<string> exceptions) => (array<string> selectors);
+};

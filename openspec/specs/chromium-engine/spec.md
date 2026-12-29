@@ -261,6 +261,17 @@ One of Clair's hooks MAY hand each profile's search engines to Clair's code as C
 - **WHEN** the hunk that hooks a profile's search engines is read
 - **THEN** it calls into Clair's overlay files, and decides nothing itself
 
+### Requirement: The content blocking hooks
+Clair's hooks MAY also hand web pages' requests, responses and WebSocket connections, their navigations, the windows they open, and the frames a renderer creates, to Clair's content blocking (`content-blocking`). Those hooks SHALL only pass what they're given to Clair's code and act on its answer, as "What Clair's Chromium hooks may do" requires of every hook. Which requests are blocked and what a frame hides SHALL be decided in Clair's files.
+
+#### Scenario: Reviewing a content blocking hook
+- **WHEN** a hunk of a patch that hooks requests or frames for content blocking is read
+- **THEN** it calls into Clair's overlay files and decides nothing itself
+
+#### Scenario: Nothing on
+- **WHEN** no content blocking list is on and a page loads
+- **THEN** the hooks let every request through, and the page makes the same requests and renders as in the same ungoogled-chromium release
+
 ### Requirement: Rust crates Clair adds to the engine
 Clair MAY build Rust crates into the engine that Chromium's tree doesn't carry, for `content-blocking` only. Each SHALL be named with its exact version and checksum among the engine's inputs, fetched from crates.io by the engine build and never at run time, and listed with its licence in `chrome://credits`.
 

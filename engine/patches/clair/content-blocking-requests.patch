@@ -1,6 +1,16 @@
-# Links Clair's content blocking into the framework. Nothing calls it yet: the
-# hooks that hand it web pages' requests come here with it (chromium-engine,
-# "The content blocking hooks").
+# Lets Clair's content blocking see the requests pages make (chromium-engine,
+# "The content blocking hooks"). Each place only hands the overlay what it
+# has: what is a page's request, and what a list blocks, is decided in
+# clair::FilterRequests and clair::FilterWebSocket.
+# - chrome_content_browser_client.cc, WillCreateURLLoaderFactory: every factory
+#   for a page's, a frame's or a worker's requests is made here. After the
+#   extensions' own, so an extension still sees a request first.
+# - websocket_connector_impl.{h,cc}, content_browser_client.{h,cc}: WebSockets
+#   don't go through a factory. Chromium lets the embedder intercept them, but
+#   not a shared or service worker's, and without saying which page asks. The
+#   rest of Connect() moves to a function of its own, for the answer comes from
+#   another sequence, and the page drops the connector meanwhile.
+# - chrome/browser/BUILD.gn: the overlay's code, and its place in Clair's host.
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
@@ -12,3 +22,180 @@
      "//components/collaboration/public:features",
      "//components/color",
      "//components/commerce/content/browser",
+@@ -4678,6 +4679,8 @@
+     sources = [
+       "clair/clair_bookmark_bar_drain.h",
+       "clair/clair_bookmark_bar_drain.mm",
++      "clair/clair_content_blocking.h",
++      "clair/clair_content_blocking.mm",
+       "clair/clair_data_reset.h",
+       "clair/clair_data_reset.mm",
+       "clair/clair_importer.h",
+@@ -4748,6 +4751,7 @@
+       "//chrome/browser/downgrade",
+       "//chrome/browser/importer",
+       "//chrome/browser/web_applications",
++      "//components/clair_content_blocking/browser",
+       "//components/history/core/browser",
+       "//components/os_crypt/common:keychain_password_mac",
+       "//components/os_crypt/common:switches",
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -258,6 +258,7 @@
+ #include "components/autofill/core/common/autofill_switches.h"
+ #include "components/blocked_content/popup_blocker.h"
+ #include "components/captive_portal/core/buildflags.h"
++#include "components/clair_content_blocking/browser/request_filter.h"
+ #include "components/content_settings/browser/page_specific_content_settings.h"
+ #include "components/content_settings/browser/ui/javascript_optimizer_setting.h"
+ #include "components/content_settings/core/browser/content_settings_utils.h"
+@@ -7016,6 +7017,10 @@
+   }
+ #endif
+ 
++  // Clair: content blocking, after the extensions, which so see every request.
++  clair::FilterRequests(frame, type, request_initiator, isolation_info,
++                        factory_builder);
++
+   // Install the HTTP Header Injection proxying factory.
+   enterprise_custom_headers::HttpHeaderInjectionProxyingURLLoaderFactory::
+       MaybeProxyRequest(browser_context, factory_builder);
+@@ -7166,6 +7171,14 @@
+   return prefetch_handler;
+ }
+ 
++void ChromeContentBrowserClient::WillConnectWebSocket(
++    const GURL& url,
++    const url::Origin& origin,
++    const net::IsolationInfo& isolation_info,
++    base::OnceCallback<void(bool)> callback) {
++  clair::FilterWebSocket(url, origin, isolation_info, std::move(callback));
++}
++
+ bool ChromeContentBrowserClient::WillInterceptWebSocket(
+     content::RenderFrameHost* frame) {
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+--- a/chrome/browser/chrome_content_browser_client.h
++++ b/chrome/browser/chrome_content_browser_client.h
+@@ -752,6 +752,10 @@
+       int64_t navigation_id,
+       scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner)
+       override;
++  void WillConnectWebSocket(const GURL& url,
++                            const url::Origin& origin,
++                            const net::IsolationInfo& isolation_info,
++                            base::OnceCallback<void(bool)> callback) override;
+   bool WillInterceptWebSocket(content::RenderFrameHost* frame) override;
+   content::ContentBrowserClient::WebSocketOptions GetWebSocketOptions(
+       content::RenderFrameHost* frame) override;
+--- a/content/browser/websockets/websocket_connector_impl.cc
++++ b/content/browser/websockets/websocket_connector_impl.cc
+@@ -143,9 +143,39 @@
+       options.options, std::move(throttling_profile_id),
+       network_restrictions_id_, target_address_space, target_network);
+ 
++  // Clair: the embedder may refuse it.
++  GetContentClient()->browser()->WillConnectWebSocket(
++      url, origin_, isolation_info_,
++      base::BindOnce(&WebSocketConnectorImpl::ConnectIfAllowed, frame_id_,
++                     weak_document_, devtools_worker_token_,
++                     isolation_info_.site_for_cookies(), url, user_agent,
++                     std::move(handshake_client), std::move(factory),
++                     std::move(options)));
++}
++
++// static
++void WebSocketConnectorImpl::ConnectIfAllowed(
++    const GlobalRenderFrameHostId& frame_id,
++    const WeakDocumentPtr& weak_document,
++    const std::optional<base::UnguessableToken>& devtools_worker_token,
++    const net::SiteForCookies& site_for_cookies,
++    const GURL& url,
++    const std::optional<std::string>& user_agent,
++    mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>
++        handshake_client,
++    ContentBrowserClient::WebSocketFactory factory,
++    ContentBrowserClient::WebSocketOptions options,
++    bool allowed) {
++  // The document may have gone, as in Connect().
++  if (!allowed || (frame_id.frame_routing_id != IPC::mojom::kRoutingIdNone &&
++                   !weak_document.AsRenderFrameHostIfValid())) {
++    return;
++  }
++  RenderFrameHost* frame = RenderFrameHost::FromID(frame_id);
++
+   if (GetContentClient()->browser()->WillInterceptWebSocket(frame)) {
+     GetContentClient()->browser()->CreateWebSocket(
+-        frame, std::move(factory), url, isolation_info_.site_for_cookies(),
++        frame, std::move(factory), url, site_for_cookies,
+         user_agent, std::move(handshake_client), std::move(options));
+     return;
+   }
+@@ -155,7 +185,7 @@
+     headers.SetHeader(net::HttpRequestHeaders::kUserAgent, *user_agent);
+   }
+   devtools_instrumentation::ApplyExtraHeadersForWebSocket(
+-      frame_id_, devtools_worker_token_, url, &headers);
++      frame_id, devtools_worker_token, url, &headers);
+ 
+   std::vector<network::mojom::HttpHeaderPtr> additional_headers;
+   for (net::HttpRequestHeaders::Iterator it(headers); it.GetNext();) {
+--- a/content/browser/websockets/websocket_connector_impl.h
++++ b/content/browser/websockets/websocket_connector_impl.h
+@@ -59,6 +59,21 @@
+       network::mojom::IPAddressSpace target_address_space) override;
+ 
+  private:
++  // Clair: what Connect() does once the embedder lets the connection through.
++  // Static, since the page may have dropped the connector by then.
++  static void ConnectIfAllowed(
++      const GlobalRenderFrameHostId& frame_id,
++      const WeakDocumentPtr& weak_document,
++      const std::optional<base::UnguessableToken>& devtools_worker_token,
++      const net::SiteForCookies& site_for_cookies,
++      const GURL& url,
++      const std::optional<std::string>& user_agent,
++      mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>
++          handshake_client,
++      ContentBrowserClient::WebSocketFactory factory,
++      ContentBrowserClient::WebSocketOptions options,
++      bool allowed);
++
+   static void ConnectCalledByContentBrowserClient(
+       const std::vector<std::string>& requested_protocols,
+       net::StorageAccessApiStatus storage_access_api_status,
+--- a/content/public/browser/content_browser_client.cc
++++ b/content/public/browser/content_browser_client.cc
+@@ -1152,6 +1152,14 @@
+   DCHECK(browser_context);
+ }
+ 
++void ContentBrowserClient::WillConnectWebSocket(
++    const GURL& url,
++    const url::Origin& origin,
++    const net::IsolationInfo& isolation_info,
++    base::OnceCallback<void(bool)> callback) {
++  std::move(callback).Run(true);
++}
++
+ bool ContentBrowserClient::WillInterceptWebSocket(RenderFrameHost*) {
+   return false;
+ }
+--- a/content/public/browser/content_browser_client.h
++++ b/content/public/browser/content_browser_client.h
+@@ -2065,6 +2065,15 @@
+       scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
+       bool is_for_network_service);
+ 
++  // Clair: called when a page, a frame or a worker of `origin` opens a
++  // WebSocket to `url`, before anything else hears of it. It goes on when
++  // `callback` runs with true, and fails when it runs with false. `callback`
++  // may run at once.
++  virtual void WillConnectWebSocket(const GURL& url,
++                                    const url::Origin& origin,
++                                    const net::IsolationInfo& isolation_info,
++                                    base::OnceCallback<void(bool)> callback);
++
+   // Returns true when the embedder wants to intercept a websocket connection.
+   virtual bool WillInterceptWebSocket(RenderFrameHost* frame);
+ 

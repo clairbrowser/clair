@@ -186,11 +186,12 @@ final class Browser {
   }
 
   /// The arguments every launch passes: DevTools on, logging to a fresh
-  /// file, and the throwaway data directory, if any. With `allowsFirstRun`,
+  /// file, no downloads of filter lists unless there's a `listServer` to get
+  /// them from, and the throwaway data directory, if any. With `allowsFirstRun`,
   /// it leaves out `--no-first-run`, so a data folder without Chromium's
   /// `First Run` file gets a real first run, and one with it doesn't, unlike
   /// with `--force-first-run`.
-  func launchArguments(allowsFirstRun: Bool = false) throws -> [String] {
+  func launchArguments(allowsFirstRun: Bool = false, listServer: String? = nil) throws -> [String] {
     // run.sh uploads these logs when the suite fails.
     let logs = Fixture.directory.appending(path: "logs")
     try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -199,6 +200,8 @@ final class Browser {
       "--no-default-browser-check", "--remote-debugging-port=0",
       "--autoplay-policy=no-user-gesture-required", "--enable-logging",
       "--log-file=\(logs.appending(path: "clair-\(UUID().uuidString).log").path)",
+      listServer.map { "--clair-content-blocking-list-server=\($0)" }
+        ?? "--clair-content-blocking-no-list-updates",
     ]
     if let userDataDirectory {
       launchArguments += ["--user-data-dir=\(userDataDirectory.path)", "--use-mock-keychain"]
@@ -213,12 +216,13 @@ final class Browser {
   /// `searchSuggestions` is set, a profile Clair hasn't created yet starts
   /// with search suggestions off, so the command bar's rows don't depend on
   /// Google. Unless `waitsForPage` is false, it also waits for a page, which
-  /// a launch that shows onboarding has none of. `allowsFirstRun` is
-  /// launchArguments', and `language` and `locale` are setLanguage's.
+  /// a launch that shows onboarding has none of. `allowsFirstRun` and
+  /// `listServer` are launchArguments', and `language` and `locale` are
+  /// setLanguage's.
   func start(
     feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
     searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true,
-    allowsFirstRun: Bool = false, language: String = "en", locale: String = "en_US"
+    allowsFirstRun: Bool = false, listServer: String? = nil, language: String = "en", locale: String = "en_US"
   ) async throws {
     if !searchSuggestions, !FileManager.default.fileExists(atPath: preferencesFile.path) {
       try FileManager.default.createDirectory(
@@ -227,7 +231,7 @@ final class Browser {
       try JSONSerialization.data(withJSONObject: preferences).write(to: preferencesFile)
     }
     try Harness.setLanguage(language, locale: locale)
-    ui.launchArguments = try launchArguments(allowsFirstRun: allowsFirstRun) + arguments
+    ui.launchArguments = try launchArguments(allowsFirstRun: allowsFirstRun, listServer: listServer) + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
     // run.sh turns on Clair's layout check, and fails the run when Clair logs
     // a layout fault.

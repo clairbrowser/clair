@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair blocking page</title>
+<script>
+  // The first script of the page: a scriptlet has to have run by now.
+  const flagAtStart = window.clairFlag;
+</script>
+<p id="clair-banner">A banner this site's rule hides</p>
+<p class="clair-ad">An ad that a rule for every site hides</p>
+<p class="clair-ad-excepted">An ad excepted here</p>
+<p class="clair-for-safari">What only Safari hides</p>
+<p class="clair-for-chromium">What Chromium hides</p>
+<div class="clair-card" id="sponsored"><b>Sponsored</b> by nobody</div>
+<div class="clair-card" id="news">News</div>
+<div class="clair-card" id="edited"><b>Not yet</b></div>
+<p class="clair-by-attribute" id="relabelled" data-kind="news">What becomes an ad</p>
+<form class="clair-card" id="form">Sponsored form<input name="textContent"><input name="getAttribute"></form>
+<p class="clair-by-path">What a rule for this path hides</p>
+<p class="clair-by-attribute" data-kind="ad-12">What a rule by attribute hides</p>
+<p class="clair-gone">What a rule removes</p>
+<p class="clair-styled">What a rule styles</p>
+<iframe id="srcdoc" srcdoc="<p class='clair-ad'>An ad in a frame with no address</p>"></iframe>
+<script>
+  const at = (host, path) => `http://${host}:${location.port}/pages/${path}`;
+  const shows = (selector, root = document) => {
+    const element = root.querySelector(selector);
+    return element !== null && element.getClientRects().length > 0;
+  };
+  // Whether a request for `url` is answered.
+  const loads = (url) => fetch(url, {mode: 'no-cors'}).then(() => true, () => false);
+  const loadsScript = (url) => new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    script.src = url;
+    document.head.append(script);
+  });
+  // A frame's box, once it's answered or blocked.
+  const frameHeight = (url) => new Promise((resolve) => {
+    const frame = document.createElement('iframe');
+    frame.onload = () => resolve(frame.offsetHeight);
+    setTimeout(() => resolve(frame.offsetHeight), 3000);
+    frame.src = url;
+    document.body.append(frame);
+  });
+  // What a shared worker says of its WebSocket, or that it didn't start.
+  const workerSocket = () => new Promise((resolve) => {
+    const worker = new SharedWorker('socket-worker.js?' + location.port);
+    worker.onerror = () => resolve('no worker');
+    worker.port.onmessage = (event) => resolve(event.data);
+  });
+  // Waits for `condition`, for 5 seconds at most.
+  const until = async (condition) => {
+    const end = performance.now() + 5000;
+    while (!condition() && performance.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+
+  // What the lists did to this page, by name.
+  const results = async () => {
+    const late = document.createElement('p');
+    late.className = 'clair-ad';
+    late.id = 'late';
+    late.textContent = 'An ad added later';
+    document.body.append(late);
+    const card = document.createElement('div');
+    card.className = 'clair-card';
+    card.id = 'late-card';
+    card.textContent = 'Sponsored, later';
+    document.body.append(card);
+    // Two that a rule matches only once they change where they are.
+    document.querySelector('#edited b').firstChild.data = 'Sponsored';
+    document.getElementById('relabelled').dataset.kind = 'ad-7';
+    const answers = {
+      socket: await workerSocket(),
+      ad: await loads(at('ads.test', 'link.html?ad')),
+      excepted: await loads(at('ads.test', 'link.html?excepted')),
+      included: await loads(at('included.test', 'link.html?included')),
+      stub: await loadsScript(at('stub.test', 'nothing-here.js?stub')),
+      redirected: await loads('/redirect?' + at('ads.test', 'link.html?redirected')),
+      adFrame: await frameHeight(at('ads.test', 'link.html?frame')),
+      exceptedFrame: await frameHeight(at('ads.test', 'link.html?excepted')) > 0,
+    };
+    // Generic selectors and procedural rules follow the page within a moment.
+    const followers = ['.clair-ad', '#late', '#late-card', '#sponsored', '#form', '#edited', '#relabelled'];
+    await until(() => !followers.some((selector) => shows(selector)));
+    return JSON.stringify({
+      ...answers,
+      flagAtStart: flagAtStart === true,
+      stored: Object.keys(localStorage).join(),
+      banner: shows('#clair-banner'),
+      generic: shows('.clair-ad'),
+      genericExcepted: shows('.clair-ad-excepted'),
+      forSafari: shows('.clair-for-safari'),
+      forChromium: shows('.clair-for-chromium'),
+      sponsored: shows('#sponsored'),
+      form: shows('#form'),
+      byPath: shows('.clair-by-path'),
+      byAttribute: shows('.clair-by-attribute'),
+      news: shows('#news'),
+      removed: document.querySelector('.clair-gone') === null,
+      styled: getComputedStyle(document.querySelector('.clair-styled')).opacity,
+      late: shows('#late'),
+      edited: shows('#edited'),
+      relabelled: shows('#relabelled'),
+      lateCard: shows('#late-card'),
+      srcdoc: shows('.clair-ad', document.getElementById('srcdoc').contentDocument),
+    });
+  };
+</script>

@@ -159,6 +159,24 @@
 - (NSString*)siteForURL:(NSURL*)url {
   return url.host;
 }
+- (NSArray<id<ClairBlockList>>*)blockLists {
+  return @[];
+}
+- (NSArray<NSString*>*)enabledBlockListIDs {
+  return @[];
+}
+- (void)setEnabledBlockListIDs:(NSArray<NSString*>*)listIDs asDefaults:(BOOL)asDefaults {
+}
+- (BOOL)blockListsWereChosen {
+  return NO;
+}
+- (void)startContentBlocking {
+}
+- (NSArray<NSString*>*)contentBlockingExcludedSites {
+  return @[];
+}
+- (void)setContentBlockingExcluded:(BOOL)excluded forSite:(NSString*)site {
+}
 @synthesize warnsBeforeQuitting = _warnsBeforeQuitting;
 - (void)quitWithoutWarning {
 }

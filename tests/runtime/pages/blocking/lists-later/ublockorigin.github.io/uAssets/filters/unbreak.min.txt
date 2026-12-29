@@ -1,0 +1,3 @@
+! Title: The runtime suite's uBlock unbreak
+! Version: 1
+||damaged.test^

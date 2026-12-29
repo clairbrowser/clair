@@ -40,6 +40,7 @@ fi
 profile_dir="$(mktemp -d)"
 dom="$("$app/Contents/MacOS/$executable" --headless=new --no-first-run \
   --user-data-dir="$profile_dir" --disable-gpu --use-mock-keychain \
+  --clair-content-blocking-no-list-updates \
   --dump-dom 'data:text/html,<title>smoke</title><p id="smoke">rendered</p>' 2>/dev/null)"
 rm -rf "$profile_dir"
 
@@ -58,7 +59,7 @@ if [[ "$(basename "$app")" == "Clair.app" ]]; then
   # hook ran.
   browser_log="$(mktemp)"
   "$app/Contents/MacOS/$executable" --no-first-run --use-mock-keychain \
-    --no-default-browser-check --enable-logging=stderr about:blank \
+    --clair-content-blocking-no-list-updates --no-default-browser-check --enable-logging=stderr about:blank \
     >"$browser_log" 2>&1 &
   browser_pid=$!
   for _ in $(seq 1 60); do

@@ -76,3 +76,5 @@ clair/first-window-size.patch
 clair/moved-download.patch
 clair/content-blocking-crates.patch
 clair/content-blocking-requests.patch
+clair/content-blocking-popups.patch
+clair/content-blocking-frames.patch

@@ -52,6 +52,22 @@ final class FakeLinkRule: NSObject, ClairLinkRule {
   }
 }
 
+/// A stand-in for a filter list.
+final class FakeBlockList: NSObject, ClairBlockList {
+  let listID: String
+  let name: String
+  let section: BlockListSection
+  let isDefault: Bool
+  var homePage: URL { URL(string: "https://lists.example/\(listID)")! }
+
+  init(_ id: String, _ name: String, in section: BlockListSection, isDefault: Bool = false) {
+    listID = id
+    self.name = name
+    self.section = section
+    self.isDefault = isDefault
+  }
+}
+
 /// A stand-in for Chromium's implementation of `ClairHost`. It keeps the
 /// Spaces and each Space's tab list, as `ClairSpaceStore` and `ClairSpaceTabs`
 /// do, and the profiles, as `ClairProfiles` does, and tells its observers at
@@ -1854,6 +1870,50 @@ final class FakeHost: NSObject, ClairHost {
   /// A frame of the tab's page asks for Widevine just after a click.
   func requestProtectedMedia(in tab: FakeTab) {
     for observer in allObservers { observer.tabDidRequestProtectedMedia(tab) }
+  }
+
+  // MARK: ClairHost: Content blocking
+
+  /// A few of the engine's lists, from each section and in its order.
+  let blockLists: [any ClairBlockList] = [
+    FakeBlockList("easylist", "EasyList", in: .ads, isDefault: true),
+    FakeBlockList("ublock-ads", "uBlock - Ads", in: .ads, isDefault: true),
+    FakeBlockList("easyprivacy", "EasyPrivacy", in: .trackers, isDefault: true),
+    FakeBlockList("ublock-privacy", "uBlock - Privacy", in: .trackers, isDefault: true),
+    FakeBlockList("easylist-cookies", "EasyList - Cookie Notices", in: .cookieBanners),
+    FakeBlockList("ublock-cookies", "uBlock - Cookie Notices", in: .cookieBanners),
+    FakeBlockList("polish", "Polska lista", in: .regional),
+    FakeBlockList("vietnamese", "ABPVN List", in: .regional),
+  ]
+  private(set) var enabledBlockListIDs: [String] = []
+  private(set) var blockListsWereChosen = false
+  private(set) var contentBlockingExcludedSites: [String] = []
+  /// How often ClairUI started blocking.
+  private(set) var contentBlockingStarts = 0
+
+  func setEnabledBlockListIDs(_ listIDs: [String], asDefaults: Bool) {
+    let before = enabledBlockListIDs
+    enabledBlockListIDs = blockLists.map(\.listID).filter(listIDs.contains)
+    if !asDefaults { blockListsWereChosen = true }
+    if enabledBlockListIDs != before { contentBlockingChanged() }
+  }
+
+  func startContentBlocking() {
+    contentBlockingStarts += 1
+  }
+
+  func setContentBlockingExcluded(_ excluded: Bool, forSite site: String) {
+    guard contentBlockingExcludedSites.contains(site) != excluded else { return }
+    if excluded {
+      contentBlockingExcludedSites.append(site)
+    } else {
+      contentBlockingExcludedSites.removeAll { $0 == site }
+    }
+    contentBlockingChanged()
+  }
+
+  private func contentBlockingChanged() {
+    for observer in allObservers { observer.contentBlockingDidChange() }
   }
 
   // MARK: ClairHost: Link rules

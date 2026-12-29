@@ -1,0 +1,20 @@
+[Adblock Plus 2.0]
+! Version: 209901010000
+! Title: The runtime suite's EasyList
+! Expires: 4 days
+||ads.test^
+@@||ads.test^*?excepted
+||popups.test^$popup
+||site.test^*?strict$csp=script-src 'self'
+||site.test^*?reported$csp=script-src 'self'; report-uri http://ads.test/
+##.clair-ad
+site.test###clair-banner
+site.test#@#.clair-ad-excepted
+##.clair-ad-excepted
+site.test##+js(trusted-set-local-storage-item, clairUntrusted, yes)
+!#if env_safari
+site.test##.clair-for-safari
+!#endif
+!#if env_chromium && !env_mobile
+site.test##.clair-for-chromium
+!#endif

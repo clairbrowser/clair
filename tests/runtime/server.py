@@ -20,6 +20,10 @@ suggestions come from this server and not from Google.
                                as plain text, so a test can tell a page loaded
     GET /paths?<text>          those requests' paths, one a line, so a test can
                                read what a request it can't see sent
+    GET /headers?<text>        the last such request's headers, one a line
+    GET /redirect?<url>        a redirect to <url>
+    GET /sandboxed?<file>      pages/<file>, served as a sandboxed page that may
+                               run scripts
     GET /complete/search?q=<text>
                                two search suggestions for <text>, as Google's
                                suggest service answers Chromium: "<text>
@@ -40,7 +44,7 @@ import time
 import urllib.parse
 
 finished = threading.Event()
-# Every request's path, for /hits.
+# Every request's path and headers, for /hits, /paths and /headers.
 requested = []
 requested_lock = threading.Lock()
 
@@ -59,8 +63,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith("/paths?"):
             self.send_paths(urllib.parse.unquote(self.path[len("/paths?"):]))
             return
+        if self.path.startswith("/headers?"):
+            self.send_headers_of(urllib.parse.unquote(self.path[len("/headers?"):]))
+            return
         with requested_lock:
-            requested.append(self.path)
+            requested.append((self.path, str(self.headers)))
+        if self.path.startswith("/redirect?"):
+            self.send_response(302)
+            self.send_header("Location", self.path[len("/redirect?"):])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path.startswith("/sandboxed?"):
+            self.send_sandboxed(self.path[len("/sandboxed?"):])
+            return
         if self.path == "/slow-download/finish":
             finished.set()
             self.respond_empty()
@@ -79,13 +95,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def send_hits(self, text):
         with requested_lock:
-            count = sum(1 for path in requested if text in path)
+            count = sum(1 for path, _ in requested if text in path)
         self.send_plain_text(str(count))
 
     def send_paths(self, text):
         with requested_lock:
-            paths = [path for path in requested if text in path]
+            paths = [path for path, _ in requested if text in path]
         self.send_plain_text("\n".join(paths))
+
+    def send_headers_of(self, text):
+        with requested_lock:
+            headers = [headers for path, headers in requested if text in path]
+        self.send_plain_text(headers[-1] if headers else "")
+
+    def send_sandboxed(self, name):
+        with open(self.translate_path("/pages/" + name), "rb") as file:
+            body = file.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Security-Policy", "sandbox allow-scripts")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def send_plain_text(self, text):
         body = text.encode()

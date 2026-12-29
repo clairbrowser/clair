@@ -20,6 +20,9 @@ protocol SpacesModelListener: AnyObject {
   func spacesDidChange()
   /// Profiles were created, renamed or deleted.
   func profilesDidChange()
+  /// The filter lists that are on, or the sites excluded from blocking,
+  /// changed.
+  func contentBlockingDidChange()
   /// A Space's pinned tabs or folders changed.
   func spacePinsDidChange(_ spaceID: SpaceID)
   /// A profile's favorites changed.
@@ -29,6 +32,7 @@ protocol SpacesModelListener: AnyObject {
 extension SpacesModelListener {
   func spaceTabDidRequestProtectedMedia(_ tab: any ClairTab) {}
   func profilesDidChange() {}
+  func contentBlockingDidChange() {}
   func spacePinsDidChange(_ spaceID: SpaceID) {}
   func favoritesDidChange(_ profileID: ProfileID) {}
 }
@@ -468,6 +472,12 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     self.profiles = profiles
     for listener in allListeners {
       listener.profilesDidChange()
+    }
+  }
+
+  func contentBlockingDidChange() {
+    for listener in allListeners {
+      listener.contentBlockingDidChange()
     }
   }
 

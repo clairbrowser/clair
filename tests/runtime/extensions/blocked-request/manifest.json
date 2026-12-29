@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "Clair Test Request",
+  "version": "1.0",
+  "background": { "service_worker": "background.js" },
+  "host_permissions": ["http://ads.test/*"]
+}

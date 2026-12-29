@@ -1848,6 +1848,10 @@ final class RecordingSpacesObserver: NSObject, ClairSpacesObserver {
     calls.append("profiles \(profiles.map(\.name).joined(separator: ","))")
   }
 
+  func contentBlockingDidChange() {
+    calls.append("contentBlocking")
+  }
+
   func pinnedItemsDidChange(_ items: [any ClairPinnedItem], inSpace spaceID: SpaceID) {
     calls.append("pins \(spaceID) \(Self.titles(items))")
   }
