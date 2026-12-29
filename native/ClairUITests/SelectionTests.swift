@@ -730,6 +730,46 @@ struct SelectionListTests {
     #expect(w.selectedTitles == ["Mail", "News"])
   }
 
+  /// sidebar, "A row let go in its own place": all of a row is its place, an
+  /// open folder's too, with its tabs listed under it. It's clicked there,
+  /// which ends a selection, and nowhere else: not in itself, nor where it
+  /// moves. A pinned tab right under a folder's last one went into the folder
+  /// from the upper half of its own row.
+  @Test func aRowLetGoInItsOwnPlaceIsClicked() throws {
+    w.host.addPin(url: "https://map.example/", title: "Map", folder: trip)
+    w.host.setFolder(trip, open: true)
+    let plan = w.host.addPin(url: "https://plan.example/", title: "Plan")
+    settle { (try? row("Plan")) != nil && (try? row("Map")) != nil }
+    let news = try #require(tabs["News"]).tabID
+    try click("News", .command)
+    let table = try table()
+    let coordinator = try #require(table.coordinator)
+    let isOpen = { self.w.model.spaces.folder(self.trip)?.isOpen }
+    func drop(_ item: SidebarDragItem? = nil, _ id: String? = nil, on title: String, _ fraction: CGFloat) throws -> Bool {
+      let drag = FakeDrag(item ?? .folder(trip), over: table)
+      let rect = table.rect(ofRow: try row(title))
+      drag.point = NSPoint(x: rect.midX, y: rect.minY + rect.height * fraction)
+      coordinator.draggedClick = id ?? "folder-\(trip)"
+      defer { settle() }
+      return coordinator.tableView(table, acceptDrop: drag, row: 0, dropOperation: .above)
+    }
+    #expect(try row("Plan") == row("Map") + 1)
+    #expect(try !drop(on: "Map", 0.6))
+    #expect(isOpen() == true && !w.model.selectedRows.isEmpty)
+    #expect(try drop(on: "Trip", 0.9))
+    #expect(isOpen() == false && w.model.selectedRows.isEmpty)
+    #expect(try drop(on: "Trip", 0.5))
+    #expect(isOpen() == true)
+    #expect(try drop(.pin(plan), "pin-\(plan)", on: "Plan", 0.1))
+    #expect(activeTitle == "Plan")
+    #expect(try drop(.tab(news), "tab-\(news)", on: "News", 0.1))
+    #expect(activeTitle == "News")
+    #expect(!(w.host.commands + w.browser.commands).contains { $0.hasPrefix("move") })
+    #expect(try drop(on: "Wiki", (try row("Wiki")) < (try row("Trip")) ? 0.1 : 0.9))
+    #expect(isOpen() == true)
+    #expect(w.host.commands.count { $0.hasPrefix("moveFolder") } == 1)
+  }
+
   /// The cell of the row with `id` in the list.
   func cell(id: String) throws -> TabListCell {
     let table = try table()

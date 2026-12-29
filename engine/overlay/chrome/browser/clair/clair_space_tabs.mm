@@ -3011,16 +3011,20 @@ void CloseTabsOfDeletedSpace(const std::string& space,
 }
 
 // Opens `url` as a tab of `space`, at `rank` in its list, in `window`'s strip,
-// without activating it.
+// without activating it. Chromium counts it as looked at now, or at
+// `last_active` when given.
 tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
                                    const GURL& url,
                                    const std::string& space,
                                    int rank,
                                    const std::string& pin = std::string(),
-                                   const std::string& name = std::string()) {
+                                   const std::string& name = std::string(),
+                                   base::Time last_active = base::Time()) {
   Profile* profile = window->browser()->GetProfile();
+  content::WebContents::CreateParams create_params(profile);
+  create_params.last_active_time = last_active;
   std::unique_ptr<content::WebContents> contents =
-      content::WebContents::Create(content::WebContents::CreateParams(profile));
+      content::WebContents::Create(create_params);
   // Its Space and place, before it joins the strip, as a restored tab's, and
   // the pin it's bound to.
   ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
@@ -3082,7 +3086,7 @@ void SwapGroupsShowing(const std::string& space) {
 // member for the Space's profile, from `first_rank` on, and closes the
 // originals. In a window that showed one of them, the tab reopened from it
 // becomes active, and the group shows its member. Two rows that were a split's
-// panes are a split again, with its ratio.
+// panes are a split again, with its ratio and the pane focused last focused.
 void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                      const std::string& space,
                      int first_rank) {
@@ -3104,6 +3108,8 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               std::string name;
             };
             std::vector<SplitPanes> splits;
+            // The pane of each that isn't the one focused last.
+            std::set<tabs::TabHandle> unfocused;
             for (const tabs::TabHandle& handle : rows) {
               tabs::TabInterface* partner = ClairSplits::PartnerOf(handle.Get());
               if (partner && ClairSplits::IsLeading(handle.Get()) &&
@@ -3114,6 +3120,10 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                     {handle, partner->GetHandle(),
                      ClairSplits::RatioOf(handle.Get()),
                      lists ? lists->SplitNameOf(handle.Get()) : std::string()});
+                unfocused.insert(ClairSplits::LastFocusedPane(handle.Get()) ==
+                                         partner
+                                     ? handle
+                                     : partner->GetHandle());
               }
             }
             // Each row's reopened tab. The profile is loaded, so each member
@@ -3122,16 +3132,20 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                 base::RefCountedData<std::map<tabs::TabHandle, tabs::TabHandle>>>();
             const std::string profile = ClairProfiles::IDOf(loaded);
             // What each window shows now: the first row to reopen swaps every
-            // window showing the Space, and hides what the others show.
+            // window showing the Space, and hides what the others show. A split
+            // is shown by its focused pane.
             std::set<tabs::TabHandle> shown_rows;
             for (const tabs::TabHandle& handle : rows) {
               ClairBrowserWindow* holder =
                   ClairBrowserWindow::HolderOf(handle.Get());
               if (holder && holder->IsActiveRow(handle.Get()) &&
-                  !holder->IsHiddenMember()) {
+                  !holder->IsHiddenMember() && !unfocused.contains(handle)) {
                 shown_rows.insert(handle);
               }
             }
+            // When a split's other pane counts as looked at: before any of them
+            // reopens (ClairSplits::LastFocusedPane).
+            const base::Time before = base::Time::Now() - base::Microseconds(1);
             int rank = first_rank;
             for (const tabs::TabHandle& handle : rows) {
               tabs::TabInterface* row = handle.Get();
@@ -3159,6 +3173,7 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                       [](tabs::TabHandle handle, GURL url, std::string space,
                          int rank, bool shown, std::string previous,
                          std::string pin, std::string name,
+                         base::Time last_active,
                          base::WeakPtr<ClairBrowserWindow> holder,
                          scoped_refptr<base::RefCountedData<
                              std::map<tabs::TabHandle, tabs::TabHandle>>>
@@ -3178,7 +3193,7 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                           }
                         }
                         tabs::TabInterface* reopened = OpenTabInSpace(
-                            member, url, space, rank, pin, name);
+                            member, url, space, rank, pin, name, last_active);
                         if (reopened) {
                           reopened_of->data[handle] = reopened->GetHandle();
                         }
@@ -3201,7 +3216,8 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                         CloseReopened(handle);
                       },
                       handle, url, space, this_rank, shown, previous, pin,
-                      name, holder->GetWeakPtr(), reopened_of));
+                      name, unfocused.contains(handle) ? before : base::Time(),
+                      holder->GetWeakPtr(), reopened_of));
             }
             for (const SplitPanes& split : splits) {
               auto lead = reopened_of->data.find(split.lead);
@@ -3548,20 +3564,11 @@ void SeparatePinnedSplit(const std::string& split) {
 
 namespace {
 
-// The bound tab of a pin that moved from `old_profile` follows it: within a
-// profile it keeps its page, and its window follows it when it's the active
-// row; to another profile it reopens there, bound to the pin.
-void BoundTabMoved(tabs::TabHandle handle,
-                   const std::string& pin,
-                   const std::string& old_profile) {
-  ClairPinStore* store = ClairPinStore::Get();
-  const Pin* record = store->Find(pin);
+// The bound tab of a pin that moved within its profile follows it: it keeps its
+// page, and its window follows it when it's the active row.
+void BoundTabMoved(tabs::TabHandle handle, const Pin* record) {
   tabs::TabInterface* bound = handle.Get();
   if (!bound || !record) {
-    return;
-  }
-  if (store->ProfileOf(*record) != old_profile) {
-    ReopenInProfile({handle}, record->container.space, /*first_rank=*/0);
     return;
   }
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(bound);
@@ -3579,9 +3586,30 @@ void BoundTabMoved(tabs::TabHandle handle,
   }
 }
 
-}  // namespace
-
-namespace {
+// The bound tabs of `pins`, which moved together from `old_profile` to `space`,
+// or to the favorites when it's empty, follow them. In another profile they
+// reopen there, bound to their pins, all at once, so a split's are a split
+// again.
+void BoundTabsMoved(
+    const std::vector<std::pair<std::string, tabs::TabHandle>>& pins,
+    const std::string& space,
+    const std::string& old_profile) {
+  ClairPinStore* store = ClairPinStore::Get();
+  std::vector<tabs::TabHandle> reopening;
+  for (const auto& [pin, handle] : pins) {
+    const Pin* record = store->Find(pin);
+    if (record && store->ProfileOf(*record) != old_profile) {
+      if (handle.Get()) {
+        reopening.push_back(handle);
+      }
+      continue;
+    }
+    BoundTabMoved(handle, record);
+  }
+  if (!reopening.empty()) {
+    ReopenInProfile(std::move(reopening), space, /*first_rank=*/0);
+  }
+}
 
 // `pins` moved from under the closed folder `from`, or none, to `to`. A closed
 // folder they weren't under lists those a window shows, not the ones shown
@@ -3626,9 +3654,7 @@ void MovePin(const std::string& pin, const PinContainer& to, size_t index) {
     return;
   }
   KeepShownUnder(ids, old_closed, to);
-  for (const auto& [id, handle] : moved) {
-    BoundTabMoved(handle, id, old_profile);
-  }
+  BoundTabsMoved(moved, to.space, old_profile);
 }
 
 // --- Folders ---
@@ -3672,9 +3698,7 @@ void MoveFolder(const std::string& folder,
   }
   KeepShownUnder(pins, old_closed, to);
   // Its open pinned tabs move as Move to Space moves one.
-  for (const auto& [pin, handle] : bound) {
-    BoundTabMoved(handle, pin, old_profile);
-  }
+  BoundTabsMoved(bound, to.space, old_profile);
 }
 
 void DuplicateFolder(const std::string& folder) {
@@ -3862,6 +3886,26 @@ void SetPinName(const std::string& pin, const std::string& name) {
   UpdateWindowTitles();
 }
 
+namespace {
+
+// When a page that opens for `pin`, a pane of `split`, counts as looked at: at
+// `now` for the pane the split's record has focused, and otherwise just before
+// the other pane's page, so that the split shows with that one focused
+// (ClairSplits::LastFocusedPane).
+base::Time LastActiveTimeInSplit(ClairSpaceTabs* lists,
+                                 const Pin& pin,
+                                 const PinnedSplit& split,
+                                 base::Time now) {
+  if (pin.split_index == split.focused_pane) {
+    return now;
+  }
+  const Pin* other = ClairPinStore::Get()->PartnerOf(pin.id);
+  tabs::TabInterface* tab = other ? lists->BoundTab(other->id) : nullptr;
+  return (tab ? tab->GetLastActiveTime() : now) - base::Microseconds(1);
+}
+
+}  // namespace
+
 void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   ClairPinStore* store = ClairPinStore::Get();
@@ -3874,11 +3918,13 @@ void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
   // with its ratio.
   if (const PinnedSplit* split = store->FindSplit(record->split)) {
     std::vector<tabs::TabHandle> panes;
+    const base::Time now = base::Time::Now();
     for (const Pin* pane : store->PinsOfSplit(split->id)) {
       tabs::TabInterface* tab = lists->BoundTab(pane->id);
       if (!tab) {
         tab = OpenTabInSpace(window, pane->url, std::string(), -1, pane->id,
-                             std::string());
+                             std::string(),
+                             LastActiveTimeInSplit(lists, *pane, *split, now));
       }
       if (tab) {
         panes.push_back(tab->GetHandle());
@@ -3937,6 +3983,12 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
         break;
       }
     }
+    // Before either page leaves its pin, which finds the other's.
+    std::vector<base::Time> last_active;
+    const base::Time now = base::Time::Now();
+    for (const Pin* pane : pins) {
+      last_active.push_back(LastActiveTimeInSplit(lists, *pane, *split, now));
+    }
     for (size_t i = 0; i < pins.size(); ++i) {
       // The bridge may pass INT_MAX for the end.
       const int at = static_cast<int>(std::min<int64_t>(
@@ -3947,7 +3999,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
         lists->UnbindToToday(tab, space, at);
       } else {
         tab = OpenTabInSpace(home, pins[i]->url, space, at, std::string(),
-                             pins[i]->name);
+                             pins[i]->name, last_active[i]);
         lists->TabOpened(tab);
       }
       if (tab) {

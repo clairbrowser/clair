@@ -63,6 +63,16 @@ extension Browser {
     start.click(forDuration: 0.4, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.6)
   }
 
+  /// Waits until the split's pane `index` is the focused one: its header has
+  /// the split button, and the other's doesn't.
+  func waitForFocusedPane(_ index: Int) async -> Bool {
+    await Harness.wait(for: 15) {
+      [0, 1].allSatisfy { pane in
+        self.element("clair.splitButton", in: self.element("clair.paneToolbar.\(pane)")).exists == (pane == index)
+      }
+    }
+  }
+
   /// How many pages are open.
   func pageCount() async throws -> Int {
     try await pageTargets().count
@@ -800,7 +810,9 @@ final class SplitViewTests: NativeWindowTestCase {
   /// A pinned split: Cmd+D pins both as one item, closing one pane takes it
   /// out and Restore brings it back, the last window's close leaves it
   /// listed and not open, favoriting and a relaunch keep it, and Separate
-  /// Tabs leaves two pins in its place; a Today split with a favorite's page
+  /// Tabs leaves two pins in its place. Closed, it opens with the pane focused
+  /// last focused, from its row or its tile, and after a relaunch, which the
+  /// engine keeps in Local State. A Today split with a favorite's page
   /// comes back from the last window's close as its Today tab alone.
   func testPinnedSplits() async throws {
     executionTimeAllowance = 420
@@ -831,6 +843,8 @@ final class SplitViewTests: NativeWindowTestCase {
       return leading != nil && trailing != nil
     }
     XCTAssertTrue(both, "Selecting the pinned split didn't open both pages")
+    var focused = await browser.waitForFocusedPane(1)
+    XCTAssertTrue(focused, "The relaunch didn't keep the pinned split's trailing pane focused")
 
     // Cmd+W closes both pages and keeps the pinned split, as its − does, as
     // in Arc.
@@ -851,6 +865,8 @@ final class SplitViewTests: NativeWindowTestCase {
       return leading != nil && trailing != nil
     }
     try require(openAgain, "Selecting the pinned split didn't open its pages again")
+    focused = await browser.waitForFocusedPane(1)
+    XCTAssertTrue(focused, "The closed pinned split didn't open with its trailing pane, focused last, focused")
 
     // Closing one pane with its × takes its pin out; Restore Last Closed Tab
     // brings the split back.
@@ -879,11 +895,28 @@ final class SplitViewTests: NativeWindowTestCase {
     try browser.moveToFavorites(browser.element("clair.splitChip.0"))
     let tile = browser.element("clair.favoriteSplitTile")
     XCTAssertTrue(tile.waitForExistence(timeout: 15), "Move to › Favorites made no split tile")
+    // Let go in its own place, the tile is clicked: the split, closed since
+    // the reopen, shows, the pane focused as the window closed focused.
+    browser.heldDrag(
+      from: tile.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.4)),
+      to: tile.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.6)))
+    let tileOpened = await browser.waitForTarget("?split-same", seconds: 20)
+    XCTAssertTrue(tileOpened, "The favorited split let go in its own place didn't open")
+    focused = await browser.waitForFocusedPane(1)
+    XCTAssertTrue(focused, "The favorited split's tile didn't open it with its trailing pane focused")
+    // Closed before the relaunch: only its record has the focus.
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let closed = await browser.waitForTarget("?split-same", open: false)
+    XCTAssertTrue(closed, "Cmd+W didn't close the favorited split's pages")
     try await browser.relaunch()
     XCTAssertTrue(browser.element("clair.favoriteSplitTile").waitForExistence(timeout: 30), "The tile didn't come back")
+    tile.click()
+    focused = await browser.waitForFocusedPane(1)
+    XCTAssertTrue(focused, "After the relaunch, the closed split didn't open with its trailing pane focused")
     let records = try Array(browser.pinRecords().values)
     let splits = records.filter { $0["kind"] as? String == "split" }
     XCTAssertEqual(splits.count, 1, "Local State holds \(splits.count) split records")
+    XCTAssertEqual(splits.first?["focus"] as? Int, 1, "The split's record doesn't name its focused pane")
     XCTAssertEqual(
       records.filter { $0["split"] != nil }.count, 2, "Local State's pins don't name their split")
 

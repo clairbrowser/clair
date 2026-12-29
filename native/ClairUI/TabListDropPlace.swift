@@ -13,6 +13,8 @@ enum TabListDropPlace: Equatable {
   case gap(Int)
   /// In the folder of row `row`, as its first item, with the band.
   case intoFolder(row: Int)
+  /// On the dragged row itself, where it stays, with neither band nor line.
+  case ownRow
   /// Nowhere, with neither band nor line: the middle of the row of a folder
   /// the dragged folder doesn't fit in, as in Arc.
   case nowhere
@@ -72,6 +74,9 @@ enum TabListDropPlace: Equatable {
     if case .several(let folderHeight, _) = dragged { staysPinned = folderHeight > 0 }
     let pinnedEnd = rows.firstIndex { $0.kind == .boundary } ?? rows.count
     guard let row, rows.indices.contains(row) else { return staysPinned ? .nowhere : .gap(rows.count) }
+    // Not its halves: under an open folder's row, and above a row under the last
+    // one a folder lists, is in the folder.
+    if row == draggedRow { return .ownRow }
     // Past the middle of the divider is Today, all of "New Tab" with it.
     let middleLine = rows[row].kind == .boundary ? rows[row].dividerShare / 2 : 0.5
     let halves: TabListDropPlace = fraction < middleLine ? .gap(row) : .gap(row + 1)
@@ -81,7 +86,7 @@ enum TabListDropPlace: Equatable {
     case .folder(_, let depth):
       guard middle else { return halves }
       switch dragged {
-      case .folder(let height) where row == draggedRow || depth + height > ClairMaxFolderDepth:
+      case .folder(let height) where depth + height > ClairMaxFolderDepth:
         return .nowhere
       // Not in a selected folder, nor deeper than folders nest.
       case .several(let height, let selected) where selected.contains(row) || (height > 0 && depth + height > ClairMaxFolderDepth):
@@ -90,7 +95,7 @@ enum TabListDropPlace: Equatable {
         return .intoFolder(row: row)
       }
     case .todayTab, .pinnedTab:
-      guard makesSplits, middle, row != draggedRow, splits(dragged, onto: rows[row]) else { return halves }
+      guard makesSplits, middle, splits(dragged, onto: rows[row]) else { return halves }
       return .split(row: row, side: leading ? .leading : .trailing)
     case .split, .boundary:
       return halves

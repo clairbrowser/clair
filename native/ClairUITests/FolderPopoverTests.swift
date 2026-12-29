@@ -718,14 +718,14 @@ struct FolderPopoverViewTests {
     #expect(actions.calls == ["showSplit \(tab.tabID)"])
   }
 
-  /// "A split" that isn't open: it opens, with the keyboard in its trailing
+  /// "A split" that isn't open: it opens, with the keyboard in its leading
   /// page, as from its row.
   @Test func aClickOpensAClosedSplit() throws {
     let pins = w.host.addSplit(("https://news.test/", "News"), ("https://plan.test/", "Plan"), folder: docs)
     let view = popover(actions: w.controller)
     try click(0, in: view)
-    let plan = try #require(w.host.boundTab(of: pins[1]))
-    #expect(w.model.activeTabID == plan.tabID)
+    let news = try #require(w.host.boundTab(of: pins[0]))
+    #expect(w.model.activeTabID == news.tabID)
     #expect(w.model.shownSplit != nil)
   }
 

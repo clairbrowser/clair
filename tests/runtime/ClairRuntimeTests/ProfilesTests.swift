@@ -327,11 +327,13 @@ final class ProfilesTests: NativeWindowTestCase {
   /// the same frame, and a third Space on the first profile does. Then,
   /// with those three Spaces: Move to within a profile keeps the page;
   /// across profiles it reopens it. Moving the active tab takes the window
-  /// with it; moving another leaves a notice.
+  /// with it; moving another leaves a notice. A split, in Today or pinned,
+  /// keeps its focused pane across profiles.
   ///
   /// A runtime test for the engine: its profiles keep the cookies apart, and
   /// it moves or reopens the tab's page.
   func testIsolationSwitchingAndMoveToSpace() async throws {
+    executionTimeAllowance = 240
     let (browser, home) = try await startWithWorkProfile()
     defer { home.close() }
     let frame = browser.nativeWindow.frame
@@ -426,6 +428,32 @@ final class ProfilesTests: NativeWindowTestCase {
     defer { reopened.close() }
     let count = try await reopened.evaluate("window.counter") as? Double
     XCTAssertEqual(count, 0, "The tab kept its page across profiles")
+
+    // A Today split of it, shown with its leading pane focused, to Home.
+    let row = try XCTUnwrap(browser.tabRow("Counter moving"))
+    try browser.choose("Counter home", inSubmenu: "Split with Tab", ofMenuOf: row)
+    let split = "Counter moving, Counter home"
+    let made = await browser.waitForSplitRows { $0 == [split] }
+    try require(made, "Split with Tab made no split: \(browser.splitRows)")
+    browser.element("clair.pane.0").click()
+    var focused = await browser.waitForFocusedPane(0)
+    try require(focused, "A click in the leading pane didn't focus it")
+    try browser.choose("Home", inSubmenu: "Move to", ofMenuOf: browser.splitRow(split))
+    shown = await browser.waitForSpace("Home", seconds: 30)
+    try require(shown, "Moving the shown split didn't show Home")
+    focused = await browser.waitForFocusedPane(0)
+    XCTAssertTrue(focused, "The split moved to another profile lost its leading pane's focus")
+
+    // Pinned, with its trailing pane focused, back to Work.
+    browser.ui.typeKey("d", modifierFlags: .command)
+    browser.element("clair.pane.1").click()
+    focused = await browser.waitForFocusedPane(1)
+    try require(focused, "A click in the trailing pane didn't focus it")
+    try browser.choose("Work", inSubmenu: "Move to", ofMenuOf: browser.splitRow(split))
+    shown = await browser.waitForSpace("Work", seconds: 30)
+    try require(shown, "Moving the shown pinned split didn't show Work")
+    focused = await browser.waitForFocusedPane(1)
+    XCTAssertTrue(focused, "The pinned split moved to another profile lost its trailing pane's focus")
   }
 
   /// Setting a Space's profile asks when the Space has tabs and reopens them

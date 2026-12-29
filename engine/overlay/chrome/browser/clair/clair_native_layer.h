@@ -59,6 +59,11 @@ bool MaybeConfirmQuit(id sender);
 // the name the text holds, for the values of ClairEngineText that take one.
 // Never nil.
 NSString* EngineText(ClairEngineText text, NSString* name = nil);
+
+// menu-favicons.patch's hook: a page's `favicon` for an item of the Bookmarks
+// or History menu, as ClairUI draws it in its own menus, or `favicon` itself
+// when ClairUI isn't loaded or is too old to answer.
+NSImage* MenuImageForFavicon(NSImage* favicon);
 #endif
 
 }  // namespace clair

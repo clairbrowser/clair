@@ -235,9 +235,7 @@ struct TabListDropPlaceTests {
       // A tab goes into the seventh too.
       #expect(place(rows, over: 0, 0.5) == .intoFolder(row: 0))
     }
-    // Its own row's middle is nowhere, and it doesn't split a tab's row.
-    let own = [Row(kind: .folder(listsItems: false))]
-    #expect(place(own, over: 0, 0.5, dragged: .folder(height: 1), from: 0) == .nowhere)
+    // It doesn't split a tab's row.
     #expect(place([Row(kind: .pinnedTab)], over: 0, 0.5, dragged: .folder(height: 1)) == .gap(1))
   }
 
@@ -257,12 +255,20 @@ struct TabListDropPlaceTests {
     #expect(place(rows, over: 7, 0) == .gap(3))
   }
 
-  @Test func aRowMovedWithinTheListKeepsItsHalves() {
-    let rows = [Row(kind: .boundary), Row(kind: .todayTab), Row(kind: .todayTab)]
-    // Its own row: no split, the nearer gap.
-    #expect(place(rows, over: 1, 0.45, from: 1) == .gap(1))
-    #expect(place(rows, over: 1, 0.55, from: 1) == .gap(2))
-    #expect(place(rows, over: 2, 0.1, from: 1) == .gap(2))
+  /// sidebar, "A row let go in its own place": all of the dragged row is its
+  /// place, whatever it is, not only the half away from a folder's rows.
+  @Test(arguments: [
+    (TabListDropPlace.Dragged.todayTab(inSplit: false), Row(kind: .todayTab)),
+    (.pinnedTab(inSplit: false), Row(kind: .pinnedTab)), (.pinnedTab(inSplit: true), Row(kind: .split)),
+    (.folder(height: 1), Row(kind: .folder(listsItems: true))),
+  ])
+  func allOfItsOwnRowIsItsPlace(dragged: TabListDropPlace.Dragged, own: Row) {
+    let rows = [Row(kind: .pinnedTab), own, Row(kind: .split)]
+    for fraction in [0.1, 0.5, 0.9] {
+      #expect(place(rows, over: 1, fraction, dragged: dragged, from: 1) == .ownRow)
+    }
+    // Another row keeps its halves.
+    #expect(place(rows, over: 2, 0.1, dragged: dragged, from: 1) == .gap(2))
   }
 
   @Test func aTabsMiddleMakesASplitOnThePointersSide() {
@@ -409,11 +415,12 @@ struct TabListPressTests {
     #expect(effect(.namedSplit, x: 228 - 8 - 5 - 10) == TabListPress.Effect())
   }
 
-  @Test func aFolderNeitherShrinksNorOpensATabButDrags() {
-    #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true, picks: .ends))
+  @Test func aFolderOpensAndDragsButDoesntShrink() {
+    let opens = TabListPress.Effect(opens: true, drags: true, picks: .ends)
+    #expect(effect(.folder(showsClose: false), x: 60) == opens)
     // Close This Folder takes its press; without it, the row's end drags.
     #expect(effect(.folder(showsClose: true), x: 228 - 8 - 5 - 13) == TabListPress.Effect())
-    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true, picks: .ends))
+    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == opens)
   }
 
   /// In a pill just wide enough for its icon, seven folders deep at the
@@ -473,8 +480,8 @@ struct TabListPressTests {
   // MARK: Rows selected together
 
   /// Every kind of row that can be selected, with where a press takes the
-  /// row, and whether it shrinks and shows a tab unheld.
-  private static let selectable: [(TabListPress.RowKind, opens: Bool)] = [
+  /// row, and whether it shrinks unheld.
+  private static let selectable: [(TabListPress.RowKind, shrinks: Bool)] = [
     (.todayTab(showsSpeaker: false), true), (.pinnedTab(navigated: false), true),
     (.todaySplit(closesChips: false), true), (.pinnedSplit, true), (.namedSplit, true),
     (.folder(showsClose: false), false),
@@ -484,7 +491,7 @@ struct TabListPressTests {
   /// extends, with no shrink, no tab shown and no drag; any other press ends
   /// the selection as it's released.
   @Test func aPressPicksOrEnds() {
-    for (kind, opens) in Self.selectable {
+    for (kind, shrinks) in Self.selectable {
       let press = { (command: Bool, shift: Bool) in
         TabListPress.effect(of: kind, at: CGPoint(x: 40, y: 20), in: self.size, command: command, shift: shift)
       }
@@ -493,7 +500,7 @@ struct TabListPressTests {
       // Command wins over Shift.
       #expect(press(true, true) == TabListPress.Effect(picks: .toggles), "\(kind)")
       #expect(
-        press(false, false) == TabListPress.Effect(shrinks: opens, opens: opens, drags: true, picks: .ends), "\(kind)")
+        press(false, false) == TabListPress.Effect(shrinks: shrinks, opens: true, drags: true, picks: .ends), "\(kind)")
     }
   }
 

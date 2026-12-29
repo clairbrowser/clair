@@ -1,0 +1,50 @@
+# The Bookmarks and History menus show a page's favicon as Clair's own menus do
+# (sidebar spec, "A menu item's favicon"): with rounded corners, and a plain
+# black or white glyph as a template, which takes the item's text colour.
+# ClairUI draws it, so the rule is only there. The folders' icons, a closed
+# split's and the default page icon stay Chromium's.
+#
+# Each bridge sets its items' images itself, with no code the two share, so the
+# call is in both, where the favicon arrives. Chromium's Tab menu lists favicons
+# too, but Clair deletes it (clair_window_hooks.mm).
+
+--- a/chrome/browser/ui/cocoa/bookmarks/bookmark_menu_bridge.mm
++++ b/chrome/browser/ui/cocoa/bookmarks/bookmark_menu_bridge.mm
+@@ -11,6 +11,7 @@
+ #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
+ #include "chrome/browser/bookmarks/bookmark_parent_folder.h"
+ #include "chrome/browser/bookmarks/bookmark_parent_folder_children.h"
++#include "chrome/browser/clair/clair_native_layer.h"  // nogncheck
+ #include "chrome/browser/favicon/favicon_utils.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -353,7 +354,8 @@
+   if (model) {
+     const gfx::Image& image = model->GetFavicon(node);
+     if (!image.IsEmpty()) {
+-      favicon = image.ToNSImage();
++      // Clair: as ClairUI draws a favicon in its own menus.
++      favicon = clair::MenuImageForFavicon(image.ToNSImage());
+     }
+   }
+   // If we do not have a loaded favicon, use the default site image instead.
+--- a/chrome/browser/ui/cocoa/history_menu_bridge.mm
++++ b/chrome/browser/ui/cocoa/history_menu_bridge.mm
+@@ -24,6 +24,7 @@
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/app_controller_mac.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/clair/clair_native_layer.h"  // nogncheck
+ #include "chrome/browser/favicon/favicon_service_factory.h"
+ #include "chrome/browser/history/history_service_factory.h"
+ #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
+@@ -700,7 +701,8 @@
+ 
+   NSImage* image = image_result.image.AsNSImage();
+   if (image) {
+-    item->icon = image;
++    // Clair: as ClairUI draws a favicon in its own menus.
++    item->icon = clair::MenuImageForFavicon(image);
+     item->menu_item.image = item->icon;
+     if (@available(macOS 27, *)) {
+       item->menu_item.preferredImageVisibility =

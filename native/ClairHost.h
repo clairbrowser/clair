@@ -1525,8 +1525,10 @@ NS_SWIFT_NAME(ClairBrowser)
 // --- Pins ---
 // Selects a pinned tab or favorite of the window's profile: activates its bound
 // tab as -activateTab: does, or opens its pinned URL in a new tab bound to it.
-// A pinned tab of another Space shows that Space. Ignored in incognito and
-// guest windows.
+// A pin of a pinned or favorited split opens both its pages as the split, with
+// the pane focused last focused, though its pages have closed since, or the
+// leading one of a split never focused. A pinned tab of another Space shows that
+// Space. Ignored in incognito and guest windows.
 - (void)openPin:(ClairPinID)pinID NS_SWIFT_NAME(openPin(_:));
 // Unpins a pinned tab or favorite: the pin goes, and its bound tab, or a new
 // one opened at its pinned URL in this window, joins the Today tabs of its
@@ -1995,6 +1997,13 @@ NS_SWIFT_NAME(ClairUIEntryPoint)
 // own English. `name` is the name the text holds, for the values that take
 // one. Chromium may call it before +startWithHost:.
 + (NSString *)textFor:(ClairEngineText)text name:(nullable NSString *)name NS_SWIFT_NAME(text(for:name:));
+
+// A page's `favicon` for an item of a menu Chromium builds, Bookmarks or
+// History, drawn as in ClairUI's own menus (sidebar spec, "A menu item's
+// favicon"). Chromium may call it before +startWithHost:, and checks that
+// ClairUI responds to it first: for a ClairUI without it, Chromium shows the
+// favicon as it is.
++ (NSImage *)menuImageForFavicon:(NSImage *)favicon NS_SWIFT_NAME(menuImage(for:));
 
 // Shows onboarding's window, or brings it forward when it already shows.
 // Chromium calls it after +startWithHost:, once the startup profile is ready,

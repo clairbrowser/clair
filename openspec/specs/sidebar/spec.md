@@ -814,7 +814,7 @@ A press held on back or forward for 0.75 seconds SHALL open the button's history
 - **THEN** no menu opens, and letting go does nothing
 
 ### Requirement: A menu item's favicon
-A page's favicon in the back and forward buttons' menus, in Split with Tab's lists and in a split's menu SHALL have the rounded corners of "A row's favicon". One that is only a black or a white shape SHALL be drawn in the colour of its item's text, a highlighted item's included, and SHALL follow the menu's appearance.
+A page's favicon in the back and forward buttons' menus, in Split with Tab's lists, in a split's menu and in the menu bar's Bookmarks and History menus SHALL have the rounded corners of "A row's favicon". One that is only a black or a white shape SHALL be drawn in the colour of its item's text, a highlighted item's included, and SHALL follow the menu's appearance.
 
 #### Scenario: A black glyph in Dark Mode
 - **WHEN** the Mac is in Dark Mode and a menu lists a page whose favicon is a black shape on nothing
@@ -823,6 +823,10 @@ A page's favicon in the back and forward buttons' menus, in Split with Tab's lis
 #### Scenario: A white glyph in Light Mode
 - **WHEN** the Mac is in Light Mode, a menu lists a page whose favicon is a white shape on nothing, and the pointer comes over its item
 - **THEN** the shape is dark, as the title, and turns white with it as the item is highlighted
+
+#### Scenario: A bookmark
+- **WHEN** the Mac is in Dark Mode and the user opens the Bookmarks menu, which lists a page whose favicon is a black shape on nothing
+- **THEN** the shape is white, as the bookmark's title
 
 ### Requirement: A menu item without a favicon
 In Split with Tab's lists and in a split's menu, the item of a page without a favicon SHALL show a rounded square in the favicon's place, as in Arc: 14 points across with 3-point corners, in the middle of the favicon's 16 points, in the menu's text colour at 35 % of its opacity in Light and Dark Mode.
@@ -1226,7 +1230,7 @@ Right-clicking the sidebar between the Space header and the footer where there i
 - **THEN** no menu opens
 
 ### Requirement: Dragging a row
-A dragged row of the list SHALL follow the pointer as a floating copy, a pill with a shadow, while the row stays in its place until the drop. While the drop would land between rows, a line in the accent color with a ring at its leading end SHALL show there, starting as far in as the items of the folder that place is in, if any. No line SHALL show while the drop would land in a folder by the middle of its row or make a split (`split-view`).
+A dragged row of the list SHALL follow the pointer as a floating copy, a pill with a shadow, while the row stays in its place until the drop. While the drop would land between rows, a line in the accent color with a ring at its leading end SHALL show there, starting as far in as the items of the folder that place is in, if any. No line SHALL show over the dragged row itself, nor while the drop would land in a folder by the middle of its row or make a split (`split-view`).
 
 #### Scenario: Lifting a row
 - **WHEN** the user starts dragging the second Today tab
@@ -1333,7 +1337,7 @@ A Today tab's, a pinned tab's or a split's row SHALL show its tab or split as th
 - **THEN** "Mail" is still the active tab, and "News" is selected with it
 
 ### Requirement: A row let go in its own place
-A Today tab's, a pinned tab's or a split's row dragged by itself and dropped in the list where it stays where it was SHALL act as its click does: its tab or split shows, and a selection ends. A drag cancelled with Esc or let go outside the list, one that moves the row or makes something of it, and one that carries several selected rows SHALL open nothing.
+A Today tab's, a pinned tab's or a split's row dragged by itself and dropped in the list where it stays where it was SHALL act as its click does: its tab or split shows, and a selection ends. All of its own row SHALL be such a place, whatever rows are beside it. A drag cancelled with Esc or let go outside the list, one that moves the row or makes something of it, and one that carries several selected rows SHALL open nothing.
 
 #### Scenario: A click that strays
 - **WHEN** "Mail" is the active tab and the user presses the row of "News", moves the pointer 6 pt and releases it, still over that row
@@ -1350,6 +1354,25 @@ A Today tab's, a pinned tab's or a split's row dragged by itself and dropped in 
 #### Scenario: Several rows
 - **WHEN** "Mail" is active, "News" and "Docs" are selected with it, and the user drags the three and drops them where they are
 - **THEN** nothing moves, and "Mail" is still the active tab
+
+#### Scenario: Under an open folder's last tab
+- **WHEN** the pinned tab "Mail" is right under the last tab of the open folder "Work", and the user presses the upper half of its row, moves the pointer 6 pt and releases it, still over that half
+- **THEN** "Mail" is the active tab, and it isn't in "Work"
+
+### Requirement: A folder's row let go in its own place
+A folder's row dragged by itself and dropped where it stays where it was SHALL open or close the folder, as its click does ("A row let go in its own place"), and end a selection. All of its own row SHALL be such a place, but not the rows it lists. A drag of it that ends any other way SHALL leave it open or closed as it was.
+
+#### Scenario: A click that strays
+- **WHEN** the user presses the row of the open folder "Work", moves the pointer 6 pt and releases it, still over that row
+- **THEN** "Work" closes, in the place it had
+
+#### Scenario: In itself
+- **WHEN** the user drags the row of the open folder "Work" and lets go of it over the second tab it lists
+- **THEN** the row goes back, and "Work" is still open
+
+#### Scenario: Cancelled
+- **WHEN** the user drags the row of "Work" and presses Esc
+- **THEN** the row goes back, and "Work" is still open
 
 ### Requirement: The row a release acts on
 The release SHALL act on the row that was pressed, wherever it's listed by then, and only over that row: released off it, or once it has left the list, the press SHALL do nothing.

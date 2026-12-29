@@ -78,7 +78,8 @@ struct TabListTable {
   /// Where a drop at a place goes, or nil for nowhere.
   let target: (TabListDropPlace, SidebarDragItem, Int?) -> SidebarDropTarget?
   let onDrop: (SidebarDragItem, SidebarDropTarget) -> Void
-  /// A click on the row at this index that shows its tab or split.
+  /// A click on the row at this index: it shows its tab or split, or opens or
+  /// closes its folder.
   let onOpen: (Int) -> Void
   /// The sidebar's own menu, for a right-click where no row takes it, or nil
   /// for none.
@@ -99,10 +100,9 @@ struct TabListTable {
   var subjects = TabListReveal.Subjects()
 
   /// Whether a drop of `item`, dragged from the row at `row`, at `target`
-  /// leaves it where it is: where a drop right under it goes. Not for a
-  /// folder, which can't go under its own row while it lists others.
+  /// leaves it where it is, as one on its own row does.
   func stays(_ item: SidebarDragItem, from row: Int, at target: SidebarDropTarget) -> Bool {
-    target == self.target(.gap(row + 1), item, row)
+    target == self.target(.ownRow, item, row)
   }
 
   var state: TabListChange.State {
@@ -925,7 +925,7 @@ struct TabListTable {
         line.hide()
         setBand(nil)
         split = Split(id: ids[row], side: side)
-      case .nowhere:
+      case .ownRow, .nowhere:
         clearFeedback()
       }
     }

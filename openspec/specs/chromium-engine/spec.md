@@ -116,6 +116,13 @@ One of Clair's hooks MAY tell Clair's code that a page asked Chromium for a DRM 
 - **WHEN** a page asks for the Widevine key system in Clair
 - **THEN** it gets the same answer as in the same ungoogled-chromium release without the hook
 
+### Requirement: The menu favicons hook
+One of Clair's hooks MAY hand the favicons Chromium puts in its Bookmarks and History menus to Clair's code, and show the images it gets back. The hook SHALL only make that call, as "What Clair's Chromium hooks may do" requires of every hook: how a favicon is drawn SHALL be decided in Clair's files.
+
+#### Scenario: Reviewing the hook
+- **WHEN** a hunk of the patch that hooks those menus' favicons is read
+- **THEN** it calls into Clair's code and decides nothing itself
+
 ### Requirement: Engine updates without third-party macOS packaging
 Clair SHALL be able to move to any newer ungoogled-chromium release tag without waiting for a matching `ungoogled-chromium-macos` release. Moving to a new tag SHALL only require changing the pinned engine tag, plus adjusting a macOS or Clair patch where one no longer applies.
 

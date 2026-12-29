@@ -2,8 +2,8 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import AppKit
 import ClairHost
-import Foundation
 
 /// ClairUI.framework's principal class (`NSPrincipalClass`): the entry point
 /// Chromium calls once it has built the main menu (`ClairHost.h`).
@@ -20,6 +20,12 @@ final class ClairUIMain: NSObject, ClairUIEntryPoint {
   /// Shows onboarding's window, or brings it forward.
   static func showOnboarding() {
     NativeLayer.current?.showOnboarding()
+  }
+
+  /// A page's favicon for an item of Chromium's Bookmarks and History menus,
+  /// as in Clair's own.
+  static func menuImage(for favicon: NSImage) -> NSImage {
+    HistoryMenuBuilder.icon(favicon)
   }
 
   /// Clair's wording that the engine shows or stores, from the catalog like

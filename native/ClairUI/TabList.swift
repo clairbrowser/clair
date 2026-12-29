@@ -320,6 +320,13 @@ struct TabList {
       let drop = PinsLogic.ListDrop.folder(folder.folderID, 0)
       if let dragged = draggedFolder(item), !PinsLogic.fits(dragged, at: drop, in: items) { return nil }
       return Self.target(of: drop)
+    case .ownRow:
+      guard let draggedRow else { return nil }
+      // A Today row has no folder beside it: right above it is where it is.
+      guard draggedRow < pinned.count else {
+        return target(of: .gap(draggedRow), item: item, draggedRow: draggedRow, in: listItems, pinned: pinned)
+      }
+      return Self.target(of: PinsLogic.place(of: pinned[draggedRow], in: items))
     case .nowhere:
       return nil
     case .split(let row, let side):
@@ -346,7 +353,7 @@ struct TabList {
     case .intoFolder(let row):
       guard case .pinned(.folder(let folder, _)) = listItems[row] else { return nil }
       target = .folder(folder.folderID, 0)
-    case .nowhere, .split:
+    case .ownRow, .nowhere, .split:
       target = nil
     }
     guard let target,
@@ -362,14 +369,17 @@ struct TabList {
 
   // MARK: The click
 
-  /// Shows the row's tab, pinned tab or split.
+  /// Shows the row's tab, pinned tab or split, or opens or closes its folder.
   private func select(_ item: Item) {
     switch item {
     case .pinned(.pin(let pin, _)): actions?.openPin(pin.pinID)
     case .pinned(.split(let split, _)): SplitRows.open(split, actions: actions)
     case .tab(let tab) where tab.splitPartnerID != ClairTabIDNone: actions?.showSplit(of: tab.tabID)
     case .tab(let tab): actions?.activate(tab: tab.tabID)
-    case .pinned(.folder), .boundary: break
+    case .pinned(.folder(let folder, _)):
+      actions?.toggleFolder(folder.folderID)
+      actions?.folderRowClicked(folder.folderID)
+    case .boundary: break
     }
   }
 

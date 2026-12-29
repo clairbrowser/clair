@@ -62,6 +62,34 @@ split_tabs::SplitTabVisualData SideBySide(double ratio) {
                                         ClampRatio(ratio));
 }
 
+// The pinned or favorited split whose two pages `panes` are, or empty.
+std::string PinnedSplitOf(const std::vector<tabs::TabInterface*>& panes) {
+  if (panes.size() != 2) {
+    return std::string();
+  }
+  ClairSpaceTabs* lists =
+      ClairSpaceTabs::ForWebContents(panes[0]->GetContents());
+  if (!lists) {
+    return std::string();
+  }
+  clair::ClairPinStore* store = clair::ClairPinStore::Get();
+  const clair::Pin* leading = store->Find(lists->PinOf(panes[0]));
+  const clair::Pin* trailing = store->Find(lists->PinOf(panes[1]));
+  return leading && trailing && leading->split == trailing->split
+             ? leading->split
+             : std::string();
+}
+
+// Keeps the pane of `tab`'s split focused last in the split's record, if it's a
+// pinned or favorited one.
+void KeepPinnedFocus(tabs::TabInterface* tab) {
+  const std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(tab);
+  if (const std::string split = PinnedSplitOf(panes); !split.empty()) {
+    clair::ClairPinStore::Get()->SetSplitFocus(
+        split, ClairSplits::LastFocusedPane(tab) == panes[1] ? 1 : 0);
+  }
+}
+
 }  // namespace
 
 // Tells the splits when a pane's page takes keyboard focus, as when the
@@ -150,8 +178,9 @@ double ClairSplits::RatioOf(const tabs::TabInterface* tab) {
 tabs::TabInterface* ClairSplits::LastFocusedPane(tabs::TabInterface* tab) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
   ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
-  tabs::TabInterface* last = tab;
-  for (tabs::TabInterface* pane : PanesOf(tab)) {
+  const std::vector<tabs::TabInterface*> panes = PanesOf(tab);
+  tabs::TabInterface* last = panes.empty() ? tab : panes.front();
+  for (tabs::TabInterface* pane : panes) {
     // While a pane's Peek shows, the Peek is the active tab.
     tabs::TabInterface* peek = peeks ? peeks->PeekOf(pane) : nullptr;
     if (pane->IsActivated() || (peek && peek->IsActivated())) {
@@ -178,6 +207,7 @@ void ClairSplits::MarkFocusedPane(tabs::TabInterface* tab) {
   // panes are shown together, in no particular order. Shown again, this one
   // is the later of the two, also for session restore.
   pane->GetContents()->WasShown();
+  KeepPinnedFocus(pane);
 }
 
 int ClairSplits::IndexOf(const tabs::TabInterface* tab) const {
@@ -366,13 +396,13 @@ void ClairSplits::DuplicatePinned(const std::string& split) {
       store->ProfileOf(*pins[0]) != clair::ClairProfiles::IDOf(lists->profile())) {
     return;
   }
-  // The pane focused last while its pages are open as a split, or the
-  // leading one.
+  // The pane focused last, which the record has unless its pages are open as a
+  // split.
   tabs::TabInterface* lead = lists->BoundTab(pins[0]->id);
   tabs::TabInterface* trail = lists->BoundTab(pins[1]->id);
-  const size_t focus_index =
-      lead && PartnerOf(lead) == trail && LastFocusedPane(lead) == trail ? 1
-                                                                          : 0;
+  const size_t focus_index = lead && trail && PartnerOf(lead) == trail
+                                 ? (LastFocusedPane(lead) == trail ? 1 : 0)
+                                 : record->focused_pane;
   std::vector<tabs::TabInterface*> copies;
   for (const clair::Pin* pin : pins) {
     tabs::TabInterface* copy = CopyOfPin(pin->id);
@@ -414,6 +444,8 @@ void ClairSplits::Replace(tabs::TabInterface* pane,
       (peeks && peeks->ParentOf(replacement))) {
     return;
   }
+  // A pinned split, which ends here, keeps the pane it had focused.
+  MarkFocusedPane(model_->GetActiveTab());
   const bool pane_leading = IsLeading(pane);
   const split_tabs::SplitTabId split = *pane->GetSplit();
   const double ratio = RatioOf(pane);
@@ -465,14 +497,8 @@ void ClairSplits::Swap(tabs::TabInterface* tab) {
     strip()->ReverseTabsInSplit(*tab->GetSplit());
   }
   // A pinned or favorited split's pins follow their panes.
-  if (ClairSpaceTabs* lists = window_->space_tabs()) {
-    clair::ClairPinStore* store = clair::ClairPinStore::Get();
-    const clair::Pin* leading = store->Find(lists->PinOf(panes[0]));
-    const clair::Pin* trailing = store->Find(lists->PinOf(panes[1]));
-    if (leading && trailing && !leading->split.empty() &&
-        leading->split == trailing->split) {
-      store->SwapSplitPanes(leading->split);
-    }
+  if (const std::string split = PinnedSplitOf(panes); !split.empty()) {
+    clair::ClairPinStore::Get()->SwapSplitPanes(split);
   }
   Changed(panes);
 }
@@ -821,23 +847,14 @@ void ClairSplits::LeaveOutPinnedPages(split_tabs::SplitTabId split,
 }
 
 void ClairSplits::KeepPinnedRatio(split_tabs::SplitTabId split) {
-  ClairSpaceTabs* lists = window_->space_tabs();
-  if (!lists || !model_ || !model_->ContainsSplit(split)) {
+  if (!model_ || !model_->ContainsSplit(split)) {
     return;
   }
-  const std::vector<tabs::TabInterface*> panes =
-      model_->GetSplitData(split)->ListTabs();
-  if (panes.size() != 2) {
-    return;
-  }
-  clair::ClairPinStore* store = clair::ClairPinStore::Get();
-  const clair::Pin* leading = store->Find(lists->PinOf(panes[0]));
-  const clair::Pin* trailing = store->Find(lists->PinOf(panes[1]));
-  if (leading && trailing && !leading->split.empty() &&
-      leading->split == trailing->split) {
-    store->SetSplitRatio(
-        leading->split,
-        model_->GetSplitData(split)->visual_data()->split_ratio());
+  const split_tabs::SplitTabData* data = model_->GetSplitData(split);
+  if (const std::string pinned = PinnedSplitOf(data->ListTabs());
+      !pinned.empty()) {
+    clair::ClairPinStore::Get()->SetSplitRatio(
+        pinned, data->visual_data()->split_ratio());
   }
 }
 
@@ -900,6 +917,12 @@ void ClairSplits::OnTabStripModelChanged(
                        },
                        window_->GetWeakPtr(), selection.old_tab->GetHandle()));
   }
+}
+
+void ClairSplits::OnTabWillBeRemoved(tabs::TabInterface* tab, int index) {
+  // While both panes are still here: a split closes with the pane it had
+  // focused, and one never shown since it was pinned hasn't been marked.
+  KeepPinnedFocus(tab);
 }
 
 void ClairSplits::OnSplitTabChanged(const SplitTabChange& change) {
