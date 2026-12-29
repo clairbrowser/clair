@@ -2,8 +2,8 @@
 # Refreshes what Clair ships for content blocking, in native/ContentBlocking/:
 # EasyList and EasyPrivacy, which block until the first download, Brave's list of
 # tracking parameters, and uBlock Origin's scriptlets and redirect resources
-# (docs/content-blocking.md). Run by hand before a release when the copies are
-# old, and commit what it changes.
+# (docs/content-blocking.md). .github/workflows/bundled-lists.yml runs it weekly
+# and opens a pull request with what matters; run by hand, commit what it changes.
 #
 #   update-bundled-lists.sh [options]
 #

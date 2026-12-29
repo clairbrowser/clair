@@ -59,7 +59,7 @@ Each belongs to the organization, has its webhook off, and is installed on one r
 
 | App | Repository permissions | Installed on | Its credentials |
 |---|---|---|---|
-| `clair-engine-update` | Contents, Pull requests: write | `clair` | `engine-update` environment ([more](building.md#the-engine-update-app)) |
+| `clair-engine-update`, for the engine's and the bundled lists' pull requests | Contents, Pull requests: write | `clair` | `engine-update` environment ([more](building.md#the-engine-update-app)) |
 | `clair-engine-publish` | Contents: write | `engine` | `engine-publish` environment ([more](building.md#the-engine-publish-app)) |
 | `clair-translations` | Contents, Pull requests: write | `clair` | `crowdin` environment |
 | `clair-nightly-quality` | Actions: write | `clair` | The Worker's secrets ([more](../infra/nightly-quality/README.md#set-up)) |

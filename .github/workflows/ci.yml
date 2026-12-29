@@ -242,16 +242,16 @@ jobs:
       # port, keychain item or mounted disk image. The two tests that run
       # actool run alone afterwards, as they used to run after package.test.sh:
       # Xcode's tools can start CoreSimulator, whose disk image service has
-      # unmounted DMGs under dmgbuild (see package.sh). The engine update
-      # and translation sync scripts' tests run in the Script tests (Linux)
-      # job, where those scripts run.
+      # unmounted DMGs under dmgbuild (see package.sh). The engine update,
+      # bundled lists and translation sync scripts' tests run in the Script tests
+      # (Linux) job, where those scripts run.
       - name: Run script tests
         if: ${{ env.SCRIPTS_CHANGED == 'true' }}
         env:
           REQUIRE_ARTWORK_TOOLS: "1"
         run: |
           ./.github/scripts/merge-gate/run-tests.sh --jobs 3 --timeout 600 \
-            --skip scripts/engine/engine-update.test.sh --skip .github/scripts/engine-update-status.test.sh \
+            --skip scripts/engine/engine-update.test.sh --skip scripts/engine/crate-status.test.sh --skip scripts/bundled-lists-pr.test.sh --skip .github/scripts/engine-update-status.test.sh \
             --skip .github/scripts/crowdin/translation-pr.test.sh \
             --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
             scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
@@ -276,14 +276,14 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/RuntimeDerivedData" \
             -quiet build-for-testing
 
-  # engine-update.yml, engine-update-status.yml and crowdin.yml run their scripts on
-  # ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
+  # engine-update.yml, engine-update-status.yml, bundled-lists.yml and
+  # crowdin.yml run their scripts on ubuntu-latest, with GNU tools and mawk, so their tests run there, and only
   # there, as do those of the scripts that Linux jobs of this workflow,
   # quality.yml, retry-quality.yml and engine.yml run, the Merge gate's own
   # among them. The patch check runs build.sh's steps on Linux, with GNU
   # patch, so the tests of the steps it runs are here too; they also run in
   # Script tests (macOS), because the engine build runs the same steps on the
-  # Mac.
+  # Mac. So does update-bundled-lists.sh's, which is run by hand on one too.
   linux-scripts:
     name: Script tests (Linux)
     needs: changes
@@ -299,7 +299,8 @@ jobs:
       - name: Run the tests
         run: |
           failures=0
-          for test in scripts/engine/engine-update.test.sh .github/scripts/engine-update-status.test.sh \
+          for test in scripts/engine/engine-update.test.sh scripts/engine/crate-status.test.sh \
+            scripts/bundled-lists-pr.test.sh scripts/update-bundled-lists.test.sh .github/scripts/engine-update-status.test.sh \
             .github/scripts/merge-gate/changed-areas.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
             .github/scripts/quality/report-quality.test.sh scripts/engine/engine-published.test.sh \
             .github/scripts/crowdin/translation-pr.test.sh \

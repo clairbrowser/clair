@@ -503,6 +503,45 @@ check "a leftover branch with other commits: names the branch" err_has "the bran
 check "a leftover branch with other commits: is left alone" \
   eval 'test "$(branch_head)" == "$before" && no_pr_change'
 
+# --- The Rust crates -------------------------------------------------------------
+# What crate-status.sh says in each case is its own test's.
+
+cat >"$work/bin/curl" <<'FAKE'
+#!/bin/bash
+case "${!#}" in
+  */ad/bl/adblock) [[ -e "$FAKE_GH/index" ]] && cat "$FAKE_GH/index" ;;
+  */querybatch) echo '{"results": [{}]}' ;;
+  *) exit 6 ;;
+esac
+FAKE
+chmod +x "$work/bin/curl"
+published='{"vers":"0.14.0","yanked":false}
+{"vers":"0.15.0","yanked":false}'
+
+reset 157.0.8103.78-1 yes
+owner_commit refs/heads/main engine/crates.ini "$(printf '[adblock]\nversion = 0.14.0')"
+set_tags 157.0.8103.78-1 157.0.8103.78-2
+echo "$published" >"$gh_state/index"
+run
+check "crates: the description says that a newer adblock is out" \
+  eval 'test "$status" -eq 0 && created_body_has "- **Rust crates:** \`adblock\` 0.15.0 is out" && created_body_has "and Clair has 0.14.0."'
+check "crates: and where updating them is described" created_body_has 'This build can take an update: see "The crates"'
+check "crates: the bot changes none" \
+  test -z "$(changed_files "$(main_head)" "refs/heads/$branch" | grep crates.ini)"
+
+open_pr_from_created
+owner_commit "refs/heads/$branch" engine/crates.ini "$(printf '[adblock]\nversion = 0.15.0')"
+run
+check "crates: one updated on the branch refreshes the line" patched_body_has '`adblock` 0.15.0 is the newest. None of the 1 pinned'
+check "crates: which then asks for nothing" eval '! patched_body_has "This build can take an update"'
+
+reset 157.0.8103.78-1 yes
+owner_commit refs/heads/main engine/crates.ini "$(printf '[adblock]\nversion = 0.14.0')"
+run
+check "crates: a lookup that fails doesn't stop the update" \
+  eval 'test "$status" -eq 0 && test -e "$gh_state/created.json" && created_body_has "- **Rust crates:** crates.io or OSV.dev couldn'"'"'t be read"'
+rm -f "$work/bin/curl"
+
 # --- A rejected push -------------------------------------------------------------
 
 set_up_open_pr 157.0.8103.78-1 157.0.8103.78-2

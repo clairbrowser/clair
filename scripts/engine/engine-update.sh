@@ -25,7 +25,11 @@
 #   ENGINE_UPDATE_REMOTE     this repository's git URL (default: GitHub's)
 #   ENGINE_UPDATE_MACOS_URL  ungoogled-chromium-macos's git URL (default: GitHub's)
 #
-# Uses git, gh and jq. The upstream URL comes from .gitmodules.
+# The description also says whether the Rust crates pinned on the branch are
+# current (crate-status.sh). It never changes them, and when they can't be
+# looked up it says so and goes on.
+#
+# Uses git, gh, curl and jq. The upstream URL comes from .gitmodules.
 
 set -euo pipefail
 
@@ -33,6 +37,7 @@ branch=engine-update
 marker_start='<!-- engine-update:start -->'
 marker_end='<!-- engine-update:end -->'
 fragment_body_prefix='Update the engine to Chromium '
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 die() {
   echo "engine-update: $1" >&2
@@ -200,6 +205,20 @@ conflicts() {
   (( status == 1 ))
 }
 
+# crates_line <head>: the description's line about the crates pinned at <head>,
+# or nothing when it pins none.
+crates_line() {
+  local status
+  git show "$1:engine/crates.ini" >"$work/crates.ini" 2>/dev/null || return 0
+  if ! status="$("$scripts/crate-status.sh" "$work/crates.ini")"; then
+    echo "- **Rust crates:** crates.io or OSV.dev couldn't be read, so whether \`adblock\` and the others are current is unknown. The next run tries again."
+    return 0
+  fi
+  [[ "$status" == *" is the newest. None of "* ]] ||
+    status+=" This build can take an update: see \"The crates\" in \`docs/content-blocking.md\`."
+  echo "- **Rust crates:** $status"
+}
+
 # write_block <to tag> <head> [<newer tag held back>]: the bot's part of the
 # description, to $work/block.
 write_block() {
@@ -237,6 +256,7 @@ write_block() {
     fi
     echo "- **Engine build:** the pin changes, so the engine compiles Chromium from scratch (about 4 hours) on the author's Mac. Only the author starts it: \`gh workflow run engine.yml -f ref=$branch\`."
     echo "- **Ready for review** means every patch applies, not that the engine compiles. The comment below follows each patch check."
+    crates_line "$head"
     if [[ "$kind" == major ]]; then
       echo
       echo "### Steps for a new major"
