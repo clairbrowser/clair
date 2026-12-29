@@ -955,22 +955,30 @@ struct TabListMotionTests {
   /// Regressions, in a window that shows, where the layers move: a press
   /// during a scroll to a row left the list moving under the pointer, and a
   /// row closed while it was still moving up faded where it would have ended.
+  /// Each motion that something interrupts is so long that it's under way even
+  /// on a Mac that stalls for seconds.
   @Test func aPressStopsTheScrollAndAMovingRowFadesWhereItIs() throws {
     defer { window.close() }
+    let (duration, deadline) = (TabListChange.fadeDuration, WindowMotion.deadline)
+    defer { (TabListChange.fadeDuration, WindowMotion.deadline) = (duration, deadline) }
     window.orderFront(nil)
     let clip = try #require(table.enclosingScrollView?.contentView)
     coordinator.update(Self.list(Array(1...30), active: 1))
+    (TabListChange.fadeDuration, WindowMotion.deadline) = (20, 60)
     coordinator.update(Self.list(Array(1...30), active: 30))
     try #require(run { clip.bounds.minY > 0 }, "The scroll didn't start")
     _ = coordinator.mouseDown(try mouseEvent(.leftMouseDown), isFirstClick: false)
     let stopped = clip.bounds.minY
     #expect(stopped < 30 * 41 - 164)
-    RunLoop.main.run(until: .now + TabListChange.fadeDuration + 0.1)
+    // Long enough for a scroll still under way to move on.
+    RunLoop.main.run(until: .now + 0.3)
     #expect(clip.bounds.minY == stopped)
     coordinator.mouseUp(try mouseEvent(.leftMouseUp))
 
+    TabListChange.fadeDuration = duration
     coordinator.update(Self.list([1, 2, 3, 4], active: 1))
     #expect(run { coordinator.fadingPictures.isEmpty })
+    TabListChange.fadeDuration = 20
     coordinator.update(Self.list([1, 3, 4], active: 1))
     let row = try #require(table.rowView(atRow: 1, makeIfNecessary: false)?.layer)
     // Under way: it starts 41 pt down.
