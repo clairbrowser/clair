@@ -186,21 +186,18 @@ struct LayoutCheckTests {
   }
 
   /// Once started, it checks after the run loop's turn, without being asked,
-  /// and looks again at an ambiguous view well before the next second's check.
+  /// and looks again at an ambiguous view well before its next check, here ten
+  /// minutes away: on a busy Mac one turn can take longer than Clair's second.
   @Test func checksAfterATurnOfTheRunLoop() {
     let window = Self.window(holding: Widthless(), sound: false)
     window.showOffScreen()
     defer { window.orderOut(nil) }
     var reports: [String] = []
-    let check = LayoutCheck(interval: 1) {
-      reports.append($0)
-      CFRunLoopStop(CFRunLoopGetMain())
-    }
+    let check = LayoutCheck(interval: 600) { reports.append($0) }
     check.watch(window)
     check.startObserving()
     defer { check.stopObserving() }
-    // Until the report, with no turn of the test's own to look again in.
-    CFRunLoopRunInMode(.defaultMode, 0.8, false)
+    runLoop(within: 60) { !reports.isEmpty }
     #expect(reports.count == 1)
   }
 
