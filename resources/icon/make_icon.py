@@ -23,6 +23,8 @@ Writes, relative to resources/icon/:
                                            its details cut out, for the new tab page in Dark Mode
   logo-mono-tile.svg                     the same the other way round: the tile in one colour
                                            with the character cut out, for it in Light Mode
+  logo-mono-sunglasses.svg               logo-mono-large.svg with sunglasses over the eyes, for the
+                                           new tab page in an incognito window, which is always dark
   webui-product-icon.svg                 WebUI's inline chrome-product icon
   vector_icons/<chromium path>.icon      Chromium vector icons
 
@@ -486,10 +488,28 @@ def mono_svg(size, fill, colour):
 # a gap in the body around each paw. The tile's bottom edge still cuts the body and the paws flat.
 MONO_GAP = 12
 
+# The sunglasses, in head coordinates: the right lens, with its arm out to the cheek's
+# edge, half of the bridge, and the glints left in each lens. The light comes from the
+# top left for both lenses, so the glints are moved to the left lens, not mirrored.
+LENS_D = ("M548 606C600 596 680 596 728 608Q742 612 740 628C736 696 704 738 646 738"
+          "C584 738 546 700 536 632Q533 610 548 606Z")
+LENS_ARM_D = "M724 607L800 596V624L734 640Z"
+BRIDGE_D = "M511 612H552V636H540Q528 628 511 628Z"
+GLINTS = '<path d="M598 622H628L596 690Q580 676 573 658Z"/><path d="M646 622H658L620 704Q613 702 607 698Z"/>'
+LENS_DX = 252    # from the left lens's glints to the right one's
 
-def mono_large_parts(colour):
+
+def sunglasses():
+    """The sunglasses as a cut in the one-colour mark's mask: black, with white glints."""
+    right = "".join('<path d="%s"/>' % d for d in (LENS_D, LENS_ARM_D, BRIDGE_D))
+    return ('<g clip-path="url(#mono-head)" fill="#000">%s</g><g fill="#fff">%s<g transform="translate(%d 0)">%s</g></g>'
+            % (both(right), GLINTS, -LENS_DX, GLINTS))
+
+
+def mono_large_parts(colour, shades=False):
     """The one-colour large mark's definitions, its shape (masked, in `colour`, on the
-    1024 px canvas) and the square view box around it."""
+    1024 px canvas) and the square view box around it. With `shades`, it wears sunglasses,
+    which hide its eyes."""
     large = dict(DRAWINGS["large"])
     eye, eye_dx, highlights = large.get("eye", (42, 50)), large.get("eye_dx", 110), large.get("highlights", 2)
     stripe_w, mouth_w = large.get("stripe_w", 15), large.get("mouth_w", 8)
@@ -514,13 +534,16 @@ def mono_large_parts(colour):
     side_len = max(right - left, bottom - top) * 1.04
     box = (CX - side_len / 2, (top + bottom) / 2 - side_len / 2, side_len, side_len)
 
+    eyes = sunglasses() if shades else "".join([
+        both(f'<ellipse cx="{CX + eye_dx}" cy="{EYE_Y}" rx="{rx}" ry="{ry}" fill="#000"/>'),
+        "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff"/>' for x, y, r, _ in highlight_circles(eye, eye_dx, highlights)),
+    ])
     cut = "".join([
         '<rect x="0" y="0" width="1024" height="1024" fill="#fff"/>',
         f'<g {head_up}>',
         both(f'<path transform="{ear_t}" fill="#000" d="{EAR_PINK}"/>'),
         f'<g clip-path="url(#mono-head)" fill="#000">{centre}{both(side)}</g>',
-        both(f'<ellipse cx="{CX + eye_dx}" cy="{EYE_Y}" rx="{rx}" ry="{ry}" fill="#000"/>'),
-        "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff"/>' for x, y, r, _ in highlight_circles(eye, eye_dx, highlights)),
+        eyes,
         f'<path fill="#000" d="{nose_d(1.0)}"/>',
         f'<g {round_stroke} stroke="#000" stroke-width="{mouth_w}">{mouth_paths(1.0)}</g>',
         f'<g clip-path="url(#mono-head)" {round_stroke} stroke="#000" stroke-width="{WHISKER_W}">{both(WHISKERS)}</g>',
@@ -550,8 +573,8 @@ def mono_large_parts(colour):
     return defs, masked, box
 
 
-def mono_large_svg(size, colour):
-    defs, masked, box = mono_large_parts(colour)
+def mono_large_svg(size, colour, shades=False):
+    defs, masked, box = mono_large_parts(colour, shades)
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%s">'
             '<defs>%s</defs>%s</svg>\n' % (size, size, " ".join(num(v, 2) for v in box), defs, masked))
 
@@ -656,6 +679,7 @@ def main(argv):
     write(os.path.join(HERE, "logo-mono-white.svg"), mono_svg(256, 0.94, MONO_WHITE))
     write(os.path.join(HERE, "logo-mono-large.svg"), mono_large_svg(256, MONO))
     write(os.path.join(HERE, "logo-mono-tile.svg"), mono_tile_svg(256, MONO))
+    write(os.path.join(HERE, "logo-mono-sunglasses.svg"), mono_large_svg(256, MONO, shades=True))
     # WebUI's inline chrome-product icons, drawn at 20 and 24 px like the 24 px .icon files.
     write(os.path.join(HERE, "webui-product-icon.svg"), mono_svg(24, 0.92, MONO))
 

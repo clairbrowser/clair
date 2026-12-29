@@ -200,6 +200,9 @@ final class NewTabPageView: NSView {
   /// fur is the page's colour and its features the logo's. Light Mode shows
   /// it.
   static let tiledLogoImage = templateImage(named: "logo-mono-tile")
+  /// `logo-mono-sunglasses.svg`: the cabbit alone, in sunglasses. An incognito
+  /// window shows it, and needs no tiled one: it's always dark (`WindowStyle`).
+  static let incognitoLogoImage = templateImage(named: "logo-mono-sunglasses")
   /// Between a row's label and its first key cap, at the least.
   static let gap: CGFloat = 16
   static let labelFont = NSFont.systemFont(ofSize: 13)
@@ -214,11 +217,13 @@ final class NewTabPageView: NSView {
   }
 
   /// The logo for `appearance`: the cabbit alone in a dark one, in its tile in
-  /// a light one.
-  static func logoImage(for appearance: NSAppearance) -> NSImage? {
-    appearance.isDark ? logoImage : tiledLogoImage
+  /// a light one, and in sunglasses in an incognito window.
+  static func logoImage(for appearance: NSAppearance, isIncognito: Bool) -> NSImage? {
+    if isIncognito { return incognitoLogoImage }
+    return appearance.isDark ? logoImage : tiledLogoImage
   }
 
+  let isIncognito: Bool
   let shortcuts: [NewTabPageShortcut]
   let logoView = NSImageView()
   /// The shortcuts: a label and its key caps on each row.
@@ -233,7 +238,8 @@ final class NewTabPageView: NSView {
   /// What the page's size has room for, from the last layout.
   private(set) var content: NewTabPageLayout.Content = .shortcuts
 
-  init(shortcuts: [NewTabPageShortcut] = NewTabPageShortcut.all) {
+  init(shortcuts: [NewTabPageShortcut] = NewTabPageShortcut.all, isIncognito: Bool = false) {
+    self.isIncognito = isIncognito
     self.shortcuts = shortcuts
     labels = shortcuts.map {
       NSTextField.label($0.label, font: Self.labelFont, color: NewTabPageColors.text, isElement: false)
@@ -248,7 +254,7 @@ final class NewTabPageView: NSView {
       return element
     }
     super.init(frame: .zero)
-    logoView.image = Self.logoImage(for: effectiveAppearance)
+    logoView.image = Self.logoImage(for: effectiveAppearance, isIncognito: isIncognito)
     logoView.imageScaling = .scaleProportionallyUpOrDown
     logoView.contentTintColor = NewTabPageColors.logo
     logoView.setAccessibilityElement(false)
@@ -299,7 +305,7 @@ final class NewTabPageView: NSView {
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
-    logoView.image = Self.logoImage(for: effectiveAppearance)
+    logoView.image = Self.logoImage(for: effectiveAppearance, isIncognito: isIncognito)
   }
 
   /// Clicks go to the page beneath.

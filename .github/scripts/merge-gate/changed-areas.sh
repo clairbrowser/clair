@@ -36,7 +36,7 @@ areas_of() {
   # (ClairUI tests).
   case "$1" in
     native/* | \
-    resources/icon/logo-mono-large.svg | resources/icon/logo-mono-tile.svg | \
+    resources/icon/logo-mono-large.svg | resources/icon/logo-mono-sunglasses.svg | resources/icon/logo-mono-tile.svg | \
     scripts/package/fetch-sparkle.sh | scripts/check-localization.sh)
       echo native ;;
   esac

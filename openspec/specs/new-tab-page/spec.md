@@ -7,7 +7,7 @@ Defines what a new tab page, and a window with no tab, show in a native browser 
 ## Requirements
 
 ### Requirement: A new tab page shows the logo and shortcuts
-In a native window, incognito and guest windows included, a new tab page SHALL show Clair's logo, the cabbit's most detailed drawing in one colour, grey, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
+In a native window, incognito and guest windows included, a new tab page SHALL show Clair's logo, the cabbit's most detailed drawing in one colour, grey, and, below it, a list of keyboard shortcuts, the two centred together in the page, on the page's plain background, in Light and Dark Mode. In an incognito window the cabbit SHALL wear sunglasses, whatever the system's mode. Nothing else SHALL show in the page: no most-visited sites, search box or other content from Chromium.
 
 #### Scenario: A new window
 - **WHEN** the user opens a new window and presses Esc to close the command bar
@@ -24,6 +24,10 @@ In a native window, incognito and guest windows included, a new tab page SHALL s
 #### Scenario: Light Mode
 - **WHEN** the system is in Light Mode and the window shows a new tab page
 - **THEN** the logo is the icon's tile in grey with the cabbit cut out of it, so its fur is the page's colour and its eyes, nose, mouth and stripes are grey
+
+#### Scenario: Incognito
+- **WHEN** the system is in Light or Dark Mode and an incognito window shows a new tab page
+- **THEN** the logo is the grey cabbit alone without its tile, on the window's dark background, with sunglasses in place of its eyes
 
 #### Scenario: Switching modes
 - **WHEN** a window shows a new tab page and the system switches between Light and Dark Mode
@@ -124,4 +128,4 @@ A window with no tab (`spaces`, "A window with no tab") SHALL show in its page a
 
 #### Scenario: An incognito window
 - **WHEN** the user opens an incognito window and presses Esc
-- **THEN** its page area shows the logo and the shortcuts, as a regular window's does
+- **THEN** its page area shows the logo, the cabbit in sunglasses, and the shortcuts, where a regular window's does

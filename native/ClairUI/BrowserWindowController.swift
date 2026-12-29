@@ -500,7 +500,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         tab: tab, showsNoTab: isFirst && model.showsNoTab, showsStill: isFirst && model.isShowingStill)
       {
         if card.newTabPageView == nil {
-          card.newTabPageView = NewTabPageView()
+          card.newTabPageView = NewTabPageView(isIncognito: model.profileKind == .incognito)
         }
       } else if card.newTabPageView != nil {
         card.newTabPageView = nil
