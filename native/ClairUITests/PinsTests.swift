@@ -638,6 +638,26 @@ struct FakePinsTests {
     #expect(w.model.favoriteItems.compactMap(\.split).map { $0.pins.map(\.title) } == [["Gamma", "Delta"]])
   }
 
+  /// split-view spec, "Muting one page": the page's own Mute, on its tab
+  /// alone.
+  @Test func aSplitPagesMuteActsOnItAlone() throws {
+    let w = PinWindow()
+    let tabs = [(1, false), (2, true)].map { FakeTab(id: $0.0, title: "\($0.0)", isAudible: $0.1) }
+    let menu = SplitMenus.items(
+      kind: .today, pages: tabs.map { SplitChipPage(title: $0.title, icon: nil, tab: $0, pin: nil) }, pinnedSplitID: nil,
+      canPin: true, moveTargets: [], actions: w.controller, rename: {})
+    let mutes = menu.compactMap { entry -> MenuBuilder.Entry? in
+      guard case .pageSubmenu(_, _, let items) = entry else { return nil }
+      return items.last
+    }
+    guard mutes.count == 2, case .disabled = mutes[0], case .action(_, let run) = mutes[1] else {
+      Issue.record("Mute isn't enabled for the page that plays alone")
+      return
+    }
+    run()
+    #expect(w.browser.commands.filter { $0.contains("mute") } == ["mute 2"])
+  }
+
   /// split-view spec, "How a split's menu shows its pages": the heading is
   /// macOS's, which can't be chosen, and a page without a favicon shows the
   /// blank square.

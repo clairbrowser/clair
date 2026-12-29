@@ -1039,7 +1039,7 @@ final class SplitViewTests: NativeWindowTestCase {
   }
 
   /// The split row's buttons and its one menu: one × on a Today split that
-  /// isn't selected, Duplicate, a page's Copy Link and Mute, Rename… from
+  /// isn't selected, Duplicate, a page's Copy Link, Rename… from
   /// either chip and Close Split View; and a pinned split's and a favorited
   /// split's menus. `TabListCellTests` covers the row's middle-click, which a
   /// hosted runner can't post.
@@ -1069,21 +1069,13 @@ final class SplitViewTests: NativeWindowTestCase {
       browser.element("clair.splitClose.0", in: browser.splitRow(split)).exists,
       "A split that isn't selected shows a × on its chip")
 
-    // A page's Copy Link and Mute.
+    // A page's Copy Link. Its Mute needs a page that plays.
     NSPasteboard.general.clearContents()
     try browser.choose("Copy Link", inSubmenu: "Counter a", ofMenuOf: browser.element("clair.splitChip.0"))
     let copied = await Harness.wait(for: 5) {
       NSPasteboard.general.string(forType: .string)?.hasSuffix("counter.html?a") == true
     }
     XCTAssertTrue(copied, "Counter a › Copy Link didn't copy its URL")
-    try browser.choose("Mute", inSubmenu: "Counter a", ofMenuOf: browser.element("clair.splitChip.1"))
-    browser.element("clair.splitChip.1").rightClick()
-    let submenu = browser.visibleMenuItem("Counter a")
-    submenu?.hover()
-    XCTAssertTrue(
-      submenu?.menuItems["Unmute"].waitForExistence(timeout: 5) == true, "Counter a › Mute didn't mute its page")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    browser.ui.typeKey(.escape, modifierFlags: [])
 
     // Duplicate: a second split of copies, the row below it, shown.
     try browser.choose("Duplicate", inMenuOf: browser.splitRow(split))
