@@ -9,7 +9,7 @@ import SwiftUI
 /// rows. A checkbox applies at once, so its one button, Done, only closes it.
 enum BlockListsDialog {
   static let title = String(
-    localized: "Ad Block Lists", bundle: #bundle,
+    localized: "Customize Ad Block Lists", bundle: #bundle,
     comment: "Title of the dialog that lists the filter lists Clair blocks ads, trackers and cookie banners with.")
 
   /// Shows it on `presenter`'s window, unless it's open there already.
@@ -41,22 +41,22 @@ struct BlockListGroup: Identifiable {
     case .trackers:
       String(
         localized: "Trackers", bundle: #bundle,
-        comment: "Ad Block Lists dialog: the heading above the filter lists that block trackers.")
+        comment: "Customize Ad Block Lists dialog: the heading above the filter lists that block trackers.")
     case .cookieBanners:
       String(
         localized: "Cookie Banners", bundle: #bundle,
-        comment: "Ad Block Lists dialog: the heading above the filter lists that hide cookie banners.")
+        comment: "Customize Ad Block Lists dialog: the heading above the filter lists that hide cookie banners.")
     case .regional:
       String(
         localized: "Regional Ad Blockers", bundle: #bundle,
         comment: """
-          Ad Block Lists dialog: the heading above the filter lists that block ads on one language's or region's \
-          websites.
+          Customize Ad Block Lists dialog: the heading above the filter lists that block ads on one language's or \
+          region's websites.
           """)
     default:
       String(
         localized: "Ad Blockers", bundle: #bundle,
-        comment: "Ad Block Lists dialog: the heading above the filter lists that block ads.")
+        comment: "Customize Ad Block Lists dialog: the heading above the filter lists that block ads.")
     }
   }
 
@@ -120,8 +120,8 @@ struct BlockListRow: View {
     String(
       localized: "About \(name)", bundle: #bundle,
       comment: """
-        Ad Block Lists dialog: the tooltip of a filter list's info button, which opens its publisher's web page. The \
-        placeholder is the list's name, such as “EasyList”.
+        Customize Ad Block Lists dialog: the tooltip of a filter list's info button, which opens its publisher's web page. \
+        The placeholder is the list's name, such as “EasyList”.
         """)
   }
 
