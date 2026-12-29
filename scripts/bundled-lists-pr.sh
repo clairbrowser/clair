@@ -85,14 +85,21 @@ remote_git() {
     "$@"
 }
 
-# marker <pull request's JSON>: which files its description was written for.
-marker() {
-  jq -r '.body // ""' <<<"$1" | tr -d '\r' | sed -n 's/^<!-- bundled-lists: \([0-9a-f]*\) -->$/\1/p'
+# has_these <number>: true when that pull request's own commit has the new
+# resources and tracking parameters. GitHub keeps the commit of a closed one as
+# it was, which a note in its description wouldn't be: a run that began before
+# it was closed could rewrite that.
+has_these() {
+  local file
+  remote_git fetch --quiet --no-tags --depth 1 "$remote" "refs/pull/$1/head" || die "can't fetch #$1"
+  for file in resources.json query-filter.json; do
+    [[ "$(git rev-parse --verify --quiet "FETCH_HEAD:$folder/$file")" == \
+      "$(git hash-object --path "$folder/$file" "$fresh/$file")" ]] || return 1
+  done
 }
 
 pulls="repos/$GH_REPO/pulls?head=$owner:$branch&base=$base"
-open="$(api "$pulls&state=open&per_page=1" | jq -c '.[0] // empty')"
-number="$(jq -r '.number // empty' <<<"${open:-null}")"
+number="$(api "$pulls&state=open&per_page=1" | jq -r '.[0].number // empty')"
 
 if cmp -s "$fresh/resources.json" "$folder/resources.json" && cmp -s "$fresh/query-filter.json" "$folder/query-filter.json"; then
   if [[ -n "$number" ]]; then
@@ -108,17 +115,16 @@ if cmp -s "$fresh/resources.json" "$folder/resources.json" && cmp -s "$fresh/que
   exit 0
 fi
 
-# What a pull request is for. git's hash is the same on every system.
-key="$(cat "$fresh/resources.json" "$fresh/query-filter.json" | git hash-object --stdin)"
 if [[ -n "$number" ]]; then
-  if [[ "$(marker "$open")" == "$key" ]]; then
+  if has_these "$number"; then
     echo "#$number already has these versions"
     exit 0
   fi
 else
-  last="$(api "$pulls&state=closed&sort=created&direction=desc&per_page=1" | jq -c '.[0] | select(. and .merged_at == null)')"
-  if [[ -n "$last" && "$(marker "$last")" == "$key" ]]; then
-    echo "#$(jq -r .number <<<"$last") was closed without merging, and nothing changed since"
+  declined="$(api "$pulls&state=closed&sort=created&direction=desc&per_page=1" |
+    jq -r '.[0] | select(. and .merged_at == null) | .number')"
+  if [[ -n "$declined" ]] && has_these "$declined"; then
+    echo "#$declined was closed without merging, and nothing changed since"
     exit 0
   fi
 fi
@@ -158,8 +164,6 @@ fi
 Only \`package.sh\` reads these files, so this needs no engine build and no Changie fragment. Before merging, check in a test copy (\`tests/probe/launch-clair.sh --list-updates\`) that a site with ads still works, YouTube above all.
 
 \`.github/workflows/bundled-lists.yml\` made this and rewrites it when newer versions come out, so don't push to it. Close it without merging to decline these versions. See "Refreshing what ships in the app" in \`docs/content-blocking.md\`.
-
-<!-- bundled-lists: $key -->
 BODY
 } >"$work/body.md"
 

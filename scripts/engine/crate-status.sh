@@ -29,9 +29,13 @@ die() {
 crates="${1:-$root/engine/crates.ini}"
 [[ -f "$crates" ]] || die "no $crates"
 
+# Each request gets what's left of the two minutes, 15 seconds at most. No
+# --retry: curl waits as long as a server's Retry-After says, whatever
+# --max-time is.
 fetch() {
-  ((SECONDS < 120)) || die "gave up after two minutes"
-  curl -fsSL --proto '=https' --retry 1 --max-time 15 "$@"
+  local left=$((120 - SECONDS))
+  ((left > 0)) || die "gave up after two minutes"
+  curl -fsSL --proto '=https' --max-time "$((left < 15 ? left : 15))" "$@"
 }
 
 # index_path <crate>: where crates.io's index keeps it.
@@ -67,11 +71,12 @@ while read -r name version; do
     *) die "crates.io's index has no $name $version" ;;
   esac
   [[ "$name" == adblock ]] || continue
-  # The index isn't in the versions' order. A pre-release never counts.
+  # The index isn't in the versions' order. A pre-release never counts, and is
+  # older than the release it leads to.
   newest="$(jq -rs --arg v "$version" '
     def numbers: split("+")[0] | split("-")[0] | split(".") | map(tonumber);
     map(select((.yanked | not) and (.vers | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .vers)
-    | max_by(numbers) // empty | select(numbers > ($v | numbers))' <<<"$index")" ||
+    | max_by(numbers) // empty | select(numbers > ($v | numbers) or (numbers == ($v | numbers) and ($v | split("+")[0] | contains("-"))))' <<<"$index")" ||
     die "couldn't compare the versions of $name"
   if [[ -n "$newest" ]]; then
     adblock="\`adblock\` $newest is out ([releases](https://github.com/brave/adblock-rust/releases)), and Clair has $version."
@@ -88,6 +93,7 @@ advisories="$(fetch -H 'Content-Type: application/json' --data "$query" https://
 # one that isn't in the usual form is refused.
 found="$(jq -r --argjson query "$query" '
   if (.results | length) != ($query.queries | length) then error("an answer is missing") else . end
+  | if all(.results[]; type == "object" and (.vulns == null or (.vulns | type) == "array")) then . else error("not an answer") end
   | .results | to_entries[] | .key as $i | ((.value.vulns // []) | map(.id) | sort) | select(length > 0)
   | if all(test("^[A-Za-z]+-[A-Za-z0-9-]+$")) then . else error("not an advisory: \(.)") end
   | " `\($query.queries[$i].package.name)` \($query.queries[$i].version) has an advisory: "

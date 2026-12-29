@@ -79,6 +79,15 @@ index adblock 0.14.0 0.15.0-beta.1 0.15.0:yanked 0.13.12
 run
 prints "a pre-release, a withdrawn and an older version aren't news" "$newest$none"
 
+asked "a request has a time limit" "--max-time 15"
+if grep -q -- --retry "$work/curl.log"; then fail "no retry, whose wait has no limit"; else echo "ok       no retry, whose wait has no limit"; fi
+
+index adblock 0.15.0-beta.1 0.15.0 0.14.0
+printf '[adblock]\nversion = 0.15.0-beta.1\n[phf]\nversion = 0.11.3\n' >"$work/beta.ini"
+run "$work/beta.ini"
+# shellcheck disable=SC2016
+prints "a release is newer than its own pre-release" '`adblock` 0.15.0 is out ([releases](https://github.com/brave/adblock-rust/releases)), and Clair has 0.15.0-beta.1.'"$none"
+
 quiet
 index phf 0.11.3:yanked
 echo '{"results":[{},{"vulns":[{"id":"RUSTSEC-2026-0002"},{"id":"GHSA-aaaa-bbbb-cccc"}]}]}' >"$work/osv"
@@ -92,6 +101,12 @@ refuses "an advisory's ID with Markdown in it"
 echo '{"results":[{}]}' >"$work/osv"
 run
 refuses "a missing answer from OSV.dev"
+echo '{"results":[{},null]}' >"$work/osv"
+run
+refuses "an empty answer in place of a crate's"
+echo '{"results":[{},{"vulns":"none"}]}' >"$work/osv"
+run
+refuses "advisories that aren't a list"
 : >"$work/osv"
 run
 refuses "no answer from OSV.dev"

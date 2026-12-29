@@ -72,10 +72,13 @@ run() {
   status=$?
 }
 
-# pull <file> <number> <merged_at>: a pull request with the first one's description.
+# pull <file> <number> <merged_at> [<commit>]: a pull request, whose commit is
+# the branch's unless one is given.
 pull() {
-  jq --argjson n "$2" --argjson merged "$3" '[{number: $n, body: .body, merged_at: $merged}]' "$top/first.json" >"$state/$1.json"
+  jq -n --argjson n "$2" --argjson merged "$3" '[{number: $n, body: "Edited since", merged_at: $merged}]' >"$state/$1.json"
+  git -C "$work/remote.git" update-ref "refs/pull/$2/head" "${4:-$(branch_tip)}"
 }
+forget_branch() { git -C "$work/remote.git" update-ref -d refs/heads/bundled-lists-update; }
 
 check() {
   local name="$1"
@@ -126,7 +129,6 @@ check "  naming both releases" says "1.0.0 → 1.1.0"
 }
 check "  leaving main alone" [ "$(git -C "$work/remote.git" log --format=%s main)" = main ]
 check "  with the token never on a command line" no_token
-cp "$state/created.json" "$top/first.json"
 
 pull open 400 null
 tip="$(branch_tip)"
@@ -141,8 +143,8 @@ check "  and rebuild its branch" [ "$(branch_tip)" != "$tip" ]
 check "  without opening another" [ ! -s "$state/created.json" ]
 
 reset
-pull open 400 null
 g -C "$work/seed" push --quiet "$work/remote.git" main:bundled-lists-update
+pull open 400 null
 run
 check "once main has everything, the open one closes" jq -e '.state == "closed"' "$state/patched.json"
 # shellcheck disable=SC2016
@@ -151,10 +153,18 @@ check "  and its branch goes" no_branch
 
 reset
 newer
-pull closed 399 null
 run
-check "versions that were declined open nothing" silent
-pull closed 399 '"2026-12-29T00:00:00Z"'
+declined="$(branch_tip)"
+forget_branch
+pull closed 399 null "$declined"
+run
+check "versions that were declined open nothing, whatever its description says now" silent
+echo '[{"include":["*://*/*"],"exclude":[],"params":["gclid","fbclid"]}]' >"$work/fresh/query-filter.json"
+run
+check "newer ones than were declined open another" made created
+newer
+forget_branch
+pull closed 399 '"2026-12-29T00:00:00Z"' "$declined"
 run
 check "a merged one declines nothing" made created
 
