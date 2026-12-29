@@ -428,9 +428,9 @@ class TabListTitleCell: TabListCell {
   }
 
   /// Sets the title's text, when it changes, and the row's tooltip.
-  final func showTitle(_ title: String, hint: TitleTooltip.Hint = .none) {
+  final func showTitle(_ title: String, hint: TitleTooltip.Hint = .none, hasTooltip: Bool = true) {
     if titleLabel.stringValue != title { titleLabel.stringValue = title }
-    box.titleTooltip = TitleTooltip(title: title, hint: hint)
+    box.titleTooltip = hasTooltip ? TitleTooltip(title: title, hint: hint) : nil
   }
 
   /// Shows or hides the button at the trailing end.

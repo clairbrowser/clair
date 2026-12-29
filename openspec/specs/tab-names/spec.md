@@ -64,6 +64,10 @@ Resting the pointer for about 2 seconds on the row of a tab, pinned tab, split o
 - **WHEN** the pointer rests on the "Docs" chip of the split of "News" and "Docs"
 - **THEN** the tooltip reads "Docs"
 
+#### Scenario: A closed folder with its popover
+- **WHEN** the pointer rests on the row of a closed folder whose popover shows (`tab-folders`)
+- **THEN** no tooltip shows over the popover
+
 #### Scenario: A favorite
 - **WHEN** the pointer rests on the tile of the favorite "Mail"
 - **THEN** the tooltip reads "Mail"

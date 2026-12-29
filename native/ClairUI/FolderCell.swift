@@ -47,7 +47,6 @@ final class FolderCell: TabListTitleCell {
     icon.setState(
       PinsLogic.folderIcon(folder),
       animated: isSameRow && window != nil && !reducesMotion())
-    showTitle(folder.name, hint: .rename)
     showRename(
       content.rename.map { rename in
         RenameField.Content(
@@ -81,6 +80,8 @@ final class FolderCell: TabListTitleCell {
   override func hoverChanged() {
     guard let content else { return }
     pill.showRow(isActive: false, isHovered: box.isHovered || showsPopover, isSelected: isSelected)
+    // No tooltip over the folder's popover.
+    showTitle(content.folder.name, hint: .rename, hasTooltip: !showsPopover)
     setButtonHidden(!PinsLogic.showsCloseFolder(content.folder, isHovered: box.isHovered) || content.rename != nil)
     reportHover()
   }

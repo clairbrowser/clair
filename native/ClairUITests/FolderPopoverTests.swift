@@ -525,10 +525,11 @@ struct FolderRowHoverTests {
     #expect(cell.pill.fill == nil)
     w.model.folderPopoverFolder = docs
     cell.layoutSubtreeIfNeeded()
-    #expect(cell.pill.fill == SidebarFill.hoverColor)
+    // Nor does its tooltip show over the popover.
+    #expect(cell.pill.fill == SidebarFill.hoverColor && cell.box.titleTooltip == nil)
     w.model.folderPopoverFolder = trip
     cell.layoutSubtreeIfNeeded()
-    #expect(cell.pill.fill == nil)
+    #expect(cell.pill.fill == nil && cell.box.titleTooltip == TitleTooltip(title: "Docs", hint: .rename))
   }
 }
 
