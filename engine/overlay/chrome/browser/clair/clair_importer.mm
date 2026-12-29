@@ -767,14 +767,17 @@ GURL URLOf(tabs::TabInterface* tab) {
 }
 
 // A tab of `space` at `rank` in its list, in `member`'s strip, its page not
-// loaded until it's selected, as session restore's background tabs.
+// loaded until it's selected, as session restore's background tabs. Chromium
+// counts it as looked at now, or at `last_active` when given.
 tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
                                    const PlanTab& tab,
                                    const std::string& space,
-                                   int rank) {
+                                   int rank,
+                                   base::Time last_active = base::Time()) {
   Profile* profile = member->browser()->GetProfile();
   content::WebContents::CreateParams params(profile);
   params.initially_hidden = true;
+  params.last_active_time = last_active;
   params.desired_renderer_state =
       content::WebContents::CreateParams::kNoRendererProcess;
   std::unique_ptr<content::WebContents> contents =
@@ -888,9 +891,13 @@ class TodayWriter {
     if (splits_.contains(KeyOf(lead.url, trail.url))) {
       return Result::kAlready;
     }
-    tabs::TabInterface* leading = AddUnloadedTab(member_, lead, space_, rank_++);
+    // Neither pane was looked at last, so the split first shows with its
+    // leading one focused (ClairSplits::LastFocusedPane).
+    const base::Time now = base::Time::Now();
+    tabs::TabInterface* leading =
+        AddUnloadedTab(member_, lead, space_, rank_++, now);
     tabs::TabInterface* trailing =
-        AddUnloadedTab(member_, trail, space_, rank_++);
+        AddUnloadedTab(member_, trail, space_, rank_++, now);
     if (leading && trailing && member_->splits()) {
       member_->splits()->Make(leading, trailing, /*other_leading=*/false,
                               item.ratio, /*focus=*/nullptr);

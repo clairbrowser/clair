@@ -51,8 +51,9 @@ class ClairSplits : public TabStripModelObserver {
   static bool IsLeading(const tabs::TabInterface* tab);
   // The leading pane's share of the width; 0.5 outside a split.
   static double RatioOf(const tabs::TabInterface* tab);
-  // The pane of `tab`'s split the user looked at last, or `tab` outside a
-  // split (spec "Selecting the split row").
+  // The pane of `tab`'s split the user looked at last, or the leading one of
+  // two not looked at since they opened together, or `tab` outside a split
+  // (spec "Selecting the split row").
   static tabs::TabInterface* LastFocusedPane(tabs::TabInterface* tab);
   // Marks the focused pane, the active `tab` or its Peek's parent, as the one
   // looked at last, as its split is about to leave the window.

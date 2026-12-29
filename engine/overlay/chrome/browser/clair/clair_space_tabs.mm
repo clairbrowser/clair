@@ -3011,16 +3011,20 @@ void CloseTabsOfDeletedSpace(const std::string& space,
 }
 
 // Opens `url` as a tab of `space`, at `rank` in its list, in `window`'s strip,
-// without activating it.
+// without activating it. Chromium counts it as looked at now, or at
+// `last_active` when given.
 tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
                                    const GURL& url,
                                    const std::string& space,
                                    int rank,
                                    const std::string& pin = std::string(),
-                                   const std::string& name = std::string()) {
+                                   const std::string& name = std::string(),
+                                   base::Time last_active = base::Time()) {
   Profile* profile = window->browser()->GetProfile();
+  content::WebContents::CreateParams create_params(profile);
+  create_params.last_active_time = last_active;
   std::unique_ptr<content::WebContents> contents =
-      content::WebContents::Create(content::WebContents::CreateParams(profile));
+      content::WebContents::Create(create_params);
   // Its Space and place, before it joins the strip, as a restored tab's, and
   // the pin it's bound to.
   ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
@@ -3862,6 +3866,24 @@ void SetPinName(const std::string& pin, const std::string& name) {
   UpdateWindowTitles();
 }
 
+namespace {
+
+// When a page opened for a pane of a split of `pins` counts as looked at: just
+// before the page of the other pane, when that one is open, and otherwise now,
+// the same for both, so the split shows with the pane focused last, or with its
+// leading one (ClairSplits::LastFocusedPane).
+base::Time LastActiveTimeInSplit(ClairSpaceTabs* lists,
+                                 const std::vector<const Pin*>& pins) {
+  for (const Pin* pin : pins) {
+    if (tabs::TabInterface* tab = lists->BoundTab(pin->id)) {
+      return tab->GetLastActiveTime() - base::Microseconds(1);
+    }
+  }
+  return base::Time::Now();
+}
+
+}  // namespace
+
 void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   ClairPinStore* store = ClairPinStore::Get();
@@ -3874,11 +3896,13 @@ void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
   // with its ratio.
   if (const PinnedSplit* split = store->FindSplit(record->split)) {
     std::vector<tabs::TabHandle> panes;
-    for (const Pin* pane : store->PinsOfSplit(split->id)) {
+    const std::vector<const Pin*> pins = store->PinsOfSplit(split->id);
+    const base::Time last_active = LastActiveTimeInSplit(lists, pins);
+    for (const Pin* pane : pins) {
       tabs::TabInterface* tab = lists->BoundTab(pane->id);
       if (!tab) {
         tab = OpenTabInSpace(window, pane->url, std::string(), -1, pane->id,
-                             std::string());
+                             std::string(), last_active);
       }
       if (tab) {
         panes.push_back(tab->GetHandle());
@@ -3937,6 +3961,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
         break;
       }
     }
+    const base::Time last_active = LastActiveTimeInSplit(lists, pins);
     for (size_t i = 0; i < pins.size(); ++i) {
       // The bridge may pass INT_MAX for the end.
       const int at = static_cast<int>(std::min<int64_t>(
@@ -3947,7 +3972,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
         lists->UnbindToToday(tab, space, at);
       } else {
         tab = OpenTabInSpace(home, pins[i]->url, space, at, std::string(),
-                             pins[i]->name);
+                             pins[i]->name, last_active);
         lists->TabOpened(tab);
       }
       if (tab) {

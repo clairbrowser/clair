@@ -150,8 +150,9 @@ double ClairSplits::RatioOf(const tabs::TabInterface* tab) {
 tabs::TabInterface* ClairSplits::LastFocusedPane(tabs::TabInterface* tab) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
   ClairPeeks* peeks = holder ? holder->peeks() : nullptr;
-  tabs::TabInterface* last = tab;
-  for (tabs::TabInterface* pane : PanesOf(tab)) {
+  const std::vector<tabs::TabInterface*> panes = PanesOf(tab);
+  tabs::TabInterface* last = panes.empty() ? tab : panes.front();
+  for (tabs::TabInterface* pane : panes) {
     // While a pane's Peek shows, the Peek is the active tab.
     tabs::TabInterface* peek = peeks ? peeks->PeekOf(pane) : nullptr;
     if (pane->IsActivated() || (peek && peek->IsActivated())) {

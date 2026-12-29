@@ -919,6 +919,14 @@ NSString* EngineText(ClairEngineText text, NSString* name) {
   return @"";
 }
 
+NSImage* MenuImageForFavicon(NSImage* favicon) {
+  if (favicon && g_entry_point &&
+      [g_entry_point respondsToSelector:@selector(menuImageForFavicon:)]) {
+    return [g_entry_point menuImageForFavicon:favicon];
+  }
+  return favicon;
+}
+
 namespace {
 
 // Once the quit is known to come from the user: shows ClairUI's quit dialog
