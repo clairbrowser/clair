@@ -320,7 +320,7 @@ struct TabListDropPlaceTests {
 struct TabListPressTests {
   /// A row as wide as Arc's sidebar.
   private let size = CGSize(width: 228, height: Metrics.Row.pitch)
-  private let selectsAndShrinks = TabListPress.Effect(shrinks: true, selects: .row, drags: true, picks: .endsOnPress)
+  private let opensAndShrinks = TabListPress.Effect(shrinks: true, opens: true, drags: true, picks: .ends)
 
   private func effect(
     _ kind: TabListPress.RowKind, x: CGFloat, y: CGFloat = 20, indent: CGFloat = 0, control: Bool = false,
@@ -337,7 +337,7 @@ struct TabListPressTests {
       #expect(effect(kind, x: 228 - 8 - 5 - 13) == TabListPress.Effect())
       #expect(effect(kind, x: 228 - 8 - 2) == TabListPress.Effect())
     }
-    #expect(effect(.pinnedTab(navigated: false), x: 228 - 8 - 5 - 26 - 2) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: 228 - 8 - 5 - 26 - 2) == opensAndShrinks)
   }
 
   /// With a Peek, the button is before the badge, and a press on the badge is
@@ -347,9 +347,9 @@ struct TabListPressTests {
     for kind in [
       TabListPress.RowKind.todayTab(showsSpeaker: false, hasPeek: true), .pinnedTab(navigated: false, hasPeek: true),
     ] {
-      #expect(effect(kind, x: badge) == selectsAndShrinks)
+      #expect(effect(kind, x: badge) == opensAndShrinks)
       #expect(effect(kind, x: badge - 12 - 2 - 12) == TabListPress.Effect())
-      #expect(effect(kind, x: badge - 12 - 2 - 24 - 1) == selectsAndShrinks)
+      #expect(effect(kind, x: badge - 12 - 2 - 24 - 1) == opensAndShrinks)
       #expect(effect(kind, x: 228 - 8 - 5 - 13, indent: 7 * Metrics.Folder.indent + 64) == TabListPress.Effect())
     }
   }
@@ -358,8 +358,8 @@ struct TabListPressTests {
     // From 8 + 9 + 18 + 4.5 pt, 26 pt wide.
     let speaker: CGFloat = 8 + 9 + 18 + 4.5 + 13
     #expect(effect(.todayTab(showsSpeaker: true), x: speaker) == TabListPress.Effect())
-    #expect(effect(.todayTab(showsSpeaker: false), x: speaker) == selectsAndShrinks)
-    #expect(effect(.todayTab(showsSpeaker: true), x: 20) == selectsAndShrinks)
+    #expect(effect(.todayTab(showsSpeaker: false), x: speaker) == opensAndShrinks)
+    #expect(effect(.todayTab(showsSpeaker: true), x: 20) == opensAndShrinks)
   }
 
   /// While the row records, its icon, and the speaker after it, are 14 pt
@@ -368,56 +368,52 @@ struct TabListPressTests {
   @Test func aRecordingRowsSpeakerIsFurtherIn() {
     let favicon: CGFloat = 8 + 23 + 9
     let speaker: CGFloat = 8 + 23 + 18 + 4.5 + 13
-    #expect(effect(.todayTab(showsSpeaker: true, isRecording: true), x: favicon) == selectsAndShrinks)
+    #expect(effect(.todayTab(showsSpeaker: true, isRecording: true), x: favicon) == opensAndShrinks)
     #expect(effect(.todayTab(showsSpeaker: true, isRecording: true), x: speaker) == TabListPress.Effect())
     // Not recording, the speaker is where the icon is then.
     #expect(effect(.todayTab(showsSpeaker: true), x: favicon) == TabListPress.Effect())
   }
 
   /// A navigated pinned tab's Back to Pinned URL, the pill's leading 36 pt, or while it records 30 pt from the dot's end: a press on the
-  /// dot selects the row.
+  /// dot is the row's.
   @Test func aRecordingPinsBackButtonLeavesTheDotToTheRow() {
     let dot: CGFloat = 8 + 9 + 4
     #expect(effect(.pinnedTab(navigated: true), x: dot) == TabListPress.Effect())
-    #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: dot) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: dot) == opensAndShrinks)
     for x: CGFloat in [8 + 17, 8 + 32, 8 + 46.5] {
       #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: x) == TabListPress.Effect(), "at \(x)")
     }
-    #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: 8 + 47.5) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: true, isRecording: true), x: 8 + 47.5) == opensAndShrinks)
   }
 
-  @Test func aSplitsChipIsTheHalfUnderThePress() {
-    let chip = { (index: Int) in
-      TabListPress.Effect(shrinks: true, selects: .chip(index), drags: true, picks: .endsOnPress)
-    }
-    #expect(effect(.todaySplit(closesChips: true), x: 40) == chip(0))
-    #expect(effect(.todaySplit(closesChips: true), x: 140) == chip(1))
-    #expect(effect(.pinnedSplit, x: 40) == chip(0))
+  @Test func aSplitsChipsAreTheRowsButForTheirButtons() {
+    #expect(effect(.todaySplit(closesChips: true), x: 40) == opensAndShrinks)
+    #expect(effect(.todaySplit(closesChips: true), x: 140) == opensAndShrinks)
+    #expect(effect(.pinnedSplit, x: 40) == opensAndShrinks)
     // Each chip's × at its trailing end, while the split is selected.
     #expect(effect(.todaySplit(closesChips: true), x: 228 - 8 - 4 - 10) == TabListPress.Effect())
     #expect(effect(.todaySplit(closesChips: true), x: 114 - 1.5 - 10) == TabListPress.Effect())
     // Regression: a split that wasn't selected kept the leading chip's ×
     // from the press, so a press near the row's middle did nothing. It has
     // the row's × alone, at its trailing end.
-    #expect(effect(.todaySplit(closesChips: false), x: 114 - 1.5 - 10) == chip(0))
+    #expect(effect(.todaySplit(closesChips: false), x: 114 - 1.5 - 10) == opensAndShrinks)
     #expect(effect(.todaySplit(closesChips: false), x: 228 - 8 - 4 - 10) == TabListPress.Effect())
   }
 
   /// split-view spec, "The named split's row": one row, its button at its
   /// trailing end, selected and dragged from anywhere else.
   @Test func aNamedSplitIsOneRow() {
-    let selects = TabListPress.Effect(shrinks: true, selects: .row, drags: true, picks: .endsOnPress)
     for x: CGFloat in [20, 105, 140, 228 - 8 - 5 - 27] {
-      #expect(effect(.namedSplit, x: x) == selects)
+      #expect(effect(.namedSplit, x: x) == opensAndShrinks)
     }
     #expect(effect(.namedSplit, x: 228 - 8 - 5 - 10) == TabListPress.Effect())
   }
 
-  @Test func aFolderNeitherShrinksNorSelectsButDrags() {
-    #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true, picks: .endsOnPress))
+  @Test func aFolderNeitherShrinksNorOpensATabButDrags() {
+    #expect(effect(.folder(showsClose: false), x: 60) == TabListPress.Effect(drags: true, picks: .ends))
     // Close This Folder takes its press; without it, the row's end drags.
     #expect(effect(.folder(showsClose: true), x: 228 - 8 - 5 - 13) == TabListPress.Effect())
-    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true, picks: .endsOnPress))
+    #expect(effect(.folder(showsClose: false), x: 228 - 8 - 5 - 13) == TabListPress.Effect(drags: true, picks: .ends))
   }
 
   /// In a pill just wide enough for its icon, seven folders deep at the
@@ -430,8 +426,8 @@ struct TabListPressTests {
         of: .pinnedTab(navigated: false), at: CGPoint(x: x, y: 20), in: narrow, indent: 7 * Metrics.Folder.indent)
     }
     // The pill is from 120 to 156: the icon until 134, then the button.
-    #expect(press(121) == selectsAndShrinks)
-    #expect(press(133) == selectsAndShrinks)
+    #expect(press(121) == opensAndShrinks)
+    #expect(press(133) == opensAndShrinks)
     #expect(press(135) == TabListPress.Effect())
     #expect(press(155) == TabListPress.Effect())
   }
@@ -441,9 +437,9 @@ struct TabListPressTests {
   @Test func aPinnedTabsSpeakerTakesItsPress() {
     let speaker: CGFloat = 8 + 9 + 18 + 4.5 + 13
     #expect(effect(.pinnedTab(navigated: false, showsSpeaker: true), x: speaker) == TabListPress.Effect())
-    #expect(effect(.pinnedTab(navigated: false), x: speaker) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: speaker) == opensAndShrinks)
     #expect(effect(.pinnedTab(navigated: true, showsSpeaker: true), x: 8 + 9 + 18 + 10 + 25) == TabListPress.Effect())
-    #expect(effect(.pinnedTab(navigated: true, showsSpeaker: true), x: 8 + 9 + 18 + 10 + 27) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: true, showsSpeaker: true), x: 8 + 9 + 18 + 10 + 27) == opensAndShrinks)
   }
 
   @Test func backToPinnedURLTakesItsPress() {
@@ -451,9 +447,9 @@ struct TabListPressTests {
     let icon: CGFloat = 8 + 9 + 9
     #expect(effect(.pinnedTab(navigated: true), x: icon) == TabListPress.Effect())
     #expect(effect(.pinnedTab(navigated: true), x: 8 + 35) == TabListPress.Effect())
-    #expect(effect(.pinnedTab(navigated: true), x: 8 + 37) == selectsAndShrinks)
-    #expect(effect(.pinnedTab(navigated: true), x: 120) == selectsAndShrinks)
-    #expect(effect(.pinnedTab(navigated: false), x: icon) == selectsAndShrinks)
+    #expect(effect(.pinnedTab(navigated: true), x: 8 + 37) == opensAndShrinks)
+    #expect(effect(.pinnedTab(navigated: true), x: 120) == opensAndShrinks)
+    #expect(effect(.pinnedTab(navigated: false), x: icon) == opensAndShrinks)
   }
 
   @Test func newTabShrinksAndActsOnRelease() {
@@ -477,42 +473,34 @@ struct TabListPressTests {
   // MARK: Rows selected together
 
   /// Every kind of row that can be selected, with where a press takes the
-  /// row and what it does unheld.
-  private static let selectable: [(TabListPress.RowKind, TabListPress.Selection, shrinks: Bool)] = [
-    (.todayTab(showsSpeaker: false), .row, true), (.pinnedTab(navigated: false), .row, true),
-    (.todaySplit(closesChips: false), .chip(0), true), (.pinnedSplit, .chip(0), true), (.namedSplit, .row, true),
-    (.folder(showsClose: false), .none, false),
+  /// row, and whether it shrinks and shows a tab unheld.
+  private static let selectable: [(TabListPress.RowKind, opens: Bool)] = [
+    (.todayTab(showsSpeaker: false), true), (.pinnedTab(navigated: false), true),
+    (.todaySplit(closesChips: false), true), (.pinnedSplit, true), (.namedSplit, true),
+    (.folder(showsClose: false), false),
   ]
 
   /// `tab-selection`, "What can be selected": Command toggles and Shift
-  /// extends, with no shrink, no tab made active and no drag; a row selected
-  /// with others waits for the release; any other row ends the selection.
-  @Test func aPressPicksEndsOrWaits() {
-    for (kind, selects, shrinks) in Self.selectable {
-      let press = { (command: Bool, shift: Bool, selected: Bool) in
-        TabListPress.effect(
-          of: kind, at: CGPoint(x: 40, y: 20), in: self.size, command: command, shift: shift,
-          isSelectedWithOthers: selected)
+  /// extends, with no shrink, no tab shown and no drag; any other press ends
+  /// the selection as it's released.
+  @Test func aPressPicksOrEnds() {
+    for (kind, opens) in Self.selectable {
+      let press = { (command: Bool, shift: Bool) in
+        TabListPress.effect(of: kind, at: CGPoint(x: 40, y: 20), in: self.size, command: command, shift: shift)
       }
-      for selected in [false, true] {
-        #expect(press(true, false, selected) == TabListPress.Effect(picks: .toggles), "\(kind)")
-        #expect(press(false, true, selected) == TabListPress.Effect(picks: .extends), "\(kind)")
-        // Command wins over Shift.
-        #expect(press(true, true, selected) == TabListPress.Effect(picks: .toggles), "\(kind)")
-      }
+      #expect(press(true, false) == TabListPress.Effect(picks: .toggles), "\(kind)")
+      #expect(press(false, true) == TabListPress.Effect(picks: .extends), "\(kind)")
+      // Command wins over Shift.
+      #expect(press(true, true) == TabListPress.Effect(picks: .toggles), "\(kind)")
       #expect(
-        press(false, false, true)
-          == TabListPress.Effect(shrinks: shrinks, selects: selects, drags: true, picks: .endsOnRelease), "\(kind)")
-      #expect(
-        press(false, false, false)
-          == TabListPress.Effect(shrinks: shrinks, selects: selects, drags: true, picks: .endsOnPress), "\(kind)")
+        press(false, false) == TabListPress.Effect(shrinks: opens, opens: opens, drags: true, picks: .ends), "\(kind)")
     }
   }
 
   /// sidebar, "Pressing a row": the second press of a double-click shrinks no
   /// tab or split, but "New Tab".
   @Test func aDoubleClicksSecondPressShrinksNoTab() {
-    for (kind, _, _) in Self.selectable {
+    for (kind, _) in Self.selectable {
       let second = TabListPress.effect(of: kind, at: CGPoint(x: 40, y: 20), in: size, clickCount: 2)
       #expect(!second.shrinks && second.drags, "\(kind)")
     }
@@ -526,7 +514,7 @@ struct TabListPressTests {
     let press = { (kind: TabListPress.RowKind, x: CGFloat, y: CGFloat, control: Bool, renaming: Bool) in
       TabListPress.effect(
         of: kind, at: CGPoint(x: x, y: y), in: CGSize(width: 228, height: y > 41 ? 58 : Metrics.Row.pitch),
-        control: control, command: command, shift: shift, isSelectedWithOthers: true, isRenaming: renaming)
+        control: control, command: command, shift: shift, isRenaming: renaming)
     }
     let tab = TabListPress.RowKind.todayTab(showsSpeaker: false)
     // "New Tab", under a 17 pt divider, and the divider itself.

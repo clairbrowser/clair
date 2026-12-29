@@ -9,9 +9,9 @@ import Testing
 @testable import ClairUI
 
 /// A row of the sidebar dragged onto the page (split-view, "Dragging a tab
-/// onto the page"). A press on a row selects its tab (sidebar, "Selecting
-/// on the press"), so the tab a drag carries is the page shown by the time
-/// it reaches the page: the page shows the tab shown before it in its place,
+/// onto the page"). A press on a row opens nothing (sidebar, "Opening on the
+/// release"), so the page stays as it is under the drag; where the drag
+/// carries the tab it shows, it shows the tab before that one in its place,
 /// and a drop splits the two, as Arc does.
 @MainActor
 @Suite(.serialized)
@@ -52,8 +52,8 @@ struct PageDragTests {
   }
 
   /// Presses the primary button on the middle of `title`'s row, as the
-  /// table takes a press.
-  func press(_ title: String) throws {
+  /// table takes a press, and with `releases`, lets go there.
+  func press(_ title: String, releases: Bool = false) throws {
     let table = try table()
     let row = try #require(
       (0..<table.numberOfRows).first { index in
@@ -61,24 +61,27 @@ struct PageDragTests {
           == title
       })
     let rect = table.rect(ofRow: row)
-    let event = try #require(
-      NSEvent.mouseEvent(
-        with: .leftMouseDown, location: table.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil), modifierFlags: [],
-        timestamp: 0, windowNumber: w.controller.browserWindow.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-        pressure: 1))
-    table.mouseDown(with: event)
+    let event = { (type: NSEvent.EventType) in
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: table.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil), modifierFlags: [],
+          timestamp: 0, windowNumber: self.w.controller.browserWindow.windowNumber, context: nil, eventNumber: 0,
+          clickCount: 1, pressure: 1))
+    }
+    table.mouseDown(with: try event(.leftMouseDown))
+    if releases { table.mouseUp(with: try event(.leftMouseUp)) }
     settle()
   }
 
-  /// An unselected row: its press shows it, and over the page the tab shown
-  /// before takes its place again, beside a drop zone; the drop splits the
-  /// two, the dragged tab in the half it was dropped on.
-  @Test func anUnselectedRowMakesASplitWithThePageShownBefore() throws {
+  /// An unselected row: the page stays as it is, beside a drop zone; the drop
+  /// splits the two, the dragged tab in the half it was dropped on.
+  @Test func anUnselectedRowMakesASplitWithThePageShown() throws {
+    let before = w.browser.commands
     try press("Docs")
-    #expect(model.activeTabID == docs.tabID, "The press didn't select the row")
     #expect(drop.zone?(.tab(docs.tabID), trailingHalf) == .half(.trailing))
     settle()
-    #expect(model.activeTabID == mail.tabID, "The page doesn't show the tab shown before the press")
+    #expect(model.activeTabID == mail.tabID)
+    #expect(w.browser.commands == before, "The drag changed the page: \(w.browser.commands.suffix(4))")
     drop.onDrop?(.tab(docs.tabID), .half(.trailing))
     settle()
     #expect(w.browser.commands.contains("split \(mail.tabID) \(docs.tabID) \(SplitSide.trailing.rawValue)"), "\(w.browser.commands.suffix(4))")
@@ -99,19 +102,35 @@ struct PageDragTests {
     #expect(model.shownSplit?.paneIDs == [mail.tabID, docs.tabID])
   }
 
+  /// Regression: the press showed the dragged tab, so the split had left the
+  /// page before the drag came over it (split-view, "Dropping on a split
+  /// page"). It stays, and the drop replaces the pane under it.
+  @Test func anUnselectedRowReplacesAPaneOfTheSplitShown() throws {
+    let news = w.browser.addTab(title: "News", url: "https://news.example/", activate: false)
+    w.browser.split(tab: mail.tabID, with: docs.tabID, side: .trailing)
+    settle()
+    try #require(model.shownSplit?.paneIDs == [mail.tabID, docs.tabID])
+    try press("News")
+    #expect(model.shownSplit?.paneIDs == [mail.tabID, docs.tabID], "The press took the split off the page")
+    #expect(drop.zone?(.tab(news.tabID), trailingHalf) == .pane(1))
+    drop.onDrop?(.tab(news.tabID), .pane(1))
+    settle()
+    #expect(model.shownSplit?.paneIDs == [mail.tabID, news.tabID])
+  }
+
   /// A drag that leaves the page, for the sidebar's band at its edge too,
   /// shows the dragged tab again, and one that moves on over the page keeps
   /// the stand-in without asking again.
   @Test func leavingThePageShowsTheDraggedTabAgain() throws {
-    try press("Docs")
-    #expect(drop.zone?(.tab(docs.tabID), trailingHalf) != nil)
+    try press("Mail")
+    #expect(drop.zone?(.tab(mail.tabID), trailingHalf) != nil)
     settle()
     let activations = w.browser.commands.filter { $0.hasPrefix("activate") }.count
-    #expect(drop.zone?(.tab(docs.tabID), CGPoint(x: 60, y: 20)) == .half(.leading))
+    #expect(drop.zone?(.tab(mail.tabID), CGPoint(x: 60, y: 20)) == .half(.leading))
     #expect(w.browser.commands.filter { $0.hasPrefix("activate") }.count == activations)
-    #expect(drop.zone?(.tab(docs.tabID), CGPoint(x: 20, y: 20)) == nil)
+    #expect(drop.zone?(.tab(mail.tabID), CGPoint(x: 20, y: 20)) == nil)
     settle()
-    #expect(model.activeTabID == docs.tabID)
+    #expect(model.activeTabID == mail.tabID)
     #expect(model.shownSplit == nil)
     // Twice is once.
     drop.onLeave?()
@@ -128,14 +147,14 @@ struct PageDragTests {
     #expect(w.browser.commands == before)
   }
 
-  /// A pinned tab whose press showed its page: a copy of it splits with
-  /// the page shown before, and the pin keeps its own.
-  @Test func aPressedPinMakesASplitWithThePageShownBefore() throws {
+  /// A pinned tab whose page shows: a copy of it splits with the page shown
+  /// before, and the pin keeps its own.
+  @Test func theSelectedPinMakesASplitWithThePageShownBefore() throws {
     let pinID = w.host.addPin(url: "https://plan.example/", title: "Plan")
     settle()
-    try press("Plan")
+    try press("Plan", releases: true)
     let pin = try #require(model.spaces.pin(pinID))
-    #expect(pin.tabID != ClairTabIDNone && model.activeTabID == pin.tabID, "The press didn't open the pin")
+    #expect(pin.tabID != ClairTabIDNone && model.activeTabID == pin.tabID, "The click didn't open the pin")
     #expect(drop.zone?(.pin(pinID), trailingHalf) == .half(.trailing))
     settle()
     #expect(model.activeTabID == mail.tabID)

@@ -51,7 +51,7 @@ struct TabListTable {
     let splitPage: SplitChipPage?
     let content: TabListContent
     /// Whether it's selected, which it shows, and whether with other rows,
-    /// which a press on it waits for.
+    /// which its drag carries and its menu acts on.
     var isSelected = false
     var isSelectedWithOthers = false
   }
@@ -78,8 +78,8 @@ struct TabListTable {
   /// Where a drop at a place goes, or nil for nowhere.
   let target: (TabListDropPlace, SidebarDragItem, Int?) -> SidebarDropTarget?
   let onDrop: (SidebarDragItem, SidebarDropTarget) -> Void
-  /// A press on row `index` that selects.
-  let onPress: (Int, TabListPress.Selection) -> Void
+  /// A click on the row at this index that shows its tab or split.
+  let onOpen: (Int) -> Void
   /// The sidebar's own menu, for a right-click where no row takes it, or nil
   /// for none.
   let menuItems: [MenuBuilder.Entry]?
@@ -209,16 +209,10 @@ struct TabListTable {
       let id: String
       /// In the window.
       let start: NSPoint
-      /// Whether moving the pointer lifts the row.
-      var drags: Bool
+      let effect: TabListPress.Effect
       let isNewTab: Bool
       /// Whether the row draws smaller while the button is down on it.
       let shrinks: Bool
-      /// What it makes active on release, for a row selected with others;
-      /// nil for any other press.
-      var onRelease: TabListPress.Selection?
-      /// Whether the release is the row's click: not with Command or Shift.
-      var clicks = true
     }
 
     /// A row that goes, as it looked, and where it was in the table.
@@ -992,23 +986,17 @@ struct TabListTable {
         of: model.pressKind, at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY), in: rect.size,
         indent: model.indent, clickCount: event.clickCount, control: event.modifierFlags.contains(.control),
         command: event.modifierFlags.contains(.command), shift: event.modifierFlags.contains(.shift),
-        isSelectedWithOthers: model.isSelectedWithOthers, isRenaming: model.isRenaming)
+        isRenaming: model.isRenaming)
       let isNewTab = isOnNewTab(event)
       press = Press(
-        id: ids[row], start: event.locationInWindow, drags: effect.drags, isNewTab: isNewTab,
-        shrinks: effect.shrinks && !isFirstClick,
-        onRelease: effect.picks == .endsOnRelease ? effect.selects : nil,
-        clicks: effect.picks != .toggles && effect.picks != .extends)
+        id: ids[row], start: event.locationInWindow, effect: effect, isNewTab: isNewTab,
+        shrinks: effect.shrinks && !isFirstClick)
       if press?.shrinks == true { shrunkID = ids[row] }
-      // The model's change shows with the next layout: `parent` and its rows
-      // are as they were until then.
       switch effect.picks {
       case .toggles: parent.onSelect(.toggle(row))
       case .extends: parent.onSelect(.extend(row))
-      case .endsOnPress: parent.onSelect(.end)
-      case .endsOnRelease, .keeps: break
+      case .ends, .keeps: break
       }
-      if effect.picks != .endsOnRelease, effect.selects != .none { parent.onPress(row, effect.selects) }
       return true
     }
 
@@ -1016,7 +1004,7 @@ struct TabListTable {
       guard let press, let table else { return }
       // Released off "New Tab", the press does nothing.
       if press.isNewTab && press.shrinks { shrunkID = isOnNewTab(event) ? press.id : nil }
-      guard press.drags,
+      guard press.effect.drags,
         hypot(event.locationInWindow.x - press.start.x, event.locationInWindow.y - press.start.y)
           > TabListTable.dragThreshold
       else { return }
@@ -1034,15 +1022,16 @@ struct TabListTable {
       let index = ids.firstIndex(of: press.id)
       let previous = lastClick
       lastClick = nil
-      // Cmd+click and Shift+click pick the row and nothing else.
-      guard press.clicks else { return }
-      lastClick = (press.id, event.timestamp)
-      // A row selected with others, released without a drag: the selection
-      // ends, then the press does what it would have.
-      if let selects = press.onRelease {
-        parent.onSelect(.end)
-        if let index, selects != .none { parent.onPress(index, selects) }
+      // The model's change shows with the next layout: `parent` and its rows
+      // are as they were until then.
+      switch press.effect.picks {
+      // Cmd+click and Shift+click picked the row, and do nothing else.
+      case .toggles, .extends: return
+      case .ends: parent.onSelect(.end)
+      case .keeps: break
       }
+      lastClick = (press.id, event.timestamp)
+      if press.effect.opens, let index { parent.onOpen(index) }
       if event.clickCount == 2, let index, !parent.rows[index].isRenaming {
         let first = previous.flatMap { $0.id == press.id ? $0.time : nil }
         cell.doubleClick(at: point, after: first.map { event.timestamp - $0 })

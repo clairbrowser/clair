@@ -673,15 +673,17 @@ struct SelectionListTests {
     #expect(activeTitle == "Mail")
   }
 
-  /// "Pressing another row" and "Empty space".
-  @Test func aPressOutsideEndsTheSelection() throws {
+  /// "Clicking another row", on the release, and "Empty space".
+  @Test func aClickOutsideEndsTheSelection() throws {
     try click("News", .command)
     try click("Docs", .command)
     let coordinator = try #require(try table().coordinator)
     _ = coordinator.mouseDown(try event(.leftMouseDown, on: "Blog"), isFirstClick: false)
+    #expect(activeTitle == "Mail")
+    #expect(w.selectedTitles == ["Mail", "News", "Docs"])
+    coordinator.mouseUp(try event(.leftMouseUp, on: "Blog"))
     #expect(activeTitle == "Blog")
     #expect(w.model.selectedRows.isEmpty)
-    coordinator.mouseUp(try event(.leftMouseUp, on: "Blog"))
     settle()
     try click("News", .command)
     #expect(w.selectedTitles == ["News", "Blog"])

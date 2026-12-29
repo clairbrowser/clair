@@ -125,10 +125,8 @@ extension BrowserWindowController: SplitActions {
   /// The tab the page shows for a drag of `tabID` over it: the shown row's,
   /// or, while that's the dragged tab itself, the tab shown before it, which
   /// the page shows in its place as Arc's does, and a drop splits with
-  /// (split-view, "Dragging a tab onto the page"). A press on a row selects
-  /// it (sidebar, "Selecting on the press"), so a dragged row is the shown
-  /// one more often than not. Nil when no other tab can stand in: a drop
-  /// then does nothing.
+  /// (split-view, "Dragging the tab the page shows"). Nil when no other tab
+  /// can stand in: a drop then does nothing.
   private func pageTab(forDragOf tabID: TabID?) -> TabID? {
     if let standIn = pageDragStandIn {
       if standIn.dragged == tabID { return standIn.shown }
