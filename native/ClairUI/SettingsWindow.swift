@@ -541,7 +541,7 @@ final class SettingsWindowController: NSObject {
   }
 
   /// "Customize…" on the Privacy page: the filter lists, in a dialog on the
-  /// Settings window. A list's page opens behind them.
+  /// Settings window. It stays open behind a list's page.
   @discardableResult
   func showBlockLists() -> ClairDialog? {
     guard let dialogs else { return nil }

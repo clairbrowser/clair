@@ -16,7 +16,7 @@ extension Browser {
     onboardingWindow.descendants(matching: .any).matching(identifier: identifier).firstMatch
   }
 
-  /// The title of onboarding's import or location bar screen.
+  /// The title of onboarding's import, privacy or location bar screen.
   var onboardingTitle: String? {
     let title = onboardingElement("clair.onboarding.title")
     return title.exists ? (title.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? title.label : nil
@@ -34,12 +34,24 @@ extension Browser {
     button.click()
   }
 
-  /// Next, Skip, the location bar choice and Get Started, then waits for the
-  /// first browser window's page.
-  func finishOnboarding(sidebar: Bool = false) async throws {
+  /// Next, Skip, the privacy screen's Continue, the location bar choice and
+  /// Get Started, then waits for the first browser window's page.
+  func finishOnboarding(sidebar: Bool = false, blockingCookieBanners: Bool = false) async throws {
     try waitForOnboarding()
     try clickOnboarding("clair.onboarding.next")
     try clickOnboarding("clair.onboarding.skip")
+    if blockingCookieBanners {
+      try clickOnboarding("clair.blocking.cookieBanners")
+      let on = await Harness.wait(for: 5) {
+        PeekTests.isOn(self.onboardingElement("clair.blocking.cookieBanners")) == true
+      }
+      try require(on, "Onboarding's “Block cookie banners” didn't turn on")
+      // Return did nothing here: the button had taken the place of the import's
+      // disabled one, which has no key.
+      ui.typeKey(.return, modifierFlags: [])
+    } else {
+      try clickOnboarding("clair.onboarding.privacyContinue")
+    }
     try clickOnboarding(sidebar ? "clair.locationBar.sidebar" : "clair.locationBar.toolbar")
     try clickOnboarding("clair.onboarding.getStarted")
     let opened = await Harness.wait(for: 60) { try await !self.pageTargets().isEmpty }
@@ -136,9 +148,11 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertTrue(try browser.runningProcessID() != nil, "Clair quit")
   }
 
-  func testGetStartedWithSidebarOpensAWindowWithoutAToolbar() async throws {
+  /// What onboarding's last two screens choose holds in the first window, and
+  /// after a relaunch.
+  func testGetStartedKeepsTheSidebarAndBlockingChosen() async throws {
     let browser = try await startFirstRun()
-    try await browser.finishOnboarding(sidebar: true)
+    try await browser.finishOnboarding(sidebar: true, blockingCookieBanners: true)
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding's window stayed open")
     XCTAssertFalse(browser.element("clair.toolbar").exists, "The window shows a toolbar with Sidebar chosen")
@@ -146,6 +160,10 @@ final class OnboardingTests: NativeWindowTestCase {
     try await relaunch(browser, waitsForPage: true)
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "The relaunch showed no browser window")
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding showed again after Get Started")
+    try browser.openPrivacyPage()
+    for category in ["ads", "trackers", "cookieBanners"] {
+      XCTAssertEqual(browser.isBlocking(category), true, "\(category): its switch is off after a relaunch")
+    }
   }
 
   // MARK: An import in onboarding
@@ -225,6 +243,7 @@ final class OnboardingTests: NativeWindowTestCase {
     XCTAssertTrue(counts.contains("8 Today tabs"), "The summary doesn't count Arc's Today tabs: \(counts)")
     XCTAssertTrue(counts.contains("3 Spaces"), "The summary doesn't count Arc's Spaces: \(counts)")
     try browser.clickOnboarding("clair.onboarding.continue")
+    try browser.clickOnboarding("clair.onboarding.privacyContinue")
     try browser.clickOnboarding("clair.onboarding.getStarted")
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
     try await expectTodayTabs(browser, "after Get Started")

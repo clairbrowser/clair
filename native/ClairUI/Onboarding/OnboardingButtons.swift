@@ -104,7 +104,7 @@ struct OnboardingButtons {
         trailing: [
           Item(
             button: ClairDialogButton(title: continueTitle, role: .default), kind: .keyed,
-            identifier: "clair.onboarding.continue", press: { model.continueAfterPrivacy() })
+            identifier: "clair.onboarding.privacyContinue", press: { model.continueAfterPrivacy() })
         ])
     case .locationBar:
       return OnboardingButtons(trailing: [

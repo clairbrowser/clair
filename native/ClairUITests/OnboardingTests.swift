@@ -254,7 +254,7 @@ struct OnboardingTests {
     #expect(buttons(model).leading.map(\.identifier) == ["clair.onboarding.skip"])
     model.skip()
     #expect(buttons(model).leading.map(\.identifier) == ["clair.customizeBlocking"])
-    #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.continue"])
+    #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.privacyContinue"])
     model.continueAfterPrivacy()
     #expect(buttons(model).trailing.map(\.identifier) == ["clair.onboarding.getStarted"])
   }

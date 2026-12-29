@@ -143,7 +143,9 @@ struct OnboardingView: View {
   }
 
   private func items(_ items: [OnboardingButtons.Item]) -> some View {
-    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+    // By identifier, not place: a button that went on from the last screen's
+    // disabled one, which has no key, never got its own.
+    ForEach(items, id: \.identifier) { item in
       ClairDialogButtonView(button: item.button, isLeading: item.kind != .keyed, identifier: item.identifier) {
         item.press()
       }

@@ -1,6 +1,6 @@
 # Content blocking
 
-Clair blocks ads, trackers and cookie banners from public filter lists, with [adblock-rust](https://github.com/brave/adblock-rust), Brave's engine, inside the browser process. What it must do is in the `content-blocking` spec. This page covers how it's built, how to look after the lists, and how to test it.
+Clair blocks ads, trackers and cookie banners from public filter lists, with [adblock-rust](https://github.com/brave/adblock-rust), Brave's engine, inside the browser process. What it must do is in the `content-blocking` spec, and why it's this engine in [ADR 009](adrs/009-content-blocking-with-adblock-rust.md). This page covers how it's built, how to look after the lists, and how to test it.
 
 ## Where things are
 
@@ -13,6 +13,7 @@ Clair blocks ads, trackers and cookie banners from public filter lists, with [ad
 | What it needs of Chrome (the data folder, the network) and the test switches | `engine/overlay/chrome/browser/clair/clair_content_blocking.mm` |
 | The tracking parameters taken off addresses: the matching, adapted from Brave's (MPL-2.0), and when it applies | `…/core/tracking_rules.cc`, `…/browser/tracking_parameters.cc` |
 | The hooks | `engine/patches/clair/content-blocking-{requests,popups,frames}.patch` |
+| The interface: which lists each switch turns, the app's model, the switches and the dialog of lists | `ContentBlockingLogic.swift`, `ContentBlockingModel.swift`, `PrivacySettingsView.swift` and `BlockListsDialog.swift` in `native/ClairUI/` |
 | The crates | `engine/crates.ini`, `engine/overlay/third_party/rust/`, `engine/patches/clair/content-blocking-crates.patch` |
 | What ships in the app: EasyList, EasyPrivacy, Brave's list of tracking parameters, uBlock Origin's resources | `native/ContentBlocking/` |
 
@@ -54,6 +55,15 @@ While a list of the Trackers category is on, parameters such as `fbclid` and `gc
 - **Scriptlets** run in the page's own world, from the browser, so neither the page's content security policy nor Trusted Types stops them.
 
 A document that had nothing to do when it committed is left alone for good, so turning blocking on changes no open page.
+
+## The interface
+
+The engine knows lists and sites. Categories, defaults and switches are `ClairUI`'s ([the contract's calls](native-window.md#content-blocking)).
+
+- **No category is stored.** "Block ads", "Block trackers" and "Block cookie banners" are on while one of their lists is, and `ContentBlockingLogic` says which lists a switch turns. So nothing remembers what was on before a switch: "Block ads" off and on again gives the Ad Blockers lists, and regional ones come back only by hand.
+- **The defaults** are the catalog's `isDefault` lists. `ContentBlockingModel.start()` turns them on at each launch until the user first changes a list or a switch, so a list that a later catalog makes a default reaches everyone who never chose.
+- **One model.** Settings › Privacy, the lists dialog, onboarding's privacy screen and every window's Site Control Center draw from `ContentBlockingModel`, which re-reads the host after each change, its own or not. That's how a switch follows a checkbox in the dialog over it.
+- **For one site,** the Site Control Center's "Block Ads & Trackers" excludes the page's site and reloads the tab. It's off and disabled while every category is off.
 
 ## The lists
 
@@ -104,6 +114,7 @@ On a packaged build on the development Mac, with the lists of 29 December 2026, 
 
 - **`scripts/engine/content-blocking.test.sh`** compiles `core/` with the system's clang: the catalog, directives, includes, the lines for the pop-up engine, when a list is due, and which parameters come off an address.
 - **`ContentBlockingTests`**, in the runtime suite, has the rest, with its own lists in `tests/runtime/pages/blocking/lists/`.
+- **`ClairUI`'s unit tests** (`native/ClairUITests/ContentBlockingTests.swift`) have the rule that ties the switches to their lists, the defaults and the dialog.
 - **By hand,** `tests/probe/launch-clair.sh` with these switches:
 
 | Switch | Does |
@@ -112,10 +123,11 @@ On a packaged build on the development Mac, with the lists of 29 December 2026, 
 | `--clair-content-blocking-list-server=<url>` | Downloads the list at `https://a.test/b.txt` from `<url>/a.test/b.txt`. Plain HTTP is allowed for `localhost` |
 | `--clair-content-blocking-no-list-updates` | Downloads nothing. Every launcher passes it, unless given a list server |
 
+With none of them, a launch has the default lists on. With downloads off, that leaves the app's copies of EasyList and EasyPrivacy. The environment variable `CLAIR_TEST_NO_CONTENT_BLOCKING=1` keeps `ClairUI` from setting the defaults and from starting blocking, as a `ClairUI` that doesn't know it would.
+
 ```sh
 # The default lists, from their publishers.
-tests/probe/launch-clair.sh --list-updates --flag \
-  --clair-content-blocking-lists=easylist,ublock-ads,ublock-unbreak,ublock-quick-fixes,easyprivacy,ublock-privacy
+tests/probe/launch-clair.sh --list-updates
 ```
 
 `--list-updates` leaves out the last switch, and `--list-server <url>` gives the one before it. Clair logs a line each time an engine is ready ("Clair content blocking: ready with 6 of 6 lists in 120 ms"), and one for each download that fails: add `--flag --enable-logging=stderr`, or read the profile's `chrome_debug.log` with `--flag --enable-logging`.
