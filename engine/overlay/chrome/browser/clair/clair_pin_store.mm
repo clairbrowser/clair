@@ -46,6 +46,7 @@ constexpr char kSplitKind[] = "split";
 constexpr char kSplitKey[] = "split";
 constexpr char kIndexKey[] = "index";
 constexpr char kRatioKey[] = "ratio";
+constexpr char kFocusKey[] = "focus";
 constexpr char kSpaceKey[] = "space";
 constexpr char kGroupKey[] = "group";
 constexpr char kProfileKey[] = "profile";
@@ -350,6 +351,7 @@ void ClairPinStore::Load() {
       split.container = *place;
       split.order = *order;
       split.ratio = ClampRatio(item->FindDouble(kRatioKey).value_or(0.5));
+      split.focused_pane = item->FindInt(kFocusKey) == 1 ? 1 : 0;
       if (const std::string* name = item->FindString(kNameKey)) {
         split.name = Clean(*name, kMaxNameLength);
       }
@@ -516,6 +518,9 @@ void ClairPinStore::Save() {
     set_place(item, split.container);
     item.Set(kOrderKey, split.order);
     item.Set(kRatioKey, split.ratio);
+    if (split.focused_pane != 0) {
+      item.Set(kFocusKey, split.focused_pane);
+    }
     if (!split.name.empty()) {
       item.Set(kNameKey, split.name);
     }
@@ -1236,9 +1241,18 @@ void ClairPinStore::SetSplitRatio(std::string_view id, double ratio) {
   Save();
 }
 
+void ClairPinStore::SetSplitFocus(std::string_view id, int pane) {
+  auto split = splits_.find(std::string(id));
+  if (split == splits_.end() || split->second.focused_pane == pane) {
+    return;
+  }
+  split->second.focused_pane = pane;
+  Save();
+}
+
 void ClairPinStore::SwapSplitPanes(std::string_view id) {
-  const PinnedSplit* split = FindSplit(id);
-  if (!split) {
+  auto split = splits_.find(std::string(id));
+  if (split == splits_.end()) {
     return;
   }
   for (auto& [pin_id, pin] : pins_) {
@@ -1246,7 +1260,8 @@ void ClairPinStore::SwapSplitPanes(std::string_view id) {
       pin.split_index = 1 - pin.split_index;
     }
   }
-  Changed(split->container);
+  split->second.focused_pane = 1 - split->second.focused_pane;
+  Changed(split->second.container);
 }
 
 void ClairPinStore::SetName(std::string_view id, std::string_view name) {

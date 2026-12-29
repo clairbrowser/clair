@@ -1526,9 +1526,9 @@ NS_SWIFT_NAME(ClairBrowser)
 // Selects a pinned tab or favorite of the window's profile: activates its bound
 // tab as -activateTab: does, or opens its pinned URL in a new tab bound to it.
 // A pin of a pinned or favorited split opens both its pages as the split, with
-// the pane focused last focused, or the leading one when neither was open. A
-// pinned tab of another Space shows that Space. Ignored in incognito and guest
-// windows.
+// the pane focused last focused, though its pages have closed since, or the
+// leading one of a split never focused. A pinned tab of another Space shows that
+// Space. Ignored in incognito and guest windows.
 - (void)openPin:(ClairPinID)pinID NS_SWIFT_NAME(openPin(_:));
 // Unpins a pinned tab or favorite: the pin goes, and its bound tab, or a new
 // one opened at its pinned URL in this window, joins the Today tabs of its

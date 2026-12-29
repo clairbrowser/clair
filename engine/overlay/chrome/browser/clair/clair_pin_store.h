@@ -102,6 +102,9 @@ struct PinnedSplit {
   std::string order;
   // The leading pane's share of the width.
   double ratio = 0.5;
+  // The pane focused last as its pages last left the window, 0 for the leading
+  // one: the pane it opens with once they're closed.
+  int focused_pane = 0;
   // Its custom name, or empty (split-view spec, "Naming a split").
   std::string name;
 };
@@ -138,7 +141,8 @@ struct Folder {
 //                               "order": "a0", … },
 //                   "<uuid>": { "kind": "split", "space": "<space uuid>",
 //                               "group": "<group uuid>", "order": "a1",
-//                               "ratio": 0.5, "name": "…" },
+//                               "ratio": 0.5, "focus": 1,
+//                               "name": "…" },
 //                   "<uuid>": { "kind": "pin", "split": "<split uuid>",
 //                               "index": 0, "url": "https://…", … } } }
 //   clair.closed_groups  ["<group uuid>", …]   // this Mac's
@@ -156,7 +160,8 @@ struct Folder {
 // folder is missing, that is inside itself or that is too deep goes to its
 // Space's top level. A split has the place a pin has, and its two pins name it
 // and their pane instead of a place of their own, so moving a split rewrites
-// its record only. A split that hasn't exactly a pin for each pane on load
+// its record only. Its "focus" is the pane focused last, left out for the
+// leading one. A split that hasn't exactly a pin for each pane on load
 // keeps the pins it has as pins in its place. On load, a record whose Space or
 // profile is missing, or without a valid sort key, is dropped with its icon.
 //
@@ -308,6 +313,9 @@ class ClairPinStore {
   // both back as the split.
   void TakeOutOfSplit(std::string_view pin);
   void SetSplitRatio(std::string_view id, double ratio);
+  // Keeps the pane focused last, 0 or 1. Observers aren't told: it shows only
+  // once the split opens.
+  void SetSplitFocus(std::string_view id, int pane);
   // Move Left and Move Right on an open pinned split: its pins swap panes.
   void SwapSplitPanes(std::string_view id);
   // Names a pin or a split; an empty name clears it.

@@ -33,8 +33,8 @@ struct OpenURLParams;
 // adjacent tabs in the window's strip: its ID is the SplitTabId, its ratio the
 // split's ratio, and its pane order the strip's order. The active tab is the
 // focused pane. This makes, changes and ends splits, focuses the pane the user
-// clicks in, opens Option+clicked links and keeps a pinned split's ratio in its
-// record.
+// clicks in, opens Option+clicked links and keeps a pinned split's ratio and the
+// pane focused last in its record.
 class ClairSplits : public TabStripModelObserver {
  public:
   explicit ClairSplits(ClairBrowserWindow* window);
@@ -52,11 +52,14 @@ class ClairSplits : public TabStripModelObserver {
   // The leading pane's share of the width; 0.5 outside a split.
   static double RatioOf(const tabs::TabInterface* tab);
   // The pane of `tab`'s split the user looked at last, or the leading one of
-  // two not looked at since they opened together, or `tab` outside a split
-  // (spec "Selecting the split row").
+  // two that count as looked at together, or `tab` outside a split (spec
+  // "Selecting the split row"). Once a pinned or favorited split's pages are
+  // closed, its record has it, and they open counting as looked at in that
+  // order.
   static tabs::TabInterface* LastFocusedPane(tabs::TabInterface* tab);
   // Marks the focused pane, the active `tab` or its Peek's parent, as the one
-  // looked at last, as its split is about to leave the window.
+  // looked at last, in a pinned split's record too, as its split is about to
+  // leave the window or to end.
   static void MarkFocusedPane(tabs::TabInterface* tab);
 
   // --- This window's tabs ---
@@ -132,6 +135,7 @@ class ClairSplits : public TabStripModelObserver {
   void OnTabStripModelChanged(TabStripModel* model,
                               const TabStripModelChange& change,
                               const TabStripSelectionChange& selection) override;
+  void OnTabWillBeRemoved(tabs::TabInterface* tab, int index) override;
   void OnSplitTabChanged(const SplitTabChange& change) override;
   void OnTabStripModelDestroyed(TabStripModel* model) override;
 

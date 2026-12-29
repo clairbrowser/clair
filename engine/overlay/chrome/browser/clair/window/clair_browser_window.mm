@@ -1640,6 +1640,8 @@ void ClairBrowserWindow::PrepareClose(tabs::TabInterface* tab,
     const clair::Pin* other =
         space_tabs_ ? store->Find(space_tabs_->PinOf(partner)) : nullptr;
     if (pin && other && !pin->split.empty() && pin->split == other->split) {
+      // The split Restore Last Closed Tab brings back keeps its focused pane.
+      ClairSplits::MarkFocusedPane(browser_->tab_strip_model()->GetActiveTab());
       // A page that asks before leaving may stay, and its pin with it.
       if (tab->GetContents()->NeedToFireBeforeUnloadOrUnloadEvents()) {
         pending_split_close_ = tab->GetHandle();
