@@ -100,11 +100,9 @@ struct TabListTable {
   var subjects = TabListReveal.Subjects()
 
   /// Whether a drop of `item`, dragged from the row at `row`, at `target`
-  /// leaves it where it is: where a drop right under it goes, or for a folder,
-  /// under which its own rows may be, one on its row.
+  /// leaves it where it is, as one on its own row does.
   func stays(_ item: SidebarDragItem, from row: Int, at target: SidebarDropTarget) -> Bool {
-    let own: TabListDropPlace = if case .folder = item { .ownRow } else { .gap(row + 1) }
-    return target == self.target(own, item, row)
+    target == self.target(.ownRow, item, row)
   }
 
   var state: TabListChange.State {

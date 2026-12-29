@@ -235,11 +235,7 @@ struct TabListDropPlaceTests {
       // A tab goes into the seventh too.
       #expect(place(rows, over: 0, 0.5) == .intoFolder(row: 0))
     }
-    // All of its own row is its place, and it doesn't split a tab's row.
-    let own = [Row(kind: .folder(listsItems: true))]
-    for fraction in [0.1, 0.5, 0.9] {
-      #expect(place(own, over: 0, fraction, dragged: .folder(height: 1), from: 0) == .ownRow)
-    }
+    // It doesn't split a tab's row.
     #expect(place([Row(kind: .pinnedTab)], over: 0, 0.5, dragged: .folder(height: 1)) == .gap(1))
   }
 
@@ -259,12 +255,20 @@ struct TabListDropPlaceTests {
     #expect(place(rows, over: 7, 0) == .gap(3))
   }
 
-  @Test func aRowMovedWithinTheListKeepsItsHalves() {
-    let rows = [Row(kind: .boundary), Row(kind: .todayTab), Row(kind: .todayTab)]
-    // Its own row: no split, the nearer gap.
-    #expect(place(rows, over: 1, 0.45, from: 1) == .gap(1))
-    #expect(place(rows, over: 1, 0.55, from: 1) == .gap(2))
-    #expect(place(rows, over: 2, 0.1, from: 1) == .gap(2))
+  /// sidebar, "A row let go in its own place": all of the dragged row is its
+  /// place, whatever it is, not only the half away from a folder's rows.
+  @Test(arguments: [
+    (TabListDropPlace.Dragged.todayTab(inSplit: false), Row(kind: .todayTab)),
+    (.pinnedTab(inSplit: false), Row(kind: .pinnedTab)), (.pinnedTab(inSplit: true), Row(kind: .split)),
+    (.folder(height: 1), Row(kind: .folder(listsItems: true))),
+  ])
+  func allOfItsOwnRowIsItsPlace(dragged: TabListDropPlace.Dragged, own: Row) {
+    let rows = [Row(kind: .pinnedTab), own, Row(kind: .split)]
+    for fraction in [0.1, 0.5, 0.9] {
+      #expect(place(rows, over: 1, fraction, dragged: dragged, from: 1) == .ownRow)
+    }
+    // Another row keeps its halves.
+    #expect(place(rows, over: 2, 0.1, dragged: dragged, from: 1) == .gap(2))
   }
 
   @Test func aTabsMiddleMakesASplitOnThePointersSide() {

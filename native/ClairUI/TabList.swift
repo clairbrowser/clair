@@ -321,7 +321,12 @@ struct TabList {
       if let dragged = draggedFolder(item), !PinsLogic.fits(dragged, at: drop, in: items) { return nil }
       return Self.target(of: drop)
     case .ownRow:
-      return draggedRow.map { Self.target(of: PinsLogic.place(of: pinned[$0], in: items)) }
+      guard let draggedRow else { return nil }
+      // A Today row has no folder beside it: right above it is where it is.
+      guard draggedRow < pinned.count else {
+        return target(of: .gap(draggedRow), item: item, draggedRow: draggedRow, in: listItems, pinned: pinned)
+      }
+      return Self.target(of: PinsLogic.place(of: pinned[draggedRow], in: items))
     case .nowhere:
       return nil
     case .split(let row, let side):
