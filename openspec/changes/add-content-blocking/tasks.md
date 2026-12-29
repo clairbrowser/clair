@@ -51,7 +51,7 @@ After it merges, wait for a night's quality run that passed with `ContentBlockin
 - [x] 3.10 Read Brave's `components/query_filter/`, its callers and its list, and Chromium's throttles and redirects, and write D14. Verify that it says for each kind of request how its address changes.
 - [x] 3.11 Add the matching in `core/`, the throttle and its hook, the redirects and requests in the request filter, and the Trackers category as its switch (D14). Verify in the script test each kind of pattern, the parameters some addresses need and those that stay, and that the patch check applies the series with no fuzz.
 - [x] 3.12 Ship Brave's list: `update-bundled-lists.sh`, `package.sh`, and its credit in `native/ContentBlocking/README.md`. Verify that the scripts' tests cover a list Clair can't read and what the app carries.
-- [ ] 3.13 Add the tracking parameters to `ContentBlockingTests`, and check by hand on the built engine every scenario of the spec's two requirements about them. Verify that the runtime tests compile.
+- [x] 3.13 Add the tracking parameters to `ContentBlockingTests`, and check by hand on the built engine every scenario of the spec's two requirements about them. Verify that the runtime tests compile.
 - [x] 3.14 Describe them in `docs/content-blocking.md`, and correct there what Brave does about CNAME cloaking.
 
 # Second pull request: the interface
