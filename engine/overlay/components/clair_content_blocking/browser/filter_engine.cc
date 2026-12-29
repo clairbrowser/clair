@@ -94,7 +94,7 @@ std::unique_ptr<FilterEngine::Resources> FilterEngine::Resources::Load(
   rust::Box<adblock::Resources> resources = adblock::load_resources(
       base::SpanToRustSlice(base::as_byte_span(json)), error);
   if (!error.empty()) {
-    LOG(ERROR) << "Clair content blocking: can't read the resources: "
+    LOG(ERROR) << "Clair content blocking: can't read some resources: "
                << std::string(error);
   }
   return std::make_unique<ResourcesImpl>(std::move(resources));

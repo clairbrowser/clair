@@ -59,7 +59,7 @@ mod ffi {
         /// one copy.
         type Resources;
         /// Reads `resources.json`: an array of the `adblock` crate's
-        /// resources. Sets `error` and gives an empty set when it can't.
+        /// resources. Sets `error` for what it can't read, and gives the rest.
         fn load_resources(json: &[u8], error: &mut String) -> Box<Resources>;
         fn count(self: &Resources) -> usize;
 
@@ -159,8 +159,16 @@ fn load_resources(json: &[u8], error: &mut String) -> Box<Resources> {
         *error = e.to_string();
         Vec::new()
     });
-    let count = resources.len();
-    let storage = InMemoryResourceStorage::from_resources(resources);
+    let mut storage = InMemoryResourceStorage::default();
+    let mut count = 0;
+    // Not `from_resources`, which leaves out what it can't add without a word.
+    for resource in resources {
+        let name = resource.name.clone();
+        match storage.add_resource(resource) {
+            Ok(()) => count += 1,
+            Err(e) => *error += &format!("{name}: {e:?}; "),
+        }
+    }
     Box::new(Resources { storage: SharedStorage(Arc::new(storage)), count })
 }
 

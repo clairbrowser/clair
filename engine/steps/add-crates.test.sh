@@ -196,7 +196,7 @@ for extra in sorted(found - expected):
 if not expected:
     print('crates.ini names no crate')
 PY
-)"
+)" || problems+=" the check itself failed"
 [[ -z "$problems" ]] && result=pass || result=fail
 check "every crate in crates.ini has a hash, and build files for its version" "$result"
 [[ -z "$problems" ]] || echo "$problems"
