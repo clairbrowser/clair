@@ -144,7 +144,7 @@ A pull request that changes the engine key ([Building](building.md#building-in-g
 - **`Patch check`** takes about 10 minutes. Its log names whatever no longer applies: each patch on a `clair-patch-failed: <path>` line ([Editing patches](building.md#editing-patches)), an overlay file that clashes with a Chromium file, or a logo path that no longer exists in Chromium (`resources/icon/README.md`). Once the engine is published the job is skipped, because `engine.yml` applied the same inputs to build it.
 - **`Engine check`** passes at once when the key is unchanged. Otherwise it fails until `chromium-engine-<key>` is published, and its error gives the `gh workflow run engine.yml` command that builds it. Once `engine.yml` publishes an engine, it re-runs the engine check of every open pull request waiting for that key, so the pull request turns green by itself.
 
-In the merge queue, the engine check uses the key of the merge group's own commit, which is what lands, and the patch check doesn't run. Two pull requests that each change the engine can therefore need an engine neither built: merge `main` into the second one's branch and build its engine.
+In the merge queue, the engine check uses the key of the merge group's own commit, which is what lands, and the patch check doesn't run. Two pull requests that each change the engine can therefore need an engine neither built: merge `main` into the second one's branch, build its engine and queue it again.
 
 ### What the patch check leaves out
 
