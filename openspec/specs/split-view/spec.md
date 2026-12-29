@@ -180,6 +180,10 @@ While the page is split, the pane under a dragged tab SHALL take the focused pan
 - **WHEN** the window shows a split of "News", focused, and "Docs", and the user drags the favorite "Mail" over "Docs" and then back over the sidebar
 - **THEN** the ring moves from "News" to "Docs", and then back to "News"
 
+#### Scenario: A tab from the list
+- **WHEN** the window shows a split of "News" and "Docs" and the user drags the row of the Today tab "Mail" over the pane of "Docs"
+- **THEN** the split stays on the page through the press and the drag, the ring is on the pane of "Docs", and a drop there puts "Mail" in its place
+
 #### Scenario: A tab already in the split
 - **WHEN** the user drags the tab of the split's own row over the page
 - **THEN** the focused pane keeps its ring, and a drop does nothing

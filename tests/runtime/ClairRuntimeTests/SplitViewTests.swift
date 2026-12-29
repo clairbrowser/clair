@@ -234,19 +234,21 @@ final class SplitViewTests: NativeWindowTestCase {
   /// A Today tab's row dragged onto the page's trailing half makes a split
   /// of the page and the tab, the tab trailing (split-view, "Dragging a tab
   /// onto the page"), from a row that isn't selected and from the selected
-  /// one: a press selects its row (sidebar, "Selecting on the press"), and
-  /// the page then shows the tab shown before in its place. With XCUITest's
-  /// own drag, so it runs where the runner may not post events.
+  /// one, in whose place the page then shows the tab shown before. Between
+  /// them, a third tab's row dragged onto a pane of the split on screen takes
+  /// that pane: the press opens nothing (sidebar, "Opening on the release"),
+  /// so the split is still there. With XCUITest's own drag, so it runs where
+  /// the runner may not post events.
   func testDraggingARowOntoThePage() async throws {
     executionTimeAllowance = 240
     let browser = try await startBrowser()
     var pages: [DevToolsSession] = []
-    for name in ["a", "b"] {
+    for name in ["c", "a", "b"] {
       pages.append(try await browser.open(url("counter.html?\(name)")))
     }
     defer { pages.forEach { $0.close() } }
     browser.ui.activate()
-    let names = ["Counter a", "Counter b"]
+    let names = ["Counter a", "Counter b", "Counter c"]
     let listed = await browser.waitForTabs { titles in names.allSatisfy(titles.contains) }
     try require(listed, "The counters didn't open: \(browser.tabTitles)")
     let shown = await browser.waitForActiveRow("Counter b")
@@ -261,6 +263,15 @@ final class SplitViewTests: NativeWindowTestCase {
     XCTAssertTrue(split, "Dropping a row that isn't selected made no split, it trailing: \(browser.splitRows)")
     XCTAssertTrue(
       browser.element("clair.pane.1").waitForExistence(timeout: 10), "Dropping a row on the page shows no second pane")
+
+    // Another tab's row onto the trailing pane: the split stays on the page
+    // under the drag, and the tab takes that pane.
+    browser.heldDrag(
+      from: try XCTUnwrap(browser.tabRow("Counter c")).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+      to: browser.element("clair.pane.1").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+    split = await browser.waitForSplitRows { $0 == ["Counter b, Counter c"] }
+    XCTAssertTrue(split, "Dropping a row on the trailing pane didn't put its tab there: \(browser.splitRows)")
+    XCTAssertEqual(browser.todayRows.prefix(2), ["Counter b, Counter c", "Counter a"], "The tab replaced has no row below the split's")
 
     // The selected row, after the other was shown.
     try browser.chooseViewItem("Separate Tabs")

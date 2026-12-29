@@ -179,7 +179,7 @@ struct TabList {
         target(of: place, item: item, draggedRow: draggedRow, in: listItems, pinned: pinned)
       },
       onDrop: { [weak actions] item, target in actions?.drop(item, on: target) },
-      onPress: { index, _ in
+      onOpen: { index in
         if listItems.indices.contains(index) { select(listItems[index]) }
       },
       menuItems: model.showsSpaces && isLive ? sidebarMenuItems : nil,
@@ -362,9 +362,9 @@ struct TabList {
     return nil
   }
 
-  // MARK: The press
+  // MARK: The click
 
-  /// Selects the row's tab, as its click did.
+  /// Shows the row's tab, pinned tab or split.
   private func select(_ item: Item) {
     switch item {
     case .pinned(.pin(let pin, _)): actions?.openPin(pin.pinID)

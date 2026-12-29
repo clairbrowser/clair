@@ -86,8 +86,8 @@ struct TabListChange: Equatable {
   static let openingDuration: TimeInterval = 0.2
   static let closingDuration: TimeInterval = 0.22
   /// A tab's row coming or going, and the list scrolling to a row: most of
-  /// the way at once, then a long settling.
-  static let fadeDuration: TimeInterval = 0.22
+  /// the way at once, then a long settling. Tests lengthen it.
+  static var fadeDuration: TimeInterval = 0.22
   static var fadeTiming: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1) }
 
   /// The change from `old` to `new`; `animates` is false with Reduce Motion,

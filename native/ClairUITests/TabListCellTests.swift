@@ -430,7 +430,7 @@ struct TabListCellTests {
 @MainActor
 struct TabListTableMouseTests {
   private final class Log {
-    var pressed: [Int] = []
+    var opened: [Int] = []
     var newTabs = 0
   }
 
@@ -470,7 +470,7 @@ struct TabListTableMouseTests {
     coordinator = TabListTable.Coordinator(
       TabListTable(
         space: "home", pinsCollapsed: false, rows: rows, isLive: true, dragged: { _ in nil }, target: { _, _, _ in nil },
-        onDrop: { _, _ in }, onPress: { row, _ in log.pressed.append(row) },
+        onDrop: { _, _ in }, onOpen: { log.opened.append($0) },
         menuItems: [.action("New Space", {})]))
     let scroll = coordinator.makeView()
     scroll.frame = NSRect(x: 0, y: 0, width: 228, height: 400)
@@ -500,13 +500,14 @@ struct TabListTableMouseTests {
         clickCount: clicks, pressure: 1))
   }
 
-  @Test func aTabIsSelectedAndShrinksOnThePress() throws {
+  /// sidebar, "Opening on the release".
+  @Test func aTabShrinksOnThePressAndOpensOnTheRelease() throws {
     #expect(coordinator.mouseDown(try event(.leftMouseDown, row: 2), isFirstClick: false))
-    #expect(log.pressed == [2])
     #expect(try cell(2).isPressed)
+    #expect(log.opened.isEmpty)
     coordinator.mouseUp(try event(.leftMouseUp, row: 2))
     #expect(!(try cell(2).isPressed))
-    #expect(log.pressed == [2])
+    #expect(log.opened == [2])
   }
 
   @Test func aFolderTogglesOnRelease() throws {
@@ -515,13 +516,16 @@ struct TabListTableMouseTests {
     #expect(w.browser.commands == before)
     #expect(!(try cell(0).isPressed))
     coordinator.mouseUp(try event(.leftMouseUp, row: 0))
-    #expect(log.pressed.isEmpty)
+    #expect(log.opened.isEmpty)
     #expect(w.model.pinnedItems.compactMap(\.folder).first?.isOpen == false)
   }
 
   @Test func aReleaseOnAnotherRowDoesNothing() throws {
     _ = coordinator.mouseDown(try event(.leftMouseDown, row: 0), isFirstClick: false)
     coordinator.mouseUp(try event(.leftMouseUp, row: 2))
+    _ = coordinator.mouseDown(try event(.leftMouseDown, row: 2), isFirstClick: false)
+    coordinator.mouseUp(try event(.leftMouseUp, row: 0))
+    #expect(log.opened.isEmpty)
     #expect(w.model.pinnedItems.compactMap(\.folder).first?.isOpen == true)
   }
 
@@ -570,7 +574,11 @@ struct TabListTableMouseTests {
     #expect(!table.acceptsFirstMouse(for: try event(.leftMouseDown, row: 2)))
   }
 
+  /// The first click opens the tab at once, without waiting for a second.
   @Test func aDoubleClickRenames() throws {
+    _ = coordinator.mouseDown(try event(.leftMouseDown, row: 2), isFirstClick: false)
+    coordinator.mouseUp(try event(.leftMouseUp, row: 2))
+    #expect(log.opened == [2] && w.model.renaming == nil)
     _ = coordinator.mouseDown(try event(.leftMouseDown, row: 2, clicks: 2), isFirstClick: false)
     coordinator.mouseUp(try event(.leftMouseUp, row: 2, clicks: 2))
     #expect(w.model.renaming != nil)
@@ -688,7 +696,7 @@ struct TabListSlideTests {
             showsDivider: true, showsClear: false, isHighlighted: false, menuItems: nil, actions: actions))))
     return TabListTable(
       space: "home", pinsCollapsed: false, rows: rows, isLive: true, dragged: { _ in nil }, target: { _, _, _ in nil },
-      onDrop: { _, _ in }, onPress: { _, _ in }, menuItems: nil)
+      onDrop: { _, _ in }, onOpen: { _ in }, menuItems: nil)
   }
 
   private func show(open: Bool) {
@@ -813,7 +821,9 @@ struct TabListMotionTests {
     return condition()
   }
 
-  private static func list(_ tabs: [TabID], active: TabID, selected: Set<TabID> = []) -> TabListTable {
+  private static func list(
+    _ tabs: [TabID], active: TabID, selected: Set<TabID> = [], onOpen: @escaping (Int) -> Void = { _ in }
+  ) -> TabListTable {
     let rows = tabs.map { tabID in
       TabListTable.Row(
         listRow: TabListRow(id: "tab-\(tabID)", kind: .today), height: 41, indent: 0,
@@ -834,7 +844,7 @@ struct TabListMotionTests {
       target: { place, _, _ in
         if case .split = place { .split(onto: .tab(tabs[0]), side: .leading) } else { .today(0) }
       },
-      onDrop: { _, _ in }, onPress: { _, _ in }, menuItems: nil,
+      onDrop: { _, _ in }, onOpen: onOpen, menuItems: nil,
       subjects: TabListReveal.Subjects(
         active: TabListReveal.Subjects.Tab(id: active, row: tabs.contains(active) ? "tab-\(active)" : nil)))
   }
@@ -890,6 +900,28 @@ struct TabListMotionTests {
     #expect(clip.bounds.minY == 0)
   }
 
+  /// sidebar, "Opening on the release": the release opens the row that was
+  /// pressed, wherever it's listed by then, and never one that moved under
+  /// the pointer in its place.
+  @Test func aRowThatMovesUnderAPressOpensNoOther() throws {
+    defer { window.close() }
+    var opened: [Int] = []
+    let show = { (tabs: [TabID]) in
+      self.coordinator.update(Self.list(tabs, active: tabs[0], onOpen: { opened.append($0) }))
+    }
+    show([1, 2, 3])
+    // The second row, tab 2, closes, and tab 3 takes its place.
+    _ = coordinator.mouseDown(try mouseEvent(.leftMouseDown), isFirstClick: false)
+    show([1, 3])
+    coordinator.mouseUp(try mouseEvent(.leftMouseUp))
+    #expect(opened.isEmpty)
+    // Tab 3 moves under a tab that opened, and the pointer follows it.
+    _ = coordinator.mouseDown(try mouseEvent(.leftMouseDown), isFirstClick: false)
+    show([1, 4, 3])
+    coordinator.mouseUp(try mouseEvent(.leftMouseUp, y: 101))
+    #expect(opened == [2])
+  }
+
   /// sidebar, "Dragging a row": the rows a drag carries are faint while it's
   /// over the list, and a split shows only once the drag has rested.
   @Test func aDragDimsItsRowsAndRestsToSplit() throws {
@@ -912,10 +944,10 @@ struct TabListMotionTests {
     coordinator.dragEnded()
   }
 
-  private func mouseEvent(_ type: NSEvent.EventType) throws -> NSEvent {
+  private func mouseEvent(_ type: NSEvent.EventType, y: CGFloat = 60) throws -> NSEvent {
     try #require(
       NSEvent.mouseEvent(
-        with: type, location: table.convert(NSPoint(x: 100, y: table.visibleRect.minY + 60), to: nil),
+        with: type, location: table.convert(NSPoint(x: 100, y: table.visibleRect.minY + y), to: nil),
         modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
         clickCount: 1, pressure: 1))
   }
@@ -923,22 +955,30 @@ struct TabListMotionTests {
   /// Regressions, in a window that shows, where the layers move: a press
   /// during a scroll to a row left the list moving under the pointer, and a
   /// row closed while it was still moving up faded where it would have ended.
+  /// Each motion that something interrupts is so long that it's under way even
+  /// on a Mac that stalls for seconds.
   @Test func aPressStopsTheScrollAndAMovingRowFadesWhereItIs() throws {
     defer { window.close() }
+    let (duration, deadline) = (TabListChange.fadeDuration, WindowMotion.deadline)
+    defer { (TabListChange.fadeDuration, WindowMotion.deadline) = (duration, deadline) }
     window.orderFront(nil)
     let clip = try #require(table.enclosingScrollView?.contentView)
     coordinator.update(Self.list(Array(1...30), active: 1))
+    (TabListChange.fadeDuration, WindowMotion.deadline) = (20, 60)
     coordinator.update(Self.list(Array(1...30), active: 30))
     try #require(run { clip.bounds.minY > 0 }, "The scroll didn't start")
     _ = coordinator.mouseDown(try mouseEvent(.leftMouseDown), isFirstClick: false)
     let stopped = clip.bounds.minY
     #expect(stopped < 30 * 41 - 164)
-    RunLoop.main.run(until: .now + TabListChange.fadeDuration + 0.1)
+    // Long enough for a scroll still under way to move on.
+    RunLoop.main.run(until: .now + 0.3)
     #expect(clip.bounds.minY == stopped)
     coordinator.mouseUp(try mouseEvent(.leftMouseUp))
 
+    TabListChange.fadeDuration = duration
     coordinator.update(Self.list([1, 2, 3, 4], active: 1))
     #expect(run { coordinator.fadingPictures.isEmpty })
+    TabListChange.fadeDuration = 20
     coordinator.update(Self.list([1, 3, 4], active: 1))
     let row = try #require(table.rowView(atRow: 1, makeIfNecessary: false)?.layer)
     // Under way: it starts 41 pt down.
