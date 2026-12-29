@@ -1,6 +1,6 @@
 # Tasks
 
-Two pull requests, in order (`design.md`, D1). Groups 1 to 3 are the first, groups 4 to 7 the second, each in a worktree and on a branch of its own. `docs/CONTRIBUTING.md` says how each is rebased, reviewed and queued, and when a task is ticked.
+Two pull requests, in order (`design.md`, D1), and one between them for the tracking parameters. Groups 1 to 3 are the first, groups 4 to 7 the second, each in a worktree and on a branch of its own. `docs/CONTRIBUTING.md` says how each is rebased, reviewed and queued, and when a task is ticked.
 
 - **D-numbers** are `design.md`'s decisions. An implementation detail there that turns out different is corrected as the work goes; changing what a spec says needs the author's agreement first.
 - **"Engine build"** is `gh workflow run engine.yml -f ref=<branch>` passing and publishing `chromium-engine-<key>`.
@@ -42,9 +42,17 @@ Two pull requests, in order (`design.md`, D1). Groups 1 to 3 are the first, grou
 - [x] 3.6 Write `docs/content-blocking.md`: the crates and how to update `adblock`; the lists, their directives and the trusted ones; the updater; the preferences; how requests and frames are filtered, and what isn't; refreshing the bundled copies; checking the catalog's addresses; testing. List it in `docs/README.md` and `CLAUDE.md`'s table. In `docs/building.md`, add to "Updating the engine" the check of `adblock`'s dependencies against the new tree. Describe the contract's new calls in `docs/native-window.md`. Verify that the docs name files that exist.
 - [x] 3.7 Check by hand on the built engine, through the test switch, with `launch-clair.sh --list-updates` so that uBlock's and the cookie lists download from their publishers: with the default lists, three well-known sites show no ads and stay usable; with the cookie lists too, no cookie banner shows on three sites that have one, at least one of them handled by a trusted scriptlet; a page with an ad in a frame shows no frame; a YouTube video plays without an ad; a site that opens ad tabs opens none, and a sign-in that uses a pop-up still works; and a test copy launched with no switch makes no list request and blocks nothing.
 - [x] 3.8 Sync the `chromium-engine` delta into its spec, since this pull request's patches need it, and leave the others for the second. Verify with `openspec validate --all --strict`.
-- [ ] 3.9 Rebase, build the rebased branch's engine if `main` changed an engine input, and open the pull request: `feat(engine): block ads, trackers and cookie banners, with nothing on yet`, with no Changie fragment. It warrants a review.
+- [x] 3.9 Rebase, build the rebased branch's engine if `main` changed an engine input, and open the pull request: `feat(engine): block ads, trackers and cookie banners, with nothing on yet`, with no Changie fragment. It warrants a review.
 
 After it merges, wait for a night's quality run that passed with `ContentBlockingTests` in it. Fix what it finds before group 4 merges.
+
+# Between the two: tracking parameters
+
+- [x] 3.10 Read Brave's `components/query_filter/`, its callers and its list, and Chromium's throttles and redirects, and write D14. Verify that it says for each kind of request how its address changes.
+- [x] 3.11 Add the matching in `core/`, the throttle and its hook, the redirects and requests in the request filter, and the Trackers category as its switch (D14). Verify in the script test each kind of pattern, the parameters some addresses need and those that stay, and that the patch check applies the series with no fuzz.
+- [x] 3.12 Ship Brave's list: `update-bundled-lists.sh`, `package.sh`, and its credit in `native/ContentBlocking/README.md`. Verify that the scripts' tests cover a list Clair can't read and what the app carries.
+- [ ] 3.13 Add the tracking parameters to `ContentBlockingTests`, and check by hand on the built engine every scenario of the spec's two requirements about them. Verify that the runtime tests compile.
+- [x] 3.14 Describe them in `docs/content-blocking.md`, and correct there what Brave does about CNAME cloaking.
 
 # Second pull request: the interface
 
