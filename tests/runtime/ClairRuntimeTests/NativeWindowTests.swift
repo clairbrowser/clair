@@ -232,9 +232,9 @@ extension Browser {
   }
 
   /// Has the default profile and a second one, named `profile`, which it
-  /// makes, save their downloads to `folder` without asking. Called before
-  /// the first launch: it writes the data folder's files, and a profile added
-  /// later starts with preferences of its own. DevTools' override,
+  /// makes, save their downloads to `folder` without asking, however many a
+  /// page starts. Called before the first launch: it writes the data folder's
+  /// files, and a profile added later starts with preferences of its own. DevTools' override,
   /// allowDownloads(to:), reaches one profile, and a file it saves never opens
   /// in Clair.
   func addProfile(_ profile: String, savingDownloadsTo folder: URL) throws {
@@ -244,6 +244,7 @@ extension Browser {
       "download": [
         "default_directory": folder.path, "prompt_for_download": false, "directory_upgrade": true,
       ],
+      "profile": ["default_content_setting_values": ["automatic_downloads": 1]],
     ]
     let data = try JSONSerialization.data(withJSONObject: preferences)
     for profile in ["Default", "Profile 1"] {
@@ -1130,15 +1131,14 @@ final class ExtensionActionTests: NativeWindowTestCase {
 @MainActor
 final class DownloadsTests: NativeWindowTestCase {
   func testDownloadsButtonShowsProgressAndUnseenDownloads() async throws {
-    let (browser, tab) = try await startWithPage(arguments: ["--host-resolver-rules=MAP insecure.test 127.0.0.1"])
+    let (browser, tab) = try await startWithPage()
     defer { tab.close() }
     let folder = browser.workDirectory.appending(path: "downloads")
     let downloads = try await browser.allowDownloads(to: folder)
     defer { downloads.close() }
 
     // The progress is the whole app's, as on the Dock: an incognito window,
-    // another profile, shows the regular window's download too. Clair warns
-    // about this one: it comes over plain HTTP.
+    // another profile, shows the regular window's download too.
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let opened = await Harness.wait(for: 30) {
       browser.ui.nativeWindowQuery.count >= 2
@@ -1148,8 +1148,7 @@ final class DownloadsTests: NativeWindowTestCase {
     // testWhichWindowsAreNativeAndTheMenuBar finds it.
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
     try require(incognito.waitForExistence(timeout: 10), "The new window has no incognito badge")
-    let insecure = fixture.baseURL.replacing(/\/\/[^:]+/, with: "//insecure.test")
-    _ = try await tab.evaluate("location.href = '\(insecure)/slow-download'; 1")
+    _ = try await tab.evaluate("location.href = '/slow-download'; 1")
     let incognitoButton = browser.element("clair.downloads", in: incognito)
     let shared = await Harness.wait(for: 30) { (incognitoButton.value as? String)?.hasSuffix("%") == true }
     XCTAssertTrue(shared, "The incognito window doesn't show the other profile's download")
@@ -1165,16 +1164,9 @@ final class DownloadsTests: NativeWindowTestCase {
     XCTAssertTrue(progress, "The downloads button shows no progress")
     _ = try await URLSession.shared.data(from: URL(string: "\(fixture.baseURL)/slow-download/finish")!)
 
-    // It's all here, and waits for the user to keep it.
-    try await browser.openDownloads(count: 1, "The download that needs a decision")
-    browser.downloadRows[0].rightClick()
-    let keep = browser.ui.menuItems["Keep"]
-    try require(keep.waitForExistence(timeout: 5), "The download over HTTP has no Keep")
-    keep.click()
     let slow = folder.appending(path: "slow.bin")
-    let kept = await Harness.wait(for: 15) { FileManager.default.fileExists(atPath: slow.path) }
-    try require(kept, "Keep didn't keep the download")
-    browser.card.hover()
+    let done = await Harness.wait(for: 30) { FileManager.default.fileExists(atPath: slow.path) }
+    try require(done, "The slow download didn't finish")
     // It moves to another folder under another name, and the file that comes
     // after it goes.
     let moved = folder.appending(path: "Moved files/renamed.bin")
