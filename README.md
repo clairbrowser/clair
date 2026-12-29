@@ -64,7 +64,7 @@ Working on Clair's interface needs no Chromium checkout and no engine build: the
      -destination "platform=macOS,arch=arm64" test -only-testing:ClairUITests/<Suite>
    ```
 
-   A pull request builds nothing on a Mac, so these are the only checks before the merge queue. See [Before queueing a pull request](docs/testing.md#before-queueing-a-pull-request).
+   A pull request builds nothing on a Mac, so these are the only checks before the merge queue. See [Local checks](docs/testing.md#local-checks).
 
 4. **Open a pull request.** [Contributing](docs/CONTRIBUTING.md) describes the whole path: the worktree, when a change needs an OpenSpec proposal, commits and release notes, review and the merge queue.
 

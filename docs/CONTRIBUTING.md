@@ -40,19 +40,18 @@ A change users notice adds a Changie fragment in the same pull request (`changie
 
 ## Before the pull request
 
-A pull request's own run builds and tests nothing on a Mac, so the local checks are the only ones before the merge queue, and a failure there removes the pull request from the queue. Run only what covers the change: [Before queueing a pull request](testing.md#before-queueing-a-pull-request) lists what to run for Swift, a view, a script and a runtime test.
+A pull request's own run builds and tests nothing on a Mac, so the local checks are the only ones before the merge queue, and a failure there removes the pull request from the queue. Run only what covers the change: [Local checks](testing.md#local-checks) lists what to run for Swift, a view, a script and a runtime test.
 
 When the work needs an engine, because it changes a patch, the overlay or `ClairHost.h`: push the branch and start `gh workflow run engine.yml -f ref=<branch>` ([Building](building.md#building-in-github-actions-the-usual-way)). Every push restarts the patch check until that key's engine is published, so build the engine first and push documentation afterwards.
 
 ## The pull request
 
 1. **Open it** once the work is complete.
-2. **Rebase and push.** After opening it, and each time before queueing it again, fetch `main`, rebase the branch onto `origin/main` and push with `git push --force-with-lease`. The branch `engine-update` is the exception: it is never rebased or force-pushed ([Updating the engine](building.md#updating-the-engine)).
+2. **Rebase and push.** After opening it, and again if the merge queue removes it, fetch `main`, rebase the branch onto `origin/main` and push with `git push --force-with-lease`. The branch `engine-update` is the exception: it is never rebased or force-pushed ([Updating the engine](building.md#updating-the-engine)).
 3. **Get it reviewed** ([Review](#review)).
-4. **Queue it** with `gh pr merge <number> --squash`: it joins `main`'s merge queue by itself once its checks pass and it's approved.
-5. **Wait for it** in the background, one watcher for each pull request, so each result is reported as it happens ([Waiting](#waiting)).
+4. **Wait for its checks and review, and for the merge once it's queued,** in the background, one watcher for each pull request, so each result is reported as it happens ([Waiting](#waiting)).
 
-For a pull request that changes the engine key, check before rebasing whether `main` has changed an engine input since the branch was cut: `git diff --name-only HEAD...origin/main`, against the inputs `scripts/engine/engine-key.sh --manifest` lists. If it has, build the rebased branch's engine before queueing: the queue checks the key of the merged result, not the branch's.
+For a pull request that changes the engine key, check before rebasing whether `main` has changed an engine input since the branch was cut: `git diff --name-only HEAD...origin/main`, against the inputs `scripts/engine/engine-key.sh --manifest` lists. If it has, build the rebased branch's engine too: the merge queue checks the key of the merged result, not the branch's.
 
 ### Review
 
@@ -62,7 +61,7 @@ For a pull request that changes the engine key, check before rebasing whether `m
 - **It doesn't:** approve it straight away with the comment `@coderabbitai approve`, and say that it was approved without a review.
 - **The author says otherwise:** add the label to one they want reviewed, and approve one they say needs none.
 
-The review usually arrives within 10 minutes of the label, or about 15 for a large pull request, and approves the pull request when it finds nothing. Its check passing only means the review ran: read its decision (`gh pr view <number> --json reviewDecision,mergeStateStatus,reviews`) and its inline threads, which that command doesn't return (the pull request's `reviewThreads`, through `gh api graphql`), before calling the pull request ready. Read them directly once 15 minutes have passed, whatever a watcher says. If it says its review limit is reached, wait the time it gives and ask once with the comment `@coderabbitai review`.
+The review usually arrives within 10 minutes of the label, and approves the pull request when it finds nothing. Its check passing only means the review ran: read its decision (`gh pr view <number> --json reviewDecision,mergeStateStatus,reviews`) and its inline threads, which that command doesn't return (the pull request's `reviewThreads`, through `gh api graphql`), before calling the pull request ready. Read them directly once 15 minutes have passed, whatever a watcher says. If it says its review limit is reached, wait the time it gives and ask once with the comment `@coderabbitai review`.
 
 Answer every finding, once you have checked it against the code:
 
@@ -72,7 +71,7 @@ Answer every finding, once you have checked it against the code:
    - **Not fixed:** `@coderabbitai`, then the technical reason the code stands.
 
    A finding in the review's summary has no thread: answer all of those in one comment on the pull request that starts with `@coderabbitai`.
-3. **Read each answer**, which usually comes within 3 minutes. CodeRabbit resolves a thread it's satisfied with; resolve one yourself if it agrees but leaves it open. If it says something is still wrong, go through these steps again for that finding. Where you still disagree, say why in the thread and leave it open.
+3. **Read each answer**, which usually comes within 3 minutes. CodeRabbit resolves a thread it's satisfied with; resolve one yourself if it agrees but leaves it open. If it says something is still wrong and it's right, fix that too and reply again. Where you still disagree, say why in the thread and leave it open.
 4. **Ask for the approval** with the comment `@coderabbitai approve`, and nothing else in it, once every finding is settled, or the only ones left are those you disagree with and have answered. It resolves the threads still open, so don't send it before you have read every answer. Say which findings you left.
 
 These replies don't count as reviews. They have a limit of their own, 25 messages an hour for each person, shared by every pull request and session, and `@coderabbitai review` and `@coderabbitai approve` count too. A message over the limit is dropped, not queued: wait the time CodeRabbit gives, then send it again.
@@ -94,7 +93,7 @@ Read a job's log with `gh run view --job <id> --log`, or `gh api --allow-escape-
 
 ### The merge queue
 
-The queue runs the merge gate on the commit that will land, with the macOS jobs the pull request's own run never ran, then merges it ([What runs](testing.md#what-runs)). A merge group that fails removes the pull request from the queue: fix it and queue it again. A branch can't be pushed to while its pull request is in the queue. The quality checks run that night, not in the queue.
+The queue runs the merge gate on the commit that will land, with the macOS jobs the pull request's own run never ran, then merges it ([What runs](testing.md#what-runs)). A merge group that fails removes the pull request from the queue: fix what failed, rebase, push, get it approved, and queue it again. A branch can't be pushed to while its pull request is in the queue. The quality checks run that night, not in the queue.
 
 Once it has merged, remove the worktree, then switch the main checkout to `main` and pull. If the main checkout has local changes, stop and ask the author.
 

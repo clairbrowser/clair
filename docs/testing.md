@@ -8,7 +8,7 @@ A change is checked in four places, each with one job:
 
 | Stage | When | What it is for | Runs on |
 | --- | --- | --- | --- |
-| Local | Before queueing | The only build and test of Swift before the merge queue | The development Mac |
+| Local | Before the pull request | The only build and test of Swift before the merge queue | The development Mac |
 | Pull request | Each push | Fast feedback: lint, script tests, the engine check | Linux, about a minute |
 | Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a Mac for each area the change touches |
 | Night | Once a night, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
@@ -233,7 +233,7 @@ Which kind a behavior belongs to:
 
 When a behavior crosses kinds, the runtime test walks one path through the seam and the unit tests walk the branches.
 
-## Before queueing a pull request
+## Local checks
 
 A pull request's own run builds nothing on a Mac, so a Swift error or a failing unit test first shows in the merge group, which removes the pull request from the queue. Run what the change touches first:
 
