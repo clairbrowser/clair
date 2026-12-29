@@ -39,9 +39,9 @@ It sees what pages, their frames and their workers ask for, the pages that frame
 
 While a list of the Trackers category is on, parameters such as `fbclid` and `gclid` come off addresses, as in Brave and by its list. That's apart from the filter lists: which tracker list is on, and what it says, doesn't matter.
 
-- **When:** for a `GET` to another site than the one that asks, or that nobody asks for, as when the user types it, and for a redirect to another site. A site's own links and redirects keep theirs, as do excluded sites and their pages.
+- **When:** for a `GET` to another site than the one that asks, or that nobody asks for, as when the user types it, and for a redirect to another site. A site's own links and redirects keep theirs, as do an excluded site's pages and what they ask for. A link out of an excluded site goes by the site it leads to.
 - **The address a tab or a frame goes to** changes in a throttle (`FilterNavigation`), which Chromium turns into a redirect. The tab shows the new address, and a service worker never sees the old one.
-- **Redirects and what a page asks for** change in `FilteringFactory`. The page isn't told that its request went elsewhere. Lists judge a request by the address the page gave.
+- **Redirects and what a page asks for** change in `FilteringFactory`. The page isn't told that its request went elsewhere. Lists judge a request by the address the page gave, but a frame by its new one.
 - **Which parameters** is in `query-filter.json`, by address. Four more that some addresses need, such as `mkt_tok` in an unsubscribe link, are in `core/tracking_rules.cc`, as they are in Brave's code. Look there when Brave's `components/query_filter/browser/utils.cc` changes.
 
 ### Pages

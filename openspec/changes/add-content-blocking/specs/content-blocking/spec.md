@@ -34,7 +34,7 @@ Clair SHALL apply the filter lists that are on to the pages it shows: it SHALL b
 - **THEN** every page loads as it does in the same ungoogled-chromium release
 
 ### Requirement: Tracking parameters taken off addresses
-While a list of the Trackers category is on, Clair SHALL take the parameters that only track the user, by Brave's list in the app, off an address reached from another site or opened by the user: that of the page a tab or a frame goes to, of what a page asks for, and where a redirect leads. The tab, its page's scripts and the site's service worker SHALL see the address without them.
+While a list of the Trackers category is on, Clair SHALL take the parameters that only track the user, by Brave's list in the app, off an address reached from another site or opened by the user: that of the page a tab or a frame goes to, of what a page asks for, and where a redirect leads. A tab or a frame, its page's scripts and its site's service worker SHALL see the address they're at without them. A page needn't be told that what it asks for changed.
 
 #### Scenario: A link from another site
 - **WHEN** "Block trackers" is on and a click on a page of `social.test` opens `https://shop.test/shoe?size=9&fbclid=abc`
@@ -57,7 +57,7 @@ While a list of the Trackers category is on, Clair SHALL take the parameters tha
 - **THEN** `s` goes from the first, where it only tracks the user, and stays in the second
 
 ### Requirement: Addresses that keep their tracking parameters
-Clair SHALL leave alone an address reached from its own site, by a link or a redirect, one on an excluded site or asked for by its pages, a request that isn't a `GET`, and a parameter that the address needs, as an email's unsubscribe link does. Where it does take parameters off, the others SHALL stay as they are, in their order.
+Clair SHALL leave alone an address reached from its own site, by a link or a redirect, that of an excluded site's page and of what that page and its frames ask for, a request that isn't a `GET`, and a parameter that the address needs, as an email's unsubscribe link does. Where it does take parameters off, the others SHALL stay as they are, in their order.
 
 #### Scenario: A site's own link
 - **WHEN** a page of `shop.test` links to `https://www.shop.test/cart?gclid=abc`
@@ -70,6 +70,14 @@ Clair SHALL leave alone an address reached from its own site, by a link or a red
 #### Scenario: An excluded site
 - **WHEN** `shop.test` is excluded and a link from another site goes to `https://shop.test/?gclid=abc`
 - **THEN** the address stays as it is
+
+#### Scenario: A link out of an excluded site
+- **WHEN** `social.test` is excluded and a link on one of its pages goes to `https://shop.test/?gclid=abc`
+- **THEN** the page that loads is `https://shop.test/`, since blocking applies to `shop.test`
+
+#### Scenario: An excluded site inside another page
+- **WHEN** `shop.test` is excluded and a page of `other.test` asks for `https://shop.test/pixel?gclid=abc`
+- **THEN** Clair asks `shop.test` for `/pixel`, since the page's site is what counts
 
 #### Scenario: Trackers off
 - **WHEN** "Block ads" is on, "Block trackers" is off, and a link from another site goes to `https://shop.test/?gclid=abc`

@@ -333,7 +333,8 @@ Brave has this apart from its filter lists, in `components/query_filter/`: a JSO
 - **When:** a `GET` whose initiator is another site or nobody, or a redirect from another site. By registrable domain, private registries included.
 - **A page's or a frame's address** changes in a `URLLoaderThrottle` in the browser process, as in Brave: Chromium turns a throttle's change into a redirect, so the tab, the page's scripts and `document.referrer` have the new address, and it comes before a service worker, which could answer without any request. The hook is `ChromeContentBrowserClient::CreateURLLoaderThrottles`, in `content-blocking-requests.patch`.
 - **Redirects and a page's own requests** change in the proxy of D6, which sees both already. A redirect is handed on with the new address, and followed with `FollowRedirect`'s `new_url`, as a throttle does it. A request's address changes without a word to the page. Brave redirects it, which fails one that may not be redirected (`fetch()` with `redirect: 'error'`).
-- **What a list blocks** is checked by the address as the page gave it.
+- **What a list blocks** is checked by the address as the page gave it, but for a frame's, which the throttle has changed by then, as in Brave. None of the lists' rules names a parameter that comes off (checked).
+- **Excluded sites** count as they do for blocking: the site of the page, not that of what it asks for, and for a page a tab goes to, where it goes. So a link out of an excluded site loses its parameters.
 
 Where Clair differs from Brave:
 

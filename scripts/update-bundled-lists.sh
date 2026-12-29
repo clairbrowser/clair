@@ -77,7 +77,7 @@ fetch "$parameters" "$work/new/query-filter.json"
 node -e '
   const rules = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   const every = (list, test) => Array.isArray(list) && list.every((item) => typeof item === "string" && test(item));
-  const isPattern = (item) => /^(\*|https?):\/\/(\*|(\*\.)?[a-z0-9.-]+)\/\S*$/.test(item);
+  const isPattern = (item) => /^(\*|https?):\/\/(\*|(\*\.)?[a-z0-9.-]+)\/[^\s#]*$/.test(item);
   const isRule = (rule) => rule !== null && typeof rule === "object" && every(rule.include, isPattern) &&
       every(rule.exclude, isPattern) && every(rule.params, (item) => item !== "");
   process.exit(Array.isArray(rules) && rules.length > 0 && rules.every(isRule) ? 0 : 1);
