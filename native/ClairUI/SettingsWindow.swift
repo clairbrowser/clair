@@ -10,8 +10,8 @@ import SwiftUI
 /// page here. The window opens on General each time.
 enum SettingsPage: String, CaseIterable {
   case general
-  case privacy
   case profiles
+  case privacy
   case links
   case advanced
 
@@ -21,14 +21,14 @@ enum SettingsPage: String, CaseIterable {
       String(
         localized: "General", bundle: #bundle,
         comment: "Settings window: the toolbar button and title of the General page.")
-    case .privacy:
-      String(
-        localized: "Privacy", bundle: #bundle,
-        comment: "Settings window: the toolbar button and title of the page about blocking ads and trackers.")
     case .profiles:
       String(
         localized: "Profiles", bundle: #bundle,
         comment: "Settings window: the toolbar button and title of the Profiles page.")
+    case .privacy:
+      String(
+        localized: "Privacy", bundle: #bundle,
+        comment: "Settings window: the toolbar button and title of the page about blocking ads and trackers.")
     case .links:
       String(
         localized: "Links", bundle: #bundle,
@@ -43,9 +43,9 @@ enum SettingsPage: String, CaseIterable {
   var symbol: String {
     switch self {
     case .general: "gearshape"
+    case .profiles: "person.2"
     // As Dia's Privacy.
     case .privacy: "shield.lefthalf.filled"
-    case .profiles: "person.2"
     case .links: "macwindow.on.rectangle"
     case .advanced: "slider.horizontal.3"
     }
@@ -574,9 +574,9 @@ final class SettingsWindowController: NSObject {
     let view: AnyView =
       switch page {
       case .general: AnyView(GeneralSettingsView(defaultBrowser: defaultBrowser))
+      case .profiles: AnyView(ProfilesSettingsView(state: profiles, actions: self))
       case .privacy:
         AnyView(PrivacySettingsView(model: contentBlocking) { [weak self] in self?.showBlockLists() })
-      case .profiles: AnyView(ProfilesSettingsView(state: profiles, actions: self))
       case .links: AnyView(LinksSettingsView { [weak self] in self?.showLinkRules() })
       case .advanced:
         AnyView(

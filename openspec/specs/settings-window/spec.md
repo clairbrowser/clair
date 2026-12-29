@@ -150,11 +150,11 @@ The Advanced page SHALL have a toggle labelled "When opening Clair, restore wind
 - **THEN** both windows reopen
 
 ### Requirement: Pages of the Settings window
-The Settings window SHALL show a toolbar of pages, General, Privacy, Profiles, Links and Advanced in that order, with each page's rows grouped in rounded cards. Choosing a toolbar item SHALL show that page in place of the current one, and the window's title SHALL be the shown page's name. Every page SHALL have the same width, so the window keeps its width when the page changes. The window SHALL open on General each time it opens; it SHALL NOT remember the page last shown.
+The Settings window SHALL show a toolbar of pages, General, Profiles, Privacy, Links and Advanced in that order, with each page's rows grouped in rounded cards. Choosing a toolbar item SHALL show that page in place of the current one, and the window's title SHALL be the shown page's name. Every page SHALL have the same width, so the window keeps its width when the page changes. The window SHALL open on General each time it opens; it SHALL NOT remember the page last shown.
 
 #### Scenario: Opening
 - **WHEN** the user opens Settings
-- **THEN** the window shows the General page, titled "General", with toolbar items General, Privacy, Profiles, Links and Advanced
+- **THEN** the window shows the General page, titled "General", with toolbar items General, Profiles, Privacy, Links and Advanced
 
 #### Scenario: Switching pages
 - **WHEN** the Settings window shows General and the user chooses Advanced in the toolbar
@@ -322,7 +322,7 @@ The Privacy page's toolbar item SHALL show a shield with one half filled, as Dia
 
 #### Scenario: The toolbar
 - **WHEN** the Settings window shows
-- **THEN** the Privacy item, second in the toolbar, shows the half-filled shield above its name
+- **THEN** the Privacy item, third in the toolbar, shows the half-filled shield above its name
 
 ### Requirement: Content blocking switches
 The Privacy page SHALL show, under the heading "Content blocking", one card of three rows in this order: "Block ads", "Block trackers" and "Block cookie banners". Each row SHALL have a coloured icon at its leading edge, as Dia's rows, and a switch at its trailing edge that shows and changes its category (`content-blocking`). A change SHALL apply at once.
