@@ -221,12 +221,16 @@ final class ProfilesTests: NativeWindowTestCase {
       "The PDF over HTTP isn't marked for macOS to check")
     // Seen, so that only what fails next marks the button.
     try await browser.openDownloads(count: 2, "A PDF over HTTP is here")
+    // Out of the way: the first PDF had this path, and the bookmark Clair finds it
+    // by would lead to whatever is there now.
+    let kept = folder.appending(path: "Moved/insecure.pdf")
+    try FileManager.default.moveItem(at: overHTTP, to: kept)
 
     // A file the server doesn't have, and one that would be saved over itself,
     // which never gets a file's name.
     browser.card.hover()
     _ = try await work.evaluate(
-      "document.body.insertAdjacentHTML('beforeend', '<a id=missing href=\"/missing.bin\" download>'); "
+      "document.body.insertAdjacentHTML('beforeend', '<a id=missing href=\"/missing\" download=missing.bin>'); "
         + "document.getElementById('missing').click(); 1")
     let failed = await Harness.wait(for: 15) { value() == "New" }
     XCTAssertTrue(failed, "The downloads button doesn't mark the failed download")
@@ -261,10 +265,10 @@ final class ProfilesTests: NativeWindowTestCase {
     try require(remove.waitForExistence(timeout: 5), "The PDF's row has no menu")
     remove.click()
     // The older one takes its row.
-    try await browser.openDownloads(count: 4, "The PDF over HTTP is off the list")
     let removed = await Harness.wait(for: 15) { browser.downloadRows.first?.label.hasPrefix("renamed.pdf") == true }
-    XCTAssertTrue(removed, "Remove from List didn't take the PDF off the list")
-    XCTAssertTrue(FileManager.default.fileExists(atPath: overHTTP.path), "Remove from List deleted the PDF")
+    XCTAssertTrue(removed, "Remove from List didn't take the PDF off the list: \(browser.downloadRows.map(\.label))")
+    try await browser.openDownloads(count: 4, "The PDF over HTTP is off the list")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path), "Remove from List deleted the PDF")
     let row = browser.downloadRows[3]
     XCTAssertTrue(row.label.contains("slow.bin"), "The wrong download left the list: \(row.label)")
     browser.clickButton(ofDownload: row)

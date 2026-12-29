@@ -369,7 +369,7 @@ A download that ends in any way but by finishing SHALL stay in the downloads lis
 - **THEN** its row shows the file's name over "Disk full"
 
 #### Scenario: File missing on the website
-- **WHEN** the user downloads "report.zip" from a link whose file the website doesn't have
+- **WHEN** the user clicks a link that saves its file as "report.zip", which the website doesn't have
 - **THEN** the downloads button is marked, and the list has "report.zip" over "File not available"
 
 #### Scenario: Connection lost
