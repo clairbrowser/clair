@@ -443,8 +443,15 @@ void ClairDownloads::Resume(const std::string& guid) {
 }
 
 void ClairDownloads::Keep(const std::string& guid) {
+  // It finishes once neither holds it back, so the second is asked only of one
+  // that hasn't.
   if (download::DownloadItem* item = Find(guid)) {
-    item->ValidateDangerousDownload();
+    if (item->IsDangerous()) {
+      item->ValidateDangerousDownload();
+    }
+    if (item->IsInsecure()) {
+      item->ValidateInsecureDownload();
+    }
   }
 }
 

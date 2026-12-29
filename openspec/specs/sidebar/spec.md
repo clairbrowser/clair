@@ -343,6 +343,10 @@ A running or paused download's row SHALL have a context menu with Show in Finder
 - **WHEN** the user right-clicks the row of a running download and chooses Show in Finder
 - **THEN** Finder shows the partial file selected, and the download goes on
 
+#### Scenario: Keeping a download over HTTP
+- **WHEN** a disk image downloads over plain HTTP, which Clair warns about, and the user chooses Keep
+- **THEN** the download finishes and its row shows the file
+
 ### Requirement: Rows of unfinished downloads
 A running download's row SHALL show its progress in place of a picture, an empty ring while the size isn't known, and, for a known size, the amount downloaded, the size and the time left; its button SHALL cancel it. A failed one that can go on SHALL have a button that resumes it, and a download Clair warns about, buttons that keep or delete it.
 

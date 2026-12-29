@@ -1130,14 +1130,15 @@ final class ExtensionActionTests: NativeWindowTestCase {
 @MainActor
 final class DownloadsTests: NativeWindowTestCase {
   func testDownloadsButtonShowsProgressAndUnseenDownloads() async throws {
-    let (browser, tab) = try await startWithPage()
+    let (browser, tab) = try await startWithPage(arguments: ["--host-resolver-rules=MAP insecure.test 127.0.0.1"])
     defer { tab.close() }
     let folder = browser.workDirectory.appending(path: "downloads")
     let downloads = try await browser.allowDownloads(to: folder)
     defer { downloads.close() }
 
     // The progress is the whole app's, as on the Dock: an incognito window,
-    // another profile, shows the regular window's download too.
+    // another profile, shows the regular window's download too. Clair warns
+    // about this one: it comes over plain HTTP.
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let opened = await Harness.wait(for: 30) {
       browser.ui.nativeWindowQuery.count >= 2
@@ -1147,7 +1148,8 @@ final class DownloadsTests: NativeWindowTestCase {
     // testWhichWindowsAreNativeAndTheMenuBar finds it.
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
     try require(incognito.waitForExistence(timeout: 10), "The new window has no incognito badge")
-    _ = try await tab.evaluate("location.href = '/slow-download'; 1")
+    let insecure = fixture.baseURL.replacing(/\/\/[^:]+/, with: "//insecure.test")
+    _ = try await tab.evaluate("location.href = '\(insecure)/slow-download'; 1")
     let incognitoButton = browser.element("clair.downloads", in: incognito)
     let shared = await Harness.wait(for: 30) { (incognitoButton.value as? String)?.hasSuffix("%") == true }
     XCTAssertTrue(shared, "The incognito window doesn't show the other profile's download")
@@ -1163,19 +1165,29 @@ final class DownloadsTests: NativeWindowTestCase {
     XCTAssertTrue(progress, "The downloads button shows no progress")
     _ = try await URLSession.shared.data(from: URL(string: "\(fixture.baseURL)/slow-download/finish")!)
 
-    // The button's mark for an unseen download is part of the button, which
-    // says "New" as its value.
-    let unseen = await Harness.wait(for: 30) { (button.value as? String) == "New" }
-    XCTAssertTrue(unseen, "The finished download isn't marked")
+    // It's all here, and waits for the user to keep it.
+    try await browser.openDownloads(count: 1, "The download that needs a decision")
+    browser.downloadRows[0].rightClick()
+    let keep = browser.ui.menuItems["Keep"]
+    try require(keep.waitForExistence(timeout: 5), "The download over HTTP has no Keep")
+    keep.click()
+    let slow = folder.appending(path: "slow.bin")
+    let kept = await Harness.wait(for: 15) { FileManager.default.fileExists(atPath: slow.path) }
+    try require(kept, "Keep didn't keep the download")
+    browser.card.hover()
     // It moves to another folder under another name, and the file that comes
     // after it goes.
     let moved = folder.appending(path: "Moved files/renamed.bin")
     try FileManager.default.createDirectory(at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try FileManager.default.moveItem(at: folder.appending(path: "slow.bin"), to: moved)
+    try FileManager.default.moveItem(at: slow, to: moved)
     let deleted = folder.appending(path: "clair.txt")
     _ = try await tab.evaluate("location.href = '/download/clair.txt'; 1")
     let saved = await Harness.wait(for: 30) { FileManager.default.fileExists(atPath: deleted.path) }
     try require(saved, "The second download didn't finish")
+    // The button's mark for an unseen download is part of the button, which
+    // says "New" as its value.
+    let unseen = await Harness.wait(for: 30) { (button.value as? String) == "New" }
+    XCTAssertTrue(unseen, "The finished download isn't marked")
     try FileManager.default.removeItem(at: deleted)
     try await browser.openDownloads(count: 1, "One file is there and one is gone")
     let seen = await Harness.wait(for: 15) { (button.value as? String) != "New" }
