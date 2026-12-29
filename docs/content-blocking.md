@@ -105,6 +105,8 @@ adblock-rust and the crates Chromium's tree lacks are downloaded by the engine b
 
 **To update `adblock`:** change its version in `crates.ini`, then compare its `Cargo.toml`'s dependencies with the tree's `third_party/rust/chromium_crates_io/Cargo.lock` and with `crates.ini`. Each needs a version one of them has. A crate that's added needs its lines in `crates.ini`, and a `BUILD.gn` and `README.chromium` in the overlay: Brave's `third_party/rust/` usually has a model. Then check the format of `resources.json` against the crate's `Resource`, since nothing else does.
 
+The engine update pull request says when there is a newer `adblock`, or an advisory for a pinned crate ([Building](building.md#updating-the-engine)). `scripts/engine/crate-status.sh` says the same at any time.
+
 ## Measured
 
 On a packaged build on the development Mac, with the lists of 29 December 2026, 12 seconds after a launch with the lists already downloaded:

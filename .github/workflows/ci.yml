@@ -251,7 +251,7 @@ jobs:
           REQUIRE_ARTWORK_TOOLS: "1"
         run: |
           ./.github/scripts/merge-gate/run-tests.sh --jobs 3 --timeout 600 \
-            --skip scripts/engine/engine-update.test.sh --skip scripts/bundled-lists-pr.test.sh --skip .github/scripts/engine-update-status.test.sh \
+            --skip scripts/engine/engine-update.test.sh --skip scripts/engine/crate-status.test.sh --skip scripts/bundled-lists-pr.test.sh --skip .github/scripts/engine-update-status.test.sh \
             --skip .github/scripts/crowdin/translation-pr.test.sh \
             --serial engine/steps/compile-icon.test.sh --serial engine/steps/replace-icon-resources.test.sh \
             scripts/package/package.test.sh scripts/engine/engine-key.test.sh .github/scripts/merge-gate/run-tests.test.sh scripts/package/verify-app.test.sh \
@@ -299,7 +299,7 @@ jobs:
       - name: Run the tests
         run: |
           failures=0
-          for test in scripts/engine/engine-update.test.sh \
+          for test in scripts/engine/engine-update.test.sh scripts/engine/crate-status.test.sh \
             scripts/bundled-lists-pr.test.sh scripts/update-bundled-lists.test.sh .github/scripts/engine-update-status.test.sh \
             .github/scripts/merge-gate/changed-areas.test.sh .github/scripts/merge-gate/merge-gate.test.sh \
             .github/scripts/quality/report-quality.test.sh scripts/engine/engine-published.test.sh \
