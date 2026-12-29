@@ -470,7 +470,11 @@ struct TabListTableMouseTests {
     coordinator = TabListTable.Coordinator(
       TabListTable(
         space: "home", pinsCollapsed: false, rows: rows, isLive: true, dragged: { _ in nil }, target: { _, _, _ in nil },
-        onDrop: { _, _ in }, onOpen: { log.opened.append($0) },
+        onDrop: { _, _ in },
+        onOpen: { [w] row in
+          log.opened.append(row)
+          if row == 0 { w.controller.toggleFolder(folder) }
+        },
         menuItems: [.action("New Space", {})]))
     let scroll = coordinator.makeView()
     scroll.frame = NSRect(x: 0, y: 0, width: 228, height: 400)
@@ -516,7 +520,7 @@ struct TabListTableMouseTests {
     #expect(w.browser.commands == before)
     #expect(!(try cell(0).isPressed))
     coordinator.mouseUp(try event(.leftMouseUp, row: 0))
-    #expect(log.opened.isEmpty)
+    #expect(log.opened == [0])
     #expect(w.model.pinnedItems.compactMap(\.folder).first?.isOpen == false)
   }
 

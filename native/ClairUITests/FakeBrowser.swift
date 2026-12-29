@@ -1595,6 +1595,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
       // ratio.
       if let splitID = record.splitID, let split = host.splitRecord(splitID) {
         var panes: [TabID] = []
+        // The pane whose page is open has the focus, or the leading one.
+        let open = host.pinRecords(ofSplit: splitID).compactMap { host.boundTab(of: $0.id)?.tabID }
         for pin in host.pinRecords(ofSplit: splitID) {
           if let bound = host.boundTab(of: pin.id) {
             if bound.browserID != browserID { moveFamilyHere(bound.tabID) }
@@ -1610,8 +1612,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
         }
         if panes.count == 2, host.tab(panes[0])?.splitPartnerID != panes[1] {
           host.setSplit(panes[0], panes[1], ratio: split.ratio)
-          // The pane opened last has the focus, as in Chromium.
-          setActive(panes[1])
+          setActive(open.first ?? panes[0])
           return
         }
         showSplit(of: panes[0])

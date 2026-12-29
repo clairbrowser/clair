@@ -730,6 +730,38 @@ struct SelectionListTests {
     #expect(w.selectedTitles == ["Mail", "News"])
   }
 
+  /// sidebar, "A row let go in its own place": all of a folder's row is its
+  /// place, open too, with its tabs listed under it. It's clicked there, which
+  /// ends a selection, and nowhere else: not in itself, nor where it moves.
+  @Test func aFolderLetGoInItsOwnPlaceOpensOrCloses() throws {
+    w.host.addPin(url: "https://map.example/", title: "Map", folder: trip)
+    w.host.setFolder(trip, open: true)
+    settle { (try? row("Map")) != nil }
+    try click("News", .command)
+    let table = try table()
+    let coordinator = try #require(table.coordinator)
+    let drag = FakeDrag(.folder(trip), over: table)
+    let isOpen = { self.w.model.spaces.folder(self.trip)?.isOpen }
+    func drop(on title: String, _ fraction: CGFloat) throws -> Bool {
+      let rect = table.rect(ofRow: try row(title))
+      drag.point = NSPoint(x: rect.midX, y: rect.minY + rect.height * fraction)
+      coordinator.draggedClick = "folder-\(trip)"
+      defer { settle() }
+      return coordinator.tableView(table, acceptDrop: drag, row: 0, dropOperation: .above)
+    }
+    #expect(try !drop(on: "Map", 0.6))
+    #expect(isOpen() == true && !w.model.selectedRows.isEmpty)
+    #expect(try drop(on: "Trip", 0.9))
+    #expect(isOpen() == false && w.model.selectedRows.isEmpty)
+    #expect(try drop(on: "Trip", 0.5))
+    #expect(isOpen() == true)
+    let moves = w.host.commands.count { $0.hasPrefix("moveFolder") }
+    #expect(moves == 0)
+    #expect(try drop(on: "Wiki", (try row("Wiki")) < (try row("Trip")) ? 0.1 : 0.9))
+    #expect(isOpen() == true)
+    #expect(w.host.commands.count { $0.hasPrefix("moveFolder") } == 1)
+  }
+
   /// The cell of the row with `id` in the list.
   func cell(id: String) throws -> TabListCell {
     let table = try table()

@@ -284,9 +284,12 @@ struct FavoritesViewTests {
     view.draggingExited(drag)
     settle()
     #expect(!tile.isHidden)
-    // Dropped where it was, it stays there.
+    // Dropped where it was, it stays there, its tile back before the drag's
+    // image goes.
     _ = view.draggingEntered(drag)
+    settle()
     #expect(view.performDragOperation(drag))
+    #expect(!tile.isHidden && view.tiles.map(frame(of:)) == places)
     view.draggingEnded(drag)
     settle()
     #expect(titles() == ["News", "Docs", "C", "D", "E"])
@@ -306,6 +309,33 @@ struct FavoritesViewTests {
     #expect(titles() == ["News", "Docs", "D", "E", "C"])
     #expect(!tile.isHidden && view.tiles.last === tile)
     #expect(view.tiles.map(frame(of:)) == places)
+  }
+
+  /// favorites, "A favorite let go in its own place": its tile is clicked,
+  /// and nothing moves. Not one that lands elsewhere, or dragged from another
+  /// window.
+  @Test func aFavoriteLetGoInItsOwnPlaceIsClicked() throws {
+    let pins = ["A", "B"].map { w.host.addPin(url: "https://\($0).example/", title: $0, inSpace: nil) }
+    settle()
+    let places = view.tiles.map(frame(of:))
+    let drag = FakeDrag(.pin(pins[1]), over: view)
+    func drop(on place: Int) {
+      drag.point = NSPoint(x: places[place].midX, y: places[place].midY)
+      _ = view.draggingEntered(drag)
+      #expect(view.performDragOperation(drag))
+      view.draggingEnded(drag)
+      settle()
+    }
+    let moves = { self.w.host.commands.count { $0.hasPrefix("movePin") } }
+    var clicks = 0
+    view.draggedClick = { clicks += 1 }
+    drop(on: 1)
+    #expect(clicks == 1 && moves() == 0)
+    drop(on: 0)
+    #expect(clicks == 1 && moves() == 1)
+    view.draggedClick = nil
+    drop(on: 0)
+    #expect(clicks == 1)
   }
 
   /// The engine posts a dropped favorite's new order a moment after the drop:
@@ -772,9 +802,9 @@ struct FavoritesViewTests {
     settle()
     let tile = try #require(view.tiles.first)
     let focused = { self.w.host.tab(self.w.model.activeTabID)?.pinID }
-    // Not open: as its row opens it.
-    try click(tile, at: 0.25)
-    #expect(focused() == pins[1])
+    // Not open: with its leading page focused.
+    try click(tile, at: 0.75)
+    #expect(focused() == pins[0])
     for pin in pins { try navigateAway(pin) }
     w.controller.focusPane(try #require(w.host.boundTab(of: pins[0])).tabID)
     w.browser.activate(tab: w.browser.addTab(title: "Other", url: "https://other.example/").tabID)
@@ -888,7 +918,7 @@ struct FavoritesViewTests {
     let layer = try #require(tile.layer)
     let middle = NSPoint(x: tile.bounds.midX, y: tile.bounds.midY)
     var drags = 0
-    tile.onDrag = { _, _ in drags += 1 }
+    tile.onDrag = { _, _, _ in drags += 1 }
 
     tile.mouseDown(with: try event(.leftMouseDown, at: middle, of: tile))
     #expect(tile.isPressed)

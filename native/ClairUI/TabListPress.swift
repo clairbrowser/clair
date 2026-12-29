@@ -62,8 +62,9 @@ enum TabListPress {
 
   struct Effect: Equatable {
     var shrinks = false
-    /// Whether the release shows the row's tab, pinned tab or split. Not the
-    /// press: it may become a drag, over the page too, which stays as it is.
+    /// Whether the release shows the row's tab, pinned tab or split, or opens
+    /// or closes its folder. Not the press: it may become a drag, over the page
+    /// too, which stays as it is.
     var opens = false
     /// Whether moving the pointer with the button down lifts the row.
     var drags = false
@@ -170,7 +171,7 @@ enum TabListPress {
     case .folder(let showsClose):
       // A folder opens or closes on release, and keeps its size, as in Arc;
       // it's dragged from anywhere but its − button.
-      return showsClose && trailingButton(false) ? Effect() : Effect(drags: true)
+      return showsClose && trailingButton(false) ? Effect() : Effect(opens: true, drags: true)
     case .boundary(let dividerHeight):
       // "New Tab" shrinks, and opens the command bar on release.
       return point.y >= dividerHeight ? Effect(shrinks: true) : Effect()

@@ -13,6 +13,9 @@ enum TabListDropPlace: Equatable {
   case gap(Int)
   /// In the folder of row `row`, as its first item, with the band.
   case intoFolder(row: Int)
+  /// On the dragged folder's own row, where it stays, with neither band nor
+  /// line.
+  case ownRow
   /// Nowhere, with neither band nor line: the middle of the row of a folder
   /// the dragged folder doesn't fit in, as in Arc.
   case nowhere
@@ -79,9 +82,11 @@ enum TabListDropPlace: Equatable {
     let middle = fraction >= edge && fraction <= 1 - edge
     switch rows[row].kind {
     case .folder(_, let depth):
+      // Not its halves: below an open folder's row is in the folder.
+      if case .folder = dragged, row == draggedRow { return .ownRow }
       guard middle else { return halves }
       switch dragged {
-      case .folder(let height) where row == draggedRow || depth + height > ClairMaxFolderDepth:
+      case .folder(let height) where depth + height > ClairMaxFolderDepth:
         return .nowhere
       // Not in a selected folder, nor deeper than folders nest.
       case .several(let height, let selected) where selected.contains(row) || (height > 0 && depth + height > ClairMaxFolderDepth):

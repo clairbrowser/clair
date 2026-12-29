@@ -1,0 +1,3 @@
+kind: Fixed
+body: A click on a folder or a favorite in the sidebar works even if the pointer moves a little before you let go.
+time: 2026-12-29T08:02:15.060103-05:00

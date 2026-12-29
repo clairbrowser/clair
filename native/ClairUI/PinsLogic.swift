@@ -490,6 +490,13 @@ enum PinsLogic {
     return .today(index)
   }
 
+  /// The place `row`'s item has.
+  static func place(of row: PinnedRow, in items: [any ClairPinnedItem]) -> ListDrop {
+    let siblings = row.place.parent?.items ?? items
+    let index = siblings.firstIndex { itemID($0) == row.itemID } ?? siblings.count
+    return row.place.parent.map { .folder($0.folderID, index) } ?? .pinned(index)
+  }
+
   /// Whether `folder` can go at `drop`: not in itself or a folder it holds,
   /// and no folder in it deeper than folders nest.
   static func fits(_ folder: any ClairFolder, at drop: ListDrop, in items: [any ClairPinnedItem]) -> Bool {

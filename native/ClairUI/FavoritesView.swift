@@ -128,6 +128,9 @@ final class FavoritesView: NSView, NSDraggingSource {
   private var dropTimer: Timer?
   /// A favorite dropped on its own grid, until it's in its place.
   private var moveTimer: Timer?
+  /// The click of the tile dragged from here: let go in its own place, it's
+  /// clicked. Tests set it.
+  var draggedClick: (() -> Void)?
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?) {
     self.model = model
@@ -363,7 +366,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   private func makeTile() -> FavoriteTileView {
     let tile = FavoriteTileView()
     tile.reducesMotion = { [weak self] in self?.reducesMotion() ?? true }
-    tile.onDrag = { [weak self] tile, event in self?.beginDrag(of: tile, with: event) }
+    tile.onDrag = { [weak self] tile, event, click in self?.beginDrag(of: tile, with: event, click: click) }
     return tile
   }
 
@@ -517,8 +520,14 @@ final class FavoritesView: NSView, NSDraggingSource {
     setTarget(nil)
     switch place {
     case .slot(let slot):
-      if let from = draggedIndex { holdMove(of: tiles[from], to: slot) }
-      actions?.drop(item, on: .favorites(slot))
+      let from = draggedIndex
+      if let from { holdMove(of: tiles[from], to: slot) }
+      // Let go where it was, the tile is clicked: the pointer strayed.
+      if slot == from, let draggedClick {
+        draggedClick()
+      } else {
+        actions?.drop(item, on: .favorites(slot))
+      }
     case .box, .opener:
       // The zone stays until its favorite arrives, or a while.
       if case .dropZone(isOpen: true) = section { waitForDrop() }
@@ -618,12 +627,13 @@ final class FavoritesView: NSView, NSDraggingSource {
 
   /// Lifts `tile`: the view is the drag source, and the image is the tile as
   /// it's drawn, until the drag is over the grid.
-  private func beginDrag(of tile: FavoriteTileView, with event: NSEvent) {
+  private func beginDrag(of tile: FavoriteTileView, with event: NSEvent, click: @escaping () -> Void) {
     guard let content = tile.content else { return }
     let pasteboardItem = NSPasteboardItem()
     pasteboardItem.setString(content.dragItem.payload, forType: SidebarDragItem.pasteboardType)
     let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
     draggingItem.setDraggingFrame(convert(tile.bounds, from: tile), contents: tile.snapshot())
+    draggedClick = click
     let session = beginDraggingSession(with: [draggingItem], event: event, source: self)
     session.animatesToStartingPositionsOnCancelOrFail = true
     session.draggingFormation = .none
@@ -638,6 +648,7 @@ final class FavoritesView: NSView, NSDraggingSource {
   }
 
   func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+    draggedClick = nil
     SidebarDragItem.endDrag()
     for tile in tiles { tile.hover.update() }
   }

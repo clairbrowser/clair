@@ -85,8 +85,9 @@ final class FavoriteTileView: TitledElementView {
   static let notesOffset = CGPoint(x: -Metrics.FavoriteTile.iconSize / 2, y: -Metrics.FavoriteTile.iconSize / 2 + 2)
 
   private(set) var content: Content?
-  /// Starts a drag of the tile from a press that moved.
-  var onDrag: ((FavoriteTileView, NSEvent) -> Void)?
+  /// Starts a drag of the tile from a press that moved, whose click is
+  /// `click`.
+  var onDrag: ((_ tile: FavoriteTileView, _ event: NSEvent, _ click: @escaping () -> Void) -> Void)?
 
   /// The system's Reduce Motion, which tests set.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -411,14 +412,18 @@ final class FavoriteTileView: TitledElementView {
       hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > TabListTable.dragThreshold
     else { return }
     pressStart = nil
-    onDrag?(self, event)
+    onDrag?(self, event) { [weak self] in self?.click(from: start, with: event) }
   }
 
   override func mouseUp(with event: NSEvent) {
     guard let start = pressStart else { return }
     pressStart = nil
-    guard let content, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-    content.onClick(
+    if bounds.contains(convert(event.locationInWindow, from: nil)) { click(from: start, with: event) }
+  }
+
+  /// The click of a press that began at `start`, in the window.
+  private func click(from start: NSPoint, with event: NSEvent) {
+    content?.onClick(
       FavoriteClick(clickCount: event.clickCount, modifiers: event.modifierFlags),
       page(at: convert(start, from: nil)))
   }

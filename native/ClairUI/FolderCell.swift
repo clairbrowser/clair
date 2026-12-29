@@ -109,18 +109,12 @@ final class FolderCell: TabListTitleCell {
   // MARK: Clicks
 
   /// Two quick clicks on the name rename the folder. The first opened or
-  /// closed it, and `click(at:)`, which follows, puts it back as it was.
+  /// closed it, and the second has put it back as it was.
   override func doubleClick(at point: NSPoint, after interval: TimeInterval?) {
     guard let content, content.rename == nil, box.frame.contains(point), let interval,
       interval <= Metrics.Folder.renameInterval, convert(point, to: box).x >= icon.frame.maxX
     else { return }
     content.actions?.beginRenaming(RowRename(row: .folder(content.folder.folderID)))
-  }
-
-  override func click(at point: NSPoint) {
-    guard let content, content.rename == nil, box.frame.contains(point) else { return }
-    content.actions?.toggleFolder(content.folder.folderID)
-    content.actions?.folderRowClicked(content.folder.folderID)
   }
 
   override func menuEntries(at point: NSPoint) -> [MenuBuilder.Entry]? {
