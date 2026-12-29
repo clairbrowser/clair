@@ -358,7 +358,7 @@ enum Metrics {
     static let glyphWeight = NSFont.Weight.medium
   }
 
-  /// The sidebar's media player, as measured in Arc
+  /// The sidebar's media player, mostly as measured in Arc
   /// (docs/reference/arc-media-player.md).
   enum MediaPlayer {
     /// A card's room from the sidebar's sides, as the update banner's.
@@ -367,7 +367,7 @@ enum Metrics {
     /// that shows above it under the pointer.
     static let rowHeight: CGFloat = 33
     static let titleRowHeight: CGFloat = 33
-    static let cornerRadius: CGFloat = 7
+    static let cornerRadius: CGFloat = 6
     /// The first and last controls' centres, from the card's sides; the
     /// others are spread evenly between them.
     static let controlInset: CGFloat = 22
@@ -388,23 +388,30 @@ enum Metrics {
     /// Between the tab list's end, where its line may show, and the topmost
     /// card.
     static let topRoom: CGFloat = 8
-    /// How much of the card behind shows above the front card at rest, and
-    /// how much narrower it is on each side.
-    static let behindEdge: CGFloat = 5
+    /// How many cards show their edge behind the front card at rest, how
+    /// much of each shows above the one before it, and how much narrower
+    /// than that one it is on each side.
+    static let mostBehind = 2
+    static let behindEdge: CGFloat = 7
     static let behindInset: CGFloat = 4
     /// Between the cards of a fanned stack.
     static let fanGap: CGFloat = 5
     /// How much of the card behind shows through it.
     static let behindOpacity: CGFloat = 0.72
-    /// How fast one card's title row opens and closes, and a stack of
-    /// several fans out and back, on `hoverCurve`. A card comes and goes at
-    /// once.
-    static let hoverDuration: TimeInterval = 0.225
-    static let fanDuration: TimeInterval = 0.25
-    /// The curve of both, which fits Arc's (a spring with a response of
-    /// 0.25 s and a damping fraction of 0.9, which never visibly overshoots)
-    /// within about a quarter of a point: fast at first, with a long tail.
-    static let hoverCurve: (Float, Float, Float, Float) = (0.25, 0.1, 0.25, 1)
+    /// How long the cards take to open under the pointer and to close, and
+    /// the others to make room for one that comes or goes, on `openCurve`,
+    /// which is fast off the mark.
+    static let openDuration: TimeInterval = 0.2
+    static let openCurve: (Float, Float, Float, Float) = (0.15, 0.45, 0.4, 1)
+    /// The title row's fade: it lags the card as it opens, and is gone well
+    /// before the card has closed.
+    static let titleFadeInDuration: TimeInterval = 0.2
+    static let titleFadeInCurve: (Float, Float, Float, Float) = (0.4, 0.3, 0.35, 0.9)
+    static let titleFadeOutDuration: TimeInterval = 0.07
+    static let titleFadeOutCurve: (Float, Float, Float, Float) = (0.3, 0.75, 0.75, 0.8)
+    /// A card that comes fades in over `openDuration`; one that goes fades
+    /// out over this.
+    static let leaveDuration: TimeInterval = 0.15
 
     /// A card's height: its controls, with its title row while expanded.
     static func cardHeight(expanded: Bool) -> CGFloat {

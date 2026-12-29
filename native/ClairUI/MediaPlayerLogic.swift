@@ -29,16 +29,24 @@ enum MusicSites {
   }
 }
 
-/// Which tabs have a player card in a window, and in what order: each tab
-/// with media the browser can control that the window doesn't show and whose
-/// card wasn't dismissed, the one that started playing last first.
+/// Which tabs have a player card, and in what order: each tab that played
+/// while a window didn't show it, or was left playing, until it's left paused,
+/// its card is dismissed or its media is gone. The one whose media started
+/// last is first; one that resumes keeps its place.
 struct MediaPlayers: Equatable {
+  /// How long a card stays, paused, once its media has ended, so that a
+  /// page's next track keeps it.
+  static let endedDuration: Duration = .seconds(2.5)
+
   /// What's kept for a tab with media.
   struct Entry: Equatable {
-    var playback: MediaPlayback
-    /// When its playback last went from not playing to playing, or when it
-    /// was first seen, as a count that only grows.
-    var started: Int
+    /// None once its media has ended, until `end(_:)`.
+    var playback = MediaPlayback.none
+    /// When its media first started, as a count that only grows. Its card's
+    /// dismissal clears it, so one that comes back is new.
+    var started: Int?
+    /// Whether the windows that don't show the tab have its card.
+    var hasCard = false
     /// Whether its card's close button dismissed it.
     var isDismissed = false
   }
@@ -46,26 +54,42 @@ struct MediaPlayers: Equatable {
   private(set) var entries: [TabID: Entry] = [:]
   private var clock = 0
 
-  /// Takes a tab's playback as last reported. A tab without media, as one
-  /// that navigated away, has no entry, so no card and nothing dismissed.
-  mutating func note(_ tabID: TabID, playback: MediaPlayback) {
+  /// Takes a tab's playback as last reported. `isOutOfSight` says whether
+  /// there's a window that doesn't show it. Without media, as after it ended
+  /// or the tab navigated away, it's as paused until `end(_:)`.
+  mutating func note(_ tabID: TabID, playback: MediaPlayback, isOutOfSight: Bool = true) {
     guard playback != .none else {
-      entries[tabID] = nil
+      entries[tabID]?.playback = .none
       return
     }
-    guard var entry = entries[tabID] else {
-      clock += 1
-      entries[tabID] = Entry(playback: playback, started: clock)
-      return
-    }
-    if playback == .playing, entry.playback != .playing {
-      clock += 1
-      entry.started = clock
+    var entry = entries[tabID] ?? Entry()
+    if playback == .playing {
       // A dismissed card comes back when its media starts again.
-      entry.isDismissed = false
+      if entry.playback != .playing { entry.isDismissed = false }
+      if !entry.isDismissed {
+        start(&entry)
+        if isOutOfSight { entry.hasCard = true }
+      }
     }
     entry.playback = playback
     entries[tabID] = entry
+  }
+
+  private mutating func start(_ entry: inout Entry) {
+    guard entry.started == nil else { return }
+    clock += 1
+    entry.started = clock
+  }
+
+  /// Whether the tab's media has ended and `end(_:)` is to come.
+  func isEnding(_ tabID: TabID) -> Bool {
+    entries[tabID]?.playback == MediaPlayback.none
+  }
+
+  /// `endedDuration` after its media ended, forgets the tab, unless it has
+  /// media again.
+  mutating func end(_ tabID: TabID) {
+    if isEnding(tabID) { entries[tabID] = nil }
   }
 
   /// Forgets the tabs that aren't among `tabIDs`: closed, or another
@@ -74,24 +98,37 @@ struct MediaPlayers: Equatable {
     entries = entries.filter { tabIDs.contains($0.key) }
   }
 
+  /// Forgets a tab that can't have a card any more.
+  mutating func forget(_ tabID: TabID) {
+    entries[tabID] = nil
+  }
+
   /// The card's close button.
   mutating func dismiss(_ tabID: TabID) {
     entries[tabID]?.isDismissed = true
+    entries[tabID]?.hasCard = false
+    entries[tabID]?.started = nil
   }
 
-  /// A window that showed `tabIDs` shows others: a dismissed card comes back
-  /// once its tab has shown and been left.
+  /// A window that showed `tabIDs` shows others: one left playing has a card,
+  /// dismissed before or not, and one left paused has none.
   mutating func leave(_ tabIDs: Set<TabID>) {
-    for tabID in tabIDs where entries[tabID]?.isDismissed == true {
-      entries[tabID]?.isDismissed = false
+    for tabID in tabIDs {
+      guard var entry = entries[tabID] else { continue }
+      entry.hasCard = entry.playback == .playing
+      if entry.hasCard {
+        entry.isDismissed = false
+        start(&entry)
+      }
+      entries[tabID] = entry
     }
   }
 
-  /// The tabs with a card while the window shows `shown`, the one that
-  /// started playing last first.
+  /// The tabs with a card while the window shows `shown`, the one whose media
+  /// started last first.
   func cards(shown: Set<TabID>) -> [TabID] {
-    entries.filter { !shown.contains($0.key) && !$0.value.isDismissed }
-      .sorted { ($0.value.started, $0.key) > ($1.value.started, $1.key) }
+    entries.filter { $0.value.hasCard && !shown.contains($0.key) }
+      .sorted { ($0.value.started ?? 0) > ($1.value.started ?? 0) }
       .map(\.key)
   }
 }
@@ -106,9 +143,39 @@ final class MediaTabs {
   /// as it was when the list was made, which may be before its media stopped.
   fileprivate(set) var latest: [TabID: any ClairTab] = [:]
   private let windows = NSHashTable<MediaPlayerState>.weakObjects()
+  private(set) var endings: [TabID: Task<Void, Never>] = [:]
+
+  /// Waits out `MediaPlayers.endedDuration`; tests replace it so they don't
+  /// depend on the clock.
+  var wait: (Duration) async -> Void = { duration in
+    try? await Task.sleep(for: duration)
+  }
 
   fileprivate func add(_ window: MediaPlayerState) {
     windows.add(window)
+  }
+
+  /// Takes a tab's playback, or forgets a tab that can't have a card (nil).
+  fileprivate func note(_ tabID: TabID, playback: MediaPlayback?) {
+    let wasEnding = players.isEnding(tabID)
+    if let playback {
+      // A window behind the browser swapped in for it shows nothing.
+      let isOutOfSight = windows.allObjects.contains { !$0.isSwappedOut && !$0.shown.contains(tabID) }
+      players.note(tabID, playback: playback, isOutOfSight: isOutOfSight)
+    } else {
+      players.forget(tabID)
+    }
+    guard players.isEnding(tabID) != wasEnding else { return }
+    endings.removeValue(forKey: tabID)?.cancel()
+    guard !wasEnding else { return }
+    let wait = wait
+    endings[tabID] = Task { [weak self] in
+      await wait(MediaPlayers.endedDuration)
+      guard !Task.isCancelled, let self else { return }
+      self.endings[tabID] = nil
+      self.players.end(tabID)
+      self.refreshWindows()
+    }
   }
 
   fileprivate func dismiss(_ tabID: TabID) {
@@ -122,7 +189,7 @@ final class MediaTabs {
     if players != before { refreshWindows() }
   }
 
-  /// For what one window did. A tab's change reaches each window by itself.
+  /// For what one window did, or no window. A tab's change reaches each window by itself.
   private func refreshWindows() {
     for window in windows.allObjects { window.refresh() }
   }
@@ -136,16 +203,16 @@ final class MediaTabs {
 /// its tab's `TabRowState`, so a card follows its own tab alone.
 @Observable
 final class MediaPlayerState {
-  /// The tabs with a card, the one that started playing last first.
+  /// The tabs with a card, the one whose media started last first.
   private(set) var cards: [TabID] = []
 
   @ObservationIgnored private let media: MediaTabs
   /// Whether a tab that isn't a Peek can have a card here.
   @ObservationIgnored private let covers: (any ClairTab) -> Bool
   @ObservationIgnored private var states: [TabID: TabRowState] = [:]
-  @ObservationIgnored private var shown: Set<TabID> = []
+  @ObservationIgnored fileprivate private(set) var shown: Set<TabID> = []
   /// Whether the window is hidden behind the browser swapped in for it.
-  @ObservationIgnored private var isSwappedOut = false
+  @ObservationIgnored fileprivate private(set) var isSwappedOut = false
 
   /// The cards of the window of `browserID`.
   init(profileKind: ProfileKind, browserID: BrowserID, spaces: SpacesModel) {
@@ -180,11 +247,11 @@ final class MediaPlayerState {
   func tabChanged(_ tab: any ClairTab) {
     if canHaveCard(tab) {
       media.latest[tab.tabID] = tab
-      media.players.note(tab.tabID, playback: tab.mediaPlayback)
+      media.note(tab.tabID, playback: tab.mediaPlayback)
     } else {
       // Another incognito window took it, or it became a Peek.
       media.latest[tab.tabID] = nil
-      media.players.note(tab.tabID, playback: .none)
+      media.note(tab.tabID, playback: nil)
     }
     refresh()
   }
@@ -196,7 +263,7 @@ final class MediaPlayerState {
     for tab in tabs where canHaveCard(tab) { latest[tab.tabID] = media.latest[tab.tabID] ?? tab }
     media.latest = latest
     media.players.keep(only: Set(latest.keys))
-    for tab in latest.values { media.players.note(tab.tabID, playback: tab.mediaPlayback) }
+    for tab in latest.values { media.note(tab.tabID, playback: tab.mediaPlayback) }
     refresh()
   }
 

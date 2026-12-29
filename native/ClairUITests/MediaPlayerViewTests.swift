@@ -274,9 +274,9 @@ struct MediaPlayerViewTests {
     #expect(card.hitTest(card.convert(centre, to: card.superview)) === card)
   }
 
-  /// The favicon goes back to the tab, whose card then goes, and the close
-  /// button dismisses the card without pausing.
-  @Test func theFaviconShowsTheTabAndCloseDismissesTheCard() throws {
+  /// The favicon and the title go back to the tab, whose card then goes, and
+  /// the close button dismisses the card without pausing.
+  @Test func theFaviconAndTheTitleShowTheTabAndCloseDismissesTheCard() throws {
     let other = addPlaying(1)[0]
     players.setFanned(true, animated: false)
     settle()
@@ -290,6 +290,31 @@ struct MediaPlayerViewTests {
     #expect(browser.commands.last == "show \(playing.tabID)")
     #expect(controller.model.activeTabID == playing.tabID)
     #expect(players.cards.isEmpty)
+
+    // Left again, its title: only a press and a release on it count.
+    browser.activate(tab: shown.tabID)
+    players.setFanned(true, animated: false)
+    settle { players.isFanned }
+    let card = try #require(players.cards.first)
+    let title = NSPoint(x: card.titleLabel.frame.midX, y: card.titleLabel.frame.midY)
+    let gap = NSPoint(x: card.bounds.midX, y: card.bounds.maxY - 2)
+    func send(_ type: NSEvent.EventType, at point: NSPoint) throws {
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: type, location: card.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+          windowNumber: controller.browserWindow.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+      if type == .leftMouseDown { card.mouseDown(with: event) } else { card.mouseUp(with: event) }
+    }
+    #expect(card.hitTest(card.convert(title, to: card.superview)) === card)
+    for (press, release) in [(title, gap), (gap, title), (gap, gap)] {
+      try send(.leftMouseDown, at: press)
+      try send(.leftMouseUp, at: release)
+      #expect(controller.model.activeTabID == shown.tabID)
+    }
+    try send(.leftMouseDown, at: title)
+    #expect(controller.model.activeTabID == shown.tabID)
+    try send(.leftMouseUp, at: title)
+    #expect(controller.model.activeTabID == playing.tabID)
   }
 
   // MARK: The stack
@@ -303,7 +328,7 @@ struct MediaPlayerViewTests {
   ])
   func theSidebarLaysOutSoundlyWithCards(count: Int, shown: UpdateBanner) {
     if count == 0 {
-      browser.change(playing.with(mediaPlayback: MediaPlayback.none))
+      browser.activate(tab: playing.tabID)
     } else {
       addPlaying(count - 1)
     }
@@ -349,9 +374,10 @@ struct MediaPlayerViewTests {
     #expect(card.muteButton.frame.midX == card.bounds.width - 22)
   }
 
-  /// "Several players": at rest the newest card, with 5 pt of the next one
+  /// "Several players": at rest the newest card, with 7 pt of the next one
   /// behind its top, 4 pt narrower on each side; under the pointer, one
-  /// card per tab with its title, 5 pt apart, the newest at the bottom.
+  /// card per tab with its title, 5 pt apart, the newest at the bottom. Of
+  /// four at rest, one more shows behind those.
   @Test func twoCardsStackAndFanOut() throws {
     let newest = addPlaying(1)[0]
     let footer = try #require(first(SidebarFooterView.self))
@@ -360,7 +386,7 @@ struct MediaPlayerViewTests {
     var front = frame(players.cards[0])
     var behind = frame(players.cards[1])
     #expect(front.maxY == frame(footer).minY && front.height == 33)
-    #expect(behind.minY == front.minY - 5)
+    #expect(behind.minY == front.minY - 7)
     #expect(behind.minX == front.minX + 4 && behind.maxX == front.maxX - 4)
     #expect(players.cards[1].isBehind && players.cards[1].hitTest(NSPoint(x: behind.midX, y: 2)) == nil)
     #expect(frame(pager).maxY == behind.minY - 8)
@@ -382,6 +408,13 @@ struct MediaPlayerViewTests {
     settle()
     #expect(!players.isFanned)
     #expect(frame(players.cards[0]).height == 33)
+
+    addPlaying(2)
+    front = frame(players.cards[0])
+    let third = frame(players.cards[2])
+    #expect(third.minY == front.minY - 14 && third.minX == front.minX + 8)
+    #expect(players.cards.map(\.alphaValue) == [1, 1, 1, 0])
+    #expect(frame(pager).maxY == third.minY - 8)
   }
 
   /// "More cards than fit": the fan shows the newest cards the sidebar has
@@ -403,21 +436,22 @@ struct MediaPlayerViewTests {
     #expect(players.cards.dropFirst(showing.count).allSatisfy { $0.isBehind })
   }
 
-  /// The stack follows the window's cards: after a change of the model and a
-  /// layout pass, with nothing telling it.
+  /// The stack follows the window's cards, with nothing telling it. Out of
+  /// sight, each comes and goes at once.
   @Test func theStackFollowsTheCards() {
     #expect(players.cards.map(\.tabID) == [playing.tabID])
     #expect(players.frame.height == 41)
     let other = browser.addTab(title: "Other", activate: false)
     browser.change(other.with(mediaPlayback: .playing))
-    layOut()
+    settle()
     #expect(players.cards.map(\.tabID) == [other.tabID, playing.tabID])
-    #expect(players.frame.height == 46)
+    #expect(players.frame.height == 48)
     browser.closeTabNow(other.tabID)
-    browser.change(playing.with(mediaPlayback: MediaPlayback.none))
-    layOut()
+    browser.activate(tab: playing.tabID)
+    settle()
     #expect(players.cards.isEmpty)
     #expect(players.frame.height == 0)
+    #expect(!players.subviews.contains { $0 is MediaPlayerCardView })
   }
 
   // MARK: Above the update banner
@@ -469,7 +503,7 @@ struct MediaPlayerViewTests {
   /// card and the complete card.
   @Test(arguments: [UpdateBanner.waiting(version: "9.9"), .complete(version: "9.9")], [false, true])
   func theListEndsEightPointsAboveTheBanner(shown: UpdateBanner, open: Bool) throws {
-    browser.change(playing.with(mediaPlayback: MediaPlayback.none))
+    browser.activate(tab: playing.tabID)
     banner.banner = shown
     settle()
     let bannerView = try #require(first(UpdateBannerView.self))
@@ -497,8 +531,7 @@ struct MediaPlayerViewTests {
     #expect(players.notes.isHidden && !players.notes.isAnimating)
     let music = browser.addTab(title: "Music", url: "https://music.youtube.com/watch", activate: false)
     browser.change(music.with(mediaPlayback: .playing))
-    layOut()
-    layOut()
+    settle()
     #expect(players.cards.first?.tabID == music.tabID)
     #expect(!players.notes.isHidden && players.notes.isAnimating)
     // Behind the front card and over the one behind it, above the favicon.
@@ -519,14 +552,12 @@ struct MediaPlayerViewTests {
     // Behind a newer card of another site, they rise from its own edge.
     let newer = browser.addTab(title: "Newer", url: "https://radio2.example/", activate: false)
     browser.change(newer.with(mediaPlayback: .playing))
-    layOut()
-    layOut()
+    settle()
     #expect(players.cards.map(\.tabID).prefix(2) == [newer.tabID, music.tabID])
     #expect(!players.notes.isHidden)
     #expect(players.notes.frame.maxY == players.cards[1].frame.minY + MusicNotesView.hiddenBelow)
     browser.closeTabNow(newer.tabID)
-    layOut()
-    layOut()
+    settle()
 
     browser.change(music.with(mediaPlayback: .paused))
     layOut()
@@ -541,19 +572,33 @@ struct MediaPlayerViewTests {
 
   // MARK: Motion
 
-  /// In a window on screen, the fan and the title row open over the fan's
-  /// duration; with Reduce Motion they're in place at once. A card comes and
-  /// goes at once either way, as in Arc (`theStackFollowsTheCards`).
+  /// In a window on screen, a card fades in and out and the fan opens; with
+  /// Reduce Motion each is in place at once.
   @Test(arguments: [false, true])
-  func theFanAnimatesUnlessMotionIsReduced(reduced: Bool) throws {
-    addPlaying(1)
+  func theCardsAnimateUnlessMotionIsReduced(reduced: Bool) throws {
+    func opacity(_ card: MediaPlayerCardView) -> CAAnimation? { card.layer?.animation(forKey: "opacity") }
     sidebar.reducesMotion = { reduced }
     controller.browserWindow.orderFront(nil)
     defer { controller.browserWindow.orderOut(nil) }
     settle()
-    let fan = MediaPlayerStackView.fanDuration
-    MediaPlayerStackView.fanDuration = 5
-    defer { MediaPlayerStackView.fanDuration = fan }
+    let duration = MediaPlayerStackView.openDuration
+    MediaPlayerStackView.openDuration = 5
+    defer { MediaPlayerStackView.openDuration = duration }
+    addPlaying(2)
+    let coming = players.cards[0]
+    #expect(coming.alphaValue == 1 && opacity(coming)?.duration == (reduced ? nil : 5))
+    browser.closeTabNow(coming.tabID)
+    settle()
+    // One that goes takes no clicks as it fades, over the one in its place.
+    #expect(coming.superview === (reduced ? nil : players))
+    if !reduced {
+      #expect(coming.isLeaving && coming.hitTest(NSPoint(x: coming.frame.midX, y: coming.frame.midY)) == nil)
+      #expect(players.subviews.last === coming)
+      let deadline = Date.now + 5
+      while coming.superview != nil, Date.now < deadline { RunLoop.main.run(until: .now + 0.02) }
+      #expect(coming.superview == nil)
+    }
+
     players.area.hover.pointerIsOverForTests = { true }
     players.area.hover.update()
     #expect(players.isFanned)
@@ -567,16 +612,9 @@ struct MediaPlayerViewTests {
     }
     // Its frame is the final one either way; only what's drawn moves.
     #expect(behind.frame.height == 66)
-    // The title row's own fade, the square of the card's progress.
-    let fade = behind.subviews.compactMap { $0.layer?.animation(forKey: "opacity") as? CAKeyframeAnimation }.first
-    if reduced {
-      #expect(fade == nil)
-    } else {
-      let values = try #require(fade?.values as? [Float])
-      #expect(values.count == 13 && values[0] < 0.001 && values[12] > 0.999 && fade?.duration == 5)
-      let timing = CAMediaTimingFunction(controlPoints: 0.25, 0.1, 0.25, 1)
-      #expect(abs(values[6] - pow(timing.value(at: 0.5), 2)) < 0.001)
-    }
-    #expect(Metrics.MediaPlayer.hoverDuration == 0.225 && Metrics.MediaPlayer.fanDuration == 0.25)
+    // The title row fades on its own time.
+    let fade = behind.subviews.compactMap { $0.layer?.animation(forKey: "opacity") as? CABasicAnimation }
+      .first { $0.duration == Metrics.MediaPlayer.titleFadeInDuration }
+    #expect((fade == nil) == reduced)
   }
 }
