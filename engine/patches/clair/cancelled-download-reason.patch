@@ -1,0 +1,62 @@
+# Keeps why a download was cancelled when the user didn't do it, so that the
+# downloads list can say so (sidebar spec, "Downloads that don't finish").
+# Chromium records two of those as the user's own: one it found no place to save
+# to, as a file downloaded onto itself, and one an extension cancelled. The
+# download still ends as cancelled, which closes the empty tab it came in and is
+# what extensions are told.
+
+--- a/components/download/internal/common/download_item_impl.cc
++++ b/components/download/internal/common/download_item_impl.cc
+@@ -1879,6 +1879,10 @@
+ 
+   if (IsCancellation(target_info.interrupt_reason) ||
+       target_info.target_path.empty()) {
++    // Clair: Cancel() records every one of these as the user's.
++    if (!IsCancellation(target_info.interrupt_reason)) {
++      target_failure_ = target_info.interrupt_reason;
++    }
+     Cancel(true);
+     return;
+   }
+--- a/components/download/public/common/download_item_impl.h
++++ b/components/download/public/common/download_item_impl.h
+@@ -407,6 +407,10 @@
+   // Clair: the file of a finished download is at `path` now, moved or renamed
+   // outside the browser. It's opened and shown there from here on.
+   void OnDownloadedFileMoved(const base::FilePath& path);
++
++  // Clair: why a cancelled download never got a place to save to, or NONE for
++  // one that did, or that the user cancelled.
++  DownloadInterruptReason target_failure() const { return target_failure_; }
+ 
+   // Provide a weak pointer reference to a DownloadDestinationObserver
+   // for use by download destinations.
+@@ -807,6 +811,9 @@
+   // Last reason.
+   DownloadInterruptReason last_reason_ = DOWNLOAD_INTERRUPT_REASON_NONE;
+ 
++  // Clair: see target_failure().
++  DownloadInterruptReason target_failure_ = DOWNLOAD_INTERRUPT_REASON_NONE;
++
+   // Start time for recording statistics.
+   base::TimeTicks start_tick_;
+ 
+--- a/chrome/browser/extensions/api/downloads/downloads_api.cc
++++ b/chrome/browser/extensions/api/downloads/downloads_api.cc
+@@ -37,6 +37,7 @@
+ #include "base/values.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/clair/window/clair_window_hooks.h"  // nogncheck
+ #include "chrome/browser/download/download_core_service.h"
+ #include "chrome/browser/download/download_core_service_factory.h"
+ #include "chrome/browser/download/download_danger_prompt.h"
+@@ -1384,6 +1385,8 @@
+       browser_context(), include_incognito_information(), params->download_id);
+   if (download_item &&
+       (download_item->GetState() == DownloadItem::IN_PROGRESS)) {
++    // Clair: the downloads list says that an extension did it.
++    clair::WillCancelDownloadForExtension(download_item);
+     download_item->Cancel(true);
+   }
+   // |download_item| can be NULL if the download ID was invalid or if the

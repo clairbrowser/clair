@@ -1187,10 +1187,13 @@ final class DownloadsTests: NativeWindowTestCase {
     // says "New" as its value.
     let unseen = await Harness.wait(for: 30) { (button.value as? String) == "New" }
     XCTAssertTrue(unseen, "The finished download isn't marked")
-    try FileManager.default.removeItem(at: deleted)
-    try await browser.openDownloads(count: 1, "One file is there and one is gone")
+    // Saved as many apps do, with a new file in the old one's place.
+    try Data("Edited".utf8).write(to: deleted, options: .atomic)
+    try await browser.openDownloads(count: 2, "One file moved and one was edited")
     let seen = await Harness.wait(for: 15) { (button.value as? String) != "New" }
     XCTAssertTrue(seen, "Opening the list didn't clear the mark")
+    try FileManager.default.removeItem(at: deleted)
+    try await browser.openDownloads(count: 1, "One file is there and one is gone")
     XCTAssertTrue(
       browser.downloadRows[0].label.hasPrefix("renamed.bin"),
       "The list doesn't show the moved file alone, by its present name: \(browser.downloadRows[0].label)")

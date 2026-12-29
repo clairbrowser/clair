@@ -156,14 +156,15 @@ final class ProfilesTests: NativeWindowTestCase {
 
   /// Work's downloads, listed while the window shows Home, on the default
   /// profile: a PDF, moved and renamed since, which opens in Work from where it
-  /// is and leaves the list from its menu, one over plain HTTP, which Clair
-  /// warns about, and a download still running once Work has no tab, which can
-  /// be cancelled.
+  /// is, one over plain HTTP, which downloads with no question and leaves the
+  /// list from its menu, two that end without a file and say why, and a download
+  /// still running once Work has no tab, which can be cancelled.
   ///
   /// A runtime test for the engine: it follows each profile's downloads,
-  /// opens a file in the profile it's from, keeps a download that waits for the
-  /// user, leaves the file of one it takes off the list, and keeps a profile
-  /// loaded while it downloads.
+  /// opens a file in the profile it's from, marks one over HTTP for macOS to
+  /// check, says why a download failed and names one that never had a file,
+  /// leaves the file of one it takes off the list, and keeps a profile loaded
+  /// while it downloads.
   func testDownloadsOfAnotherProfile() async throws {
     try Harness.setRestoreWindows(false)
     let browser = try Browser()
@@ -207,19 +208,39 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(opened, "The moved PDF didn't open in a tab")
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The PDF opened a second window")
 
-    // One that waits for the user to keep it. Clair checks it only where
-    // DevTools doesn't set the folder, so not in `DownloadsTests`.
+    // Over plain HTTP, which Chromium would hold until the user keeps it. It
+    // looks only where DevTools doesn't set the folder, so not in
+    // `DownloadsTests`.
     let insecure = fixture.baseURL.replacing(/\/\/[^:]+/, with: "//insecure.test")
     _ = try await work.evaluate("location.href = '\(insecure)/download/clair.pdf'; 1")
+    let overHTTP = folder.appending(path: "clair.pdf")
+    let saved = await Harness.wait(for: 15) { FileManager.default.fileExists(atPath: overHTTP.path) }
+    XCTAssertTrue(saved, "The PDF over HTTP didn't download by itself")
+    XCTAssertGreaterThan(
+      getxattr(overHTTP.path, "com.apple.quarantine", nil, 0, 0, 0), 0,
+      "The PDF over HTTP isn't marked for macOS to check")
+    // Seen, so that only what fails next marks the button.
     try await browser.openDownloads(count: 2, "A PDF over HTTP is here")
-    browser.downloadRows[1].rightClick()
-    let keep = browser.ui.menuItems["Keep"]
-    try require(keep.waitForExistence(timeout: 5), "The PDF over HTTP has no Keep")
-    keep.click()
-    let kept = await Harness.wait(for: 15) {
-      FileManager.default.fileExists(atPath: folder.appending(path: "clair.pdf").path)
-    }
-    XCTAssertTrue(kept, "Keep didn't keep the PDF")
+    // It's where the first PDF was, which is still found where that was moved.
+    XCTAssertEqual(
+      browser.downloadRows.map { $0.label.prefix(while: { $0 != "," }) }, ["renamed.pdf", "clair.pdf"],
+      "The moved PDF is taken for the one that has its old path")
+
+    // A file the server doesn't have, whose error page is HTML, and one that would
+    // be saved over itself, which never gets a file's name.
+    browser.card.hover()
+    _ = try await work.evaluate(
+      "document.body.insertAdjacentHTML('beforeend', '<a id=missing href=\"/missing.bin\" download>'); "
+        + "document.getElementById('missing').click(); 1")
+    let failed = await Harness.wait(for: 15) { value() == "New" }
+    XCTAssertTrue(failed, "The downloads button doesn't mark the failed download")
+    try await browser.openDownloads(count: 3, "A file is missing")
+    let own = folder.appending(path: "own.bin")
+    try Data("Clair".utf8).write(to: own)
+    _ = try await work.send("Page.navigate", ["url": own.absoluteString])
+    try await browser.openDownloads(count: 4, "A file was downloaded onto itself")
+    let ended = browser.downloadRows.suffix(2).map { $0.value as? String ?? "" }
+    XCTAssertEqual(ended, ["missing.bin, File not available", "own.bin, Already downloaded"])
 
     // A running one, once Work's tabs have closed and its browser with them.
     _ = try await work.evaluate("location.href = '/slow-download'; 1")
@@ -235,19 +256,20 @@ final class ProfilesTests: NativeWindowTestCase {
     }
     let onlyHome = await Harness.wait(for: 30) { try await browser.pageTargets().count == 1 }
     try require(onlyHome, "Work's tabs didn't close: \(try await browser.pageTargets().map(\.url))")
-    try await browser.openDownloads(count: 3, "Work has no tab")
+    try await browser.openDownloads(count: 4, "Work has no tab")
     XCTAssertTrue(
-      browser.downloadRows[2].label.contains("slow.bin"),
-      "The newest download isn't last: \(browser.downloadRows[2].label)")
+      browser.downloadRows[3].label.contains("slow.bin"),
+      "The newest download isn't last: \(browser.downloadRows[3].label)")
     browser.downloadRows[0].rightClick()
     let remove = browser.ui.menuItems["Remove from List"]
     try require(remove.waitForExistence(timeout: 5), "The PDF's row has no menu")
     remove.click()
-    let removed = await Harness.wait(for: 15) { value().hasSuffix("%") && browser.downloadRows.count < 3 }
-    XCTAssertTrue(removed, "Remove from List didn't take the PDF off the list")
-    XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path), "Remove from List deleted the PDF")
-    try await browser.openDownloads(count: 2, "The PDF is off the list")
-    let row = browser.downloadRows[1]
+    // The older one takes its row, and isn't taken for the file it leaves behind.
+    let removed = await Harness.wait(for: 15) { browser.downloadRows.first?.label.hasPrefix("renamed.pdf") == true }
+    XCTAssertTrue(removed, "Remove from List didn't take the PDF off the list: \(browser.downloadRows.map(\.label))")
+    try await browser.openDownloads(count: 4, "The PDF over HTTP is off the list")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: overHTTP.path), "Remove from List deleted the PDF")
+    let row = browser.downloadRows[3]
     XCTAssertTrue(row.label.contains("slow.bin"), "The wrong download left the list: \(row.label)")
     browser.clickButton(ofDownload: row)
     // Nothing keeps Work loaded now, so its rows may go too.

@@ -6,13 +6,11 @@ import AppKit
 import QuickLookThumbnailing
 
 /// What stands at a downloads list's row's leading end: the file's picture, cut to
-/// a square with round corners, a running download's progress in a badge, or a
-/// warning.
+/// a square with round corners, or a running download's progress in a badge.
 final class DownloadPictureView: NSView {
   enum Content: Equatable {
     case image(NSImage)
     case progress(Double)
-    case warning
     case none
   }
 
@@ -38,7 +36,6 @@ final class DownloadPictureView: NSView {
     switch content {
     case .image(let image): draw(image)
     case .progress(let progress): drawBadge(progress)
-    case .warning: draw(symbol: "exclamationmark.triangle.fill", size: 20, weight: .regular, color: .systemOrange)
     case .none: break
     }
   }

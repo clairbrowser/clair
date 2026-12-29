@@ -365,8 +365,8 @@ final class FakeDownload: NSObject, ClairDownload {
   let state: DownloadState
   let receivedBytes: Int64
   let totalBytes: Int64
-  let needsDecision: Bool
-  let warningText: String?
+  let failure: DownloadFailure
+  let failureText: String?
   let canResume: Bool
   let isSeen: Bool
   let timeLeft: TimeInterval
@@ -374,7 +374,7 @@ final class FakeDownload: NSObject, ClairDownload {
 
   init(
     id: String, fileName: String, state: DownloadState = .inProgress, received: Int64 = 0, total: Int64 = 0,
-    needsDecision: Bool = false, canResume: Bool = false, seen: Bool = false, warning: String? = nil,
+    failure: DownloadFailure = .other, failureText: String? = nil, canResume: Bool = false, seen: Bool = false,
     timeLeft: TimeInterval = -1, finishedAt: Date? = nil
   ) {
     downloadID = id
@@ -382,8 +382,8 @@ final class FakeDownload: NSObject, ClairDownload {
     self.state = state
     receivedBytes = received
     totalBytes = total
-    self.needsDecision = needsDecision
-    warningText = warning ?? (needsDecision ? "This file may be dangerous" : nil)
+    self.failure = failure
+    self.failureText = failureText
     self.canResume = canResume
     isSeen = seen
     self.timeLeft = timeLeft
@@ -1721,7 +1721,6 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func showDownloadInFinder(_ downloadID: String) { record("showDownload \(downloadID)") }
   func cancelDownload(_ downloadID: String) { record("cancelDownload \(downloadID)") }
   func resumeDownload(_ downloadID: String) { record("resumeDownload \(downloadID)") }
-  func keepDownload(_ downloadID: String) { record("keepDownload \(downloadID)") }
   func discardDownload(_ downloadID: String) { record("discardDownload \(downloadID)") }
   func markDownloadsSeen() { record("downloadsSeen") }
 

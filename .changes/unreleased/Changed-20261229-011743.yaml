@@ -1,0 +1,3 @@
+kind: Changed
+body: Files that come over plain HTTP download like any other. Clair no longer asks you to keep them, or cancels one without a word.
+time: 2026-12-29T01:17:43.471194-05:00

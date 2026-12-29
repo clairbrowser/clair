@@ -59,9 +59,8 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func trashDownload(_ downloadID: String)
   func cancelDownload(_ downloadID: String)
   func resumeDownload(_ downloadID: String)
-  func keepDownload(_ downloadID: String)
-  /// Deletes a download Clair warns about. Any other only leaves the list and the
-  /// history: a finished one's file stays.
+  /// Takes a download that has ended off the list and out of the history: a finished
+  /// one's file stays.
   func discardDownload(_ downloadID: String)
   func downloadsListOpened()
   /// The footer's plus button's press, which opens its menu and chooses in

@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// row's actions.
 enum DownloadMenu {
   enum Item: Equatable {
-    case open(Kind), copy(Kind), showInFinder, removeFromList, moveToTrash, cancel, keep, delete
+    case open(Kind), copy(Kind), showInFinder, removeFromList, moveToTrash, cancel
   }
 
   /// What Open and Copy call the file, by its extension.
@@ -38,7 +38,6 @@ enum DownloadMenu {
   /// file is now, or a running one's partial file: with none, a finished download
   /// has no menu.
   static func groups(for download: any ClairDownload, file: URL?) -> [[Item]] {
-    if download.needsDecision { return [[.keep, .delete]] }
     switch download.state {
     case .inProgress, .paused: return (file == nil ? [] : [[.showInFinder]]) + [[.cancel]]
     case .complete:
@@ -71,8 +70,6 @@ extension DownloadMenu.Item {
       String(
         localized: "Cancel Download", bundle: #bundle,
         comment: "Menu item of a running or paused download in the sidebar's downloads list. Stops it.")
-    case .keep: RowSymbolButton.Symbol.keep.help
-    case .delete: RowSymbolButton.Symbol.delete.help
     }
   }
 

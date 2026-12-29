@@ -350,11 +350,9 @@ final class BrowserWindowModel {
     extensionActions.filter(\.isPinned)
   }
 
-  /// Whether the downloads button shows a finished download the user hasn't
-  /// looked at.
-  var hasUnseenDownloads: Bool {
-    downloads.contains { $0.state == .complete && !$0.isSeen }
-  }
+  /// Whether the downloads button marks a download the user hasn't looked at since
+  /// it finished or failed.
+  var hasUnseenDownloads: Bool { downloads.contains(where: DownloadsLogic.isUnseen) }
 
   /// The progress ring's value, 0 to 1, for every profile's running downloads
   /// together, and no ring when none runs. Those of unknown size are left out,

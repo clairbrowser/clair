@@ -28,7 +28,27 @@ struct DownloadsLogicTests {
     #expect(finished(0) == "1 second ago")
     #expect(finished(400) == "6 minutes ago")
     #expect(status(FakeDownload(id: "a", fileName: "a", state: .cancelled)) == "Cancelled")
-    #expect(status(FakeDownload(id: "a", fileName: "a", state: .interrupted)) == "Failed")
+  }
+
+  /// Chromium's own words where it has any, and Clair's for the rest.
+  @Test(arguments: [
+    (DownloadFailure.other, "Disk full" as String?, "Disk full"), (.other, nil, "Failed"),
+    (.noConnection, nil, "No connection"), (.fileNotAvailable, nil, "File not available"),
+    (.cancelledByExtension, nil, "Cancelled by an extension"),
+  ])
+  func aFailedDownloadSaysWhy(failure: DownloadFailure, text: String?, status: String) {
+    let download = FakeDownload(id: "a", fileName: "a", state: .interrupted, failure: failure, failureText: text)
+    #expect(DownloadsLogic.status(for: download) == status)
+  }
+
+  /// The button marks one that finished or failed until it's seen, and none that runs
+  /// or that the user cancelled.
+  @Test(arguments: [
+    (DownloadState.inProgress, false), (.paused, false), (.complete, true), (.cancelled, false), (.interrupted, true),
+  ])
+  func whatEndedIsUnseen(state: DownloadState, isUnseen: Bool) {
+    #expect(DownloadsLogic.isUnseen(FakeDownload(id: "a", fileName: "a", state: state)) == isUnseen)
+    #expect(!DownloadsLogic.isUnseen(FakeDownload(id: "a", fileName: "a", state: state, seen: true)))
   }
 
   /// Both in the whole size's unit, the next one up from where it would round up
@@ -57,7 +77,6 @@ struct DownloadsLogicTests {
       #expect(DownloadsLogic.control(for: download) == control)
       #expect(DownloadsLogic.picture(of: download) == picture)
     }
-    check(FakeDownload(id: "a", fileName: "a", needsDecision: true), .decision, .warning)
     check(FakeDownload(id: "a", fileName: "a", received: 1, total: 4), .cancel, .progress(0.25))
     // Of unknown size, an empty ring.
     check(FakeDownload(id: "a", fileName: "a", received: 1), .cancel, .progress(0))
@@ -313,17 +332,21 @@ struct DownloadsListTests {
     FakeDownload(id: "run", fileName: "a-very-long-file-name-that-is-cut.txt", received: 1, total: 10, timeLeft: 70),
     FakeDownload(id: "fail", fileName: "fail.txt", state: .interrupted, canResume: true),
     FakeDownload(id: "done", fileName: "done.txt", state: .complete, total: 10, finishedAt: .now),
-    FakeDownload(id: "warn", fileName: "warn.txt", needsDecision: true),
+    FakeDownload(id: "block", fileName: "block.txt", state: .interrupted, failureText: "Blocked"),
   ]
 
   /// Its layout holds with the most of every kind, in the narrowest sidebar and the
-  /// widest: each row 48 pt high and 8 pt apart, with its text before its buttons.
+  /// widest: each row 48 pt high and 8 pt apart, with its text before its button, or up to its
+  /// end with none.
   @Test func itsLayoutIsSound() throws {
     show(everyKind)
-    #expect(list.rows.map(\.downloadID) == ["warn", "done", "fail", "run"])
+    #expect(list.rows.map(\.downloadID) == ["block", "done", "fail", "run"])
     let height = 4 * 48 + 3 * 8 + DownloadsListView.reach
     #expect(list.frame.height == height)
-    for row in list.rows { #expect(row.name.frame.maxX <= row.bounds.maxX) }
+    for row in list.rows {
+      let end = row.symbolButton.isHidden ? row.bounds.maxX : row.symbolButton.frame.minX
+      #expect(row.name.frame.maxX <= end)
+    }
     let detached = DownloadsListView(model: w.model, actions: nil, pointer: pointer)
     expectSoundLayout(
       of: detached, sizes: [NSSize(width: 164, height: height), NSSize(width: 500, height: height)])
@@ -423,7 +446,7 @@ struct DownloadsListTests {
     let acts: [String: (titles: [String], commands: [String])] = [
       "run": (["Show in Finder", "", "Cancel Download"], ["showDownload run", "cancelDownload run"]),
       "fail": (["Remove from List"], ["discardDownload fail"]),
-      "warn": (["Keep", "Delete"], ["keepDownload warn", "discardDownload warn"]),
+      "block": (["Remove from List"], ["discardDownload block"]),
       "done": (["Open txt", "Copy txt", "Show in Finder", "", "Remove from List", "Move to Trash"], done),
     ]
     for (id, expected) in acts {
@@ -469,15 +492,12 @@ struct DownloadsListTests {
 
   @Test func eachStatesControlActs() throws {
     show(everyKind)
-    for id in ["run", "fail", "done", "warn"] {
+    for id in ["run", "fail", "done", "block"] {
       for button in try row(id).subviewsOfType(IconButton.self) where !button.isHiddenOrHasHiddenAncestor {
         button.onClick()
       }
     }
-    let acted = [
-      "cancelDownload run", "resumeDownload fail", "showDownload done", "keepDownload warn", "discardDownload warn",
-    ]
-    #expect(w.browser.commands.suffix(5) == acted)
+    #expect(w.browser.commands.suffix(3) == ["cancelDownload run", "resumeDownload fail", "showDownload done"])
   }
 
   /// A press on Cancel outlasts progress, but not a change of what the
@@ -517,7 +537,7 @@ struct DownloadsListTests {
     #expect(list.rows.allSatisfy { ($0.accessibilityChildren() ?? []).isEmpty })
     #expect(list.rows.map { $0.accessibilityRole() } == [.staticText, .button, .staticText, .progressIndicator])
     #expect(try row("fail").accessibilityValue() as? String == "fail.txt, Failed")
-    #expect(try row("warn").accessibilityValue() as? String == "warn.txt, This file may be dangerous")
+    #expect(try row("block").accessibilityValue() as? String == "block.txt, Blocked")
   }
 }
 
