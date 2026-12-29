@@ -1,10 +1,10 @@
-# Spec Delta
+# content-blocking Specification
 
 ## Purpose
 
 Clair's built-in blocking of ads, trackers and cookie banners: what it blocks and where, the categories and the filter lists behind them, the switch rule that ties them, the sites it leaves alone, and how the lists are downloaded and kept current.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Blocking by filter lists
 Clair SHALL apply the filter lists that are on to the pages it shows: it SHALL block the requests a list blocks, hide the page elements a list hides, and run the scriptlets and redirects a list asks for, for every kind of rule adblock-rust supports. Clair MAY ignore the others, and rules that take parameters off an address (`$removeparam`) or set a page's permissions (`$permissions`). With no list on, Clair SHALL change nothing a page loads or shows.
