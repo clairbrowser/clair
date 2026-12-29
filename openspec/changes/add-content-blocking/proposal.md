@@ -29,7 +29,7 @@ Clair blocks nothing a page loads. A user who wants ads, trackers or cookie bann
 - `settings-window`: a Privacy page, second in the toolbar, with the three switches and Customize…, and the dialog it opens.
 - `onboarding`: a Privacy screen between the import and the location bar, so Skip and Continue on the import lead to it.
 - `site-control-center`: a "Block Ads & Trackers" switch in the "Settings" section, which now shows on every web page.
-- `chromium-engine`: `content-blocking` joins the capabilities that change how Clair behaves next to ungoogled-chromium, Clair's hooks may also hand requests and frames to its content blocking, and its patches may open up the crates Chromium has that adblock-rust needs.
+- `chromium-engine`: Clair's hooks may also hand requests, pop-ups and frames to its content blocking, the engine may carry Rust crates of Clair's, and a patch may open up the crates Chromium has that they need.
 
 ## Impact
 

@@ -207,6 +207,10 @@ Turning a list on or off, or excluding a site, SHALL apply to every page loaded 
 - **WHEN** the user turns "Block ads" off and reloads a page whose ads were blocked
 - **THEN** the page loads its ads
 
+#### Scenario: Reloading at once
+- **WHEN** the user turns EasyList off, leaves EasyPrivacy on, and reloads a page at once
+- **THEN** nothing EasyList names is blocked, even if Clair is still making its lists ready
+
 #### Scenario: Pages already open
 - **WHEN** the user turns "Block ads" on while a page with ads shows
 - **THEN** the page stays as it is until it's reloaded
@@ -291,7 +295,7 @@ A list download SHALL be a plain request for the address of the list or of a fil
 - **THEN** besides the requests `chromium-engine` allows, its only requests are for the lists that are on, to their publishers
 
 ### Requirement: List downloads can be pointed elsewhere for tests
-Clair SHALL make no list download when it's launched with the switch that turns them off, which every test launcher passes, and SHALL download from a test server in place of the publishers when given one at launch. Neither SHALL be reachable from Clair's interface.
+Clair SHALL make no list download when it's launched with the switch that turns them off, which every test launcher passes unless told not to, and SHALL download from a test server in place of the publishers when given one at launch. Neither SHALL be reachable from Clair's interface.
 
 #### Scenario: A test launch
 - **WHEN** the runtime suite launches Clair without naming a list server
