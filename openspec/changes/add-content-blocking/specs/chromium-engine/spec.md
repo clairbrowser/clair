@@ -25,7 +25,7 @@ Clair MAY build Rust crates into the engine that Chromium's tree doesn't carry, 
 - **THEN** it lists adblock-rust and each crate Clair added, with their licences
 
 ### Requirement: Build files of Chromium's own crates
-Clair's patches MAY also change the build file of a crate Chromium's tree has, only so that the crates above can use it: to let it be linked outside tests, or to turn on one of its features. Such a change counts as a build fix for "Changes to Chromium limited to hooks and identity".
+Clair's patches MAY also change the build file of a crate Chromium's tree has, only so that the crates above can use it: to let it be linked outside tests, or to turn on one of its features. It SHALL change none of the crate's code. Such a change counts as a build fix for "Changes to Chromium limited to hooks and identity".
 
 #### Scenario: Reviewing a crate's build file
 - **WHEN** a hunk that changes the build file of one of Chromium's crates is read
