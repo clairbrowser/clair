@@ -91,8 +91,8 @@ bool UpdateDevTools(content::WebContents* inspected_contents);
 bool CanDockDevTools(content::WebContents* inspected_contents);
 
 // bubble_anchor_util_views.cc: where Chromium's bubbles attach in a native
-// window, in screen coordinates: the site controls in the sidebar, or the
-// card's top-leading corner.
+// window, in screen coordinates: the site controls, or the card's top-leading
+// corner; for page info opened from the developer bar, its site info button.
 gfx::Rect PageInfoAnchorRect(BrowserWindowInterface* browser);
 
 // toast_controller.cc: shows a toast's text in a native window. False when

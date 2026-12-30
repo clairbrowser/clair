@@ -159,6 +159,9 @@
 - (NSString*)siteForURL:(NSURL*)url {
   return url.host;
 }
+- (BOOL)isLocalURL:(NSURL*)url {
+  return NO;
+}
 - (NSArray<id<ClairBlockList>>*)blockLists {
   return @[];
 }

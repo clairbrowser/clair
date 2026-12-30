@@ -8,6 +8,8 @@ import CoreGraphics
 /// A control in the sidebar or the toolbar that Chromium's bubbles attach to.
 enum AnchorControl: Hashable {
   case siteControls
+  /// The developer bar's button before the URL.
+  case siteInfo
   /// An indicator, by its TabIndicators raw value.
   case indicator(UInt)
   case extensionAction(String)
@@ -71,6 +73,8 @@ struct AnchorResolver {
     switch kind {
     case .siteControls:
       return controls[.siteControls]
+    case .siteInfo:
+      return controls[.siteInfo] ?? controls[.siteControls]
     case .indicator:
       // An indicator the field doesn't show falls back to the site controls.
       for element in [TabIndicators.camera, .microphone, .location, .screenCapture, .blockedPermission]

@@ -223,7 +223,7 @@ bool CanDockDevTools(content::WebContents* inspected_contents) {
 
 gfx::Rect PageInfoAnchorRect(BrowserWindowInterface* browser) {
   ClairBrowserWindow* window = ClairBrowserWindow::FromBrowser(browser);
-  return window ? window->SiteControlsAnchorInScreen() : gfx::Rect();
+  return window ? window->PageInfoAnchorInScreen() : gfx::Rect();
 }
 
 bool ShowToast(BrowserWindowInterface* browser, const std::u16string& text) {

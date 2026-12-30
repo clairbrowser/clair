@@ -1867,6 +1867,14 @@ final class FakeHost: NSObject, ClairHost {
 
   func site(for url: URL) -> String? { Self.site(of: url) }
 
+  /// As Chromium's `net::IsLocalhost`, for the hosts the tests use.
+  static func isLocal(_ url: URL) -> Bool {
+    guard let host = url.host(percentEncoded: false)?.lowercased() else { return false }
+    return host == "localhost" || host.hasSuffix(".localhost") || host.hasPrefix("127.") || host == "::1"
+  }
+
+  func isLocal(_ url: URL) -> Bool { Self.isLocal(url) }
+
   /// A frame of the tab's page asks for Widevine just after a click.
   func requestProtectedMedia(in tab: FakeTab) {
     for observer in allObservers { observer.tabDidRequestProtectedMedia(tab) }

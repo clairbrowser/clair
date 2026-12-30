@@ -1699,6 +1699,8 @@ final class FakeBrowser: NSObject, ClairBrowser {
     record("pageInfo \(kind.rawValue) \(indicator.rawValue)")
   }
 
+  func toggleDevTools(_ panel: DevToolsPanel) { record("devTools \(panel.rawValue)") }
+
   func runExtensionAction(_ extensionID: String, anchor: AnchorKind) {
     record("runExtension \(extensionID) \(anchor.rawValue)")
   }

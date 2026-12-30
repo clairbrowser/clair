@@ -451,6 +451,9 @@ NS_SWIFT_NAME(ClairHost)
 // host when it has none, as localhost, an IP address or a public suffix. Nil
 // for a URL without a host.
 - (nullable NSString *)siteForURL:(NSURL *)url NS_SWIFT_NAME(site(for:));
+// Whether Chromium counts `url`'s host as this computer: localhost, its
+// subdomains and the loopback addresses, whatever the scheme and port.
+- (BOOL)isLocalURL:(NSURL *)url NS_SWIFT_NAME(isLocal(_:));
 
 // --- Content blocking ---
 // Chromium blocks what the filter lists that are on name: requests, pop-ups
@@ -689,6 +692,14 @@ typedef struct NS_SWIFT_NAME(DevToolsLayout) {
   bool hidesPage;
 } ClairDevToolsLayout;
 
+// What -[ClairBrowser toggleDevToolsPanel:] opens DevTools on.
+typedef NS_ENUM(NSInteger, ClairDevToolsPanel) {
+  ClairDevToolsPanelConsole = 0,
+  ClairDevToolsPanelNetwork = 1,
+  // The Elements panel, picking an element of the page.
+  ClairDevToolsPanelInspect = 2,
+} NS_SWIFT_NAME(DevToolsPanel);
+
 // The state of find in page in the active tab.
 typedef struct NS_SWIFT_NAME(FindResult) {
   // The 1-based position of the selected match, or 0 when there's none.
@@ -711,6 +722,8 @@ typedef NS_ENUM(NSInteger, ClairAnchorKind) {
   ClairAnchorKindExtensionAction = 2,
   // The downloads button.
   ClairAnchorKindDownloads = 3,
+  // The developer bar's button before the URL, for page info opened from it.
+  ClairAnchorKindSiteInfo = 4,
 } NS_SWIFT_NAME(AnchorKind);
 
 // The edge of an anchor rectangle that a bubble attaches to.
@@ -1654,12 +1667,19 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)stopFinding;
 
 // --- Site controls ---
-// Opens Chromium's page info for the active tab, attached to the site controls
-// or to one indicator (`indicator` is ignored for other kinds). ClairUI passes
+// Opens Chromium's page info for the active tab, attached to the site controls,
+// to the site info button or to one indicator (`indicator` is ignored for other
+// kinds). ClairUI passes
 // only the screen capture indicator: the camera, microphone and location ones
 // are kept so their removal doesn't cost an engine build.
 - (void)showPageInfoAtAnchor:(ClairAnchorKind)kind indicator:(ClairTabIndicators)indicator
     NS_SWIFT_NAME(showPageInfo(at:indicator:));
+
+// --- DevTools ---
+// Opens the active tab's DevTools on `panel`. While it's open and docked,
+// Console and Network close it, and Inspect starts picking an element in it. In
+// its own window, each brings it forward, on the panel it shows.
+- (void)toggleDevToolsPanel:(ClairDevToolsPanel)panel NS_SWIFT_NAME(toggleDevTools(_:));
 
 // --- Extensions ---
 // Runs the action as Chromium's toolbar would. Its popup, if any, comes back
@@ -1899,7 +1919,8 @@ NS_SWIFT_NAME(ClairWindow)
 // `indicator` names the indicator for ClairAnchorKindIndicator, and
 // `extensionID` the action for ClairAnchorKindExtensionAction; other kinds
 // ignore them. An indicator or action the sidebar doesn't show falls back to
-// the site controls or the extensions button.
+// the site controls or the extensions button, and so does the site info button
+// where no developer bar shows.
 - (ClairAnchor)anchorForKind:(ClairAnchorKind)kind
                    indicator:(ClairTabIndicators)indicator
                  extensionID:(nullable NSString *)extensionID

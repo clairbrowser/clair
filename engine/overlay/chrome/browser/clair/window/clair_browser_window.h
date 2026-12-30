@@ -25,12 +25,14 @@
 #include "base/observer_list.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#import "chrome/browser/clair/ClairHost.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/bubble_anchor_util.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/find_bar/find_bar.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/status_bubble.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -663,6 +665,13 @@ class ClairBrowserWindow : public BrowserWindow {
 
   // Where a bubble for the site controls attaches, in screen coordinates.
   gfx::Rect SiteControlsAnchorInScreen() const;
+  // Where page info and Chromium's other bubbles attach: the site controls, or
+  // while ShowPageInfo() opens it from another control, that one.
+  gfx::Rect PageInfoAnchorInScreen() const;
+  // Opens page info for the active tab, attached to `anchor`, on `type`'s page
+  // if it has a value.
+  void ShowPageInfo(ClairAnchorKind anchor,
+                    std::optional<ContentSettingsType> type);
 
   // BrowserWindow / ui::BaseWindow:
   bool IsActive() const override;
@@ -950,6 +959,10 @@ class ClairBrowserWindow : public BrowserWindow {
   // The frame outside full screen, minimized and zoomed states.
   gfx::Rect restored_bounds_;
   bool detached_ = false;
+  // What PageInfoAnchorInScreen() answers for.
+  ClairAnchorKind page_info_anchor_ = ClairAnchorKindSiteControls;
+  // `kind`'s place, in screen coordinates.
+  gfx::Rect AnchorInScreen(ClairAnchorKind kind) const;
   base::WeakPtrFactory<ClairBrowserWindow> weak_factory_{this};
 };
 
