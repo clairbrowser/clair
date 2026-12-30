@@ -5,6 +5,7 @@
 #   Changes                        Linux    always                 always
 #   Lint                           Linux    always                 always
 #   Script tests (Linux)           Linux    linux_scripts          linux_scripts
+#   Worker build                   Linux    worker                 worker
 #   Engine key                     Linux    always                 always
 #   Patch check                    Linux    patch, engine unbuilt  never
 #   Engine check                   Linux    always                 always
@@ -72,6 +73,7 @@ jobs:
       mac_scripts: ${{ steps.areas.outputs.mac_scripts }}
       linux_scripts: ${{ steps.areas.outputs.linux_scripts }}
       runtime_build: ${{ steps.areas.outputs.runtime_build }}
+      worker: ${{ steps.areas.outputs.worker }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -311,6 +313,36 @@ jobs:
           done
           exit "$failures"
 
+  worker-build:
+    # Builds the nightly quality checks' Worker as a deploy would, and uploads
+    # nothing. It is deployed by hand, so without this an update of its
+    # packages that breaks the build shows only at the next deploy: vite-plus
+    # refuses to build unless vite-plus-core is pinned to the exact version it
+    # wants, and Dependabot moves the one without the other.
+    name: Worker build
+    needs: changes
+    if: ${{ needs.changes.outputs.worker == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PNPM_VERSION: 12.31.0
+      DO_NOT_TRACK: "1"
+    defaults:
+      run:
+        working-directory: infra/nightly-quality
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the packages
+        run: npx --yes "pnpm@$PNPM_VERSION" install --frozen-lockfile
+
+      # It needs no Cloudflare account.
+      - name: Build the Worker (dry run)
+        run: npx --yes "pnpm@$PNPM_VERSION" exec cf deploy --dry-run
+
   clairui:
     name: ClairUI tests
     needs: changes
@@ -536,7 +568,7 @@ jobs:
     # GitHub counts a skipped required check as passed, so no job may pass
     # the gate by being skipped after a failure.
     name: Merge gate
-    needs: [changes, lint, linux-scripts, engine-check, clairui, scripts]
+    needs: [changes, lint, linux-scripts, worker-build, engine-check, clairui, scripts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -555,9 +587,11 @@ jobs:
           MAC_SCRIPTS_CHANGED: ${{ needs.changes.outputs.mac_scripts }}
           LINUX_SCRIPTS_CHANGED: ${{ needs.changes.outputs.linux_scripts }}
           RUNTIME_BUILD_CHANGED: ${{ needs.changes.outputs.runtime_build }}
+          WORKER_CHANGED: ${{ needs.changes.outputs.worker }}
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
           LINUX_SCRIPTS: ${{ needs.linux-scripts.result }}
+          WORKER_BUILD: ${{ needs.worker-build.result }}
           ENGINE_CHECK: ${{ needs.engine-check.result }}
           CLAIRUI: ${{ needs.clairui.result }}
           SCRIPTS: ${{ needs.scripts.result }}
@@ -565,6 +599,6 @@ jobs:
           ./.github/scripts/merge-gate/merge-gate.sh --event "$EVENT" \
             --area native="$NATIVE_CHANGED" --area mac_scripts="$MAC_SCRIPTS_CHANGED" \
             --area linux_scripts="$LINUX_SCRIPTS_CHANGED" \
-            --area runtime_build="$RUNTIME_BUILD_CHANGED" \
-            changes="$CHANGES" lint="$LINT" linux-scripts="$LINUX_SCRIPTS" engine-check="$ENGINE_CHECK" \
-            clairui="$CLAIRUI" scripts="$SCRIPTS"
+            --area runtime_build="$RUNTIME_BUILD_CHANGED" --area worker="$WORKER_CHANGED" \
+            changes="$CHANGES" lint="$LINT" linux-scripts="$LINUX_SCRIPTS" worker-build="$WORKER_BUILD" \
+            engine-check="$ENGINE_CHECK" clairui="$CLAIRUI" scripts="$SCRIPTS"

@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-areas="native patch mac_scripts linux_scripts runtime_build"
+areas="native patch mac_scripts linux_scripts runtime_build worker"
 
 # areas_of <path>: prints the areas the path belongs to. In a case pattern,
 # * also matches "/", so native/* is everything under native/.
@@ -68,6 +68,12 @@ areas_of() {
   case "$1" in
     tests/runtime/ClairRuntimeTests*)
       echo runtime_build ;;
+  esac
+
+  # worker: the Worker that starts the nightly quality run (Worker build).
+  case "$1" in
+    infra/nightly-quality/*)
+      echo worker ;;
   esac
 }
 
