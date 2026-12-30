@@ -185,7 +185,7 @@ struct SiteControlCenterViewTests {
       buttons == [
         "clair.siteControlsExtension Pinned", "pin.fill Unpin", "clair.siteControlsExtension Off",
         "clair.siteControlsExtension Zebra", "clair.addExtension Add Extension",
-        "clair.blockAds Block Ads & Trackers", "clair.siteInfo Secure", "clair.siteControlsMore More options",
+        "clair.developerMode Developer Mode", "clair.blockAds Block Ads & Trackers", "clair.siteInfo Secure", "clair.siteControlsMore More options",
       ])
     #expect(elements.last?.accessibilityRole() == .menuButton)
     #expect(content.siteInfo.accessibilityHelp() == "Site Info")
@@ -241,6 +241,7 @@ struct SiteControlCenterViewTests {
     w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
     settle()
     #expect(nearly(ink(content.settingsHeading).minY - frame(content.grid.addTile).maxY, 15, in: content))
+    #expect(nearly(frame(content.blockAds).minY - frame(content.developerMode).maxY, 10, in: content))
     #expect(nearly(frame(content.suggestSafari).minY - frame(content.blockAds).maxY, 10, in: content))
     #expect(nearly(frame(content.siteInfo).minY - frame(content.suggestSafari).maxY, 13 + 1 + 12, in: content))
     // A page of Clair's own, with no setting.
@@ -250,16 +251,16 @@ struct SiteControlCenterViewTests {
   }
 
   /// With no extension, and with many rows, each with no switch in the
-  /// "Settings" section, with one and with both.
+  /// "Settings" section, with two and with all three.
   @Test(arguments: [0, 40])
   func itsLayoutIsSound(extensions: Int) {
     w.browser.setExtensionActions(
       (0..<extensions).map { FakeExtensionAction(id: "e\($0)", name: "E\($0)", pinned: $0 == 1) })
-    for (url, switches) in [("chrome://settings/", 0), ("https://a.com/", 1), ("https://www.netflix.com/", 2)] {
+    for (url, switches) in [("chrome://settings/", 0), ("https://a.com/", 2), ("https://www.netflix.com/", 3)] {
       w.browser.addTab(title: "Page", url: url)
       let view = SiteControlCenterView(model: w.model, actions: nil) {}
       let size = view.contentSize()
-      #expect([view.blockAds, view.suggestSafari].filter { !$0.isHidden }.count == switches)
+      #expect([view.developerMode, view.blockAds, view.suggestSafari].filter { !$0.isHidden }.count == switches)
       expectSoundLayout(of: view, sizes: [size])
     }
   }
@@ -323,7 +324,7 @@ struct SiteControlCenterViewTests {
     #expect(controller.preferredContentSize == plain)
     w.browser.addTab(title: "New Tab", url: "chrome://newtab/")
     settle()
-    #expect(content.settingsHeading.isHidden && content.blockAds.isHidden)
+    #expect(content.settingsHeading.isHidden && content.developerMode.isHidden && content.blockAds.isHidden)
     #expect(controller.preferredContentSize.height < plain.height)
   }
 
@@ -359,6 +360,24 @@ struct SiteControlCenterViewTests {
     row.mouseUp(with: event)
     #expect(w.host.contentBlockingExcludedSites == ["example.com"])
     #expect(reloads.count == 2 && log.dismissed == 0)
+  }
+
+  /// "Changing the Developer Mode switch": on for a local page and off for
+  /// another site by default, it changes the page's site at once, and neither
+  /// reloads the page nor closes the popover.
+  @Test func theDeveloperModeSwitchIsTheSites() {
+    w.browser.addTab(title: "Shop", url: "http://localhost:3000/")
+    settle()
+    #expect(content.developerMode.isOn)
+    w.browser.addTab(title: "Docs", url: "https://docs.example.com/")
+    settle()
+    #expect(!content.developerMode.isHidden && !content.developerMode.isOn)
+    let commands = w.browser.commands
+    content.developerMode.toggle.performClick(nil)
+    #expect(w.model.developerMode.sites == ["example.com"])
+    settle()
+    #expect(content.developerMode.isOn)
+    #expect(w.browser.commands == commands && log.dismissed == 0)
   }
 
   /// On a page that is no known service's, the switch shows once the message

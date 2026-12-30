@@ -26,6 +26,9 @@ final class NativeLayer {
   /// where it has shown.
   let protectedMedia: ProtectedMediaModel
 
+  /// The websites in developer mode.
+  let developerMode: DeveloperModeModel
+
   /// Which filter lists are on, and the sites nothing is blocked on.
   let contentBlocking: ContentBlockingModel
 
@@ -60,6 +63,8 @@ final class NativeLayer {
   let sidebarMenu = SidebarMenuTarget()
   /// View › Hide Toolbar's target.
   let toolbarMenu = ToolbarMenuTarget()
+  /// View › Developer › Turn On Developer Mode for This Site's target.
+  let developerModeMenu = DeveloperModeMenuTarget()
   /// View › Hide Toolbar, which onboarding holds back: its last screen makes
   /// the same choice.
   private(set) var toolbarItem: NSMenuItem?
@@ -75,6 +80,8 @@ final class NativeLayer {
     protectedMedia = ProtectedMediaModel(
       sites: ProtectedMediaSites(environment: ProcessInfo.processInfo.environment),
       preference: ProtectedMediaPreference(), siteOf: { host.site(for: $0) })
+    developerMode = DeveloperModeModel(
+      preference: DeveloperModePreference(), siteOf: { host.site(for: $0) }, isLocal: { host.isLocal($0) })
     contentBlocking = ContentBlockingModel(host: host, spaces: spaces)
     onboarding = OnboardingWindowController(host: host, contentBlocking: contentBlocking)
     onboarding.onFinish = { [onboardingMenus] in onboardingMenus.end() }
@@ -116,6 +123,9 @@ final class NativeLayer {
       NativeLayer.logger.error("The main menu has no View menu; View › Hide Sidebar and Hide Toolbar aren't added")
     }
     toolbarItem = MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
+    if developerModeMenu.install(in: NSApp.mainMenu) == nil {
+      NativeLayer.logger.error("The View menu has no Developer menu; its developer mode item isn't added")
+    }
     // In place of Chromium's Tab menu, which the engine deleted, just after
     // Spaces.
     let tabsMenu = TabsMenu()

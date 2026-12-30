@@ -9459,6 +9459,9 @@
         }
       }
     },
+    "Console" : {
+      "comment" : "Tooltip of the developer bar's button that opens the developer tools on their Console panel."
+    },
     "Content blocking" : {
       "comment" : "Settings › Privacy: the heading above the switches that block ads, trackers and cookie banners."
     },
@@ -12763,6 +12766,12 @@
           }
         }
       }
+    },
+    "Developer bar" : {
+      "comment" : "VoiceOver label of the bar above a page in developer mode, with its full address and developer tools."
+    },
+    "Developer Mode" : {
+      "comment" : "Label of a switch in the Site Control Center. While it's on, the pages of this website show under a bar with their full address and developer tools."
     },
     "Discard Changes" : {
       "comment" : "Button in the Link Rules dialog. Closes it, dropping its changes.",
@@ -16944,6 +16953,9 @@
         }
       }
     },
+    "Inspect Element" : {
+      "comment" : "Tooltip of the developer bar's button that opens the developer tools to pick an element of the page and look at its code."
+    },
     "Installing extensions…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
@@ -18958,6 +18970,9 @@
           }
         }
       }
+    },
+    "Network" : {
+      "comment" : "Tooltip of the developer bar's button that opens the developer tools on their Network panel."
     },
     "New" : {
       "comment" : "What VoiceOver reads for the + button at the bottom of the sidebar, which opens a menu of things to create.",
@@ -21934,6 +21949,9 @@
           }
         }
       }
+    },
+    "Page address" : {
+      "comment" : "VoiceOver label of the developer bar's address field, while the page's address is edited in the bar."
     },
     "Pane toolbar" : {
       "comment" : "VoiceOver label of the toolbar above one page of a split view.",
@@ -30013,6 +30031,12 @@
     },
     "Trackers" : {
       "comment" : "Customize Ad Block Lists dialog: the heading above the filter lists that block trackers."
+    },
+    "Turn Off Developer Mode for This Site" : {
+      "comment" : "View › Developer menu item, and item of the developer bar's context menu, while developer mode is on for the page's website. Turns it off."
+    },
+    "Turn On Developer Mode for This Site" : {
+      "comment" : "View › Developer menu item. Turns on developer mode for the page's website, which shows a bar with its full address and developer tools above it."
     },
     "Turn “%@” into Space" : {
       "comment" : "Menu item of a folder in the sidebar. Makes a new Space of its tabs. The placeholder is the folder's name.",

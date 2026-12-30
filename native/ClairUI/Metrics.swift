@@ -523,6 +523,23 @@ enum Metrics {
     static let hostPadding: CGFloat = 6.5
   }
 
+  /// The developer bar: a page header taller than the toolbar, as Arc's
+  /// (docs/reference/arc-toolbar.md, "Developer Mode").
+  enum DeveloperBar {
+    /// Above and below its controls, for Arc's 40 pt.
+    static let verticalInset: CGFloat = 8
+    static let height = IconButton.toolbarHeight + 2 * verticalInset
+    /// The URL's: 6.5 pt a character in Arc.
+    static let urlFont = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+    /// The line between two groups of controls, and the room it takes.
+    static let lineSize = NSSize(width: 1, height: 20)
+    static let lineRoom: CGFloat = 9
+    /// The stripes, at 45°: each one's width along the bar, and from one to
+    /// the next.
+    static let stripeWidth: CGFloat = 21
+    static let stripePitch: CGFloat = 45
+  }
+
   /// The window's own margins, as in Arc.
   enum Window {
     /// The card's inset at the top, trailing and bottom edges with the

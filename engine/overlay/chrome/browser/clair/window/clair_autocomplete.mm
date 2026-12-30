@@ -185,10 +185,11 @@ bool IsBookmarked(bookmarks::BookmarkModel* model, const GURL& url) {
   return model && model->loaded() && bookmarks::IsBookmarkedByUser(model, url);
 }
 
+// `switches` is whether choosing the match switches to a tab that shows it.
 ClairSuggestionKind KindOf(const AutocompleteMatch& match,
+                           bool switches,
                            bookmarks::BookmarkModel* bookmark_model) {
-  if (match.has_tab_match.value_or(false) ||
-      match.type == omnibox::AutocompleteMatchType::kOpenTab) {
+  if (switches || match.type == omnibox::AutocompleteMatchType::kOpenTab) {
     return ClairSuggestionKindOpenTab;
   }
   if (AutocompleteMatch::IsSearchType(match.type)) {
@@ -317,6 +318,13 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
 - (bookmarks::BookmarkModel*)bookmarkModel {
   Profile* profile = self.profile;
   return profile ? BookmarkModelFactory::GetForBrowserContext(profile) : nullptr;
+}
+
+// Whether the rows are the command bar's: with those that switch to an open
+// tab and the site search the first offers. The developer bar's are Chromium's
+// alone.
+- (BOOL)isForCommandBar {
+  return _mode != ClairCommandBarModeAddressBar;
 }
 
 - (NSString*)keyword {
@@ -625,8 +633,8 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
   [self queryText:text];
 }
 
-// With an empty query, the window's other tabs by last use, then the profile's
-// most visited sites. ungoogled-chromium's zero-suggest has no remote source,
+// With an empty query, the window's other tabs by last use, in the command bar,
+// then the profile's most visited sites. ungoogled-chromium's zero-suggest has no remote source,
 // so this list is built here.
 - (void)showEmptyQueryList {
   _showsEmptyQueryList = YES;
@@ -636,7 +644,7 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
   }
   _destinations.clear();
   NSMutableArray<id<ClairSuggestion>>* suggestions = [NSMutableArray array];
-  if (_browserWindow) {
+  if (_browserWindow && self.isForCommandBar) {
     TabStripModel* strip = _browserWindow->browser()->tab_strip_model();
     std::vector<content::WebContents*> tabs;
     // Switching to the tab already shown would do nothing.
@@ -760,7 +768,9 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
       continue;
     }
     ClairChromiumSuggestion* suggestion = [[ClairChromiumSuggestion alloc] init];
-    suggestion.kind = KindOf(match, bookmark_model);
+    const bool switches =
+        self.isForCommandBar && match.has_tab_match.value_or(false);
+    suggestion.kind = KindOf(match, switches, bookmark_model);
     // The row's title, as the omnibox shows it first: a page's title comes
     // in `description`, with `swap_contents_and_description` set
     // (command-bar spec, "Suggestions from Chromium's autocomplete").
@@ -773,7 +783,7 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
     suggestion.fieldText = AutocompleteMatch::IsSearchType(match.type)
                                ? suggestion.contents
                                : [self fieldTextOfURL:match.destination_url];
-    suggestion.hasTabMatch = match.has_tab_match.value_or(false);
+    suggestion.hasTabMatch = switches;
     // Searches keep the magnifier, as in Arc, and bookmarked pages show the
     // bookmark icon without waiting on the favicon database.
     if (suggestion.kind != ClairSuggestionKindSearch &&
@@ -781,9 +791,11 @@ const TemplateURL* SiteSearchStartingWith(const std::u16string& text,
       suggestion.icon = [self faviconForPageURL:match.destination_url];
     }
     GURL keywordSite;
-    std::u16string offered = match.associated_keyword;
+    std::u16string offered =
+        self.isForCommandBar ? match.associated_keyword : std::u16string();
     // The first row also offers a site search the text only starts.
-    if (offered.empty() && suggestions.count == 0 && !_keyword && service) {
+    if (self.isForCommandBar && offered.empty() && suggestions.count == 0 &&
+        !_keyword && service) {
       if (const TemplateURL* engine = SiteSearchStartingWith(
               _controller->input().text(), service)) {
         offered = engine->keyword();

@@ -60,6 +60,7 @@
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/apple/url_conversions.h"
+#include "net/base/url_util.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
@@ -736,6 +737,11 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
   CHECK([NSThread isMainThread]);
   const std::string site = clair::SiteOf(net::GURLWithNSURL(url));
   return site.empty() ? nil : base::SysUTF8ToNSString(site);
+}
+
+- (BOOL)isLocalURL:(NSURL*)url {
+  CHECK([NSThread isMainThread]);
+  return net::IsLocalhost(net::GURLWithNSURL(url));
 }
 
 // --- Content blocking ---

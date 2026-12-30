@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
@@ -31,6 +30,7 @@
 #include "chrome/browser/clair/clair_profiles.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/devtools/devtools_contents_resizing_strategy.h"
+#include "chrome/browser/devtools/devtools_toggle_action.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
@@ -38,10 +38,8 @@
 #include "chrome/browser/ssl/chrome_security_state_util.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/bubble_anchor_util.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
-#include "chrome/browser/ui/page_info/page_info_dialog.h"
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
@@ -61,6 +59,7 @@
 #include "components/tabs/public/tab_context_menu_command.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/url_formatter.h"
+#include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -1060,9 +1059,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 
 - (void)showPageInfoAtAnchor:(ClairAnchorKind)kind
                    indicator:(ClairTabIndicators)indicator {
-  TabStripModel* strip = self.tabStrip;
-  content::WebContents* active = strip ? strip->GetActiveWebContents() : nullptr;
-  if (!active) {
+  if (!_browserWindow) {
     return;
   }
   std::optional<ContentSettingsType> type;
@@ -1075,8 +1072,42 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
       type = ContentSettingsType::GEOLOCATION;
     }
   }
-  ShowPageInfoDialog(active, base::DoNothing(),
-                     bubble_anchor_util::Anchor::kLocationBar, type);
+  // An indicator's page info hangs from the site controls, as every other.
+  _browserWindow->ShowPageInfo(kind == ClairAnchorKindSiteInfo
+                                   ? ClairAnchorKindSiteInfo
+                                   : ClairAnchorKindSiteControls,
+                               type);
+}
+
+// --- ClairBrowser: DevTools ---
+
+- (void)toggleDevToolsPanel:(ClairDevToolsPanel)panel {
+  TabStripModel* strip = self.tabStrip;
+  content::WebContents* active = strip ? strip->GetActiveWebContents() : nullptr;
+  if (!active) {
+    return;
+  }
+  switch (panel) {
+    case ClairDevToolsPanelConsole:
+      [self runCommand:IDC_DEV_TOOLS_CONSOLE];
+      return;
+    case ClairDevToolsPanelInspect:
+      [self runCommand:IDC_DEV_TOOLS_INSPECT];
+      return;
+    case ClairDevToolsPanelNetwork:
+      break;
+  }
+  // Chromium has no command for the Network panel. This is what its Console
+  // command does, with the panel named as DevTools opens.
+  if (DevToolsWindow::GetInstanceForInspectedWebContents(active)) {
+    DevToolsWindow::ToggleDevToolsWindow(
+        self.browser, DevToolsToggleAction::Show(),
+        DevToolsOpenedByAction::kPinnedToolbarButton);
+    return;
+  }
+  DevToolsWindow::OpenDevToolsWindow(
+      active, /*profile=*/nullptr, DevToolsOpenedByAction::kPinnedToolbarButton,
+      content::DevToolsManagerDelegate::DevToolsOptions("network"));
 }
 
 // --- ClairBrowser: extensions ---

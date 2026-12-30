@@ -116,9 +116,38 @@ From the accessibility tree, in a 960 pt window whose card ends at x = 950:
 - **Sidebar mode:** with the toolbar off, Arc's sidebar shows no row of
   extension icons.
 
-## Localhost pages
+## Developer Mode
 
-With the toolbar on, Arc shows its own **Developer Mode** toolbar for `localhost` pages in place of the normal one: a striped bar with the full URL and developer tools.
+Arc shows its own **Developer Mode** toolbar for `localhost` pages in place of the normal one. The sizes and colours are from window screenshots of 2026-11-25, in Light Mode, at 1 px per point, so to about ±0.5 pt.
+
+![Developer Mode on a localhost page, the pointer on the split button](pictures/developer-mode.jpg)
+
+**The bar:**
+
+- **Size and background:** 40 pt tall from the card's top, where the normal toolbar is 32. Here it's near white, (246, 248, 253) to (252, 251, 255), in faint diagonal stripes: each about 22 pt wide, at 45°, running down to the right, and only about 2 levels of 255 apart. It follows the Space's colour, not the page's.
+- **Leading end:** the Site Settings button, an "i" here and a lock on other sites, centred 22 pt from the card's leading edge, then the full URL, with its scheme and port, from 42 pt. The URL is left-aligned and monospaced, about 6.5 pt a character. It's edited in place, on a click or with `Cmd+L`.
+- **Trailing end,** centres from the card's trailing edge: Copy Link 332, a line, Capture Window (a picture frame) 276 and Capture (a camera) 248.5, a line, Toggle Console 203.5, Toggle Network Panel (a globe) 175.5 and Inspect Element (crosshairs) 148, a line, Extensions Menu (a puzzle piece) 103, the two pinned extensions 75.5 and 47.5, and Split View Menu 19.5. Buttons in a group are about 28 pt apart. The glyphs are dark blue, as the folder's icon in the sidebar is.
+- **In a split,** the pane's header is this bar with × at its end. A pane that isn't focused keeps all its buttons ([split-drag-onto-page.jpg](pictures/split-drag-onto-page.jpg) has the bar at half the width, without ×).
+- **Not in the bar** while the sidebar is shown: the sidebar toggle, back, forward, reload and site controls.
+
+**Editing the URL with `Cmd+L`,** measured in Arc 1.174.1 on 2026-11-22, from full-screen captures at 2 px per point:
+
+- **One panel** covers the bar and drops across the page, exactly as wide as the card, its top on the bar's. It has a 1 px dark outline with a light rim inside it, and a long soft shadow: on a white page about 169 of 255 just under it, and about 218 at 50 pt down.
+- **First row:** the bar's 40 pt, with the bar's glyph where the bar has it and the URL, all selected, in the bar's monospaced font. Then a 0.5 pt hairline, as wide as the panel.
+- **Suggestions:** the command bar's rows, titles with their addresses, 46 pt tall and 50 pt apart, inset 10. The first starts 6 pt under the hairline, and 11.5 pt follow the last: 303.5 pt in all with five rows.
+
+**The sidebar:**
+
+- **Top row:** the sidebar toggle, back, forward and reload stay in it, with the toolbar on or off. A ⌄ after reload lists Reload, Refresh (Ignore Cache) and Clear Cookies and Refresh. In the picture the URL field shows too, reading `localhost`.
+- **Rows:** every row of a site in Developer Mode has the host and port under its title, such as `localhost:8765`. The open tab's row also has a dashed outline, about 2 pt wide, yellow and near black in turn, about 6 pt each. A split's row has neither.
+
+**Turning it on and off:**
+
+- **By default** it's on for `localhost`, `127.0.0.1` and `*.localhost`, on any port, and off for `[::1]` and every other site.
+- **From** the [Site Control Center](arc-page.md#the-site-control-center), first under "Settings", or View › Developer › "Turn on Developer Mode for this site" ("Turn off…" while it's on), on `Ctrl+D`. In Settings › Shortcuts that key is set to "Use Both", which the page and Arc share.
+- **Kept by host,** in `StorableDeveloperModeState.json`: `enabledHosts`, and `disabledDefaultHosts` for the local ones turned off.
+
+Not observed: what a click on the URL lists, the bar with the sidebar hidden, Dark Mode, a long URL or a narrow window, a pinned tab or a favorite, and a Peek of a `localhost` page with the bar.
 
 ## Not observed
 

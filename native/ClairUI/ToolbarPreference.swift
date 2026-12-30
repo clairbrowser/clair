@@ -58,22 +58,42 @@ struct ToolbarPreference {
 struct PageHeaderPolicy: Equatable {
   /// Whether each pane shows a header above its page.
   let panesShowHeader: Bool
-  /// Whether the sidebar shows its full top row with the hide-sidebar
-  /// button, the URL field and the pinned extensions: while the toolbar is
-  /// off, a split's pane headers included, as in Arc, so the sidebar doesn't
-  /// shift as the user moves between a split and other tabs.
-  let sidebarShowsControls: Bool
-  /// Whether the sidebar's top row shows back, forward and reload: only while
-  /// no pane shows a header.
+  /// Whether a Peek shows its own toolbar, which a developer mode page's bar
+  /// under it doesn't bring.
+  let peekShowsToolbar: Bool
+  /// Whether the sidebar shows the URL field and the pinned extensions: while
+  /// the toolbar is off, a split's pane headers included, as in Arc, so the
+  /// sidebar doesn't shift as the user moves between a split and other tabs.
+  let sidebarShowsURLField: Bool
+  /// Whether the sidebar's top row holds buttons, the hide-sidebar button
+  /// first: beside the URL field, and as in Arc beside a developer mode page
+  /// outside a split, whatever the toolbar preference, while the sidebar is
+  /// shown.
+  let sidebarShowsButtons: Bool
+  /// Whether back, forward and reload are among them: not in a split, whose
+  /// pane headers hold them.
   let sidebarShowsNavigation: Bool
   /// The pane whose header leads with the sidebar toggle, if any: the
-  /// leading pane, while the sidebar's top row doesn't hold the toggle.
+  /// leading pane, while the sidebar's top row doesn't hold the toggle, or
+  /// is hidden beside a developer bar.
   let togglePane: Int?
+  /// Whether a developer bar holds back, forward and reload: a pane's always,
+  /// and a page's while the sidebar, which holds them otherwise, is hidden.
+  let developerBarShowsNavigation: Bool
 
-  init(showsToolbar: Bool, paneCount: Int) {
-    panesShowHeader = showsToolbar || paneCount > 1
-    sidebarShowsControls = !showsToolbar
-    sidebarShowsNavigation = !panesShowHeader
-    togglePane = showsToolbar ? 0 : nil
+  /// `isDeveloperPage` is whether the one page shown is in developer mode; in
+  /// a split it changes nothing here. A sidebar revealed is hidden: it has
+  /// the top row it has over any page, so the row stays as the user goes
+  /// between tabs in it.
+  init(showsToolbar: Bool, paneCount: Int, isDeveloperPage: Bool = false, isSidebarHidden: Bool = false) {
+    let isSplit = paneCount > 1
+    let isDeveloperPage = isDeveloperPage && !isSplit
+    panesShowHeader = showsToolbar || isSplit || isDeveloperPage
+    peekShowsToolbar = showsToolbar || isSplit
+    sidebarShowsURLField = !showsToolbar
+    sidebarShowsButtons = !showsToolbar || isDeveloperPage && !isSidebarHidden
+    sidebarShowsNavigation = sidebarShowsButtons && !isSplit
+    togglePane = (isDeveloperPage ? isSidebarHidden : showsToolbar) ? 0 : nil
+    developerBarShowsNavigation = isSplit || isSidebarHidden
   }
 }

@@ -82,6 +82,16 @@ enum Harness {
     try require(result.status == 0, "Couldn't set ClairShowsToolbar: \(result.output)")
   }
 
+  /// Turns developer mode off for the pages this suite serves, which come from
+  /// this Mac and so have it on by default: a test sees the toolbar and rows of
+  /// any website's page. With `on`, for a test of the mode, the default stays.
+  /// Written before launch, as the restore setting is.
+  static func setDeveloperMode(_ on: Bool) throws {
+    let sites = on ? [] : ["127.0.0.1", "localhost"]
+    let result = try run("/usr/bin/defaults", ["write", bundleID, "ClairDeveloperModeOffSites", "-array"] + sites)
+    try require(result.status == 0, "Couldn't set ClairDeveloperModeOffSites: \(result.output)")
+  }
+
   /// Runs Clair in `language` with the region of `locale`, whatever the
   /// machine's: English and the United States unless a test says otherwise, so
   /// tests can name controls by their English text.
@@ -217,12 +227,13 @@ final class Browser {
   /// with search suggestions off, so the command bar's rows don't depend on
   /// Google. Unless `waitsForPage` is false, it also waits for a page, which
   /// a launch that shows onboarding has none of. `allowsFirstRun` and
-  /// `listServer` are launchArguments', and `language` and `locale` are
-  /// setLanguage's.
+  /// `listServer` are launchArguments', `language` and `locale` are
+  /// setLanguage's, and `developerMode` is setDeveloperMode's.
   func start(
     feed: String? = nil, idleSeconds: Int = 3600, arguments: [String] = [],
     searchSuggestions: Bool = false, environment: [String: String] = [:], waitsForPage: Bool = true,
-    allowsFirstRun: Bool = false, listServer: String? = nil, language: String = "en", locale: String = "en_US"
+    allowsFirstRun: Bool = false, listServer: String? = nil, language: String = "en", locale: String = "en_US",
+    developerMode: Bool = false
   ) async throws {
     if !searchSuggestions, !FileManager.default.fileExists(atPath: preferencesFile.path) {
       try FileManager.default.createDirectory(
@@ -231,6 +242,7 @@ final class Browser {
       try JSONSerialization.data(withJSONObject: preferences).write(to: preferencesFile)
     }
     try Harness.setLanguage(language, locale: locale)
+    try Harness.setDeveloperMode(developerMode)
     ui.launchArguments = try launchArguments(allowsFirstRun: allowsFirstRun, listServer: listServer) + arguments
     ui.launchEnvironment["CLAIR_TEST_UPDATE_IDLE_SECONDS"] = String(idleSeconds)
     // run.sh turns on Clair's layout check, and fails the run when Clair logs

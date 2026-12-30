@@ -40,6 +40,13 @@ final class WindowOverlaysView: NSView {
   /// window and above every other overlay; empty without a notice.
   let noticeView: NoticePopupView
   var commandBarView: CommandBarPanelView? { didSet { replace(oldValue, with: commandBarView) } }
+  /// The panel over the developer bar while its URL is edited. Set by
+  /// `showAddressPanel(_:over:)`.
+  private(set) var addressPanel: DeveloperAddressPanelView?
+  /// Called with a press elsewhere than on the panel over the developer bar,
+  /// which goes on to what's there.
+  var onPressOutsideAddress: (() -> Void)?
+  private let addressMonitors = EventMonitors()
   private let commandBarScrim = ClickCatcherView()
   /// Called when the scrim behind the command bar is clicked.
   var onScrimClick: (() -> Void)? {
@@ -154,6 +161,37 @@ final class WindowOverlaysView: NSView {
     updateCommandBarPlace()
     updateCommandBarMonitoring()
     needsUpdateConstraints = true
+  }
+
+  /// Shows `panel` over `header`, or takes away the one that shows.
+  func showAddressPanel(_ panel: DeveloperAddressPanelView?, over header: PageHeaderView?) {
+    addressPanel?.removeFromSuperview()
+    addressPanel = panel
+    addressMonitors.removeAll()
+    guard let panel, let header else { return }
+    addSubview(constrained: panel, positioned: .below, relativeTo: commandBarScrim)
+    // As wide as the header, which is the card's width, with the URL where the
+    // header has it. Not "i" too, which a narrow header leaves out.
+    NSLayoutConstraint.activate([
+      panel.topAnchor.constraint(equalTo: header.topAnchor),
+      panel.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+      Self.holding(panel.trailingAnchor.constraint(equalTo: header.trailingAnchor), below: 0),
+      Self.holding(panel.field.leadingAnchor.constraint(equalTo: header.host.label.leadingAnchor), below: 5),
+    ])
+    addressMonitors.add(
+      NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
+        [weak self] event in
+        self?.addressPressBegan(event)
+        return event
+      })
+  }
+
+  func addressPressBegan(_ event: NSEvent) {
+    guard let addressPanel, let window, event.window === window, let frame = window.contentView?.superview
+    else { return }
+    let hit = window.contentView?.hitTest(frame.convert(event.locationInWindow, from: nil))
+    guard hit?.isDescendant(of: addressPanel) != true else { return }
+    onPressOutsideAddress?()
   }
 
   /// The constraints that place an overlay, made as it's added.

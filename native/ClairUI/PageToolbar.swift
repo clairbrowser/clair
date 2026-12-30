@@ -19,6 +19,17 @@ enum PageHeaderContent: Equatable {
   /// under the pointer, also reload, the split button, site controls, pinned
   /// extensions and indicators.
   case pane(leading: Bool, toggle: Bool, expanded: Bool)
+  /// The developer bar (`developer-mode`), in place of the tab's toolbar or
+  /// of the header of the split's pane `pane`: the sidebar toggle with
+  /// `toggle`, back, forward and reload with `navigation`, the site info
+  /// button, the whole URL, copy link, the DevTools buttons, then what ends
+  /// the toolbar, and × in a pane. It's the same focused or not.
+  case developer(navigation: Bool, toggle: Bool, pane: Int?)
+
+  var isDeveloper: Bool {
+    if case .developer = self { return true }
+    return false
+  }
 
   /// Whether it leads with the sidebar toggle: the tab's toolbar, and the
   /// leading pane's header while the toolbar preference is on.
@@ -27,11 +38,19 @@ enum PageHeaderContent: Equatable {
     case .tab: true
     case .peek: false
     case .pane(_, let toggle, _): toggle
+    case .developer(_, let toggle, _): toggle
     }
   }
-  var showsReload: Bool {
-    if case .pane(_, _, let expanded) = self { return expanded }
+  var showsBackAndForward: Bool {
+    if case .developer(let navigation, _, _) = self { return navigation }
     return true
+  }
+  var showsReload: Bool {
+    switch self {
+    case .tab, .peek: true
+    case .pane(_, _, let expanded): expanded
+    case .developer(let navigation, _, _): navigation
+    }
   }
   var showsSiteControls: Bool {
     if case .pane(_, _, let expanded) = self { return expanded }
@@ -41,8 +60,11 @@ enum PageHeaderContent: Equatable {
   var showsIndicators: Bool { self != .peek && showsSiteControls }
   var showsSplitButton: Bool { self != .peek && showsSiteControls }
   var showsClose: Bool {
-    if case .pane = self { return true }
-    return false
+    switch self {
+    case .tab, .peek: false
+    case .pane: true
+    case .developer(_, _, let pane): pane != nil
+    }
   }
 
   /// Whether `other` is the same pane's header with its controls expanded
@@ -59,6 +81,7 @@ enum PageHeaderContent: Equatable {
     case .tab: "clair.toolbar"
     case .peek: "clair.peekToolbar"
     case .pane(let leading, _, _): "clair.paneToolbar.\(leading ? 0 : 1)"
+    case .developer(_, _, let pane): pane.map { "clair.paneToolbar.\($0)" } ?? "clair.developerBar"
     }
   }
 
@@ -76,7 +99,11 @@ enum PageHeaderContent: Equatable {
       String(
         localized: "Peek toolbar", bundle: #bundle,
         comment: "VoiceOver label of the toolbar above a Peek, the preview of a link opened over the page.")
-    case .pane:
+    case .developer(_, _, nil):
+      String(
+        localized: "Developer bar", bundle: #bundle,
+        comment: "VoiceOver label of the bar above a page in developer mode, with its full address and developer tools.")
+    case .pane, .developer:
       String(
         localized: "Pane toolbar", bundle: #bundle,
         comment: "VoiceOver label of the toolbar above one page of a split view.")
@@ -183,11 +210,14 @@ struct PageHeaderState: Equatable {
     }
     let tab = model.tab(inHeader: slot)
     hasTab = tab != nil
-    let display = URLDisplay.address(for: tab, full: model.showsFullURL)
+    // The developer bar has the whole URL whatever the preference, and says
+    // nothing of the connection: page info does.
+    let isDeveloper = content.isDeveloper
+    let display = URLDisplay.address(for: tab, full: isDeveloper || model.showsFullURL)
     address = display ?? URLDisplay.Address(host: URLDisplay.placeholder)
     fullURL = URLDisplay.address(for: tab, full: true)?.text
     isPlaceholder = display == nil
-    showsNotSecure = URLDisplay.showsNotSecure(for: tab)
+    showsNotSecure = !isDeveloper && URLDisplay.showsNotSecure(for: tab)
     let tabIndicators = tab?.indicators ?? []
     indicators = URLFieldView.indicatorSymbols.map { $0.0 }.filter { tabIndicators.contains($0) }
     extensionIDs = model.pinnedExtensionActions.map(\.extensionID)
@@ -204,15 +234,23 @@ struct PageHeaderState: Equatable {
   }
 
   /// Which of the toolbar's groups the header in `slot` shows, from the
-  /// little of the model it depends on: the split, the toolbar preference
-  /// and the pane whose header the pointer is near.
+  /// little of the model it depends on: the split, the toolbar preference,
+  /// whether its page is in developer mode and the pane whose header the
+  /// pointer is near.
   @MainActor
   static func content(model: BrowserWindowModel, slot: PageHeaderSlot) -> PageHeaderContent {
     switch slot {
     case .peek:
       return .peek
     case .pane(let index):
-      guard let split = model.shownSplit else { return .tab }
+      let split = model.shownSplit
+      if model.isInDeveloperMode(model.tab(inHeader: slot)) {
+        let policy = model.headerPolicy
+        return .developer(
+          navigation: policy.developerBarShowsNavigation, toggle: policy.togglePane == index,
+          pane: split == nil ? nil : index)
+      }
+      guard let split else { return .tab }
       return .pane(
         leading: index == 0, toggle: model.headerPolicy.togglePane == index,
         expanded: split.focusedIndex == index || model.hoveredPane == index)

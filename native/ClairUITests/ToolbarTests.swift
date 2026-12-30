@@ -35,7 +35,7 @@ struct ToolbarPreferenceTests {
     #expect(first.model.showsPageHeader && second.model.showsPageHeader)
     ToolbarPreference(defaults: defaults).isOn = false
     #expect(!first.model.showsPageHeader && !second.model.showsPageHeader)
-    #expect(first.model.sidebarShowsControls && second.model.sidebarShowsControls)
+    #expect(first.model.sidebarShowsURLField && second.model.sidebarShowsURLField)
     // A window opened afterwards starts without it too.
     #expect(!makeWindow().model.showsPageHeader)
     ToolbarPreference(defaults: defaults).isOn = true
@@ -56,7 +56,7 @@ struct ToolbarPreferenceTests {
   func onePaneFollowsThePreference(showsToolbar: Bool) {
     let policy = PageHeaderPolicy(showsToolbar: showsToolbar, paneCount: 1)
     #expect(policy.panesShowHeader == showsToolbar)
-    #expect(policy.sidebarShowsControls == !showsToolbar)
+    #expect(policy.sidebarShowsURLField == !showsToolbar)
     #expect(policy.sidebarShowsNavigation == !showsToolbar)
     #expect(policy.togglePane == (showsToolbar ? 0 : nil))
   }
@@ -68,9 +68,35 @@ struct ToolbarPreferenceTests {
   func twoPanesAlwaysShowHeaders(showsToolbar: Bool) {
     let policy = PageHeaderPolicy(showsToolbar: showsToolbar, paneCount: 2)
     #expect(policy.panesShowHeader)
-    #expect(policy.sidebarShowsControls == !showsToolbar)
+    #expect(policy.sidebarShowsURLField == !showsToolbar)
     #expect(!policy.sidebarShowsNavigation)
     #expect(policy.togglePane == (showsToolbar ? 0 : nil))
+  }
+
+  /// One developer mode page (developer-mode, "Navigation with the sidebar
+  /// shown", "… hidden" and "The revealed sidebar beside developer mode
+  /// pages"): the bar shows whatever the preference, and the navigation is in
+  /// the sidebar's top row while the sidebar is shown, and in the bar while
+  /// it's hidden. A hidden sidebar's top row is what it is over any page.
+  @Test(arguments: [true, false], [true, false])
+  func aDeveloperPageHasTheBar(showsToolbar: Bool, isSidebarHidden: Bool) {
+    let policy = PageHeaderPolicy(
+      showsToolbar: showsToolbar, paneCount: 1, isDeveloperPage: true, isSidebarHidden: isSidebarHidden)
+    #expect(policy.panesShowHeader && policy.peekShowsToolbar == showsToolbar)
+    #expect(policy.sidebarShowsURLField == !showsToolbar)
+    #expect(policy.sidebarShowsButtons == (!isSidebarHidden || !showsToolbar))
+    #expect(policy.sidebarShowsNavigation == policy.sidebarShowsButtons)
+    #expect(policy.developerBarShowsNavigation == isSidebarHidden)
+    #expect(policy.togglePane == (isSidebarHidden ? 0 : nil))
+  }
+
+  /// In a split the developer pane's bar keeps the navigation, and the rest is
+  /// as in any split.
+  @Test(arguments: [true, false])
+  func aSplitIsTheSameWithADeveloperPage(showsToolbar: Bool) {
+    let policy = PageHeaderPolicy(showsToolbar: showsToolbar, paneCount: 2, isDeveloperPage: true)
+    #expect(policy == PageHeaderPolicy(showsToolbar: showsToolbar, paneCount: 2))
+    #expect(policy.developerBarShowsNavigation && policy.sidebarShowsButtons == !showsToolbar)
   }
 
   @Test func theModelFollowsThePolicy() {
@@ -85,11 +111,11 @@ struct ToolbarPreferenceTests {
     let mail = browser.addTab(title: "Mail")
     let news = browser.addTab(title: "News")
     let model = controller.model
-    #expect(!model.showsPageHeader && model.sidebarShowsControls)
+    #expect(!model.showsPageHeader && model.sidebarShowsURLField)
     // A split shows both panes' headers.
     browser.makeSplit(mail.tabID, with: news.tabID)
     #expect(model.paneCount == 2)
-    #expect(model.showsPageHeader && model.sidebarShowsControls && !model.sidebarShowsNavigation)
+    #expect(model.showsPageHeader && model.sidebarShowsURLField && !model.sidebarShowsNavigation)
     // Bubbles attach to the controls the user used last.
     #expect(!model.bubblesInSidebar)
     model.usedSidebarControls = true
@@ -161,6 +187,17 @@ struct ToolbarAnchorTests {
     #expect(resolver.anchor(for: .extensionAction, indicator: [], extensionID: "pinned").rect == toolbarPinned)
     // A left-out extension falls back to the site controls.
     #expect(resolver.anchor(for: .extensionAction, indicator: [], extensionID: "other").rect == toolbarSite)
+  }
+
+  /// Page info opened from the developer bar hangs from its "i", and from the
+  /// site controls where there's no bar.
+  @Test func pageInfoHangsFromTheSiteInfoButton() {
+    var resolver = resolver(sidebarInPlace: true, toolbarShown: true)
+    #expect(resolver.anchor(for: .siteInfo, indicator: [], extensionID: nil).rect == toolbarSite)
+    let siteInfo = CGRect(x: 233, y: 758, width: 32, height: 24)
+    resolver.toolbarControls[.siteInfo] = siteInfo
+    #expect(resolver.anchor(for: .siteInfo, indicator: [], extensionID: nil).rect == siteInfo)
+    #expect(resolver.anchor(for: .siteControls, indicator: [], extensionID: nil).rect == toolbarSite)
   }
 
   @Test func downloadsStayInTheSidebar() {

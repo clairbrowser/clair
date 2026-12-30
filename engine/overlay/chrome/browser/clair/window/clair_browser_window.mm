@@ -72,6 +72,7 @@
 #include "chrome/browser/ui/find_bar/find_bar_controller.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/page_info/page_info_dialog.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -3379,11 +3380,33 @@ void ClairBrowserWindow::ShowToast(const std::u16string& text) {
 }
 
 gfx::Rect ClairBrowserWindow::SiteControlsAnchorInScreen() const {
+  return AnchorInScreen(ClairAnchorKindSiteControls);
+}
+
+gfx::Rect ClairBrowserWindow::PageInfoAnchorInScreen() const {
+  return AnchorInScreen(page_info_anchor_);
+}
+
+void ClairBrowserWindow::ShowPageInfo(ClairAnchorKind anchor,
+                                      std::optional<ContentSettingsType> type) {
+  content::WebContents* active =
+      browser_->tab_strip_model()->GetActiveWebContents();
+  if (!active) {
+    return;
+  }
+  // Chromium asks for the anchor's place, through clair::PageInfoAnchorRect,
+  // before ShowPageInfoDialog returns.
+  base::AutoReset<ClairAnchorKind> from(&page_info_anchor_, anchor);
+  ShowPageInfoDialog(active, base::DoNothing(),
+                     bubble_anchor_util::Anchor::kLocationBar, type);
+}
+
+gfx::Rect ClairBrowserWindow::AnchorInScreen(ClairAnchorKind kind) const {
   id<ClairWindow> window = clair_window_;
   if (!window) {
     return gfx::Rect(GetBounds().origin(), gfx::Size());
   }
-  const ClairAnchor anchor = [window anchorForKind:ClairAnchorKindSiteControls
+  const ClairAnchor anchor = [window anchorForKind:kind
                                          indicator:ClairTabIndicatorsNone
                                        extensionID:nil];
   return gfx::ScreenRectFromNSRect(

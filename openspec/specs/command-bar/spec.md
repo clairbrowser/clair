@@ -31,6 +31,10 @@ Cmd+L, File > Open Location Bar and a click on the URL field SHALL open the comm
 - **WHEN** a window shows no tab, and the user presses Cmd+L, types `example.org` and presses Return
 - **THEN** a tab opens `https://example.org/` at the top of the tab list, and it is active
 
+#### Scenario: Over a developer bar
+- **WHEN** the active tab's page is in developer mode and the user presses Cmd+L
+- **THEN** the command bar stays closed, and the URL is edited in the developer bar (`developer-mode`)
+
 #### Scenario: Pressing Cmd+L again
 - **WHEN** the user presses Cmd+L twice
 - **THEN** the second press closes the command bar and the active tab is unchanged

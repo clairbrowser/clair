@@ -25,6 +25,7 @@ struct PinWindow {
     browser = FakeBrowser(host: host, profileKind: profileKind)
     controller = BrowserWindowController(
       browser: browser, spaces: browser.spaces, protectedMedia: ProtectedMediaModel(siteOf: FakeHost.site),
+      developerMode: .fake(defaults),
       contentBlocking: ContentBlockingModel(host: host, spaces: browser.spaces),
       preferences: SidebarPreferences(defaults: defaults), peekPreference: PeekPreference(defaults: defaults),
       pinsPreferences: PinsPreferences(defaults: defaults),

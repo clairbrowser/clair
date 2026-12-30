@@ -40,6 +40,14 @@ class TabListTitleCell: TabListCell {
   private(set) var recordingDot: RecordingDotView?
   /// The ring of a tab that another page shares, made the same way.
   private(set) var sharedRing: SharedRowRingView?
+  /// The outline of the open tab in developer mode, made the same way.
+  private(set) var developerOutline: DeveloperRowOutlineView?
+  /// The line under the title: the page's host and port in developer mode, or
+  /// a pinned tab's Back to Pinned URL, made the same way.
+  private(set) var line: NSTextField?
+  private var lineEnd: NSLayoutConstraint?
+  /// The host and port of the row's page while it's in developer mode.
+  private(set) var developerHost: String?
   /// The title's end, by what shows after it.
   private var titleEnds: [Trailing: NSLayoutConstraint] = [:]
   /// The button's end: the pill's, or further in, before the badge.
@@ -160,15 +168,37 @@ class TabListTitleCell: TabListCell {
     ring.setHidden(!shows)
   }
 
-  /// The ring, on the row's fills and under what it holds.
+  /// Takes the host and port of the page at `url`, if `model` has it in
+  /// developer mode. Called from the row's layout, which reads both.
+  final func readDeveloperMode(_ model: DeveloperModeModel?, url: URL?, displayHost: String?) {
+    let isOn = model?.isOn(for: url) == true
+    developerHost = isOn ? URLDisplay.hostAndPort(url: url, displayHost: displayHost) : nil
+    updateDeveloperOutline()
+  }
+
+  /// Shows the outline on the row drawn as the open tab, unless the shared
+  /// tab's ring is in its place.
+  final func updateDeveloperOutline() {
+    let shows = developerHost != nil && showsActive && sharedRing?.isHidden != false
+    guard shows || developerOutline != nil else { return }
+    let outline = developerOutline ?? makeOnFill(DeveloperRowOutlineView())
+    developerOutline = outline
+    outline.setHidden(!shows)
+  }
+
   private func makeSharedRing() -> SharedRowRingView {
-    let ring = SharedRowRingView(cornerRadius: Metrics.Row.cornerRadius)
+    let ring = makeOnFill(SharedRowRingView(cornerRadius: Metrics.Row.cornerRadius))
+    sharedRing = ring
+    return ring
+  }
+
+  /// Puts `ring` on the row's fills and under what it holds.
+  private func makeOnFill<Ring: NSView>(_ ring: Ring) -> Ring {
     box.addSubview(constrained: ring, positioned: .below, relativeTo: leadingView ?? column)
     NSLayoutConstraint.activate([
       ring.leadingAnchor.constraint(equalTo: pill.leadingAnchor), ring.trailingAnchor.constraint(equalTo: pill.trailingAnchor),
       ring.topAnchor.constraint(equalTo: pill.topAnchor), ring.bottomAnchor.constraint(equalTo: pill.bottomAnchor),
     ])
-    sharedRing = ring
     return ring
   }
 
@@ -337,10 +367,30 @@ class TabListTitleCell: TabListCell {
     hideWithoutRoom()
   }
 
+  /// Shows `text` in small secondary text under the title, or no line. Going,
+  /// the line keeps its text while it fades.
+  final func showLine(_ text: String?, animated: Bool = false) {
+    if let text {
+      let line = line ?? makeLine()
+      if line.stringValue != text { line.stringValue = text }
+    }
+    guard let line, let lineEnd else { return }
+    showLine(line, endingBlock: lineEnd, text != nil, animated: animated)
+  }
+
+  private func makeLine() -> NSTextField {
+    let line = NSTextField.label(
+      font: .systemFont(ofSize: 11), color: .secondaryLabelColor, takesClicks: false)
+    line.isHidden = true
+    lineEnd = addLine(line)
+    self.line = line
+    return line
+  }
+
   /// Puts `line` under the title, as wide as the column; while it shows,
   /// the title and the line are centred in the row together. Returns the
   /// constraint that ends the block at the line, for `showLine`.
-  final func addLine(_ line: NSView) -> NSLayoutConstraint {
+  private func addLine(_ line: NSView) -> NSLayoutConstraint {
     column.addSubview(constrained: line)
     NSLayoutConstraint.activate([
       line.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: Self.lineGap),
@@ -353,7 +403,7 @@ class TabListTitleCell: TabListCell {
   /// Shows the line under the title, or not. Animated, the title slides up
   /// to make its room, or back down, while the line fades, in an animation
   /// group; without animation it ends one under way too.
-  final func showLine(_ line: NSView, endingBlock: NSLayoutConstraint, _ shows: Bool, animated: Bool = false) {
+  private func showLine(_ line: NSView, endingBlock: NSLayoutConstraint, _ shows: Bool, animated: Bool = false) {
     guard showsLine != shows || !animated else { return }
     let changes = showsLine != shows
     showsLine = shows
@@ -517,6 +567,8 @@ final class TabCell: TabListTitleCell {
     /// out; without them, `tab` and `peek` as given.
     var state: TabRowState?
     var peekState: TabRowState?
+    /// Which websites are in developer mode, which the row reads too.
+    var developerMode: DeveloperModeModel?
 
     /// The tab as it is now.
     var currentTab: any ClairTab { state?.tab ?? tab }
@@ -544,7 +596,7 @@ final class TabCell: TabListTitleCell {
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.tabRow")
     box.elementOrder = { [unowned self] in
-      [sharedRing, recordingDot, icon, speakerView, field, titleLabel, button, peekBadgeView]
+      [sharedRing, recordingDot, icon, speakerView, field, titleLabel, line, button, peekBadgeView]
     }
     button.show(
       "xmark",
@@ -621,6 +673,8 @@ final class TabCell: TabListTitleCell {
     let title = Content.shownTitle(of: tab)
     showTitle(title, hint: content.canPin ? .rename : .none)
     if box.accessibilityLabel() != title { box.setAccessibilityLabel(title) }
+    readDeveloperMode(content.developerMode, url: tab.url, displayHost: tab.displayHost)
+    showLine(developerHost)
     // The badge is made as the row's content needs it, never in a layout.
     if let peek = content.currentPeek { peekBadgeView?.show(peek) }
   }
@@ -628,6 +682,7 @@ final class TabCell: TabListTitleCell {
   override func hoverChanged() {
     guard let content else { return }
     pill.showRow(isActive: showsActive, isHovered: box.isHovered, isSelected: isSelected)
+    updateDeveloperOutline()
     // A field takes the button's room.
     setButtonHidden(!box.isHovered || content.rename != nil)
   }
@@ -808,6 +863,8 @@ final class PinCell: TabListTitleCell {
     /// lays out.
     var tabState: TabRowState?
     var peekState: TabRowState?
+    /// Which websites are in developer mode, which the row reads too.
+    var developerMode: DeveloperModeModel?
 
     var currentTab: (any ClairTab)? { tabState?.tab ?? tab }
     var currentPeek: (any ClairTab)? { peekState?.tab ?? peek }
@@ -824,12 +881,9 @@ final class PinCell: TabListTitleCell {
   /// The fill under the pointer of a row that is away from its pinned URL
   /// and isn't selected: from after the icon to the pill's end.
   private let awayFill = PillView()
-  private let backLabel = NSTextField.label(
-    String(
-      localized: "Back to Pinned URL", bundle: #bundle,
-      comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page."),
-    font: .systemFont(ofSize: 11), color: .secondaryLabelColor, takesClicks: false)
-  private var backLabelEnd: NSLayoutConstraint!
+  private static let backText = String(
+    localized: "Back to Pinned URL", bundle: #bundle,
+    comment: "A pinned tab's icon while the tab is away from its pinned page. Returns to that page.")
   /// Back to Pinned URL's place before the icon and its size, smaller while
   /// the recording dot shows, so it never covers the dot.
   private var backLeading: NSLayoutConstraint!
@@ -851,7 +905,6 @@ final class PinCell: TabListTitleCell {
     box.addSubview(constrained: backFill, positioned: .below, relativeTo: icon)
     box.addSubview(constrained: awayFill, positioned: .below, relativeTo: icon)
     box.addSubview(constrained: slash)
-    backLabelEnd = addLine(backLabel)
     box.addSubview(constrained: backButton, positioned: .below, relativeTo: button)
     let size = Metrics.PinnedRow.backButtonSize
     backLeading = backButton.leadingAnchor.constraint(
@@ -878,12 +931,11 @@ final class PinCell: TabListTitleCell {
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.pinRow")
     box.elementOrder = { [unowned self] in
-      [sharedRing, recordingDot, icon, slash, speakerView, field, titleLabel, backLabel, backButton, button, peekBadge]
+      [sharedRing, recordingDot, icon, slash, speakerView, field, titleLabel, line, backButton, button, peekBadge]
     }
     peekBadge.isHidden = true
     slash.isHidden = true
     backButton.isHidden = true
-    backLabel.isHidden = true
     backButton.onHover = { [weak self] _ in self?.hoverChanged() }
   }
 
@@ -971,7 +1023,21 @@ final class PinCell: TabListTitleCell {
     backButton.titleTooltip = TitleTooltip(title: title, hint: .backToPinnedURL)
     if box.accessibilityLabel() != title { box.setAccessibilityLabel(title) }
     if let peek = content.currentPeek { peekBadge.show(peek) }
+    // A pinned tab that isn't open goes by its pinned URL.
+    readDeveloperMode(content.developerMode, url: tab?.url ?? pin.url, displayHost: tab?.displayHost)
+    updateLine(animated: false)
   }
+
+  /// The line under the title: Back to Pinned URL under the pointer, or the
+  /// page's host and port in developer mode.
+  private func updateLine(animated: Bool) {
+    let text = isBackHovered ? Self.backText : developerHost
+    // A layout pass, whatever it's for, leaves a line on its way be.
+    guard animated || text != shownLine else { return }
+    shownLine = text
+    showLine(text, animated: animated)
+  }
+  private var shownLine: String?
 
   /// The page's icon, which turns into the pinned page's under the pointer,
   /// as Back to Pinned URL.
@@ -1006,9 +1072,12 @@ final class PinCell: TabListTitleCell {
     slash.setHidden(!look.showsSlash)
     // A cell given another row shows it at once: the line of the row before
     // doesn't fade out over this one.
-    showLine(
-      backLabel, endingBlock: backLabelEnd, isBackHovered,
-      animated: !isShowingAnotherRow && window?.isVisible == true && !reducesMotion())
+    if isShowingAnotherRow {
+      shownLine = nil
+      showLine(nil)
+    }
+    updateLine(animated: !isShowingAnotherRow && window?.isVisible == true && !reducesMotion())
+    updateDeveloperOutline()
   }
 
   /// What a pinned tab's row shows under the pointer. Away from its pinned

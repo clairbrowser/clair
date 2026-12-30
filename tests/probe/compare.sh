@@ -42,8 +42,8 @@ out="$work/compare"
 # together; before 8, `menu-new`, the system's menu, in place of
 # `panel-menu-new`, the plus menu's popover; before 9, none of the media
 # player's states; before 10, none of a window with no tab's page or toolbar,
-# or of an incognito window's page.
-capture_format=10
+# or of an incognito window's page; before 11, none of developer mode's.
+capture_format=11
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -205,6 +205,7 @@ insecure          LDN relaunched --insecure-host in_new_tab http://insecure.test
 insecure-hover    LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover clair.notSecure
 insecure-buttons  LD  relaunched --insecure-host in_new_tab http://insecure.test:8765/colour.html hover_in_sidebar clair.copyURL
 [toolbar]
+developer         LDN developer_mode rest
 top-split         LDN with_split rest
 top-split-pane    LD  with_split hover clair.paneToolbar.1
 top-split-reload  LD  with_split hover clair.reload
@@ -325,6 +326,9 @@ toolbar-no-tab    LD  new_window rest
 toolbar-split-shown LD with_split rest
 toolbar-split-reload LD with_split hover clair.reload
 toolbar-split-menu L  with_split click_open clair.splitButton
+toolbar-developer LD  developer_mode rest
+toolbar-developer-hidden LD developer_mode sidebar_hidden rest
+toolbar-developer-split LD with_split developer_mode rest
 toolbar-host      LD  hover clair.urlField
 toolbar-menu      L   menu_beside clair.reload 40
 toolbar-host-menu L   menu clair.urlField
@@ -1417,6 +1421,32 @@ resize_window() {
     die "$mode, $state: couldn't resize the window"
   sleep 1
   place_window
+  away
+  tree
+}
+# Runs the rest of the line with developer mode on for the page server's
+# pages, which sidebar-state.sh turns off. A base from before it is reported
+# as having nothing to capture.
+developer_mode() {
+  probe "key d ctrl" "sleep 1.5" >/dev/null
+  away
+  tree
+  if [[ "$side" == base ]] && ! grep -q "clair.devToolsConsole" "$tree_file"; then
+    touch "$dir/$state.absent"
+    return 0
+  fi
+  "$@"
+  probe "key d ctrl" "sleep 1.5" >/dev/null
+  away
+  tree
+}
+# Runs the rest of the line with the sidebar hidden.
+sidebar_hidden() {
+  probe "key s cmd" "sleep 1.5" >/dev/null
+  away
+  tree
+  "$@"
+  probe "key s cmd" "sleep 1.5" >/dev/null
   away
   tree
 }

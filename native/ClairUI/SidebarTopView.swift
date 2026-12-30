@@ -115,7 +115,7 @@ final class SidebarTopView: NSView {
 
   /// Whether the field shows: not while the toolbar or the New Space form
   /// holds its place.
-  private var showsField: Bool { model.newSpaceForm == nil && model.sidebarShowsControls }
+  private var showsField: Bool { model.newSpaceForm == nil && model.sidebarShowsURLField }
 
   override func updateConstraints() {
     let showsField = showsField

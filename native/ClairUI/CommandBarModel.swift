@@ -37,7 +37,8 @@ enum CommandBarFieldIcon: Equatable {
 }
 
 /// The command bar's state and keyboard handling, on one autocomplete session
-/// of Chromium's per opening.
+/// of Chromium's per opening; and the developer bar's while its URL is edited
+/// (`addressBar`), whose suggestions are Chromium's alone.
 @Observable
 final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
   /// The most rows the bar lists, as Arc does: the empty query's open tabs
@@ -246,7 +247,7 @@ final class CommandBarModel: NSObject, ClairAutocompleteDelegate {
     case .backgroundTab: return .newBackgroundTab
     case .split where splitRoom == .room: return .split
     case .usual, .split:
-      guard mode == .currentTab else { return .newForegroundTab }
+      guard mode != .newTab else { return .newForegroundTab }
       return replacesPage ? .replacingCurrentPage : .currentTab
     }
   }

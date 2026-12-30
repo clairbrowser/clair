@@ -602,6 +602,7 @@ final class PaneViewController: NSViewController {
     innerEdge?.constant = index == 0 ? -half : half
     card.isBare = fullScreen
     card.showsToolbar = model.showsPageHeader
+    card.peekShowsToolbar = model.headerPolicy.peekShowsToolbar
     // Over a split, the pane a dragged tab would replace has the ring instead.
     let replaced: Int? = if case .pane(let pane) = model.pageDrop { pane } else { nil }
     card.showsFocusRing = inSplit && (replaced ?? split?.focusedIndex) == index
