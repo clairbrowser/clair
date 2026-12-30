@@ -20,11 +20,13 @@ nonisolated enum RegionalBlockLists {
 
   private static let spanishAmerica = "AR BO CL CO CR CU DO EC GT HN MX NI PA PE PR PY SV UY VE"
 
-  /// Every regional list of the engine's catalog, by its ID. They are uBlock
-  /// Origin's regions and languages for each (assets/assets.json in
-  /// gorhill/uBlock), which names only a few of the countries that share
-  /// Arabic, Chinese, German, Spanish or Portuguese: the others are added.
-  /// scripts/engine/content-blocking.test.sh checks that none is missing.
+  /// Every regional list of the engine's catalog, by its ID. They start from
+  /// uBlock Origin's regions and languages for each (assets/assets.json in
+  /// gorhill/uBlock), with these changes: countries that share a list's
+  /// language and that it doesn't name, a few languages close to a list's own,
+  /// Ukrainian for RU AdList, which covers its websites, and without the
+  /// languages that have a closer list, such as Arabic for the French one.
+  /// scripts/engine/content-blocking.test.sh checks that no list is missing.
   static let areas: [String: Area] = [
     "polish": Area("PL", "pl szl"),
     "russian": Area("BY KZ RU UA UZ", "be kk ru tt uk uz"),
