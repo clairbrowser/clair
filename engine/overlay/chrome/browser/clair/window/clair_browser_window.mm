@@ -1438,7 +1438,8 @@ tabs::TabInterface* ClairBrowserWindow::NextAfterClose(
 
 tabs::TabInterface* ClairBrowserWindow::LatestFavorite(
     base::FunctionRef<bool(tabs::TabInterface*)> usable) const {
-  if (!space_tabs_) {
+  // A blank window takes no tab of its profile's other windows (CanTake()).
+  if (!space_tabs_ || !ShowsSpaces()) {
     return nullptr;
   }
   tabs::TabInterface* latest = nullptr;

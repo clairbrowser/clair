@@ -27,7 +27,7 @@
 # developer mode, with the sidebar shown and then hidden, when its bar holds
 # the most), no-tab (a new window, which
 # shows no tab, with its command bar closed), blank (a blank window on a page,
-# with "Move to…" in its header), peek, command-bar, find,
+# with "Move to…" in its header; skipped with --media or --recording), peek, command-bar, find,
 # page-full-screen (a page in full screen, which takes the screen and isn't
 # resized: it's checked once), widest (the sidebar at 500 pt, which
 # relaunches Clair) and narrowest (the sidebar at 164 pt, which does too). --states runs some of them, in the order given.
@@ -440,6 +440,12 @@ run_state() {
       walk
       probe "key w cmd,shift" "sleep 1.5" >/dev/null ;;
     blank)
+      # The tab that plays, or keeps the camera, is another window's, which a
+      # blank window's sidebar doesn't show.
+      if [[ -n "$media$recording" ]]; then
+        echo "$state: skipped with --media or --recording, whose tab isn't in a blank window"
+        return
+      fi
       # The pointer rests in the sidebar, which every size has under it, so
       # that "Move to…" takes its room beside the title.
       probe "key n cmd,ctrl" "sleep 2.5" "type localhost:8765/counter.html" "key return" "sleep 2" \

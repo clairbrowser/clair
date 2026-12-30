@@ -44,6 +44,7 @@
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/sessions/core/tab_restore_types.h"
 #include "url/gurl.h"
 
 namespace {
@@ -117,6 +118,28 @@ std::map<std::string, std::unique_ptr<ScopedProfileKeepAlive>>& KeptLoaded() {
 base::Time& LastRegularClose() {
   static base::Time time = base::Time::Now();
   return time;
+}
+
+// The profile of what a blank window closed last, itself or one of its tabs,
+// since the last regular window closed. Null with nothing closed there since.
+Profile* ClosedLastInBlankWindow() {
+  Profile* owner = nullptr;
+  base::Time newest = LastRegularClose();
+  for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
+    sessions::TabRestoreService* service =
+        lists->is_regular()
+            ? TabRestoreServiceFactory::GetForProfile(lists->profile())
+            : nullptr;
+    if (!service || service->entries().empty()) {
+      continue;
+    }
+    const sessions::tab_restore::Entry& entry = *service->entries().front();
+    if (entry.timestamp > newest && clair::ClosedInBlankWindow(entry)) {
+      newest = entry.timestamp;
+      owner = lists->profile();
+    }
+  }
+  return owner;
 }
 
 // `profile_id`'s kept tabs are back, or it had none.
@@ -1167,8 +1190,17 @@ void ClairWindowGroup::MoveAllTabs(ClairBrowserWindow* window,
       base::BindOnce(
           [](base::WeakPtr<ClairBrowserWindow> from, std::string space,
              Profile* profile) {
-            if (!from || !profile || !CanCreateBrowser(*profile) ||
+            // Its tabs may have closed, or a regular window opened, as the
+            // profile loaded.
+            if (!from || !profile || from->TodayRows().empty() ||
                 !clair::ClairSpaceStore::Get()->Contains(space)) {
+              return;
+            }
+            if (ClairWindowGroup* group = MostRecentlyActive(nullptr)) {
+              group->TakeAllTabs(from.get(), space);
+              return;
+            }
+            if (!CanCreateBrowser(*profile)) {
               return;
             }
             BrowserWindowInterface* browser =
@@ -1600,20 +1632,24 @@ bool ClairWindowGroup::RestoreLastWindow(Profile* profile) {
   if (!RegularByActivation().empty()) {
     return false;
   }
-  if (sessions::TabRestoreService* service =
-          TabRestoreServiceFactory::GetForProfile(profile);
-      service && !service->entries().empty() &&
-      service->entries().front()->timestamp > LastRegularClose() &&
-      clair::ClosedInBlankWindow(*service->entries().front())) {
+  Profile* owner = ClosedLastInBlankWindow();
+  if (!owner) {
+    return ReopenLastWindow(profile);
+  }
+  if (owner == profile) {
     return false;
   }
-  return ReopenLastWindow(profile);
+  // Another profile's: its own window, or a new blank one, takes it.
+  TabRestoreServiceFactory::GetForProfile(owner)->RestoreMostRecentEntry(
+      /*context=*/nullptr);
+  return true;
 }
 
 // static
 bool ClairWindowGroup::CanReopenLastWindow() {
   return clair::IsNativeLayerRunning() && RegularByActivation().empty() &&
-         !clair::ClairSpaceStore::Get()->reopen_profiles().empty();
+         (!clair::ClairSpaceStore::Get()->reopen_profiles().empty() ||
+          ClosedLastInBlankWindow());
 }
 
 // static

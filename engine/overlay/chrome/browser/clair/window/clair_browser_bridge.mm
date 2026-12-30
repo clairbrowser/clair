@@ -612,6 +612,14 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
                                    : ClairProfileKindRegular;
 }
 
+- (ClairProfileID)profileID {
+  if (!_browserWindow || self.profileKind != ClairProfileKindRegular) {
+    return nil;
+  }
+  return base::SysUTF8ToNSString(clair::ClairProfiles::IDOf(
+      _browserWindow->browser()->GetProfile()));
+}
+
 - (BOOL)isBlank {
   return _browserWindow && _browserWindow->is_blank();
 }

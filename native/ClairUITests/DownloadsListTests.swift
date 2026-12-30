@@ -578,6 +578,17 @@ struct DownloadsButtonTests {
     #expect(finder.log == ["reveal /moved/a.txt", "open /Users/test/Files", "open \(URL.downloadsDirectory.path)"])
   }
 
+  /// A blank window shows no Space, but has a profile, with its folder.
+  @Test func aClickInABlankWindowShowsItsProfilesFolder() {
+    let browser = FakeBrowser(host: w.host, isBlank: true)
+    let controller = BrowserWindowController(browser: browser, spaces: browser.spaces)
+    browser.clairWindow = controller
+    controller.finder = finder
+    w.host.setDownloadDirectory(URL(filePath: "/Users/test/Files"), forProfile: FakeHost.defaultProfileID)
+    controller.showLatestDownload()
+    #expect(finder.log == ["open /Users/test/Files"])
+  }
+
   /// The tip shows for the first download that lands on the button, goes as the
   /// list it's about opens, and never comes back.
   @Test func theTipShowsOnce() throws {

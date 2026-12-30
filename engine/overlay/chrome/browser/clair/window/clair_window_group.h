@@ -198,11 +198,13 @@ class ClairWindowGroup {
   // the arrangement shows as a launch does. True when it did, or when a window
   // is already on its way; the caller then opens nothing.
   static bool ReopenLastWindow(Profile* profile);
-  // For Restore Last Closed Tab with no regular window open: the same, unless
-  // what `profile` closed last is a blank window, or was in one, and closed after
-  // the last regular window did. That comes back first.
+  // For Restore Last Closed Tab with no regular window open: the same, unless a
+  // blank window, or a tab in one, of any profile closed after the last regular
+  // window did. That comes back first: here, or, false, by Chromium when it's
+  // `profile`'s own.
   static bool RestoreLastWindow(Profile* profile);
-  // Whether the last window's close kept tabs to bring back.
+  // Whether, with no regular window open, there is something for
+  // RestoreLastWindow() to bring back.
   static bool CanReopenLastWindow();
   // The profile is gone, and what its last window kept with it.
   static void ProfileRemoved(const std::string& profile_id);

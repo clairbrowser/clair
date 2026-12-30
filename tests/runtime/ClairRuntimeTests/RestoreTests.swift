@@ -319,7 +319,10 @@ final class RestoreTests: NativeWindowTestCase {
     try require(onX, "The blank window doesn't show Counter x: \(blank.activeRow ?? "none")")
     let x = try await browser.session(endingWith: "?x")
     try await setBounds(of: x, in: browser, ["left": 210, "top": 60, "width": 620, "height": 600])
-    try await Task.sleep(for: .seconds(1))
+    let placed = await Harness.wait(for: 15) {
+      browser.nativeWindows.contains { abs($0.frame.minX - 210) <= 2 && abs($0.frame.width - 620) <= 2 }
+    }
+    try require(placed, "The blank window didn't take its frame: \(browser.nativeWindows.map(\.frame))")
     let all = try await windowsLeftToRight(browser, count: 3)
     let allFrames = all.map(\.frame)
     let windows = [all[0], all[2]]

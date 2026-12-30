@@ -13,8 +13,6 @@ import Testing
 @Suite(.serialized, .readsTheLayoutLogAfterEachTest)
 struct BlankWindowTests {
   private let host = FakeHost()
-  /// Kept while a test uses them.
-  private static var windows: [NSWindow] = []
 
   private func controller(of browser: FakeBrowser) -> BrowserWindowController {
     let defaults = UserDefaults(suiteName: "BlankWindowTests")!
@@ -113,7 +111,10 @@ struct BlankWindowTests {
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 228, height: 60), styleMask: .borderless, backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
-    Self.windows.append(window)
+    defer {
+      header.removeFromSuperview()
+      window.close()
+    }
     window.contentView = NSView()
     window.contentView?.addSubview(constrained: header)
     func settle() {

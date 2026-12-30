@@ -558,6 +558,11 @@ final class FakeBrowser: NSObject, ClairBrowser {
   let window: NSWindow & ClairWindowControls
   let profileKind: ProfileKind
   let isBlank: Bool
+  /// The shown Space's, as each window's browser is of one profile.
+  var profileID: ProfileID? {
+    guard profileKind == .regular else { return nil }
+    return host.spaces.first { $0.spaceID == shownSpaceID }?.profileID ?? FakeHost.defaultProfileID
+  }
   /// Whether it shows the user's Spaces: not an incognito, guest or blank window.
   var showsSpaces: Bool { profileKind == .regular && !isBlank }
   let browserID: BrowserID

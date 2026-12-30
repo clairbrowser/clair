@@ -258,8 +258,8 @@ final class UpdateMenuTests: RuntimeTestCase {
     let second = try await browser.open("\(page)?second")
     let third = try await browser.open("\(page)?third", newWindow: true)
     browser.ui.activate()
-    let title = try await third.evaluate("document.title") as? String ?? ""
-    try await browser.openBlankWindow([("\(page)?blank", title)])
+    // A page with a title of its own.
+    try await browser.openBlankWindow([("\(fixture.baseURL)/pages/counter.html?blank", "Counter blank")])
     defer {
       first.close()
       second.close()
@@ -299,7 +299,8 @@ final class UpdateMenuTests: RuntimeTestCase {
     let isBack = await Harness.wait(for: 30) { blank.count == 1 }
     try require(isBack, "The blank window didn't come back blank: \(blank.count)")
     let rows = blank.firstMatch.descendants(matching: .any).matching(identifier: "clair.tabRow")
-    XCTAssertEqual(rows.count, 1, "The blank window doesn't list its tab alone")
+    let titles = rows.allElementsBoundByIndex.map(\.label)
+    XCTAssertEqual(titles, ["Counter blank"], "The blank window doesn't list its tab alone")
   }
 
   /// The sidebar's banners: a background update shows the pill in every

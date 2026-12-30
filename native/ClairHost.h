@@ -1432,6 +1432,10 @@ NS_SWIFT_NAME(ClairBrowser)
 // The kind of profile the window's tabs use.
 @property(nonatomic, readonly) ClairProfileKind profileKind;
 
+// The profile the window's tabs use, or nil for an incognito or guest window. It
+// never changes.
+@property(nonatomic, readonly, copy, nullable) ClairProfileID profileID;
+
 // Whether it's a blank window: a regular profile's, with tabs of its own that
 // are in none of the user's Spaces. It never changes.
 @property(nonatomic, readonly) BOOL isBlank;
