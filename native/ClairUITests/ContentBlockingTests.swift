@@ -64,27 +64,23 @@ struct ContentBlockingLogicTests {
     #expect(switching(.ads, true, off) == ads.union(["easyprivacy"]))
   }
 
-  /// The locale's regional lists come with it, and the others stay as they are.
-  @Test func turningAdsOnTurnsOnTheLocalesLists() {
+  /// The language's regional lists come with it, and the others stay as they are.
+  @Test func turningAdsOnTurnsOnTheLanguagesLists() {
     #expect(switching(.ads, true, ["polish"], regional: ["vietnamese"]) == ads.union(["polish", "vietnamese"]))
     #expect(switching(.trackers, true, [], regional: ["vietnamese"]) == ["easyprivacy", "ublock-privacy"])
   }
 }
 
-/// Which regional lists a locale gets.
+/// Which regional lists a language gets.
 struct RegionalBlockListsTests {
   @Test(arguments: [
-    ("DE", "en", ["german"]),
-    ("US", "ko", ["korean"]),
-    ("BE", "en", ["dutch", "french"]),
-    // The region's and the language's.
-    ("CH", "fr", ["french", "german"]),
-    ("GB", "en", []),
-    // Never RU AdList, which uBlock Origin gives it.
-    ("UA", "uk", []),
+    ("de", ["german"]),
+    // Two lists cover it.
+    ("es", ["spanish", "spanish-portuguese"]),
+    ("en", []),
   ])
-  func byRegionAndLanguage(region: String, language: String, expected: [String]) {
-    #expect(RegionalBlockLists.ids(region: region, language: language).sorted() == expected)
+  func byLanguage(language: String, expected: [String]) {
+    #expect(RegionalBlockLists.ids(language: language).sorted() == expected)
   }
 }
 

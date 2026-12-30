@@ -207,6 +207,9 @@ final class ImportFlow {
   /// Whether the user answered to import one all the same: this import asks no
   /// more.
   @ObservationIgnored private var importsAdBlockers = false
+  /// The ad blocker last asked about, for the list to come back to: on the
+  /// import dialog's card, the question takes the list's place.
+  @ObservationIgnored private(set) var askedExtensionID: String?
 
   @ObservationIgnored private let host: any ClairHost
   @ObservationIgnored private let coordinator: ImportCoordinator
@@ -277,6 +280,7 @@ final class ImportFlow {
       // Written although it's unticked already, so that its checkbox, which the
       // click has ticked, is drawn again.
       extensionRows[index].isTicked = false
+      askedExtensionID = extensionRows[index].extensionInfo.id
       confirmAdBlocker { [weak self] imports in
         guard let self, imports else { return }
         importsAdBlockers = true
@@ -350,6 +354,7 @@ final class ImportFlow {
       row.isTicked = extensionChoices[$0.id] ?? !row.isAdBlocker
       return row
     }
+    askedExtensionID = nil
     step = .extensions
   }
 

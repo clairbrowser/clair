@@ -60,15 +60,15 @@ A document that had nothing to do when it committed is left alone for good, so t
 
 The engine knows lists and sites. Categories, defaults and switches are `ClairUI`'s ([the contract's calls](native-window.md#content-blocking)).
 
-- **No category is stored.** "Block ads", "Block trackers" and "Block cookie banners" are on while one of their lists is, and `ContentBlockingLogic` says which lists a switch turns. So nothing remembers what was on before a switch: "Block ads" off and on again gives the Ad Blockers lists and the locale's regional ones, whatever was on before.
+- **No category is stored.** "Block ads", "Block trackers" and "Block cookie banners" are on while one of their lists is, and `ContentBlockingLogic` says which lists a switch turns. So nothing remembers what was on before a switch: "Block ads" off and on again gives the Ad Blockers lists and the regional ones for the Mac's language, whatever was on before.
 - **The defaults** are the catalog's `isDefault` lists. `ContentBlockingModel.start()` turns them on at each launch until the user first changes a list or a switch, so a list that a later catalog makes a default reaches everyone who never chose. It keeps the regional lists that are on, since before a choice only onboarding turns one on.
-- **The locale's regional lists** turn on as onboarding's privacy screen shows, and with "Block ads". `RegionalBlockLists` maps each to its regions and languages, and a list counts when it has the Mac's region setting or its first language. Nothing looks up where the Mac is. Someone who never saw onboarding keeps them off until they turn "Block ads" on.
+- **The regional lists for the Mac's language** turn on as onboarding's privacy screen shows, and with "Block ads". `RegionalBlockLists` maps each to its languages, and a list counts when it has the first of the Mac's preferred languages. The Mac's region setting and where it is don't matter. Someone who never saw onboarding keeps them off until they turn "Block ads" on.
 - **One model.** Settings › Privacy, the lists dialog, onboarding's privacy screen and every window's Site Control Center draw from `ContentBlockingModel`, which re-reads the host after each change, its own or not. That's how a switch follows a checkbox in the dialog over it.
 - **For one site,** the Site Control Center's "Block Ads & Trackers" excludes the page's site and reloads the tab. It's off and disabled while every category is off.
 
 ## The lists
 
-The catalog is `core/block_lists.cc`. A list's `id` is stored in preferences and names its folder, so it never changes. A regional list also needs its regions in `native/ClairUI/RegionalBlockLists.swift`, which `scripts/engine/content-blocking.test.sh` checks.
+The catalog is `core/block_lists.cc`. A list's `id` is stored in preferences and names its folder, so it never changes. A regional list also needs its languages in `native/ClairUI/RegionalBlockLists.swift`, which `scripts/engine/content-blocking.test.sh` checks.
 
 - **Directives.** adblock-rust ignores `!#if` and `!#include`, so `core/list_text.cc` resolves them first. Clair is `ext_ublock`, `env_chromium` and `cap_user_stylesheet`; every other name is false. An include has to stay in its list's folder, and a list is 50 files at most.
 - **Trusted lists.** uBlock Origin's scriptlets that set a cookie or click for the user need trust, and only uBlock's own five lists have it. `resources.json` marks those scriptlets, and the lists are parsed with the matching permission.
@@ -119,7 +119,7 @@ On a packaged build on the development Mac, with the lists of 29 December 2026, 
 
 ## Testing
 
-- **`scripts/engine/content-blocking.test.sh`** compiles `core/` with the system's clang: the catalog, directives, includes, the lines for the pop-up engine, when a list is due, which parameters come off an address, and that `ClairUI` has each regional list's region.
+- **`scripts/engine/content-blocking.test.sh`** compiles `core/` with the system's clang: the catalog, directives, includes, the lines for the pop-up engine, when a list is due, which parameters come off an address, and that `ClairUI` has each regional list's languages.
 - **`ContentBlockingTests`**, in the runtime suite, has the rest, with its own lists in `tests/runtime/pages/blocking/lists/`.
 - **`ClairUI`'s unit tests** (`native/ClairUITests/ContentBlockingTests.swift`) have the rule that ties the switches to their lists, the defaults and the dialog.
 - **By hand,** `tests/probe/launch-clair.sh` with these switches:

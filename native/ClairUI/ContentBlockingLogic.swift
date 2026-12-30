@@ -19,8 +19,8 @@ enum ContentBlockingCategory: String, CaseIterable {
     }
   }
 
-  /// The section whose lists turn on with it. Of the regional ones, only the
-  /// locale's turn on with the ads.
+  /// The section whose lists turn on with it. Of the regional ones, only those
+  /// for the Mac's language turn on with the ads.
   var ownSection: BlockListSection {
     switch self {
     case .ads: .ads
@@ -53,8 +53,8 @@ enum ContentBlockingLogic {
     defaults(of: lists).union(lists.filter { $0.section == .regional }.map(\.listID).filter(enabled.contains))
   }
 
-  /// The lists on once `category` is switched. `regional` are the locale's own
-  /// lists, which turn on with the ads.
+  /// The lists on once `category` is switched. `regional` are the lists for the
+  /// Mac's language, which turn on with the ads.
   static func switching(
     _ category: ContentBlockingCategory, on: Bool, lists: [any ClairBlockList], enabled: Set<String>,
     regional: Set<String>

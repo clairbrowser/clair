@@ -19,7 +19,7 @@ final class ContentBlockingModel: SpacesModelListener {
   @ObservationIgnored private let host: (any ClairHost)?
   /// Every list, in the order to show them.
   @ObservationIgnored let lists: [any ClairBlockList]
-  /// The IDs of the regional lists for the Mac's locale.
+  /// The IDs of the regional lists for the Mac's language.
   @ObservationIgnored private let regional: Set<String>
   /// The IDs of the lists that are on.
   private(set) var enabled: Set<String> = []
@@ -47,9 +47,9 @@ final class ContentBlockingModel: SpacesModelListener {
     refresh()
   }
 
-  /// Turns on the locale's regional lists, as defaults, unless the user has
-  /// chosen already: onboarding's privacy screen shows them
-  /// (onboarding, "The locale's regional lists").
+  /// Turns on the regional lists for the Mac's language, as defaults, unless
+  /// the user has chosen already: onboarding's privacy screen shows them
+  /// (onboarding, "The language's regional lists").
   func turnOnRegionalLists() {
     guard let host, !host.blockListsWereChosen else { return }
     host.setEnabledBlockListIDs(ids(enabled.union(regional)), asDefaults: true)

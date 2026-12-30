@@ -54,16 +54,12 @@ enum AdBlockerQuestion {
   static func swap(into dialog: ClairDialog, answer: @escaping Answer) {
     dialog.swap(
       to: page(width: dialog.page.width) { dialog, imports in
+        // The list gives its checkbox the focus again, not Import, which a
+        // second press of Space would then choose.
         dialog.swapBack()
         answer(imports)
-        focusDefaultButton(of: dialog)
       })
-    focusDefaultButton(of: dialog)
-  }
-
-  /// Once SwiftUI has laid out the page's buttons: the focus would otherwise
-  /// stay where the last page's checkbox or button was.
-  private static func focusDefaultButton(of dialog: ClairDialog) {
+    // Once SwiftUI has laid out the question's buttons.
     Task { @MainActor in dialog.focusDefaultButton() }
   }
 }

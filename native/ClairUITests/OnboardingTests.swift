@@ -86,7 +86,7 @@ struct OnboardingTests {
       }
       #expect(host.enabledBlockListIDs.isEmpty)
       model.skip()
-      // The locale's regional list turns on as the screen shows.
+      // The language's regional list turns on as the screen shows.
       #expect(host.enabledBlockListIDs == ["polish"])
       host.setEnabledBlockListIDs([], asDefaults: true)
       #expect(model.screen.name == "privacy")
