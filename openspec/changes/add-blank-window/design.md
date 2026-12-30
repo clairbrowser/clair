@@ -69,6 +69,8 @@ The mark is written as window extra data, `clair_blank`, when the window opens a
 
 The drop is a function of its own beside it, `clair::DropBlankWindowsNotRestored()`, since it needs the restore's profile. Dropping has to happen there. With the setting off, `ArrangeRestoredWindows()` gathers every restored window's tabs into one, which would put them in a Space. That function shows a restored blank window as it does one that isn't regular.
 
+With the profile still loaded, Chromium also remembers which window a tab closed in, so one closed before the last regular window did would come back in a window of its own. `BrowserLiveTabContext::FindContextWithID()` gives it the regular window open now.
+
 Restore Last Closed Tab doesn't go through that filter: the window's entry carries the same extra data, and `BrowserLiveTabContext::Create()` turns it into the creation parameter. A blank window whose tabs were all moved away has none left and makes no entry.
 
 With no regular window open, there are two things it could bring back: the kept tabs, which are a pending close and not an entry, and what a blank window has closed. Today `TabRestorer::RestoreByID()` always reopens the kept tabs first, which is right only while nothing can close after them, and a blank window's own Cmd+Shift+T never reaches that code. So the time of the last regular window's close is kept, and both paths compare it with the newest entry's: only a blank window can make an entry newer than that close, and such an entry comes back first.

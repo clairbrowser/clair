@@ -298,7 +298,7 @@ Nothing of Clair's stores the tabs. Chromium's `SessionService::WindowClosing` l
 A blank window doesn't count as open here. If it did, Chromium would take the regular window that closes for one of two, and drop its tabs for good. So a blank window opening starts no restore, and one closing commits none. The Dock icon, too, opens a regular window beside a blank one, where Chromium only brings the open window forward. Two things follow, since a profile can now stay in use while its last regular window's tabs wait:
 
 - **The session file is rebuilt meanwhile.** Chromium rewrites it from the open windows every 250 commands, which the waiting window isn't one of. `SessionService` keeps that window's commands as it closes (`kept_commands_`) and writes them again with each rebuild. Clearing history takes the deleted pages out of them, but for the page each tab is on, as in an open tab.
-- **The profile stays loaded** until its tabs are back, held by a `ScopedProfileKeepAlive` in `ClairWindowGroup`. Chromium unloads a profile as its last window closes, and a profile loaded again starts a new session, which would leave the waiting tabs behind.
+- **The profile stays loaded** until its tabs are back, held by a `ScopedProfileKeepAlive` in `ClairWindowGroup`. Chromium unloads a profile as its last window closes, and a profile loaded again starts a new session, which would leave the waiting tabs behind. A profile that stays loaded also remembers which window each closed tab was in, so `clair::WindowInPlaceOf()` gives one that closed in a window now gone to the window open now; Chromium would open one for it.
 
 ## Protected media
 
