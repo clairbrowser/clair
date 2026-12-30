@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Windows restored at launch
-With "When opening Clair, restore windows from previous session" (`settings-window`) off, as by default, Clair SHALL launch with one window on the Space last shown, on its tab last active, else on the most recently active open favorite, else with no tab (`spaces`, "A window with no tab") and the command bar open. With it on, Clair SHALL reopen each window, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, incognito and guest windows SHALL NOT come back, and blank windows come back as `blank-window`, "Blank windows after a relaunch", says.
+With "When opening Clair, restore windows from previous session" (`settings-window`) off, as by default, Clair SHALL launch with one window on the Space last shown, on its tab last active, else on the most recently active open favorite, else with no tab (`spaces`, "A window with no tab") and the command bar open. With it on, Clair SHALL reopen each window, showing the Space and the tab it showed. Either way the Spaces' tabs come back in them, and incognito and guest windows SHALL NOT come back.
 
 #### Scenario: Off, two windows
 - **WHEN** the setting is off, and the user quits with one window showing "Work" and, last active, another showing "Travel", and relaunches
@@ -29,8 +29,12 @@ With "When opening Clair, restore windows from previous session" (`settings-wind
 - **WHEN** a user who never changed the setting quits with three windows open and relaunches
 - **THEN** one window opens
 
+#### Scenario: A blank window
+- **WHEN** the user quits with a blank window open and relaunches
+- **THEN** it comes back, or doesn't, as `blank-window`, "Blank windows after a relaunch", says, and its tabs are in no Space
+
 ### Requirement: Tabs always restored at launch
-When Clair launches, it SHALL reopen the tabs that were open when it quit, as Arc does: Today tabs, and pinned tabs and favorites whose pages were open (`pinned-tabs`). They SHALL come back until the user closes them or Clair closes them as idle (`tab-auto-close`), with no setting to start without them: `chrome://settings` SHALL NOT show Chromium's "On startup" section, and a startup choice an extension or a stored preference makes SHALL be ignored. Incognito tabs SHALL NOT come back, and a blank window's tabs come back with it (`blank-window`, "Blank windows after a relaunch").
+When Clair launches, it SHALL reopen the tabs that were open in regular windows when it quit: Today tabs, and pinned tabs and favorites whose pages were open (`pinned-tabs`). They SHALL come back until the user closes them or Clair closes them as idle (`tab-auto-close`), with no setting to start without them: `chrome://settings` SHALL NOT show Chromium's "On startup" section, and a startup choice an extension or a stored preference makes SHALL be ignored. Incognito tabs SHALL NOT come back.
 
 #### Scenario: Quit and relaunch
 - **WHEN** a user who never changed a setting quits Clair with several tabs open and launches it again
@@ -55,6 +59,10 @@ When Clair launches, it SHALL reopen the tabs that were open when it quit, as Ar
 #### Scenario: Tabs idle past the chosen time
 - **WHEN** "Automatically close unpinned tabs" is 24 hours, and the user quits with a Today tab last shown 20 hours earlier and relaunches 5 hours later
 - **THEN** the tab is restored and then closes shortly after the launch, and the restored tabs that aren't idle for 24 hours, and the pinned tabs and favorites, stay open
+
+#### Scenario: A blank window's tabs
+- **WHEN** the setting to restore windows is off, and the user quits with tabs open in a blank window and relaunches
+- **THEN** those tabs aren't open again (`blank-window`, "Blank windows after a relaunch")
 
 ### Requirement: Reopening with no window open
 With no window open that isn't incognito, guest or blank, clicking the Dock icon, File › New Window (Cmd+N) and Restore Last Closed Tab (Cmd+Shift+T) SHALL open one window as a launch with restoring windows off does ("Windows restored at launch"): on the Space last shown, on its tab last active, with the tabs the last window kept (`spaces`, "Closing a window keeps its tabs") in their Spaces, and with no tab when its Space has none to show.

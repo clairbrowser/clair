@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: The split row's menu
-Right-clicking a split's row SHALL open one menu for the whole split, as in Arc, the same wherever the row is clicked. A Today split's SHALL offer, with a divider between each group: Separate Tabs, Pin Tab and Rename…, which names the split ("Naming a split"); the heading "Tabs" and a submenu per page; Duplicate and Move to › (`spaces`); Close Split View and Close Tabs Below. Items a tab's menu leaves out in incognito, guest and blank windows (`sidebar`, "Today tab menu") SHALL be left out here too.
+Right-clicking a split's row SHALL open one menu for the whole split, as in Arc, the same wherever the row is clicked. A Today split's SHALL offer, with a divider between each group: Separate Tabs, Pin Tab and Rename…, which names the split ("Naming a split"); the heading "Tabs" and a submenu per page; Duplicate and Move to › (`spaces`); Close Split View and Close Tabs Below. Items a tab's menu leaves out in incognito, guest and blank windows (`sidebar`, "Today tab menu") SHALL be left out too.
 
 #### Scenario: Copy Link
 - **WHEN** the user chooses "Docs" › Copy Link from that menu
