@@ -136,6 +136,17 @@ enum CommandBarKey: Equatable {
     }
   }
 
+  /// What the field editor's command `selector` does, for the key being
+  /// pressed.
+  @MainActor
+  static func current(for selector: Selector, fieldIsEmpty: Bool) -> CommandBarKey {
+    let event = NSApp.currentEvent
+    let keyDown = event?.type == .keyDown ? event : nil
+    return action(
+      for: selector, arrow: keyDown.flatMap { arrow(keyCode: $0.keyCode) }, modifiers: keyDown?.modifierFlags ?? [],
+      isRepeat: keyDown?.isARepeat ?? false, fieldIsEmpty: fieldIsEmpty)
+  }
+
   /// Where Return, or a click, opens the row with `modifiers` held.
   static func target(for modifiers: NSEvent.ModifierFlags) -> CommandBarTarget {
     if modifiers.contains(.shift) { return .newTab }
@@ -242,9 +253,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   private let divider = DynamicFillView(color: .primary(opacity: 0.08))
   /// The line's room, as wide as the panel.
   private let dividerRow = NSView()
-  /// The rows, in a column that leaves out the hidden ones.
-  private let rowsColumn = NSStackView()
-  private(set) var rows: [SuggestionRowView] = []
+  private let rowsColumn: SuggestionRowsView
+  var rows: [SuggestionRowView] { rowsColumn.rows }
   /// Writes the model's text into the field when it changes elsewhere, which
   /// isn't layout.
   private var textEffect: ModelEffect?
@@ -259,11 +269,6 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   private let keywordPlaceholder = String(
     localized: "Search…", bundle: #bundle,
     comment: "Placeholder of the command bar's field while it searches with one search engine (keyword mode).")
-  /// The rows listed, by suggestion, and where the pointer was as they last
-  /// changed: until it moves from there, a row that comes under it isn't
-  /// hovered.
-  private var listedIDs: [Int] = []
-  private var restingPointer: NSPoint?
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
   /// The site's colour while a site search is entered: round the panel, and
   /// through it.
@@ -272,6 +277,10 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
 
   init(model: CommandBarModel) {
     self.model = model
+    rowsColumn = SuggestionRowsView(
+      model: model, rowHeight: Metrics.rowHeight, spacing: Metrics.rowSpacing,
+      insets: NSEdgeInsets(
+        top: Metrics.rowsTop, left: Metrics.rowsInset, bottom: Metrics.rowsBottom, right: Metrics.rowsInset))
     super.init(.group, identifier: "clair.commandBar")
     wantsLayer = true
     layer?.masksToBounds = false
@@ -301,7 +310,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     field.delegate = self
     field.setAccessibilityIdentifier("clair.commandBarField")
     makeFieldRow()
-    makeRows()
+    makeDivider()
     column.orientation = .vertical
     column.alignment = .leading
     column.distribution = .fill
@@ -362,8 +371,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     fieldRow.heightAnchor.constraint(equalToConstant: Metrics.fieldHeight).isActive = true
   }
 
-  /// The line, and the rows' column.
-  private func makeRows() {
+  /// The line between the field and the rows.
+  private func makeDivider() {
     dividerRow.translatesAutoresizingMaskIntoConstraints = false
     dividerRow.addSubview(constrained: divider)
     NSLayoutConstraint.activate([
@@ -374,29 +383,6 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
       dividerRow.heightAnchor.constraint(equalToConstant: Metrics.dividerHeight),
     ])
     dividerRow.isHidden = true
-    rowsColumn.orientation = .vertical
-    rowsColumn.alignment = .leading
-    rowsColumn.distribution = .fill
-    rowsColumn.detachesHiddenViews = true
-    rowsColumn.setHuggingPriority(.init(1), for: .horizontal)
-    rowsColumn.spacing = Metrics.rowSpacing
-    rowsColumn.edgeInsets = NSEdgeInsets(
-      top: Metrics.rowsTop, left: Metrics.rowsInset, bottom: Metrics.rowsBottom, right: Metrics.rowsInset)
-    rowsColumn.isHidden = true
-    for index in 0..<CommandBarModel.maxRows {
-      let row = SuggestionRowView(index: index)
-      row.isHidden = true
-      row.onClick = { [weak self] index, suggestionID, modifiers in
-        self?.click(row: index, showing: suggestionID, modifiers)
-      }
-      row.onDelete = { [weak self] suggestionID in self?.delete(suggestionID) ?? false }
-      rows.append(row)
-      rowsColumn.addArrangedSubview(row)
-      NSLayoutConstraint.activate([
-        row.heightAnchor.constraint(equalToConstant: Metrics.rowHeight),
-        row.widthAnchor.constraint(equalTo: rowsColumn.widthAnchor, constant: -2 * Metrics.rowsInset),
-      ])
-    }
   }
 
   override var mouseDownCanMoveWindow: Bool { false }
@@ -422,23 +408,8 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   /// The rows, the keyword's chip and hint, from the model: what the panel
   /// holds, which changes its column, so here and not in `layout()`.
   override func updateConstraints() {
-    let suggestions = model.suggestions
-    let selection = model.selection
-    let ids = suggestions.map(\.suggestionID)
-    if ids != listedIDs {
-      listedIDs = ids
-      restingPointer = SystemInput.current.pointer(for: window)
-    }
-    for (index, row) in rows.enumerated() {
-      if index < suggestions.count {
-        row.show(suggestions[index], isSelected: index == selection)
-        row.isHidden = false
-      } else if !row.isHidden || row.suggestion != nil {
-        row.hide()
-      }
-    }
-    dividerRow.isHidden = suggestions.isEmpty
-    rowsColumn.isHidden = suggestions.isEmpty
+    rowsColumn.showSuggestions()
+    dividerRow.isHidden = rowsColumn.isHidden
     showIcon(model.fieldIcon)
     showKeyword(name: model.keywordName, color: model.siteSearchColor, offered: model.offeredKeywordName)
     super.updateConstraints()
@@ -476,30 +447,12 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     if field.placeholderString != placeholder { field.placeholderString = placeholder }
   }
 
-  /// Writes the model's text into the field, with the caret at its end,
-  /// through its editor while it's edited: setting `stringValue` would end
-  /// the edit. Never over marked text.
-  private func writeModelText() {
-    if let editor = field.currentEditor() as? NSTextView {
-      guard !editor.hasMarkedText() else { return }
-      let text = model.fieldText
-      editor.string = text
-      editor.selectedRange = NSRange(location: (text as NSString).length, length: 0)
-    } else {
-      field.stringValue = model.fieldText
-    }
-  }
+  private func writeModelText() { field.write(model.fieldText) }
 
   // MARK: The keyboard
 
   /// Gives the field the keyboard, with all its text selected.
-  func takeKeyboard() {
-    guard let window else { return }
-    if field.currentEditor() == nil {
-      window.makeFirstResponder(field)
-    }
-    field.currentEditor()?.selectAll(nil)
-  }
+  func takeKeyboard() { field.takeKeyboard() }
 
   func controlTextDidChange(_ notification: Notification) {
     // The model hears of the text once an input method has committed it, so
@@ -515,13 +468,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
     // An input method that sends a command while it composes has it.
     guard !textView.hasMarkedText() else { return false }
-    let event = NSApp.currentEvent
-    let keyDown = event?.type == .keyDown ? event : nil
-    let arrow = keyDown.flatMap { CommandBarKey.arrow(keyCode: $0.keyCode) }
-    let action = CommandBarKey.action(
-      for: selector, arrow: arrow, modifiers: keyDown?.modifierFlags ?? [], isRepeat: keyDown?.isARepeat ?? false,
-      fieldIsEmpty: textView.string.isEmpty)
-    return perform(action, in: textView)
+    return perform(CommandBarKey.current(for: selector, fieldIsEmpty: textView.string.isEmpty), in: textView)
   }
 
   /// Does what `action` says; false lets the field editor have the key.
@@ -613,35 +560,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
       NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
   }
 
-  /// The row the pointer moves over is selected, once it has moved since the
-  /// rows last changed: AppKit also reports moves of a pointer at rest, as rows
-  /// come under it.
-  override func mouseMoved(with event: NSEvent) {
-    if let restingPointer {
-      guard SystemInput.current.pointer(for: window) != restingPointer else { return }
-      self.restingPointer = nil
-    }
-    guard let row = rows.first(where: { !$0.isHidden && $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) })
-    else { return }
-    model.hover(row.index)
-  }
-
-  private func click(row index: Int, showing suggestionID: Int, _ modifiers: NSEvent.ModifierFlags) {
-    // The release opens the row the press began on, or nothing if its
-    // results changed meanwhile.
-    guard model.suggestions.indices.contains(index), model.suggestions[index].suggestionID == suggestionID else {
-      return
-    }
-    model.select(index)
-    model.submit(CommandBarKey.target(for: modifiers))
-  }
-
-  /// Asks to delete the suggestion `suggestionID` names, if the bar still
-  /// lists it; returns whether it asked.
-  private func delete(_ suggestionID: Int) -> Bool {
-    guard let suggestion = model.suggestions.first(where: { $0.suggestionID == suggestionID }) else { return false }
-    return model.delete(suggestion)
-  }
+  override func mouseMoved(with event: NSEvent) { rowsColumn.pointerMoved(event) }
 
   // MARK: Look
 
@@ -684,9 +603,9 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   }
 }
 
-/// The command bar's field and find's: plain, with no border, background or
-/// focus ring, on one line that scrolls.
-final class OverlayTextField: NSTextField {
+/// The command bar's field, find's and the developer bar's: plain, with no
+/// border, background or focus ring, on one line that scrolls.
+class OverlayTextField: NSTextField {
   init() {
     super.init(frame: .zero)
     translatesAutoresizingMaskIntoConstraints = false
@@ -717,6 +636,26 @@ final class OverlayTextField: NSTextField {
   /// Whether an input method is composing text in the field.
   var hasMarkedText: Bool {
     (currentEditor() as? NSTextView)?.hasMarkedText() ?? false
+  }
+
+  /// Writes `text`, with the caret at its end, through the field's editor
+  /// while it's edited: setting `stringValue` would end the edit. Never over
+  /// marked text.
+  func write(_ text: String) {
+    if let editor = currentEditor() as? NSTextView {
+      guard !editor.hasMarkedText() else { return }
+      editor.string = text
+      editor.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+    } else {
+      stringValue = text
+    }
+  }
+
+  /// Takes the keyboard, with all its text selected.
+  func takeKeyboard() {
+    guard let window else { return }
+    if currentEditor() == nil { window.makeFirstResponder(self) }
+    currentEditor()?.selectAll(nil)
   }
 }
 
@@ -881,9 +820,104 @@ private final class KeywordHintView: ElementView {
   }
 }
 
-/// One of the command bar's five rows. The pointer moving over it selects it
-/// (`CommandBarPanelView`), and a click opens it. VoiceOver reads it as one
-/// element.
+/// The rows of the command bar's panel or of the developer bar's dropdown, in a
+/// column that leaves out the hidden ones and hides with none: it shows the
+/// model's suggestions, selects the one the pointer moves over, opens the one
+/// clicked and deletes one by its ×. What holds it has it show them as it
+/// updates its constraints, and tells it of the pointer's moves.
+final class SuggestionRowsView: NSStackView {
+  private let model: CommandBarModel
+  private(set) var rows: [SuggestionRowView] = []
+  /// The rows listed, by suggestion, and where the pointer was as they last
+  /// changed: until it moves from there, a row that comes under it isn't
+  /// hovered.
+  private var listedIDs: [Int] = []
+  private var restingPointer: NSPoint?
+
+  init(model: CommandBarModel, rowHeight: CGFloat, spacing: CGFloat, insets: NSEdgeInsets) {
+    self.model = model
+    super.init(frame: .zero)
+    orientation = .vertical
+    alignment = .leading
+    distribution = .fill
+    detachesHiddenViews = true
+    setHuggingPriority(.init(1), for: .horizontal)
+    self.spacing = spacing
+    edgeInsets = insets
+    isHidden = true
+    for index in 0..<CommandBarModel.maxRows {
+      let row = SuggestionRowView(index: index)
+      row.isHidden = true
+      row.onClick = { [weak self] index, suggestionID, modifiers in
+        self?.click(row: index, showing: suggestionID, modifiers)
+      }
+      row.onDelete = { [weak self] suggestionID in self?.delete(suggestionID) ?? false }
+      rows.append(row)
+      addArrangedSubview(row)
+      NSLayoutConstraint.activate([
+        row.heightAnchor.constraint(equalToConstant: rowHeight),
+        row.widthAnchor.constraint(equalTo: widthAnchor, constant: -insets.left - insets.right),
+      ])
+    }
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  /// Shows the model's suggestions, the selected one's row selected.
+  func showSuggestions() {
+    let suggestions = model.suggestions
+    let selection = model.selection
+    let ids = suggestions.map(\.suggestionID)
+    if ids != listedIDs {
+      listedIDs = ids
+      restingPointer = SystemInput.current.pointer(for: window)
+    }
+    for (index, row) in rows.enumerated() {
+      if index < suggestions.count {
+        row.show(suggestions[index], isSelected: index == selection)
+        row.isHidden = false
+      } else if !row.isHidden || row.suggestion != nil {
+        row.hide()
+      }
+    }
+    isHidden = suggestions.isEmpty
+  }
+
+  /// The row the pointer moves over is selected, once it has moved since the
+  /// rows last changed: AppKit also reports moves of a pointer at rest, as rows
+  /// come under it.
+  func pointerMoved(_ event: NSEvent) {
+    if let restingPointer {
+      guard SystemInput.current.pointer(for: window) != restingPointer else { return }
+      self.restingPointer = nil
+    }
+    guard let row = rows.first(where: { !$0.isHidden && $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) })
+    else { return }
+    model.hover(row.index)
+  }
+
+  private func click(row index: Int, showing suggestionID: Int, _ modifiers: NSEvent.ModifierFlags) {
+    // The release opens the row the press began on, or nothing if its
+    // results changed meanwhile.
+    guard model.suggestions.indices.contains(index), model.suggestions[index].suggestionID == suggestionID else {
+      return
+    }
+    model.select(index)
+    model.submit(CommandBarKey.target(for: modifiers))
+  }
+
+  /// Asks to delete the suggestion `suggestionID` names, if it's still listed;
+  /// returns whether it asked.
+  private func delete(_ suggestionID: Int) -> Bool {
+    guard let suggestion = model.suggestions.first(where: { $0.suggestionID == suggestionID }) else { return false }
+    return model.delete(suggestion)
+  }
+}
+
+/// One of the rows of the command bar, or of the developer bar's dropdown. The
+/// pointer moving over it selects it (`SuggestionRowsView`), and a click opens
+/// it. VoiceOver reads it as one element.
 ///
 /// A row of its icon, its title and address, a gap that takes the rest, and at
 /// its end "Switch to Tab" with an arrow, or the × while the pointer is on the

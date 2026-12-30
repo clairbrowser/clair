@@ -104,6 +104,10 @@ The row's cell gets the second line and the outline from the model: `DeveloperMo
 
 The harness writes `ClairDeveloperModeOffSites` with `127.0.0.1` and `localhost` before each launch, as it does the toolbar preference, and the developer mode test clears it. Otherwise nearly every test would run under the developer bar, and those that check the toolbar would fail. `tests/probe/launch-clair.sh` leaves the default alone, so a comparison there of a local page now shows the bar.
 
+### D10. The URL is edited on a session of the command bar's kind
+
+A click on the URL makes a `CommandBarModel`, as the command bar's, for `DeveloperAddressField` over the URL and `DeveloperSuggestionsView` under the bar. Its session has a mode of its own, `ClairCommandBarModeAddressBar`, in which the engine leaves out what Clair adds to Chromium's suggestions for the command bar: switching to an open tab, the site search a row offers, and the open tabs an empty query lists. `ClairUI` couldn't drop them itself: the engine says that a row matches a tab in place of what the row is, and switches as it opens it. Chromium's own omnibox and its popup are Views and need a `BrowserView`, which a native window doesn't have. The rows and their pointer handling move out of `CommandBarPanelView` into `SuggestionRowsView`, which both hold. Cmd+L still opens the command bar: the author asked for the click alone.
+
 ## Risks / Trade-offs
 
 - [Local pages change for everyone who updates] → The switch is one click away in the bar, and the release note names it.

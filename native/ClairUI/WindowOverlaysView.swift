@@ -40,6 +40,14 @@ final class WindowOverlaysView: NSView {
   /// window and above every other overlay; empty without a notice.
   let noticeView: NoticePopupView
   var commandBarView: CommandBarPanelView? { didSet { replace(oldValue, with: commandBarView) } }
+  /// The suggestions under the developer bar's URL while it's edited, and the
+  /// header whose URL it is. Set by `showSuggestions(_:under:)`.
+  private(set) var suggestionsView: DeveloperSuggestionsView?
+  private weak var suggestionsHeader: PageHeaderView?
+  /// Called with a press elsewhere than on the URL's field or the suggestions,
+  /// which goes on to what's there.
+  var onPressOutsideAddress: (() -> Void)?
+  private let addressMonitors = EventMonitors()
   private let commandBarScrim = ClickCatcherView()
   /// Called when the scrim behind the command bar is clicked.
   var onScrimClick: (() -> Void)? {
@@ -154,6 +162,52 @@ final class WindowOverlaysView: NSView {
     updateCommandBarPlace()
     updateCommandBarMonitoring()
     needsUpdateConstraints = true
+  }
+
+  /// The least width of the suggestions under a URL, in a pane too narrow for
+  /// one, and from their edges to their header's.
+  static let suggestionsWidth: CGFloat = 340
+  static let suggestionsInset: CGFloat = 8
+  static let suggestionsTop: CGFloat = 4
+
+  /// Shows `view` under the URL of `header`, or takes away the one that shows.
+  func showSuggestions(_ view: DeveloperSuggestionsView?, under header: PageHeaderView?) {
+    suggestionsView?.removeFromSuperview()
+    suggestionsView = view
+    suggestionsHeader = header
+    addressMonitors.removeAll()
+    guard let view, let header else { return }
+    addSubview(constrained: view, positioned: .below, relativeTo: commandBarScrim)
+    // Under the URL's field and as wide, but no narrower than its least width,
+    // and inside the header where that would reach past an edge.
+    NSLayoutConstraint.activate([
+      view.topAnchor.constraint(equalTo: header.bottomAnchor, constant: Self.suggestionsTop),
+      Self.holding(
+        view.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -Self.suggestionsInset),
+        below: 0),
+      Self.holding(
+        view.leadingAnchor.constraint(greaterThanOrEqualTo: header.leadingAnchor, constant: Self.suggestionsInset),
+        below: 0),
+      Self.holding(view.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.suggestionsWidth), below: 20),
+      Self.holding(view.leadingAnchor.constraint(equalTo: header.host.leadingAnchor), below: 40),
+      Self.holding(view.widthAnchor.constraint(equalTo: header.host.widthAnchor), below: 60),
+    ])
+    addressMonitors.add(
+      NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
+        [weak self] event in
+        self?.addressPressBegan(event)
+        return event
+      })
+  }
+
+  func addressPressBegan(_ event: NSEvent) {
+    guard let suggestionsView, let window, event.window === window, let frame = window.contentView?.superview
+    else { return }
+    let hit = window.contentView?.hitTest(frame.convert(event.locationInWindow, from: nil))
+    // The field's editor is in the field.
+    let own = [suggestionsView, suggestionsHeader?.addressField, suggestionsHeader?.host] as [NSView?]
+    guard !own.contains(where: { view in view.map { hit?.isDescendant(of: $0) == true } ?? false }) else { return }
+    onPressOutsideAddress?()
   }
 
   /// The constraints that place an overlay, made as it's added.

@@ -607,12 +607,13 @@ final class DockedDevToolsTests: NativeWindowTestCase {
   }
 
   /// A page from this Mac shows under the developer bar by default. Its
-  /// Network button opens DevTools on that panel and closes it, and Ctrl+D,
-  /// with the keyboard in the page, turns developer mode off (`developer-mode`).
+  /// Network button opens DevTools on that panel and closes it, a URL typed in
+  /// the bar loads, and Ctrl+D, with the keyboard in the page, turns developer
+  /// mode off (`developer-mode`).
   /// Then DevTools docks from the keyboard, and undocks.
   ///
   /// A runtime test for the engine: which addresses Chromium counts as local,
-  /// the DevTools it opens, and a menu's key the page gets first.
+  /// the DevTools it opens, its suggestions, and a menu's key the page gets first.
   func testDevToolsDocksInTheCardAndUndocks() async throws {
     let (browser, tab) = try await startWithPage(developerMode: true)
     defer { tab.close() }
@@ -628,6 +629,18 @@ final class DockedDevToolsTests: NativeWindowTestCase {
     network.click()
     let closed = await Harness.wait(for: 30) { abs(try await tab.innerWidth - full) <= 2 }
     XCTAssertTrue(closed, "Network again didn't close DevTools")
+
+    // The URL is edited in the bar, with Chromium's suggestions under it.
+    browser.element("clair.urlField").click()
+    let field = browser.element("clair.developerURLField")
+    try require(field.waitForExistence(timeout: 10), "A click on the URL didn't edit it in the bar")
+    field.typeText(url("index.html?typed"))
+    let suggested = await Harness.wait(for: 10) { browser.element("clair.developerSuggestions").exists }
+    XCTAssertTrue(suggested, "Typing a URL in the bar listed no suggestions")
+    XCTAssertFalse(browser.element("clair.commandBar").exists, "The URL's click opened the command bar")
+    field.typeText("\r")
+    let loaded = await Harness.wait(for: 15) { try await tab.evaluate("location.search") as? String == "?typed" }
+    XCTAssertTrue(loaded, "Return in the bar didn't load the URL typed")
 
     browser.cardPoint(0.5, 0.5).click()
     browser.ui.typeKey("d", modifierFlags: .control)

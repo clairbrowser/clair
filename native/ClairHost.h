@@ -659,7 +659,7 @@ typedef NS_ENUM(NSInteger, ClairOpenDisposition) {
   ClairOpenDispositionSplit = 5,
 } NS_SWIFT_NAME(OpenDisposition);
 
-// Why the command bar is open.
+// Why the command bar is open, or what else a session of suggestions is for.
 typedef NS_ENUM(NSInteger, ClairCommandBarMode) {
   // Cmd+T, File > New Tab or the sidebar's "New Tab" row: opens empty, and
   // the choice opens in a new tab.
@@ -667,6 +667,12 @@ typedef NS_ENUM(NSInteger, ClairCommandBarMode) {
   // Cmd+L or a click on the URL field: opens on the active tab's full URL,
   // and the choice navigates the active tab.
   ClairCommandBarModeCurrentTab = 1,
+  // The URL edited in the developer bar, which isn't the command bar: opens on
+  // the active tab's full URL, and the choice navigates the active tab. Its
+  // suggestions are Chromium's alone: a page open in another tab loads as any
+  // other, none offers a site search, and an empty query lists only the most
+  // visited sites.
+  ClairCommandBarModeAddressBar = 2,
 } NS_SWIFT_NAME(CommandBarMode);
 
 // The side DevTools is docked to in the card.
@@ -1291,7 +1297,8 @@ NS_SWIFT_NAME(ClairAutocomplete)
 @property(nonatomic, readonly, nullable) NSImage *keywordIcon;
 
 // Starts a query for `text`, replacing the one running. An empty `text` lists
-// the window's tabs, most recently used first, then the most visited sites.
+// the window's tabs, most recently used first, then the most visited sites; in
+// ClairCommandBarModeAddressBar, the sites alone.
 - (void)queryText:(NSString *)text NS_SWIFT_NAME(query(_:));
 
 // Ends the running query and holds the list still, once the arrow keys move
@@ -1669,9 +1676,9 @@ NS_SWIFT_NAME(ClairBrowser)
 // --- Site controls ---
 // Opens Chromium's page info for the active tab, attached to the site controls,
 // to the site info button or to one indicator (`indicator` is ignored for other
-// kinds). ClairUI passes
-// only the screen capture indicator: the camera, microphone and location ones
-// are kept so their removal doesn't cost an engine build.
+// kinds). ClairUI passes only the screen capture indicator: the camera,
+// microphone and location ones are kept so their removal doesn't cost an engine
+// build.
 - (void)showPageInfoAtAnchor:(ClairAnchorKind)kind indicator:(ClairTabIndicators)indicator
     NS_SWIFT_NAME(showPageInfo(at:indicator:));
 

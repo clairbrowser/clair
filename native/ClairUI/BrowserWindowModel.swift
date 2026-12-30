@@ -460,6 +460,8 @@ final class BrowserWindowModel {
   var spaceSlide: SpaceSlide?
   var sidebar: SidebarState
   var commandBar: CommandBarModel?
+  /// The URL being edited in a developer bar, if one is.
+  var addressEdit: AddressEdit?
   /// Whether the command bar is open for a new tab, which draws "New Tab" as
   /// the open tab in place of the active one's row or tile.
   var opensNewTab: Bool { commandBar?.mode == .newTab }

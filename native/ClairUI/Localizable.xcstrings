@@ -21950,6 +21950,9 @@
         }
       }
     },
+    "Page address" : {
+      "comment" : "VoiceOver label of the developer bar's address field, while the page's address is edited in the bar."
+    },
     "Pane toolbar" : {
       "comment" : "VoiceOver label of the toolbar above one page of a split view.",
       "localizations" : {

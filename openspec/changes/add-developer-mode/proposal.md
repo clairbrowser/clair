@@ -9,13 +9,14 @@ Someone building a website in Clair has to open DevTools from a menu or a shortc
 - **Developer mode, kept by site.** On by default for local pages (`localhost` and its subdomains, loopback addresses), off for every other site. The user can turn it on or off for any website.
 - **A developer bar** takes the place of the toolbar, or of a split pane's header, over a developer mode page, whether or not the toolbar is on. It's striped, with the page's full URL in a monospaced font.
 - **Console, Network and Inspect Element buttons** in the bar, beside copy link, the pinned extensions, the site-controls button and the split button.
+- **The URL is edited in the bar,** on a click, with Chromium's suggestions in a dropdown under it, not in the command bar.
 - **A button before the URL** that opens Chromium's page info, as the Site Control Center's Site Info does.
 - **Back, forward, reload and the sidebar toggle** stay in the sidebar's top row over a developer mode page, as in Arc, and lead the bar only while the sidebar is hidden.
 - **A "Developer Mode" switch** in the Site Control Center, first under "Settings", as in Arc.
 - **View › Developer › Turn On Developer Mode for This Site,** on Ctrl+D, as in Arc.
 - **Tab rows** of developer mode pages show the host and port under the title, and the open tab's has Arc's dashed yellow and black outline.
 
-Left out: Arc's capture buttons and its Extensions button, since Clair has no captures and keeps its extensions in the Site Control Center; Arc's ⌄ menu beside reload; editing the URL in the bar itself; and the JSON formatter extension.
+Left out: Arc's capture buttons and its Extensions button, since Clair has no captures and keeps its extensions in the Site Control Center; Arc's ⌄ menu beside reload; and the JSON formatter extension.
 
 ## Capabilities
 

@@ -75,7 +75,7 @@ Over a developer mode page, the developer bar SHALL show in place of the toolbar
 - **THEN** the window moves with the pointer
 
 ### Requirement: The URL in the developer bar
-The developer bar SHALL show the page's full URL, from its scheme to its fragment with its port, without a user name or password, whatever the full URL preference. It SHALL be left-aligned after the button before it, monospaced and in one colour. Clicking it SHALL open the command bar, as a click on the toolbar's host does.
+The developer bar SHALL show the page's full URL, from its scheme to its fragment with its port, without a user name or password, whatever the full URL preference. It SHALL be left-aligned after the button before it, monospaced and in one colour. Clicking it SHALL edit it in the bar ("Editing the URL in the developer bar"), and SHALL NOT open the command bar.
 
 #### Scenario: Full URL
 - **WHEN** the full URL preference is off and the active tab shows `http://localhost:3000/docs?page=2`
@@ -87,7 +87,37 @@ The developer bar SHALL show the page's full URL, from its scheme to its fragmen
 
 #### Scenario: Clicking the URL
 - **WHEN** the user clicks the URL in the bar
-- **THEN** the command bar opens in the middle of the window with the full URL, all selected
+- **THEN** the URL turns into a field in its place, with the full URL, all selected, and the command bar doesn't open
+
+### Requirement: Editing the URL in the developer bar
+While the developer bar's URL is edited, its field SHALL reach to the controls after it, and Chromium's suggestions for what it holds SHALL show in the bar's own dropdown, just below it and as wide as the field, or 340 points under a narrower one. They SHALL be Chromium's alone: none switches to an open tab or offers a site search, and an empty field lists only the most visited sites. Keys, the pointer and a row's × SHALL otherwise work as in the command bar, the page loading in the bar's tab.
+
+#### Scenario: Typing another address
+- **WHEN** the user clicks the URL, types `localhost:4000` and presses Return
+- **THEN** suggestions show under the bar as they type, and the tab goes to `http://localhost:4000/`
+
+#### Scenario: A page open in another tab
+- **WHEN** the user types part of an address that another tab shows, and chooses its row
+- **THEN** the row has no "Switch to Tab", and the page loads in the bar's tab
+
+#### Scenario: Choosing a suggestion
+- **WHEN** the dropdown lists a page from the history and the user clicks its row
+- **THEN** the page loads in the tab, the dropdown goes, and the bar shows its URL
+
+#### Scenario: In a split
+- **WHEN** a developer mode pane isn't focused and the user clicks the URL in its bar
+- **THEN** that pane is focused, and its URL is edited in its bar
+
+### Requirement: Ending the edit of the URL
+Esc, a click elsewhere and anything else that takes the keyboard SHALL end the edit of the developer bar's URL and show the page's again. So SHALL the bar going, another tab becoming active and the command bar opening. Cmd+L SHALL open the command bar, as on any page.
+
+#### Scenario: Esc
+- **WHEN** the user has typed in the field and presses Esc
+- **THEN** the dropdown goes, the bar shows the page's URL again, and the page has the keyboard
+
+#### Scenario: Clicking the page
+- **WHEN** the URL is being edited and the user clicks the page
+- **THEN** the edit ends, and the page has the keyboard
 
 ### Requirement: The site info button
 Before the URL, the developer bar SHALL have a button that opens Chromium's page info for the page, attached below the button, as the Site Control Center's pill does. It SHALL show "i" on every page, whatever its connection, with the tooltip and VoiceOver label "Site Info". The bar SHALL show no lock and no not-secure icon.

@@ -21,6 +21,7 @@
 - [x] 3.4 Show the bar over developer mode pages with the toolbar on or off, in the page's card and in panes, never in a Peek. Verify with an observation test that changes the tab's URL and then the setting, and finds the header changed after a layout pass.
 - [x] 3.5 Give the sidebar's top row its buttons with the toolbar on, at the stripped row's height. Verify with `SidebarTopTests`: shown, revealed and in a split, at 164 pt and wider, and that nothing below the row moves.
 - [x] 3.6 Add the bar's menu, and anchor page info, the Site Control Center and Chromium's bubbles to the bar. Verify with a unit test of `AnchorResolver` for the new kind and for the sidebar's controls with the toolbar off.
+- [x] 3.8 Edit the URL in the bar with its own suggestions (D10). Verify with `DeveloperAddressTests`, `CommandBarPanelTests` for the shared rows, and the runtime launch of 5.2.
 - [x] 3.7 Run `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh` with the toolbar and split states, and compare the bar with `docs/reference/pictures/developer-mode.jpg`, in Light and Dark Mode. Verify that the walk reports no layout fault and that regular pages look as before.
 
 ## 4. Tab rows

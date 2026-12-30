@@ -36,6 +36,9 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   /// A double-click on the top row's empty space, as on a title bar.
   func titleBarDoubleClicked()
   func editURL()
+  /// Edits the URL of the developer bar in `slot`, whose pane is focused, in
+  /// the bar.
+  func editAddress(in slot: PageHeaderSlot)
   func copyURL()
   /// Copies `tabID`'s URL: a pane's, from its header.
   func copyURL(of tabID: TabID)

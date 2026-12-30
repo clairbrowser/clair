@@ -229,6 +229,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     pageArea.card.peekToolbar = peekToolbar
     setUpSplitView()
     overlays.onScrimClick = { [weak self] in self?.model.commandBar?.cancel() }
+    overlays.onPressOutsideAddress = { [weak self] in self?.model.addressEdit?.bar.cancel() }
     overlays.onSidebarPressUnderCommandBar = { [weak self] event in self?.sidebarPressClosesCommandBar(event) }
     rootViewController.onCopyURL = { [weak self] in self?.copyURL() }
     rootViewController.canCopyURL = { [weak self] in
@@ -461,6 +462,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     } else if overlays.commandBarView != nil {
       overlays.commandBarView = nil
     }
+    followAddressEdit()
     // Find.
     if let find = model.find {
       if overlays.findView == nil {
@@ -836,10 +838,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// before the call returns.
   private var isHearingFromEngine = false
 
-  /// Closes the command bar because the engine changed what the window shows.
+  /// Closes the command bar, or ends the edit of a URL, because the engine changed what the window shows.
   private func cancelCommandBarForEngine() {
     isHearingFromEngine = true
     model.commandBar?.cancel()
+    model.addressEdit?.bar.cancel()
     isHearingFromEngine = false
   }
 
@@ -1031,6 +1034,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       open.cancel()
       if open.mode == mode { return }
     }
+    model.addressEdit?.bar.cancel()
     let text = mode == .currentTab ? URLDisplay.editingText(for: model.activeTab) : ""
     // Only while the pane is on its new tab page: a page an extension loaded in
     // it meanwhile keeps its place in the history.
@@ -1049,6 +1053,56 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         self.browser?.focusPage()
       }
       if let newPane { self.commandBarClosed(onNewPane: newPane, opened: opened) }
+    }
+  }
+
+  // MARK: The developer bar's URL
+
+  private func header(in slot: PageHeaderSlot) -> PageHeaderView {
+    switch slot {
+    case .peek: peekToolbar
+    case .pane(let index): index == 1 ? secondToolbar : toolbar
+    }
+  }
+
+  func editAddress(in slot: PageHeaderSlot) {
+    guard let browser, let tab = model.tab(inHeader: slot) else { return }
+    model.commandBar?.cancel()
+    model.addressEdit?.bar.cancel()
+    let bar = CommandBarModel(
+      mode: .addressBar, text: URLDisplay.editingText(for: tab),
+      splitRoom: { [weak self] in self?.commandBarSplitRoom ?? .noPage }, browser: browser,
+      onSplitFull: { [weak self] in self?.showToast(Self.cannotAddPane) }
+    ) { [weak self] opened in
+      guard let self else { return }
+      self.model.addressEdit = nil
+      // What took the keyboard from the field keeps it.
+      if !opened, self.header(in: slot).addressField?.lostKeyboard != true { self.browser?.focusPage() }
+    }
+    model.addressEdit = AddressEdit(bar: bar, slot: slot)
+  }
+
+  /// Puts the field in the developer bar whose URL is edited, with the
+  /// keyboard, and the suggestions under it; or takes them away. The edit ends
+  /// as its bar goes, as when its page leaves for a site that isn't in
+  /// developer mode.
+  private func followAddressEdit() {
+    let edit = model.addressEdit
+    if let edit, !PageHeaderState.content(model: model, slot: edit.slot).isDeveloper {
+      ModelEffect.untracked { edit.bar.cancel() }
+      return
+    }
+    guard overlays.suggestionsView?.model !== edit?.bar else { return }
+    ModelEffect.untracked { [weak self] in
+      guard let self else { return }
+      for header in [self.toolbar, self.secondToolbar] { header.addressField = nil }
+      guard let edit else { return self.overlays.showSuggestions(nil, under: nil) }
+      let header = self.header(in: edit.slot)
+      let field = DeveloperAddressField(model: edit.bar)
+      header.addressField = field
+      self.overlays.showSuggestions(DeveloperSuggestionsView(model: edit.bar), under: header)
+      self.rootViewController.view.layoutSubtreeIfNeeded()
+      field.takeKeyboard()
     }
   }
 
@@ -1181,6 +1235,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // takes the keyboard from the sidebar or an overlay.
     if fullscreen {
       model.commandBar?.cancel()
+      model.addressEdit?.bar.cancel()
       if model.find != nil {
         browser?.stopFinding()
       }
@@ -1312,6 +1367,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     // The pages belong to Chromium; let go of them and of the browser.
     model.spaces.removeListener(self)
     model.commandBar?.cancel()
+    model.addressEdit?.bar.cancel()
     // The site-controls popover closes with its button: its anchor stays in
     // the window that's closing.
     model.siteControlsPopover = nil
