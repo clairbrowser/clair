@@ -195,7 +195,7 @@ The extensions step SHALL show a small warning triangle beside each extension kn
 - **THEN** uBlock Origin Lite showed a triangle and no tick, and only Dark Reader is installed
 
 ### Requirement: Asking before an ad blocker comes over
-Ticking a marked extension SHALL leave it unticked and show a dialog titled "Clair already has built-in ad blocking", with the message "Adding another ad blocker can slow down or break pages.", the default button "Don't Import", and "Import Anyway" at the bottom leading corner. Return and Esc SHALL both choose "Don't Import". Unticking SHALL never ask.
+Ticking a marked extension SHALL leave it unticked and show a dialog titled "Clair already blocks ads", with the message "Adding another ad blocker can slow down or break pages.", the default button "Don't Import", and "Import Anyway" at the bottom leading corner. Return and Esc SHALL both choose "Don't Import". Unticking SHALL never ask.
 
 #### Scenario: Don't Import
 - **WHEN** the user ticks uBlock Origin Lite and presses Return, or Esc

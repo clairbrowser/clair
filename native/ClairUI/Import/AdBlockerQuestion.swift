@@ -12,7 +12,7 @@ enum AdBlockerQuestion {
   typealias Answer = @MainActor (Bool) -> Void
 
   static let title = String(
-    localized: "Clair already has built-in ad blocking", bundle: #bundle,
+    localized: "Clair already blocks ads", bundle: #bundle,
     comment: "Title of the dialog shown when the user chooses to import an ad blocking extension.")
   static let message = String(
     localized: "Adding another ad blocker can slow down or break pages.", bundle: #bundle,

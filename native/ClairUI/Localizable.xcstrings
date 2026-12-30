@@ -7057,7 +7057,7 @@
         }
       }
     },
-    "Clair already has built-in ad blocking" : {
+    "Clair already blocks ads" : {
       "comment" : "Title of the dialog shown when the user chooses to import an ad blocking extension."
     },
     "Clair can't play copyright-protected video or audio on this page. Open it in Safari instead." : {

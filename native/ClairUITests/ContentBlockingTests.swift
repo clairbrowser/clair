@@ -80,6 +80,8 @@ struct RegionalBlockListsTests {
     // The region's and the language's.
     ("CH", "fr", ["french", "german"]),
     ("GB", "en", []),
+    // Never RU AdList, which uBlock Origin gives it.
+    ("UA", "uk", []),
   ])
   func byRegionAndLanguage(region: String, language: String, expected: [String]) {
     #expect(RegionalBlockLists.ids(region: region, language: language).sorted() == expected)

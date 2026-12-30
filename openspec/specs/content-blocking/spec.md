@@ -258,6 +258,10 @@ The regional lists for the Mac's locale SHALL be those that cover the region set
 - **WHEN** the Mac is in English with the region United Kingdom
 - **THEN** the locale has no regional list
 
+#### Scenario: Ukraine
+- **WHEN** the Mac is in Ukrainian with the region Ukraine
+- **THEN** the locale has no regional list, and RU AdList stays off
+
 ### Requirement: Ads and trackers blocked by default
 When the user has never chosen, every Ad Blockers list and every Trackers list SHALL be on, and every Cookie Banners list and regional list off, except the regional lists onboarding turned on (`onboarding`, "The locale's regional lists"), which SHALL stay on across launches. That SHALL hold for a new data folder and for one made by a Clair without content blocking. Once the user has changed a list or a category, Clair SHALL keep what they chose, including nothing on.
 

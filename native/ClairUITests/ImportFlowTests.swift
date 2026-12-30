@@ -622,12 +622,12 @@ struct ImportDialogTests {
     try await until { dialog.page.buttons.last?.title == "Quit Arc" }
 
     flow.setTicked(true, extensionAt: 0)
-    #expect(dialog.page.title == "Clair already has built-in ad blocking")
+    #expect(dialog.page.title == "Clair already blocks ads")
     #expect(dialog.page.escapePressesDefault)
     #expect(dialog.page.buttons.map(\.title) == ["Don't Import"])
     apps.terminate(flow.source.bundleID)
     try await until { dialog.pages.first?.buttons.last?.title == "Import" }
-    #expect(dialog.page.title == "Clair already has built-in ad blocking")
+    #expect(dialog.page.title == "Clair already blocks ads")
     dialog.press(dialog.page.buttons[0])
     #expect(dialog.page.title == "Import your extensions")
     #expect(dialog.page.buttons.last?.title == "Import")

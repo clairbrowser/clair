@@ -24,12 +24,13 @@ nonisolated enum RegionalBlockLists {
   /// uBlock Origin's regions and languages for each (assets/assets.json in
   /// gorhill/uBlock), with these changes: countries that share a list's
   /// language and that it doesn't name, a few languages close to a list's own,
-  /// Ukrainian for RU AdList, which covers its websites, and without the
-  /// languages that have a closer list, such as Arabic for the French one.
+  /// and without the languages that have a closer list, such as Arabic for the
+  /// French one. Ukraine is left out of RU AdList on purpose, although uBlock
+  /// Origin has it there: the catalog has no list of its own for it.
   /// scripts/engine/content-blocking.test.sh checks that no list is missing.
   static let areas: [String: Area] = [
     "polish": Area("PL", "pl szl"),
-    "russian": Area("BY KZ RU UA UZ", "be kk ru tt uk uz"),
+    "russian": Area("BY KZ RU UZ", "be kk ru tt uz"),
     "albanian": Area("AL XK", "sq"),
     "bulgarian": Area("BG", "bg"),
     "chinese": Area("CN HK MO TW", "ug yue zh"),
