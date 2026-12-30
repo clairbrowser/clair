@@ -35,7 +35,7 @@
 - [x] 4.3 Build `BlankWindowHeaderView` with "This Window" and "Move to…", its menu of Spaces and its VoiceOver action; verify with one layout test at the smallest and largest sizes, one observation test, and a test of the menu's contents with one Space and with several
 - [x] 4.4 Check the views that read `profileKind` (the header's height, the badge, the new tab page's logo, the tab row's icon) and keep a blank window's as a regular one's; verify with the existing suites for those views
 - [x] 4.5 Sync the string catalog; verify with `scripts/check-localization.sh`
-- [ ] 4.6 Add a blank window to the probe's states; verify with `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh`, in Light and Dark Mode
+- [x] 4.6 Add a blank window to the probe's states; verify with `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh`, in Light and Dark Mode
 
 ## 5. Runtime tests and documentation
 
