@@ -7,8 +7,16 @@ import Foundation
 import XCTest
 
 extension NativeWindow {
-  /// Whether its header says "This Window", as a blank window's does.
-  var isBlank: Bool { element("clair.blankWindowHeader").exists }
+  /// Whether its header says "This Window", as a blank window's does, from one
+  /// snapshot of the window: one found by index can turn into another as a
+  /// query goes on.
+  var isBlank: Bool {
+    guard let window = try? element.snapshot() else { return false }
+    func hasHeader(_ element: any XCUIElementSnapshot) -> Bool {
+      element.identifier == "clair.blankWindowHeader" || element.children.contains(where: hasHeader)
+    }
+    return hasHeader(window)
+  }
 }
 
 extension Browser {
@@ -44,10 +52,39 @@ extension Browser {
     return window
   }
 
+  /// Makes the blank window key, or with `blank` false the regular one, with a
+  /// click, and returns it. The two go side by side first, over DevTools: a new
+  /// window covers most of the one it opened over.
+  @discardableResult
+  func bringForward(blank: Bool) async throws -> NativeWindow {
+    let session = try await browserSession()
+    defer { session.close() }
+    var placed: [Int] = []
+    for target in try await pageTargets() {
+      let window = try await session.send("Browser.getWindowForTarget", ["targetId": target.id])
+      guard let id = window["windowId"] as? Int, !placed.contains(id) else { continue }
+      try await session.send(
+        "Browser.setWindowBounds",
+        ["windowId": id, "bounds": ["left": placed.count * 510, "top": 40, "width": 500, "height": 560]])
+      placed.append(id)
+    }
+    var window: NativeWindow?
+    let found = await Harness.wait(for: 10) {
+      let windows = self.nativeWindows
+      window = windows.first { $0.isBlank == blank }
+      return window != nil && Set(windows.map(\.frame.minX)).count == windows.count
+        && windows.allSatisfy { abs($0.frame.width - 500) <= 2 }
+    }
+    try require(found, "The windows didn't go side by side: \(nativeWindows.map { ($0.frame, $0.isBlank) })")
+    let front = try XCTUnwrap(window)
+    front.click()
+    return front
+  }
+
   /// Closes the last regular window with Shift+Cmd+W, leaving `blank` blank
   /// windows open.
   func closeRegularWindow(leaving blank: Int) async throws {
-    try XCTUnwrap(regularWindows.first).click()
+    try await bringForward(blank: false)
     ui.typeKey("w", modifierFlags: [.command, .shift])
     let closed = await waitForWindows(regular: 0, blank: blank)
     try require(closed, "Shift+Cmd+W didn't close the regular window alone")
@@ -74,7 +111,7 @@ final class BlankWindowTests: NativeWindowTestCase {
     _ = await browser.waitForActiveRow("Counter docs")
 
     var blank = try await browser.openBlankWindow([page("a"), page("b")])
-    let regular = try XCTUnwrap(browser.regularWindows.first)
+    var regular = try XCTUnwrap(browser.regularWindows.first)
     XCTAssertEqual(blank.tabTitles, ["Counter b", "Counter a"], "The blank window doesn't list its two tabs alone")
     XCTAssertEqual(regular.tabTitles, ["Counter docs"], "Work lists a blank window's tab")
 
@@ -84,9 +121,9 @@ final class BlankWindowTests: NativeWindowTestCase {
     XCTAssertEqual(blank.tabTitles, ["Counter b", "Counter a"], "The link joined the blank window")
 
     // Home, so that the move has to show Work.
-    regular.click()
+    regular = try await browser.bringForward(blank: false)
     browser.ui.typeKey("1", modifierFlags: .control)
-    let onHome = await Harness.wait(for: 15) { regular.spaceName == "Home" }
+    let onHome = await Harness.wait(for: 15) { [regular] in regular.spaceName == "Home" }
     try require(onHome, "Ctrl+1 didn't show Home: \(regular.spaceName)")
     XCTAssertEqual(regular.tabTitles, ["Counter home"], "Home lists a blank window's tab")
 
@@ -96,15 +133,13 @@ final class BlankWindowTests: NativeWindowTestCase {
       b.close()
     }
     for tab in [a, b] { _ = try await tab.evaluate("window.counter = 7; 1") }
-    blank = try XCTUnwrap(browser.blankWindows.first)
-    blank.click()
+    blank = try await browser.bringForward(blank: true)
     blank.element("clair.sidebar").hover()
     let move = blank.element("clair.moveAllTabs")
     try require(move.waitForExistence(timeout: 10), "No Move to… shows under the pointer")
     move.click()
-    let work = browser.ui.menuItems["Work"].firstMatch
-    try require(work.waitForExistence(timeout: 10), "Move to… lists no Work")
-    work.click()
+    // Not the Spaces menu's.
+    try await browser.openMenuItem("Work").click()
 
     let one = await browser.waitForWindows(regular: 1, blank: 0)
     try require(one, "Moving its tabs didn't close the blank window")
@@ -156,14 +191,14 @@ final class BlankWindowTests: NativeWindowTestCase {
     try await expectBlank(blankRows, "Cmd+N in the blank window")
 
     // The regular window closed last: it comes back first, then the tab.
-    try XCTUnwrap(browser.blankWindows.first).click()
+    try await browser.bringForward(blank: true)
     browser.ui.typeKey("w", modifierFlags: .command)
     try await expectBlank(["Counter a"], "Cmd+W")
     try await browser.closeRegularWindow(leaving: 1)
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     try await expect(regular: 1, blank: 1, "Restoring after the regular window closed last")
     try await expectBlank(["Counter a"], "Restoring after the regular window closed last")
-    try XCTUnwrap(browser.blankWindows.first).click()
+    try await browser.bringForward(blank: true)
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     try await expectBlank(blankRows, "Restoring again")
     try await expect(regular: 1, blank: 1, "Restoring again")
