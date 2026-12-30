@@ -1012,7 +1012,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       && closed.spaceID == model.shownSpaceID
   }
 
+  /// The engine's, for the keys and the menus. For the page's URL, that's the
+  /// developer bar's own field where one shows, as in Arc; the same shortcut
+  /// again ends the edit, as it closes the command bar.
   func showCommandBar(mode: CommandBarMode) {
+    if mode == .currentTab, model.commandBar?.mode != .currentTab, let slot = editableAddress {
+      if model.addressEdit?.slot == slot { model.addressEdit?.bar.cancel() } else { editAddress(in: slot) }
+      return
+    }
     showCommandBar(mode: mode, onNewPane: nil)
   }
 
@@ -1063,6 +1070,15 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     case .peek: peekToolbar
     case .pane(let index): index == 1 ? secondToolbar : toolbar
     }
+  }
+
+  /// The header whose URL Cmd+L edits: the one over the page the window acts
+  /// on, while it's a developer bar with room for its URL.
+  private var editableAddress: PageHeaderSlot? {
+    let header = focusedToolbar
+    guard PageHeaderState.content(model: model, slot: header.slot).isDeveloper, !header.isHiddenOrHasHiddenAncestor
+    else { return nil }
+    return header.addressField != nil || header.isShown(header.host) ? header.slot : nil
   }
 
   func editAddress(in slot: PageHeaderSlot) {
@@ -1537,8 +1553,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     }
   }
 
+  /// The sidebar's URL field and the toolbar's host open the command bar, also
+  /// beside a developer bar.
   func editURL() {
-    showCommandBar(mode: .currentTab)
+    showCommandBar(mode: .currentTab, onNewPane: nil)
   }
 
   func copyURL() {

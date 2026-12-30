@@ -110,37 +110,44 @@ final class DeveloperAddressField: OverlayTextField, NSTextFieldDelegate {
 }
 
 /// The dropdown under the developer bar's URL while it's edited: Chromium's
-/// suggestions, in rows as the command bar's but closer together, over the page.
-/// It's as tall as its rows, and gone while there are none. It never takes the
-/// keyboard, which stays in the field.
+/// suggestions over the page, plain as Chrome's. It hangs from the bar, in the
+/// bar's colour and with no gap or line between the two, its rows' icons under
+/// the site info button and their text under the URL. It's as tall as its rows,
+/// and gone while there are none. It never takes the keyboard, which stays in
+/// the field.
 final class DeveloperSuggestionsView: ElementView {
   static let rowHeight: CGFloat = 32
-  static let rowSpacing: CGFloat = 2
-  static let inset: CGFloat = 6
-  static let cornerRadius: CGFloat = 12
+  /// Under the last row.
+  static let bottomInset: CGFloat = 6
+  static let cornerRadius: CGFloat = 10
 
   let model: CommandBarModel
   private let list: SuggestionRowsView
   var rows: [SuggestionRowView] { list.rows }
+  private let shadowLayer = CALayer()
   private let fill = CALayer()
 
   init(model: CommandBarModel) {
     self.model = model
-    let inset = Self.inset
     list = SuggestionRowsView(
-      model: model, rowHeight: Self.rowHeight, spacing: Self.rowSpacing,
-      insets: NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset))
+      model: model, look: .addressBar, rowHeight: Self.rowHeight, spacing: 0,
+      insets: NSEdgeInsets(top: 0, left: 0, bottom: Self.bottomInset, right: 0))
     super.init(.group, identifier: "clair.developerSuggestions")
     wantsLayer = true
     layer?.masksToBounds = false
     fill.cornerCurve = .continuous
     fill.cornerRadius = Self.cornerRadius
-    fill.borderWidth = 0.5
-    fill.shadowColor = NSColor.black.cgColor
-    fill.shadowOpacity = 0.2
-    fill.shadowRadius = 14
-    fill.shadowOffset = CGSize(width: 0, height: 6)
-    layer?.addSublayer(fill)
+    // The bottom ones, in the view's flipped coordinates.
+    fill.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+    shadowLayer.shadowColor = NSColor.black.cgColor
+    shadowLayer.shadowOpacity = 0.22
+    shadowLayer.shadowRadius = 8
+    shadowLayer.shadowOffset = CGSize(width: 0, height: 4)
+    // Under the bar, whose own page it falls on: none above.
+    let mask = CALayer()
+    mask.backgroundColor = .black
+    shadowLayer.mask = mask
+    for layer in [shadowLayer, fill] { self.layer?.addSublayer(layer) }
     addSubview(constrained: list)
     NSLayoutConstraint.activate(PageCardView.pin(list, to: self))
     isHidden = true
@@ -175,12 +182,10 @@ final class DeveloperSuggestionsView: ElementView {
   }
 
   private func updateColors() {
-    let isDark = effectiveAppearance.isDark
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      fill.backgroundColor = OverlayStyle.backgroundColor.cgColor
-      fill.borderColor = NSColor.primary(opacity: isDark ? 0.2 : 0.15).cgColor
+      fill.backgroundColor = DeveloperBarFill.background.cgColor
       CATransaction.commit()
     }
   }
@@ -190,7 +195,10 @@ final class DeveloperSuggestionsView: ElementView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     fill.frame = bounds
-    fill.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: Self.cornerRadius)
+    shadowLayer.frame = bounds
+    shadowLayer.shadowPath = CGPath(rect: bounds, transform: nil)
+    let reach = 4 * shadowLayer.shadowRadius
+    shadowLayer.mask?.frame = CGRect(x: -reach, y: 0, width: bounds.width + 2 * reach, height: bounds.height + reach)
     CATransaction.commit()
   }
 }

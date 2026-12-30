@@ -834,7 +834,10 @@ final class SuggestionRowsView: NSStackView {
   private var listedIDs: [Int] = []
   private var restingPointer: NSPoint?
 
-  init(model: CommandBarModel, rowHeight: CGFloat, spacing: CGFloat, insets: NSEdgeInsets) {
+  init(
+    model: CommandBarModel, look: SuggestionRowView.Look = .commandBar, rowHeight: CGFloat, spacing: CGFloat,
+    insets: NSEdgeInsets
+  ) {
     self.model = model
     super.init(frame: .zero)
     orientation = .vertical
@@ -846,7 +849,7 @@ final class SuggestionRowsView: NSStackView {
     edgeInsets = insets
     isHidden = true
     for index in 0..<CommandBarModel.maxRows {
-      let row = SuggestionRowView(index: index)
+      let row = SuggestionRowView(index: index, look: look)
       row.isHidden = true
       row.onClick = { [weak self] index, suggestionID, modifiers in
         self?.click(row: index, showing: suggestionID, modifiers)
@@ -942,7 +945,31 @@ final class SuggestionRowView: ElementView {
     static let detailColor = NSColor.secondary(opacity: 0.8)
   }
 
+  /// How a row looks: the command bar's, or the developer bar's dropdown's,
+  /// which is plainer, as Chrome's under its address bar.
+  struct Look {
+    var cornerRadius = Metrics.cornerRadius
+    var leading = Metrics.leading
+    var iconSpacing = Metrics.iconSpacing
+    var titleFont = Metrics.titleFont
+    var separator = " — "
+    var addressColor = Metrics.detailColor
+    var selectedFill = NSColor.accent(opacity: Metrics.selectedOpacity)
+    /// Whether what's on the selected row's fill turns white.
+    var invertsSelected = true
+
+    static let commandBar = Look()
+    /// Its icon under the site info button's "i", and its title under the URL.
+    static let addressBar = Look(
+      cornerRadius: 0, leading: (PageHeaderView.buttonSize.width - Metrics.tileSize) / 2,
+      iconSpacing: (PageHeaderView.buttonSize.width - Metrics.tileSize) / 2
+        + ClairUI.Metrics.PageHeader.hostPadding,
+      titleFont: Metrics.font, separator: " - ", addressColor: .linkColor,
+      selectedFill: .primary(opacity: 0.08), invertsSelected: false)
+  }
+
   let index: Int
+  let look: Look
   /// A click on the row: its index, the suggestion it showed when the press
   /// began, and the modifier keys held.
   var onClick: (Int, Int, NSEvent.ModifierFlags) -> Void = { _, _, _ in }
@@ -967,12 +994,13 @@ final class SuggestionRowView: ElementView {
   private var pressedSuggestionID: Int?
   private var pressedDeleteID: Int?
 
-  init(index: Int) {
+  init(index: Int, look: Look = .commandBar) {
     self.index = index
+    self.look = look
     super.init(.unknown, identifier: "clair.suggestion")
     wantsLayer = true
     fill.cornerCurve = .continuous
-    fill.cornerRadius = Metrics.cornerRadius
+    fill.cornerRadius = look.cornerRadius
     layer?.addSublayer(fill)
     title.lineBreakMode = .byTruncatingMiddle
     title.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
@@ -991,9 +1019,9 @@ final class SuggestionRowView: ElementView {
     row.detachesHiddenViews = true
     row.setHuggingPriority(.init(1), for: .horizontal)
     row.spacing = Metrics.spacing
-    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.leading, bottom: 0, right: Metrics.trailing)
+    row.edgeInsets = NSEdgeInsets(top: 0, left: look.leading, bottom: 0, right: Metrics.trailing)
     for view in [icon, title, gap, tabLabel, arrow, deleteButton] as [NSView] { row.addArrangedSubview(view) }
-    row.setCustomSpacing(Metrics.iconSpacing, after: icon)
+    row.setCustomSpacing(look.iconSpacing, after: icon)
     row.setCustomSpacing(Metrics.tileSpacing, after: tabLabel)
     addSubview(constrained: row)
     NSLayoutConstraint.activate([
@@ -1052,26 +1080,27 @@ final class SuggestionRowView: ElementView {
     updateLook()
   }
 
-  /// The title in medium weight, then " — address" when it says more, one line
-  /// truncated in its middle.
-  static func text(of suggestion: any ClairSuggestion, isSelected: Bool) -> NSAttributedString {
+  /// The title, in medium weight in the command bar, then " — address" when it
+  /// says more, one line truncated in its middle. `isSelected` turns it white.
+  static func text(of suggestion: any ClairSuggestion, isSelected: Bool, look: Look = .commandBar) -> NSAttributedString {
     let paragraph = NSMutableParagraphStyle()
     paragraph.lineBreakMode = .byTruncatingMiddle
     let text = NSMutableAttributedString(
       string: suggestion.contents,
       attributes: [
-        .font: Metrics.titleFont, .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor,
+        .font: look.titleFont, .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor,
         .paragraphStyle: paragraph,
       ])
     if let address = SuggestionDisplay.address(of: suggestion) {
-      text.append(
-        NSAttributedString(
-          string: " — \(address)",
-          attributes: [
-            .font: Metrics.font,
-            .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.75) : Metrics.detailColor,
-            .paragraphStyle: paragraph,
-          ]))
+      for (part, color) in [(look.separator, Metrics.detailColor), (address, look.addressColor)] {
+        text.append(
+          NSAttributedString(
+            string: part,
+            attributes: [
+              .font: Metrics.font, .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.75) : color,
+              .paragraphStyle: paragraph,
+            ]))
+      }
     }
     return text
   }
@@ -1081,12 +1110,13 @@ final class SuggestionRowView: ElementView {
 
   private func updateLook() {
     guard let suggestion else { return }
-    let text = Self.text(of: suggestion, isSelected: isSelected)
+    let isInverted = isSelected && look.invertsSelected
+    let text = Self.text(of: suggestion, isSelected: isInverted, look: look)
     if title.attributedStringValue != text { title.attributedStringValue = text }
-    icon.isSelected = isSelected
-    tabLabel.textColor = isSelected ? .white : Metrics.detailColor
-    arrow.isSelected = isSelected
-    deleteButton.isOnSelectedRow = isSelected
+    icon.isSelected = isInverted
+    tabLabel.textColor = isInverted ? .white : Metrics.detailColor
+    arrow.isSelected = isInverted
+    deleteButton.isOnSelectedRow = isInverted
     let showsDelete = self.showsDelete
     if deleteButton.isHidden == showsDelete { deleteButton.isHidden = !showsDelete }
     // The × takes the arrow's place.
@@ -1096,7 +1126,7 @@ final class SuggestionRowView: ElementView {
   }
 
   private func updateFill() {
-    let color: NSColor = isSelected ? .accent(opacity: Metrics.selectedOpacity) : .clear
+    let color: NSColor = isSelected ? look.selectedFill : .clear
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)

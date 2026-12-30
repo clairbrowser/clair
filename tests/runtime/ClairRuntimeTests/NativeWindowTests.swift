@@ -643,6 +643,11 @@ final class DockedDevToolsTests: NativeWindowTestCase {
     XCTAssertTrue(loaded, "Return in the bar didn't load the URL typed")
 
     browser.cardPoint(0.5, 0.5).click()
+    browser.ui.typeKey("l", modifierFlags: .command)
+    XCTAssertTrue(field.waitForExistence(timeout: 10), "Cmd+L didn't edit the URL in the bar")
+    XCTAssertFalse(browser.element("clair.commandBar").exists, "Cmd+L opened the command bar")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Esc didn't end the edit")
     browser.ui.typeKey("d", modifierFlags: .control)
     let toolbarShows = await waitForDeveloperBar(false, in: browser)
     XCTAssertTrue(toolbarShows, "Ctrl+D didn't bring the toolbar in the developer bar's place")

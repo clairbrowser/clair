@@ -75,7 +75,7 @@ Over a developer mode page, the developer bar SHALL show in place of the toolbar
 - **THEN** the window moves with the pointer
 
 ### Requirement: The URL in the developer bar
-The developer bar SHALL show the page's full URL, from its scheme to its fragment with its port, without a user name or password, whatever the full URL preference. It SHALL be left-aligned after the button before it, monospaced and in one colour. Clicking it SHALL edit it in the bar ("Editing the URL in the developer bar"), and SHALL NOT open the command bar.
+The developer bar SHALL show the page's full URL, from its scheme to its fragment with its port, without a user name or password, whatever the full URL preference. It SHALL be left-aligned after the button before it, monospaced and in one colour. Clicking it, Cmd+L and File > Open Location Bar SHALL edit it in the bar ("Editing the URL in the developer bar"), and SHALL NOT open the command bar.
 
 #### Scenario: Full URL
 - **WHEN** the full URL preference is off and the active tab shows `http://localhost:3000/docs?page=2`
@@ -89,8 +89,16 @@ The developer bar SHALL show the page's full URL, from its scheme to its fragmen
 - **WHEN** the user clicks the URL in the bar
 - **THEN** the URL turns into a field in its place, with the full URL, all selected, and the command bar doesn't open
 
+#### Scenario: Cmd+L
+- **WHEN** the active tab shows a developer mode page and the user presses Cmd+L, and then Cmd+L again
+- **THEN** the URL is edited in the bar, and then the edit ends
+
+#### Scenario: Cmd+L beside a developer mode pane
+- **WHEN** a split's focused pane shows `https://example.org/` and the other a developer mode page, and the user presses Cmd+L
+- **THEN** the command bar opens for the focused pane
+
 ### Requirement: Editing the URL in the developer bar
-While the developer bar's URL is edited, its field SHALL reach to the controls after it, and Chromium's suggestions for what it holds SHALL show in the bar's own dropdown, just below it and as wide as the field, or 340 points under a narrower one. They SHALL be Chromium's alone: none switches to an open tab or offers a site search, and an empty field lists only the most visited sites. Keys, the pointer and a row's × SHALL otherwise work as in the command bar, the page loading in the bar's tab.
+While the developer bar's URL is edited, its field SHALL reach to the controls after it, and Chromium's suggestions for what it holds SHALL show in the bar's own dropdown ("The dropdown's look"). They SHALL be Chromium's alone: none switches to an open tab or offers a site search, and an empty field lists only the most visited sites. Keys, the pointer and a row's × SHALL otherwise work as in the command bar, the page loading in the bar's tab.
 
 #### Scenario: Typing another address
 - **WHEN** the user clicks the URL, types `localhost:4000` and presses Return
@@ -108,8 +116,15 @@ While the developer bar's URL is edited, its field SHALL reach to the controls a
 - **WHEN** a developer mode pane isn't focused and the user clicks the URL in its bar
 - **THEN** that pane is focused, and its URL is edited in its bar
 
+### Requirement: The dropdown's look
+The dropdown SHALL hang from the developer bar as Chrome's from its address bar: in the bar's colour, with no gap, from the site info button to the field's end, or 340 points wide where that's less. A row's icon SHALL be under the site info button and its text under the URL: the title in regular weight, then a page's address in the link colour. The selected row SHALL have a faint grey fill from edge to edge.
+
+#### Scenario: A page from the history
+- **WHEN** the dropdown lists `http://localhost:4000/users`, titled "Users"
+- **THEN** its row reads "Users - localhost:4000/users", the address in the link colour, and turns light grey while selected, its text as it was
+
 ### Requirement: Ending the edit of the URL
-Esc, a click elsewhere and anything else that takes the keyboard SHALL end the edit of the developer bar's URL and show the page's again. So SHALL the bar going, another tab becoming active and the command bar opening. Cmd+L SHALL open the command bar, as on any page.
+Esc, a click elsewhere and anything else that takes the keyboard SHALL end the edit of the developer bar's URL and show the page's again. So SHALL the bar going, another tab becoming active and the command bar opening. Pressing Cmd+L again SHALL end it too.
 
 #### Scenario: Esc
 - **WHEN** the user has typed in the field and presses Esc

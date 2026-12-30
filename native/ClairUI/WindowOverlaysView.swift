@@ -167,8 +167,7 @@ final class WindowOverlaysView: NSView {
   /// The least width of the suggestions under a URL, in a pane too narrow for
   /// one, and from their edges to their header's.
   static let suggestionsWidth: CGFloat = 340
-  static let suggestionsInset: CGFloat = 8
-  static let suggestionsTop: CGFloat = 4
+  static let suggestionsInset: CGFloat = 5
 
   /// Shows `view` under the URL of `header`, or takes away the one that shows.
   func showSuggestions(_ view: DeveloperSuggestionsView?, under header: PageHeaderView?) {
@@ -178,10 +177,11 @@ final class WindowOverlaysView: NSView {
     addressMonitors.removeAll()
     guard let view, let header else { return }
     addSubview(constrained: view, positioned: .below, relativeTo: commandBarScrim)
-    // Under the URL's field and as wide, but no narrower than its least width,
-    // and inside the header where that would reach past an edge.
+    // Right under the bar, from its site info button to the end of the URL's
+    // field, but no narrower than its least width, and inside the bar where that
+    // would reach past an edge.
     NSLayoutConstraint.activate([
-      view.topAnchor.constraint(equalTo: header.bottomAnchor, constant: Self.suggestionsTop),
+      view.topAnchor.constraint(equalTo: header.bottomAnchor),
       Self.holding(
         view.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -Self.suggestionsInset),
         below: 0),
@@ -189,8 +189,8 @@ final class WindowOverlaysView: NSView {
         view.leadingAnchor.constraint(greaterThanOrEqualTo: header.leadingAnchor, constant: Self.suggestionsInset),
         below: 0),
       Self.holding(view.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.suggestionsWidth), below: 20),
-      Self.holding(view.leadingAnchor.constraint(equalTo: header.host.leadingAnchor), below: 40),
-      Self.holding(view.widthAnchor.constraint(equalTo: header.host.widthAnchor), below: 60),
+      Self.holding(view.leadingAnchor.constraint(equalTo: header.siteInfo.leadingAnchor), below: 40),
+      Self.holding(view.trailingAnchor.constraint(equalTo: header.host.trailingAnchor), below: 60),
     ])
     addressMonitors.add(
       NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {

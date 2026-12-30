@@ -77,12 +77,15 @@ struct DeveloperAddressTests {
     settle()
     let dropdown = try #require(self.dropdown)
     #expect(!dropdown.isHidden && dropdown.rows.filter { !$0.isHidden }.count == 3)
-    // From the URL to the controls after it, the dropdown as wide below it.
+    // The field from the URL to the controls after it, and the dropdown right
+    // under the bar, its icons under "i" and its text under the URL.
     #expect(frame(header.host).minX == start)
     #expect(frame(header.developerLink).minX - frame(header.host).maxX <= 1)
-    #expect(frame(dropdown).minX == start && abs(frame(dropdown).width - frame(header.host).width) <= 1)
-    let below = min(abs(frame(dropdown).minY - frame(header).maxY), abs(frame(dropdown).maxY - frame(header).minY))
-    #expect(abs(below - WindowOverlaysView.suggestionsTop) <= 1)
+    #expect(frame(dropdown).minX == frame(header.siteInfo).minX)
+    #expect(abs(frame(dropdown).maxX - frame(header.host).maxX) <= 1)
+    let gap = min(abs(frame(dropdown).minY - frame(header).maxY), abs(frame(dropdown).maxY - frame(header).minY))
+    #expect(gap <= 0.5)
+    #expect(abs(frame(dropdown.rows[0].title).minX - frame(field).minX) <= 1)
     // VoiceOver finds the field in the URL's place.
     let children = header.accessibilityChildren() ?? []
     #expect(children.contains { ($0 as? NSCell)?.controlView === field } && !children.contains { $0 as? NSView === header.host })
@@ -151,6 +154,30 @@ struct DeveloperAddressTests {
     #expect(model.addressEdit == nil && !browser.commands.dropFirst(count).contains("focusPage"))
   }
 
+  /// "Cmd+L": it edits the URL in the bar, and again ends the edit. On another
+  /// website, and over a Peek, whose toolbar isn't a developer bar, it opens the
+  /// command bar.
+  @Test func cmdLEditsInTheBar() throws {
+    controller.showCommandBar(mode: .currentTab)
+    settle()
+    #expect(model.addressEdit?.slot == .pane(0) && model.commandBar == nil)
+    #expect(controller.toolbar.addressField?.currentEditor() != nil)
+    controller.showCommandBar(mode: .currentTab)
+    settle()
+    #expect(model.addressEdit == nil && model.commandBar == nil)
+    let docs = try #require(model.activeTab)
+    try #require(browser.openPeek(of: docs.tabID, title: "Peek", url: "http://localhost:4000/") != nil)
+    settle()
+    controller.showCommandBar(mode: .currentTab)
+    #expect(model.addressEdit == nil && model.commandBar?.mode == .currentTab)
+    browser.closePeek(of: docs.tabID)
+    settle()
+    browser.addTab(title: "Page", url: "https://example.org/")
+    settle()
+    controller.showCommandBar(mode: .currentTab)
+    #expect(model.addressEdit == nil && model.commandBar?.mode == .currentTab)
+  }
+
   /// The edit ends with the bar, with the tab, and as the command bar opens.
   @Test(arguments: ["developer mode off", "another site", "another tab", "command bar"])
   func theEditEndsWithItsBar(how: String) throws {
@@ -160,7 +187,7 @@ struct DeveloperAddressTests {
     case "developer mode off": model.developerMode.setOn(false, for: tab.url)
     case "another site": browser.change(tab.with(url: "https://example.org/"))
     case "another tab": browser.addTab(title: "Other", url: "http://localhost:4000/")
-    default: controller.showCommandBar(mode: .currentTab)
+    default: controller.showCommandBar(mode: .newTab)
     }
     settle()
     #expect(model.addressEdit == nil && dropdown == nil && session.isStopped)
@@ -187,12 +214,11 @@ struct DeveloperAddressTests {
     session.post(suggestions)
     let bar = try #require(model.addressEdit?.bar)
     let view = DeveloperSuggestionsView(model: bar)
-    let rows = CGFloat(suggestions.count)
-    let height = rows * DeveloperSuggestionsView.rowHeight + (rows - 1) * DeveloperSuggestionsView.rowSpacing
+    let height = CGFloat(suggestions.count) * DeveloperSuggestionsView.rowHeight + DeveloperSuggestionsView.bottomInset
     expectSoundLayout(
       of: view,
       sizes: [WindowOverlaysView.suggestionsWidth, 1400].map {
-        NSSize(width: $0, height: height + 2 * DeveloperSuggestionsView.inset)
+        NSSize(width: $0, height: height)
       })
     // And in the bar, in the smallest window.
     browser.window.setFrame(NSRect(x: 0, y: 0, width: 500, height: 300), display: false)
