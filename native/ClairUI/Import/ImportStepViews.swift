@@ -155,36 +155,59 @@ struct ProfileChecklist: View {
   }
 }
 
-/// The ticked profiles' store extensions, each with a checkbox, ticked
-/// (browser-import "Choosing extensions").
+/// The ticked profiles' store extensions, each with a checkbox, ticked unless
+/// it blocks ads, which a triangle says (browser-import "Choosing extensions"
+/// and "Ad blocking extensions").
 struct ExtensionsList: View {
   @Bindable var flow: ImportFlow
+  @FocusState private var focusedID: String?
   @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 10) {
-          ForEach(Array(flow.extensionRows.enumerated()), id: \.offset) { index, row in
-            Toggle(
-              isOn: Binding(
-                get: { flow.extensionRows[index].isTicked }, set: { flow.setTicked($0, extensionAt: index) })
-            ) {
-              Text(row.extensionInfo.name)
-                .font(.system(size: 13))
-                .lineLimit(1)
+      ScrollViewReader { scroller in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(flow.extensionRows.enumerated()), id: \.offset) { index, row in
+              HStack(spacing: 6) {
+                Toggle(
+                  isOn: Binding(
+                    get: { flow.extensionRows[index].isTicked }, set: { flow.setTicked($0, extensionAt: index) })
+                ) {
+                  Text(row.extensionInfo.name)
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                }
+                .toggleStyle(.checkbox)
+                .focused($focusedID, equals: row.extensionInfo.id)
+                .accessibilityIdentifier("clair.importExtension.\(row.extensionInfo.id)")
+                if row.isAdBlocker {
+                  Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .help(AdBlockerQuestion.title)
+                    .accessibilityLabel(AdBlockerQuestion.title)
+                    .accessibilityIdentifier("clair.importAdBlocker.\(row.extensionInfo.id)")
+                }
+              }
+              .id(row.extensionInfo.id)
             }
-            .toggleStyle(.checkbox)
-            .accessibilityIdentifier("clair.importExtension.\(row.extensionInfo.id)")
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(12)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .frame(maxHeight: 220)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+          RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
+        // Back from the question about an ad blocker, to its row.
+        .onAppear {
+          guard let id = flow.askedExtensionID else { return }
+          scroller.scrollTo(id, anchor: .center)
+          // Once the card has laid the list out, as its default button's focus.
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focusedID = id }
+        }
       }
-      .frame(maxHeight: 220)
-      .fixedSize(horizontal: false, vertical: true)
-      .background(
-        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
       if let notice = flow.quitNotice {
         Label(notice, systemImage: "exclamationmark.circle")
           .font(.system(size: 13, weight: .medium))

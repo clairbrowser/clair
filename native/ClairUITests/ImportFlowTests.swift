@@ -185,11 +185,8 @@ struct ImportFlowTests {
   @Test func anExtensionKeepsItsUntickWhileItsProfileIsUnticked() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
-    // Arc's "Your Arc" gets uBlock Origin, so the step still shows without "Work".
-    let securePreferences = fixture.applicationSupport.appending(path: "Arc/User Data/Default/Secure Preferences")
-    let settings = #"{"extensions":{"settings":{"cjpalhdlnbpafiamejdnhcphjbkeiagm":"#
-      + #"{"location":1,"from_webstore":true,"manifest":{"name":"uBlock Origin","manifest_version":3}}}}}"#
-    try Data(settings.utf8).write(to: securePreferences)
+    // So the step still shows without "Work".
+    try fixture.addAdBlockerToArc()
     let flow = flow(fixture)
     select("arc", in: flow)
     flow.continueToDetails()
@@ -203,7 +200,45 @@ struct ImportFlowTests {
     flow.back()
     flow.setTicked(true, profileAt: 1)
     flow.proceed()
-    #expect(flow.extensionRows.map(\.isTicked) == [true, false])
+    #expect(flow.extensionRows.map(\.isTicked) == [false, false])
+  }
+
+  /// An ad blocker starts unticked, and ticking it asks each time until
+  /// "Import Anyway", which holds for every ad blocker of that import.
+  @Test func tickingAnAdBlockerAsksUntilImportAnyway() throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try fixture.addAdBlockerToArc()
+    let flow = flow(fixture)
+    var answers: [@MainActor (Bool) -> Void] = []
+    flow.confirmAdBlocker = { answers.append($0) }
+    select("arc", in: flow)
+    flow.continueToDetails()
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.isAdBlocker) == [true, false])
+    #expect(flow.extensionRows.map(\.isTicked) == [false, true])
+
+    // Another extension never asks.
+    flow.setTicked(false, extensionAt: 1)
+    flow.setTicked(true, extensionAt: 1)
+    #expect(answers.isEmpty)
+
+    flow.setTicked(true, extensionAt: 0)
+    #expect(answers.count == 1 && !flow.extensionRows[0].isTicked)
+    answers[0](false)
+    #expect(!flow.extensionRows[0].isTicked)
+    flow.setTicked(true, extensionAt: 0)
+    #expect(answers.count == 2)
+    answers[1](true)
+    #expect(flow.extensionRows[0].isTicked)
+
+    flow.setTicked(false, extensionAt: 0)
+    flow.setTicked(true, extensionAt: 0)
+    #expect(answers.count == 2 && flow.extensionRows[0].isTicked)
+    // Back and Continue keep it.
+    flow.back()
+    flow.proceed()
+    #expect(flow.extensionRows.map(\.isTicked) == [true, true])
   }
 
   @Test func untickingTheProfileWithExtensionsSkipsTheStep() throws {
@@ -567,6 +602,60 @@ struct ImportDialogTests {
     try await Task.sleep(for: .milliseconds(50))
     #expect(dialog.page.title == "Import from your old browser")
     #expect(presenter.showing === dialog)
+  }
+
+  /// The question takes the import's place on its card, since a second dialog
+  /// would wait behind it, and the import's own changes stay under it.
+  @Test func theAdBlockerQuestionStaysOnTheCardUntilAnswered() async throws {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    try fixture.addAdBlockerToArc()
+    let presenter = ClairDialogPresenter(host: .init(begin: { _ in }, end: { _ in }))
+    let flow = ImportFlow(host: host, environment: fixture.environment(), apps: apps)
+    let dialog = ImportDialog.show(flow, on: presenter) { _ in }
+    flow.selectedIndex = 1
+    apps.launch(flow.source.bundleID)
+    flow.continueToDetails()
+    apps.terminate(flow.source.bundleID)
+    flow.proceed()
+    apps.launch(flow.source.bundleID)
+    try await until { dialog.page.buttons.last?.title == "Quit Arc" }
+
+    flow.setTicked(true, extensionAt: 0)
+    #expect(dialog.page.title == "Clair already blocks ads")
+    #expect(dialog.page.escapePressesDefault)
+    #expect(dialog.page.buttons.map(\.title) == ["Don't Import"])
+    apps.terminate(flow.source.bundleID)
+    try await until { dialog.pages.first?.buttons.last?.title == "Import" }
+    #expect(dialog.page.title == "Clair already blocks ads")
+    dialog.press(dialog.page.buttons[0])
+    #expect(dialog.page.title == "Import your extensions")
+    #expect(dialog.page.buttons.last?.title == "Import")
+    #expect(!flow.extensionRows[0].isTicked)
+
+    flow.setTicked(true, extensionAt: 0)
+    dialog.pressLeading()
+    #expect(dialog.page.title == "Import your extensions")
+    #expect(flow.extensionRows[0].isTicked)
+    #expect(presenter.showing === dialog)
+  }
+
+  /// Onboarding's import is no dialog, so its question is one of its own.
+  @Test func theAdBlockerQuestionOnAWindow() throws {
+    let presenter = ClairDialogPresenter(host: .init(begin: { _ in }, end: { _ in }))
+    var answers: [Bool] = []
+    AdBlockerQuestion.show(on: presenter) { answers.append($0) }
+    let first = try #require(presenter.showing)
+    first.press(first.page.buttons[0])
+    AdBlockerQuestion.show(on: presenter) { answers.append($0) }
+    try #require(presenter.showing).pressLeading()
+    #expect(answers == [false, true])
+    #expect(presenter.showing == nil)
+  }
+
+  private func until(_ condition: () -> Bool) async throws {
+    for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(condition())
   }
 
   /// Chromium's application menu, its items tagged with their commands.

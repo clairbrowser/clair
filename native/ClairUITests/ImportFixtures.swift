@@ -37,6 +37,14 @@ nonisolated struct ImportFixture {
 
   var applicationSupport: URL { home.appending(path: "Library/Application Support") }
 
+  /// Gives Arc's first profile, "Your Arc", which has no extension, the ad
+  /// blocker uBlock Origin.
+  func addAdBlockerToArc() throws {
+    let settings = #"{"extensions":{"settings":{"cjpalhdlnbpafiamejdnhcphjbkeiagm":"#
+      + #"{"location":1,"from_webstore":true,"manifest":{"name":"uBlock Origin","manifest_version":3}}}}}"#
+    try Data(settings.utf8).write(to: applicationSupport.appending(path: "Arc/User Data/Default/Secure Preferences"))
+  }
+
   /// The bundle IDs of every Chromium-family source.
   static let allBrowsers: Set<String> = [
     ChromiumFamilyDescriptor.arc.bundleID, ChromiumFamilyDescriptor.dia.bundleID, ChromiumFamilyDescriptor.chrome.bundleID,

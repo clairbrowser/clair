@@ -72,12 +72,19 @@ final class OnboardingModel {
   /// and the privacy screen shows. The flow is let go.
   func skip() {
     guard let flow, flow.step != .importing, flow.step != .summary else { return }
-    screen = .privacy
+    showPrivacy()
   }
 
   /// The summary's Continue, after an import that completed or failed.
   func continueAfterImport() {
     guard let flow, flow.step == .summary else { return }
+    showPrivacy()
+  }
+
+  /// The regional lists turn on only now, where the user can turn them off
+  /// again: a list is downloaded as soon as it's on.
+  private func showPrivacy() {
+    contentBlocking.turnOnRegionalLists()
     screen = .privacy
   }
 

@@ -217,7 +217,7 @@ Clair SHALL offer a fixed catalog of lists in four sections: Ad Blockers (EasyLi
 - **THEN** "Block ads" is on, and every Ad Blockers list stays off
 
 ### Requirement: Switching a category
-Turning "Block trackers" or "Block cookie banners" on SHALL turn every list of its section on, and turning it off SHALL turn them all off. Turning "Block ads" on SHALL turn every Ad Blockers list on and leave the regional lists as they are; turning it off SHALL turn every Ad Blockers list and every regional list off. Clair SHALL NOT remember which lists were on before a switch.
+Turning "Block trackers" or "Block cookie banners" on SHALL turn every list of its section on, and turning it off SHALL turn them all off. Turning "Block ads" on SHALL turn on every Ad Blockers list and every regional list for the Mac's language ("Regional lists for a language"), and leave the other regional lists as they are; turning it off SHALL turn every Ad Blockers list and every regional list off. Clair SHALL NOT remember which lists were on before a switch.
 
 #### Scenario: Turning trackers on
 - **WHEN** "Block trackers" is off and the user turns it on
@@ -229,14 +229,37 @@ Turning "Block trackers" or "Block cookie banners" on SHALL turn every list of i
 
 #### Scenario: Turning ads back on
 - **WHEN** the user then turns "Block ads" on again
-- **THEN** every Ad Blockers list is on, and EasyList Germany stays off
+- **THEN** every Ad Blockers list is on, and EasyList Germany is on only if it's one for the Mac's language
 
 #### Scenario: A list turned off by hand, then the switch
 - **WHEN** the user turns uBlock - Unbreak off, turns "Block ads" off, and turns it on again
 - **THEN** uBlock - Unbreak is on
 
+#### Scenario: Turning ads on where a regional list fits
+- **WHEN** the Mac's first language is German, every list is off, and the user turns "Block ads" on in Settings
+- **THEN** every Ad Blockers list and EasyList Germany are on, and no other regional list is
+
+### Requirement: Regional lists for a language
+The regional lists for the Mac's language SHALL be every one that covers the first of its preferred languages, and none when no list does. The Mac's other languages, its region setting and where it is SHALL NOT matter.
+
+#### Scenario: One list
+- **WHEN** the Mac's first language is Korean and its region is United States
+- **THEN** the language's list is List-KR
+
+#### Scenario: Several lists
+- **WHEN** the Mac's first language is Spanish
+- **THEN** the language's lists are AdGuard Spanish/Portuguese and EasyList Spanish
+
+#### Scenario: Another region's language
+- **WHEN** the Mac's first language is English and its region is Germany
+- **THEN** the language has no regional list
+
+#### Scenario: Ukrainian
+- **WHEN** the Mac's first language is Ukrainian
+- **THEN** the language has no regional list, and RU AdList stays off
+
 ### Requirement: Ads and trackers blocked by default
-When the user has never chosen, every Ad Blockers list and every Trackers list SHALL be on, and every Cookie Banners list and regional list off. That SHALL hold for a new data folder and for one made by a Clair without content blocking. Once the user has changed a list or a category, Clair SHALL keep what they chose, including nothing on.
+When the user has never chosen, every Ad Blockers list and every Trackers list SHALL be on, and every Cookie Banners list and regional list off, except the regional lists onboarding turned on (`onboarding`, "The language's regional lists"), which SHALL stay on across launches. That SHALL hold for a new data folder and for one made by a Clair without content blocking. Once the user has changed a list or a category, Clair SHALL keep what they chose, including nothing on.
 
 #### Scenario: A new user
 - **WHEN** Clair launches on a new data folder
@@ -249,6 +272,14 @@ When the user has never chosen, every Ad Blockers list and every Trackers list S
 #### Scenario: Everything turned off
 - **WHEN** the user turns all three categories off and relaunches Clair
 - **THEN** all three are off
+
+#### Scenario: A regional list from onboarding
+- **WHEN** onboarding turned EasyList Germany on, the user changed nothing, and Clair relaunches
+- **THEN** EasyList Germany is on with the default lists
+
+#### Scenario: An existing user with a German Mac
+- **WHEN** a user who never chose a list, on a Mac whose first language is German, updates and launches without onboarding
+- **THEN** every regional list is off
 
 ### Requirement: A change applies to pages loaded afterwards
 Turning a list on or off, or excluding a site, SHALL apply to every page loaded from then on, in every window, without relaunching Clair. Clair SHALL NOT reload the pages already open, except as `site-control-center` says for its switch. What a page that loaded with blocking on requests or adds later MAY be filtered by the lists that are on by then. A list's own update SHALL NOT end the filtering of a page already open.

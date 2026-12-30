@@ -133,6 +133,8 @@ final class ImportFlow {
   struct ExtensionRow: Equatable {
     var extensionInfo: ImportPlan.Extension
     var isTicked = true
+    /// Whether it blocks ads, as Clair does by itself.
+    var isAdBlocker: Bool { AdBlockingExtensions.ids.contains(extensionInfo.id) }
   }
 
   static let readingPhase = "reading"
@@ -199,6 +201,16 @@ final class ImportFlow {
   /// taken as allowed, as in tests.
   @ObservationIgnored var requestAccess: (@MainActor (_ folder: URL, _ source: any ImportSource, _ done: @escaping @MainActor (Bool) -> Void) -> Void)?
 
+  /// Asks whether an ad blocker the user ticked comes over. Without it, each
+  /// does, as in tests.
+  @ObservationIgnored var confirmAdBlocker: (@MainActor (_ answer: @escaping @MainActor (Bool) -> Void) -> Void)?
+  /// Whether the user answered to import one all the same: this import asks no
+  /// more.
+  @ObservationIgnored private var importsAdBlockers = false
+  /// The ad blocker last asked about, for the list to come back to: on the
+  /// import dialog's card, the question takes the list's place.
+  @ObservationIgnored private(set) var askedExtensionID: String?
+
   @ObservationIgnored private let host: any ClairHost
   @ObservationIgnored private let coordinator: ImportCoordinator
   @ObservationIgnored private let apps: any ImportAppWatcher
@@ -264,6 +276,18 @@ final class ImportFlow {
 
   func setTicked(_ ticked: Bool, extensionAt index: Int) {
     guard extensionRows.indices.contains(index) else { return }
+    if ticked, extensionRows[index].isAdBlocker, !importsAdBlockers, let confirmAdBlocker {
+      // Written although it's unticked already, so that its checkbox, which the
+      // click has ticked, is drawn again.
+      extensionRows[index].isTicked = false
+      askedExtensionID = extensionRows[index].extensionInfo.id
+      confirmAdBlocker { [weak self] imports in
+        guard let self, imports else { return }
+        importsAdBlockers = true
+        setTicked(true, extensionAt: index)
+      }
+      return
+    }
     extensionRows[index].isTicked = ticked
     extensionChoices[extensionRows[index].extensionInfo.id] = ticked
   }
@@ -322,9 +346,15 @@ final class ImportFlow {
   }
 
   private func showExtensions() {
-    // Each starts ticked; one the user already unticked stays so, even if it
-    // left the step for a while because its profile was unticked.
-    extensionRows = offeredExtensions.map { ExtensionRow(extensionInfo: $0, isTicked: extensionChoices[$0.id] ?? true) }
+    // Each starts ticked but for the ad blockers; what the user chose for one
+    // stays so, even if it left the step for a while because its profile was
+    // unticked.
+    extensionRows = offeredExtensions.map {
+      var row = ExtensionRow(extensionInfo: $0)
+      row.isTicked = extensionChoices[$0.id] ?? !row.isAdBlocker
+      return row
+    }
+    askedExtensionID = nil
     step = .extensions
   }
 

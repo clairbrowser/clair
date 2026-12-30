@@ -21,8 +21,10 @@ struct ContentBlockingLogicTests {
     ContentBlockingCategory.allCases.filter { ContentBlockingLogic.isOn($0, lists: lists, enabled: enabled) }
   }
 
-  private func switching(_ category: ContentBlockingCategory, _ on: Bool, _ enabled: Set<String>) -> Set<String> {
-    ContentBlockingLogic.switching(category, on: on, lists: lists, enabled: enabled)
+  private func switching(
+    _ category: ContentBlockingCategory, _ on: Bool, _ enabled: Set<String>, regional: Set<String> = []
+  ) -> Set<String> {
+    ContentBlockingLogic.switching(category, on: on, lists: lists, enabled: enabled, regional: regional)
   }
 
   @Test func theLastListOfACategory() {
@@ -62,8 +64,23 @@ struct ContentBlockingLogicTests {
     #expect(switching(.ads, true, off) == ads.union(["easyprivacy"]))
   }
 
-  @Test func turningAdsOnLeavesTheRegionalListsAsTheyAre() {
-    #expect(switching(.ads, true, ["polish"]) == ads.union(["polish"]))
+  /// The language's regional lists come with it, and the others stay as they are.
+  @Test func turningAdsOnTurnsOnTheLanguagesLists() {
+    #expect(switching(.ads, true, ["polish"], regional: ["vietnamese"]) == ads.union(["polish", "vietnamese"]))
+    #expect(switching(.trackers, true, [], regional: ["vietnamese"]) == ["easyprivacy", "ublock-privacy"])
+  }
+}
+
+/// Which regional lists a language gets.
+struct RegionalBlockListsTests {
+  @Test(arguments: [
+    ("de", ["german"]),
+    // Two lists cover it.
+    ("es", ["spanish", "spanish-portuguese"]),
+    ("en", []),
+  ])
+  func byLanguage(language: String, expected: [String]) {
+    #expect(RegionalBlockLists.ids(language: language).sorted() == expected)
   }
 }
 
@@ -73,7 +90,9 @@ struct ContentBlockingModelTests {
   private let host = FakeHost()
   private let defaults = ["easylist", "ublock-ads", "easyprivacy", "ublock-privacy"]
 
-  private func model() -> ContentBlockingModel { ContentBlockingModel(host: host, spaces: host.spacesModel) }
+  private func model(regional: Set<String> = []) -> ContentBlockingModel {
+    ContentBlockingModel(host: host, spaces: host.spacesModel, regional: regional)
+  }
 
   @Test func theDefaultsAreOnUntilTheUserChooses() {
     let model = model()
@@ -91,6 +110,28 @@ struct ContentBlockingModelTests {
     #expect(host.enabledBlockListIDs.isEmpty)
     #expect(host.contentBlockingStarts == 1)
     #expect(!model.isAnyOn)
+  }
+
+  /// Onboarding's regional list is a default that the next launch keeps, which
+  /// only a launch without onboarding doesn't have.
+  @Test func onboardingsRegionalListOutlivesALaunch() {
+    let first = model(regional: ["polish"])
+    first.start(environment: [:])
+    #expect(host.enabledBlockListIDs == defaults)
+    first.turnOnRegionalLists()
+    #expect(host.enabledBlockListIDs == defaults + ["polish"])
+    model(regional: ["polish"]).start(environment: [:])
+    #expect(host.enabledBlockListIDs == defaults + ["polish"])
+    #expect(!host.blockListsWereChosen)
+  }
+
+  @Test func onboardingLeavesWhatTheUserChose() {
+    let model = model(regional: ["polish"])
+    model.start(environment: [:])
+    model.turnOnRegionalLists()
+    model.set(list: "polish", on: false)
+    model.turnOnRegionalLists()
+    #expect(host.enabledBlockListIDs == defaults)
   }
 
   /// The runtime suite's stand-in for a ClairUI without content blocking.

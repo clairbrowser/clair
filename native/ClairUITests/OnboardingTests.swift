@@ -33,7 +33,7 @@ struct OnboardingTests {
     let apps = apps
     let environment = fixture.environment()
     return OnboardingModel(
-      host: host, contentBlocking: ContentBlockingModel(host: host), toolbar: ToolbarPreference(defaults: defaults)
+      host: host, contentBlocking: ContentBlockingModel(host: host, regional: ["polish"]), toolbar: ToolbarPreference(defaults: defaults)
     ) {
       ImportFlow(host: host, environment: environment, apps: apps)
     }
@@ -84,7 +84,11 @@ struct OnboardingTests {
         flow.proceed()
         #expect(flow.step == .extensions)
       }
+      #expect(host.enabledBlockListIDs.isEmpty)
       model.skip()
+      // The language's regional list turns on as the screen shows.
+      #expect(host.enabledBlockListIDs == ["polish"])
+      host.setEnabledBlockListIDs([], asDefaults: true)
       #expect(model.screen.name == "privacy")
       #expect(host.importPlans.isEmpty)
     }

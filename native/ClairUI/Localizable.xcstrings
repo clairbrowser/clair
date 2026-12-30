@@ -4178,6 +4178,9 @@
         }
       }
     },
+    "Adding another ad blocker can slow down or break pages." : {
+      "comment" : "Message of the dialog shown when the user chooses to import an ad blocking extension."
+    },
     "Adding bookmarks…" : {
       "comment" : "The import dialog's progress line.",
       "localizations" : {
@@ -7053,6 +7056,9 @@
           }
         }
       }
+    },
+    "Clair already blocks ads" : {
+      "comment" : "Title of the dialog shown when the user chooses to import an ad blocking extension, and the tooltip of the warning symbol beside one."
     },
     "Clair can't play copyright-protected video or audio on this page. Open it in Safari instead." : {
       "comment" : "Text of the balloon titled Can't play protected media, above an Open in Safari button."
@@ -12989,6 +12995,9 @@
         }
       }
     },
+    "Don't Import" : {
+      "comment" : "Default button of the dialog about importing an ad blocking extension: leaves the extension out."
+    },
     "Done" : {
       "comment" : "Button that closes a dialog, keeping its changes.",
       "localizations" : {
@@ -16007,6 +16016,9 @@
           }
         }
       }
+    },
+    "Import Anyway" : {
+      "comment" : "Button of the dialog about importing an ad blocking extension: imports it all the same."
     },
     "Import Complete" : {
       "comment" : "Title of the import dialog's last step, above what was imported.",

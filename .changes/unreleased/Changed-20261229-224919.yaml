@@ -1,0 +1,3 @@
+kind: Changed
+body: Importing from another browser leaves its ad blockers out unless you choose to bring them, since Clair blocks ads by itself.
+time: 2026-12-29T22:49:19.750505-05:00
