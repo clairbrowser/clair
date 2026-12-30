@@ -9,6 +9,7 @@
 // mouse rightclick <x> <y> [<modifier>]...
 // mouse path <ms> <x> <y> [<x> <y>]...
 // mouse scroll <x> <y> <dx> <dy>
+// mouse swipe <x> <y> <dx> <dy> <ms> [<hold ms>]
 // mouse where
 //
 // Moves the real pointer to a point in screen points (as `probe.sh send tree`
@@ -43,6 +44,11 @@
 // points, in steps as a wheel sends, for what the probe's `scroll` doesn't
 // reach, such as the Space switcher's strip. A positive <dx> shows what is
 // before the start, a negative one what is past the end.
+//
+// `swipe` is `scroll` as two fingers on a trackpad send it, with a start and a
+// lift, for a swipe between Spaces: it scrolls by <dx> and <dy> over <ms>
+// milliseconds, 60 times a second, and lifts <hold ms> later (0 by default). A
+// lift straight after moving is a flick. No momentum follows.
 
 import CoreGraphics
 import Foundation
@@ -110,6 +116,45 @@ if arguments.first == "scroll" {
       .post(tap: .cghidEventTap)
     usleep(20_000)
   }
+  exit(0)
+}
+if arguments.first == "swipe" {
+  guard [5, 6].contains(numbers.count), numbers.count == arguments.count - 1,
+    numbers.allSatisfy({ $0.isFinite && abs($0) <= 100_000 }), numbers[4] > 0, numbers.count == 5 || numbers[5] >= 0
+  else {
+    FileHandle.standardError.write("usage: mouse swipe <x> <y> <dx> <dy> <ms> [<hold ms>]\n".data(using: .utf8)!)
+    exit(2)
+  }
+  guard CGPreflightPostEventAccess() else {
+    FileHandle.standardError.write("mouse: this shell may not post events (Privacy & Security > Accessibility)\n".data(using: .utf8)!)
+    exit(1)
+  }
+  let point = CGPoint(x: numbers[0], y: numbers[1])
+  for _ in 0..<2 {
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
+      .post(tap: .cghidEventTap)
+    usleep(150_000)
+  }
+  func send(_ phase: CGScrollPhase, _ dx: Int, _ dy: Int) {
+    let event = CGEvent(
+      scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(dy), wheel2: Int32(dx), wheel3: 0)
+    event?.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+    event?.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
+    event?.post(tap: .cghidEventTap)
+  }
+  let steps = max(2, Int((numbers[4] * 60 / 1000).rounded()))
+  var sent = (dx: 0, dy: 0)
+  for step in 1...steps {
+    let dx = Int((numbers[2] * Double(step) / Double(steps)).rounded()) - sent.dx
+    let dy = Int((numbers[3] * Double(step) / Double(steps)).rounded()) - sent.dy
+    sent = (sent.dx + dx, sent.dy + dy)
+    send(step == 1 ? .began : .changed, dx, dy)
+    usleep(UInt32(numbers[4] * 1000) / UInt32(steps))
+  }
+  if numbers.count == 6 { usleep(UInt32(numbers[5] * 1000)) }
+  send(.ended, 0, 0)
+  // Exiting straight after posting an event sometimes lost it.
+  usleep(150_000)
   exit(0)
 }
 /// A modifier's name, its flag and its left key's code.

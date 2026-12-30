@@ -6,8 +6,9 @@ import AppKit
 import ClairHost
 
 /// The sidebar's content between the URL field and the footer: the Space's
-/// header and tab list, sliding sideways to another Space's, or the New Space
-/// form, which slides in from the right in the Space's place and back out.
+/// header and tab list, sliding sideways to another Space's or following a
+/// swipe between them, or the New Space form, which slides in from the right
+/// in the Space's place and back out.
 ///
 /// Each page, and the form, fills it by constraints; a slide moves their
 /// layers (an animation's transform). Swapping the form and the page
@@ -41,6 +42,17 @@ final class SpacePagerView: NSView {
   private(set) var leaving: NSView?
   /// The system's Reduce Motion, which tests set.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  /// The page of the Space a swipe uncovers, beside the page.
+  private(set) var neighbour: (step: Int, page: SpacePageView)?
+  /// The swipe under the fingers, and the Spaces it began between.
+  private var swipe: (gesture: SpaceSwipe, shown: SpaceID, order: [SpaceID])?
+  /// Whether the fingers lifted on another Space, which the window is to show.
+  private var awaitsSpace = false
+  /// How long the window may take to show it, as while its profile loads,
+  /// before the content goes back. Tests shorten it.
+  var spaceDeadline: TimeInterval = 2
+  /// Ends a swipe's way back, or the wait for its Space.
+  private var swipeTimer: Timer?
   /// The slide that runs, or waits for the pager's width.
   private var slide: SpaceSlide?
   private var slideStarted = false
@@ -74,6 +86,7 @@ final class SpacePagerView: NSView {
     super.viewDidMoveToWindow()
     if window == nil {
       effect = nil
+      endSwipe()
     } else if effect == nil {
       effect = ModelEffect { [weak self] in self?.followModel() }
     }
@@ -85,7 +98,22 @@ final class SpacePagerView: NSView {
   private func followModel() {
     let showsForm = model.newSpaceForm != nil
     let slide = model.spaceSlide
-    ModelEffect.untracked { [weak self] in self?.show(form: showsForm, slide: slide) }
+    let shown = model.shownSpaceID
+    let awaitsSpace = model.spaceSwipe != nil
+    ModelEffect.untracked { [weak self] in
+      // The window shows the swipe's Space, or another one meanwhile.
+      if let self, self.swipe.map({ $0.shown != shown }) ?? (self.awaitsSpace && !awaitsSpace) { self.endSwipe() }
+      self?.show(form: showsForm, slide: slide)
+    }
+  }
+
+  /// Starts the slide to the Space the window now shows, as it's told of it.
+  /// A turn later, a frame could show that Space where the earlier one's
+  /// content still is, or in its place before it slides there.
+  func startSlide() {
+    guard effect != nil, let slide = model.spaceSlide, slide.id != self.slide?.id else { return }
+    page?.showModel()
+    show(form: model.newSpaceForm != nil, slide: slide)
   }
 
   private func show(form showsForm: Bool, slide: SpaceSlide?) {
@@ -93,6 +121,7 @@ final class SpacePagerView: NSView {
       // The form takes the pages' place, and the list starts again at its top
       // once the form goes. A slide under way ends, and the model forgets it.
       endSlide()
+      endSwipe()
       if let id = slide?.id, model.spaceSlide?.id == id { model.spaceSlide = nil }
       if form == nil { showForm() }
       return
@@ -102,6 +131,7 @@ final class SpacePagerView: NSView {
     guard slide?.id != self.slide?.id else { return }
     endFormSlide()
     endSlide()
+    endSwipe()
     self.slide = slide
     layoutSubtreeIfNeeded()
     startSlideIfLaidOut()
@@ -199,11 +229,14 @@ final class SpacePagerView: NSView {
   }
 
   /// Slides `view` between two offsets from its place on the switch's spring,
-  /// and returns how long that takes. Away from its place, it stays there
-  /// until it goes.
+  /// starting at `speed` points a second, and returns how long that takes.
+  /// Away from its place, it stays there until it goes.
   @discardableResult
-  private func spring(_ view: NSView, from: CGFloat, to: CGFloat) -> CFTimeInterval {
+  private func spring(_ view: NSView, from: CGFloat, to: CGFloat, speed: CGFloat = 0) -> CFTimeInterval {
     let spring = CASpringAnimation(perceptualDuration: slideResponse, bounce: 0)
+    // In the distances left to go a second. Faster than this, a spring that
+    // doesn't bounce goes past its end.
+    if abs(to - from) > 1 { spring.initialVelocity = min(max(speed / (to - from), 0), 2 * .pi / slideResponse) }
     spring.duration = spring.settlingDuration
     add(move(spring, from: from, to: to), to: view, stays: to != 0)
     return spring.duration
@@ -216,6 +249,11 @@ final class SpacePagerView: NSView {
     animation.fromValue = from
     animation.toValue = to
     return animation
+  }
+
+  /// Draws `view` at `offset` from its place until it's moved again.
+  private func hold(_ view: NSView, at offset: CGFloat) {
+    add(move(CABasicAnimation(), from: offset, to: offset), to: view, stays: true)
   }
 
   /// Runs `animation` on the view's layer, which keeps its end until the view
@@ -266,8 +304,7 @@ final class SpacePagerView: NSView {
   /// may draw its sidebar for the first time with the slide already set.
   private func startSlideIfLaidOut() {
     guard let slide, !slideStarted, let page else { return }
-    let width = bounds.width
-    guard window != nil, width > 0 else {
+    guard window != nil, bounds.width > 0 else {
       // It ends anyway, laid out or not: one timer, however many layouts
       // come without a width.
       if endTimer == nil {
@@ -276,8 +313,13 @@ final class SpacePagerView: NSView {
       return
     }
     slideStarted = true
+    // A window swapped in takes the other's width once the slide has started.
+    let width = slide.width ?? bounds.width
     let outgoing = SpacePageView(
-      model: model, space: slide.fromSpace, tabs: slide.fromTabs, items: slide.fromItems)
+      model: model,
+      fixed: .init(
+        space: slide.fromSpace, tabs: slide.fromTabs, items: slide.fromItems, isCollapsed: slide.fromCollapsed,
+        highlighted: slide.fromHighlighted))
     let direction: CGFloat = slide.fromTrailing ? 1 : -1
     // The new page sits where the slide ends, so the pointer meets its rows
     // at once. The page sliding out sits where it starts, in view: AppKit
@@ -285,8 +327,11 @@ final class SpacePagerView: NSView {
     fill(with: outgoing, below: page)
     layoutSubtreeIfNeeded()
     self.outgoing = outgoing
-    let duration = spring(page, from: direction * width, to: 0)
-    spring(outgoing, from: 0, to: -direction * width)
+    // From where a swipe left it, its list still scrolled as it was.
+    let start = slide.swipe?.offset ?? 0, speed = slide.swipe?.speed ?? 0
+    if let top = slide.swipe?.listTop { outgoing.listTop = top }
+    let duration = spring(page, from: direction * width + start, to: 0, speed: speed)
+    spring(outgoing, from: start, to: -direction * width, speed: speed)
     // By the clock, not by the animation, which a window out of sight may
     // never finish.
     endTimer?.invalidate()
@@ -319,6 +364,131 @@ final class SpacePagerView: NSView {
     outgoing = nil
   }
 
+  // MARK: The swipe between Spaces
+
+  /// The fingers start a gesture over the sidebar at `time`. False where a
+  /// swipe does nothing: a window without Spaces, one Space, the New Space
+  /// form, or a Space still on its way from the last swipe.
+  func beginSwipe(at time: TimeInterval) -> Bool {
+    let order = model.spaces.spaces.map(\.spaceID)
+    guard model.showsSpaces, order.count > 1, let index = order.firstIndex(of: model.shownSpaceID),
+      model.newSpaceForm == nil, !awaitsSpace, page != nil, window != nil, bounds.width > 0
+    else { return false }
+    // Whatever still moves is where it was going.
+    if let slide { finish(slide.id) }
+    endFormSlide()
+    endSwipe()
+    swipe = (
+      SpaceSwipe(width: bounds.width, hasPrevious: index > 0, hasNext: index < order.count - 1, at: time),
+      model.shownSpaceID, order
+    )
+    return true
+  }
+
+  /// The fingers scroll by `delta`, positive to the right and down.
+  func moveSwipe(by delta: CGVector, at time: TimeInterval) {
+    guard var gesture = swipe?.gesture else { return }
+    let starts = gesture.axis == nil
+    gesture.move(by: delta, at: time)
+    swipe?.gesture = gesture
+    guard gesture.axis == .sideways, !reducesMotion(), let page else { return }
+    // Its row moves away from under the pointer.
+    if starts { TooltipCenter.shared.dismiss() }
+    showNeighbour(gesture.uncovered)
+    hold(page, at: gesture.offset)
+    if let neighbour { hold(neighbour.page, at: gesture.offset + CGFloat(neighbour.step) * bounds.width) }
+  }
+
+  /// The fingers lift at `time`, on the Space to show, or the gesture is
+  /// `cancelled`.
+  func endSwipe(at time: TimeInterval, cancelled: Bool = false) {
+    guard let (gesture, _, _) = swipe else { return }
+    let step = cancelled ? 0 : gesture.step(liftedAt: time)
+    let offset = reducesMotion() ? 0 : gesture.offset
+    let target = step == 0 ? nil : swipedSpace(step)
+    swipe = nil
+    guard let target else { return swipeBack(from: offset, speed: gesture.speed(liftedAt: time)) }
+    let speed = gesture.speed(liftedAt: time)
+    awaitsSpace = true
+    model.spaceSwipe = SpaceSwipeEnd(
+      spaceID: target.spaceID, offset: { offset }, speed: speed, listTop: page?.listTop ?? 0)
+    actions?.showSpace(target.spaceID)
+    // Within the call, unless its profile has to load, the window shows the
+    // Space, and the slide has taken over.
+    guard model.spaceSwipe != nil else { return }
+    if let page, let neighbour, offset != 0 {
+      let end = -CGFloat(step) * bounds.width
+      spring(page, from: offset, to: end, speed: speed)
+      spring(neighbour.page, from: offset - end, to: 0, speed: speed)
+      model.spaceSwipe?.offset = { [weak self, weak page] in page.flatMap { self?.shownOffset($0) } ?? end }
+    }
+    swipeTimer = timer(after: spaceDeadline) { [weak self] in
+      guard let self, self.awaitsSpace else { return }
+      self.awaitsSpace = false
+      self.model.spaceSwipe = nil
+      self.swipeBack(from: self.page.map(self.shownOffset) ?? 0, speed: 0)
+    }
+  }
+
+  /// The Space `step` places from the one the swipe began on, if it's still
+  /// there.
+  private func swipedSpace(_ step: Int) -> (any ClairSpace)? {
+    guard let swipe, let index = swipe.order.firstIndex(of: swipe.shown), swipe.order.indices.contains(index + step)
+    else { return nil }
+    return model.spaces.space(swipe.order[index + step])
+  }
+
+  /// Puts the page of the Space `step` places away beside the page, or none.
+  private func showNeighbour(_ step: Int) {
+    guard step != neighbour?.step ?? 0 else { return }
+    neighbour?.page.removeFromSuperview()
+    neighbour = nil
+    guard step != 0, let page, let space = swipedSpace(step) else { return }
+    let view = SpacePageView(
+      model: model,
+      fixed: .init(
+        space: space, tabs: model.spaces.tabs(inSpace: space.spaceID),
+        items: model.spaces.pinnedItems(inSpace: space.spaceID),
+        isCollapsed: actions?.isPinnedSectionCollapsed(in: space.spaceID) ?? false, highlighted: ClairTabIDNone))
+    // In its place under the page, where it draws and makes its rows, and
+    // drawn beside it, as the page sliding out.
+    fill(with: view, below: page)
+    layoutSubtreeIfNeeded()
+    // Where the page's own list will be, once it lists this Space.
+    view.listTop = page.listTop
+    neighbour = (step, view)
+  }
+
+  /// The content goes back to its place, and nothing changed.
+  private func swipeBack(from offset: CGFloat, speed: CGFloat) {
+    // Reduce Motion may have come on with the content already moved.
+    guard offset != 0, let page else { return putBack() }
+    let duration = spring(page, from: offset, to: 0, speed: speed)
+    if let neighbour {
+      let place = CGFloat(neighbour.step) * bounds.width
+      spring(neighbour.page, from: offset + place, to: place, speed: speed)
+    }
+    swipeTimer?.invalidate()
+    swipeTimer = timer(after: duration) { [weak self] in self?.endSwipe() }
+  }
+
+  /// The swipe is over, wherever it was: the page is in its place, alone.
+  private func endSwipe() {
+    guard swipe != nil || awaitsSpace || swipeTimer != nil else { return }
+    putBack()
+  }
+
+  private func putBack() {
+    swipeTimer?.invalidate()
+    swipeTimer = nil
+    if awaitsSpace, model.spaceSwipe != nil { model.spaceSwipe = nil }
+    swipe = nil
+    awaitsSpace = false
+    neighbour?.page.removeFromSuperview()
+    neighbour = nil
+    page?.layer?.removeAnimation(forKey: Self.slideKey)
+  }
+
   // MARK: Layout
 
   /// A slide that waited for the pager's width starts once it has one.
@@ -333,24 +503,36 @@ final class SpacePagerView: NSView {
     }
   }
 
-  /// What slides out takes no clicks.
+  /// What slides out, or a swipe uncovers, takes no clicks.
   override func hitTest(_ point: NSPoint) -> NSView? {
     let hit = super.hitTest(point)
-    for view in [outgoing, leaving] {
+    for view in [outgoing, leaving, neighbour?.page] as [NSView?] {
       if let view, let hit, hit.isDescendant(of: view) { return nil }
     }
     return hit
   }
 }
 
-/// One Space's header and tab list: the window's, or the one sliding out,
-/// which takes no clicks or drops, doesn't animate and is hidden from
-/// accessibility. The header above the list, by constraints; the list
-/// follows the model in a `ModelEffect`, which updates its table's rows.
+/// One Space's header and tab list: the window's, or that of a Space sliding
+/// out or that a swipe uncovers, which takes no clicks or drops, doesn't
+/// animate and is hidden from accessibility. The header above the list, by
+/// constraints; the list follows the model in a `ModelEffect`, which updates
+/// its table's rows.
 final class SpacePageView: NSView {
+  /// A Space other than the window's, as it was or will be.
+  struct FixedSpace {
+    let space: (any ClairSpace)?
+    let tabs: [any ClairTab]
+    let items: [any ClairPinnedItem]
+    /// Whether its pinned section is collapsed.
+    let isCollapsed: Bool
+    /// The tab whose row is the active one, or none.
+    let highlighted: TabID
+  }
+
   private let model: BrowserWindowModel
-  /// The Space sliding out, or nil for the window's.
-  private let slide: (space: (any ClairSpace)?, tabs: [any ClairTab], items: [any ClairPinnedItem])?
+  /// The Space it shows, or nil for the window's.
+  private let fixed: FixedSpace?
   private weak var actions: (any WindowActions)?
   private(set) var header: SpaceHeaderView?
   private let list: TabListTable.Coordinator
@@ -362,7 +544,7 @@ final class SpacePageView: NSView {
   /// Whether it slides out to the New Space form, when it takes no clicks and
   /// is hidden from accessibility, as the page of a Space sliding out.
   var isLeaving = false
-  private var isInert: Bool { slide != nil || isLeaving }
+  private var isInert: Bool { fixed != nil || isLeaving }
 
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false {
@@ -371,32 +553,26 @@ final class SpacePageView: NSView {
 
   /// The window's page.
   convenience init(model: BrowserWindowModel, actions: (any WindowActions)?) {
-    self.init(model: model, slide: nil, actions: actions)
+    self.init(model: model, fixed: nil, actions: actions)
   }
 
-  /// The page of the Space sliding out.
-  convenience init(
-    model: BrowserWindowModel, space: (any ClairSpace)?, tabs: [any ClairTab], items: [any ClairPinnedItem]
-  ) {
-    self.init(model: model, slide: (space, tabs, items), actions: nil)
+  /// The page of a Space sliding out, or that a swipe uncovers.
+  convenience init(model: BrowserWindowModel, fixed: FixedSpace) {
+    self.init(model: model, fixed: fixed, actions: nil)
   }
 
-  private init(
-    model: BrowserWindowModel,
-    slide: (space: (any ClairSpace)?, tabs: [any ClairTab], items: [any ClairPinnedItem])?,
-    actions: (any WindowActions)?
-  ) {
+  private init(model: BrowserWindowModel, fixed: FixedSpace?, actions: (any WindowActions)?) {
     self.model = model
-    self.slide = slide
+    self.fixed = fixed
     self.actions = actions
-    list = TabListTable.Coordinator(Self.table(model: model, slide: slide, actions: actions, isSidebarHovered: false))
+    list = TabListTable.Coordinator(Self.table(model: model, fixed: fixed, actions: actions, isSidebarHovered: false))
     scroll = list.makeView()
     super.init(frame: .zero)
     wantsLayer = true
     var top = topAnchor
     if model.showsSpaces {
       let header = SpaceHeaderView(
-        model: model, fixed: slide.map { ($0.space, $0.items.count) }, actions: actions)
+        model: model, fixed: fixed.map { ($0.space, $0.items.count, $0.isCollapsed) }, actions: actions)
       addSubview(constrained: header)
       NSLayoutConstraint.activate([
         header.leadingAnchor.constraint(equalTo: leadingAnchor), header.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -438,13 +614,12 @@ final class SpacePageView: NSView {
   override var isFlipped: Bool { true }
 
   private static func table(
-    model: BrowserWindowModel,
-    slide: (space: (any ClairSpace)?, tabs: [any ClairTab], items: [any ClairPinnedItem])?,
-    actions: (any WindowActions)?, isSidebarHovered: Bool
+    model: BrowserWindowModel, fixed: FixedSpace?, actions: (any WindowActions)?, isSidebarHovered: Bool
   ) -> TabListTable {
-    if let slide {
+    if let fixed {
       return TabList(
-        model: model, spaceID: slide.space?.spaceID, tabs: slide.tabs, items: slide.items, actions: nil
+        model: model, spaceID: fixed.space?.spaceID, tabs: fixed.tabs, items: fixed.items,
+        isPinnedSectionCollapsed: fixed.isCollapsed, highlighted: fixed.highlighted, actions: nil
       ).table
     }
     return TabList(
@@ -465,7 +640,25 @@ final class SpacePageView: NSView {
   /// Gives the list the rows the model has. Updating a table, which may
   /// animate its rows, is an effect, not layout.
   private func updateList() {
-    list.update(Self.table(model: model, slide: slide, actions: actions, isSidebarHovered: isSidebarHovered))
+    list.update(Self.table(model: model, fixed: fixed, actions: actions, isSidebarHovered: isSidebarHovered))
+  }
+
+  /// Shows what the model has now, rather than a turn after it changed.
+  func showModel() {
+    header?.showModel()
+    listEffect?.start()
+  }
+
+  /// How far down the list is scrolled, as far as its rows let it be.
+  var listTop: CGFloat {
+    get { scroll.contentView.bounds.minY }
+    set {
+      let clip = scroll.contentView
+      var bounds = clip.bounds
+      bounds.origin.y = newValue
+      clip.scroll(to: clip.constrainBoundsRect(bounds).origin)
+      scroll.reflectScrolledClipView(clip)
+    }
   }
 
   func keepLastTabInView() { scroll.keepEndInView() }

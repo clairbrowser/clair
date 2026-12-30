@@ -68,6 +68,38 @@ struct SidebarRootTests {
     view.map { $0.convert($0.bounds, to: sidebar) }
   }
 
+  // MARK: Swiping between Spaces
+
+  /// A trackpad's event for fingers that move left by `points`. Core Graphics
+  /// numbers its phases otherwise than AppKit.
+  private func swipeLeft(_ phase: CGScrollPhase, _ points: Int32) throws -> NSEvent {
+    func event(_ dx: Int32) throws -> NSEvent {
+      let wheel = try #require(
+        CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: dx, wheel3: 0))
+      wheel.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+      wheel.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
+      return try #require(NSEvent(cgEvent: wheel))
+    }
+    // The deltas go against the fingers without natural scrolling.
+    let natural = try event(-points)
+    return natural.isDirectionInvertedFromDevice ? natural : try event(points)
+  }
+
+  /// The tab list takes every scroll over it, and passes a sideways swipe on
+  /// to the sidebar, but for its end. One down its rows isn't sent here:
+  /// AppKit's scroll view then takes the rest of the gesture from the app's
+  /// queue itself.
+  @Test func aSwipeOverTheTabListSwitchesTheSpace() throws {
+    let work = host.addSpaces("Work")[0]
+    settle()
+    let list = try #require(first(TabListScrollView.self))
+    list.scrollWheel(with: try swipeLeft(.began, 200))
+    for _ in 0..<4 { NSApp.sendEvent(try swipeLeft(.changed, 200)) }
+    #expect(controller.model.shownSpaceID != work)
+    NSApp.sendEvent(try swipeLeft(.ended, 0))
+    #expect(controller.model.shownSpaceID == work)
+  }
+
   // MARK: The downloads list
 
   /// The list stands just above the footer, with as many rows as fit below the

@@ -458,6 +458,8 @@ final class BrowserWindowModel {
   var newSpaceForm: NewSpaceFormState?
   /// The slide from the Space shown before, while it runs.
   var spaceSlide: SpaceSlide?
+  /// The swipe that ended on another Space, until the window shows it.
+  var spaceSwipe: SpaceSwipeEnd?
   var sidebar: SidebarState
   var commandBar: CommandBarModel?
   /// The URL being edited in a developer bar, if one is.
@@ -739,6 +741,24 @@ struct SpaceSlide: Identifiable {
   let fromTrailing: Bool
   /// Its pinned items.
   var fromItems: [any ClairPinnedItem] = []
+  /// Whether its pinned section is collapsed.
+  var fromCollapsed = false
+  /// The tab whose row was the active one.
+  var fromHighlighted = ClairTabIDNone
+  /// The width of the list it slides out of, in the window this one is
+  /// swapped in for, which this one's sidebar is about to take.
+  var width: CGFloat?
+  /// The swipe the slide goes on from, if one switched the Space.
+  var swipe: Swipe?
+
+  struct Swipe {
+    /// How far the earlier Space's content was from its place.
+    let offset: CGFloat
+    /// The content's speed, in points a second.
+    let speed: CGFloat
+    /// How far down the earlier Space's list was scrolled.
+    let listTop: CGFloat
+  }
 }
 
 /// Why a hidden sidebar stays revealed over the page wherever the pointer

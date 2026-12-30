@@ -109,6 +109,14 @@ final class SidebarFooterView: NSView {
   /// As tall as Arc's band, as wide as the sidebar makes it.
   override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Metrics.Footer.height) }
 
+  /// Whether `point`, in the window, is over the switcher's strip while it
+  /// has more Spaces than fit, which a sideways scroll moves.
+  func scrollsSwitcher(at point: NSPoint) -> Bool {
+    let clip = switcher.clipView
+    return !switcher.isHidden && switcher.documentView.frame.width > clip.bounds.width + 1
+      && switcher.bounds.contains(switcher.convert(point, from: nil))
+  }
+
   // MARK: The model
 
   /// Shows the model: what AppKit tracks here lays the footer out again when
