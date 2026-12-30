@@ -158,7 +158,7 @@ Dia's second step SHALL say, above its columns: "Choose Allow when your Mac asks
 - **THEN** Dia's bookmarks, history and extensions are still imported, and its link rules aren't
 
 ### Requirement: Choosing extensions
-When the ticked profiles have Chrome Web Store extensions ("Extensions from an import"), a step titled "Import your extensions" SHALL follow the second step, with the message "Pick the extensions to install. You can add more later from the Chrome Web Store.", listing each such extension once, by name, ticked unless it blocks ads ("Ad blocking extensions"). Its buttons SHALL be Cancel, Back and Import. Only ticked extensions SHALL be installed, in each ticked profile that had them. Without such extensions, the step SHALL NOT show.
+When the ticked profiles have Chrome Web Store extensions ("Extensions from an import"), a step titled "Import your extensions" SHALL follow the second step, with the message "Pick the extensions to install. You can add more later from the Chrome Web Store.", listing each such extension once, by name, ticked unless it blocks ads ("Ad blocking extensions"). Only ticked extensions SHALL be installed. Without such extensions, the step SHALL NOT show.
 
 #### Scenario: Ticked by default
 - **WHEN** Arc's "Work" has Dark Reader and Bitwarden, and the user reaches the extensions step and clicks Import
@@ -179,6 +179,13 @@ When the ticked profiles have Chrome Web Store extensions ("Extensions from an i
 #### Scenario: No store extensions
 - **WHEN** the ticked profiles have no store extension
 - **THEN** the second step's default button reads Import, and no extensions step shows
+
+### Requirement: The extensions step's buttons
+The extensions step's buttons SHALL be Cancel, Back and Import. Import SHALL install a ticked extension in each ticked profile that had it.
+
+#### Scenario: An extension in one profile
+- **WHEN** only Arc's "Work" has Dark Reader, "Work" and "Your Arc" are ticked, and the user clicks Import
+- **THEN** Dark Reader is installed in Clair's "Work" alone
 
 ### Requirement: Ad blocking extensions
 The extensions step SHALL show a small warning triangle beside each extension known to block ads, by its Chrome Web Store ID, with the tooltip and VoiceOver label "Clair has built-in ad blocking", and SHALL leave it unticked at first. An ad blocker Clair doesn't know SHALL be listed as any other extension.
