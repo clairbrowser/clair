@@ -402,8 +402,8 @@ struct MediaPlayerStateTests {
   @Test func aHiddenBrowsersChangeOfTabEndsNoDismissal() {
     browser.change(music.with(mediaPlayback: .playing))
     let spaces = browser.spaces
-    let hidden = MediaPlayerState(profileKind: .regular, browserID: browser.browserID, spaces: spaces)
-    let shown = MediaPlayerState(profileKind: .regular, browserID: browser.browserID, spaces: spaces)
+    let hidden = MediaPlayerState(listsOwnTabsOnly: false, browserID: browser.browserID, spaces: spaces)
+    let shown = MediaPlayerState(listsOwnTabsOnly: false, browserID: browser.browserID, spaces: spaces)
     hidden.setShown([music.tabID])
     hidden.swappedOut(for: shown)
     shown.setShown([other.tabID])

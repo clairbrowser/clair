@@ -14,6 +14,9 @@ import Observation
 @Observable
 final class BrowserWindowModel {
   let profileKind: ProfileKind
+  /// Whether it's a blank window: a regular profile's, whose tabs are its own
+  /// and in no Space (blank-window spec).
+  let isBlank: Bool
   /// The window's ID, which its tabs carry.
   let browserID: BrowserID
   /// Every Space and its tabs, app-wide.
@@ -29,14 +32,14 @@ final class BrowserWindowModel {
 
   /// The tabs of the Space the window shows, in the Space's order, which is
   /// the sidebar's, Peeks included: every window's in a regular window,
-  /// its own in an incognito or guest one.
+  /// its own in an incognito, guest or blank one.
   private(set) var tabs: [any ClairTab] = [] { didSet { refreshShownTabs() } }
   /// None while the window shows a still or no tab.
   private(set) var activeTabID: TabID = ClairTabIDNone { didSet { refreshShownTabs() } }
 
   /// The pinned items of the Space the window shows, pinned tabs and
   /// folders, and the favorites of its profile, in their order; none in an
-  /// incognito or guest window.
+  /// incognito, guest or blank window.
   private(set) var pinnedItems: [any ClairPinnedItem] = []
   /// Every pinned tab of the shown Space, its folders' included, in order.
   private(set) var pins: [any ClairPin] = [] { didSet { refreshShownTabs() } }
@@ -145,8 +148,8 @@ final class BrowserWindowModel {
   /// The favorites' profile: the shown Space's.
   var profileID: ProfileID? { shownSpace?.profileID }
 
-  /// Whether the window shows pinned tabs and favorites: not in incognito
-  /// and guest windows.
+  /// Whether the window shows pinned tabs and favorites: not in incognito,
+  /// guest and blank windows.
   var showsPins: Bool { showsSpaces }
 
   /// The tab another window took, whose dimmed still the card shows, or none.
@@ -163,16 +166,16 @@ final class BrowserWindowModel {
   /// shows the logo and shortcuts (spaces spec, "A window with no tab").
   var showsNoTab: Bool { activeTabID == ClairTabIDNone && !isShowingStill }
 
-  /// The Space the window shows, or nil in an incognito or guest window,
-  /// whose Space isn't one of the user's.
+  /// The Space the window shows, or nil in an incognito, guest or blank
+  /// window, whose Space isn't one of the user's.
   var shownSpace: (any ClairSpace)? {
     spaces.space(shownSpaceID)
   }
 
-  /// Whether the window shows the user's Spaces: not in incognito and guest
-  /// windows.
+  /// Whether the window shows the user's Spaces: not in incognito, guest and
+  /// blank windows.
   var showsSpaces: Bool {
-    profileKind == .regular
+    profileKind == .regular && !isBlank
   }
 
   /// The tab whose page the card shows, which the URL field and the
@@ -531,14 +534,17 @@ final class BrowserWindowModel {
   let reloadStop = ReloadStopState(doubleClickInterval: NSEvent.doubleClickInterval)
 
   init(
-    profileKind: ProfileKind, sidebar: SidebarState, browserID: BrowserID = 0, shownSpaceID: SpaceID = "",
+    profileKind: ProfileKind, isBlank: Bool = false, sidebar: SidebarState, browserID: BrowserID = 0,
+    shownSpaceID: SpaceID = "",
     spaces: SpacesModel = .detached, updateBanner: UpdateBannerState = .detached, showsToolbar: Bool = true
   ) {
     self.profileKind = profileKind
+    self.isBlank = isBlank
     self.showsToolbar = showsToolbar
     self.sidebar = sidebar
     self.browserID = browserID
-    mediaPlayers = MediaPlayerState(profileKind: profileKind, browserID: browserID, spaces: spaces)
+    mediaPlayers = MediaPlayerState(
+      listsOwnTabsOnly: profileKind != .regular || isBlank, browserID: browserID, spaces: spaces)
     self.shownSpaceID = shownSpaceID
     self.spaces = spaces
     self.updateBanner = updateBanner
@@ -551,9 +557,9 @@ final class BrowserWindowModel {
     reloadTabs()
   }
 
-  /// Whether the window lists only the tabs it holds: an incognito or guest
-  /// window, whose tabs never leave it.
-  var listsOwnTabsOnly: Bool { profileKind != .regular }
+  /// Whether the window lists only the tabs it holds: an incognito, guest or
+  /// blank window, whose tabs never leave it.
+  var listsOwnTabsOnly: Bool { !showsSpaces }
 
   /// Reads the window's rows of its Space again from `spaces`.
   func reloadTabs() {

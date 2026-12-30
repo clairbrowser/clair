@@ -177,8 +177,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     let spaces = spaces ?? NativeLayer.current?.spaces ?? .detached
     let updateBanner = updateBanner ?? NativeLayer.current?.updates?.bannerState ?? .detached
     let model = BrowserWindowModel(
-      profileKind: browser.profileKind, sidebar: preferences.initialState, browserID: browser.browserID,
-      shownSpaceID: browser.shownSpaceID, spaces: spaces, updateBanner: updateBanner,
+      profileKind: browser.profileKind, isBlank: browser.isBlank, sidebar: preferences.initialState,
+      browserID: browser.browserID, shownSpaceID: browser.shownSpaceID, spaces: spaces, updateBanner: updateBanner,
       showsToolbar: toolbarPreference.isOn)
     model.prefersFullURL = toolbarPreference.showsFullURL
     model.spaceShortcutModifier = spaceShortcutPreference.modifier
@@ -1502,7 +1502,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       browser?.move(tab: tab, to: index)
       return
     }
-    // An incognito or guest window's index counts its own tabs; the engine
+    // An incognito, guest or blank window's index counts its own tabs; the engine
     // counts the Space's, which its other windows' tabs share.
     let spaceTabs = model.spaces.tabs(inSpace: model.shownSpaceID)
     guard
@@ -1634,6 +1634,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     guard model.showsSpaces else { return }
     model.newSpaceForm = nil
     browser?.showSpace(spaceID)
+  }
+
+  func moveAllTabs(toSpace spaceID: SpaceID) {
+    guard model.isBlank else { return }
+    browser?.moveAllTabs(toSpace: spaceID)
   }
 
   /// Next and Previous Space, wrapping around at the ends.

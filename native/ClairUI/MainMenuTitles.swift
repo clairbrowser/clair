@@ -56,6 +56,28 @@ enum MainMenuTitles {
     return nil
   }
 
+  /// Chromium's IDC_NEW_WINDOW, File > New Window.
+  static let newWindowTag = 34000
+
+  /// Adds File › Blank Window (Ctrl+Cmd+N) after New Window, once, and returns
+  /// it.
+  @discardableResult
+  static func addBlankWindow(to menu: NSMenu?, target: BlankWindowMenuTarget) -> NSMenuItem? {
+    // The engine finds the item by it to fire Ctrl+Cmd+N before the page.
+    if let existing = item(withTag: kClairBlankWindowItemTag, in: menu) { return existing }
+    guard let newWindow = item(withTag: newWindowTag, in: menu), let fileMenu = newWindow.menu else { return nil }
+    let blankWindow = NSMenuItem(
+      title: String(
+        localized: "Blank Window", bundle: #bundle,
+        comment: "File menu item, after New Window. Opens a window whose tabs are in no Space."),
+      action: #selector(BlankWindowMenuTarget.openBlankWindow(_:)), keyEquivalent: "n")
+    blankWindow.keyEquivalentModifierMask = [.control, .command]
+    blankWindow.tag = kClairBlankWindowItemTag
+    blankWindow.target = target
+    fileMenu.insertItem(blankWindow, at: fileMenu.index(of: newWindow) + 1)
+    return blankWindow
+  }
+
   /// View › Hide Sidebar's tag, which the engine finds the item by to fire
   /// Cmd+S before the page.
   static let hideSidebarTag = kClairHideSidebarTag
@@ -131,6 +153,20 @@ enum MainMenuTitles {
       }
     }
     return nil
+  }
+}
+
+/// File › Blank Window's target. The item is always on, but while onboarding
+/// holds it back (`OnboardingMenuGuard`).
+final class BlankWindowMenuTarget: NSObject {
+  private let host: any ClairHost
+
+  init(host: any ClairHost) {
+    self.host = host
+  }
+
+  @objc func openBlankWindow(_ sender: Any?) {
+    host.openBlankWindow()
   }
 }
 

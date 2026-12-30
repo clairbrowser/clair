@@ -323,8 +323,8 @@ enum PinsLogic {
   }
 
   /// Whether the window has Clear, which closes its unpinned tabs: a regular
-  /// window, on its divider, and an incognito one, beside its badge. Not a
-  /// guest window.
+  /// window, on its divider, an incognito one, beside its badge, and a blank
+  /// one, in the Tabs menu alone. Not a guest window.
   static func hasClear(_ profileKind: ProfileKind) -> Bool {
     profileKind != .guest
   }

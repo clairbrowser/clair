@@ -32,6 +32,8 @@
 }
 - (void)openURL:(NSURL*)url {
 }
+- (void)openBlankWindow {
+}
 - (NSArray<id<ClairSpace>>*)spaces {
   return @[];
 }

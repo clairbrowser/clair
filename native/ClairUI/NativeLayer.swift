@@ -59,6 +59,10 @@ final class NativeLayer {
   private(set) var tabsMenu: TabsMenu?
   /// The Help menu's links.
   private(set) var helpMenu: HelpMenu?
+  /// File › Blank Window's target.
+  let blankWindowMenu: BlankWindowMenuTarget
+  /// File › Blank Window, which onboarding holds back.
+  private(set) var blankWindowItem: NSMenuItem?
   /// View › Hide Sidebar's target.
   let sidebarMenu = SidebarMenuTarget()
   /// View › Hide Toolbar's target.
@@ -76,6 +80,7 @@ final class NativeLayer {
 
   init(host: any ClairHost) {
     self.host = host
+    blankWindowMenu = BlankWindowMenuTarget(host: host)
     spaces = SpacesModel(host: host)
     protectedMedia = ProtectedMediaModel(
       sites: ProtectedMediaSites(environment: ProcessInfo.processInfo.environment),
@@ -102,6 +107,10 @@ final class NativeLayer {
     self.settings = settings
     MainMenuTitles.apply(to: NSApp.mainMenu)
     MainMenuTitles.addCopyURL(to: NSApp.mainMenu)
+    blankWindowItem = MainMenuTitles.addBlankWindow(to: NSApp.mainMenu, target: blankWindowMenu)
+    if blankWindowItem == nil {
+      NativeLayer.logger.error("The main menu has no New Window; File › Blank Window isn't added")
+    }
     let importMenu = ImportMenu(host: host)
     importMenu.install(in: NSApp.mainMenu)
     self.importMenu = importMenu
@@ -155,6 +164,9 @@ final class NativeLayer {
       }
       if let toolbarItem {
         items.append(toolbarItem)
+      }
+      if let blankWindowItem {
+        items.append(blankWindowItem)
       }
       onboardingMenus.begin(in: NSApp.mainMenu, items: items)
     }

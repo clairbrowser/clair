@@ -47,8 +47,8 @@ final class OnboardingMenuGuard: NSObject, NSMenuItemValidation {
   var isHolding: Bool { mainMenu != nil }
 
   /// Takes the items over in `mainMenu`: Chromium's by tag anywhere in it,
-  /// and `items`, Clair's own, such as the Import, Help and Hide Toolbar
-  /// items. A second call does nothing.
+  /// and `items`, Clair's own, such as the Import, Help, Hide Toolbar and
+  /// Blank Window items. A second call does nothing.
   func begin(in mainMenu: NSMenu?, items: [NSMenuItem] = []) {
     guard let mainMenu, !isHolding else { return }
     self.mainMenu = mainMenu
