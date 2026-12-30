@@ -81,6 +81,20 @@ extension Browser {
     return front
   }
 
+  /// Moves the blank window's tabs to `space` with "Move to…", and waits for it
+  /// to close and for one regular window.
+  func moveBlankWindow(to space: String) async throws {
+    let window = try await bringForward(blank: true)
+    window.element("clair.sidebar").hover()
+    let move = window.element("clair.moveAllTabs")
+    try require(move.waitForExistence(timeout: 10), "No Move to… shows under the pointer")
+    move.click()
+    // Not the Spaces menu's.
+    try await openMenuItem(space).click()
+    let one = await waitForWindows(regular: 1, blank: 0)
+    try require(one, "Moving its tabs didn't close the blank window")
+  }
+
   /// Closes the last regular window with Shift+Cmd+W, leaving `blank` blank
   /// windows open.
   func closeRegularWindow(leaving blank: Int) async throws {
@@ -101,16 +115,17 @@ final class BlankWindowTests: NativeWindowTestCase {
   /// A blank window's tabs are in no Space; a link from another app opens in
   /// the regular window behind it; and "Move to…" moves them to the top of a
   /// Space without reloading them, closes the window, and shows the tab it
-  /// showed (blank-window spec, "Tabs of its own", "Pages opened from outside"
+  /// showed, also with no regular window open (blank-window spec, "Tabs of its own", "Pages opened from outside"
   /// and "Moving every tab").
   func testTabsOfItsOwnAndMovingThemToASpace() async throws {
+    executionTimeAllowance = 240
     let (browser, home) = try await startWithPage("counter.html?home")
     home.close()
     try await createSpace("Work", in: browser)
     try await browser.open(counter("docs")).close()
     _ = await browser.waitForActiveRow("Counter docs")
 
-    var blank = try await browser.openBlankWindow([page("a"), page("b")])
+    let blank = try await browser.openBlankWindow([page("a"), page("b")])
     var regular = try XCTUnwrap(browser.regularWindows.first)
     XCTAssertEqual(blank.tabTitles, ["Counter b", "Counter a"], "The blank window doesn't list its two tabs alone")
     XCTAssertEqual(regular.tabTitles, ["Counter docs"], "Work lists a blank window's tab")
@@ -133,16 +148,7 @@ final class BlankWindowTests: NativeWindowTestCase {
       b.close()
     }
     for tab in [a, b] { _ = try await tab.evaluate("window.counter = 7; 1") }
-    blank = try await browser.bringForward(blank: true)
-    blank.element("clair.sidebar").hover()
-    let move = blank.element("clair.moveAllTabs")
-    try require(move.waitForExistence(timeout: 10), "No Move to… shows under the pointer")
-    move.click()
-    // Not the Spaces menu's.
-    try await browser.openMenuItem("Work").click()
-
-    let one = await browser.waitForWindows(regular: 1, blank: 0)
-    try require(one, "Moving its tabs didn't close the blank window")
+    try await browser.moveBlankWindow(to: "Work")
     let shown = await browser.waitForActiveRow("Counter b")
     XCTAssertTrue(shown, "The regular window doesn't show the moved tab: \(browser.activeRow ?? "none")")
     XCTAssertEqual(browser.spaceName, "Work", "The regular window doesn't show the Space chosen")
@@ -153,6 +159,21 @@ final class BlankWindowTests: NativeWindowTestCase {
       let count = try await tab.evaluate("window.counter") as? Double
       XCTAssertEqual(count, 7, "Moving Counter \(name) reloaded it")
     }
+
+    // With no regular window open, a new one shows the moved tab, above what
+    // the last one kept. A split it showed, as Chromium moves one active, once
+    // took the window from the tab.
+    try browser.splitWithTab("Counter a", inMenuOf: try XCTUnwrap(browser.tabRow("Counter b")))
+    let split = await Harness.wait(for: 15) { browser.splitRows.count == 1 }
+    try require(split, "Split with Tab made no split")
+    try await browser.openBlankWindow([page("c")])
+    try await browser.closeRegularWindow(leaving: 1)
+    try await browser.moveBlankWindow(to: "Work")
+    let kept = await browser.waitForTabs(30) { $0 == ["Counter c", "Counter link", "Counter docs"] }
+    XCTAssertTrue(kept, "The moved tab isn't above the tabs the last window kept: \(browser.tabTitles)")
+    XCTAssertEqual(browser.splitRows.count, 1, "The split the last window kept didn't come back")
+    let stays = await browser.waitForActiveRow("Counter c")
+    XCTAssertTrue(stays, "The window doesn't show the moved tab: \(browser.activeRow ?? "none")")
   }
 
   /// A blank window doesn't keep the last regular one open: Cmd+N in it brings
