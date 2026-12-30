@@ -833,6 +833,7 @@ void ClairWindowGroup::CommitClose() {
   asking_ = false;
   committed_ = true;
   LastRegularClose() = base::Time::Now();
+  clair::LastRegularWindowCloses();
   // The profiles an earlier reopen hasn't brought back yet, as one whose
   // member was still loading, stay listed; CloseNext() adds each member's.
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();

@@ -939,6 +939,10 @@ ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
     clair::NoteBlankWindow(
         browser->GetSessionID(),
         clair::ClairProfiles::IDOf(browser->GetProfile()));
+  } else if (ClairSpaceTabs::ForProfile(browser->GetProfile())->is_regular()) {
+    clair::NoteRegularWindow(
+        browser->GetSessionID(),
+        clair::ClairProfiles::IDOf(browser->GetProfile()));
   }
 
   gfx::Rect bounds;

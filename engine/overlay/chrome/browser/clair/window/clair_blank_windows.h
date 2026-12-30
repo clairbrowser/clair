@@ -50,9 +50,17 @@ bool IsBlankBrowser(const BrowserWindowInterface* browser);
 void NoteBlankWindow(SessionID window_id, const std::string& profile_id);
 bool IsBlankWindow(SessionID window_id);
 
-// browser_live_tab_context.cc: where a tab that closed in the blank window with
-// `window_id`, which has gone, comes back: the most recently active regular
-// window, in the Space it shows. Null with none open, and for any other window.
+// The same for a window that shows Spaces, and ClairWindowGroup, as the last of
+// them closes: they're gone, for WindowInPlaceOf().
+void NoteRegularWindow(SessionID window_id, const std::string& profile_id);
+void LastRegularWindowCloses();
+
+// browser_live_tab_context.cc: where a tab comes back that closed in the window
+// with `window_id`, which has gone: the most recently active regular window. For
+// a blank window, in the Space it shows; and for one that was gone when the last
+// regular window closed, whose tabs that window's successor took over. Chromium
+// opens a window for it otherwise: null for any other window, and with no
+// regular one open.
 BrowserWindowInterface* WindowInPlaceOf(SessionID window_id);
 
 // Whether `entry`, for Restore Last Closed Tab, is a blank window, or closed in

@@ -26,7 +26,9 @@
 #   Pages the launch itself opens go to another window.
 # - browser_live_tab_context.cc: marks a closing blank window's entry for
 #   Restore Last Closed Tab, which brings it back blank. A tab that closed in
-#   one that has gone comes back in a regular window, not in one of its own.
+#   one that has gone comes back in a regular window, not in one of its own. So
+#   does one that closed before the last regular window did: the profile stays
+#   loaded for that window's tabs, and so knows the window the tab was in.
 #
 # A page that comes with no window of its own never opens in a blank window:
 #
@@ -500,8 +502,8 @@
    BrowserWindowInterface* const browser =
        GlobalBrowserCollection::GetInstance()->FindBrowserWithID(desired_id);
 -  return GetLiveTabContext(browser);
-+  // Clair: a tab closed in a blank window that has gone comes back in a window
-+  // that shows Spaces.
++  // Clair: a tab closed in a blank window that has gone, or before the last
++  // regular window closed, comes back in the regular window open now.
 +  if (sessions::LiveTabContext* context = GetLiveTabContext(browser)) {
 +    return context;
 +  }

@@ -35,6 +35,17 @@ std::map<SessionID, std::string>& BlankWindows() {
   return *windows;
 }
 
+// The windows showing Spaces since the last of them last closed, open or not,
+// and those from before, each with its profile.
+std::map<SessionID, std::string>& RegularWindows() {
+  static base::NoDestructor<std::map<SessionID, std::string>> windows;
+  return *windows;
+}
+std::map<SessionID, std::string>& GoneWindows() {
+  static base::NoDestructor<std::map<SessionID, std::string>> windows;
+  return *windows;
+}
+
 // The profiles whose session was restored since Clair started.
 std::set<std::string>& RestoredProfiles() {
   static base::NoDestructor<std::set<std::string>> profiles;
@@ -53,21 +64,36 @@ void NoteBlankWindow(SessionID window_id, const std::string& profile_id) {
   BlankWindows().insert_or_assign(window_id, profile_id);
 }
 
+void NoteRegularWindow(SessionID window_id, const std::string& profile_id) {
+  RegularWindows().insert_or_assign(window_id, profile_id);
+}
+
+void LastRegularWindowCloses() {
+  // Their profiles stay loaded for the tabs they keep, with the tabs closed in
+  // them before.
+  GoneWindows().merge(RegularWindows());
+  RegularWindows().clear();
+}
+
 bool IsBlankWindow(SessionID window_id) {
   return BlankWindows().contains(window_id);
 }
 
 BrowserWindowInterface* WindowInPlaceOf(SessionID window_id) {
-  auto blank = BlankWindows().find(window_id);
-  ClairWindowGroup* group = blank == BlankWindows().end()
-                                ? nullptr
-                                : ClairWindowGroup::MostRecentlyActive(nullptr);
+  auto gone = BlankWindows().find(window_id);
+  if (gone == BlankWindows().end()) {
+    gone = GoneWindows().find(window_id);
+    if (gone == GoneWindows().end()) {
+      return nullptr;
+    }
+  }
+  ClairWindowGroup* group = ClairWindowGroup::MostRecentlyActive(nullptr);
   if (!group) {
     return nullptr;
   }
   // The tab's profile is loaded, so the member comes at once.
   BrowserWindowInterface* browser = nullptr;
-  group->EnsureMember(blank->second,
+  group->EnsureMember(gone->second,
                       base::BindOnce(
                           [](BrowserWindowInterface** browser,
                              ClairBrowserWindow* member) {
