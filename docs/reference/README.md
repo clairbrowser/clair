@@ -14,7 +14,7 @@ Sizes are in points unless a note says pixels. Colours are sRGB values read from
 | [Arc: the sidebar's rows and tiles](arc-sidebar-rows.md) | Pinned tabs and favorites with their colours, the favorites grid at each width and its drop zone, row fills, pinned rows and Back to Pinned URL under the pointer, the recording dot, and several rows selected together |
 | [Arc: folders](arc-folders.md) | Folders and nested folders, drops on them, the icon and the open and close animation, and a closed folder's popover with its motion |
 | [Arc: the page area](arc-page.md) | Split view, Peek, the history popover, reload and the loading indicator, deleting a command bar suggestion, the Site Control Center, and the border around a shared tab |
-| [Arc: the page toolbar](arc-toolbar.md) | The toolbar's layout, glyphs and colours, pinned extensions in it, and a Peek's toolbar |
+| [Arc: the page toolbar](arc-toolbar.md) | The toolbar's layout, glyphs and colours, pinned extensions in it, a Peek's toolbar, and Developer Mode's |
 | [Arc: the tab switcher](arc-tab-switcher.md) | The Ctrl+Tab panel's contents, timing and sizes, and the recording dot on a card |
 | [Arc: the media player](arc-media-player.md) | The sidebar's player card, its stack, its notes, its motion and its layout at each width |
 | [Arc: downloads and updates](arc-downloads-and-updates.md) | The download's flying glyph, with the hidden sidebar's tile, and the two update cards |

@@ -123,6 +123,7 @@ Measured in November 2026, from accessibility frames.
 
 - The switch from 4 to 5 across is somewhere between sidebars of 187 and 195 pt, which is a tile minimum between 27.8 and 29.4 pt.
 - Arc moves a single pinned extension into its URL field. Where the tiles move depends on how many there are: with two pinned extensions (measured 2026-12-13), Arc shows them as 30 pt buttons in the URL field at 201 pt and wider, and at 190 pt and narrower as a row of 28 pt tiles above the favorites, which then start 36 pt lower.
+- The "Settings" section, below Extensions and Boosts, has a row for each setting with a round icon, its name and its state below: Developer Mode ("Off", a hammer), Block Ads & Trackers ("On", a shield), then Automatic Picture-in-Picture ("Allowed", a gear), in that order. An icon is filled with the accent colour while its setting is on, and pale while it's off.
 - The "Secure" pill opens the macOS certificate sheet.
 - The "…" menu offers Clear Cache, Clear Cookies, Manage Boosts…, New Boost…, Manage Extensions…, Add Extension… and All Site Settings….
 
