@@ -347,6 +347,9 @@ class ClairBrowserWindow : public BrowserWindow {
   ClairSplits* splits() const { return splits_.get(); }
   // The tab lists of the window's profile.
   ClairSpaceTabs* space_tabs() const { return space_tabs_; }
+  // Whether it's a blank window, a regular profile's whose tabs are in no
+  // Space (blank-window spec). It never changes.
+  bool is_blank() const { return is_blank_; }
 
   // --- Spaces ---
   // The Space the window shows. Its active tab always belongs to it, except its
@@ -553,6 +556,11 @@ class ClairBrowserWindow : public BrowserWindow {
   // Moves every tab, the placeholder left out, to `target`, a window of the
   // same profile. Returns whether it moved any.
   bool HandTabsTo(ClairBrowserWindow* target);
+  // For a blank window: the same, with its tabs at the top of `space`, in their
+  // order.
+  bool HandAllTabsTo(ClairBrowserWindow* target, const std::string& space);
+  // Closes the window once every tab has left it, a placeholder aside.
+  void CloseIfEmptied();
   // Whether the window is closing for good: Chromium is closing its browser, or
   // its group is closing. Its Spaces are then shown without being written as
   // the Space last shown or the group's.
@@ -897,6 +905,7 @@ class ClairBrowserWindow : public BrowserWindow {
   void CloseTabsNow(std::vector<tabs::TabHandle> handles);
 
   const raw_ptr<Browser> browser_;
+  const bool is_blank_;
   ClairNativeWindow* __strong ns_window_ = nil;
   ClairChromiumBrowser* __strong bridge_ = nil;
   id<ClairWindow> __strong clair_window_ = nil;

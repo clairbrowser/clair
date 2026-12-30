@@ -3087,17 +3087,24 @@ void SwapGroupsShowing(const std::string& space) {
 // originals. In a window that showed one of them, the tab reopened from it
 // becomes active, and the group shows its member. Two rows that were a split's
 // panes are a split again, with its ratio and the pane focused last focused.
+// With `from`, a blank window holding them, they reopen in `into` instead, which
+// comes forward, and `from` closes.
 void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                      const std::string& space,
-                     int first_rank) {
+                     int first_rank,
+                     base::WeakPtr<ClairBrowserWindow> from = nullptr,
+                     base::WeakPtr<ClairWindowGroup> into = nullptr) {
   ClairSpaceStore* store = ClairSpaceStore::Get();
   const std::string profile = store->ProfileOf(space);
   ClairProfiles::Get()->Load(
       profile,
       base::BindOnce(
           [](std::vector<tabs::TabHandle> rows, std::string space,
-             int first_rank, Profile* loaded) {
-            if (!loaded || !ClairSpaceStore::Get()->Contains(space)) {
+             int first_rank, bool all_tabs,
+             base::WeakPtr<ClairBrowserWindow> from,
+             base::WeakPtr<ClairWindowGroup> into, Profile* loaded) {
+            if (!loaded || !ClairSpaceStore::Get()->Contains(space) ||
+                (all_tabs && (!from || !into))) {
               return;
             }
             struct SplitPanes {
@@ -3143,6 +3150,13 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                 shown_rows.insert(handle);
               }
             }
+            if (all_tabs) {
+              if (shown_rows.empty()) {
+                shown_rows.insert(rows.front());
+              }
+              // So that no other of its tabs shows as each closes.
+              from->ShowNoTab(/*command_bar=*/false);
+            }
             // When a split's other pane counts as looked at: before any of them
             // reopens (ClairSplits::LastFocusedPane).
             const base::Time before = base::Time::Now() - base::Microseconds(1);
@@ -3150,9 +3164,10 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
             for (const tabs::TabHandle& handle : rows) {
               tabs::TabInterface* row = handle.Get();
               ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(row);
-              ClairWindowGroup* group =
-                  holder ? ClairWindowGroup::Of(holder) : nullptr;
-              if (!row || !group) {
+              ClairWindowGroup* group = all_tabs ? into.get()
+                                        : holder ? ClairWindowGroup::Of(holder)
+                                                 : nullptr;
+              if (!row || !holder || !group) {
                 continue;
               }
               const bool shown = shown_rows.contains(handle);
@@ -3245,8 +3260,17 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                 }
               }
             }
+            if (all_tabs) {
+              if (into && into->shown()) {
+                into->shown()->Activate();
+              }
+              if (from) {
+                from->CloseIfEmptied();
+              }
+            }
           },
-          std::move(rows), space, first_rank));
+          std::move(rows), space, first_rank, /*all_tabs=*/!!from,
+          from, into));
 }
 
 }  // namespace
@@ -3347,6 +3371,23 @@ void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space) {
   if (follows) {
     window->FollowActiveTab();
   }
+}
+
+void ReopenAllTabs(ClairBrowserWindow* window,
+                   const std::string& space,
+                   base::WeakPtr<ClairWindowGroup> group) {
+  std::vector<tabs::TabHandle> rows;
+  for (tabs::TabInterface* row : window->TodayRows()) {
+    const std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(row);
+    if (panes.empty()) {
+      rows.push_back(row->GetHandle());
+    }
+    for (tabs::TabInterface* pane : panes) {
+      rows.push_back(pane->GetHandle());
+    }
+  }
+  ReopenInProfile(std::move(rows), space, /*first_rank=*/0,
+                  window->GetWeakPtr(), group);
 }
 
 void SetSpaceProfile(const std::string& space, const std::string& profile) {

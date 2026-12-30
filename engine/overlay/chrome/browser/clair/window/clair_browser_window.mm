@@ -37,6 +37,7 @@
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
+#include "chrome/browser/clair/window/clair_blank_windows.h"
 #import "chrome/browser/clair/window/clair_browser_bridge.h"
 #include "chrome/browser/clair/window/clair_downloads.h"
 #include "chrome/browser/clair/window/clair_extensions.h"
@@ -927,12 +928,16 @@ void ClairStatusBubble::Update() {
 
 ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
     : browser_(browser),
+      is_blank_(clair::IsBlankBrowser(browser)),
       location_bar_(this),
       modal_dialog_host_(this),
       exclusive_access_context_(this),
       status_bubble_(this),
       autofill_bubble_handler_(std::make_unique<ClairAutofillBubbleHandler>()) {
   NativeWindows()[browser] = this;
+  if (is_blank_) {
+    clair::NoteBlankWindow(browser->GetSessionID());
+  }
 
   gfx::Rect bounds;
   ui::mojom::WindowShowState show_state = ui::mojom::WindowShowState::kDefault;
@@ -3241,29 +3246,54 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&GiveBackToStill, handle));
   }
-  // Emptied, or left with its placeholder, the browser closes; the window goes
-  // now, so it can't become key meanwhile.
-  if (!HasRealTabs()) {
-    OrderOutForClose();
-  }
-  if (!HasRealTabs() && !strip->empty()) {
-    // Only the placeholder is left: it closes, and the browser with it.
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(
-                       [](base::WeakPtr<ClairBrowserWindow> window) {
-                         if (window && !window->HasRealTabs() &&
-                             !window->browser()->IsDeleteScheduled()) {
-                           window->Close();
-                         }
-                       },
-                       weak_factory_.GetWeakPtr()));
-  }
+  CloseIfEmptied();
   // The other window showed a still of one of them: it shows the tab now.
   if (tabs::TabInterface* still = target->still_tab_.Get();
       still && HolderOf(still) == target && !target->IsHiddenMember()) {
     target->ActivateRow(still);
   }
   return true;
+}
+
+bool ClairBrowserWindow::HandAllTabsTo(ClairBrowserWindow* target,
+                                       const std::string& space) {
+  if (!is_blank_ || !target || target->space_tabs_ != space_tabs_) {
+    return false;
+  }
+  // Each goes to the top of the Space, so from the last one up.
+  const std::vector<tabs::TabInterface*> rows = TodayRows();
+  for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
+    std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(*row);
+    if (panes.empty()) {
+      panes = {*row};
+    }
+    for (auto pane = panes.rbegin(); pane != panes.rend(); ++pane) {
+      space_tabs_->SetSpace(*pane, space);
+    }
+  }
+  return HandTabsTo(target);
+}
+
+void ClairBrowserWindow::CloseIfEmptied() {
+  if (HasRealTabs()) {
+    return;
+  }
+  // Emptied, or left with its placeholder, the browser closes; the window goes
+  // now, so it can't become key meanwhile.
+  OrderOutForClose();
+  if (browser_->tab_strip_model()->empty()) {
+    return;
+  }
+  // Only the placeholder is left: it closes, and the browser with it.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](base::WeakPtr<ClairBrowserWindow> window) {
+                       if (window && !window->HasRealTabs() &&
+                           !window->browser()->IsDeleteScheduled()) {
+                         window->Close();
+                       }
+                     },
+                     weak_factory_.GetWeakPtr()));
 }
 
 void ClairBrowserWindow::ForgetFindBar() {

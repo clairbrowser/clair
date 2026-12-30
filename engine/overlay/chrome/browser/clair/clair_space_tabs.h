@@ -34,6 +34,7 @@
 
 class Browser;
 class ClairBrowserWindow;
+class ClairWindowGroup;
 class SessionService;
 class Profile;
 class TabStripModel;
@@ -445,6 +446,12 @@ void DeleteSpace(const std::string& space);
 // Within a profile the tab keeps its page; to a Space of another profile it
 // reopens there. Either way a window whose active tab it was shows the Space.
 void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space);
+// Reopens every tab of the blank `window` at the top of `space`, of another
+// profile, in `group`'s member for it, and closes the window. The tab the window
+// showed becomes active there.
+void ReopenAllTabs(ClairBrowserWindow* window,
+                   const std::string& space,
+                   base::WeakPtr<ClairWindowGroup> group);
 // Makes `space` use `profile` and reopens its tabs there.
 void SetSpaceProfile(const std::string& space, const std::string& profile);
 // When the last-used profile has no Space, the profile of clair.last_space

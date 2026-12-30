@@ -285,6 +285,17 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
       app_controller_mac::kShowProfilePickerOnFailure);
 }
 
+- (void)openBlankWindow {
+  CHECK([NSThread isMainThread]);
+  // Holding the shortcut down opens one window, whichever window or menu took
+  // the key.
+  NSEvent* event = NSApp.currentEvent;
+  if (event.type == NSEventTypeKeyDown && event.isARepeat) {
+    return;
+  }
+  ClairWindowGroup::OpenBlankWindow();
+}
+
 // --- Spaces ---
 
 - (NSArray<id<ClairSpace>>*)spaces {

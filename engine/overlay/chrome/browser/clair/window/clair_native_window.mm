@@ -172,9 +172,10 @@ NSMenuItem* FindMenuItem(NSMenu* menu, NSInteger tag) {
 }
 
 // Whether ClairUI's item tagged `tag` fires before the page can take its key: a
-// Space's, or Edit > Copy URL.
+// Space's, Edit > Copy URL, or File > Blank Window.
 bool ComesBeforePage(NSInteger tag) {
-  return tag == kClairSpaceItemTag || tag == kClairCopyURLTag;
+  return tag == kClairSpaceItemTag || tag == kClairCopyURLTag ||
+         tag == kClairBlankWindowItemTag;
 }
 
 // The item of `menu`, or of a menu under it, that comes before the page and
@@ -391,8 +392,8 @@ bool ExecuteCommand(ClairBrowserWindow* window,
     return ui::PerformKeyEquivalentResult::kHandled;
   }
 
-  // A Space's number shows the Space, and Shift+Cmd+C copies the URL, before
-  // the page can take the key. A number without a Space, any number in a window
+  // A Space's number shows the Space, Shift+Cmd+C copies the URL and Ctrl+Cmd+N
+  // opens a blank window, before the page can take the key. A number without a Space, any number in a window
   // without Spaces, and Shift+Cmd+C with no URL to copy fire no enabled item
   // and go on to the page. Caught here, after the keyboard-lock check: an event
   // monitor in ClairUI would run under the lock, and Chromium's

@@ -24,6 +24,7 @@
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
+#include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_downloads.h"
 #include "chrome/browser/clair/window/clair_extensions.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -610,6 +611,10 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
                                    : ClairProfileKindRegular;
 }
 
+- (BOOL)isBlank {
+  return _browserWindow && _browserWindow->is_blank();
+}
+
 - (ClairBrowserID)browserID {
   Browser* browser = self.browser;
   return browser ? browser->GetSessionID().id() : 0;
@@ -710,6 +715,13 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 - (void)showSpace:(ClairSpaceID)spaceID {
   if (_browserWindow && spaceID) {
     _browserWindow->ShowSpace(base::SysNSStringToUTF8(spaceID));
+  }
+}
+
+- (void)moveAllTabsToSpace:(ClairSpaceID)spaceID {
+  if (_browserWindow && spaceID) {
+    ClairWindowGroup::MoveAllTabs(_browserWindow,
+                                  base::SysNSStringToUTF8(spaceID));
   }
 }
 

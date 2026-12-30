@@ -164,8 +164,15 @@ NS_SWIFT_NAME(ClairHost)
 - (void)updateWillInstallOnQuit;
 
 // Opens `url`, chrome:// URLs included, in a new foreground tab of the most
-// recently active browser window, or in a new browser window if none is open.
+// recently active browser window that isn't blank, or in a new browser window if
+// none is open.
 - (void)openURL:(NSURL *)url NS_SWIFT_NAME(open(_:));
+
+// Opens a blank window (-[ClairBrowser isBlank]) with no tab and the command bar
+// open, on the profile of the most recently active window, or on that of the
+// Space last shown when that window is incognito or guest, or there is none. Does
+// nothing for the repeats of a key held down.
+- (void)openBlankWindow;
 
 // --- Spaces ---
 // Spaces are app-wide and kept in Chromium's Local State. There is always at
@@ -180,9 +187,9 @@ NS_SWIFT_NAME(ClairHost)
 // holds each. A Peek directly follows its parent, and the trailing pane of a
 // split directly follows the leading pane and its Peek. The tabs of pinned tabs
 // and favorites aren't among them: they reach ClairUI through their pins
-// (-pinnedItemsInSpace:, -favoritesOfProfile:). An incognito or guest window's
-// Space (-[ClairBrowser shownSpaceID]) lists that window's tabs alone, whose
-// `browserID` is its own. Empty for an unknown Space.
+// (-pinnedItemsInSpace:, -favoritesOfProfile:). An incognito, guest or blank
+// window's Space (-[ClairBrowser shownSpaceID]) lists that window's tabs alone,
+// whose `browserID` is its own. Empty for an unknown Space.
 - (NSArray<id<ClairTab>> *)tabsInSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(tabs(inSpace:));
 
 // Starts telling `observer` what changes. Chromium keeps it weakly.
@@ -246,8 +253,8 @@ NS_SWIFT_NAME(ClairHost)
 // or, with a folder, an index among the folder's own items, where a folder in
 // it counts as one; a place among favorites is an index among them. An index
 // past the end means the end. Every call naming a pin, folder, tab, Space or
-// profile that doesn't exist, or a tab of an incognito or guest window, does
-// nothing.
+// profile that doesn't exist, or a tab of an incognito, guest or blank window,
+// does nothing.
 
 // A Space's pinned items, in its order. Empty for an unknown Space.
 - (NSArray<id<ClairPinnedItem>> *)pinnedItemsInSpace:(ClairSpaceID)spaceID
@@ -654,8 +661,8 @@ typedef NS_ENUM(NSInteger, ClairOpenDisposition) {
   // split with the row the window shows, as -[ClairBrowser
   // splitTab:withTab:side:] makes it. A suggestion with a tab match brings that
   // tab into the split. Where no split can be made, as with a tab of another
-  // Space, of another split or of another incognito window, it opens as with
-  // NewForegroundTab.
+  // Space, of another split or of another incognito or blank window, it opens
+  // as with NewForegroundTab.
   ClairOpenDispositionSplit = 5,
 } NS_SWIFT_NAME(OpenDisposition);
 
@@ -894,13 +901,13 @@ NS_SWIFT_NAME(ClairTab)
 // The tab's Peek, or ClairTabIDNone.
 @property(nonatomic, readonly) ClairTabID peekID;
 // The Space the tab belongs to. A Peek's is its parent's, and a pinned tab's
-// its pin's. An incognito or guest tab's is its window's own Space. Empty for a
-// favorite's tab, which belongs to its profile.
+// its pin's. A tab in an incognito, guest or blank window has its window's own
+// Space. Empty for a favorite's tab, which belongs to its profile.
 @property(nonatomic, readonly, copy) ClairSpaceID spaceID;
 // The browser window that holds the tab.
 @property(nonatomic, readonly) ClairBrowserID browserID;
-// The pin the tab is bound to, or nil for a Today tab, a Peek and an incognito
-// or guest tab.
+// The pin the tab is bound to, or nil for a Today tab, a Peek and a tab in an
+// incognito, guest or blank window.
 @property(nonatomic, readonly, copy, nullable) ClairPinID pinID;
 // The tab's custom name, which rows and the window's title show in place of
 // `title`, or nil. A bound tab's is its pin's.
@@ -1425,6 +1432,10 @@ NS_SWIFT_NAME(ClairBrowser)
 // The kind of profile the window's tabs use.
 @property(nonatomic, readonly) ClairProfileKind profileKind;
 
+// Whether it's a blank window: a regular profile's, with tabs of its own that
+// are in none of the user's Spaces. It never changes.
+@property(nonatomic, readonly) BOOL isBlank;
+
 // The window's ID, which its tabs carry as their `browserID`.
 @property(nonatomic, readonly) ClairBrowserID browserID;
 
@@ -1432,8 +1443,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // tab becomes active for any reason, the window shows that tab's Space, except
 // while it shows a still (-stillTabID) or no tab, over a hidden placeholder tab
 // in no Space. Its rows are all of -[ClairHost tabsInSpace:], whichever window holds
-// each. An incognito or guest window shows a Space of its own, which isn't in
-// -[ClairHost spaces] and can't be switched, and lists only the tabs with its
+// each. An incognito, guest or blank window shows a Space of its own, which isn't
+// in -[ClairHost spaces] and can't be switched, and lists only the tabs with its
 // own `browserID`.
 @property(nonatomic, readonly, copy) ClairSpaceID shownSpaceID;
 
@@ -1483,8 +1494,16 @@ NS_SWIFT_NAME(ClairBrowser)
 // another window shows it, or else the Space's most recently active tab that no
 // window shows, taking it from the window that holds it, or else opens a new
 // tab page in it with the command bar. Ignored for an unknown Space and in
-// incognito and guest windows.
+// incognito, guest and blank windows.
 - (void)showSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(showSpace(_:));
+// Moves every tab of a blank window to the top of a Space's Today tabs, in their
+// order, with their names, splits and Peeks, and closes the window. The most
+// recently active window that shows Spaces, or a new one with none open, comes
+// forward showing the Space on the tab this window showed. Within the profile
+// no page reloads; to a Space of another profile each tab reopens there, as
+// -[ClairHost moveTab:toSpace:] says. Ignored in a window that isn't blank, for
+// an unknown Space and with no tab.
+- (void)moveAllTabsToSpace:(ClairSpaceID)spaceID NS_SWIFT_NAME(moveAllTabs(toSpace:));
 
 // --- Tabs ---
 // Every command naming a tab works on any tab of the window's rows, whichever
@@ -1507,8 +1526,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // window holds each, each with its leave-page confirmation, but the row this
 // window shows or highlights, a split's two panes as one. That row closes too,
 // as -closeTab: closes it, when it is the only one to clear. Pinned tabs and
-// favorites stay as they are. An incognito or guest window clears its own
-// tabs.
+// favorites stay as they are. An incognito, guest or blank window clears its
+// own tabs.
 - (void)clearToday;
 // Moves the tab, with its Peek, to `index` in its Space's list, as
 // -[ClairHost tabsInSpace:] counts it, Peeks included. The tab ends at
@@ -1548,7 +1567,7 @@ NS_SWIFT_NAME(ClairBrowser)
 // A pin of a pinned or favorited split opens both its pages as the split, with
 // the pane focused last focused, though its pages have closed since, or the
 // leading one of a split never focused. A pinned tab of another Space shows that
-// Space. Ignored in incognito and guest windows.
+// Space. Ignored in incognito, guest and blank windows.
 - (void)openPin:(ClairPinID)pinID NS_SWIFT_NAME(openPin(_:));
 // Unpins a pinned tab or favorite: the pin goes, and its bound tab, or a new
 // one opened at its pinned URL in this window, joins the Today tabs of its
@@ -1589,8 +1608,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // pinned tab keeps its ID, pinned URL, title, icon, name and page, which opens
 // if it isn't; the tab is pinned at its own URL. Returns NO, with nothing
 // changed, for a page that can't be pinned, a favorite, a pin or a tab already
-// in a split, a tab that has a pin or is a Peek, and in an incognito or guest
-// window.
+// in a split, a tab that has a pin or is a Peek, and in an incognito, guest or
+// blank window.
 - (BOOL)splitPin:(ClairPinID)pinID
          withTab:(ClairTabID)tabID
             side:(ClairSplitSide)side NS_SWIFT_NAME(split(pin:with:side:));
@@ -1625,7 +1644,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // shown Space: a duplicate of its page while it's open, in whichever window
 // holds it, or a new tab at its pinned URL while it isn't, which stays not
 // open. Returns the copy's tab, which ClairUI passes to the calls above, or
-// ClairTabIDNone for an unknown pin, and in an incognito or guest window.
+// ClairTabIDNone for an unknown pin, and in an incognito, guest or blank
+// window.
 - (ClairTabID)openCopyOfPin:(ClairPinID)pinID NS_SWIFT_NAME(openCopy(ofPin:));
 // Duplicate in a Today split's menu: opens a copy of each of its pages, as
 // -duplicateTab: does, as a new Today split with the same pane order and ratio,
@@ -1635,7 +1655,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // Duplicate in a pinned or favorited split's menu: the same, with a page that
 // isn't open opened at its pinned URL, as the first row of Today in the shown
 // Space. The pinned or favorited split stays as it was, its pages open or
-// not. Ignored for an unknown split, and in an incognito or guest window.
+// not. Ignored for an unknown split, and in an incognito, guest or blank
+// window.
 - (void)duplicatePinnedSplit:(ClairPinnedSplitID)splitID NS_SWIFT_NAME(duplicatePinnedSplit(_:));
 
 // --- Navigation of the active tab: back, forward, reload (which also
@@ -1769,10 +1790,10 @@ NS_SWIFT_NAME(ClairBrowser)
 - (ClairBookmarkFolderID)addBookmarkFolder:(NSString *)title NS_SWIFT_NAME(addBookmarkFolder(_:));
 
 // --- The window ---
-// The window's close button. While another regular window of the profile is
-// open, the window's tabs move to the most recently active one and no tab
-// closes; otherwise it runs Chromium's close flow, with its beforeunload
-// prompts, which may keep the window open.
+// The window's close button. While another window that shows Spaces is open, the
+// tabs of one that does move to the most recently active and no tab closes;
+// otherwise it runs Chromium's close flow, with its beforeunload prompts, which
+// may keep the window open.
 - (void)requestClose;
 
 @end
@@ -1792,6 +1813,11 @@ static const NSInteger kClairSpaceItemTag = 0x436C7370;  // 'Clsp'
 // menu. Chromium finds the item by it to fire Shift+Cmd+C before the page can
 // take it.
 static const NSInteger kClairCopyURLTag = 0x436C6375;  // 'Clcu'
+
+// The tag of File > Blank Window (Ctrl+Cmd+N), which ClairUI adds to the main
+// menu. Chromium finds the item by it to fire Ctrl+Cmd+N before the page can take
+// it.
+static const NSInteger kClairBlankWindowItemTag = 0x436C626C;  // 'Clbl'
 
 // One native browser window, drawn by ClairUI. ClairUI implements it.
 NS_SWIFT_UI_ACTOR
@@ -2013,8 +2039,8 @@ NS_SWIFT_NAME(ClairUIEntryPoint)
 // for as long as the app runs.
 + (void)startWithHost:(id<ClairHost>)host NS_SWIFT_NAME(start(host:));
 
-// Called for every normal browser window Chromium creates, incognito and guest
-// windows included, after +startWithHost:. ClairUI styles `browser.window`,
+// Called for every normal browser window Chromium creates, incognito, guest and
+// blank windows included, after +startWithHost:. ClairUI styles `browser.window`,
 // fills it and returns the window, which Chromium keeps until it closes. It
 // never returns nil: Chromium stops on a nil window rather than showing its
 // own.
