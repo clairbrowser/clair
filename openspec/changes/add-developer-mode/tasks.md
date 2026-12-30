@@ -21,21 +21,21 @@
 - [x] 3.4 Show the bar over developer mode pages with the toolbar on or off, in the page's card and in panes, never in a Peek. Verify with an observation test that changes the tab's URL and then the setting, and finds the header changed after a layout pass.
 - [x] 3.5 Give the sidebar's top row its buttons with the toolbar on, at the stripped row's height. Verify with `SidebarTopTests`: shown, revealed and in a split, at 164 pt and wider, and that nothing below the row moves.
 - [x] 3.6 Add the bar's menu, and anchor page info, the Site Control Center and Chromium's bubbles to the bar. Verify with a unit test of `AnchorResolver` for the new kind and for the sidebar's controls with the toolbar off.
-- [ ] 3.7 Run `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh` with the toolbar and split states, and compare the bar with `docs/reference/pictures/developer-mode.jpg`, in Light and Dark Mode. Verify that the walk reports no layout fault and that regular pages look as before.
+- [x] 3.7 Run `tests/probe/resize-walk.sh --states` and `tests/probe/compare.sh` with the toolbar and split states, and compare the bar with `docs/reference/pictures/developer-mode.jpg`, in Light and Dark Mode. Verify that the walk reports no layout fault and that regular pages look as before.
 
 ## 4. Tab rows
 
 - [x] 4.1 Show the host and port under the title on developer mode rows (D8), in Today, pinned and in folders, with VoiceOver reading it. Verify with `TabListRowTests`: an open tab, a pinned tab that isn't open, Back to Pinned URL, and an unchanged row height.
 - [x] 4.2 Add the dashed outline to the active row, giving way to the shared tab's ring. Verify with `TabListRowTests` for which row has it, and by eye beside the reference picture.
-- [ ] 4.3 Run `TabListPerformanceTests`. Verify that they pass, or keep the local answers by URL as the design says.
+- [x] 4.3 Run `TabListPerformanceTests`. Verify that they pass, or keep the local answers by URL as the design says.
 
 ## 5. The whole app
 
 - [ ] 5.1 Have the runtime harness turn developer mode off for `127.0.0.1` and `localhost` (D9). Verify that `build-for-testing` passes and that `NativeWindowTests`' toolbar test passes locally.
 - [ ] 5.2 Add developer mode to an existing runtime launch: a local page shows the bar by default, Network opens DevTools on its Network panel and closes it, and Ctrl+D turns the mode off. Verify that it passes locally with the published engine.
-- [ ] 5.3 Sync the string catalog. Verify with `scripts/check-localization.sh`.
-- [ ] 5.4 Update the docs: `docs/product.md` for the split's navigation, the hidden sidebar's, page info behind "i" and the site rather than the host; `docs/native-window.md` for the policy and the runtime suite's setting; and a Changie fragment (`New`). Verify that their links resolve.
-- [ ] 5.5 Sync the delta specs into `openspec/specs/`. Verify with `openspec validate --specs --strict`.
+- [x] 5.3 Sync the string catalog. Verify with `scripts/check-localization.sh`.
+- [x] 5.4 Update the docs: `docs/product.md` for the split's navigation, the hidden sidebar's, page info behind "i" and the site rather than the host; `docs/native-window.md` for the policy and the runtime suite's setting; and a Changie fragment (`New`). Verify that their links resolve.
+- [x] 5.5 Sync the delta specs into `openspec/specs/`. Verify with `openspec validate --specs --strict`.
 
 ## Workflow follow-up
 

@@ -30,6 +30,7 @@ enum PageHeaderContent: Equatable {
     if case .developer = self { return true }
     return false
   }
+
   /// Whether it leads with the sidebar toggle: the tab's toolbar, and the
   /// leading pane's header while the toolbar preference is on.
   var showsSidebarToggle: Bool {

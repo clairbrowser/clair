@@ -207,7 +207,7 @@ When a job grows, first shorten it ([Maintaining tests](#maintaining-tests) says
 A few things in the suite look odd, for reasons that aren't obvious:
 
 - **Launching:** XCUITest sees Clair only when it launches it with `XCUIApplication(url:)`. That handle doesn't follow a relaunch, so tests read the state after a relaunch over DevTools.
-- **Developer mode:** the suite's pages come from `127.0.0.1`, where developer mode is on by default, so each launch turns it off there unless the test passes `developerMode: true`.
+- **Developer mode:** the suite's pages come from `localhost`, where developer mode is on by default, so each launch turns it off there unless the test passes `developerMode: true`.
 - **Failed steps:** tests never set `continueAfterFailure = false`. In an async test, that hangs until the test's time allowance runs out: 2 minutes, unless the test sets a longer one. Steps that later ones depend on call `require()`, which throws.
 - **The test runner's sandbox:** Xcode sandboxes UI test runners by default, and `ClairRuntimeTests.entitlements` turns that off, so the tests can reset Clair's state.
 - **Downloads:** ungoogled-chromium asks where to save every download, so the download test sets a folder over DevTools.

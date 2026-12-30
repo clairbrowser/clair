@@ -1039,9 +1039,9 @@ final class PageHeaderView: TitleBarAreaView {
 
   /// The frames of the controls Chromium's bubbles hang from, in the
   /// window's coordinates: the site controls, the developer bar's site info
-  /// button, each indicator and each extension shown. The window asks the focused pane's header, or the
-  /// Peek's, when it needs an anchor, so the header lays itself out
-  /// first, which reads the model as it is.
+  /// button, each indicator and each extension shown. The window asks the
+  /// focused pane's header, or the Peek's, when it needs an anchor, so the
+  /// header lays itself out first, which reads the model as it is.
   func controlFrames() -> [AnchorControl: CGRect] {
     if let window { window.layoutIfNeeded() } else { layoutSubtreeIfNeeded() }
     var frames: [AnchorControl: CGRect] = [:]

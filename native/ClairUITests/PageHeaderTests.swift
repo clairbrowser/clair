@@ -549,6 +549,12 @@ struct PageHeaderTests {
     #expect(model.siteControlsPopover == nil)
     change(from: .pane(0), to: true)
     #expect(model.siteControlsPopover == nil)
+    controller.setToolbarShown(false)
+    settle()
+    change(from: .sidebar, to: false)
+    #expect(model.siteControlsPopover == .controlCenter && controller.toolbar.isHidden)
+    model.siteControlsPopover = nil
+    settle()
   }
 
   /// Sound from no room to a full window: alone, with the navigation, and in

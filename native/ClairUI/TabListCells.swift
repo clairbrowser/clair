@@ -382,7 +382,6 @@ class TabListTitleCell: TabListCell {
     let line = NSTextField.label(
       font: .systemFont(ofSize: 11), color: .secondaryLabelColor, takesClicks: false)
     line.isHidden = true
-    line.setAccessibilityIdentifier("clair.tabLine")
     lineEnd = addLine(line)
     self.line = line
     return line

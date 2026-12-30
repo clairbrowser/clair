@@ -40,7 +40,8 @@ struct SidebarTopTests {
     toolbar.isOn = false
     controller = BrowserWindowController(
       browser: browser, spaces: browser.spaces, developerMode: .fake(defaults),
-      preferences: SidebarPreferences(defaults: defaults), peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
+      preferences: SidebarPreferences(defaults: defaults), peekPreference: PeekPreference(defaults: defaults),
+      pinsPreferences: PinsPreferences(defaults: defaults),
       toolbarPreference: toolbar)
     browser.clairWindow = controller
     // The window's own sidebar reads where its buttons are, and would set the
