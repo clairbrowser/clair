@@ -51,6 +51,12 @@ struct SpaceSwipeTests {
   @Test func aFlickDecidesByItsDirection() {
     #expect(swipe(-60).step(liftedAt: 0.11) == 1)
     #expect(swipe(-300, 60).step(liftedAt: 0.21) == 0)
+    // After a rest longer than the speed is taken over, which doesn't count.
+    var back = swipe(-300), on = swipe(-60)
+    back.move(by: CGVector(dx: 60, dy: 0), at: 1)
+    on.move(by: CGVector(dx: -60, dy: 0), at: 1)
+    #expect(back.step(liftedAt: 1.01) == 0)
+    #expect(on.step(liftedAt: 1.01) == 1)
     // Slower than a flick, it's the place that counts.
     #expect(swipe(-300, 10).step(liftedAt: 0.21) == 1)
   }

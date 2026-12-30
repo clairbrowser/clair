@@ -491,6 +491,7 @@ struct SwapTests {
       browser: member, spaces: member.spaces,
       preferences: SidebarPreferences(defaults: UserDefaults(suiteName: #function + ".member")!))
     member.clairWindow = incoming
+    defer { [browser, member].forEach { $0.closeWindow() } }
     controller.model.spaceSwipe = SpaceSwipeEnd(spaceID: work, offset: { -150 }, speed: -400, listTop: 30)
     incoming.shownSpaceDidChange(work, from: FakeHost.homeID, swappedInFor: browser.browserID)
     #expect(controller.model.spaceSwipe == nil)
@@ -498,7 +499,6 @@ struct SwapTests {
       let swipe = try #require(incoming.model.spaceSlide?.swipe)
       #expect(swipe.offset == -150 && swipe.speed == -400 && swipe.listTop == 30)
     }
-    _ = browser
   }
 
   /// The shown Space's profile changed; the window of the new profile is

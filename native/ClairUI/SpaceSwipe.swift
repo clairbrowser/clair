@@ -95,8 +95,10 @@ struct SpaceSwipe {
   /// The content's speed in points a second for fingers that lift at `time`.
   func speed(liftedAt time: TimeInterval) -> CGFloat {
     let start = samples.last { $0.time <= time - Self.speedWindow } ?? samples[0]
-    // No faster than one frame's move: events may share a time.
-    return (travel - start.travel) / max(time - start.time, 1 / 60)
+    // Over the window at most: fingers that rested before it were still where
+    // they last moved to as it began. And no faster than one frame's move:
+    // events may share a time.
+    return (travel - start.travel) / max(min(time - start.time, Self.speedWindow), 1 / 60)
   }
 
   /// The Space the swipe ends on for fingers that lift at `time`: -1 for the

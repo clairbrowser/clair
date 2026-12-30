@@ -700,7 +700,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
         fromSpace: previousSpace, fromTabs: swappedIn ? model.spaces.tabs(inSpace: previousSpaceID) : model.tabs,
         fromTrailing: SpacesLogic.slidesFromTrailing(to: spaceID, from: previousSpaceID, in: model.spaces.spaces),
         fromItems: model.spaces.pinnedItems(inSpace: previousSpaceID),
-        fromCollapsed: pinsPreferences.isCollapsed(previousSpaceID), swipe: swipe)
+        fromCollapsed: pinsPreferences.isCollapsed(previousSpaceID),
+        fromHighlighted: swappedIn ? outgoing?.model.highlightedTab ?? ClairTabIDNone : model.highlightedTab,
+        width: outgoing?.sidebar.sidebarView.spaceWidth, swipe: swipe)
     } else {
       model.spaceSlide = nil
     }

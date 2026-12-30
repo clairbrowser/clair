@@ -22,6 +22,8 @@ struct TabList {
   /// Whether the pinned section is collapsed, or nil for the window's Space,
   /// whose collapse the model has.
   var isPinnedSectionCollapsed: Bool?
+  /// The tab whose row is the active one, or nil for the window's.
+  var highlighted: TabID?
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false
   weak var actions: (any WindowActions)?
@@ -135,7 +137,7 @@ struct TabList {
     // per update, not per row.
     let rows = TabListLogic.rows(tabs)
     let peeks = model.rowPeeks(in: tabs)
-    let highlighted = model.highlightedTab
+    let highlighted = highlighted ?? model.highlightedTab
     let moveTargets = model.showsSpaces ? SpacesLogic.moveTargets(from: model.shownSpaceID, in: model.spaces.spaces) : []
     let collapsed = isPinnedSectionCollapsed ?? model.isPinnedSectionCollapsed
     let pinned = PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlighted)

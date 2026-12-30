@@ -278,6 +278,20 @@ struct SpacePagerTests {
     #expect(w.model.shownSpaceID == home)
   }
 
+  /// Reduce Motion that comes on with the content moved puts it back at once.
+  @Test func reduceMotionDuringASwipePutsTheContentBack() {
+    _ = addWork()
+    pager.reducesMotion = { false }
+    window.showOffScreen()
+    defer { window.orderOut(nil) }
+    swipe(by: -100)
+    #expect(pager.neighbour != nil)
+    pager.reducesMotion = { true }
+    pager.endSwipe(at: 10)
+    #expect(pager.neighbour == nil)
+    #expect(pager.page?.layer?.animation(forKey: "slide") == nil)
+  }
+
   /// "Swiping with Reduce Motion".
   @Test func withReduceMotionTheSpaceChangesAsTheFingersLift() {
     let work = addWork()
@@ -337,13 +351,42 @@ struct SpacePagerTests {
     settle()
     swipe(by: -100)
     let neighbour = try #require(pager.neighbour?.page)
-    func rows(_ page: SpacePageView) throws -> Int {
-      let scroll = try #require(page.subviews.lazy.compactMap { $0 as? TabListScrollView }.first)
-      return try #require(scroll.documentView as? NSTableView).numberOfRows
-    }
     // "New Tab" alone; the window's page has its pinned tab and its tab too.
     #expect(try rows(neighbour) == 1)
     #expect(try rows(try #require(pager.page)) == 3)
+    // Its header says so too, before it's the window's.
+    let chevron = try #require(find(NSView.self, "clair.pinnedChevron", in: neighbour))
+    #expect(!chevron.isHidden)
+  }
+
+  private func rows(_ page: SpacePageView) throws -> Int {
+    let scroll = try #require(page.subviews.lazy.compactMap { $0 as? TabListScrollView }.first)
+    return try #require(scroll.documentView as? NSTableView).numberOfRows
+  }
+
+  /// A collapsed pinned section still shows its active tab, also as it slides
+  /// out with another tab active in the window by then. A slide in a window
+  /// swapped in starts from the width it's about to take.
+  @Test func thePageSlidingOutKeepsItsActiveTabAndItsWidth() throws {
+    let home = w.model.shownSpaceID, pin = try #require(w.model.pins.first)
+    w.controller.openPin(pin.pinID)
+    settle()
+    let active = w.model.highlightedTab
+    #expect(w.model.pins.first?.tabID == active)
+    let items = w.model.pinnedItems, work = addWork()
+    pager.reducesMotion = { false }
+    slowSlides()
+    window.showOffScreen()
+    defer { window.orderOut(nil) }
+    w.controller.showSpace(work)
+    settle()
+    w.model.spaceSlide = SpaceSlide(
+      fromSpace: w.model.spaces.space(home), fromTabs: [], fromTrailing: true, fromItems: items, fromCollapsed: true,
+      fromHighlighted: active, width: 200)
+    pager.startSlide()
+    #expect(try rows(try #require(pager.outgoing)) == 2)
+    let slide = try #require(pager.page?.layer?.animation(forKey: "slide") as? CABasicAnimation)
+    #expect(slide.fromValue as? CGFloat == 200)
   }
 
   @Test func aClickOnTheHeaderCollapsesThePinnedSection() throws {

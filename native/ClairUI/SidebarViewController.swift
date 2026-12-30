@@ -534,6 +534,8 @@ final class SidebarRootView: NSView {
 
   /// Starts the slide to the Space the window now shows.
   func startSpaceSlide() { pager?.startSlide() }
+  /// How wide the Space's header and list are, or nil before they're laid out.
+  var spaceWidth: CGFloat? { pager.flatMap { $0.bounds.width > 0 ? $0.bounds.width : nil } }
 
   /// The tab list's scroll view, which has nothing to scroll sideways, passes
   /// such a gesture on when a view above it asks for them.

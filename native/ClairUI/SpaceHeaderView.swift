@@ -74,9 +74,10 @@ final class SpaceHeaderView: ElementView {
   static let chevronSlide: CFTimeInterval = 0.085
 
   private let model: BrowserWindowModel
-  /// The Space sliding out and its pinned items, or nil for the window's.
-  private let fixed: (space: (any ClairSpace)?, itemCount: Int)?
-  /// The Space it shows: the window's, or the one sliding out.
+  /// The Space sliding out or uncovered by a swipe, with its pinned items and
+  /// whether they're collapsed, or nil for the window's.
+  private let fixed: (space: (any ClairSpace)?, itemCount: Int, isCollapsed: Bool)?
+  /// The Space it shows: the window's, or the fixed one.
   private var space: (any ClairSpace)? { fixed.map(\.space) ?? model.shownSpace }
   /// How many pinned items the Space has, pinned tabs and folders.
   private var itemCount = 0
@@ -128,8 +129,12 @@ final class SpaceHeaderView: ElementView {
   /// The system's Reduce Motion, which tests set.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-  /// The window's header, or with `fixed`, that of the Space sliding out.
-  init(model: BrowserWindowModel, fixed: (space: (any ClairSpace)?, itemCount: Int)?, actions: (any WindowActions)?) {
+  /// The window's header, or with `fixed`, that of a Space sliding out or
+  /// uncovered by a swipe.
+  init(
+    model: BrowserWindowModel, fixed: (space: (any ClairSpace)?, itemCount: Int, isCollapsed: Bool)?,
+    actions: (any WindowActions)?
+  ) {
     self.model = model
     self.fixed = fixed
     self.actions = actions
@@ -253,7 +258,7 @@ final class SpaceHeaderView: ElementView {
     let itemCount = fixed?.itemCount ?? model.pinnedItems.count
     let isShown = space?.spaceID == model.shownSpaceID
     let edit = isShown ? model.spaceHeaderEdit : nil
-    let collapsed = isShown ? model.isPinnedSectionCollapsed : false
+    let collapsed = fixed?.isCollapsed ?? (isShown ? model.isPinnedSectionCollapsed : false)
     let acceptsDrops = actions != nil && isShown && model.showsPins
     ModelEffect.untracked { [weak self] in
       self?.show(

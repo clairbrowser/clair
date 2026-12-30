@@ -304,8 +304,7 @@ final class SpacePagerView: NSView {
   /// may draw its sidebar for the first time with the slide already set.
   private func startSlideIfLaidOut() {
     guard let slide, !slideStarted, let page else { return }
-    let width = bounds.width
-    guard window != nil, width > 0 else {
+    guard window != nil, bounds.width > 0 else {
       // It ends anyway, laid out or not: one timer, however many layouts
       // come without a width.
       if endTimer == nil {
@@ -314,10 +313,13 @@ final class SpacePagerView: NSView {
       return
     }
     slideStarted = true
+    // A window swapped in takes the other's width once the slide has started.
+    let width = slide.width ?? bounds.width
     let outgoing = SpacePageView(
       model: model,
       fixed: .init(
-        space: slide.fromSpace, tabs: slide.fromTabs, items: slide.fromItems, isCollapsed: slide.fromCollapsed))
+        space: slide.fromSpace, tabs: slide.fromTabs, items: slide.fromItems, isCollapsed: slide.fromCollapsed,
+        highlighted: slide.fromHighlighted))
     let direction: CGFloat = slide.fromTrailing ? 1 : -1
     // The new page sits where the slide ends, so the pointer meets its rows
     // at once. The page sliding out sits where it starts, in view: AppKit
@@ -447,7 +449,7 @@ final class SpacePagerView: NSView {
       fixed: .init(
         space: space, tabs: model.spaces.tabs(inSpace: space.spaceID),
         items: model.spaces.pinnedItems(inSpace: space.spaceID),
-        isCollapsed: actions?.isPinnedSectionCollapsed(in: space.spaceID) ?? false))
+        isCollapsed: actions?.isPinnedSectionCollapsed(in: space.spaceID) ?? false, highlighted: ClairTabIDNone))
     // In its place under the page, where it draws and makes its rows, and
     // drawn beside it, as the page sliding out.
     fill(with: view, below: page)
@@ -459,7 +461,8 @@ final class SpacePagerView: NSView {
 
   /// The content goes back to its place, and nothing changed.
   private func swipeBack(from offset: CGFloat, speed: CGFloat) {
-    guard offset != 0, let page else { return endSwipe() }
+    // Reduce Motion may have come on with the content already moved.
+    guard offset != 0, let page else { return putBack() }
     let duration = spring(page, from: offset, to: 0, speed: speed)
     if let neighbour {
       let place = CGFloat(neighbour.step) * bounds.width
@@ -472,6 +475,10 @@ final class SpacePagerView: NSView {
   /// The swipe is over, wherever it was: the page is in its place, alone.
   private func endSwipe() {
     guard swipe != nil || awaitsSpace || swipeTimer != nil else { return }
+    putBack()
+  }
+
+  private func putBack() {
     swipeTimer?.invalidate()
     swipeTimer = nil
     if awaitsSpace, model.spaceSwipe != nil { model.spaceSwipe = nil }
@@ -519,6 +526,8 @@ final class SpacePageView: NSView {
     let items: [any ClairPinnedItem]
     /// Whether its pinned section is collapsed.
     let isCollapsed: Bool
+    /// The tab whose row is the active one, or none.
+    let highlighted: TabID
   }
 
   private let model: BrowserWindowModel
@@ -563,7 +572,7 @@ final class SpacePageView: NSView {
     var top = topAnchor
     if model.showsSpaces {
       let header = SpaceHeaderView(
-        model: model, fixed: fixed.map { ($0.space, $0.items.count) }, actions: actions)
+        model: model, fixed: fixed.map { ($0.space, $0.items.count, $0.isCollapsed) }, actions: actions)
       addSubview(constrained: header)
       NSLayoutConstraint.activate([
         header.leadingAnchor.constraint(equalTo: leadingAnchor), header.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -610,7 +619,7 @@ final class SpacePageView: NSView {
     if let fixed {
       return TabList(
         model: model, spaceID: fixed.space?.spaceID, tabs: fixed.tabs, items: fixed.items,
-        isPinnedSectionCollapsed: fixed.isCollapsed, actions: nil
+        isPinnedSectionCollapsed: fixed.isCollapsed, highlighted: fixed.highlighted, actions: nil
       ).table
     }
     return TabList(

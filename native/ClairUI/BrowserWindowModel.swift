@@ -743,6 +743,11 @@ struct SpaceSlide: Identifiable {
   var fromItems: [any ClairPinnedItem] = []
   /// Whether its pinned section is collapsed.
   var fromCollapsed = false
+  /// The tab whose row was the active one.
+  var fromHighlighted = ClairTabIDNone
+  /// The width of the list it slides out of, in the window this one is
+  /// swapped in for, which this one's sidebar is about to take.
+  var width: CGFloat?
   /// The swipe the slide goes on from, if one switched the Space.
   var swipe: Swipe?
 
