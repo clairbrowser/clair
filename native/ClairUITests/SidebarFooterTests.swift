@@ -290,6 +290,10 @@ struct SidebarFooterTests {
     #expect(nearly(switcher.clipView.bounds.maxX, switcher.documentView.frame.width, in: footer))
     #expect(try isInView(views[13]))
     #expect(try !isInView(views[0]))
+    // The strip keeps such a scroll at its end too, from a swipe between
+    // Spaces, but not one beside it.
+    #expect(footer.scrollsSwitcher(at: switcher.convert(NSPoint(x: switcher.bounds.midX, y: 5), to: nil)))
+    #expect(!footer.scrollsSwitcher(at: footer.convert(NSPoint(x: 1, y: 5), to: nil)))
     // A resize keeps the current Space's item in view.
     setWidth(SidebarState.widthRange.lowerBound + 1)
     #expect(try isInView(views[0]))

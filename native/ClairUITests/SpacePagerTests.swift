@@ -210,6 +210,142 @@ struct SpacePagerTests {
     #expect(pager.outgoing == nil)
   }
 
+  // MARK: Swiping between Spaces
+
+  /// A second Space, "Work", with a tab, after the one shown.
+  private func addWork() -> SpaceID {
+    let work = w.host.addSpaces("Work")[0]
+    settle()
+    return work
+  }
+
+  /// A swipe by `dx` from rest, still under the fingers, which then rest:
+  /// one that lifts at 10 isn't a flick.
+  private func swipe(by dx: CGFloat) {
+    _ = pager.beginSwipe(at: 0)
+    pager.moveSwipe(by: CGVector(dx: dx, dy: 0), at: 0.1)
+  }
+
+  /// How far from its place the pager draws `view`, by its layer's animation.
+  private func drawnOffset(_ view: NSView?) -> CGFloat? {
+    (view?.layer?.animation(forKey: "slide") as? CABasicAnimation)?.toValue as? CGFloat
+  }
+
+  /// "Following the fingers" and "Past halfway": the neighbour's page beside
+  /// the page, which takes no clicks, then the slide from where the swipe was.
+  @Test func aSwipePastHalfwayGoesOnAsTheSlide() throws {
+    let work = addWork()
+    pager.reducesMotion = { false }
+    slowSlides()
+    window.showOffScreen()
+    defer { window.orderOut(nil) }
+    let home = w.model.shownSpaceID
+    swipe(by: -300)
+    #expect(drawnOffset(pager.page) == -150)
+    #expect(drawnOffset(pager.neighbour?.page) == 78)
+    #expect(w.model.shownSpaceID == home)
+    pager.endSwipe(at: 10)
+    #expect(w.model.shownSpaceID == work)
+    // A hidden window has no slide of its own (BrowserWindowController), so
+    // the window's is made here.
+    let slide = SpaceSlide(
+      fromSpace: w.model.spaces.space(home), fromTabs: [], fromTrailing: true,
+      swipe: .init(offset: -150, speed: 0, listTop: 0))
+    w.model.spaceSlide = slide
+    // In the same turn: a regression, a frame showed "Work" in the place of
+    // the Space sliding out.
+    pager.startSlide()
+    #expect(pager.neighbour == nil)
+    let page = try #require(pager.page?.layer?.animation(forKey: "slide") as? CABasicAnimation)
+    let outgoing = try #require(pager.outgoing?.layer?.animation(forKey: "slide") as? CABasicAnimation)
+    #expect(page.fromValue as? CGFloat == 78 && page.toValue as? CGFloat == 0)
+    #expect(outgoing.fromValue as? CGFloat == -150 && outgoing.toValue as? CGFloat == -228)
+  }
+
+  /// "Not far enough": the content goes back, and what the swipe added goes.
+  @Test func aShortSwipeSpringsBack() {
+    _ = addWork()
+    pager.reducesMotion = { false }
+    window.showOffScreen()
+    defer { window.orderOut(nil) }
+    let page = pager.page, home = w.model.shownSpaceID
+    swipe(by: -100)
+    #expect(pager.neighbour != nil)
+    pager.endSwipe(at: 10)
+    #expect(runLoop(within: 10) { pager.neighbour == nil })
+    #expect(pager.page === page)
+    #expect(page?.layer?.animation(forKey: "slide") == nil)
+    #expect(w.model.shownSpaceID == home)
+  }
+
+  /// "Swiping with Reduce Motion".
+  @Test func withReduceMotionTheSpaceChangesAsTheFingersLift() {
+    let work = addWork()
+    pager.reducesMotion = { true }
+    swipe(by: -300)
+    #expect(pager.neighbour == nil)
+    #expect(drawnOffset(pager.page) == nil)
+    pager.endSwipe(at: 10)
+    settle()
+    #expect(w.model.shownSpaceID == work)
+    #expect(w.model.spaceSwipe == nil)
+    #expect(pager.beginSwipe(at: 11))
+  }
+
+  /// "Where a swipe does nothing": with one Space, and over the form.
+  @Test func aSwipeNeedsAnotherSpaceAndNoForm() {
+    #expect(!pager.beginSwipe(at: 0))
+    _ = addWork()
+    #expect(pager.beginSwipe(at: 1))
+    w.controller.beginNewSpace()
+    settle()
+    #expect(!pager.beginSwipe(at: 2))
+    w.controller.cancelNewSpace()
+    settle()
+  }
+
+  /// A Space that never shows, as one whose profile can't load, gives the
+  /// place back, and the next swipe starts afresh.
+  @Test func aSpaceThatNeverShowsGivesThePlaceBack() {
+    _ = addWork()
+    pager.reducesMotion = { false }
+    pager.spaceDeadline = 0.01
+    let deaf = SpacePagerView(model: w.model, actions: nil)
+    deaf.frame = pager.frame
+    deaf.reducesMotion = { false }
+    deaf.spaceDeadline = 0.01
+    window.contentView?.addSubview(deaf)
+    defer { deaf.removeFromSuperview() }
+    settle()
+    _ = deaf.beginSwipe(at: 0)
+    deaf.moveSwipe(by: CGVector(dx: -300, dy: 0), at: 0.1)
+    deaf.endSwipe(at: 10)
+    #expect(w.model.spaceSwipe != nil)
+    #expect(!deaf.beginSwipe(at: 11))
+    #expect(runLoop(within: 10) { deaf.neighbour == nil })
+    #expect(w.model.spaceSwipe == nil)
+    #expect(deaf.beginSwipe(at: 12))
+  }
+
+  /// "A collapsed pinned section": each page has its own Space's collapse. A
+  /// regression: the page sliding out took the new Space's.
+  @Test func thePageOfAnotherSpaceKeepsItsOwnCollapse() throws {
+    let work = addWork()
+    w.host.addPin(url: "https://docs.example/", title: "Docs", inSpace: work)
+    w.controller.pinsPreferences.setCollapsed(true, for: work)
+    pager.reducesMotion = { false }
+    settle()
+    swipe(by: -100)
+    let neighbour = try #require(pager.neighbour?.page)
+    func rows(_ page: SpacePageView) throws -> Int {
+      let scroll = try #require(page.subviews.lazy.compactMap { $0 as? TabListScrollView }.first)
+      return try #require(scroll.documentView as? NSTableView).numberOfRows
+    }
+    // "New Tab" alone; the window's page has its pinned tab and its tab too.
+    #expect(try rows(neighbour) == 1)
+    #expect(try rows(try #require(pager.page)) == 3)
+  }
+
   @Test func aClickOnTheHeaderCollapsesThePinnedSection() throws {
     let header = try #require(header)
     #expect(!w.model.isPinnedSectionCollapsed)

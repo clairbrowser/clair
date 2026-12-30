@@ -45,6 +45,10 @@ extension BrowserWindowController {
       for: profileID, favoriteCount: model.favorites.count)
   }
 
+  func isPinnedSectionCollapsed(in spaceID: SpaceID) -> Bool {
+    model.showsPins && pinsPreferences.isCollapsed(spaceID)
+  }
+
   private func isListed(_ row: RowRename.Row) -> Bool {
     switch row {
     case .tab(let tabID): model.tabs.contains { $0.tabID == tabID }

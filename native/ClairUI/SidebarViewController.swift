@@ -169,7 +169,8 @@ struct WindowControlsPlacement: Equatable {
 ///
 /// It also holds what lies between them: the pointer being over the sidebar,
 /// which shows the URL field's buttons and Clear; the window drag from its
-/// empty areas; the favorites' drop zone's opener above the Space header; the
+/// empty areas; the swipe between Spaces from anywhere on it, which the pager
+/// follows; the favorites' drop zone's opener above the Space header; the
 /// banner, whose slot is as tall as its pill or card, sliding in and out;
 /// and the controls' frames for Chromium's bubbles, which the window asks
 /// for when it needs one.
@@ -213,6 +214,8 @@ final class SidebarRootView: NSView {
   private(set) var downloadsList: DownloadsListView?
   private(set) var downloadsShade: DownloadsListShade?
   private var downloadsEffect: ModelEffect?
+  /// Read the rest of a swipe between Spaces.
+  private let swipeMonitors = EventMonitors()
   /// Counts the slot's slides, so an earlier one's end doesn't end a later
   /// one.
   private var slotMotion = 0
@@ -525,6 +528,56 @@ final class SidebarRootView: NSView {
   /// A download's glyph lands on the footer's downloads button.
   func catchDownloadLanding() {
     footer?.catchDownloadLanding()
+  }
+
+  // MARK: The swipe between Spaces
+
+  /// Starts the slide to the Space the window now shows.
+  func startSpaceSlide() { pager?.startSlide() }
+
+  /// The tab list's scroll view, which has nothing to scroll sideways, passes
+  /// such a gesture on when a view above it asks for them.
+  override func wantsScrollEventsForSwipeTracking(on axis: NSEvent.GestureAxis) -> Bool {
+    axis == .horizontal && model.showsSpaces
+  }
+
+  /// Two fingers on a trackpad start a gesture, which may swipe between
+  /// Spaces. A wheel's clicks have no such start.
+  override func scrollWheel(with event: NSEvent) {
+    // A strip of Spaces that scrolls keeps the gesture, also at its end.
+    guard event.phase == .began, let pager, footer?.scrollsSwitcher(at: event.locationInWindow) != true,
+      pager.beginSwipe(at: event.timestamp)
+    else { return super.scrollWheel(with: event) }
+    pager.moveSwipe(by: Self.travel(of: event), at: event.timestamp)
+    followSwipe()
+  }
+
+  /// Follows the gesture until the fingers lift, and not the momentum after.
+  /// The scroll view it started over keeps its end to itself, so the events
+  /// are read on their way there.
+  private func followSwipe() {
+    swipeMonitors.removeAll()
+    swipeMonitors.add(
+      NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+        guard let self, let pager = self.pager else { return event }
+        switch event.phase {
+        case .changed: pager.moveSwipe(by: Self.travel(of: event), at: event.timestamp)
+        case .stationary: break
+        default:
+          // The lift, or another gesture, whose start came without this one's
+          // end.
+          self.swipeMonitors.removeAll()
+          pager.endSwipe(at: event.timestamp, cancelled: event.phase != .ended)
+        }
+        return event
+      })
+  }
+
+  /// How far the fingers moved. The deltas are the content's, which goes
+  /// against the fingers without natural scrolling.
+  private static func travel(of event: NSEvent) -> CGVector {
+    let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+    return CGVector(dx: sign * event.scrollingDeltaX, dy: sign * event.scrollingDeltaY)
   }
 
   // MARK: The window drag

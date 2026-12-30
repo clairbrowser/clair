@@ -9,6 +9,9 @@ import ClairHost
 @MainActor
 protocol SpaceActions: AnyObject {
   func showSpace(_ spaceID: SpaceID)
+  /// Whether the Space's pinned section is collapsed, for a Space the window
+  /// doesn't show.
+  func isPinnedSectionCollapsed(in spaceID: SpaceID) -> Bool
   /// The New Space form, in place of the header and the list.
   func beginNewSpace()
   func cancelNewSpace()
@@ -235,6 +238,12 @@ final class SpaceHeaderView: ElementView {
     icon.icon = space?.icon
     more.isWindowKey = model.isWindowKey
     super.layout()
+  }
+
+  /// Shows what the model has now, rather than a turn after it changed.
+  func showModel() {
+    effect?.start()
+    needsLayout = true
   }
 
   /// What changes with an animation or takes the keyboard: the edit, the

@@ -481,6 +481,26 @@ struct SwapTests {
     _ = browser
   }
 
+  /// "A Space of another profile" (spaces spec, "Letting go of a swipe"): the
+  /// swipe was made in the window going, and the one coming slides on from it.
+  @Test func aSwappedInWindowGoesOnFromTheSwipe() throws {
+    let (host, browser, controller, work, _) = profilesWindow()
+    let member = FakeBrowser(host: host)
+    member.showSpace(work)
+    let incoming = BrowserWindowController(
+      browser: member, spaces: member.spaces,
+      preferences: SidebarPreferences(defaults: UserDefaults(suiteName: #function + ".member")!))
+    member.clairWindow = incoming
+    controller.model.spaceSwipe = SpaceSwipeEnd(spaceID: work, offset: { -150 }, speed: -400, listTop: 30)
+    incoming.shownSpaceDidChange(work, from: FakeHost.homeID, swappedInFor: browser.browserID)
+    #expect(controller.model.spaceSwipe == nil)
+    if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      let swipe = try #require(incoming.model.spaceSlide?.swipe)
+      #expect(swipe.offset == -150 && swipe.speed == -400 && swipe.listTop == 30)
+    }
+    _ = browser
+  }
+
   /// The shown Space's profile changed; the window of the new profile is
   /// swapped in for the same Space, with no slide, and Manage Spaces moves.
   @Test func aSwapForTheSameSpaceKeepsManageSpaces() throws {

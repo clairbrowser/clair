@@ -685,6 +685,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       model.sidebar.isHidden = outgoing.model.sidebar.isHidden
       model.sidebar.isRevealed = false
     }
+    // A swipe that ended on this Space, in the window it was made in. One that
+    // waits for another Space is over too.
+    let swiped = outgoing?.model ?? model
+    let swipe = swiped.spaceSwipe.flatMap { end in
+      end.spaceID == spaceID ? SpaceSlide.Swipe(offset: end.offset(), speed: end.speed, listTop: end.listTop) : nil
+    }
+    if swiped.spaceSwipe != nil { swiped.spaceSwipe = nil }
     if let previousSpaceID, previousSpaceID != spaceID, model.showsSpaces, browserWindow.isVisible || swappedIn,
       let previousSpace = model.spaces.space(previousSpaceID),
       !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -692,7 +699,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       model.spaceSlide = SpaceSlide(
         fromSpace: previousSpace, fromTabs: swappedIn ? model.spaces.tabs(inSpace: previousSpaceID) : model.tabs,
         fromTrailing: SpacesLogic.slidesFromTrailing(to: spaceID, from: previousSpaceID, in: model.spaces.spaces),
-        fromItems: model.spaces.pinnedItems(inSpace: previousSpaceID))
+        fromItems: model.spaces.pinnedItems(inSpace: previousSpaceID),
+        fromCollapsed: pinsPreferences.isCollapsed(previousSpaceID), swipe: swipe)
     } else {
       model.spaceSlide = nil
     }
@@ -719,6 +727,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       }
     }
     tabsChanged()
+    sidebar.sidebarView.startSpaceSlide()
     if let outgoing {
       takeManageSpaces(from: outgoing)
     }

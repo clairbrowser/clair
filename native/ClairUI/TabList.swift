@@ -19,6 +19,9 @@ struct TabList {
   let tabs: [any ClairTab]
   /// The pinned section's items, pinned tabs and folders.
   var items: [any ClairPinnedItem] = []
+  /// Whether the pinned section is collapsed, or nil for the window's Space,
+  /// whose collapse the model has.
+  var isPinnedSectionCollapsed: Bool?
   /// Whether the pointer is over the sidebar, which shows Clear.
   var isSidebarHovered = false
   weak var actions: (any WindowActions)?
@@ -134,7 +137,7 @@ struct TabList {
     let peeks = model.rowPeeks(in: tabs)
     let highlighted = model.highlightedTab
     let moveTargets = model.showsSpaces ? SpacesLogic.moveTargets(from: model.shownSpaceID, in: model.spaces.spaces) : []
-    let collapsed = model.isPinnedSectionCollapsed
+    let collapsed = isPinnedSectionCollapsed ?? model.isPinnedSectionCollapsed
     let pinned = PinsLogic.pinnedRows(items, collapsed: collapsed, highlighted: highlighted)
     // Under the Space header, pinned tabs or not, as in Arc.
     let showsDivider = PinsLogic.showsDivider(todayRowCount: rows.count, showsPins: model.showsPins)
