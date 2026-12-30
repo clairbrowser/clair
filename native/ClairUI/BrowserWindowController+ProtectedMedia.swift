@@ -84,7 +84,7 @@ extension BrowserWindowController {
     let sidebar = model.sidebar
     return ProtectedMediaLogic.place(
       header: inHeader ? PageHeaderView.siteControlsPlace(for: header.slot) : nil,
-      sidebarShowsButton: model.sidebarShowsControls && !model.isPageFullscreen
+      sidebarShowsButton: model.sidebarShowsURLField && !model.isPageFullscreen
         && (sidebar.isShownInPlace || sidebar.isRevealed))
   }
 

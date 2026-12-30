@@ -1862,6 +1862,7 @@ final class FakeHost: NSObject, ClairHost {
   static func site(of url: URL) -> String? {
     guard let host = url.host(percentEncoded: false)?.lowercased() else { return nil }
     let labels = host.split(separator: ".")
+    if labels.allSatisfy({ Int($0) != nil }) { return host }
     return labels.suffix(host.hasSuffix(".co.uk") ? 3 : 2).joined(separator: ".")
   }
 

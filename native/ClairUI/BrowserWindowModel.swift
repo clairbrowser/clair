@@ -251,6 +251,17 @@ final class BrowserWindowModel {
       }
     }
     mediaPlayers.setShown(shown)
+    refreshShownPage()
+  }
+
+  /// The address of the page the card shows outside a split, behind the Peek
+  /// while one covers it. Stored for the same reason: where the controls are
+  /// follows whether it's in developer mode.
+  private(set) var shownPageURL: URL?
+
+  private func refreshShownPage() {
+    let url = toolbarTab?.url
+    if url != shownPageURL { shownPageURL = url }
   }
 
   /// The tab whose page pane `index` shows, behind the Peek while one covers
@@ -296,18 +307,30 @@ final class BrowserWindowModel {
   }
   /// The Peek preference, as the window last read it.
   var opensPeekOnShiftClick = true
-  var headerPolicy: PageHeaderPolicy { PageHeaderPolicy(showsToolbar: showsToolbar, paneCount: paneCount) }
-  /// Whether the page shows its header, the toolbar. Views read this, not
-  /// the preference.
+  var headerPolicy: PageHeaderPolicy {
+    let paneCount = paneCount
+    let isDeveloperPage = paneCount == 1 && developerMode.isOn(for: shownPageURL)
+    return PageHeaderPolicy(
+      showsToolbar: showsToolbar, paneCount: paneCount, isDeveloperPage: isDeveloperPage,
+      isSidebarHidden: isDeveloperPage && sidebar.isHidden)
+  }
+  /// Whether the page shows its header, the toolbar or the developer bar.
+  /// Views read this, not the preference.
   var showsPageHeader: Bool { headerPolicy.panesShowHeader }
-  /// Whether the sidebar shows its full top row, the URL field and the
-  /// pinned extensions.
-  var sidebarShowsControls: Bool { headerPolicy.sidebarShowsControls }
+  /// Whether the page the window acts on, a Peek's while one shows, has a
+  /// header.
+  var showsActiveHeader: Bool {
+    shownPeek != nil && !isShowingStill ? headerPolicy.peekShowsToolbar : showsPageHeader
+  }
+  /// Whether the sidebar shows the URL field and the pinned extensions.
+  var sidebarShowsURLField: Bool { headerPolicy.sidebarShowsURLField }
+  /// Whether the sidebar's top row holds buttons.
+  var sidebarShowsButtons: Bool { headerPolicy.sidebarShowsButtons }
   /// Whether the sidebar's top row shows back, forward and reload.
   var sidebarShowsNavigation: Bool { headerPolicy.sidebarShowsNavigation }
 
   /// The Peek the card shows over its parent, if any.
-  var shownPeek: TabListLogic.ShownPeek?
+  var shownPeek: TabListLogic.ShownPeek? { didSet { refreshShownPage() } }
 
   /// The tab whose state the tab's toolbar shows: the parent while a Peek
   /// covers it, else the active tab.
@@ -454,6 +477,8 @@ final class BrowserWindowModel {
   var isPageFullscreen = false
   /// The app's record of the protected media message.
   @ObservationIgnored var protectedMedia = ProtectedMediaModel()
+  /// The app's record of the websites in developer mode.
+  @ObservationIgnored var developerMode = DeveloperModeModel()
   /// The app's model of what's blocked.
   @ObservationIgnored var contentBlocking = ContentBlockingModel(host: nil)
   /// The app's record of the pages' colours.
@@ -465,11 +490,12 @@ final class BrowserWindowModel {
   /// Whether the downloads list shows, over the bottom of the tab list.
   private(set) var isDownloadsListOpen = false
   /// Whether the user last used the sidebar's controls rather than a pane
-  /// header's, while both show them: a split with the toolbar off.
+  /// header's, while both show them: a split or a developer mode page with
+  /// the toolbar off.
   var usedSidebarControls = false
   /// Whether Chromium's bubbles, extension popups and the Site Control
   /// Center attach to the sidebar's controls rather than the page header's.
-  var bubblesInSidebar: Bool { sidebarShowsControls && (!showsPageHeader || usedSidebarControls) }
+  var bubblesInSidebar: Bool { sidebarShowsURLField && (!showsActiveHeader || usedSidebarControls) }
   /// The closed folder whose popover shows beside the sidebar, if any.
   /// Its row stays lit meanwhile.
   var folderPopoverFolder: FolderID?

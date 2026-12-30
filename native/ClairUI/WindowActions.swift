@@ -40,6 +40,10 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   /// Copies `tabID`'s URL: a pane's, from its header.
   func copyURL(of tabID: TabID)
   func showSiteControls(indicator: TabIndicators)
+  /// Opens page info from the developer bar's site info button.
+  func showSiteInfo()
+  /// Opens the active tab's DevTools on `panel`, or closes it.
+  func toggleDevTools(_ panel: DevToolsPanel)
   /// Blocks ads and trackers on `site`, the active tab's page's, or stops, and
   /// reloads the tab to show it.
   func setContentBlocked(_ blocked: Bool, site: String)

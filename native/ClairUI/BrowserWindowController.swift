@@ -151,12 +151,13 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   /// `spaces` is the app's model of Spaces, `updateBanner` its update banner,
   /// `protectedMedia` its record of the protected media message,
+  /// `developerMode` its record of the websites in developer mode,
   /// `contentBlocking` its model of what's blocked and `pageColors` its record
   /// of the pages' colours, the running native layer's when nil.
   init(
     browser: any ClairBrowser, spaces: SpacesModel? = nil, updateBanner: UpdateBannerState? = nil,
-    protectedMedia: ProtectedMediaModel? = nil, contentBlocking: ContentBlockingModel? = nil,
-    pageColors: PageColors? = nil,
+    protectedMedia: ProtectedMediaModel? = nil, developerMode: DeveloperModeModel? = nil,
+    contentBlocking: ContentBlockingModel? = nil, pageColors: PageColors? = nil,
     preferences: SidebarPreferences = SidebarPreferences(),
     dragPreference: WindowDragPreference = WindowDragPreference(),
     peekPreference: PeekPreference = PeekPreference(), pinsPreferences: PinsPreferences = PinsPreferences(),
@@ -183,6 +184,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.spaceShortcutModifier = spaceShortcutPreference.modifier
     if let protectedMedia = protectedMedia ?? NativeLayer.current?.protectedMedia {
       model.protectedMedia = protectedMedia
+    }
+    if let developerMode = developerMode ?? NativeLayer.current?.developerMode {
+      model.developerMode = developerMode
     }
     if let contentBlocking = contentBlocking ?? NativeLayer.current?.contentBlocking {
       model.contentBlocking = contentBlocking
@@ -1255,10 +1259,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// page: not while a still shows.
   private var showsPeek: Bool { model.shownPeek != nil && !model.isShowingStill }
 
-  /// Whether the toolbar shows above the page: not while a page is in full
-  /// screen.
+  /// Whether the header of the page the window acts on shows above it: not
+  /// while a page is in full screen.
   private var isToolbarShown: Bool {
-    model.showsPageHeader && !model.isPageFullscreen
+    model.showsActiveHeader && !model.isPageFullscreen
   }
 
   func extensionActionsDidChange(_ actions: [any ClairExtensionAction]) {
@@ -1505,6 +1509,14 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
 
   func showSiteControls(indicator: TabIndicators) {
     browser?.showPageInfo(at: indicator.isEmpty ? .siteControls : .indicator, indicator: indicator)
+  }
+
+  func showSiteInfo() {
+    browser?.showPageInfo(at: .siteInfo, indicator: [])
+  }
+
+  func toggleDevTools(_ panel: DevToolsPanel) {
+    browser?.toggleDevTools(panel)
   }
 
   func runExtension(_ extensionID: String, pinned: Bool) {

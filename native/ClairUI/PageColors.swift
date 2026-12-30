@@ -224,12 +224,15 @@ enum ToolbarBackground: Equatable {
   /// window's appearance.
   case newTabPage
   case page(PageColor)
+  /// The developer bar's own, which follows the window's appearance.
+  case developer
 
   var color: NSColor {
     switch self {
     case .grey: ToolbarFill.background
     case .newTabPage: .textBackgroundColor
     case .page(let page): page.color
+    case .developer: DeveloperBarFill.background
     }
   }
 
@@ -242,6 +245,12 @@ enum ToolbarBackground: Equatable {
 }
 
 extension BrowserWindowModel {
+  /// The background of the header over `tab`'s page: its toolbar's, or the
+  /// developer bar's, which doesn't take the page's colour.
+  func headerBackground(of tab: (any ClairTab)?) -> ToolbarBackground {
+    isInDeveloperMode(tab) ? .developer : toolbarBackground(of: tab)
+  }
+
   /// The background of the toolbar of `tab`'s page.
   func toolbarBackground(of tab: (any ClairTab)?) -> ToolbarBackground {
     guard let tab else { return .grey }

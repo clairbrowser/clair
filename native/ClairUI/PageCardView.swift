@@ -79,9 +79,13 @@ final class PageCardView: NSView {
     get { peek.toolbar }
     set { peek.toolbar = newValue }
   }
-  /// Whether the card and the Peek show their toolbars.
+  /// Whether the card shows its toolbar.
   var showsToolbar = false {
     didSet { if showsToolbar != oldValue { updateHeader() } }
+  }
+  /// Whether the Peek shows its own.
+  var peekShowsToolbar = false {
+    didSet { if peekShowsToolbar != oldValue { updateHeader() } }
   }
 
   /// The Peek's buttons, beside its top-trailing corner.
@@ -341,7 +345,7 @@ final class PageCardView: NSView {
     Self.place(surfaceAtTop: surfaceAtTop, belowHeader: surfaceBelowHeader, showsHeader: shows && toolbar != nil)
     toolbar?.isHidden = !shows
     toolbarLine.isHidden = !shows || toolbar == nil
-    peek.showsToolbar = shows
+    peek.showsToolbar = peekShowsToolbar && !isBare
   }
 
   override func viewDidChangeEffectiveAppearance() {

@@ -30,7 +30,7 @@ struct PageHeaderTests {
     toolbar.isOn = true
     browser = FakeBrowser(host: host)
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces,
+      browser: browser, spaces: browser.spaces, developerMode: .fake(defaults),
       preferences: SidebarPreferences(defaults: defaults),
       peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
       toolbarPreference: toolbar)
@@ -408,6 +408,196 @@ struct PageHeaderTests {
     expectSoundLayout(
       of: header,
       sizes: [1, 20, SplitLogic.minimumPageWidth, 2000].map { NSSize(width: $0, height: Self.height) })
+  }
+
+  // MARK: The developer bar
+
+  /// The developer bar's controls from the leading end, with one extension
+  /// pinned, and each group's in its place (`developer-mode`).
+  private static let developerControls = [
+    "info", "host", "copy", "console", "network", "inspect", "ext:one", "site", "split",
+  ]
+
+  /// "Toolbar on" and "off", "Navigation with the sidebar shown" and "…
+  /// hidden": the bar shows the whole URL whatever the preferences, without
+  /// the user name and password or a not-secure icon, and leads with the
+  /// navigation only while the sidebar is hidden.
+  @Test(arguments: [true, false], [true, false])
+  func theDeveloperBarOverALocalPage(showsToolbar: Bool, isSidebarHidden: Bool) {
+    model.showsToolbar = showsToolbar
+    model.sidebar.isHidden = isSidebarHidden
+    let tab = browser.addTab(title: "Shop", url: "http://user:secret@localhost:3000/docs?page=2")
+    browser.change(tab.with(isNotSecure: true))
+    controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
+    let test = header(width: 962)
+    #expect(model.showsPageHeader && test.header.accessibilityIdentifier() == "clair.developerBar")
+    #expect(test.header.frame.height == 40)
+    test.expectWhole(test.step)
+    let frames = test.frames
+    let order = (isSidebarHidden ? ["toggle", "back", "forward", "reload"] : []) + Self.developerControls
+    #expect(frames.sorted { $0.value.minX < $1.value.minX }.map(\.key) == order)
+    #expect(test.header.host.label.stringValue == "http://localhost:3000/docs?page=2")
+    #expect(test.header.background == .developer && test.header.appearance == nil)
+  }
+
+  /// "Developer bars in a split": the developer pane's holds everything,
+  /// focused or not, beside a regular header.
+  @Test func theDeveloperBarInAPane() {
+    let (mail, docs) = split()
+    browser.change(current(mail).with(url: "http://localhost:3000/"))
+    controller.extensionActionsDidChange([FakeExtensionAction(id: "one", name: "One")])
+    settle()
+    #expect(PageHeaderState(model: model, slot: .pane(1)).content == .pane(leading: false, toggle: false, expanded: true))
+    let test = header(width: 700)
+    let whole = Set(["toggle", "back", "forward", "reload", "close"] + Self.developerControls)
+    #expect(PageHeaderState(model: model, slot: .pane(0)).isOtherPane)
+    #expect(test.step.names == whole)
+    #expect(test.header.accessibilityIdentifier() == "clair.paneToolbar.0")
+    // A click focuses the pane, and then acts on its tab.
+    test.header.console.onClick()
+    #expect(browser.commands.suffix(2) == ["activate \(mail.tabID)", "devTools \(DevToolsPanel.console.rawValue)"])
+    browser.activate(tab: docs.tabID)
+    model.showsToolbar = false
+    test.resize(to: 700)
+    #expect(test.step.names == whole.subtracting(["toggle"]))
+  }
+
+  /// "The site info button", "Copying the URL" and "DevTools buttons".
+  @Test func theDeveloperBarsButtons() {
+    browser.addTab(title: "Shop", url: "http://localhost:3000/")
+    let header = header(width: 962).header
+    header.siteInfo.onClick()
+    #expect(browser.commands.last == "pageInfo \(AnchorKind.siteInfo.rawValue) 0")
+    for (button, panel) in [
+      (header.console, DevToolsPanel.console), (header.network, .network), (header.inspect, .inspect),
+    ] {
+      button.onClick()
+      #expect(browser.commands.last == "devTools \(panel.rawValue)")
+    }
+    let anchor = controller.anchorResolver.anchor(for: .siteInfo, indicator: [], extensionID: nil)
+    let siteInfo = controller.toolbar.siteInfo
+    #expect(anchor.rect == siteInfo.convert(siteInfo.bounds, to: nil) && anchor.edge == .bottom)
+  }
+
+  /// The bar comes and goes with the tab's address and with the setting, in
+  /// the next layout pass, and the page starts at its bottom edge.
+  @Test func theDeveloperBarFollowsTheModel() {
+    controller.setToolbarShown(false)
+    let tab = browser.addTab(title: "Page", url: "https://example.org/")
+    settle()
+    let header = controller.toolbar, surface = controller.pageArea.card.surface
+    func pageTop() -> CGFloat {
+      layOut(controller.toolbar)
+      return surface.convert(surface.bounds, to: controller.pageArea.card).minY
+    }
+    #expect(header.isHidden && pageTop() == 0)
+    browser.change(current(tab).with(url: "http://localhost:3000/"))
+    #expect(pageTop() == 40 && !header.isHidden && header.isShown(header.console))
+    model.developerMode.setOn(false, for: URL(string: "http://localhost:3000/"))
+    #expect(pageTop() == 0 && header.isHidden)
+    controller.setToolbarShown(true)
+    #expect(pageTop() == 32 && header.isShown(header.link) && !header.isShown(header.console))
+    model.developerMode.setOn(true, for: URL(string: "http://localhost:3000/"))
+    #expect(pageTop() == 40 && header.isShown(header.console) && !header.isShown(header.link))
+  }
+
+  /// "Peeks have no developer bar": a Peek of a local page has its regular
+  /// toolbar, while the preference is on, and the page under one keeps its
+  /// developer bar.
+  @Test func aPeekHasNoDeveloperBar() throws {
+    let parent = browser.addTab(title: "Shop", url: "http://localhost:3000/")
+    try #require(browser.openPeek(of: parent.tabID, title: "Peek", url: "http://localhost:4000/") != nil)
+    settle()
+    #expect(PageHeaderState(model: model, slot: .peek).content == .peek)
+    #expect(PageHeaderState(model: model, slot: .peek).hostText == "localhost")
+    #expect(PageHeaderState(model: model, slot: .pane(0)).content.isDeveloper)
+    #expect(!controller.peekToolbar.isHidden && !controller.toolbar.isHidden)
+    model.showsToolbar = false
+    settle()
+    #expect(controller.peekToolbar.isHidden && !controller.toolbar.isHidden)
+    // Nothing hangs from the bar behind the Peek.
+    #expect(!controller.anchorResolver.toolbarShown && model.bubblesInSidebar)
+  }
+
+  /// "The developer bar's menu": over a blank part and over the URL.
+  @Test func theDeveloperBarsMenu() throws {
+    browser.addTab(title: "Shop", url: "http://localhost:3000/")
+    let header = header(width: 962).header
+    for x in [header.host.frame.midX, header.host.frame.maxX + 40] {
+      let menu = try #require(header.menu(for: try event(.rightMouseDown, at: NSPoint(x: x, y: 20), in: header)))
+      #expect(menu.items.map(\.title) == ["Copy URL", "Turn Off Developer Mode for This Site"])
+      if x > header.host.frame.maxX { menu.performActionForItem(at: 1) }
+    }
+    #expect(model.developerMode.offSites == ["localhost"])
+  }
+
+  /// "Turning developer mode off" and "From the toolbar": the button is the
+  /// same view, but the Site Control Center closes with the bar, or the
+  /// toolbar, it opened from. One opened from the sidebar stays.
+  @Test func theSiteControlCenterClosesWithItsBar() {
+    browser.addTab(title: "Shop", url: "http://localhost:3000/")
+    settle()
+    func change(from place: SiteControlsPopoverPlace, to isOn: Bool) {
+      model.siteControlsClicked(at: place)
+      settle()
+      #expect(model.siteControlsPopover == .controlCenter)
+      model.developerMode.setOn(isOn, for: model.activeTab?.url)
+      settle()
+      settle()
+    }
+    change(from: .pane(0), to: false)
+    #expect(model.siteControlsPopover == nil)
+    change(from: .pane(0), to: true)
+    #expect(model.siteControlsPopover == nil)
+  }
+
+  /// Sound from no room to a full window: alone, with the navigation, and in
+  /// a pane, holding all it can.
+  @Test(arguments: ["shown", "hidden", "pane"])
+  func theDeveloperBarLaysOutSoundly(sidebar: String) {
+    controller.extensionActionsDidChange([
+      FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
+    ])
+    let tab = sidebar == "pane" ? split().mail : browser.addTab(title: "Shop")
+    model.sidebar.isHidden = sidebar == "hidden"
+    browser.change(current(tab).with(url: "http://localhost:3000/a/long/path?with=a&query", indicators: .screenCapture))
+    settle()
+    #expect(PageHeaderState(model: model, slot: .pane(0)).content.isDeveloper)
+    expectSoundLayout(
+      of: PageHeaderView(model: model, slot: .pane(0)),
+      sizes: [1, 20, SplitLogic.minimumPageWidth, 2000].map { NSSize(width: $0, height: Metrics.DeveloperBar.height) })
+  }
+
+  /// "The developer bar in little room": the URL is cut first, at its end;
+  /// then the extensions go, the farthest from the site controls first, copy
+  /// link, and the DevTools buttons together, all before the host is cut; and
+  /// then the rest as in any pane's header. They come back in reverse.
+  @Test(arguments: [false, true])
+  func aNarrowingDeveloperBarLeavesControlsOutInOrder(inPane: Bool) throws {
+    let tab = inPane ? split().mail : browser.addTab(title: "Shop")
+    browser.change(current(tab).with(url: "http://localhost:3000/" + String(repeating: "path/", count: 60)))
+    controller.extensionActionsDidChange([
+      FakeExtensionAction(id: "one", name: "One"), FakeExtensionAction(id: "two", name: "Two"),
+    ])
+    let test = header(width: 760)
+    let narrowing = test.walk(from: 760, to: 0)
+    for step in narrowing { test.expectWhole(step) }
+    let first = narrowing[0]
+    #expect(first.names.isSuperset(of: Self.developerControls + ["ext:two"]))
+    #expect(try #require(first["host"]).width < test.header.host.label.intrinsicContentSize.width)
+    let gone = test.order(ofLeaving: narrowing)
+    #expect(Array(gone.prefix(6)) == ["ext:one", "ext:two", "copy", "console", "inspect", "network"])
+    let leading = inPane ? ["info", "reload", "forward", "back", "toggle"] : ["info"]
+    let trailing = ["site", "split"] + (inPane ? ["close"] : [])
+    #expect(gone.filter(leading.contains) == leading && gone.filter(trailing.contains) == trailing)
+    #expect(narrowing.last!.names.isEmpty)
+    let widening = test.walk(from: 0, to: 760)
+    for step in widening { test.expectWhole(step) }
+    test.expectEachChangesOnce(narrowing)
+    test.expectEachChangesOnce(widening)
+    let back = test.order(ofReturning: widening)
+    #expect(Array(back.suffix(6)) == ["console", "inspect", "network", "copy", "ext:two", "ext:one"])
+    #expect(widening.last!.names == first.names)
   }
 
   // MARK: Narrowing
@@ -1283,7 +1473,9 @@ struct HeaderUnderTest {
     var controls: [(String, NSView)] = [
       ("toggle", header.sidebarToggle), ("back", header.back), ("forward", header.forward),
       ("reload", header.reload), ("notSecure", header.notSecure), ("link", header.link),
-      ("hostNotSecure", header.hostNotSecure), ("host", header.host),
+      ("hostNotSecure", header.hostNotSecure), ("host", header.host), ("info", header.siteInfo),
+      ("copy", header.developerLink), ("console", header.console), ("network", header.network),
+      ("inspect", header.inspect),
     ]
     controls += header.indicators.map { ("ind:\($0.1.help.lowercased())", $0.1) }
     controls += header.extensions.map { ("ext:\($0.extensionID)", $0) }
@@ -1384,8 +1576,9 @@ struct HeaderUnderTest {
       }
     }
     // The margins hold whenever a control shows beside them.
-    let leadingNames = ["toggle", "back", "forward", "reload", "notSecure", "link", "hostNotSecure"]
-    let trailingNames = step.names.filter { $0.hasPrefix("ind:") || $0.hasPrefix("ext:") } + ["site", "split", "close"]
+    let leadingNames = ["toggle", "back", "forward", "reload", "notSecure", "link", "hostNotSecure", "info"]
+    let optionalNames = step.names.filter { $0.hasPrefix("ext:") } + ["copy", "console", "network", "inspect"]
+    let trailingNames = step.names.filter { $0.hasPrefix("ind:") } + optionalNames + ["site", "split", "close"]
     let margin = Metrics.PageHeader.margin
     if let first = leadingNames.compactMap({ step[$0] }).map(\.minX).min() {
       #expect(abs(first - margin) <= 1, "the leading margin gave way \(at)", sourceLocation: sourceLocation)
@@ -1393,7 +1586,16 @@ struct HeaderUnderTest {
     if let last = trailingNames.compactMap({ step[$0] }).map(\.maxX).max() {
       #expect(abs(step.width - margin - last) <= 1, "the trailing margin gave way \(at)", sourceLocation: sourceLocation)
     }
-    if let host = step["host"] {
+    if header.state?.content.isDeveloper == true {
+      // The URL right after the controls before it, and its host whole while
+      // anything that leaves before it shows.
+      if let host = step["host"] {
+        let end = leadingNames.compactMap { step[$0]?.maxX }.max() ?? 0
+        #expect(abs(host.minX - end) <= 1, "the URL away from its button \(at)", sourceLocation: sourceLocation)
+        let shows = optionalNames.contains { step[$0] != nil }
+        #expect(step.hostIsWhole || !shows, "the host cut before the controls went \(at)", sourceLocation: sourceLocation)
+      }
+    } else if let host = step["host"] {
       #expect(abs(host.midX - step.width / 2) <= 1, "the host off the centre \(at)", sourceLocation: sourceLocation)
       if !step.hostIsWhole {
         // The least room each side's controls need, as the header lays

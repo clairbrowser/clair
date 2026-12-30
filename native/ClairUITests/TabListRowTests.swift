@@ -576,13 +576,13 @@ struct TabListRowLayoutTests {
     window.isReleasedWhenClosed = false
     window.contentView = cell
     cell.show(.tab(TabCell.Content(tab: FakeTab(id: 1, title: "Away"), isActive: false)), id: "a", indent: 0)
-    let line = NSTextField.label("Back to Pinned URL", font: .systemFont(ofSize: 11))
-    line.isHidden = true
-    let end = cell.addLine(line)
+    cell.showLine("Back to Pinned URL")
+    cell.showLine(nil)
+    let line = try #require(cell.line)
     cell.layoutSubtreeIfNeeded()
     let start = LayoutLogMark()
     for shows in [true, false, true, false] {
-      cell.showLine(line, endingBlock: end, shows)
+      cell.showLine(shows ? "Back to Pinned URL" : nil)
       cell.layoutSubtreeIfNeeded()
       if shows {
         // Under the title, in the cell's flipped coordinates.
@@ -593,13 +593,103 @@ struct TabListRowLayoutTests {
     }
     // Animated, the line is there at once to fade in, and a change without
     // animation ends the fade: the line is gone, whole for its next showing.
-    cell.showLine(line, endingBlock: end, true, animated: true)
+    cell.showLine("Back to Pinned URL", animated: true)
     #expect(!line.isHidden)
-    cell.showLine(line, endingBlock: end, false)
+    cell.showLine(nil)
     #expect(line.isHidden && line.alphaValue == 1)
     cell.layoutSubtreeIfNeeded()
     let errors = try await appKitLayoutErrors(since: start)
     #expect(errors.isEmpty, "\(errors.map { $0.message.prefix(400) })")
+  }
+
+  /// "Host and port on a developer mode tab's row" and "Outline of the open
+  /// developer mode tab": the row says the page's host and port under the
+  /// title, read after it, at the height it had; the outline is the open tab's
+  /// alone, and gives way to the shared tab's ring. Both follow the tab and
+  /// the setting with nothing telling the row.
+  @Test func aDeveloperPagesRow() throws {
+    let model = DeveloperModeModel.fake(UserDefaults(suiteName: "TabListRowTests.\(UUID().uuidString)")!)
+    let shop = FakeTab(id: 1, title: "Shop", url: "http://localhost:3000/a?b")
+    let state = TabRowState(shop)
+    let cell = TabCell(frame: .zero)
+    func show(isActive: Bool, id: String = "a") {
+      cell.show(
+        .tab(TabCell.Content(tab: shop, isActive: isActive, state: state, developerMode: model)), id: id, indent: 0)
+      cell.layoutSubtreeIfNeeded()
+    }
+    show(isActive: false)
+    let window = laidOut(cell, width: 228)
+    defer { window.contentView = nil }
+    let line = try #require(cell.line)
+    #expect(!line.isHidden && line.stringValue == "localhost:3000" && cell.developerOutline == nil)
+    #expect(frame(of: line, in: cell).minY >= frame(of: cell.titleLabel, in: cell).maxY - 1)
+    #expect(frame(of: line, in: cell).maxY <= cell.pill.frame.maxY && cell.pill.frame.height == Metrics.Row.pillHeight)
+    // A label's element is its cell.
+    let elements = try #require(cell.box.accessibilityChildren()).map { ($0 as? NSCell)?.controlView ?? $0 as? NSView }
+    let title = try #require(elements.firstIndex { $0 === cell.titleLabel })
+    #expect(elements[title + 1] === line)
+
+    show(isActive: true)
+    let outline = try #require(cell.developerOutline)
+    #expect(!outline.isHidden && outline.frame == cell.box.convert(cell.pill.bounds, from: cell.pill))
+    cell.yieldsToNewTab = true
+    #expect(outline.isHidden)
+    cell.yieldsToNewTab = false
+    state.update(shop.with(indicators: .shared))
+    cell.layoutSubtreeIfNeeded()
+    #expect(outline.isHidden && cell.sharedRing?.isHidden == false && !line.isHidden)
+    state.update(shop)
+    cell.layoutSubtreeIfNeeded()
+    #expect(!outline.isHidden)
+    model.setOn(false, for: shop.url)
+    cell.layoutSubtreeIfNeeded()
+    #expect(outline.isHidden && line.isHidden)
+    model.setOn(true, for: shop.url)
+    state.update(shop.with(url: "https://example.com/"))
+    cell.layoutSubtreeIfNeeded()
+    #expect(outline.isHidden && line.isHidden)
+  }
+
+  /// A pinned tab that isn't open goes by its pinned URL, and one away from it
+  /// by its page's. "Back to Pinned URL" takes the line's place under the
+  /// pointer.
+  @Test func aPinnedDeveloperPagesRow() throws {
+    let model = DeveloperModeModel.fake(UserDefaults(suiteName: "TabListRowTests.\(UUID().uuidString)")!)
+    let cell = PinCell(frame: .zero)
+    let window = laidOut(cell, width: 228)
+    defer { window.contentView = nil }
+    func show(tab: FakeTab?, isAtPinnedURL: Bool = true) {
+      let pin = FakePin(
+        id: "admin", url: "http://localhost:4000/", title: "Admin", tab: tab, isAtPinnedURL: isAtPinnedURL)
+      cell.show(
+        .pin(PinCell.Content(pin: pin, tab: tab, peek: nil, isActive: tab != nil, developerMode: model)), id: "admin",
+        indent: 0)
+      cell.layoutSubtreeIfNeeded()
+    }
+    show(tab: nil)
+    let line = try #require(cell.line)
+    #expect(!line.isHidden && line.stringValue == "localhost:4000" && cell.developerOutline == nil)
+    show(tab: FakeTab(id: 1, title: "Users", url: "http://localhost:4001/users"), isAtPinnedURL: false)
+    #expect(line.stringValue == "localhost:4001" && cell.developerOutline?.isHidden == false)
+    let back = try #require(view("clair.backToPinnedURL", in: cell) as? BackToPinnedURLButton)
+    back.takePointer()
+    back.hover.update()
+    #expect(!line.isHidden && line.stringValue == "Back to Pinned URL")
+    back.losePointer()
+    back.hover.update()
+    #expect(!line.isHidden && line.stringValue == "localhost:4001")
+  }
+
+  @Test func aDeveloperPagesRowIsSound() {
+    let model = DeveloperModeModel.fake(UserDefaults(suiteName: "TabListRowTests.\(UUID().uuidString)")!)
+    let cell = TabCell(frame: .zero)
+    cell.show(
+      .tab(
+        TabCell.Content(
+          tab: FakeTab(id: 1, title: Self.long, url: "http://a-long-name-for-one.localhost:3000/", isAudible: true),
+          isActive: true, developerMode: model)), id: "tab", indent: 0)
+    cell.setButtonHidden(false)
+    expectSoundLayout(of: cell, sizes: sizes())
   }
 
   /// A reused cell shows its new row at once, and keeps nothing of the one

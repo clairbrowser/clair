@@ -105,6 +105,7 @@ final class SiteControlCenterViewController: NSViewController {
       _ = view.tileCount
       _ = view.safariSuggestionSite
       _ = view.blockingSite
+      _ = view.developerModeSite
       ModelEffect.untracked { self?.followContentSize() }
     }
   }
@@ -151,6 +152,12 @@ final class SiteControlCenterView: NSView {
       Label of a switch in the Site Control Center. While it's on, Clair says on this website that it can't play \
       its protected video or audio, and offers to open the page in Safari.
       """)
+  static let developerModeTitle = String(
+    localized: "Developer Mode", bundle: #bundle,
+    comment: """
+      Label of a switch in the Site Control Center. While it's on, the pages of this website show under a bar with \
+      their full address and developer tools.
+      """)
   static let blockAdsTitle = String(
     localized: "Block Ads & Trackers", bundle: #bundle,
     comment: """
@@ -174,8 +181,9 @@ final class SiteControlCenterView: NSView {
   private let lower = NSStackView()
   let settingsHeading = NSTextField.label(
     SiteControlCenterView.settings, font: SiteControlCenterView.headingFont, color: .labelColor)
-  /// First, as every web page has it: it keeps its place as the other row
-  /// comes and goes.
+  /// First, as in Arc. Every web page has this row and the next, which keep
+  /// their places as the last one comes and goes.
+  let developerMode = SiteSettingRowView(SiteControlCenterView.developerModeTitle)
   let blockAds = SiteSettingRowView(SiteControlCenterView.blockAdsTitle)
   let suggestSafari = SiteSettingRowView(SiteControlCenterView.suggestSafariTitle)
   /// The site the switch is for, and the page's host it showed for: a switch
@@ -223,9 +231,16 @@ final class SiteControlCenterView: NSView {
     lower.distribution = .fill
     lower.spacing = SiteControlCenterMetrics.gap
     settingsHeading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    for view in [settingsHeading, blockAds, suggestSafari, divider] as [NSView] { lower.addArrangedSubview(view) }
+    for view in [settingsHeading, developerMode, blockAds, suggestSafari, divider] as [NSView] {
+      lower.addArrangedSubview(view)
+    }
     lower.setCustomSpacing(SiteControlCenterMetrics.lineGapAbove, after: suggestSafari)
-    for view in [settingsHeading, blockAds, suggestSafari] as [NSView] { view.isHidden = true }
+    for view in [settingsHeading, developerMode, blockAds, suggestSafari] as [NSView] { view.isHidden = true }
+    developerMode.onChange = { [weak self] isOn in
+      guard let self else { return }
+      self.model.developerMode.setOn(isOn, for: self.model.activeTab?.url)
+    }
+    developerMode.toggle.setAccessibilityIdentifier("clair.developerMode")
     blockAds.onChange = { [weak self] isOn in
       guard let self, let site = self.blockingSite else { return }
       self.actions?.setContentBlocked(isOn, site: site)
@@ -240,7 +255,7 @@ final class SiteControlCenterView: NSView {
     for view in [headingLabel, grid, lower, footer] as [NSView] { addSubview(constrained: view) }
     let pad = SiteControlCenterMetrics.padding
     NSLayoutConstraint.activate(
-      [settingsHeading, blockAds, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
+      [settingsHeading, developerMode, blockAds, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
         + [headingLabel, lower, footer].flatMap {
           [
             $0.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
@@ -292,6 +307,8 @@ final class SiteControlCenterView: NSView {
   private func showSettings() {
     showBlocking()
     let url = model.activeTab?.url
+    developerMode.isHidden = developerModeSite == nil
+    developerMode.isOn = model.developerMode.isOn(for: url)
     let host = ProtectedMediaSites.webHost(of: url)
     if let site = safariSuggestionSite {
       suggestion = (site, host)
@@ -300,7 +317,7 @@ final class SiteControlCenterView: NSView {
     }
     suggestSafari.isHidden = suggestion == nil
     if let suggestion { suggestSafari.isOn = !model.protectedMedia.offSites.contains(suggestion.site) }
-    settingsHeading.isHidden = blockAds.isHidden && suggestSafari.isHidden
+    settingsHeading.isHidden = developerMode.isHidden && blockAds.isHidden && suggestSafari.isHidden
     // Above the line when it's the last row.
     lower.setCustomSpacing(
       suggestSafari.isHidden ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.gap, after: blockAds)
@@ -316,6 +333,9 @@ final class SiteControlCenterView: NSView {
     blockAds.isEnabled = blocking.isAnyOn
     blockAds.isOn = blocking.isAnyOn && !blocking.excludedSites.contains(site)
   }
+
+  /// The site "Developer Mode" is for: a web page's own.
+  var developerModeSite: String? { model.developerMode.site(for: model.activeTab?.url) }
 
   /// The site "Block Ads & Trackers" is for: a web page's own.
   var blockingSite: String? { model.contentBlocking.site(for: model.activeTab?.url) }

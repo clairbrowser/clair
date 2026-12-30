@@ -433,7 +433,8 @@ struct TabList {
           pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted,
           moveTargets: moveTargets, rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil,
           actions: actions,
-          tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:))))
+          tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:)),
+          developerMode: model.developerMode))
     case .pinned(.split(let split, _)):
       return SplitRows.pinned(split, model: model, highlighted: highlighted, moveTargets: moveTargets, actions: actions)
     case .pinned(.folder(let folder, let place)):
@@ -460,7 +461,8 @@ struct TabList {
           tab: tab, isActive: tab.tabID == highlighted,
           isIncognito: model.profileKind == .incognito, canPin: model.showsPins, peek: peeks[tab.tabID],
           moveTargets: moveTargets, rename: model.renaming?.row == .tab(tab.tabID) ? model.renaming : nil,
-          actions: actions, state: model.rowState(of: tab), peekState: peeks[tab.tabID].map(model.rowState(of:))))
+          actions: actions, state: model.rowState(of: tab), peekState: peeks[tab.tabID].map(model.rowState(of:)),
+          developerMode: model.developerMode))
     }
   }
 }

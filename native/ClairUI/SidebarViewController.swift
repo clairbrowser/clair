@@ -531,6 +531,7 @@ final class SidebarRootView: NSView {
 
   /// A press on the column's own room, between the sections, is the root's.
   override func hitTest(_ point: NSPoint) -> NSView? {
+    if let superview, let button = top?.topRow.buttonPastEnd(at: point, in: superview) { return button }
     let hit = super.hitTest(point)
     // What the downloads list cleared takes no press as it fades.
     if model.isDownloadsListOpen, let hit, [players, banner].contains(where: { $0.map(hit.isDescendant(of:)) ?? false }) {

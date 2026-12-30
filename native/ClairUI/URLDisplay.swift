@@ -80,6 +80,14 @@ enum URLDisplay {
       lead: lead + authority[..<site.lowerBound], host: host, tail: String(authority[site.upperBound...] + tail))
   }
 
+  /// The host of the page at `url` with its port, if the address has one, for
+  /// a developer mode tab's row: `displayHost` where Chromium gave one.
+  static func hostAndPort(url: URL?, displayHost: String?) -> String? {
+    guard let url, let host = displayHost.flatMap({ $0.isEmpty ? nil : $0 }) ?? url.host(percentEncoded: false)
+    else { return nil }
+    return withoutWWW(host) + (url.port.map { ":\($0)" } ?? "")
+  }
+
   /// The host without a leading "www.", as Arc shows it, unless nothing
   /// would be left but a public suffix's worth ("www.com").
   static func withoutWWW(_ host: String) -> String {

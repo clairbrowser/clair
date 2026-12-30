@@ -32,6 +32,14 @@ import ClairHost
 ///    host. While one is out, the host is held at no width, so they come
 ///    back before it does.
 ///
+/// Over a developer mode page it's the developer bar (`developer-mode`):
+/// taller, striped, with the URL after the leading group rather than in the
+/// middle, so what the controls and the URL don't use is the trailing
+/// group's. Step 1 then leaves out the pinned extensions, copy link and the
+/// DevTools buttons; the navigation, if it's there, goes in step 3. With no
+/// room for the URL, the two groups share the bar as the toolbar's do, half
+/// each, so that what goes and comes back in step 3 does it as there.
+///
 /// It reads the model in `updateConstraints()`, through `PageHeaderState`,
 /// which changes only when something it shows does, and sets there what
 /// its groups hold.
@@ -56,6 +64,9 @@ final class PageHeaderView: TitleBarAreaView {
     /// How hard a group keeps to its controls' width: hardly. A group fills
     /// the room beside the host, and what it doesn't use is no one's.
     static let groupHugging = NSLayoutConstraint.Priority(20)
+    /// The developer bar's leading group's, above the trailing one's: the URL
+    /// follows its controls.
+    static let developerLeadingHugging = NSLayoutConstraint.Priority(40)
     /// Reload with the link icon stretches across its group's slack.
     static let reloadAndLinkHugging = NSLayoutConstraint.Priority(10)
     /// A group's clipping resistance while it holds a control `page-toolbar`
@@ -80,14 +91,20 @@ final class PageHeaderView: TitleBarAreaView {
     /// below `core`.
     static let reloadAndLink: Float = 100
     static func pinnedExtension(_ index: Int, of count: Int) -> Float {
-      100 + 99 * Float(index) / Float(max(count, 1))
+      100 + 79 * Float(index) / Float(max(count, 1))
     }
+    /// The developer bar's, after the extensions.
+    static let developerLink: Float = 180
+    static let devTools: Float = 190
     static let core: Float = 200
     /// The leading group, from the host outwards: the lock beside the host
     /// once reload has gone, the link icon without reload, forward, back
     /// and the sidebar toggle.
     static let hostNotSecure: Float = 300
+    static let siteInfo: Float = 305
     static let link: Float = 310
+    /// The developer bar's reload, in the link icon's place.
+    static let developerReload: Float = 310
     static let forward: Float = 320
     static let back: Float = 330
     static let sidebarToggle: Float = 340
@@ -146,6 +163,14 @@ final class PageHeaderView: TitleBarAreaView {
       return Self.presentsSiteControls(model: self.model, slot: self.slot)
     })
   let split = SplitButtonView()
+  /// The developer bar's controls: "i" before the URL, and copy link and the
+  /// DevTools buttons after it.
+  let siteInfo = IconButton(
+    glyph: .symbol("info", size: Metrics.IconButton.toolbarGlyph, weight: .bold), size: PageHeaderView.buttonSize)
+  let developerLink = CopyURLButton(glyphSize: Metrics.IconButton.toolbarGlyph, size: PageHeaderView.buttonSize)
+  let console = PageHeaderView.devToolsButton("apple.terminal")
+  let network = PageHeaderView.devToolsButton("globe")
+  let inspect = PageHeaderView.devToolsButton("scope")
   let close = IconButton(
     glyph: .symbol("xmark", size: Metrics.IconButton.toolbarGlyph, weight: .medium),
     size: PageHeaderView.buttonSize)
@@ -164,12 +189,29 @@ final class PageHeaderView: TitleBarAreaView {
   /// The trailing group: the indicators, the pinned extensions, the site
   /// controls, the split button and ×.
   private let trailingGroup = HeaderStackView()
+  /// The developer bar's copy link and its DevTools buttons, each with the
+  /// line after it: a group that's left out takes its line along.
+  private let developerLinkSlot = HeaderStackView()
+  private let devToolsSlot = HeaderStackView()
+  /// The developer bar's stripes, behind everything.
+  private let stripes = DeveloperBarStripesView()
   /// The site-controls button with its popover's anchor over it, which go
   /// together.
   private let siteControlsSlot = HeaderSlotView()
   /// The host at no width, while a group has left out one of its controls
   /// that `page-toolbar` keeps: those come back before the host does.
   private var hostCollapsed: NSLayoutConstraint!
+  /// The host in the header's middle, but in the developer bar.
+  private var hostCentred: NSLayoutConstraint!
+  /// The host's insets from the header's top and bottom.
+  private var hostInsets: [NSLayoutConstraint] = []
+  /// Whether the header is laid out as the developer bar, and whether its URL
+  /// follows the leading group, as it does while it has room.
+  private var isDeveloperLayout = false
+  private var hostIsLeading = false
+  /// Whether the header last had the developer bar's controls, for the Site
+  /// Control Center to close as they come or go.
+  private var hadDeveloperBar: Bool?
 
   /// What the header shows, as it last read the model.
   private(set) var state: PageHeaderState?
@@ -335,6 +377,41 @@ final class PageHeaderView: TitleBarAreaView {
       self.actions?.close(tab: paneTabID)
     }
     close.setAccessibilityIdentifier("clair.closePane")
+    configureDeveloperControls()
+  }
+
+  private static func devToolsButton(_ symbol: String) -> IconButton {
+    IconButton(glyph: .symbol(symbol, size: Metrics.IconButton.toolbarGlyph, weight: .medium), size: buttonSize)
+  }
+
+  private func configureDeveloperControls() {
+    siteInfo.help = SiteInfoPillView.siteInfo
+    siteInfo.onClick = { [weak self] in self?.onPane { $0.showSiteInfo() } }
+    siteInfo.setAccessibilityIdentifier("clair.developerSiteInfo")
+    developerLink.help = link.help
+    developerLink.shortcut = link.shortcut
+    developerLink.onCopy = { [weak self] in self?.copyURL() }
+    developerLink.setAccessibilityIdentifier("clair.copyURL")
+    console.help = String(
+      localized: "Console", bundle: #bundle,
+      comment: "Tooltip of the developer bar's button that opens the developer tools on their Console panel.")
+    console.shortcut = ["⌥", "⌘", "J"]
+    console.onClick = { [weak self] in self?.onPane { $0.toggleDevTools(.console) } }
+    console.setAccessibilityIdentifier("clair.devToolsConsole")
+    network.help = String(
+      localized: "Network", bundle: #bundle,
+      comment: "Tooltip of the developer bar's button that opens the developer tools on their Network panel.")
+    network.onClick = { [weak self] in self?.onPane { $0.toggleDevTools(.network) } }
+    network.setAccessibilityIdentifier("clair.devToolsNetwork")
+    inspect.help = String(
+      localized: "Inspect Element", bundle: #bundle,
+      comment: """
+        Tooltip of the developer bar's button that opens the developer tools to pick an element of the page and look \
+        at its code.
+        """)
+    inspect.shortcut = ["⌥", "⌘", "C"]
+    inspect.onClick = { [weak self] in self?.onPane { $0.toggleDevTools(.inspect) } }
+    inspect.setAccessibilityIdentifier("clair.devToolsInspect")
   }
 
   /// The pane's tab while split, and whether the pane isn't the focused
@@ -444,16 +521,30 @@ final class PageHeaderView: TitleBarAreaView {
     reloadAndLink.setCustomSpacing(Metrics.PageHeader.spacing, after: reload)
     siteControlsSlot.addSubview(constrained: siteControls)
     siteControlsSlot.addSubview(constrained: siteControlsAnchor)
-    leadingGroup.setViews([sidebarToggle, back, forward, reloadAndLink], in: .leading)
+    for (slot, buttons) in [(developerLinkSlot, [developerLink]), (devToolsSlot, [console, network, inspect])] {
+      slot.spacing = Metrics.PageHeader.spacing
+      slot.setViews(buttons + [DeveloperBarLineView()], in: .leading)
+      slot.onLayout = { [weak self] in self?.controlsDidLayout() }
+    }
+    stripes.isHidden = true
+    addSubview(constrained: stripes)
+    leadingGroup.setViews([sidebarToggle, back, forward, reloadAndLink, siteInfo], in: .leading)
     leadingGroup.setViews([hostNotSecure], in: .trailing)
-    trailingGroup.setViews(indicators.map(\.1) + [siteControlsSlot, split, close], in: .trailing)
+    trailingGroup.setViews(
+      [developerLinkSlot, devToolsSlot] + indicators.map(\.1) + [siteControlsSlot, split, close], in: .trailing)
     for view in [leadingGroup, host, trailingGroup] as [NSView] { addSubview(constrained: view) }
     hostCollapsed = host.widthAnchor.constraint(equalToConstant: 0)
+    hostCentred = host.centerXAnchor.constraint(equalTo: centerXAnchor)
+    hostInsets = [
+      host.topAnchor.constraint(equalTo: topAnchor, constant: inset),
+      bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: inset),
+    ]
     let leadingMargin = leadingGroup.leadingAnchor.constraint(equalTo: leadingAnchor, constant: margin)
     let trailingMargin = trailingAnchor.constraint(equalTo: trailingGroup.trailingAnchor, constant: margin)
     for constraint in [leadingMargin, trailingMargin] {
       constraint.priority = .init(NSLayoutConstraint.Priority.required.rawValue - 1)
     }
+    NSLayoutConstraint.activate(PageCardView.pin(stripes, to: self) + hostInsets)
     NSLayoutConstraint.activate(
       PageCardView.pin(siteControls, to: siteControlsSlot) + PageCardView.pin(siteControlsAnchor, to: siteControls) + [
         leadingMargin, trailingMargin,
@@ -461,9 +552,7 @@ final class PageHeaderView: TitleBarAreaView {
         trailingGroup.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
         leadingGroup.trailingAnchor.constraint(equalTo: host.leadingAnchor),
         trailingGroup.leadingAnchor.constraint(equalTo: host.trailingAnchor),
-        host.centerXAnchor.constraint(equalTo: centerXAnchor),
-        host.topAnchor.constraint(equalTo: topAnchor, constant: inset),
-        host.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
+        hostCentred,
         // A group or the host at no width rather than less: in a header
         // narrower than its margins, everything has gone.
         host.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
@@ -483,6 +572,26 @@ final class PageHeaderView: TitleBarAreaView {
     leadingGroup.arrangedSubviews.map { ($0, leadingGroup) } + trailingGroup.arrangedSubviews.map { ($0, trailingGroup) }
   }
 
+  /// Lays the header out as the developer bar, or as the toolbar.
+  private func setDeveloperLayout(_ isDeveloper: Bool) {
+    guard isDeveloper != isDeveloperLayout else { return }
+    isDeveloperLayout = isDeveloper
+    let inset = isDeveloper ? Metrics.DeveloperBar.verticalInset : Metrics.PageHeader.verticalInset
+    for group in [leadingGroup, trailingGroup] {
+      group.edgeInsets = NSEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
+    }
+    for constraint in hostInsets { constraint.constant = inset }
+  }
+
+  /// Puts the host after the leading group, or in the header's middle.
+  private func setHostLeading(_ isLeading: Bool) {
+    guard isLeading != hostIsLeading else { return }
+    hostIsLeading = isLeading
+    hostCentred.isActive = !isLeading
+    leadingGroup.setHuggingPriority(
+      isLeading ? Priority.developerLeadingHugging : Priority.groupHugging, for: .horizontal)
+  }
+
   /// The controls a pane header's fade shows and hides.
   private var fadeable: [NSView] {
     [reload] + indicators.map(\.1) + extensions + [siteControlsSlot, split]
@@ -496,10 +605,15 @@ final class PageHeaderView: TitleBarAreaView {
       if shows { priorities[ObjectIdentifier(view)] = priority }
     }
     add(sidebarToggle, Visibility.sidebarToggle, if: content.showsSidebarToggle)
-    add(back, Visibility.back)
-    add(forward, Visibility.forward)
+    add(back, Visibility.back, if: content.showsBackAndForward)
+    add(forward, Visibility.forward, if: content.showsBackAndForward)
     add(reload, Visibility.reloadAndLink, if: content.showsReload)
-    if content.showsReload {
+    if content.isDeveloper {
+      add(reloadAndLink, Visibility.developerReload, if: content.showsReload)
+      add(siteInfo, Visibility.siteInfo)
+      add(developerLinkSlot, Visibility.developerLink)
+      add(devToolsSlot, Visibility.devTools)
+    } else if content.showsReload {
       add(reloadAndLink, Visibility.reloadAndLink)
     } else {
       add(reloadAndLink, Visibility.link, if: !state.isPlaceholder)
@@ -564,7 +678,7 @@ final class PageHeaderView: TitleBarAreaView {
     }
     reload.isHidden = base(reload) == nil
     notSecure.isHidden = !state.showsNotSecure
-    link.isHidden = state.isPlaceholder
+    link.isHidden = state.isPlaceholder || content.isDeveloper
     for group in [leadingGroup, trailingGroup] {
       // While it holds one: one it's taking back is held to its room.
       let holdsOptional = group.arrangedSubviews.contains { view in
@@ -577,6 +691,7 @@ final class PageHeaderView: TitleBarAreaView {
       }
     }
     if hostCollapsed.isActive != collapsed { hostCollapsed.isActive = collapsed }
+    setHostLeading(isDeveloperLayout && !collapsed && !host.isHidden)
     for view in fadeable {
       // A button that's off stays dimmed.
       let shown = (view as? IconButton)?.restingOpacity ?? 1
@@ -616,8 +731,9 @@ final class PageHeaderView: TitleBarAreaView {
       // its group doesn't use.
       let used = held.reduce(0) { $0 + $1.fittingSize.width } + spacing * CGFloat(max(0, held.count - 1))
       // What follows the host in a full URL gives its room up, to both sides
-      // alike.
-      var room = group.bounds.width - used + hostSlack / 2
+      // alike, or in the developer bar to the trailing one.
+      let slack = hostIsLeading ? (group === trailingGroup ? hostSlack : 0) : hostSlack / 2
+      var room = group.bounds.width - used + slack
       // Within a point: a pixel or two on the screen.
       if room < 1 { laidOut.tight.insert(ObjectIdentifier(group)) }
       let next = group.arrangedSubviews
@@ -668,12 +784,24 @@ final class PageHeaderView: TitleBarAreaView {
     // a fade, which `contentEffect` starts a turn later; any other change
     // shows at once.
     if shownContent != state.content, !(shownContent.map { isFocusChange(from: $0, to: state) } ?? false) {
+      let takesOver = state.content.isDeveloper || shownContent?.isDeveloper == true
       shownContent = state.content
       fadingOut = []
       fadingPriorities = [:]
+      if takesOver { holdEverything(state, actions) }
     }
     show(state, actions)
     super.updateConstraints()
+  }
+
+  /// Starts from every control in place, as the developer bar takes over from
+  /// the toolbar or gives it back: those with no room are left out as the
+  /// groups lay out, in one pass, where they'd come one at a time.
+  private func holdEverything(_ state: PageHeaderState, _ actions: [any ClairExtensionAction]) {
+    showExtensions(actions, isWindowKey: state.isWindowKey)
+    extensionActions = actions
+    laidOut = LaidOut(held: Set(arrangement(state.content, state).keys))
+    hostWasWhole = true
   }
 
   override func layout() {
@@ -681,7 +809,10 @@ final class PageHeaderView: TitleBarAreaView {
     // No room for its text, no host: a text field draws its whole text in
     // no width.
     let hidesHost = host.frame.width < 2 * Metrics.PageHeader.hostPadding + 1
-    if host.isHidden != hidesHost { host.isHidden = hidesHost }
+    if host.isHidden != hidesHost {
+      host.isHidden = hidesHost
+      if isDeveloperLayout { needsUpdateConstraints = true }
+    }
     // Whole to within a point, a pixel or two on the screen.
     let isWhole = !hidesHost && host.frame.width >= host.wholeWidth - 1
     if isWhole != hostWasWhole {
@@ -739,11 +870,17 @@ final class PageHeaderView: TitleBarAreaView {
       // transient popover takes the press, and no button may open it again.
       siteControls.ignoresClicks = state.isSiteControlCenterOpen
       siteControls.isOpen = Self.presentsSiteControls(model: model, slot: slot)
-      for button in [sidebarToggle, back, forward, reload, link, siteControls, split, close] as [IconButton] {
+      for button in [
+        sidebarToggle, back, forward, reload, link, siteInfo, developerLink, console, network, inspect, siteControls,
+        split, close,
+      ] as [IconButton] {
         button.isWindowKey = state.isWindowKey
       }
       for (_, button) in indicators { button.isWindowKey = state.isWindowKey }
-      host.show(state.address, isPlaceholder: state.isPlaceholder, fullURL: state.fullURL)
+      host.show(
+        state.address, isPlaceholder: state.isPlaceholder, fullURL: state.fullURL,
+        isDeveloper: state.content.isDeveloper)
+      setDeveloperLayout(state.content.isDeveloper)
     }
     if !sameActions || state.isWindowKey != self.state?.isWindowKey {
       showExtensions(actions, isWindowKey: state.isWindowKey)
@@ -779,10 +916,11 @@ final class PageHeaderView: TitleBarAreaView {
         trailingGroup.removeView(button)
         visibility[ObjectIdentifier(button)] = nil
       }
-      for (index, button) in shown.enumerated() {
+      for button in shown {
         // After the indicators, before the site controls; left out until the
         // arrangement places it.
-        trailingGroup.insertView(button, at: indicators.count + index, in: .trailing)
+        let first = trailingGroup.views(in: .trailing).firstIndex(of: siteControlsSlot) ?? 0
+        trailingGroup.insertView(button, at: first, in: .trailing)
         if !extensions.contains(button) { button.alphaValue = 0 }
         setVisibility(0, of: button, in: trailingGroup)
       }
@@ -793,7 +931,10 @@ final class PageHeaderView: TitleBarAreaView {
   /// The pane's focus and the pointer, as `PageHeaderContent` reads them: a
   /// change fades the pane header's controls in and out. Also closes the
   /// site-controls popover when its pane stops being the focused one, or its
-  /// Peek goes; nothing hands it over.
+  /// Peek goes; nothing hands it over. The Site Control Center goes too as the
+  /// developer bar takes the header's place, or gives it back, though the
+  /// button is the same view: the message about protected media is its page's,
+  /// and may come as the tab arrives there.
   private func followContent() {
     let content = PageHeaderState.content(model: model, slot: slot)
     let paneIDs = model.shownSplit?.paneIDs
@@ -802,6 +943,12 @@ final class PageHeaderView: TitleBarAreaView {
     {
       model.siteControlsPopover = nil
     }
+    if let hadDeveloperBar, hadDeveloperBar != content.isDeveloper, model.siteControlsPopover == .controlCenter,
+      model.siteControlsPopoverPlace == Self.siteControlsPlace(for: slot)
+    {
+      model.siteControlsPopover = nil
+    }
+    hadDeveloperBar = content.isDeveloper
     ModelEffect.untracked { [weak self] in self?.fade(to: content, paneIDs: paneIDs) }
   }
 
@@ -875,8 +1022,10 @@ final class PageHeaderView: TitleBarAreaView {
   /// AppKit works out again where the title bar's controls are.
   private func controlsDidLayout() {
     let controls: [NSView] =
-      [sidebarToggle, back, forward, reload, notSecure, link, hostNotSecure, host] + indicators.map(\.1) + extensions
-      + [siteControls, split, close]
+      [
+        sidebarToggle, back, forward, reload, siteInfo, notSecure, link, hostNotSecure, host, developerLink, console,
+        network, inspect,
+      ] + indicators.map(\.1) + extensions + [siteControls, split, close]
     let frames = controls.map { isShown($0) ? $0.convert($0.bounds, to: self) : .zero }
     guard frames != laidOutFrames else { return }
     laidOutFrames = frames
@@ -886,8 +1035,8 @@ final class PageHeaderView: TitleBarAreaView {
   // MARK: Control frames
 
   /// The frames of the controls Chromium's bubbles hang from, in the
-  /// window's coordinates: the site controls, each indicator and each
-  /// extension shown. The window asks the focused pane's header, or the
+  /// window's coordinates: the site controls, the developer bar's site info
+  /// button, each indicator and each extension shown. The window asks the focused pane's header, or the
   /// Peek's, when it needs an anchor, so the header lays itself out
   /// first, which reads the model as it is.
   func controlFrames() -> [AnchorControl: CGRect] {
@@ -897,6 +1046,7 @@ final class PageHeaderView: TitleBarAreaView {
       if isShown(view) { frames[control] = view.convert(view.bounds, to: nil) }
     }
     add(siteControls, as: .siteControls)
+    add(siteInfo, as: .siteInfo)
     for (indicator, button) in indicators { add(button, as: .indicator(indicator.rawValue)) }
     for button in extensions { add(button, as: .extensionAction(button.extensionID)) }
     return frames
@@ -947,16 +1097,27 @@ final class PageHeaderView: TitleBarAreaView {
     return toolbarMenu()
   }
 
-  /// The toolbar's menu: Copy URL, Show Full URL and Hide Toolbar, as in Arc.
+  /// The toolbar's menu: Copy URL, Show Full URL and Hide Toolbar, as in Arc;
+  /// or the developer bar's, whose URL and place those last two don't change:
+  /// Copy URL and Turn Off Developer Mode for This Site.
   private func toolbarMenu() -> NSMenu {
     let paneTabID = pane.tabID
-    let items = Self.menuItems(
-      canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar, showsFullURL: model.showsFullURL,
+    let isDeveloper = state?.content.isDeveloper == true
+    var items = Self.menuItems(
+      canCopy: state?.isPlaceholder == false, showsToolbar: model.showsToolbar && !isDeveloper,
+      showsFullURL: model.showsFullURL,
       copy: { [weak self] in
         if let paneTabID { self?.actions?.copyURL(of: paneTabID) } else { self?.actions?.copyURL() }
       },
       setFullURL: { [weak self] in self?.actions?.setFullURLShown($0) },
       hide: { [weak self] in self?.actions?.setToolbarShown(false) })
+    if isDeveloper {
+      let url = model.tab(inHeader: slot)?.url
+      items.append(
+        .action(DeveloperModeMenuTarget.title(isOn: true)) { [weak self] in
+          self?.model.developerMode.setOn(false, for: url)
+        })
+    }
     let menu = MenuBuilder.menu(items)
     menu.followWindow(of: self)
     return menu
@@ -994,8 +1155,10 @@ final class PageHeaderView: TitleBarAreaView {
   /// after its button. A group hides what it leaves out.
   override func accessibilityChildren() -> [Any]? {
     let controls: [NSView] =
-      [sidebarToggle, back, forward, reload, notSecure, hostNotSecure, host, link] + indicators.map(\.1) + extensions
-      + [siteControls, siteControlsAnchor, split, close]
+      [
+        sidebarToggle, back, forward, reload, siteInfo, notSecure, hostNotSecure, host, link, developerLink, console,
+        network, inspect,
+      ] + indicators.map(\.1) + extensions + [siteControls, siteControlsAnchor, split, close]
     return controls.filter { $0.window != nil && !$0.isHiddenOrHasHiddenAncestor && $0.isAccessibilityElement() }
   }
 
@@ -1009,16 +1172,19 @@ final class PageHeaderView: TitleBarAreaView {
   /// The page's colour, as the model has it.
   private func followBackground() {
     let tab = model.tab(inHeader: slot)
-    let background = model.toolbarBackground(of: tab)
+    // A Peek has its toolbar over a developer mode page too.
+    let background = slot == .peek ? model.toolbarBackground(of: tab) : model.headerBackground(of: tab)
     let tabID = tab?.tabID
     ModelEffect.untracked { [weak self] in self?.show(background, of: tabID) }
   }
 
   /// Shows `background`, with the header's controls light or dark to suit it,
   /// which every colour in the header follows through its appearance. It fades
-  /// from the one before when both are the same tab's, or changes at once.
+  /// from the one before when both are the same tab's, or changes at once, as
+  /// it does with the developer bar, whose stripes come and go with it.
   private func show(_ background: ToolbarBackground, of tabID: TabID?) {
-    let isSameTab = tabID != nil && tabID == backgroundTab
+    let isSameTab =
+      tabID != nil && tabID == backgroundTab && background != .developer && self.background != .developer
     backgroundTab = tabID
     // Another tab's ends a fade even in the same colour.
     if !isSameTab { layer?.removeAnimation(forKey: Self.backgroundFadeKey) }
@@ -1027,6 +1193,7 @@ final class PageHeaderView: TitleBarAreaView {
     self.background = background
     appearance = background.appearance
     line?.appearance = appearance
+    stripes.isHidden = background != .developer
     updateBackground()
     guard isSameTab, window?.isVisible == true, !reducesMotion() else {
       layer?.removeAnimation(forKey: Self.backgroundFadeKey)
@@ -1193,17 +1360,21 @@ final class PageHeaderHostView: NSControl {
   /// The page's whole URL, as the tooltip says it, or nil for none.
   private var fullURL: String?
 
-  func show(_ address: URLDisplay.Address, isPlaceholder: Bool, fullURL: String?) {
+  /// Shows `address`; the developer bar's is monospaced and in one colour.
+  func show(_ address: URLDisplay.Address, isPlaceholder: Bool, fullURL: String?, isDeveloper: Bool = false) {
+    let style = Style(
+      font: isDeveloper ? Metrics.DeveloperBar.urlFont : Metrics.PageHeader.hostFont, dimsAroundHost: !isDeveloper)
     if fullURL != self.fullURL {
       self.fullURL = fullURL
       updateTooltip()
     }
     let color: NSColor = isPlaceholder ? .secondaryLabelColor : .primary(opacity: 0.75)
     if address.lead.isEmpty, address.tail.isEmpty {
+      label.font = style.font
       label.stringValue = address.text
       label.textColor = color
     } else {
-      label.attributedStringValue = Self.attributed(address, color: color)
+      label.attributedStringValue = Self.attributed(address, color: color, style: style)
     }
     setAccessibilityLabel(address.text)
     let whole = label.intrinsicContentSize.width
@@ -1211,7 +1382,7 @@ final class PageHeaderHostView: NSControl {
       textWidth = whole
     } else {
       // Up to the end of the host, with the ellipsis that follows it.
-      let cut = Self.attributed(.init(lead: address.lead, host: address.host, tail: "…"), color: color)
+      let cut = Self.attributed(.init(lead: address.lead, host: address.host, tail: "…"), color: color, style: style)
       let inset = whole - label.attributedStringValue.size().width
       textWidth = min(whole, (cut.size().width + inset).rounded(.up))
     }
@@ -1221,19 +1392,26 @@ final class PageHeaderHostView: NSControl {
       address.tail.isEmpty ? PageHeaderView.Priority.host : PageHeaderView.Priority.urlTail, for: .horizontal)
   }
 
-  /// The URL with what's around its host dimmed. The paragraph style says how
-  /// it's cut: an attributed string doesn't take the label's.
-  private static func attributed(_ address: URLDisplay.Address, color: NSColor) -> NSAttributedString {
+  /// How a URL's text looks: with what's around its host dimmed, or not.
+  private struct Style {
+    let font: NSFont
+    let dimsAroundHost: Bool
+  }
+
+  /// The URL in `style`. The paragraph style says how it's cut: an attributed
+  /// string doesn't take the label's.
+  private static func attributed(_ address: URLDisplay.Address, color: NSColor, style: Style) -> NSAttributedString {
+    let around = style.dimsAroundHost ? NSColor.secondaryLabelColor : color
     let paragraph = NSMutableParagraphStyle()
     paragraph.lineBreakMode = .byTruncatingTail
     let text = NSMutableAttributedString()
     for (part, color) in [
-      (address.lead, .secondaryLabelColor), (address.host, color), (address.tail, .secondaryLabelColor),
+      (address.lead, around), (address.host, color), (address.tail, around),
     ] {
       text.append(
         NSAttributedString(
           string: part,
-          attributes: [.font: Metrics.PageHeader.hostFont, .foregroundColor: color, .paragraphStyle: paragraph]))
+          attributes: [.font: style.font, .foregroundColor: color, .paragraphStyle: paragraph]))
     }
     return text
   }

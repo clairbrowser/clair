@@ -367,7 +367,7 @@ final class PageAreaView: NSView {
     // above it, and black or white by what it's on.
     let isOverCard = margins.others < LoadingIndicatorModel.topOffset + LoadingIndicatorModel.height
     let indicatorAppearance =
-      isOverCard && model.showsPageHeader ? model.toolbarBackground(of: model.activeTab).appearance : nil
+      isOverCard && model.showsPageHeader ? model.headerBackground(of: model.activeTab).appearance : nil
     if loadingIndicator.appearance?.name != indicatorAppearance?.name { loadingIndicator.appearance = indicatorAppearance }
     dropZone.cornerRadius = PageCardView.cornerRadius * margins.edgeShown
     // A page slid to a half keeps to it as the page area resizes.

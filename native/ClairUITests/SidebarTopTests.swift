@@ -39,8 +39,8 @@ struct SidebarTopTests {
     toolbar = ToolbarPreference(defaults: defaults)
     toolbar.isOn = false
     controller = BrowserWindowController(
-      browser: browser, spaces: browser.spaces, preferences: SidebarPreferences(defaults: defaults),
-      peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
+      browser: browser, spaces: browser.spaces, developerMode: .fake(defaults),
+      preferences: SidebarPreferences(defaults: defaults), peekPreference: PeekPreference(defaults: defaults), pinsPreferences: PinsPreferences(defaults: defaults),
       toolbarPreference: toolbar)
     browser.clairWindow = controller
     // The window's own sidebar reads where its buttons are, and would set the
@@ -190,6 +190,43 @@ struct SidebarTopTests {
     controller.setToolbarShown(false)
     settle()
     #expect(top.topRow.kind == .full && shows("clair.hideSidebar") && shows("clair.urlField"))
+  }
+
+  /// "Between tabs" and "The revealed sidebar beside developer mode pages":
+  /// with the toolbar on, a developer mode page brings the row's buttons while
+  /// the sidebar is shown, compact in a narrow one, at the height the row has
+  /// without them; not in a sidebar that's hidden, nor in a split. The part of
+  /// a button past the row's end takes its press too.
+  @Test(arguments: [164, 300] as [CGFloat])
+  func aDeveloperPageBringsTheRowsButtons(width: CGFloat) throws {
+    resize(to: width)
+    controller.setToolbarShown(true)
+    settle()
+    let height = top.frame.height
+    #expect(top.topRow.kind == .stripped)
+    browser.change(tab.with(url: "http://localhost:3000/", canGoBack: true))
+    settle()
+    #expect(top.topRow.kind == (width == 164 ? .compact : .full))
+    #expect(shows("clair.back") && shows("clair.forward") && !shows("clair.urlField"))
+    #expect(shows(width == 164 ? "clair.topRowMenu" : "clair.hideSidebar"))
+    #expect(top.frame.height == height)
+    let back = try frame("clair.back")
+    #expect(nearly(back.midY, model.windowControls.centreY, in: top))
+    #expect(back.minX >= model.windowControls.trailingX)
+    if width == 300 {
+      #expect(back.maxY > height)
+      let past = NSPoint(x: back.midX, y: height + 1)
+      #expect(top.topRow.buttonPastEnd(at: past, in: top) === view("clair.back"))
+      #expect(top.topRow.buttonPastEnd(at: NSPoint(x: 20, y: height + 1), in: top) == nil)
+    }
+    model.sidebar.isHidden = true
+    settle()
+    #expect(top.topRow.kind == .stripped && top.frame.height == height)
+    model.sidebar.isHidden = false
+    let other = browser.addTab(title: "Other", url: "https://other.example/")
+    browser.split(tab: tab.tabID, with: other.tabID, side: .trailing)
+    settle()
+    #expect(top.topRow.kind == .stripped)
   }
 
   /// The row follows the model with nothing telling it: the window

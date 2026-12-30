@@ -10,7 +10,9 @@ import AppKit
 /// window controls gets the compact row: back, forward and a menu with reload
 /// and Hide Sidebar. While the toolbar holds the buttons, the row keeps only
 /// the window controls' room, and a split's pane headers take back, forward
-/// and reload, as in Arc. Its empty space is the window's title bar.
+/// and reload, as in Arc. Beside a developer mode page it holds its buttons
+/// with the toolbar on too, at the height it has without them, so nothing
+/// below moves between tabs (`developer-mode`). Its empty space is the window's title bar.
 ///
 /// It's laid out by constraints around `windowControlsGuide`, which the
 /// window controls' frames set: the room from the row's leading edge to the
@@ -186,7 +188,7 @@ final class TopRowView: TitleBarAreaView {
   /// hide-sidebar, back, forward and reload fit after the window controls,
   /// as their own sizes and the guide say.
   func kind(width: CGFloat) -> Kind {
-    guard model.sidebarShowsControls else { return .stripped }
+    guard model.sidebarShowsButtons else { return .stripped }
     // Back and forward are smaller in the compact row: the full row's are
     // regular.
     let regular = Metrics.IconButton.regular
@@ -203,7 +205,10 @@ final class TopRowView: TitleBarAreaView {
     let controls = controls
     guideTrailing.constant = controls.trailingX
     guideCentre.constant = controls.centreY
-    switch kind {
+    // With the toolbar on, buttons reach past the row, into the gap above the
+    // favorites.
+    let heightKind = model.sidebarShowsURLField ? kind : .stripped
+    switch heightKind {
     case .stripped:
       leastHeight.constant = Self.strippedHeight
       bottomBelowCentre.constant = Self.strippedHeight - Self.fullHeight / 2
@@ -225,6 +230,16 @@ final class TopRowView: TitleBarAreaView {
     reload.isHidden = kind != .full || !showsNavigation
     more.isHidden = kind != .compact
     super.updateConstraints()
+  }
+
+  /// The button at `point`, in `view`'s coordinates, that reaches past the
+  /// row's end there: AppKit asks no view about a point outside its frame.
+  func buttonPastEnd(at point: NSPoint, in view: NSView) -> NSView? {
+    let inRow = convert(point, from: view)
+    guard inRow.y >= bounds.maxY else { return nil }
+    return ([hideSidebar, back, forward, reload, more] as [NSView]).first {
+      !$0.isHiddenOrHasHiddenAncestor && $0.bounds.contains($0.convert(point, from: view))
+    }
   }
 
   override func layout() {
