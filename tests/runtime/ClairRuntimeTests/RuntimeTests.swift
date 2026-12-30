@@ -250,20 +250,23 @@ final class UpdateMenuTests: RuntimeTestCase {
   /// Available…", and Restart and Update goes through ClairHost's relaunch: the
   /// same windows and tabs come back, in the new version. That holds with
   /// "restore windows from previous session" off, as it is by default, which
-  /// otherwise gathers the tabs into one window.
+  /// otherwise gathers the tabs into one window and leaves a blank window out.
   func testFoundUpdateInstallsAndRestoresWindows() async throws {
     try skipAutomaticCheck()
     let browser = try await startBrowser(feed: updateFeed)
     let first = try await browser.open("\(page)?first")
     let second = try await browser.open("\(page)?second")
     let third = try await browser.open("\(page)?third", newWindow: true)
+    browser.ui.activate()
+    let title = try await third.evaluate("document.title") as? String ?? ""
+    try await browser.openBlankWindow([("\(page)?blank", title)])
     defer {
       first.close()
       second.close()
       third.close()
     }
     let windowsBefore = try await browser.windowCount()
-    try require(windowsBefore >= 2, "The second window didn't open")
+    try require(windowsBefore >= 3, "The second or the blank window didn't open")
     let before = try await browser.pageTargets().map(\.url).filter { $0.contains("?") }
 
     try browser.chooseUpdateItem(titled: "Check for Updates…")
@@ -290,6 +293,13 @@ final class UpdateMenuTests: RuntimeTestCase {
     XCTAssertTrue(restored, "Tabs before the relaunch: \(before). After: \(after)")
     let windowsAfter = try await browser.windowCount()
     XCTAssertEqual(windowsAfter, windowsBefore, "The windows didn't come back")
+    // In the relaunched process, which `browser.ui` doesn't follow.
+    let blank = XCUIApplication(url: browser.appPath).nativeWindowQuery
+      .containing(.any, identifier: "clair.blankWindowHeader")
+    let isBack = await Harness.wait(for: 30) { blank.count == 1 }
+    try require(isBack, "The blank window didn't come back blank: \(blank.count)")
+    let rows = blank.firstMatch.descendants(matching: .any).matching(identifier: "clair.tabRow")
+    XCTAssertEqual(rows.count, 1, "The blank window doesn't list its tab alone")
   }
 
   /// The sidebar's banners: a background update shows the pill in every

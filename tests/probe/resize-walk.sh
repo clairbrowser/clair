@@ -26,7 +26,8 @@
 # pointer at the window's edge), toolbar, split, developer (a page in
 # developer mode, with the sidebar shown and then hidden, when its bar holds
 # the most), no-tab (a new window, which
-# shows no tab, with its command bar closed), peek, command-bar, find,
+# shows no tab, with its command bar closed), blank (a blank window on a page,
+# with "Move to…" in its header), peek, command-bar, find,
 # page-full-screen (a page in full screen, which takes the screen and isn't
 # resized: it's checked once), widest (the sidebar at 500 pt, which
 # relaunches Clair) and narrowest (the sidebar at 164 pt, which does too). --states runs some of them, in the order given.
@@ -62,7 +63,7 @@ set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-all_states="shown hidden revealed toolbar split developer no-tab peek command-bar find page-full-screen widest narrowest"
+all_states="shown hidden revealed toolbar split developer no-tab blank peek command-bar find page-full-screen widest narrowest"
 arguments=("$@")
 app="" states="$all_states" steps=6 appearance="" incognito="" recording="" selection="" media=""
 while (($# > 0)); do
@@ -436,6 +437,15 @@ run_state() {
       # is.
       probe "key n cmd${incognito:+,shift}" "sleep 2.5" "key escape" "sleep 0.8" >/dev/null
       expect new-tab-page
+      walk
+      probe "key w cmd,shift" "sleep 1.5" >/dev/null ;;
+    blank)
+      # The pointer rests in the sidebar, which every size has under it, so
+      # that "Move to…" takes its room beside the title.
+      probe "key n cmd,ctrl" "sleep 2.5" "type localhost:8765/counter.html" "key return" "sleep 2" \
+        "hover 100 200" "sleep 1" >/dev/null
+      expect clair.blankWindowHeader
+      expect clair.moveAllTabs
       walk
       probe "key w cmd,shift" "sleep 1.5" >/dev/null ;;
     peek)

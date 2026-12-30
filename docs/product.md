@@ -23,6 +23,9 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **One wording for Clear.** The Clear button's tooltip reads "Clear unpinned tabs" in an incognito window as in a regular one, where Arc's incognito tooltip reads "Clear Today tabs". Guest windows have no Clear.
 - **One weight for the tab switcher's titles.** Every card's title is medium, where Arc's selected one is semibold, so no text shifts as Ctrl+Tab moves the selection.
 - **A double-click selects the name.** Renaming a tab by double-clicking its row selects the whole name, as Rename… does, where Arc puts the caret where you clicked.
+- **A blank window's tabs are its own.** They come back after a quit only with "When opening Clair, restore windows from previous session" on, though every Space's tabs always do: they're in no Space, so with the setting off there is no window for them to be in. An update brings them back whatever the setting, since the user didn't choose to quit.
+- **Restore Last Closed Tab brings back a blank window,** and with no regular window open it brings back whichever window or tab closed last, a blank one's included, where the Dock icon and New Window bring back only the regular window.
+- **No Clear button in a blank window.** Its header has "Move to…" in that place. Tabs › Clear Unpinned Tabs clears it.
 - **A swipe between Spaces stops at the ends.** Past the first or last Space the sidebar resists and springs back. It never opens the New Space form, as Arc's does past the last one, which is easy to do by accident, nor wraps around as the shortcuts do.
 - **Move to › starts with Favorites.** It lists Favorites, beside a star, before the other Spaces, and leaves out the Space the tab is in, where Arc lists every Space with a tick on it.
 - **A pinned tab's or favorite's menu has no close item.** It ends with Remove Pin or Remove Favorite, as Arc's do. Its page closes with Cmd+W, or a pinned row's −, once it's selected.

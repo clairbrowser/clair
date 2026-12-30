@@ -54,6 +54,8 @@ In `session_service.cc`, for a blank browser:
 
 The regular window that opens next then restores as today. That restore reads the whole session, the open blank window included, so decision 4 leaves it out.
 
+A rebuild of the session file during a pending close would drop the waiting window: Chromium rewrites the file from the open windows every 250 commands. So `WindowClosing()` keeps the pending window's commands (`kept_commands_`), and each rebuild writes them again until the close is committed or a restore has brought them back. Deleting history goes through them too (`DeleteKeptPages()`): a deleted page leaves a kept tab's history, but the page the tab is on stays, as it does in an open tab.
+
 The profile must stay loaded meanwhile. Chromium unloads one when its last window closes, and a blank window opened after that would start a new session file holding only itself; quitting then would lose the kept tabs. So committing the last regular window's close takes a `ScopedProfileKeepAlive` for each profile that keeps tabs, released once a restore has brought them back. The next such close takes it again if there are tabs to keep, so the profile unloads only after a last close that keeps none.
 
 *Alternative:* copying the kept tabs into a store of Clair's own would duplicate what session restore does for history, scroll position and splits.
@@ -65,7 +67,7 @@ The mark is written as window extra data, `clair_blank`, when the window opens a
 - the restore is the first for its profile since Clair started, so a window that's still open never comes back twice;
 - every window is being restored, which `g_restore_windows` already means: the setting is on, or `StartupBrowserCreator::WasRestarted()`, as after an update.
 
-Dropping has to happen there. With the setting off, `ArrangeRestoredWindows()` gathers every restored window's tabs into one, which would put them in a Space. That function shows a restored blank window as it does one that isn't regular.
+The drop is a function of its own beside it, `clair::DropBlankWindowsNotRestored()`, since it needs the restore's profile. Dropping has to happen there. With the setting off, `ArrangeRestoredWindows()` gathers every restored window's tabs into one, which would put them in a Space. That function shows a restored blank window as it does one that isn't regular.
 
 Restore Last Closed Tab doesn't go through that filter: the window's entry carries the same extra data, and `BrowserLiveTabContext::Create()` turns it into the creation parameter. A blank window whose tabs were all moved away has none left and makes no entry.
 
@@ -73,7 +75,7 @@ With no regular window open, there are two things it could bring back: the kept 
 
 ### 5. Outside pages skip blank windows in `FindTabbedBrowser()`
 
-Links from other apps, notifications and Clair's own `openURL:` reach a window through `ProfileBrowserCollection::FindTabbedBrowser()`, and Clair's through `MostRecentlyActive()`. The first skips blank browsers by a patch, the second by decision 1. Callers that take the last active browser directly are checked one by one, since some mean "the window in front", which may be blank.
+Links from other apps, notifications and Clair's own `openURL:` reach a window through `ProfileBrowserCollection::FindTabbedBrowser()`, and Clair's through `MostRecentlyActive()`. The first skips blank browsers by a patch, unless its caller asks for them, the second by decision 1. The Bookmarks and History menus and `chrome.search` mean the window in front, so they ask. Callers that take the last active browser directly are checked one by one, since some mean "the window in front", which may be blank.
 
 "Switch to Tab" already activates the tab in the window holding it. `ClairBrowserWindow::ShowTab()` takes a tab of the same profile into its own window, so it compares both windows' `ShowsSpaces()` first.
 
@@ -104,7 +106,7 @@ The engine moves the window's rows as one operation: it finds or opens the regul
 
 - **A missed `is_regular()` check leaks a tab into a Space or lets one be pinned** → go through every use in one pass, sorting each into window, list or profile; a runtime test opens, moves, restores and closes tabs in a blank window and checks that each Space's list is unchanged.
 - **The session patch touches the code that keeps every user's tabs** → the first task proves it with the last-window orders in the spec before anything else is built. Every hunk does nothing for a browser that isn't blank.
-- **A pending close can now last as long as a blank window is open**, and Chromium doesn't rebuild the session file during one → the file grows a little, and a history deletion reaches it only at the next rebuild. Today that lasts while no window is open. The first task checks whether a deletion leaves addresses behind, and if so rebuilds around the pending windows.
+- **A pending close can now last as long as a blank window is open**, long enough for Chromium to rebuild the session file, which this design first took not to happen → the pending window's commands are kept and written again (decision 3), and deleting history rebuilds the file around them.
 - **A profile kept loaded with no window open uses memory** → only while it has kept tabs, and it's what running with a blank window needs.
 - **An engine update may move the patched functions** → the patch only calls into the overlay, and the patch check reports a hunk that no longer applies.
 - **With the setting off, quitting loses a blank window's tabs without asking** → decided by the author; the pages are in history.

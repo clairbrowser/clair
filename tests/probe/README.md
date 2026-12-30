@@ -260,7 +260,7 @@ tests/probe/resize-walk.sh --list
 It launches the checkout's Clair, or
 `--app`'s, in `sidebar-state.sh`'s state, and in each state (the sidebar
 shown at its default width, at its widest and at its narrowest, hidden and revealed; the
-toolbar; a split; a page in developer mode; a Peek; the command bar; find; a page in full screen)
+toolbar; a split; a page in developer mode; a blank window; a Peek; the command bar; find; a page in full screen)
 resizes the window from 500 × 300 to the screen's visible size and back, in
 `--steps` steps each way. After each step it reads the tree, and an element
 with a `clair.*` identifier past the window's edge fails, unless it's in a

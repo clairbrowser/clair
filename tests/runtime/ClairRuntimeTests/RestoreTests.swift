@@ -295,8 +295,10 @@ final class RestoreTests: NativeWindowTestCase {
   /// were, at their size, on two relaunches: A on the tab it showed, B, which
   /// showed a new tab page, on its Space's most recently active tab A doesn't
   /// show, with no new tab page, and the Space's tabs, opened in both, in
-  /// order.
+  /// order. A blank window comes back blank too, with its own tabs, showing
+  /// the one it showed (blank-window spec, "Blank windows after a relaunch").
   func testRestoringOnKeepsTwoWindows() async throws {
+    executionTimeAllowance = 240
     try Harness.setRestoreWindows(true)
     let (browser, h1) = try await startWithPage("counter.html?h1")
     let h2 = try await browser.open(counter("h2"))
@@ -310,29 +312,46 @@ final class RestoreTests: NativeWindowTestCase {
     // B ends on a new tab page.
     let newTab = try await browser.open("chrome://newtab/")
     try await Task.sleep(for: .seconds(1))
-    let windows = try await windowsLeftToRight(browser, count: 2)
+    // The blank window, between them, on its first tab.
+    let blank = try await browser.openBlankWindow(["x", "y"].map { (counter($0), "Counter \($0)") })
+    blank.tabRow("Counter x")?.click()
+    let onX = await blank.waitForActiveRow("Counter x")
+    try require(onX, "The blank window doesn't show Counter x: \(blank.activeRow ?? "none")")
+    let x = try await browser.session(endingWith: "?x")
+    try await setBounds(of: x, in: browser, ["left": 210, "top": 60, "width": 620, "height": 600])
+    try await Task.sleep(for: .seconds(1))
+    let all = try await windowsLeftToRight(browser, count: 3)
+    let allFrames = all.map(\.frame)
+    let windows = [all[0], all[2]]
     let onNewTab = await windows[1].waitForActiveRow("New Tab")
     try require(onNewTab, "B isn't on its new tab page: \(windows[1].activeRow ?? "none")")
     let onH2 = await windows[0].waitForActiveRow("Counter h2")
     try require(onH2, "A doesn't show Counter h2: \(windows[0].activeRow ?? "none")")
     let homeRows = windows[1].tabTitles.filter { $0 != "New Tab" }
-    let frames = windows.map(\.frame)
 
-    [h1, h2, bHome, newTab].forEach { $0.close() }
+    [h1, h2, bHome, newTab, x].forEach { $0.close() }
     for launch in ["first", "second"] {
       try await browser.quit()
       try await browser.start()
-      let back = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 2 }
-      try require(back, "Both windows didn't come back (\(launch) relaunch): \(browser.visibleNativeWindowCount)")
+      let back = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 3 }
+      try require(back, "The three windows didn't come back (\(launch) relaunch): \(browser.visibleNativeWindowCount)")
       // Until the windows take their frames; the checks below say which didn't.
       _ = await Harness.wait(for: 15) {
         let windows = browser.nativeWindows.sorted { $0.frame.minX < $1.frame.minX }
-        return windows.count == 2 && zip(windows, frames).allSatisfy { self.isClose($0.frame, $1) }
+        return windows.count == 3 && zip(windows, allFrames).allSatisfy { self.isClose($0.frame, $1) }
       }
-      let restored = try await windowsLeftToRight(browser, count: 2)
-      for (window, frame) in zip(restored, frames) {
+      let allRestored = try await windowsLeftToRight(browser, count: 3)
+      for (window, frame) in zip(allRestored, allFrames) {
         assertFrame(window, frame, "(\(launch) relaunch)")
       }
+      let blankBack = allRestored[1]
+      XCTAssertEqual(
+        allRestored.map(\.isBlank), [false, true, false], "The blank window didn't come back blank (\(launch) relaunch)")
+      let onX = await blankBack.waitForActiveRow("Counter x", seconds: 30)
+      XCTAssertTrue(onX, "The blank window came back on \(blankBack.activeRow ?? "none") (\(launch) relaunch)")
+      XCTAssertEqual(
+        blankBack.tabTitles, ["Counter y", "Counter x"], "The blank window's tabs didn't come back (\(launch) relaunch)")
+      let restored = [allRestored[0], allRestored[2]]
       let aActive = await restored[0].waitForActiveRow("Counter h2", seconds: 30)
       XCTAssertTrue(aActive, "A came back on \(restored[0].activeRow ?? "none") (\(launch) relaunch)")
       let bActive = await restored[1].waitForActiveRow("Counter b-home", seconds: 30)
@@ -427,7 +446,8 @@ final class RestoreTests: NativeWindowTestCase {
   /// With restoring off, pinned tabs, favorites and names come back with one
   /// window, on the Space last shown, on one of its tabs, with no new tab page
   /// and no command bar; the second window's tabs are in the Space it showed;
-  /// and two profiles show no profile picker.
+  /// a blank window and its tab don't come back; and two profiles show no
+  /// profile picker.
   func testRelaunchWithRestoringOff() async throws {
     try Harness.setRestoreWindows(false)
     let pinsTitle = "Clair pins page"
@@ -489,6 +509,7 @@ final class RestoreTests: NativeWindowTestCase {
     // The first window stays on Work, so one on Home is the second.
     let lastOnHome = await Harness.wait(for: 15) { browser.nativeWindows.contains { $0.spaceName == "Home" } }
     try require(lastOnHome, "Ctrl+1 didn't show Home in the second window before the quit")
+    try await browser.openBlankWindow([(counter("blank"), "Counter blank")])
     [tab, fav, closed, named, work, other].forEach { $0.close() }
     try await browser.quit()
     try await browser.start()
@@ -496,6 +517,7 @@ final class RestoreTests: NativeWindowTestCase {
     try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
     let one = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 1 }
     XCTAssertTrue(one, "Clair didn't come back as one window: \(browser.visibleNativeWindowCount)")
+    XCTAssertTrue(browser.blankWindows.isEmpty, "A blank window came back with restoring off")
     let picker = try await browser.pageTargets().contains { $0.url.hasPrefix("chrome://profile-picker") }
     XCTAssertFalse(picker, "Chromium's profile picker showed at launch")
     let onHome = await browser.waitForSpace("Home", seconds: 30)
@@ -523,6 +545,9 @@ final class RestoreTests: NativeWindowTestCase {
     browser.ui.typeKey("2", modifierFlags: .control)
     let workBack = await browser.waitForTabs(30) { $0.contains("Counter work") && $0.contains("Counter other") }
     XCTAssertTrue(workBack, "Work doesn't list its tabs: \(browser.tabTitles)")
+    // Every tab is back by now.
+    let blankTab = try await browser.target(endingWith: "?blank")
+    XCTAssertNil(blankTab, "The blank window's tab came back with restoring off")
   }
 
   /// With restoring off: a relaunch onto a Space with tabs, while another
