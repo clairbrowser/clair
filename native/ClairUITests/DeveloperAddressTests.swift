@@ -89,8 +89,8 @@ final class DeveloperAddressTests {
     #expect(frame(panel).minX == frame(header).minX && frame(panel).width == frame(header).width)
     // The field stays put as the panel drops.
     #expect(abs(frame(field).midY - url.midY) <= 1)
-    // Arc's five rows make 303.5 pt, 50 pt apart.
-    #expect(panel.frame.height == 203.5)
+    // Arc's five rows make 303.5 pt, 50 pt apart. A display at 1x rounds it.
+    #expect(abs(panel.frame.height - 203.5) <= 0.5)
   }
 
   /// Typing asks Chromium again; an arrow key writes its row's address; Return
