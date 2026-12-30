@@ -11,9 +11,13 @@ enum AdBlockerQuestion {
   /// Whether the ad blocker comes over.
   typealias Answer = @MainActor (Bool) -> Void
 
+  /// The triangle's tooltip on the extensions step, too.
   static let title = String(
     localized: "Clair already blocks ads", bundle: #bundle,
-    comment: "Title of the dialog shown when the user chooses to import an ad blocking extension.")
+    comment: """
+      Title of the dialog shown when the user chooses to import an ad blocking extension, and the tooltip of the \
+      warning symbol beside one.
+      """)
   static let message = String(
     localized: "Adding another ad blocker can slow down or break pages.", bundle: #bundle,
     comment: "Message of the dialog shown when the user chooses to import an ad blocking extension.")

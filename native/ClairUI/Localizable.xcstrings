@@ -7058,7 +7058,7 @@
       }
     },
     "Clair already blocks ads" : {
-      "comment" : "Title of the dialog shown when the user chooses to import an ad blocking extension."
+      "comment" : "Title of the dialog shown when the user chooses to import an ad blocking extension, and the tooltip of the warning symbol beside one."
     },
     "Clair can't play copyright-protected video or audio on this page. Open it in Safari instead." : {
       "comment" : "Text of the balloon titled Can't play protected media, above an Open in Safari button."
@@ -7370,9 +7370,6 @@
           }
         }
       }
-    },
-    "Clair has built-in ad blocking" : {
-      "comment" : "Import, extensions step: the tooltip of the warning symbol beside an ad blocking extension."
     },
     "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other open source software." : {
       "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project and Chromium's credits page. Keep \"Clair\" and \"Chromium\" as they are.",

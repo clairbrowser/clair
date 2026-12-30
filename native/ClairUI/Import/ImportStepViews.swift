@@ -162,10 +162,6 @@ struct ExtensionsList: View {
   @Bindable var flow: ImportFlow
   @Environment(\.colorScheme) private var colorScheme
 
-  static let adBlockerHelp = String(
-    localized: "Clair has built-in ad blocking", bundle: #bundle,
-    comment: "Import, extensions step: the tooltip of the warning symbol beside an ad blocking extension.")
-
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       ScrollView {
@@ -186,8 +182,8 @@ struct ExtensionsList: View {
                 Image(systemName: "exclamationmark.triangle")
                   .font(.system(size: 11))
                   .foregroundStyle(.secondary)
-                  .help(Self.adBlockerHelp)
-                  .accessibilityLabel(Self.adBlockerHelp)
+                  .help(AdBlockerQuestion.title)
+                  .accessibilityLabel(AdBlockerQuestion.title)
                   .accessibilityIdentifier("clair.importAdBlocker.\(row.extensionInfo.id)")
               }
             }

@@ -188,7 +188,7 @@ The extensions step's buttons SHALL be Cancel, Back and Import. Import SHALL ins
 - **THEN** Dark Reader is installed in Clair's "Work" alone
 
 ### Requirement: Ad blocking extensions
-The extensions step SHALL show a small warning triangle beside each extension known to block ads, by its Chrome Web Store ID, with the tooltip and VoiceOver label "Clair has built-in ad blocking", and SHALL leave it unticked at first. An ad blocker Clair doesn't know SHALL be listed as any other extension.
+The extensions step SHALL show a small warning triangle beside each extension known to block ads, by its Chrome Web Store ID, with the tooltip and VoiceOver label "Clair already blocks ads", and SHALL leave it unticked at first. An ad blocker Clair doesn't know SHALL be listed as any other extension.
 
 #### Scenario: An ad blocker among the extensions
 - **WHEN** Arc's "Work" has Dark Reader and uBlock Origin Lite, and the user reaches the extensions step and clicks Import
