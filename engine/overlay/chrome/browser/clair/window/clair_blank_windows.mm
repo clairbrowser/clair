@@ -8,25 +8,30 @@
 #include <set>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/no_destructor.h"
 #include "base/pickle.h"
 #include "chrome/browser/clair/clair_profiles.h"
+#include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_init_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/session_command.h"
 #include "components/sessions/core/session_service_commands.h"
 #include "components/sessions/core/session_types.h"
+#include "components/sessions/core/tab_restore_types.h"
 
 namespace clair {
 
 namespace {
 
-std::set<SessionID>& BlankWindows() {
-  static base::NoDestructor<std::set<SessionID>> windows;
+// Each blank window of this run, open or not, with its profile.
+std::map<SessionID, std::string>& BlankWindows() {
+  static base::NoDestructor<std::map<SessionID, std::string>> windows;
   return *windows;
 }
 
@@ -44,17 +49,62 @@ bool IsBlankBrowser(const BrowserWindowInterface* browser) {
   return state && state->create_params().clair_blank;
 }
 
-void NoteBlankWindow(SessionID window_id) {
-  BlankWindows().insert(window_id);
+void NoteBlankWindow(SessionID window_id, const std::string& profile_id) {
+  BlankWindows().insert_or_assign(window_id, profile_id);
 }
 
 bool IsBlankWindow(SessionID window_id) {
   return BlankWindows().contains(window_id);
 }
 
+BrowserWindowInterface* WindowInPlaceOf(SessionID window_id) {
+  auto blank = BlankWindows().find(window_id);
+  ClairWindowGroup* group = blank == BlankWindows().end()
+                                ? nullptr
+                                : ClairWindowGroup::MostRecentlyActive(nullptr);
+  if (!group) {
+    return nullptr;
+  }
+  // The tab's profile is loaded, so the member comes at once.
+  BrowserWindowInterface* browser = nullptr;
+  group->EnsureMember(blank->second,
+                      base::BindOnce(
+                          [](BrowserWindowInterface** browser,
+                             ClairBrowserWindow* member) {
+                            if (member) {
+                              *browser = member->browser();
+                            }
+                          },
+                          base::Unretained(&browser)));
+  return browser;
+}
+
 bool IsMarkedBlank(const std::map<std::string, std::string>& extra_data) {
   auto mark = extra_data.find(kBlankWindowKey);
   return mark != extra_data.end() && mark->second == "1";
+}
+
+bool ClosedInBlankWindow(const sessions::tab_restore::Entry& entry) {
+  using sessions::tab_restore::Type;
+  auto from_blank = [](SessionID::id_type window_id) {
+    return IsBlankWindow(SessionID::FromSerializedValue(window_id));
+  };
+  switch (entry.type) {
+    case Type::TAB:
+      return from_blank(
+          static_cast<const sessions::tab_restore::Tab&>(entry).browser_id);
+    case Type::WINDOW:
+      return IsMarkedBlank(entry.extra_data);
+    case Type::GROUP:
+      return from_blank(
+          static_cast<const sessions::tab_restore::Group&>(entry).browser_id);
+    case Type::SPLIT: {
+      const auto& split =
+          static_cast<const sessions::tab_restore::Split&>(entry);
+      return !split.tabs.empty() && from_blank(split.tabs[0]->browser_id);
+    }
+  }
+  return false;
 }
 
 void DropBlankWindowsNotRestored(

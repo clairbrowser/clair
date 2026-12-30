@@ -151,13 +151,20 @@ void WillCloseContents(BrowserWindowInterface* browser,
                        content::WebContents* contents);
 
 // app_controller_mac.mm, before File > New Window or the Dock icon creates a
-// window, and in TabRestorer::RestoreByID for Restore Last Closed Tab, with no
-// window open: reopens the window the last one's close kept tabs for, through
+// window, with no window open: reopens the window the last one's close kept tabs for, through
 // session restore, as a launch shows it. True when it did, or when a window is
 // already on its way; the caller then opens nothing. False when a regular
 // native window is open, without ClairUI, or for a profile that isn't regular,
 // and Chromium goes on.
 bool ReopenLastWindow(Profile* profile);
+// app_controller_mac.mm, in TabRestorer::RestoreByID for Restore Last Closed
+// Tab: the same, unless something closed in a blank window since, which
+// Chromium then brings back.
+bool RestoreLastWindow(Profile* profile);
+
+// app_controller_mac.mm, before a link from another app opens: the profile it
+// opens in, `last_used` unless a blank window is the most recently active.
+Profile* ProfileForPage(Profile* last_used);
 
 // app_controller_mac.mm, validating Restore Last Closed Tab with no window
 // open: whether the last window's close kept tabs to reopen.

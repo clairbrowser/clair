@@ -23,9 +23,48 @@
 #   mark again.
 # - session_restore.cc: drops blank windows from a restore that doesn't bring
 #   back every window, and makes the ones it does bring back blank.
+#   Pages the launch itself opens go to another window.
 # - browser_live_tab_context.cc: marks a closing blank window's entry for
-#   Restore Last Closed Tab, which brings it back blank.
+#   Restore Last Closed Tab, which brings it back blank. A tab that closed in
+#   one that has gone comes back in a regular window, not in one of its own.
+#
+# A page that comes with no window of its own never opens in a blank window:
+#
+# - profile_browser_collection.{h,cc}: FindTabbedBrowser(), which links from
+#   other apps, notifications and Navigate() without a browser go through,
+#   skips blank windows, unless asked for the window in front.
+# - bookmark_menu_cocoa_controller.mm, history_menu_cocoa_controller.mm,
+#   search_api.cc: these mean the window in front. Without the hunks, a bookmark
+#   chosen with a blank window in front would load over the page of the window
+#   behind it.
+# - app_controller_mac.mm: a link from another app opens in the profile of the
+#   regular window behind a blank one, not the blank one's; and the downloads
+#   page a quit shows for a running download skips blank windows.
 
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -1511,9 +1511,10 @@
+       continue;
+     }
+ 
++    // Clair: not a blank window.
+     BrowserWindowInterface* browser =
+         ProfileBrowserCollection::GetForProfile(profile.get())
+-            ->GetLastActiveBrowser();
++            ->FindTabbedBrowser();
+     if (!browser) {
+       browser = CreateBrowserWindow(
+           BrowserWindowCreateParams(profile.get(), /*user_gesture=*/true));
+@@ -2703,6 +2704,9 @@
+     profile = ProfileManager::MaybeForceOffTheRecordMode(
+         profile->GetOriginalProfile());
+   }
++  // Clair: with a blank window in front, in the regular window behind it, which
++  // may show another profile.
++  profile = clair::ProfileForPage(profile);
+   // Use FindTabbedBrowser() to ensure URLs open in a normal tabbed browser
+   // window, not in PWA/app windows which cannot accept new tabs.
+   BrowserWindowInterface* browser =
 --- a/chrome/browser/browsing_data/navigation_entry_remover.cc
 +++ b/chrome/browser/browsing_data/navigation_entry_remover.cc
 @@ -202,6 +202,29 @@
@@ -67,6 +106,17 @@
  
    // Removal of navigation entries may occur at any point during runtime and
    // session service data is cleared so that it can be later rebuilt without the
+--- a/chrome/browser/extensions/api/search/search_api.cc
++++ b/chrome/browser/extensions/api/search/search_api.cc
+@@ -127,7 +127,7 @@
+       browser =
+           ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser(
+               /*match_original_profiles=*/
+-              include_incognito_information());
++              include_incognito_information(), /*include_blank=*/true);
+       if (!browser) {
+         return RespondNow(Error("No active browser."));
+       }
 --- a/chrome/browser/sessions/session_restore.cc
 +++ b/chrome/browser/sessions/session_restore.cc
 @@ -40,6 +40,7 @@
@@ -86,7 +136,31 @@
      // Clair: Peeks end with the session.
      clair::DropPeeks(windows);
      // Clair: new tab pages don't come back, nor the pins' and favorites'
-@@ -1400,6 +1403,8 @@
+@@ -928,7 +931,9 @@
+       }
+ 
+       // 2. Track TYPE_NORMAL browsers.
+-      if (is_normal_window) {
++      // Clair: the pages a launch opens don't open in a blank window.
++      if (is_normal_window &&
++          (startup_tabs_.empty() || !clair::IsBlankBrowser(browser))) {
+         has_normal_browser = true;
+         last_normal_browser = browser;
+         WindowMetadataController::From(browser)->SetWindowUserTitle(
+@@ -1014,8 +1019,10 @@
+       CHECK(browser->GetTabStripModel()->GetActiveWebContents());
+     }
+ 
+-    if (browser_to_activate && browser_to_activate->GetType() ==
+-                                   BrowserWindowInterface::Type::TYPE_NORMAL) {
++    if (browser_to_activate &&
++        browser_to_activate->GetType() ==
++            BrowserWindowInterface::Type::TYPE_NORMAL &&
++        (startup_tabs_.empty() || !clair::IsBlankBrowser(browser_to_activate))) {
+       last_normal_browser = browser_to_activate;
+     }
+ 
+@@ -1400,6 +1407,8 @@
      params.initial_visible_on_all_workspaces_state = visible_on_all_workspaces;
      params.creation_source =
          BrowserWindowCreateParams::CreationSource::kSessionRestore;
@@ -407,6 +481,20 @@
  
    if (extra_data.contains(
            tabs::VerticalTabStripStateController::kCollapsedKey)) {
+@@ -608,7 +615,12 @@
+     SessionID desired_id) {
+   BrowserWindowInterface* const browser =
+       GlobalBrowserCollection::GetInstance()->FindBrowserWithID(desired_id);
+-  return GetLiveTabContext(browser);
++  // Clair: a tab closed in a blank window that has gone comes back in a window
++  // that shows Spaces.
++  if (sessions::LiveTabContext* context = GetLiveTabContext(browser)) {
++    return context;
++  }
++  return GetLiveTabContext(clair::WindowInPlaceOf(desired_id));
+ }
+ 
+ // static
 --- a/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
 +++ b/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
 @@ -28,6 +28,7 @@
@@ -417,6 +505,41 @@
    clone.initial_origin_specified = initial_origin_specified;
    clone.initial_workspace = initial_workspace;
    clone.initial_visible_on_all_workspaces_state =
+--- a/chrome/browser/ui/browser_window/internal/profile_browser_collection.cc
++++ b/chrome/browser/ui/browser_window/internal/profile_browser_collection.cc
+@@ -6,6 +6,7 @@
+ 
+ #include "base/check_deref.h"
+ #include "build/build_config.h"
++#include "chrome/browser/clair/window/clair_blank_windows.h"  // nogncheck
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+@@ -25,16 +26,22 @@
+ ProfileBrowserCollection::~ProfileBrowserCollection() = default;
+ 
+ BrowserWindowInterface* ProfileBrowserCollection::FindTabbedBrowser(
+-    bool match_original_profiles) {
++    bool match_original_profiles,
++    bool include_blank) {
+   Profile* original =
+       match_original_profiles ? profile_->GetOriginalProfile() : nullptr;
+   BrowserWindowInterface* match = nullptr;
+ 
+-  auto find = [&match, original](BrowserWindowInterface* browser) {
++  auto find = [&match, original,
++               include_blank](BrowserWindowInterface* browser) {
+     if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+         browser->IsDeleteScheduled()) {
+       return true;
+     }
++    // Clair: see the header.
++    if (!include_blank && clair::IsBlankBrowser(browser)) {
++      return true;
++    }
+     if (original && browser->GetProfile()->GetOriginalProfile() != original) {
+       return true;
+     }
 --- a/chrome/browser/ui/browser_window/public/create_browser_window.h
 +++ b/chrome/browser/ui/browser_window/public/create_browser_window.h
 @@ -129,6 +129,9 @@
@@ -429,3 +552,54 @@
    // Whether `initial_bounds.origin()` was explicitly specified, if known.
    ValueSpecified initial_origin_specified = ValueSpecified::kUnknown;
  
+--- a/chrome/browser/ui/browser_window/public/profile_browser_collection.h
++++ b/chrome/browser/ui/browser_window/public/profile_browser_collection.h
+@@ -30,8 +30,12 @@
+   // If `match_original_profiles` is true, the search includes all browsers
+   // whose original profile matches this profile's original profile. This
+   // covers both regular and incognito browsers for the same user.
++  //
++  // Clair: a blank window takes only the pages opened in it, so one is found
++  // only with `include_blank`, for a caller that means the window in front.
+   BrowserWindowInterface* FindTabbedBrowser(
+-      bool match_original_profiles = false);
++      bool match_original_profiles = false,
++      bool include_blank = false);
+ 
+   // Returns the number of off-the-record browser windows associated with this
+   // profile, summed across all of its off-the-record sibling profiles (see
+--- a/chrome/browser/ui/cocoa/bookmarks/bookmark_menu_cocoa_controller.mm
++++ b/chrome/browser/ui/cocoa/bookmarks/bookmark_menu_cocoa_controller.mm
+@@ -71,7 +71,7 @@
+   CHECK(profile, base::NotFatalUntil::M162);
+   BrowserWindowInterface* browser =
+       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser(
+-          /*match_original_profiles=*/true);
++          /*match_original_profiles=*/true, /*include_blank=*/true);
+   if (!browser) {
+     // Clair: no browser may be created,
+     // as while onboarding shows.
+--- a/chrome/browser/ui/cocoa/history_menu_cocoa_controller.mm
++++ b/chrome/browser/ui/cocoa/history_menu_cocoa_controller.mm
+@@ -9,6 +9,7 @@
+ #include "base/metrics/user_metrics.h"
+ #include "chrome/app/chrome_command_ids.h"  // IDC_HISTORY_MENU
+ #import "chrome/browser/app_controller_mac.h"
++#include "chrome/browser/clair/window/clair_blank_windows.h"  // nogncheck
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/sessions/tab_restore_service_factory.h"
+ #include "chrome/browser/ui/browser_live_tab_context.h"
+@@ -63,6 +64,13 @@
+     NavigateParams params(target_profile, node.url,
+                           ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+     params.disposition = disposition;
++    // Clair: and in an active blank window, which Navigate() doesn't find.
++    if (auto* active_browser =
++            GlobalBrowserCollection::GetInstance()->GetActiveBrowser();
++        active_browser && active_browser->GetProfile() == target_profile &&
++        clair::IsBlankBrowser(active_browser)) {
++      params.browser = active_browser;
++    }
+     Navigate(&params);
+   }
+ }

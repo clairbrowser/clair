@@ -157,6 +157,15 @@ class ClairWindowGroup {
   // of the most recently active window, or on that of the Space last shown when
   // that window is incognito or guest, or there is none.
   static void OpenBlankWindow();
+  // File > New Window from a blank window: a window on the Space last shown,
+  // with no tab and the command bar open, or, with no regular window open, what
+  // the last one kept.
+  static void OpenNewWindow();
+  // The profile a page that comes with no window of its own opens in, as a link
+  // from another app: `last_used`, unless a blank window is the most recently
+  // active. Then it's that of the most recently active regular window, or, with
+  // none open, of the Space last shown, if it's loaded.
+  static Profile* ProfileForPage(Profile* last_used);
   // Moves every tab of the blank `window` to the top of `space`, in their
   // order, and closes it. The most recently active regular group, or a new
   // window, shows the Space on the tab `window` showed.
@@ -186,6 +195,10 @@ class ClairWindowGroup {
   // the arrangement shows as a launch does. True when it did, or when a window
   // is already on its way; the caller then opens nothing.
   static bool ReopenLastWindow(Profile* profile);
+  // For Restore Last Closed Tab with no regular window open: the same, unless
+  // what `profile` closed last is a blank window, or was in one, and closed after
+  // the last regular window did. That comes back first.
+  static bool RestoreLastWindow(Profile* profile);
   // Whether the last window's close kept tabs to bring back.
   static bool CanReopenLastWindow();
   // The profile is gone, and what its last window kept with it.
@@ -194,6 +207,14 @@ class ClairWindowGroup {
  private:
   explicit ClairWindowGroup(std::string id);
   ~ClairWindowGroup();
+
+  // The most recently active window of any kind, or null.
+  static ClairBrowserWindow* FrontWindow();
+  // Opens a window of `profile` with no tab and the command bar open, blank, or
+  // else on `space`.
+  static void OpenEmptyWindow(Profile* profile,
+                              bool blank,
+                              const std::string& space);
 
   void Add(ClairBrowserWindow* window);
   void Remove(ClairBrowserWindow* window);

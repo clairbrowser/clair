@@ -350,6 +350,10 @@ class ClairBrowserWindow : public BrowserWindow {
   // Whether it's a blank window, a regular profile's whose tabs are in no
   // Space (blank-window spec). It never changes.
   bool is_blank() const { return is_blank_; }
+  // Whether it shows the user's Spaces, with their pins. An incognito, guest or
+  // blank window doesn't: it has a Space of its own, never switches, and lists
+  // only the tabs it holds, which never leave it.
+  bool ShowsSpaces() const;
 
   // --- Spaces ---
   // The Space the window shows. Its active tab always belongs to it, except its

@@ -13,7 +13,8 @@
 #   CHECK(browser).
 # - app_controller_mac.mm: File > New Window and the Dock icon call
 #   clair::ReopenLastWindow() before CreateBrowser();
-#   TabRestorer::RestoreByID does for the most recent entry, and
+#   TabRestorer::RestoreByID calls clair::RestoreLastWindow() for the most
+#   recent entry, which leaves what a blank window closed since to Chromium, and
 #   canRestoreTab enables Restore Last Closed Tab while there are kept tabs
 #   to reopen.
 # - browser_live_tab_context.cc: a window closing as the last window's
@@ -92,7 +93,7 @@
 +  // Clair: with no window open, the most recent step back is the last
 +  // window's close, which session restore reopens; the tabs closed before it
 +  // are the next steps.
-+  if (!session_id.is_valid() && clair::ReopenLastWindow(profile)) {
++  if (!session_id.is_valid() && clair::RestoreLastWindow(profile)) {
 +    return;
 +  }
    auto* service = TabRestoreServiceFactory::GetForProfile(profile);

@@ -86,9 +86,11 @@ void ReadSpaceExtraData(content::WebContents* contents,
     }
   }
   auto space = extra_data.find(kSpaceSessionKey);
-  // Only a Space's UUID: anything else is left to the window's Space.
+  // Only a Space's UUID, or a blank window's own Space, for the tab's place in
+  // it: anything else is left to the window's Space.
   if (!contents || space == extra_data.end() ||
-      !base::Uuid::ParseLowercase(space->second).is_valid()) {
+      (!base::Uuid::ParseLowercase(space->second).is_valid() &&
+       !ClairSpaceTabs::IsBlankSpace(space->second))) {
     return;
   }
   std::optional<int> rank;

@@ -20,6 +20,10 @@ namespace sessions {
 class SerializedNavigationEntry;
 class SessionCommand;
 struct SessionWindow;
+
+namespace tab_restore {
+struct Entry;
+}  // namespace tab_restore
 }  // namespace sessions
 
 // A blank window is a normal browser of a regular profile whose tabs are in no
@@ -40,10 +44,20 @@ inline constexpr char kBlankWindowKey[] = "clair_blank";
 // Whether `browser` was created as a blank window.
 bool IsBlankBrowser(const BrowserWindowInterface* browser);
 
-// ClairBrowserWindow's constructor, for a blank window: Chromium's session
-// service knows a window by its ID alone, also once its browser has gone.
-void NoteBlankWindow(SessionID window_id);
+// ClairBrowserWindow's constructor, for a blank window of the profile with
+// `profile_id`: Chromium's session service and tab restore know a window by its
+// ID alone, also once its browser has gone.
+void NoteBlankWindow(SessionID window_id, const std::string& profile_id);
 bool IsBlankWindow(SessionID window_id);
+
+// browser_live_tab_context.cc: where a tab that closed in the blank window with
+// `window_id`, which has gone, comes back: the most recently active regular
+// window, in the Space it shows. Null with none open, and for any other window.
+BrowserWindowInterface* WindowInPlaceOf(SessionID window_id);
+
+// Whether `entry`, for Restore Last Closed Tab, is a blank window, or closed in
+// one of this run's.
+bool ClosedInBlankWindow(const sessions::tab_restore::Entry& entry);
 
 // Whether a window's extra data, from the session or from Restore Last Closed
 // Tab, marks it as blank.
