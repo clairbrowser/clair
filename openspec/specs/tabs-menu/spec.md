@@ -42,7 +42,7 @@ The Tabs menu's items SHALL act on the main browser window and its shown tab, as
 - **THEN** every item is disabled
 
 ### Requirement: Pin items
-Pin Tab SHALL read Unpin Tab on a pinned tab, and SHALL be disabled on a favorite. Pin Tab and New Folder… SHALL be disabled in incognito and guest windows.
+Pin Tab SHALL read Unpin Tab on a pinned tab, and SHALL be disabled on a favorite. Pin Tab and New Folder… SHALL be disabled in incognito, guest and blank windows.
 
 #### Scenario: On a pinned tab
 - **WHEN** the window shows a pinned tab and the user opens the Tabs menu
@@ -53,7 +53,7 @@ Pin Tab SHALL read Unpin Tab on a pinned tab, and SHALL be disabled on a favorit
 - **THEN** Pin Tab is disabled
 
 ### Requirement: Move to submenu
-Tabs › Move to › SHALL list what Move to › in a tab's menu does (`spaces`): Favorites first, beside a star, then, with more than one Space, a divider and every Space but the shown one, in the switcher's order, each with its icon. Favorites SHALL make the shown Today or pinned tab the last favorite (`favorites`), and a Space SHALL move the shown tab there (`spaces`). Move to › SHALL be disabled on a favorite and in incognito and guest windows.
+Tabs › Move to › SHALL list what Move to › in a tab's menu does (`spaces`): Favorites first, beside a star, then, with more than one Space, a divider and every Space but the shown one, in the switcher's order, each with its icon. Favorites SHALL make the shown Today or pinned tab the last favorite (`favorites`), and a Space SHALL move the shown tab there (`spaces`). Move to › SHALL be disabled on a favorite and in incognito, guest and blank windows.
 
 #### Scenario: Moving the shown tab
 - **WHEN** the window shows "Docs" in "Home", and the user chooses Tabs › Move to › "Research"
@@ -72,7 +72,7 @@ Tabs › Move to › SHALL list what Move to › in a tab's menu does (`spaces`)
 - **THEN** Tabs › Move to is disabled
 
 ### Requirement: Clear Unpinned Tabs
-Tabs › Clear Unpinned Tabs (⇧⌘K) SHALL close the shown Space's Today tabs as the sidebar's Clear does (`pinned-tabs`, "Clear Today"), and SHALL be disabled while the Space has none. In an incognito window it SHALL have the same title and clear that window's tabs (`pinned-tabs`, "Clear in incognito windows"). In a guest window it SHALL be disabled.
+Tabs › Clear Unpinned Tabs (⇧⌘K) SHALL close the shown Space's Today tabs as the sidebar's Clear does (`pinned-tabs`, "Clear Today"), and SHALL be disabled while the Space has none. In an incognito or blank window it SHALL have the same title and clear that window's tabs (`pinned-tabs`, "Clear in incognito windows"). In a guest window it SHALL be disabled.
 
 #### Scenario: Clearing
 - **WHEN** "Work" has two pinned tabs and three Today tabs, the window shows a pinned tab, and the user presses Shift+Cmd+K

@@ -460,7 +460,7 @@ The first time a download lands on the downloads button, a tip on the button SHA
 - **THEN** no tip shows
 
 ### Requirement: Sidebar footer
-The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito and guest windows. The plus button SHALL open the plus menu, and SHALL show no tooltip, as Arc's.
+The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the downloads button leading, the Space switcher in the middle and a plus button trailing. The switcher SHALL show one item per Space, the current one darker, and SHALL be absent with one Space and in incognito, guest and blank windows. The plus button SHALL open the plus menu, and SHALL show no tooltip, as Arc's.
 
 #### Scenario: Plus menu
 - **WHEN** the user clicks the footer's plus button
@@ -1050,7 +1050,7 @@ In every menu, a tab's, a pinned tab's, a favorite's, a split's page's and a sel
 - **THEN** the menu offers Unmute, enabled
 
 ### Requirement: Plus menu
-The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line, New Split (⌃⇧=, `split-view`) and New Tab (⌘T), which opens the command bar as Cmd+T does: Arc's rows but Easel and Boost. Each row SHALL show an icon before its title, and its shortcut, if any, at its trailing end. Incognito and guest windows SHALL offer New Tab only.
+The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a system menu. It SHALL offer New Space, New Folder (`tab-folders`), a line, New Split (⌃⇧=, `split-view`) and New Tab (⌘T), which opens the command bar as Cmd+T does: Arc's rows but Easel and Boost. Each row SHALL show an icon before its title, and its shortcut, if any, at its trailing end. Incognito, guest and blank windows SHALL offer New Tab only.
 
 #### Scenario: The items
 - **WHEN** the user clicks the footer's plus button
@@ -1219,7 +1219,7 @@ While the plus menu is open, the plus button's glyph SHALL be a ×: the plus SHA
 - **THEN** the popover opens, and VoiceOver reads New Tab as a menu item
 
 ### Requirement: The sidebar's own menu
-Right-clicking the sidebar between the Space header and the footer where there is no row or control, or right-clicking the "New Tab" row, SHALL open the Space header's menu (`spaces`) at the pointer, as in Arc. The "New Tab" row SHALL show its hover pill while the menu is open. Incognito and guest windows SHALL open no menu there.
+Right-clicking the sidebar between the Space header and the footer where there is no row or control, or right-clicking the "New Tab" row, SHALL open the Space header's menu (`spaces`) at the pointer, as in Arc. The "New Tab" row SHALL show its hover pill while the menu is open. Incognito, guest and blank windows SHALL open no menu there.
 
 #### Scenario: Below the tabs
 - **WHEN** the user right-clicks the empty sidebar below the last Today tab
