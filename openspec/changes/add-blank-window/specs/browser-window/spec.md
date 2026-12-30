@@ -65,7 +65,7 @@ When Clair launches, it SHALL reopen the tabs that were open in regular windows 
 - **THEN** those tabs aren't open again (`blank-window`, "Blank windows after a relaunch")
 
 ### Requirement: Reopening with no window open
-With no window open that isn't incognito, guest or blank, clicking the Dock icon, File › New Window (Cmd+N) and Restore Last Closed Tab (Cmd+Shift+T) SHALL open one window as a launch with restoring windows off does ("Windows restored at launch"): on the Space last shown, on its tab last active, with the tabs the last window kept (`spaces`, "Closing a window keeps its tabs") in their Spaces, and with no tab when its Space has none to show.
+With no window open that isn't incognito, guest or blank, clicking the Dock icon, File › New Window (Cmd+N) and Restore Last Closed Tab (Cmd+Shift+T, but see `blank-window`) SHALL open one window as a launch with restoring windows off does ("Windows restored at launch"): on the Space last shown, on its tab last active, with the tabs the last window kept (`spaces`, "Closing a window keeps its tabs") in their Spaces, and with no tab when its Space has none to show.
 
 #### Scenario: Dock icon
 - **WHEN** the last window closes showing "Docs" in "Work", and the user clicks the Dock icon
@@ -90,6 +90,10 @@ With no window open that isn't incognito, guest or blank, clicking the Dock icon
 #### Scenario: An incognito window is still open
 - **WHEN** the last regular window closes while an incognito window is open, and the user presses Cmd+N
 - **THEN** a regular window opens with the Today tabs the closed window kept
+
+#### Scenario: Something closed in a blank window since
+- **WHEN** the user closes the last regular window, then a tab of an open blank window, and presses Cmd+Shift+T twice
+- **THEN** the first press brings the tab back in the blank window, and the second opens the regular window (`blank-window`, "Restoring with no regular window open")
 
 ### Requirement: A window opened for a page keeps the last window's tabs
 With no window open that isn't incognito, guest or blank, anything else that opens a window for a page, such as a link from another app, a History item or New Tab, SHALL show that page as it does today, and the tabs the last window kept SHALL come back in their Spaces behind it, without taking the window from that page and without a second window.

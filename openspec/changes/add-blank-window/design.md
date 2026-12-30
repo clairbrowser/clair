@@ -54,7 +54,7 @@ In `session_service.cc`, for a blank browser:
 
 The regular window that opens next then restores as today. That restore reads the whole session, the open blank window included, so decision 4 leaves it out.
 
-The profile must stay loaded meanwhile. Chromium unloads one when its last window closes, and a blank window opened after that would start a new session file holding only itself; quitting then would lose the kept tabs. So committing the last regular window's close takes a `ScopedProfileKeepAlive` for each profile that keeps tabs, released once a restore has brought them back.
+The profile must stay loaded meanwhile. Chromium unloads one when its last window closes, and a blank window opened after that would start a new session file holding only itself; quitting then would lose the kept tabs. So committing the last regular window's close takes a `ScopedProfileKeepAlive` for each profile that keeps tabs, released once a restore has brought them back. The next such close takes it again if there are tabs to keep, so the profile unloads only after a last close that keeps none.
 
 *Alternative:* copying the kept tabs into a store of Clair's own would duplicate what session restore does for history, scroll position and splits.
 
@@ -68,6 +68,8 @@ The mark is written as window extra data, `clair_blank`, when the window opens a
 Dropping has to happen there. With the setting off, `ArrangeRestoredWindows()` gathers every restored window's tabs into one, which would put them in a Space. That function shows a restored blank window as it does one that isn't regular.
 
 Restore Last Closed Tab doesn't go through that filter: the window's entry carries the same extra data, and `BrowserLiveTabContext::Create()` turns it into the creation parameter. A blank window whose tabs were all moved away has none left and makes no entry.
+
+With no regular window open, there are two things it could bring back: the kept tabs, which are a pending close and not an entry, and what a blank window has closed. Today `TabRestorer::RestoreByID()` always reopens the kept tabs first, which is right only while nothing can close after them, and a blank window's own Cmd+Shift+T never reaches that code. So the time of the last regular window's close is kept, and both paths compare it with the newest entry's: only a blank window can make an entry newer than that close, and such an entry comes back first.
 
 ### 5. Outside pages skip blank windows in `FindTabbedBrowser()`
 

@@ -150,6 +150,21 @@ Closing a blank window SHALL close its tabs, each with its usual leave-page conf
 - **WHEN** the user closes A in a blank window that also lists B, and presses Cmd+Shift+T there
 - **THEN** A comes back in that window
 
+### Requirement: Restoring with no regular window open
+With no regular window open, Restore Last Closed Tab SHALL bring back what closed last, from any window: a blank window or one of its tabs when it closed after the last regular window did, and otherwise that regular window (`browser-window`, "Reopening with no window open"). Further presses SHALL go on in the same order.
+
+#### Scenario: A tab closed last
+- **WHEN** the user closes the last regular window, which lists "Docs", then A in a blank window that also lists B, and presses Cmd+Shift+T
+- **THEN** A comes back in the blank window, and no regular window opens
+
+#### Scenario: The blank window closed last
+- **WHEN** the user closes the last regular window, which lists "Docs", then a blank window that lists A and B, and presses Cmd+Shift+T twice
+- **THEN** the first press opens a blank window listing A and B, and the second a regular window listing "Docs"
+
+#### Scenario: The regular window closed last
+- **WHEN** the user closes A in a blank window that also lists B, then the last regular window, which lists "Docs", and presses Cmd+Shift+T twice in the blank window
+- **THEN** the first press opens a regular window listing "Docs", and the second brings A back in the blank window
+
 ### Requirement: The last regular window's tabs with a blank window open
 An open blank window SHALL NOT count as a regular window. Closing the last regular window while one is open, or opening or closing a blank window after that, SHALL leave the tabs that window kept (`spaces`, "Closing a window keeps its tabs") for the regular window that opens next. That window SHALL NOT bring back a blank window or list an open one's tabs.
 

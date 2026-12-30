@@ -6,7 +6,7 @@
 - [ ] 1.2 Patch `session_service.cc` so a blank browser starts no restore, commits no pending close, doesn't count as open, and always closes for good (design, decision 3); verify with 1.6
 - [ ] 1.3 Write the window mark when a blank window opens and in the session file's rebuild, and turn it back into the creation parameter in `session_restore.cc` and `browser_live_tab_context.cc`; verify with 1.6
 - [ ] 1.4 Drop marked windows in `DropTabsNotRestored()` unless it's the profile's first restore since launch and every window is being restored; verify with 1.6
-- [ ] 1.5 Keep each profile that has kept tabs loaded from the last regular window's committed close until its restore; verify that the profile unloads again after the restore and its window's close
+- [ ] 1.5 Keep each profile that has kept tabs loaded from the last regular window's committed close until its restore; verify that it unloads after the restored window closes with no tab to keep, and stays loaded when that window closes with tabs to keep
 - [ ] 1.6 Add `openBlankWindow` to `ClairHost.h` and the engine with the least that opens one, build the engine (`gh workflow run engine.yml -f ref=<branch>`), and verify by hand with a throwaway profile: the three scenarios of "The last regular window's tabs with a blank window open", and the setting on, off and after a restart in "Blank windows after a relaunch"
 - [ ] 1.7 With a blank window open and a last window's close pending, delete the history of a kept page and check whether the session file still holds its address; if it does, rebuild the file around the pending windows, and record the outcome in `design.md`
 
@@ -18,7 +18,8 @@
 - [ ] 2.4 Make a blank window's group not regular, and check `CloseByUser()`, `ArrangeRestoredWindows()`, `SpaceForNewWindow()` and `SetLastSpace()` against it; verify that Cmd+N from a blank window shows the Space last shown
 - [ ] 2.5 Skip blank windows in automatic closing; verify with the runtime suite's short clock that an idle tab in one stays
 - [ ] 2.6 Skip blank browsers in `FindTabbedBrowser()`, and check each caller of `GetLastActiveBrowser()` in `app_controller_mac.mm` and the startup code; verify the two scenarios of "Pages opened from outside"
-- [ ] 2.7 Make `ShowTab()` bring the holding window forward when either window is blank; verify both scenarios of "Switching to a tab across blank windows"
+- [ ] 2.7 With no regular window open, make Restore Last Closed Tab bring back whichever closed last, from the menu bar and from a blank window (design, decision 4); verify every scenario of "Restoring with no regular window open"
+- [ ] 2.8 Make `ShowTab()` bring the holding window forward when either window is blank; verify both scenarios of "Switching to a tab across blank windows"
 
 ## 3. The contract and moving tabs
 
