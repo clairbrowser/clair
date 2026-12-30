@@ -25,6 +25,10 @@ enum ImportDialog {
   ) -> ClairDialog {
     let dialog = ClairDialog(page(for: flow, chooseFile: chooseFile))
     follow(flow, in: dialog, chooseFile: chooseFile)
+    flow.confirmAdBlocker = { [weak dialog] answer in
+      guard let dialog else { return }
+      AdBlockerQuestion.swap(into: dialog, answer: answer)
+    }
     presenter.show(dialog) { _ in completion() }
     return dialog
   }
@@ -39,9 +43,12 @@ enum ImportDialog {
     } onChange: { [weak dialog, weak flow] in
       Task { @MainActor in
         guard let dialog, let flow, dialog.presenter != nil else { return }
+        let shown = dialog.pages[0]
+        // Not under a question on the card, whose own button has the focus.
         let buttonChanged =
-          dialog.page.title != flow.title || dialog.page.buttons.last?.title != flow.defaultButtonTitle
-        dialog.update { $0 = page(for: flow, chooseFile: chooseFile) }
+          dialog.pages.count == 1
+          && (shown.title != flow.title || shown.buttons.last?.title != flow.defaultButtonTitle)
+        dialog.updateFirst { $0 = page(for: flow, chooseFile: chooseFile) }
         // A new step's default button, or a step's new one, as Choose File…
         // turning into Import, takes the keyboard focus, so its ring is
         // drawn around it rather than where the old button was.

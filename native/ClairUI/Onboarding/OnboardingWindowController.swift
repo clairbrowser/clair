@@ -53,6 +53,9 @@ final class OnboardingWindowController {
   private let environment: () -> ImportEnvironment
   private(set) var window: OnboardingWindow?
   private(set) var model: OnboardingModel?
+  /// The dialogs on the window: the filter lists, and the import's question
+  /// about an ad blocker.
+  private var dialogs: ClairDialogPresenter?
   /// Runs when Get Started has closed the window, before the engine opens
   /// the first browser window.
   var onFinish: (@MainActor () -> Void)?
@@ -85,6 +88,10 @@ final class OnboardingWindowController {
       flow.requestAccess = { folder, source, done in
         ImportDialog.requestAccess(to: folder, of: source, on: self?.window, done: done)
       }
+      flow.confirmAdBlocker = { answer in
+        guard let dialogs = self?.dialogs else { return }
+        AdBlockerQuestion.show(on: dialogs, answer: answer)
+      }
       return flow
     }
     model.onFinish = { [weak self] in self?.close() }
@@ -102,6 +109,7 @@ final class OnboardingWindowController {
     self.window = window
     // With no info buttons: no page can open while onboarding shows.
     let dialogs = ClairDialogPresenter(window: window)
+    self.dialogs = dialogs
     model.customizeBlocking = { [contentBlocking] in
       BlockListsDialog.show(on: dialogs, model: contentBlocking, openHomePage: nil)
     }
@@ -119,6 +127,7 @@ final class OnboardingWindowController {
     window?.orderOut(nil)
     window?.close()
     window = nil
+    dialogs = nil
     onFinish?()
   }
 }

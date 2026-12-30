@@ -19,8 +19,8 @@ enum ContentBlockingCategory: String, CaseIterable {
     }
   }
 
-  /// The section whose lists turn on with it: never the regional ones, which
-  /// the user picks by hand.
+  /// The section whose lists turn on with it. Of the regional ones, only the
+  /// locale's turn on with the ads.
   var ownSection: BlockListSection {
     switch self {
     case .ads: .ads
@@ -47,12 +47,21 @@ enum ContentBlockingLogic {
     lists.contains { category.sections.contains($0.section) && enabled.contains($0.listID) }
   }
 
-  /// The lists on once `category` is switched.
+  /// The lists on at launch until the user chooses: the defaults, and the
+  /// regional lists onboarding turned on, as nothing else does before a choice.
+  static func unchosen(of lists: [any ClairBlockList], enabled: Set<String>) -> Set<String> {
+    defaults(of: lists).union(lists.filter { $0.section == .regional }.map(\.listID).filter(enabled.contains))
+  }
+
+  /// The lists on once `category` is switched. `regional` are the locale's own
+  /// lists, which turn on with the ads.
   static func switching(
-    _ category: ContentBlockingCategory, on: Bool, lists: [any ClairBlockList], enabled: Set<String>
+    _ category: ContentBlockingCategory, on: Bool, lists: [any ClairBlockList], enabled: Set<String>,
+    regional: Set<String>
   ) -> Set<String> {
     on
       ? enabled.union(lists.filter { $0.section == category.ownSection }.map(\.listID))
+        .union(category == .ads ? regional : [])
       : enabled.subtracting(lists.filter { category.sections.contains($0.section) }.map(\.listID))
   }
 

@@ -2,7 +2,8 @@
 # Tests for the parts of Clair's content blocking that are plain C++, in
 # engine/overlay/components/clair_content_blocking/core/: the catalog of lists,
 # their directives, the lines the engine for pop-ups gets, when the updater
-# checks a list, and the tracking parameters of an address. Run directly: ./scripts/engine/content-blocking.test.sh
+# checks a list, the tracking parameters of an address, and that ClairUI knows each
+# regional list's region. Run directly: ./scripts/engine/content-blocking.test.sh
 #
 # It compiles them with the system's clang rather than in a Chromium build. What
 # the engine does with the lists is tested by ContentBlockingTests, in the
@@ -318,4 +319,16 @@ if ! clang++ -std=c++23 -O1 -Wall -Wextra -Werror -I "$overlay" "$core"/*.cc "$w
   echo "FAIL     the code doesn't compile"
   exit 1
 fi
-"$workdir/test"
+"$workdir/test" || exit 1
+
+# ClairUI turns a regional list on by the Mac's locale, from a map of its own. A
+# list the map lacks, or one whose ID it has wrong, would never turn on.
+map="$script_dir/../../native/ClairUI/RegionalBlockLists.swift"
+awk -F'"' '/\.id = "/ { id = $2 } /\.section = kRegional/ { print id }' "$core/block_lists.cc" | sort >"$workdir/catalog"
+sed -n 's/^ *"\([a-z-]*\)": Area(.*/\1/p' "$map" | sort >"$workdir/map"
+if [[ -s "$workdir/catalog" ]] && diff "$workdir/catalog" "$workdir/map"; then
+  echo "ok       ClairUI has the region of every regional list"
+else
+  echo "FAIL     ClairUI has the region of every regional list (RegionalBlockLists.swift)"
+  exit 1
+fi

@@ -19,14 +19,17 @@ final class ContentBlockingModel: SpacesModelListener {
   @ObservationIgnored private let host: (any ClairHost)?
   /// Every list, in the order to show them.
   @ObservationIgnored let lists: [any ClairBlockList]
+  /// The IDs of the regional lists for the Mac's locale.
+  @ObservationIgnored private let regional: Set<String>
   /// The IDs of the lists that are on.
   private(set) var enabled: Set<String> = []
   private(set) var excludedSites: Set<String> = []
 
   /// Hears of the host's changes through `spaces`, the app's one observer.
   /// Without a host, it has no lists.
-  init(host: (any ClairHost)?, spaces: SpacesModel? = nil) {
+  init(host: (any ClairHost)?, spaces: SpacesModel? = nil, regional: Set<String> = RegionalBlockLists.current) {
     self.host = host
+    self.regional = regional
     lists = host?.blockLists ?? []
     refresh()
     spaces?.addListener(self)
@@ -38,9 +41,18 @@ final class ContentBlockingModel: SpacesModelListener {
   func start(environment: [String: String] = ProcessInfo.processInfo.environment) {
     guard let host, environment[Self.offVariable] != "1" else { return }
     if !host.blockListsWereChosen {
-      host.setEnabledBlockListIDs(ids(ContentBlockingLogic.defaults(of: lists)), asDefaults: true)
+      host.setEnabledBlockListIDs(ids(ContentBlockingLogic.unchosen(of: lists, enabled: enabled)), asDefaults: true)
     }
     host.startContentBlocking()
+    refresh()
+  }
+
+  /// Turns on the locale's regional lists, as defaults, unless the user has
+  /// chosen already: onboarding's privacy screen shows them
+  /// (onboarding, "The locale's regional lists").
+  func turnOnRegionalLists() {
+    guard let host, !host.blockListsWereChosen else { return }
+    host.setEnabledBlockListIDs(ids(enabled.union(regional)), asDefaults: true)
     refresh()
   }
 
@@ -54,7 +66,7 @@ final class ContentBlockingModel: SpacesModelListener {
   var isAnyOn: Bool { ContentBlockingCategory.allCases.contains(where: isOn) }
 
   func set(_ category: ContentBlockingCategory, on: Bool) {
-    choose(ContentBlockingLogic.switching(category, on: on, lists: lists, enabled: enabled))
+    choose(ContentBlockingLogic.switching(category, on: on, lists: lists, enabled: enabled, regional: regional))
   }
 
   func set(list listID: String, on: Bool) {

@@ -155,27 +155,42 @@ struct ProfileChecklist: View {
   }
 }
 
-/// The ticked profiles' store extensions, each with a checkbox, ticked
-/// (browser-import "Choosing extensions").
+/// The ticked profiles' store extensions, each with a checkbox, ticked unless
+/// it blocks ads, which a triangle says (browser-import "Choosing extensions"
+/// and "Ad blocking extensions").
 struct ExtensionsList: View {
   @Bindable var flow: ImportFlow
   @Environment(\.colorScheme) private var colorScheme
+
+  static let adBlockerHelp = String(
+    localized: "Clair has built-in ad blocking", bundle: #bundle,
+    comment: "Import, extensions step: the tooltip of the warning symbol beside an ad blocking extension.")
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {
           ForEach(Array(flow.extensionRows.enumerated()), id: \.offset) { index, row in
-            Toggle(
-              isOn: Binding(
-                get: { flow.extensionRows[index].isTicked }, set: { flow.setTicked($0, extensionAt: index) })
-            ) {
-              Text(row.extensionInfo.name)
-                .font(.system(size: 13))
-                .lineLimit(1)
+            HStack(spacing: 6) {
+              Toggle(
+                isOn: Binding(
+                  get: { flow.extensionRows[index].isTicked }, set: { flow.setTicked($0, extensionAt: index) })
+              ) {
+                Text(row.extensionInfo.name)
+                  .font(.system(size: 13))
+                  .lineLimit(1)
+              }
+              .toggleStyle(.checkbox)
+              .accessibilityIdentifier("clair.importExtension.\(row.extensionInfo.id)")
+              if row.isAdBlocker {
+                Image(systemName: "exclamationmark.triangle")
+                  .font(.system(size: 11))
+                  .foregroundStyle(.secondary)
+                  .help(Self.adBlockerHelp)
+                  .accessibilityLabel(Self.adBlockerHelp)
+                  .accessibilityIdentifier("clair.importAdBlocker.\(row.extensionInfo.id)")
+              }
             }
-            .toggleStyle(.checkbox)
-            .accessibilityIdentifier("clair.importExtension.\(row.extensionInfo.id)")
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

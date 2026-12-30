@@ -203,6 +203,11 @@ final class ClairDialog {
     change(&pages[pages.count - 1])
   }
 
+  /// Changes the dialog's own page, under any page swapped in over it.
+  func updateFirst(_ change: (inout ClairDialogPage) -> Void) {
+    change(&pages[0])
+  }
+
   /// Closes the dialog with `answer`. Does nothing once it has closed.
   func answer(_ answer: ClairDialogAnswer) {
     presenter?.finish(self, answer: answer)
