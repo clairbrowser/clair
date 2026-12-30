@@ -162,6 +162,11 @@ bool ReopenLastWindow(Profile* profile);
 // Chromium then brings back.
 bool RestoreLastWindow(Profile* profile);
 
+// app_controller_mac.mm, for a click on the Dock icon: with a blank window open
+// and no regular one, opens one as File > New Window does. False otherwise, and
+// Chromium goes on.
+bool OpenWindowBesideBlankOnes();
+
 // app_controller_mac.mm, before a link from another app opens: the profile it
 // opens in, `last_used` unless a blank window is the most recently active.
 Profile* ProfileForPage(Profile* last_used);

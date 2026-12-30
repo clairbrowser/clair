@@ -2217,6 +2217,33 @@ void ClairSpaceTabs::SetSpace(tabs::TabInterface* tab,
   ListChanged(space);
 }
 
+void ClairSpaceTabs::MoveToTop(const std::vector<tabs::TabInterface*>& rows,
+                               const std::string& space) {
+  const size_t before = lists_[space].size();
+  // Each goes to the top, so from the last one up.
+  for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
+    std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(*row);
+    if (panes.empty()) {
+      panes = {*row};
+    }
+    for (auto pane = panes.rbegin(); pane != panes.rend(); ++pane) {
+      SetSpace(*pane, space);
+    }
+  }
+  KeepFirst(space, lists_[space].size() - before);
+}
+
+void ClairSpaceTabs::KeepFirst(const std::string& space, size_t count) {
+  // A restored tab ranks from 0.
+  const std::vector<tabs::TabHandle>& list = lists_[space];
+  const int first = static_cast<int>(std::min(count, list.size()));
+  for (int i = 0; i < first; ++i) {
+    if (tabs::TabInterface* tab = list[i].Get()) {
+      EnsureTag(tab->GetContents())->rank = i - first;
+    }
+  }
+}
+
 void ClairSpaceTabs::PeekLinked(tabs::TabInterface* parent,
                                 tabs::TabInterface* peek) {
   if (!peek) {
@@ -3301,6 +3328,8 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               }
             }
             if (all_tabs) {
+              ClairSpaceTabs::ForProfile(loaded)->KeepFirst(
+                  space, reopened_of->data.size());
               if (into && into->shown()) {
                 into->shown()->Activate();
               }

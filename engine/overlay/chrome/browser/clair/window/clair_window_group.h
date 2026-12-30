@@ -161,6 +161,9 @@ class ClairWindowGroup {
   // with no tab and the command bar open, or, with no regular window open, what
   // the last one kept.
   static void OpenNewWindow();
+  // The same for a click on the Dock icon with a blank window open and no
+  // regular one. Returns whether it was so.
+  static bool OpenBesideBlankWindows();
   // The profile a page that comes with no window of its own opens in, as a link
   // from another app: `last_used`, unless a blank window is the most recently
   // active. Then it's that of the most recently active regular window, or, with

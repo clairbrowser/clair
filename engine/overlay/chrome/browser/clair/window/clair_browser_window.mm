@@ -3259,6 +3259,16 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target) {
   if (rows.empty()) {
     return false;
   }
+  // Chromium activates a split that was active in the window it leaves, which
+  // would take the target from the tab it shows, as a link's page the last
+  // window's tabs come back behind.
+  TabStripModel* target_strip = target->browser()->tab_strip_model();
+  const tabs::TabHandle target_came_from = target->came_from_;
+  tabs::TabHandle target_shown;
+  if (tabs::TabInterface* tab = target_strip->GetActiveTab();
+      tab && !ClairSpaceTabs::IsPlaceholder(tab->GetContents())) {
+    target_shown = tab->GetHandle();
+  }
   for (const tabs::TabHandle& handle : rows) {
     if (tabs::TabInterface* row = handle.Get()) {
       target->MoveFamilyHere(this, row);
@@ -3267,6 +3277,11 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target) {
     // now.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&GiveBackToStill, handle));
+  }
+  if (tabs::TabInterface* tab = target_shown.Get();
+      tab && target_strip->GetActiveTab() != tab) {
+    target->ActivateTab(tab);
+    target->came_from_ = target_came_from;
   }
   CloseIfEmptied();
   // The other window showed a still of one of them: it shows the tab now.
@@ -3282,17 +3297,7 @@ bool ClairBrowserWindow::HandAllTabsTo(ClairBrowserWindow* target,
   if (!is_blank_ || !target || target->space_tabs_ != space_tabs_) {
     return false;
   }
-  // Each goes to the top of the Space, so from the last one up.
-  const std::vector<tabs::TabInterface*> rows = TodayRows();
-  for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
-    std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(*row);
-    if (panes.empty()) {
-      panes = {*row};
-    }
-    for (auto pane = panes.rbegin(); pane != panes.rend(); ++pane) {
-      space_tabs_->SetSpace(*pane, space);
-    }
-  }
+  space_tabs_->MoveToTop(TodayRows(), space);
   return HandTabsTo(target);
 }
 

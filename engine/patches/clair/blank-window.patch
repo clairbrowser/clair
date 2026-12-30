@@ -39,7 +39,9 @@
 #   behind it.
 # - app_controller_mac.mm: a link from another app opens in the profile of the
 #   regular window behind a blank one, not the blank one's; and the downloads
-#   page a quit shows for a running download skips blank windows.
+#   page a quit shows for a running download skips blank windows. With no
+#   regular window open, the Dock icon opens one, as Cmd+N in a blank window
+#   does, where Chromium would bring the blank one forward.
 
 --- a/chrome/browser/app_controller_mac.mm
 +++ b/chrome/browser/app_controller_mac.mm
@@ -55,7 +57,19 @@
      if (!browser) {
        browser = CreateBrowserWindow(
            BrowserWindowCreateParams(profile.get(), /*user_gesture=*/true));
-@@ -2703,6 +2704,9 @@
+@@ -1896,6 +1897,11 @@
+     return NO;
+   }
+ 
++  // Clair: a blank window doesn't count as open.
++  if (clair::OpenWindowBesideBlankOnes()) {
++    return NO;
++  }
++
+   // Bring all browser windows to the front. Specifically, this brings them in
+   // front of any app windows. FocusWindowSet will also unminimize the most
+   // recently minimized window if no windows in the set are visible.
+@@ -2703,6 +2709,9 @@
      profile = ProfileManager::MaybeForceOffTheRecordMode(
          profile->GetOriginalProfile());
    }

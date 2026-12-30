@@ -266,6 +266,13 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
                      bool after);
   // Moves `tab`, with its Peek, to the top of `space`'s list.
   void SetSpace(tabs::TabInterface* tab, const std::string& space);
+  // Moves `rows`, each a tab or a split's row, to the top of `space`'s list, in
+  // their order.
+  void MoveToTop(const std::vector<tabs::TabInterface*>& rows,
+                 const std::string& space);
+  // Keeps the first `count` tabs of `space`'s list above those session restore
+  // is still bringing back to it.
+  void KeepFirst(const std::string& space, size_t count);
   // `peek`, right after `parent` in the strip, became its Peek; it joins the
   // parent's Space, right after it.
   void PeekLinked(tabs::TabInterface* parent, tabs::TabInterface* peek);

@@ -1122,6 +1122,17 @@ void ClairWindowGroup::OpenNewWindow() {
 }
 
 // static
+bool ClairWindowGroup::OpenBesideBlankWindows() {
+  if (!RegularByActivation().empty() ||
+      std::ranges::none_of(ClairBrowserWindow::All(),
+                           &ClairBrowserWindow::is_blank)) {
+    return false;
+  }
+  OpenNewWindow();
+  return true;
+}
+
+// static
 Profile* ClairWindowGroup::ProfileForPage(Profile* last_used) {
   ClairBrowserWindow* front = FrontWindow();
   if (!front || !front->is_blank()) {
