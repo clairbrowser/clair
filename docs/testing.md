@@ -9,7 +9,7 @@ A change is checked in four places, each with one job:
 | Stage | When | What it is for | Runs on |
 | --- | --- | --- | --- |
 | Local | Before the pull request | The only build and test of Swift before the merge queue | The development Mac |
-| Pull request | Each push | Fast feedback: lint, script tests, the engine check | Linux, about a minute |
+| Pull request | Each push | Fast feedback: lint, script tests, the Worker's build, the engine check | Linux, about a minute |
 | Merge group | When the pull request is queued | The last check before `main`, on the commit that will land | Linux, and a Mac for each area the change touches |
 | Night | Once a night, on `main` | The runtime suite against the packaged app. It gates releases, not merges | Three GitHub-hosted Macs |
 
@@ -36,6 +36,7 @@ Every check, and the time it should stay under. The whole merge gate (`.github/w
 | --- | --- | --- | --- | --- |
 | `Lint` | shellcheck, actionlint, strict OpenSpec validation, the Changie fragments, the appcast's XML, the ClairUI project's format | Every pull request push and merge group | Linux | 1 min |
 | `Script tests (Linux)` | The tests of the scripts that run on Linux: the engine update, the bundled lists, the translation sync, the gate's own, the steps the patch check runs | The same, when `linux_scripts` changed | Linux | 1 min |
+| `Worker build` | Installs the packages of the nightly run's Worker from its lockfile and builds it as a deploy would (`cf deploy --dry-run`). Uploads nothing, and needs no Cloudflare account | The same, when `worker` changed | Linux | 1 min |
 | `Engine key`, `Engine check` | Works out the engine key; passes when it is unchanged or its engine is published | Every pull request push and merge group | Linux | 1 min |
 | `Patch check` | Fetches Chromium's source and applies every patch, the overlay and the logos (`./build.sh -c fetch prepare`). Compiles nothing | A pull request push, when `patch` changed and the engine isn't published | Linux | 15 min |
 | `ClairUI tests` | Builds `ClairUI`, runs its unit tests, checks its text is translatable | A merge group, when `native` changed | Mac | 5 min |
@@ -54,8 +55,9 @@ The areas are in one path map, `.github/scripts/merge-gate/changed-areas.sh`. A 
 | `mac_scripts` | `scripts/**`, `.github/scripts/**`, `engine/steps/**`, `engine/overlay/**`, `resources/**`, `package.sh`, `.changie.yaml`, `native/ClairHost.h` |
 | `linux_scripts` | `.github/scripts/**`, `scripts/**`, `engine/steps/**` |
 | `runtime_build` | `tests/runtime/ClairRuntimeTests*` |
+| `worker` | `infra/nightly-quality/**` |
 
-A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `infra/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is. A few script tests read `version.txt`, `.sparkle/` and `tests/runtime/update-key/`, which stay in no area on purpose: only a release changes the first two, past the gate, and the third never changes. `tests/runtime/run.sh`, `server.py` and `pages/` are in none either: `Lint` shellchecks `run.sh`, and the night is their test.
+A path in no area (`docs/`, `openspec/`, `.changes/`, `.sparkle/`, `tests/probe/`, `crowdin.yml`, `version.txt`, Markdown at the repository root) starts only the checks that always run. A new top-level file or folder has to be added to the map, or to the list of paths in no area in `changed-areas.test.sh`: that test fails until it is. A few script tests read `version.txt`, `.sparkle/` and `tests/runtime/update-key/`, which stay in no area on purpose: only a release changes the first two, past the gate, and the third never changes. `tests/runtime/run.sh`, `server.py` and `pages/` are in none either: `Lint` shellchecks `run.sh`, and the night is their test.
 
 - **The verdict.** `Merge gate` runs `.github/scripts/merge-gate/merge-gate.sh`, which holds the same table. GitHub counts a skipped required check as passed, so the verdict fails a job that was skipped where it should have run, and one that ran where it shouldn't have.
 - **Drafts.** A draft pull request runs the same jobs as any other, and marking one ready for review starts no run.
@@ -78,16 +80,19 @@ flowchart TD
     lint["Lint"]
     key["Engine key"]
     linux["Script tests (Linux)"]
+    worker["Worker build"]
     patch["Patch check"]
     echeck["Engine check"]
     gate["Merge gate"]
     changes -->|"only if linux_scripts changed"| linux
+    changes -->|"only if worker changed"| worker
     changes --> patch
     key -->|"only if patch changed and the engine isn't published"| patch
     key --> echeck
     patch --> echeck
     lint --> gate
     linux --> gate
+    worker --> gate
     echeck --> gate
   end
 
@@ -108,16 +113,19 @@ flowchart TD
     mlint["Lint"]
     mkey["Engine key"]
     mlinux["Script tests (Linux)"]
+    mworker["Worker build"]
     mecheck["Engine check"]
     clairui["ClairUI tests"]
     mac["Script tests (macOS)"]
     mgate["Merge gate"]
     mchanges -->|"only if linux_scripts changed"| mlinux
+    mchanges -->|"only if worker changed"| mworker
     mchanges -->|"only if native changed"| clairui
     mchanges -->|"only if mac_scripts or runtime_build changed"| mac
     mkey --> mecheck
     mlint --> mgate
     mlinux --> mgate
+    mworker --> mgate
     mecheck --> mgate
     clairui --> mgate
     mac --> mgate

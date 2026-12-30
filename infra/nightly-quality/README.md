@@ -10,6 +10,8 @@ At 07:00 UTC it asks GitHub to start `quality.yml` on `main` with `report_issue`
 | `cloudflare.config.ts` | Its name, its schedule and the secrets it needs |
 | `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `vite.config.ts` | What the `cf` CLI needs to build it: `cf` itself and Cloudflare's Vite plugin, as development dependencies |
 
+`vite-plus` builds only with the exact version of `@voidzero-dev/vite-plus-core` it asks for (`npm view vite-plus@<version> dependencies.vite`). Dependabot updates `vite-plus` alone, so on its pull request move the core's version by hand, in both `package.json` and `pnpm-workspace.yaml`, and run `pnpm install`. The merge gate's `Worker build` job fails until they match.
+
 It runs on Cloudflare's free plan, which allows five Cron Triggers an account.
 
 ## Why

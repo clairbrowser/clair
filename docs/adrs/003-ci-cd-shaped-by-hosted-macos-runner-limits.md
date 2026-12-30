@@ -59,6 +59,7 @@ The merge group's two macOS jobs and the engine's smoke test run on GetMac's run
 | Engine build | Self-hosted Mac | The author, by hand or through a release |
 | Merge gate: lint, engine check | Linux | Every pull request and merge group |
 | Merge gate: Linux script tests | Linux | The same, when a script changed |
+| Merge gate: build of the nightly run's Worker | Linux | The same, when `infra/nightly-quality` changed |
 | Patch check | Linux | A pull request that changes what the check applies, until its engine is published |
 | Merge gate: native build and tests | GetMac-hosted Mac | A merge group that changes the native layer |
 | Merge gate: script tests, and compiling the runtime tests | GetMac-hosted Mac | A merge group that changes a script or a file its tests read, or a runtime test |

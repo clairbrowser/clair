@@ -7,7 +7,7 @@ script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/changed-areas.sh"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 failures=0
 nl=$'\n'
-all="native patch mac_scripts linux_scripts runtime_build"
+all="native patch mac_scripts linux_scripts runtime_build worker"
 
 # check <name> <expected areas, in the script's order> <paths>
 check() {
@@ -65,6 +65,11 @@ check "the runtime suite's project is runtime_build" "runtime_build" "tests/runt
 check "the runtime suite's entitlements are runtime_build" "runtime_build" "tests/runtime/ClairRuntimeTests.entitlements${nl}"
 check "the probe, a development tool, changes no area" "" "tests/probe/compare.sh${nl}tests/probe/ClairProbe/Probe.swift${nl}tests/probe/tools/crop.swift${nl}"
 
+# The nightly run's Worker.
+check "the Worker's packages are worker" "worker" "infra/nightly-quality/package.json${nl}infra/nightly-quality/pnpm-lock.yaml${nl}"
+check "the Worker's source is worker" "worker" "infra/nightly-quality/src/index.js${nl}"
+check "another folder in infra/ changes no area" "" "infra/other/package.json${nl}"
+
 # Everything.
 check "a workflow changes every area" "$all" ".github/workflows/ci.yml${nl}"
 check "a path git quoted changes every area" "$all" "\"docs/a\\tb.md\"${nl}"
@@ -72,7 +77,7 @@ check "areas add up across paths" "native runtime_build" "docs/a.md${nl}native/C
 check "the last line needs no newline" "native" "docs/a.md${nl}native/ClairUI/App.swift"
 
 # The output's shape: every area, in order, true or false.
-expected="native=false${nl}patch=true${nl}mac_scripts=false${nl}linux_scripts=false${nl}runtime_build=false"
+expected="native=false${nl}patch=true${nl}mac_scripts=false${nl}linux_scripts=false${nl}runtime_build=false${nl}worker=false"
 if [[ "$(echo build.sh | "$script")" == "$expected" ]]; then
   echo "ok       every area is printed, in order, as true or false"
 else
@@ -93,7 +98,7 @@ fi
 # tests/ and .github/ hold folders with different owners, so their children
 # are looked at one by one.
 no_area=".changes .coderabbit.yaml .gitignore .gitmodules .sparkle CHANGELOG.md CLAUDE.md LICENSE README.md
-  SECURITY.md crowdin.yml docs infra openspec version.txt
+  SECURITY.md crowdin.yml docs openspec version.txt
   .github/FUNDING.yml .github/ISSUE_TEMPLATE .github/actionlint.yaml .github/dependabot.yml tests/CLAUDE.md tests/probe"
 if entries="$(git -C "$root" ls-files 2>/dev/null |
   awk -F/ '$1 == "tests" || $1 == ".github" { print $1 "/" $2; next } { print $1 }' | LC_ALL=C sort -u)" &&

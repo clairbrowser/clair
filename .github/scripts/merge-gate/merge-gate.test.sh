@@ -8,7 +8,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failures=0
 
-areas="linux_scripts native mac_scripts runtime_build"
+areas="linux_scripts native mac_scripts runtime_build worker"
+linux_area_jobs="linux-scripts worker-build"
 macos_jobs="clairui scripts"
 
 # gate <event> <changed areas> [<job>=<result>...]: runs the gate with every
@@ -28,10 +29,11 @@ gate() {
       args+=(--area "$area=false")
     fi
   done
-  for job in changes lint linux-scripts engine-check $macos_jobs; do
+  for job in changes lint $linux_area_jobs engine-check $macos_jobs; do
     [[ " $* " != *" $job="* ]] || continue
     case "$job" in
       linux-scripts) rule="linux_scripts" ;;
+      worker-build) rule="worker" ;;
       clairui) rule="native" ;;
       scripts) rule="mac_scripts runtime_build" ;;
       *) rule=always ;;
@@ -42,7 +44,7 @@ gate() {
       for area in $rule; do
         [[ " $changed " != *" $area "* ]] || result=success
       done
-      [[ "$event" != pull_request || "$job" == linux-scripts ]] || result=skipped
+      [[ "$event" != pull_request || " $linux_area_jobs " == *" $job "* ]] || result=skipped
     fi
     args+=("$job=$result")
   done
@@ -110,34 +112,41 @@ check "a merge group that changes both of a job's areas passes when it ran" 0 $?
 gate merge_group "native mac_scripts" clairui=success scripts=failure
 check "a merge group fails when one of two macOS jobs failed" 1 $?
 
-# The Linux script tests run by area on both events.
+# The Linux jobs with an area run by it on both events.
 for event in pull_request merge_group; do
-  gate "$event" linux_scripts
-  check "a $event that changes scripts passes when the Linux script tests passed" 0 $?
-  gate "$event" linux_scripts linux-scripts=skipped
-  check "a $event that changes scripts fails when the Linux script tests were skipped" 1 $?
-  gate "$event" none linux-scripts=success
-  check "a $event that changes no script fails when the Linux script tests ran" 1 $?
+  while read -r job area; do
+    gate "$event" "$area"
+    check "a $event that changes $area passes when $job passed" 0 $?
+    gate "$event" "$area" "$job=skipped"
+    check "a $event that changes $area fails when $job was skipped" 1 $?
+    gate "$event" "$area" "$job=failure"
+    check "a $event that changes $area fails when $job failed" 1 $?
+    gate "$event" none "$job=success"
+    check "a $event that doesn't change $area fails when $job ran" 1 $?
+  done <<'EOF'
+linux-scripts linux_scripts
+worker-build worker
+EOF
 done
 
 # The Changes job said nothing: no job may pass by being skipped.
-gate merge_group unknown changes=failure clairui=skipped scripts=skipped linux-scripts=skipped
+gate merge_group unknown changes=failure clairui=skipped scripts=skipped linux-scripts=skipped worker-build=skipped
 check "a merge group whose Changes job failed fails" 1 $?
-for job in linux-scripts $macos_jobs; do
+for job in $linux_area_jobs $macos_jobs; do
   grep -q "FAIL     $job: skipped, expected success (the Changes job didn't say" "$work/out"
   check "it fails the skipped $job job when no area is known" 0 $?
 done
-gate merge_group unknown clairui=skipped scripts=skipped linux-scripts=skipped
+gate merge_group unknown clairui=skipped scripts=skipped linux-scripts=skipped worker-build=skipped
 check "skipped jobs fail when the areas are empty, even if the Changes job passed" 1 $?
 "$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=false \
-  --area runtime_build= changes=success lint=success linux-scripts=skipped engine-check=success \
+  --area runtime_build= --area worker=false changes=success lint=success linux-scripts=skipped worker-build=skipped engine-check=success \
   clairui=skipped scripts=skipped >"$work/out" 2>&1
 check "a job skipped with one of its two areas unknown fails" 1 $?
 "$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=true \
-  --area runtime_build= changes=success lint=success linux-scripts=skipped engine-check=success \
+  --area runtime_build= --area worker=false changes=success lint=success linux-scripts=skipped worker-build=skipped engine-check=success \
   clairui=skipped scripts=success >"$work/out" 2>&1
 check "a job that ran because one of its two areas changed passes, the other unknown" 0 $?
-gate pull_request unknown changes=cancelled linux-scripts=skipped
+gate pull_request unknown changes=cancelled linux-scripts=skipped worker-build=skipped
 check "a pull request whose Changes job was cancelled fails" 1 $?
 gate merge_group "$areas" changes=failure
 check "a failed Changes job fails the gate, whatever it said" 1 $?
@@ -154,18 +163,18 @@ done
 
 # Bad input is refused.
 "$script" --event pull_request --area linux_scripts=false --area native=false --area mac_scripts=false \
-  --area runtime_build=false changes=success >"$work/out" 2>&1
+  --area runtime_build=false --area worker=false changes=success >"$work/out" 2>&1
 check "a missing job is refused" 2 $?
 grep -q "no result given for 'lint'" "$work/out"
 check "it names the missing job" 0 $?
 "$script" --event merge_group --area linux_scripts=false --area native=false --area mac_scripts=false \
-  changes=success lint=success linux-scripts=skipped engine-check=success \
+  --area worker=false changes=success lint=success linux-scripts=skipped worker-build=skipped engine-check=success \
   clairui=skipped scripts=skipped >"$work/out" 2>&1
 check "a missing area is refused" 2 $?
 grep -q "no --area given for 'runtime_build'" "$work/out"
 check "it names the missing area" 0 $?
 "$script" --area linux_scripts=false --area native=false --area mac_scripts=false \
-  --area runtime_build=false changes=success lint=success linux-scripts=skipped \
+  --area runtime_build=false --area worker=false changes=success lint=success linux-scripts=skipped worker-build=skipped \
   engine-check=success clairui=skipped scripts=skipped >"$work/out" 2>&1
 check "a missing event is refused" 2 $?
 gate pull_request none changes=success changes=success

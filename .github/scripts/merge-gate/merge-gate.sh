@@ -33,6 +33,7 @@ rules="
 changes            always          always
 lint               always          always
 linux-scripts      linux_scripts   linux_scripts
+worker-build       worker          worker
 engine-check       always          always
 clairui            never           native
 scripts            never           mac_scripts|runtime_build
