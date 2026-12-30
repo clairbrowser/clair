@@ -98,37 +98,45 @@ The developer bar SHALL show the page's full URL, from its scheme to its fragmen
 - **THEN** the command bar opens for the focused pane
 
 ### Requirement: Editing the URL in the developer bar
-While the developer bar's URL is edited, its field SHALL reach to the controls after it, and Chromium's suggestions for what it holds SHALL show in the bar's own dropdown ("The dropdown's look"). They SHALL be Chromium's alone: none switches to an open tab or offers a site search, and an empty field lists only the most visited sites. Keys, the pointer and a row's × SHALL otherwise work as in the command bar, the page loading in the bar's tab.
+While the developer bar's URL is edited, Chromium's suggestions for what the field holds SHALL show in a panel over the bar ("The address panel's look"). They SHALL be Chromium's alone: none switches to an open tab or offers a site search, and an empty field lists only the most visited sites. Keys, the pointer and a row's × SHALL otherwise work as in the command bar, the page loading in the bar's tab.
 
 #### Scenario: Typing another address
 - **WHEN** the user clicks the URL, types `localhost:4000` and presses Return
-- **THEN** suggestions show under the bar as they type, and the tab goes to `http://localhost:4000/`
+- **THEN** suggestions show under the URL as they type, and the tab goes to `http://localhost:4000/`
 
 #### Scenario: A page open in another tab
 - **WHEN** the user types part of an address that another tab shows, and chooses its row
 - **THEN** the row has no "Switch to Tab", and the page loads in the bar's tab
 
 #### Scenario: Choosing a suggestion
-- **WHEN** the dropdown lists a page from the history and the user clicks its row
-- **THEN** the page loads in the tab, the dropdown goes, and the bar shows its URL
+- **WHEN** the panel lists a page from the history and the user clicks its row
+- **THEN** the page loads in the tab, the panel goes, and the bar shows its URL
 
 #### Scenario: In a split
 - **WHEN** a developer mode pane isn't focused and the user clicks the URL in its bar
 - **THEN** that pane is focused, and its URL is edited in its bar
 
-### Requirement: The dropdown's look
-The dropdown SHALL hang from the developer bar as Chrome's from its address bar: in the bar's colour, with no gap, from the site info button to the field's end, or 340 points wide where that's less. A row's icon SHALL be under the site info button and its text under the URL: the title in regular weight, then a page's address in the link colour. The selected row SHALL have a faint grey fill from edge to edge.
+### Requirement: The address panel's look
+While the URL is edited, a panel SHALL cover the developer bar, as wide as the page's card, and drop across the page, as in Arc. Its first row SHALL be the bar's height, with "i" and the URL where the bar has them and none of the bar's other controls. Under a hairline as wide as the panel SHALL be the suggestions, in the command bar's rows. With none, the panel SHALL be its first row alone.
+
+#### Scenario: Five suggestions
+- **WHEN** the panel lists five suggestions
+- **THEN** it's 303.5 points tall, its rows 46 points tall and 4 points apart, and the page under it doesn't move
 
 #### Scenario: A page from the history
-- **WHEN** the dropdown lists `http://localhost:4000/users`, titled "Users"
-- **THEN** its row reads "Users - localhost:4000/users", the address in the link colour, and turns light grey while selected, its text as it was
+- **WHEN** the panel lists `http://localhost:4000/users`, titled "Users", and its row is selected
+- **THEN** the row has its title, its address and its fill as in the command bar
+
+#### Scenario: In a split
+- **WHEN** the URL of a split's pane is edited
+- **THEN** the panel is as wide as that pane, and the other pane's bar stays as it was
 
 ### Requirement: Ending the edit of the URL
 Esc, a click elsewhere and anything else that takes the keyboard SHALL end the edit of the developer bar's URL and show the page's again. So SHALL the bar going, another tab becoming active and the command bar opening. Pressing Cmd+L again SHALL end it too.
 
 #### Scenario: Esc
 - **WHEN** the user has typed in the field and presses Esc
-- **THEN** the dropdown goes, the bar shows the page's URL again, and the page has the keyboard
+- **THEN** the panel goes, the bar shows the page's URL again, and the page has the keyboard
 
 #### Scenario: Clicking the page
 - **WHEN** the URL is being edited and the user clicks the page

@@ -619,7 +619,10 @@ struct TabListRowLayoutTests {
     }
     show(isActive: false)
     let window = laidOut(cell, width: 228)
-    defer { window.contentView = nil }
+    defer {
+      window.contentView = nil
+      window.close()
+    }
     let line = try #require(cell.line)
     #expect(!line.isHidden && line.stringValue == "localhost:3000" && cell.developerOutline == nil)
     #expect(frame(of: line, in: cell).minY >= frame(of: cell.titleLabel, in: cell).maxY - 1)
@@ -657,7 +660,10 @@ struct TabListRowLayoutTests {
     let model = DeveloperModeModel.fake(UserDefaults(suiteName: "TabListRowTests.\(UUID().uuidString)")!)
     let cell = PinCell(frame: .zero)
     let window = laidOut(cell, width: 228)
-    defer { window.contentView = nil }
+    defer {
+      window.contentView = nil
+      window.close()
+    }
     func show(tab: FakeTab?, isAtPinnedURL: Bool = true) {
       let pin = FakePin(
         id: "admin", url: "http://localhost:4000/", title: "Admin", tab: tab, isAtPinnedURL: isAtPinnedURL)

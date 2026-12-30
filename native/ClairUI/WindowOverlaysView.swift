@@ -40,11 +40,10 @@ final class WindowOverlaysView: NSView {
   /// window and above every other overlay; empty without a notice.
   let noticeView: NoticePopupView
   var commandBarView: CommandBarPanelView? { didSet { replace(oldValue, with: commandBarView) } }
-  /// The suggestions under the developer bar's URL while it's edited, and the
-  /// header whose URL it is. Set by `showSuggestions(_:under:)`.
-  private(set) var suggestionsView: DeveloperSuggestionsView?
-  private weak var suggestionsHeader: PageHeaderView?
-  /// Called with a press elsewhere than on the URL's field or the suggestions,
+  /// The panel over the developer bar while its URL is edited. Set by
+  /// `showAddressPanel(_:over:)`.
+  private(set) var addressPanel: DeveloperAddressPanelView?
+  /// Called with a press elsewhere than on the panel over the developer bar,
   /// which goes on to what's there.
   var onPressOutsideAddress: (() -> Void)?
   private let addressMonitors = EventMonitors()
@@ -164,33 +163,20 @@ final class WindowOverlaysView: NSView {
     needsUpdateConstraints = true
   }
 
-  /// The least width of the suggestions under a URL, in a pane too narrow for
-  /// one, and from their edges to their header's.
-  static let suggestionsWidth: CGFloat = 340
-  static let suggestionsInset: CGFloat = 5
-
-  /// Shows `view` under the URL of `header`, or takes away the one that shows.
-  func showSuggestions(_ view: DeveloperSuggestionsView?, under header: PageHeaderView?) {
-    suggestionsView?.removeFromSuperview()
-    suggestionsView = view
-    suggestionsHeader = header
+  /// Shows `panel` over `header`, or takes away the one that shows.
+  func showAddressPanel(_ panel: DeveloperAddressPanelView?, over header: PageHeaderView?) {
+    addressPanel?.removeFromSuperview()
+    addressPanel = panel
     addressMonitors.removeAll()
-    guard let view, let header else { return }
-    addSubview(constrained: view, positioned: .below, relativeTo: commandBarScrim)
-    // Right under the bar, from its site info button to the end of the URL's
-    // field, but no narrower than its least width, and inside the bar where that
-    // would reach past an edge.
+    guard let panel, let header else { return }
+    addSubview(constrained: panel, positioned: .below, relativeTo: commandBarScrim)
+    // As wide as the header, which is the card's width, with the URL where the
+    // header has it. Not "i" too, which a narrow header leaves out.
     NSLayoutConstraint.activate([
-      view.topAnchor.constraint(equalTo: header.bottomAnchor),
-      Self.holding(
-        view.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -Self.suggestionsInset),
-        below: 0),
-      Self.holding(
-        view.leadingAnchor.constraint(greaterThanOrEqualTo: header.leadingAnchor, constant: Self.suggestionsInset),
-        below: 0),
-      Self.holding(view.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.suggestionsWidth), below: 20),
-      Self.holding(view.leadingAnchor.constraint(equalTo: header.siteInfo.leadingAnchor), below: 40),
-      Self.holding(view.trailingAnchor.constraint(equalTo: header.host.trailingAnchor), below: 60),
+      panel.topAnchor.constraint(equalTo: header.topAnchor),
+      panel.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+      Self.holding(panel.trailingAnchor.constraint(equalTo: header.trailingAnchor), below: 0),
+      Self.holding(panel.field.leadingAnchor.constraint(equalTo: header.host.label.leadingAnchor), below: 5),
     ])
     addressMonitors.add(
       NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
@@ -201,12 +187,10 @@ final class WindowOverlaysView: NSView {
   }
 
   func addressPressBegan(_ event: NSEvent) {
-    guard let suggestionsView, let window, event.window === window, let frame = window.contentView?.superview
+    guard let addressPanel, let window, event.window === window, let frame = window.contentView?.superview
     else { return }
     let hit = window.contentView?.hitTest(frame.convert(event.locationInWindow, from: nil))
-    // The field's editor is in the field.
-    let own = [suggestionsView, suggestionsHeader?.addressField, suggestionsHeader?.host] as [NSView?]
-    guard !own.contains(where: { view in view.map { hit?.isDescendant(of: $0) == true } ?? false }) else { return }
+    guard hit?.isDescendant(of: addressPanel) != true else { return }
     onPressOutsideAddress?()
   }
 

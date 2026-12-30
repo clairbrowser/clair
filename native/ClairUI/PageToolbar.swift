@@ -176,8 +176,6 @@ struct PageHeaderState: Equatable {
   /// preference is on, or the placeholder.
   var address: URLDisplay.Address
   var hostText: String { address.text }
-  /// Whether its URL is being edited in the bar.
-  var isEditingAddress: Bool
   /// The page's whole URL, whichever the preference shows.
   var fullURL: String?
   var isPlaceholder: Bool
@@ -217,7 +215,6 @@ struct PageHeaderState: Equatable {
     let isDeveloper = content.isDeveloper
     let display = URLDisplay.address(for: tab, full: isDeveloper || model.showsFullURL)
     address = display ?? URLDisplay.Address(host: URLDisplay.placeholder)
-    isEditingAddress = isDeveloper && model.addressEdit?.slot == slot
     fullURL = URLDisplay.address(for: tab, full: true)?.text
     isPlaceholder = display == nil
     showsNotSecure = !isDeveloper && URLDisplay.showsNotSecure(for: tab)

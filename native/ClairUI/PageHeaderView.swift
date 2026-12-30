@@ -213,29 +213,6 @@ final class PageHeaderView: TitleBarAreaView {
   /// Control Center to close as they come or go.
   private var hadDeveloperBar: Bool?
 
-  /// The developer bar's URL as a field, while it's edited: over the host,
-  /// which then takes all the room between the two groups.
-  var addressField: DeveloperAddressField? {
-    didSet {
-      guard addressField !== oldValue else { return }
-      oldValue?.removeFromSuperview()
-      guard let addressField else { return }
-      addSubview(constrained: addressField, positioned: .above, relativeTo: host)
-      let padding = Metrics.PageHeader.hostPadding
-      // Below what gives way in the header, so the field moves nothing.
-      let edges = [
-        addressField.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: padding),
-        addressField.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -padding),
-      ]
-      for edge in edges { edge.priority = .init(Priority.reloadAndLinkHugging.rawValue - 1) }
-      NSLayoutConstraint.activate(
-        edges + [
-          addressField.widthAnchor.constraint(greaterThanOrEqualToConstant: 0),
-          addressField.centerYAnchor.constraint(equalTo: host.centerYAnchor),
-        ])
-    }
-  }
-
   /// What the header shows, as it last read the model.
   private(set) var state: PageHeaderState?
   /// The pinned extensions it shows, compared by identity: their state isn't
@@ -365,7 +342,7 @@ final class PageHeaderView: TitleBarAreaView {
       if !hovering || !self.pane.isOther { self.actions?.reloadButtonHovered(hovering) }
     }
     reload.setAccessibilityIdentifier("clair.reload")
-    // The command bar, or in the developer bar a field in the URL's place.
+    // The command bar, or in the developer bar its own panel over it.
     host.onClick = { [weak self] in
       guard let self else { return }
       let isDeveloper = self.state?.content.isDeveloper == true
@@ -911,7 +888,6 @@ final class PageHeaderView: TitleBarAreaView {
       host.show(
         state.address, isPlaceholder: state.isPlaceholder, fullURL: state.fullURL,
         isDeveloper: state.content.isDeveloper)
-      host.isEditing = state.isEditingAddress
       setDeveloperLayout(state.content.isDeveloper)
     }
     if !sameActions || state.isWindowKey != self.state?.isWindowKey {
@@ -1188,12 +1164,10 @@ final class PageHeaderView: TitleBarAreaView {
   override func accessibilityChildren() -> [Any]? {
     let controls: [NSView] =
       [
-        sidebarToggle, back, forward, reload, siteInfo, notSecure, hostNotSecure, addressField ?? host, link,
-        developerLink, console, network, inspect,
+        sidebarToggle, back, forward, reload, siteInfo, notSecure, hostNotSecure, host, link, developerLink, console,
+        network, inspect,
       ] + indicators.map(\.1) + extensions + [siteControls, siteControlsAnchor, split, close]
-    let shown = controls.filter { $0.window != nil && !$0.isHiddenOrHasHiddenAncestor }
-    // A field's element is its cell.
-    return shown.compactMap { $0 === addressField ? addressField?.cell : $0.isAccessibilityElement() ? $0 : nil }
+    return controls.filter { $0.window != nil && !$0.isHiddenOrHasHiddenAncestor && $0.isAccessibilityElement() }
   }
 
   // MARK: Appearance
@@ -1324,22 +1298,6 @@ final class PageHeaderHostView: NSControl {
     return constraint
   }()
   let label = NSTextField.label(font: Metrics.PageHeader.hostFont, isElement: false)
-  /// Never wider than its text and padding, which the groups' hugging would
-  /// otherwise widen it to, unless its URL is edited.
-  private lazy var fitsText = widthAnchor.constraint(
-    lessThanOrEqualTo: label.widthAnchor, constant: 2 * Metrics.PageHeader.hostPadding)
-  /// The background's padding around the text.
-  private var paddings: [NSLayoutConstraint] = []
-  /// Whether a field over it edits its URL: it's then the field's background,
-  /// as wide as its room.
-  var isEditing = false {
-    didSet {
-      guard isEditing != oldValue else { return }
-      for constraint in paddings + [fitsText] { constraint.isActive = !isEditing }
-      label.alphaValue = isEditing ? 0 : 1
-      hoverChanged()
-    }
-  }
   private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.hoverChanged() }
   private var press: (point: NSPoint, time: TimeInterval)?
 
@@ -1364,12 +1322,13 @@ final class PageHeaderHostView: NSControl {
     // let a group keep its controls.
     let leading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding)
     let trailing = trailingAnchor.constraint(equalTo: label.trailingAnchor, constant: padding)
-    paddings = [leading, trailing]
-    for constraint in paddings { constraint.priority = PageHeaderView.Priority.hostPadding }
+    for constraint in [leading, trailing] { constraint.priority = PageHeaderView.Priority.hostPadding }
     NSLayoutConstraint.activate(
       PageCardView.pin(fill, to: self) + [
         leading, trailing,
-        fitsText,
+        // Never wider than its text and padding, which the groups' hugging
+        // would otherwise widen it to.
+        widthAnchor.constraint(lessThanOrEqualTo: label.widthAnchor, constant: 2 * padding),
         label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
         label.centerXAnchor.constraint(equalTo: centerXAnchor),
         label.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -1516,13 +1475,13 @@ final class PageHeaderHostView: NSControl {
   }
 
   private func hoverChanged() {
-    fill.show(hover.isHovered || isEditing ? ToolbarFill.hostHover : ToolbarFill.hostRest, animated: true)
+    fill.show(hover.isHovered ? ToolbarFill.hostHover : ToolbarFill.hostRest, animated: true)
     updateTooltip()
   }
 
   private func updateTooltip() {
     TooltipCenter.shared.pointer(
-      isOver: hover.isHovered && !isEditing, self, tooltip: fullURL.map { Tooltip(text: $0, isAddress: true) })
+      isOver: hover.isHovered, self, tooltip: fullURL.map { Tooltip(text: $0, isAddress: true) })
   }
 
   // MARK: Clicks
@@ -1533,7 +1492,6 @@ final class PageHeaderHostView: NSControl {
       if let menu = contextMenu() { NSMenu.popUpContextMenu(menu, with: event, for: superview ?? self) }
       return
     }
-    guard !isEditing else { return }
     press = (event.locationInWindow, event.timestamp)
   }
 

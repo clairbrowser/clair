@@ -130,6 +130,12 @@ Arc shows its own **Developer Mode** toolbar for `localhost` pages in place of t
 - **In a split,** the pane's header is this bar with × at its end. A pane that isn't focused keeps all its buttons ([split-drag-onto-page.jpg](pictures/split-drag-onto-page.jpg) has the bar at half the width, without ×).
 - **Not in the bar** while the sidebar is shown: the sidebar toggle, back, forward, reload and site controls.
 
+**Editing the URL with `Cmd+L`,** measured in Arc 1.174.1 on 2026-11-22, from full-screen captures at 2 px per point:
+
+- **One panel** covers the bar and drops across the page, exactly as wide as the card, its top on the bar's. It has a 1 px dark outline with a light rim inside it, and a long soft shadow: on a white page about 169 of 255 just under it, and about 218 at 50 pt down.
+- **First row:** the bar's 40 pt, with the bar's glyph where the bar has it and the URL, all selected, in the bar's monospaced font. Then a 0.5 pt hairline, as wide as the panel.
+- **Suggestions:** the command bar's rows, titles with their addresses, 46 pt tall and 50 pt apart, inset 10. The first starts 6 pt under the hairline, and 11.5 pt follow the last: 303.5 pt in all with five rows.
+
 **The sidebar:**
 
 - **Top row:** the sidebar toggle, back, forward and reload stay in it, with the toolbar on or off. A ⌄ after reload lists Reload, Refresh (Ignore Cache) and Clear Cookies and Refresh. In the picture the URL field shows too, reading `localhost`.
@@ -141,7 +147,7 @@ Arc shows its own **Developer Mode** toolbar for `localhost` pages in place of t
 - **From** the [Site Control Center](arc-page.md#the-site-control-center), first under "Settings", or View › Developer › "Turn on Developer Mode for this site" ("Turn off…" while it's on), on `Ctrl+D`. In Settings › Shortcuts that key is set to "Use Both", which the page and Arc share.
 - **Kept by host,** in `StorableDeveloperModeState.json`: `enabledHosts`, and `disabledDefaultHosts` for the local ones turned off.
 
-Not observed: the bar with the sidebar hidden, Dark Mode, a long URL or a narrow window, a pinned tab or a favorite, and a Peek of a `localhost` page with the bar.
+Not observed: what a click on the URL lists, the bar with the sidebar hidden, Dark Mode, a long URL or a narrow window, a pinned tab or a favorite, and a Peek of a `localhost` page with the bar.
 
 ## Not observed
 

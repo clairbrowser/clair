@@ -569,20 +569,11 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     updateColors()
   }
 
-  /// In Dark Mode, Arc's darker fill, about (30, 32, 32) as measured, and its
-  /// border: in Light Mode a hairline of solid mid-grey; in Dark Mode a point
-  /// of grey, its inner half lighter. Each value is set to measure as Arc's,
-  /// as the window draws greys a little lighter.
   private func updateColors() {
-    let isDark = effectiveAppearance.isDark
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      fill.backgroundColor =
-        (isDark ? NSColor(srgbRed: 0.085, green: 0.093, blue: 0.093, alpha: 1) : OverlayStyle.backgroundColor).cgColor
-      border.borderColor = NSColor.sRGBGrey(isDark ? 0.235 : 0.65).cgColor
-      innerBorder.borderColor = NSColor.sRGBGrey(0.3).cgColor
-      innerBorder.isHidden = !isDark
+      CommandBarPaint.apply(fill: fill, border: border, innerBorder: innerBorder, isDark: effectiveAppearance.isDark)
       CATransaction.commit()
     }
   }
@@ -600,6 +591,22 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
     border.frame = bounds
     innerBorder.frame = bounds.insetBy(dx: 0.5, dy: 0.5)
     CATransaction.commit()
+  }
+}
+
+/// The fill and the edge of the command bar's panel, and of the one over the
+/// developer bar. In Dark Mode, Arc's darker fill, about (30, 32, 32) as
+/// measured, and its border: in Light Mode a hairline of solid mid-grey; in
+/// Dark Mode a point of grey, its inner half lighter. Each value is set to
+/// measure as Arc's, as the window draws greys a little lighter.
+enum CommandBarPaint {
+  /// Colours the layers, for the current drawing appearance.
+  static func apply(fill: CALayer, border: CALayer, innerBorder: CALayer, isDark: Bool) {
+    fill.backgroundColor =
+      (isDark ? NSColor(srgbRed: 0.085, green: 0.093, blue: 0.093, alpha: 1) : OverlayStyle.backgroundColor).cgColor
+    border.borderColor = NSColor.sRGBGrey(isDark ? 0.235 : 0.65).cgColor
+    innerBorder.borderColor = NSColor.sRGBGrey(0.3).cgColor
+    innerBorder.isHidden = !isDark
   }
 }
 
@@ -820,8 +827,8 @@ private final class KeywordHintView: ElementView {
   }
 }
 
-/// The rows of the command bar's panel or of the developer bar's dropdown, in a
-/// column that leaves out the hidden ones and hides with none: it shows the
+/// The rows of the command bar's panel or of the one over the developer bar, in
+/// a column that leaves out the hidden ones and hides with none: it shows the
 /// model's suggestions, selects the one the pointer moves over, opens the one
 /// clicked and deletes one by its ×. What holds it has it show them as it
 /// updates its constraints, and tells it of the pointer's moves.
@@ -834,10 +841,7 @@ final class SuggestionRowsView: NSStackView {
   private var listedIDs: [Int] = []
   private var restingPointer: NSPoint?
 
-  init(
-    model: CommandBarModel, look: SuggestionRowView.Look = .commandBar, rowHeight: CGFloat, spacing: CGFloat,
-    insets: NSEdgeInsets
-  ) {
+  init(model: CommandBarModel, rowHeight: CGFloat, spacing: CGFloat, insets: NSEdgeInsets) {
     self.model = model
     super.init(frame: .zero)
     orientation = .vertical
@@ -849,7 +853,7 @@ final class SuggestionRowsView: NSStackView {
     edgeInsets = insets
     isHidden = true
     for index in 0..<CommandBarModel.maxRows {
-      let row = SuggestionRowView(index: index, look: look)
+      let row = SuggestionRowView(index: index)
       row.isHidden = true
       row.onClick = { [weak self] index, suggestionID, modifiers in
         self?.click(row: index, showing: suggestionID, modifiers)
@@ -918,8 +922,8 @@ final class SuggestionRowsView: NSStackView {
   }
 }
 
-/// One of the rows of the command bar, or of the developer bar's dropdown. The
-/// pointer moving over it selects it (`SuggestionRowsView`), and a click opens
+/// One of the rows of the command bar, or of the panel over the developer bar.
+/// The pointer moving over it selects it (`SuggestionRowsView`), and a click opens
 /// it. VoiceOver reads it as one element.
 ///
 /// A row of its icon, its title and address, a gap that takes the rest, and at
@@ -945,31 +949,7 @@ final class SuggestionRowView: ElementView {
     static let detailColor = NSColor.secondary(opacity: 0.8)
   }
 
-  /// How a row looks: the command bar's, or the developer bar's dropdown's,
-  /// which is plainer, as Chrome's under its address bar.
-  struct Look {
-    var cornerRadius = Metrics.cornerRadius
-    var leading = Metrics.leading
-    var iconSpacing = Metrics.iconSpacing
-    var titleFont = Metrics.titleFont
-    var separator = " — "
-    var addressColor = Metrics.detailColor
-    var selectedFill = NSColor.accent(opacity: Metrics.selectedOpacity)
-    /// Whether what's on the selected row's fill turns white.
-    var invertsSelected = true
-
-    static let commandBar = Look()
-    /// Its icon under the site info button's "i", and its title under the URL.
-    static let addressBar = Look(
-      cornerRadius: 0, leading: (PageHeaderView.buttonSize.width - Metrics.tileSize) / 2,
-      iconSpacing: (PageHeaderView.buttonSize.width - Metrics.tileSize) / 2
-        + ClairUI.Metrics.PageHeader.hostPadding,
-      titleFont: Metrics.font, separator: " - ", addressColor: .linkColor,
-      selectedFill: .primary(opacity: 0.08), invertsSelected: false)
-  }
-
   let index: Int
-  let look: Look
   /// A click on the row: its index, the suggestion it showed when the press
   /// began, and the modifier keys held.
   var onClick: (Int, Int, NSEvent.ModifierFlags) -> Void = { _, _, _ in }
@@ -994,13 +974,12 @@ final class SuggestionRowView: ElementView {
   private var pressedSuggestionID: Int?
   private var pressedDeleteID: Int?
 
-  init(index: Int, look: Look = .commandBar) {
+  init(index: Int) {
     self.index = index
-    self.look = look
     super.init(.unknown, identifier: "clair.suggestion")
     wantsLayer = true
     fill.cornerCurve = .continuous
-    fill.cornerRadius = look.cornerRadius
+    fill.cornerRadius = Metrics.cornerRadius
     layer?.addSublayer(fill)
     title.lineBreakMode = .byTruncatingMiddle
     title.setContentCompressionResistancePriority(.overlayText, for: .horizontal)
@@ -1019,9 +998,9 @@ final class SuggestionRowView: ElementView {
     row.detachesHiddenViews = true
     row.setHuggingPriority(.init(1), for: .horizontal)
     row.spacing = Metrics.spacing
-    row.edgeInsets = NSEdgeInsets(top: 0, left: look.leading, bottom: 0, right: Metrics.trailing)
+    row.edgeInsets = NSEdgeInsets(top: 0, left: Metrics.leading, bottom: 0, right: Metrics.trailing)
     for view in [icon, title, gap, tabLabel, arrow, deleteButton] as [NSView] { row.addArrangedSubview(view) }
-    row.setCustomSpacing(look.iconSpacing, after: icon)
+    row.setCustomSpacing(Metrics.iconSpacing, after: icon)
     row.setCustomSpacing(Metrics.tileSpacing, after: tabLabel)
     addSubview(constrained: row)
     NSLayoutConstraint.activate([
@@ -1080,27 +1059,26 @@ final class SuggestionRowView: ElementView {
     updateLook()
   }
 
-  /// The title, in medium weight in the command bar, then " — address" when it
-  /// says more, one line truncated in its middle. `isSelected` turns it white.
-  static func text(of suggestion: any ClairSuggestion, isSelected: Bool, look: Look = .commandBar) -> NSAttributedString {
+  /// The title in medium weight, then " — address" when it says more, one line
+  /// truncated in its middle.
+  static func text(of suggestion: any ClairSuggestion, isSelected: Bool) -> NSAttributedString {
     let paragraph = NSMutableParagraphStyle()
     paragraph.lineBreakMode = .byTruncatingMiddle
     let text = NSMutableAttributedString(
       string: suggestion.contents,
       attributes: [
-        .font: look.titleFont, .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor,
+        .font: Metrics.titleFont, .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor,
         .paragraphStyle: paragraph,
       ])
     if let address = SuggestionDisplay.address(of: suggestion) {
-      for (part, color) in [(look.separator, Metrics.detailColor), (address, look.addressColor)] {
-        text.append(
-          NSAttributedString(
-            string: part,
-            attributes: [
-              .font: Metrics.font, .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.75) : color,
-              .paragraphStyle: paragraph,
-            ]))
-      }
+      text.append(
+        NSAttributedString(
+          string: " — \(address)",
+          attributes: [
+            .font: Metrics.font,
+            .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.75) : Metrics.detailColor,
+            .paragraphStyle: paragraph,
+          ]))
     }
     return text
   }
@@ -1110,13 +1088,12 @@ final class SuggestionRowView: ElementView {
 
   private func updateLook() {
     guard let suggestion else { return }
-    let isInverted = isSelected && look.invertsSelected
-    let text = Self.text(of: suggestion, isSelected: isInverted, look: look)
+    let text = Self.text(of: suggestion, isSelected: isSelected)
     if title.attributedStringValue != text { title.attributedStringValue = text }
-    icon.isSelected = isInverted
-    tabLabel.textColor = isInverted ? .white : Metrics.detailColor
-    arrow.isSelected = isInverted
-    deleteButton.isOnSelectedRow = isInverted
+    icon.isSelected = isSelected
+    tabLabel.textColor = isSelected ? .white : Metrics.detailColor
+    arrow.isSelected = isSelected
+    deleteButton.isOnSelectedRow = isSelected
     let showsDelete = self.showsDelete
     if deleteButton.isHidden == showsDelete { deleteButton.isHidden = !showsDelete }
     // The × takes the arrow's place.
@@ -1126,7 +1103,7 @@ final class SuggestionRowView: ElementView {
   }
 
   private func updateFill() {
-    let color: NSColor = isSelected ? look.selectedFill : .clear
+    let color: NSColor = isSelected ? .accent(opacity: Metrics.selectedOpacity) : .clear
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)

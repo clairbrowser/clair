@@ -430,6 +430,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     } else {
       // Another window or app: the switcher closes without switching.
       tabSwitcher.cancel()
+      overlays.addressPanel?.field.keyboardWasTaken()
     }
     if !isKey {
       // The keyboard may be passing between the two.
@@ -1078,7 +1079,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     let header = focusedToolbar
     guard PageHeaderState.content(model: model, slot: header.slot).isDeveloper, !header.isHiddenOrHasHiddenAncestor
     else { return nil }
-    return header.addressField != nil || header.isShown(header.host) ? header.slot : nil
+    return header.isShown(header.host) ? header.slot : nil
   }
 
   func editAddress(in slot: PageHeaderSlot) {
@@ -1093,32 +1094,28 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       guard let self else { return }
       self.model.addressEdit = nil
       // What took the keyboard from the field keeps it.
-      if !opened, self.header(in: slot).addressField?.lostKeyboard != true { self.browser?.focusPage() }
+      if !opened, self.overlays.addressPanel?.field.lostKeyboard != true { self.browser?.focusPage() }
     }
     model.addressEdit = AddressEdit(bar: bar, slot: slot)
   }
 
-  /// Puts the field in the developer bar whose URL is edited, with the
-  /// keyboard, and the suggestions under it; or takes them away. The edit ends
-  /// as its bar goes, as when its page leaves for a site that isn't in
-  /// developer mode.
+  /// Puts the panel over the developer bar whose URL is edited, its field with
+  /// the keyboard; or takes it away. The edit ends as its bar goes, as when its
+  /// page leaves for a site that isn't in developer mode.
   private func followAddressEdit() {
     let edit = model.addressEdit
     if let edit, !PageHeaderState.content(model: model, slot: edit.slot).isDeveloper {
       ModelEffect.untracked { edit.bar.cancel() }
       return
     }
-    guard overlays.suggestionsView?.model !== edit?.bar else { return }
+    guard overlays.addressPanel?.model !== edit?.bar else { return }
     ModelEffect.untracked { [weak self] in
       guard let self else { return }
-      for header in [self.toolbar, self.secondToolbar] { header.addressField = nil }
-      guard let edit else { return self.overlays.showSuggestions(nil, under: nil) }
-      let header = self.header(in: edit.slot)
-      let field = DeveloperAddressField(model: edit.bar)
-      header.addressField = field
-      self.overlays.showSuggestions(DeveloperSuggestionsView(model: edit.bar), under: header)
+      guard let edit else { return self.overlays.showAddressPanel(nil, over: nil) }
+      let panel = DeveloperAddressPanelView(model: edit.bar)
+      self.overlays.showAddressPanel(panel, over: self.header(in: edit.slot))
       self.rootViewController.view.layoutSubtreeIfNeeded()
-      field.takeKeyboard()
+      panel.field.takeKeyboard()
     }
   }
 

@@ -13,10 +13,10 @@ struct AddressEdit {
 }
 
 /// The developer bar's URL as a field, in the URL's place and font while it's
-/// edited. It writes what's typed to the model, whose suggestions show in the
-/// dropdown under it (`DeveloperSuggestionsView`), and takes the command bar's
-/// keys, but for Tab, as nothing there offers a site search. It ends
-/// the edit as it loses the keyboard.
+/// edited, in the panel over the bar (`DeveloperAddressPanelView`). It writes
+/// what's typed to the model, whose suggestions the panel lists, and takes the
+/// command bar's keys, but for Tab, as nothing there offers a site search. It
+/// ends the edit as it loses the keyboard.
 final class DeveloperAddressField: OverlayTextField, NSTextFieldDelegate {
   let model: CommandBarModel
   /// Whether the edit ends because something else took the keyboard, which
@@ -68,7 +68,11 @@ final class DeveloperAddressField: OverlayTextField, NSTextFieldDelegate {
     model.setText(text)
   }
 
-  func controlTextDidEndEditing(_ notification: Notification) {
+  func controlTextDidEndEditing(_ notification: Notification) { keyboardWasTaken() }
+
+  /// Something else has the keyboard: another view, or another window or app,
+  /// which leaves the field first responder in a window that isn't key.
+  func keyboardWasTaken() {
     guard !model.isClosed else { return }
     lostKeyboard = true
     model.cancel()
@@ -109,59 +113,105 @@ final class DeveloperAddressField: OverlayTextField, NSTextFieldDelegate {
   }
 }
 
-/// The dropdown under the developer bar's URL while it's edited: Chromium's
-/// suggestions over the page, plain as Chrome's. It hangs from the bar, in the
-/// bar's colour and with no gap or line between the two, its rows' icons under
-/// the site info button and their text under the URL. It's as tall as its rows,
-/// and gone while there are none. It never takes the keyboard, which stays in
-/// the field.
-final class DeveloperSuggestionsView: ElementView {
-  static let rowHeight: CGFloat = 32
-  /// Under the last row.
-  static let bottomInset: CGFloat = 6
-  static let cornerRadius: CGFloat = 10
+/// The panel over a developer bar while its URL is edited, as Arc's: one piece
+/// that covers the bar, as wide as the page's card, and drops across the page.
+/// Its first row is the bar's height, with "i" and the URL, now a field, where
+/// the bar draws them; then a hairline, and Chromium's suggestions in the
+/// command bar's rows. It's as tall as those, and the first row alone while
+/// there are none.
+final class DeveloperAddressPanelView: ElementView {
+  /// Arc's, as measured (docs/reference/arc-toolbar.md, "Developer
+  /// Mode"): five rows make the panel 303.5 pt tall.
+  enum Metrics {
+    static let fieldHeight = ClairUI.Metrics.DeveloperBar.height
+    static let hairline: CGFloat = 0.5
+    /// From the first row's end, the hairline in it, to the suggestions.
+    static let rowsTop: CGFloat = 6
+    static let rowsBottom: CGFloat = 11.5
+    /// The card's, so that the bar doesn't show at the panel's top corners.
+    static let cornerRadius = PageCardView.cornerRadius
+    /// From the middle of "i" to the URL, as in the bar.
+    static let siteInfoToField = PageHeaderView.buttonSize.width / 2 + ClairUI.Metrics.PageHeader.hostPadding
+    /// From the field to the panel's end.
+    static let trailing: CGFloat = 16
+    static let shadow: (opacity: Float, radius: CGFloat, y: CGFloat) = (0.3, 24, 14)
+  }
 
   let model: CommandBarModel
+  let field: DeveloperAddressField
+  let siteInfo = NSImageView.symbol(
+    "info", size: ClairUI.Metrics.IconButton.toolbarGlyph, weight: .bold, color: .secondaryLabelColor)
   private let list: SuggestionRowsView
   var rows: [SuggestionRowView] { list.rows }
+  private let column = NSStackView()
+  /// The room of the field's row.
+  let fieldRow = NSView()
+  private let hairline = DynamicFillView(color: .separatorColor)
   private let shadowLayer = CALayer()
   private let fill = CALayer()
+  private let border = CALayer()
+  private let innerBorder = CALayer()
 
   init(model: CommandBarModel) {
     self.model = model
+    field = DeveloperAddressField(model: model)
+    let bar = CommandBarPanelView.Metrics.self
     list = SuggestionRowsView(
-      model: model, look: .addressBar, rowHeight: Self.rowHeight, spacing: 0,
-      insets: NSEdgeInsets(top: 0, left: 0, bottom: Self.bottomInset, right: 0))
-    super.init(.group, identifier: "clair.developerSuggestions")
+      model: model, rowHeight: bar.rowHeight, spacing: bar.rowSpacing,
+      insets: NSEdgeInsets(
+        top: Metrics.rowsTop, left: bar.rowsInset, bottom: Metrics.rowsBottom, right: bar.rowsInset))
+    super.init(.group, identifier: "clair.developerAddress")
     wantsLayer = true
     layer?.masksToBounds = false
-    fill.cornerCurve = .continuous
-    fill.cornerRadius = Self.cornerRadius
-    // The bottom ones, in the view's flipped coordinates.
-    fill.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
     shadowLayer.shadowColor = NSColor.black.cgColor
-    shadowLayer.shadowOpacity = 0.22
-    shadowLayer.shadowRadius = 8
-    shadowLayer.shadowOffset = CGSize(width: 0, height: 4)
-    // Under the bar, whose own page it falls on: none above.
-    let mask = CALayer()
-    mask.backgroundColor = .black
-    shadowLayer.mask = mask
+    shadowLayer.shadowOpacity = Metrics.shadow.opacity
+    shadowLayer.shadowRadius = Metrics.shadow.radius
+    shadowLayer.shadowOffset = CGSize(width: 0, height: Metrics.shadow.y)
+    for line in [border, innerBorder] { line.borderWidth = 0.5 }
     for layer in [shadowLayer, fill] { self.layer?.addSublayer(layer) }
-    addSubview(constrained: list)
-    NSLayoutConstraint.activate(PageCardView.pin(list, to: self))
-    isHidden = true
+    fieldRow.translatesAutoresizingMaskIntoConstraints = false
+    for view in [siteInfo, field, hairline] as [NSView] { fieldRow.addSubview(constrained: view) }
+    column.orientation = .vertical
+    column.alignment = .leading
+    column.distribution = .fill
+    column.detachesHiddenViews = true
+    column.spacing = 0
+    column.setHuggingPriority(.init(1), for: .horizontal)
+    for view in [fieldRow, list] { column.addArrangedSubview(view) }
+    addSubview(constrained: column)
+    let end = field.trailingAnchor.constraint(equalTo: fieldRow.trailingAnchor, constant: -Metrics.trailing)
+    end.priority = .overlayText
+    // Where the bar has "i" first, until the overlays put the URL over its own.
+    let start = siteInfo.centerXAnchor.constraint(
+      equalTo: fieldRow.leadingAnchor, constant: ClairUI.Metrics.PageHeader.margin + PageHeaderView.buttonSize.width / 2)
+    start.priority = .init(NSLayoutConstraint.Priority.overlayText.rawValue - 1)
+    NSLayoutConstraint.activate(
+      PageCardView.pin(column, to: self) + [fieldRow, list].map { $0.widthAnchor.constraint(equalTo: column.widthAnchor) }
+        + [
+          fieldRow.heightAnchor.constraint(equalToConstant: Metrics.fieldHeight),
+          siteInfo.centerYAnchor.constraint(equalTo: fieldRow.centerYAnchor),
+          siteInfo.leadingAnchor.constraint(greaterThanOrEqualTo: fieldRow.leadingAnchor),
+          field.leadingAnchor.constraint(equalTo: siteInfo.centerXAnchor, constant: Metrics.siteInfoToField),
+          field.centerYAnchor.constraint(equalTo: fieldRow.centerYAnchor),
+          field.widthAnchor.constraint(greaterThanOrEqualToConstant: 0), start, end,
+          hairline.leadingAnchor.constraint(equalTo: fieldRow.leadingAnchor),
+          hairline.trailingAnchor.constraint(equalTo: fieldRow.trailingAnchor),
+          hairline.bottomAnchor.constraint(equalTo: fieldRow.bottomAnchor),
+          hairline.heightAnchor.constraint(equalToConstant: Metrics.hairline),
+        ])
+    // Above the views, as the command bar's.
+    for layer in [border, innerBorder] { self.layer?.addSublayer(layer) }
     updateColors()
   }
 
   override var isFlipped: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
-  /// A press between two rows stays here.
+  /// A press on the panel stays on it.
   override func mouseDown(with event: NSEvent) {}
 
   override func updateConstraints() {
     list.showSuggestions()
-    if isHidden != list.isHidden { isHidden = list.isHidden }
+    hairline.isHidden = list.isHidden
     super.updateConstraints()
   }
 
@@ -185,20 +235,24 @@ final class DeveloperSuggestionsView: ElementView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      fill.backgroundColor = DeveloperBarFill.background.cgColor
+      CommandBarPaint.apply(fill: fill, border: border, innerBorder: innerBorder, isDark: effectiveAppearance.isDark)
       CATransaction.commit()
     }
   }
 
+  /// The layers, in the view's own bounds.
   override func layout() {
     super.layout()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    fill.frame = bounds
+    let radius = Metrics.cornerRadius
+    for (layer, inset) in [(fill, 0), (border, 0), (innerBorder, 0.5)] as [(CALayer, CGFloat)] {
+      layer.frame = bounds.insetBy(dx: inset, dy: inset)
+      layer.cornerCurve = .continuous
+      layer.cornerRadius = radius - inset
+    }
     shadowLayer.frame = bounds
-    shadowLayer.shadowPath = CGPath(rect: bounds, transform: nil)
-    let reach = 4 * shadowLayer.shadowRadius
-    shadowLayer.mask?.frame = CGRect(x: -reach, y: 0, width: bounds.width + 2 * reach, height: bounds.height + reach)
+    shadowLayer.shadowPath = CGPath.continuousRoundedRect(bounds, cornerRadius: radius)
     CATransaction.commit()
   }
 }

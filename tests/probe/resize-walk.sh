@@ -347,11 +347,14 @@ check_selection() {
 # Resizes the window through its sizes, checking the tree at each, and gives
 # it back its size, which the states' clicks are placed in.
 walk() {
-  local pid width height before
+  local pid width height before sidebar=1
   pid="$(clair_pid)"
   [[ -n "$pid" ]] || die "$state: the test copy doesn't run"
   # The developer state walks with its sidebar hidden too.
-  if grep -q "identifier: 'clair.sidebar'" <<<"$(probe tree)" || [[ "$state" != developer ]]; then
+  if [[ "$state" == developer ]] && ! grep -q "identifier: 'clair.sidebar'" <<<"$(probe tree)"; then
+    sidebar=
+  fi
+  if [[ -n "$sidebar" ]]; then
     check_recording
     check_media
     check_selection
@@ -359,7 +362,7 @@ walk() {
   before="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $3, $4 }')"
   while read -r width height; do
     resize "$pid" "$width" "$height"
-    check_media
+    [[ -z "$sidebar" ]] || check_media
     sleep 0.8
     check_tree "$width × $height"
   done < <(sizes)

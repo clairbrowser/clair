@@ -635,7 +635,7 @@ final class DockedDevToolsTests: NativeWindowTestCase {
     let field = browser.element("clair.developerURLField")
     try require(field.waitForExistence(timeout: 10), "A click on the URL didn't edit it in the bar")
     field.typeText(url("index.html?typed"))
-    let suggested = await Harness.wait(for: 10) { browser.element("clair.developerSuggestions").exists }
+    let suggested = await Harness.wait(for: 10) { browser.element("clair.suggestion").exists }
     XCTAssertTrue(suggested, "Typing a URL in the bar listed no suggestions")
     XCTAssertFalse(browser.element("clair.commandBar").exists, "The URL's click opened the command bar")
     field.typeText("\r")
