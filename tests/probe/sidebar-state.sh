@@ -14,6 +14,8 @@
 # one, and a split; Today, two plain tabs, one playing a tone, one renamed and
 # a split; a second Space "Work" with an icon. The toolbar is off, the sidebar
 # 228 pt wide and the last Today tab is active. The sound plays to no device.
+# Developer mode is off for localhost, the page server, where it's on by
+# default, so that its pages look as any website's; Ctrl+D turns it on.
 #
 # --app launches a packaged Clair instead of packaging the checkout's, and
 # --width with a sidebar that wide. --favorites gives the profile 0 to 9
@@ -54,7 +56,7 @@
 # "Mail" and "Docs" pinned, "Docs" with a tab and then the open folder "2",
 # which holds "3", and so on to "7", the deepest, which holds a tab.
 #
-# It changes Clair's preferences (the toolbar, the sidebar's width, the
+# It changes Clair's preferences (the toolbar, developer mode, the sidebar's width, the
 # collapsed Spaces, the caret's blinking, the downloads button's tip, the version
 # last run, Sparkle's last check), which compare.sh puts back. --update waiting also empties Sparkle's
 # download cache, which only holds updates Sparkle downloads again. It quits
@@ -118,10 +120,11 @@ quit_test_clair
 "$probe_dir/serve.sh" start >/dev/null
 
 # --- preferences and saved state ---------------------------------------------------
-for key in ClairCollapsedPinnedSpaces ClairFavoritesHintDone; do
+for key in ClairCollapsedPinnedSpaces ClairFavoritesHintDone ClairDeveloperModeSites; do
   defaults delete "$clair_id" "$key" 2>/dev/null || true
 done
 defaults write "$clair_id" ClairShowsToolbar -bool NO
+defaults write "$clair_id" ClairDeveloperModeOffSites -array localhost
 defaults write "$clair_id" ClairRestoreWindows -bool YES
 # The tip on the downloads button shows for the first download.
 defaults write "$clair_id" ClairDownloadsTipShown -bool YES

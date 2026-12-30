@@ -36,9 +36,11 @@ class NativeWindowTestCase: RuntimeTestCase {
 
   /// Starts Clair with one tab showing `page`, and returns that tab.
   func startWithPage(
-    _ page: String = "index.html", arguments: [String] = [], searchSuggestions: Bool = false
+    _ page: String = "index.html", arguments: [String] = [], searchSuggestions: Bool = false,
+    developerMode: Bool = false
   ) async throws -> (Browser, DevToolsSession) {
-    let browser = try await startBrowser(arguments: arguments, searchSuggestions: searchSuggestions)
+    let browser = try await startBrowser(
+      arguments: arguments, searchSuggestions: searchSuggestions, developerMode: developerMode)
     let tab = try await browser.open(url(page))
     browser.ui.activate()
     try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
@@ -593,14 +595,44 @@ extension Browser {
   }
 }
 
-/// DevTools docked in the card.
+/// DevTools docked in the card, from the developer bar and from the keyboard.
 @MainActor
 final class DockedDevToolsTests: NativeWindowTestCase {
+  /// Whether the first native window shows the developer bar, or the toolbar in
+  /// its place.
+  private func waitForDeveloperBar(_ shown: Bool, in browser: Browser) async -> Bool {
+    await Harness.wait(for: 10) {
+      browser.element("clair.developerBar").exists == shown && browser.element("clair.toolbar").exists == !shown
+    }
+  }
+
+  /// A page from this Mac shows under the developer bar by default. Its
+  /// Network button opens DevTools on that panel and closes it, and Ctrl+D,
+  /// with the keyboard in the page, turns developer mode off (`developer-mode`).
+  /// Then DevTools docks from the keyboard, and undocks.
+  ///
+  /// A runtime test for the engine: which addresses Chromium counts as local,
+  /// the DevTools it opens, and a menu's key the page gets first.
   func testDevToolsDocksInTheCardAndUndocks() async throws {
-    let (browser, tab) = try await startWithPage()
+    let (browser, tab) = try await startWithPage(developerMode: true)
     defer { tab.close() }
     let full = try await tab.innerWidth
+    let barShows = await waitForDeveloperBar(true, in: browser)
+    try require(barShows, "A local page doesn't show the developer bar")
+    let network = browser.element("clair.devToolsNetwork")
+    network.click()
+    let opened = await Harness.wait(for: 30) {
+      try await tab.innerWidth < full - 200 && browser.nativeWindow.tabs["Network"].isSelected
+    }
+    XCTAssertTrue(opened, "Network didn't open DevTools in the card on its Network panel")
+    network.click()
+    let closed = await Harness.wait(for: 30) { abs(try await tab.innerWidth - full) <= 2 }
+    XCTAssertTrue(closed, "Network again didn't close DevTools")
+
     browser.cardPoint(0.5, 0.5).click()
+    browser.ui.typeKey("d", modifierFlags: .control)
+    let toolbarShows = await waitForDeveloperBar(false, in: browser)
+    XCTAssertTrue(toolbarShows, "Ctrl+D didn't bring the toolbar in the developer bar's place")
     browser.ui.typeKey("i", modifierFlags: [.command, .option])
     let docked = await Harness.wait(for: 30) {
       try await tab.innerWidth < full - 200

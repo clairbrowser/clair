@@ -23,7 +23,9 @@
 #
 # The states, in this order (--list prints them): shown (the sidebar at its
 # default width), hidden, revealed (hidden, then shown over the page by the
-# pointer at the window's edge), toolbar, split, no-tab (a new window, which
+# pointer at the window's edge), toolbar, split, developer (a page in
+# developer mode, with the sidebar shown and then hidden, when its bar holds
+# the most), no-tab (a new window, which
 # shows no tab, with its command bar closed), peek, command-bar, find,
 # page-full-screen (a page in full screen, which takes the screen and isn't
 # resized: it's checked once), widest (the sidebar at 500 pt, which
@@ -60,7 +62,7 @@ set -euo pipefail
 # shellcheck source=tests/probe/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-all_states="shown hidden revealed toolbar split no-tab peek command-bar find page-full-screen widest narrowest"
+all_states="shown hidden revealed toolbar split developer no-tab peek command-bar find page-full-screen widest narrowest"
 arguments=("$@")
 app="" states="$all_states" steps=6 appearance="" incognito="" recording="" selection="" media=""
 while (($# > 0)); do
@@ -348,9 +350,12 @@ walk() {
   local pid width height before
   pid="$(clair_pid)"
   [[ -n "$pid" ]] || die "$state: the test copy doesn't run"
-  check_recording
-  check_media
-  check_selection
+  # The developer state walks with its sidebar hidden too.
+  if grep -q "identifier: 'clair.sidebar'" <<<"$(probe tree)" || [[ "$state" != developer ]]; then
+    check_recording
+    check_media
+    check_selection
+  fi
   before="$(probe frame | tr -d '(),' | awk '{ printf "%d %d", $3, $4 }')"
   while read -r width height; do
     resize "$pid" "$width" "$height"
@@ -416,6 +421,13 @@ run_state() {
       walk
       click clair.tabRow left 4
       probe "sleep 1" >/dev/null ;;
+    developer)
+      probe "key d ctrl" "sleep 1.5" >/dev/null
+      expect clair.developerBar
+      walk
+      probe "key s cmd" "sleep 1.5" >/dev/null
+      walk
+      probe "key s cmd" "sleep 1.5" "key d ctrl" "sleep 1.5" >/dev/null ;;
     no-tab)
       # In front of the window sidebar-state.sh set up, as an incognito window
       # is.

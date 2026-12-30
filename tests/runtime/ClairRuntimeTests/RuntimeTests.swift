@@ -46,13 +46,13 @@ class RuntimeTestCase: XCTestCase {
   func startBrowser(
     defaultDataDirectory: Bool = false, feed: String? = nil, idleSeconds: Int = 3600,
     arguments: [String] = [], searchSuggestions: Bool = false, environment: [String: String] = [:],
-    waitsForPage: Bool = true
+    waitsForPage: Bool = true, developerMode: Bool = false
   ) async throws -> Browser {
     let browser = try Browser(defaultDataDirectory: defaultDataDirectory)
     self.browser = browser
     try await browser.start(
       feed: feed, idleSeconds: idleSeconds, arguments: arguments, searchSuggestions: searchSuggestions,
-      environment: environment, waitsForPage: waitsForPage)
+      environment: environment, waitsForPage: waitsForPage, developerMode: developerMode)
     return browser
   }
 

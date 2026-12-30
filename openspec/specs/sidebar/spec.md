@@ -6,7 +6,7 @@ Defines the native window's sidebar: the browser controls it carries in place of
 ## Requirements
 
 ### Requirement: Navigation controls
-The sidebar's top row SHALL hold, after the window controls, a button that hides the sidebar, then back, forward and reload. Back and forward SHALL be dimmed and inert when the active tab can't go that way. Reload SHALL become stop while the active tab loads. In a sidebar too narrow for it, as in Arc, the row SHALL hold back, forward and a menu offering reload (or stop) and Hide Sidebar. The toolbar SHALL take all but the window controls, and a split's pane headers back, forward and reload.
+The sidebar's top row SHALL hold, after the window controls, a button that hides the sidebar, then back, forward and reload. Back and forward SHALL be dimmed and inert when the active tab can't go that way. Reload SHALL become stop while the active tab loads. In a sidebar too narrow for it, the row SHALL hold back, forward and a menu offering reload (or stop) and Hide Sidebar. The toolbar SHALL take these buttons (but see `developer-mode`), and a split's pane headers back, forward and reload.
 
 #### Scenario: Going back
 - **WHEN** the user has followed a link in the active tab and clicks back
@@ -21,12 +21,16 @@ The sidebar's top row SHALL hold, after the window controls, a button that hides
 - **THEN** the top row shows back, forward and a "More" menu with Reload and Hide Sidebar
 
 #### Scenario: Toolbar shown
-- **WHEN** the toolbar is shown
+- **WHEN** the toolbar is shown, over a page that isn't in developer mode
 - **THEN** the sidebar's top row shows only the window controls, and the hide-sidebar button, back, forward and reload are in the toolbar
 
 #### Scenario: A split with the toolbar off
 - **WHEN** the toolbar is off and the window shows a split
 - **THEN** the sidebar's top row shows the window controls and the hide-sidebar button where they were, and back, forward and reload are in the pane headers
+
+#### Scenario: A developer mode page with the toolbar on
+- **WHEN** the toolbar is on, the sidebar is shown and the active tab shows `http://localhost:3000/`
+- **THEN** the top row shows the hide-sidebar button, back, forward and reload after the window controls
 
 ### Requirement: Tooltips in Arc's wording
 The sidebar's controls SHALL have Clair's own tooltips, but for the New Space form's (i) and icon button, in Arc's wording and with their shortcuts: "Hide sidebar" ("Show sidebar" while hidden, "Lock sidebar" while the hidden sidebar is revealed), "Go back", "Go forward", "Reload this page" or "Stop loading this page", "Copy URL", "Site Control Center", "Close tab" and "More options"; also the downloads button's, and a pinned extension's action title, or its name when that's empty.

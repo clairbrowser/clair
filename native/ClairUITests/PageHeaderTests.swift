@@ -1592,6 +1592,10 @@ struct HeaderUnderTest {
       if let host = step["host"] {
         let end = leadingNames.compactMap { step[$0]?.maxX }.max() ?? 0
         #expect(abs(host.minX - end) <= 1, "the URL away from its button \(at)", sourceLocation: sourceLocation)
+        // The controls before it side by side, not spread over the bar's room.
+        let count = CGFloat(leadingNames.filter { step[$0] != nil }.count)
+        let width = count * PageHeaderView.buttonSize.width + (count - 1) * Metrics.PageHeader.spacing
+        #expect(abs(end - margin - width) <= 1, "the controls before the URL apart \(at)", sourceLocation: sourceLocation)
         let shows = optionalNames.contains { step[$0] != nil }
         #expect(step.hostIsWhole || !shows, "the host cut before the controls went \(at)", sourceLocation: sourceLocation)
       }

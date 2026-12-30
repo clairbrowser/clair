@@ -59,7 +59,7 @@ While the page is split, a command bar whose page loads in the focused pane (Cmd
 - **THEN** the command bar opens as near the pane's centre as it can while staying 80 points from the window's edge
 
 ### Requirement: Pane headers
-While the page is split, each pane SHALL have a header, whatever the toolbar preference, laid out as the toolbar (`page-toolbar`), holding back, forward, the link icon, the host and ×, with × nearest its trailing edge. With the toolbar on, the leading pane's SHALL also lead with the sidebar toggle. The focused pane's SHALL also show reload and, left of ×, spaced as the toolbar's controls, the split button, site controls, pinned extensions and indicators, as in Arc.
+While the page is split, each pane SHALL have a header, whatever the toolbar preference, laid out as the toolbar (`page-toolbar`, or see `developer-mode`), holding back, forward, the link icon, the host and ×, with × nearest its trailing edge. With the toolbar on, the leading pane's SHALL also lead with the sidebar toggle. The focused pane's SHALL also show reload and, left of ×, spaced as the toolbar's controls, the split button, site controls, pinned extensions and indicators, as in Arc.
 
 #### Scenario: Headers of a split
 - **WHEN** the toolbar preference is on and the window shows a split with the trailing pane focused
@@ -72,6 +72,10 @@ While the page is split, each pane SHALL have a header, whatever the toolbar pre
 #### Scenario: Bubbles with the toolbar off
 - **WHEN** the toolbar preference is off, the window shows a split, and the user clicks a pinned extension or the site-controls button in the sidebar
 - **THEN** its popup or the Site Control Center opens beside the sidebar's control, as without a split; clicking one in the focused pane's header opens it there instead
+
+#### Scenario: A developer mode page in a pane
+- **WHEN** the window shows a split of `https://example.org/` and `http://localhost:3000/`
+- **THEN** the first pane has a header laid out as the toolbar, and the second the developer bar
 
 ### Requirement: Controls of the other pane
 While the pointer is near the header of the pane that isn't focused, in that pane's width from the window's top to about 28 points below the header, its header SHALL show its reload, split button, site-controls button, pinned extensions and indicators too, fading in and out, as Arc does. The pointer elsewhere over that pane's page SHALL NOT show them. Clicking one of them SHALL focus that pane and act on its tab.

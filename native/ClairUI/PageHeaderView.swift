@@ -590,6 +590,9 @@ final class PageHeaderView: TitleBarAreaView {
     hostCentred.isActive = !isLeading
     leadingGroup.setHuggingPriority(
       isLeading ? Priority.developerLeadingHugging : Priority.groupHugging, for: .horizontal)
+    // Reload alone, with nothing to stretch to.
+    reloadAndLink.setHuggingPriority(
+      isLeading ? Priority.developerLeadingHugging : Priority.reloadAndLinkHugging, for: .horizontal)
   }
 
   /// The controls a pane header's fade shows and hides.
