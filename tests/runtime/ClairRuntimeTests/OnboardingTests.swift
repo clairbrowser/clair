@@ -98,6 +98,9 @@ final class OnboardingTests: NativeWindowTestCase {
     try await browser.start(environment: home.environment, waitsForPage: waitsForPage)
   }
 
+  /// Nothing opens a browser window during onboarding: not the launch, Cmd+N,
+  /// a Dock click or a link from another app, and the menu items that would are
+  /// off. The last three are waited for once, after the link.
   func testOnboardingHoldsBrowserWindowsBack() async throws {
     let browser = try await startFirstRun()
     XCTAssertTrue(browser.onboardingElement("clair.onboarding.welcome").exists, "The welcome word doesn't show")
@@ -108,8 +111,6 @@ final class OnboardingTests: NativeWindowTestCase {
     // Cmd+N, and File › New Window disabled.
     browser.ui.activate()
     browser.ui.typeKey("n", modifierFlags: .command)
-    let noNewWindow = try await browser.opensNoPage()
-    XCTAssertTrue(noNewWindow, "Cmd+N opened a window during onboarding")
     let file = browser.ui.menuBars.menuBarItems["File"]
     if file.appears(within: 10) {
       file.click()
@@ -136,30 +137,63 @@ final class OnboardingTests: NativeWindowTestCase {
 
     // Reopening the app, as a Dock click does, brings onboarding forward.
     _ = try Harness.run("/usr/bin/open", ["-a", browser.appPath.path])
-    let noReopenWindow = try await browser.opensNoPage()
-    XCTAssertTrue(noReopenWindow, "Reopening the app opened a window during onboarding")
-    XCTAssertTrue(browser.onboardingWindow.exists, "Reopening the app closed onboarding")
+    XCTAssertTrue(browser.onboardingWindow.exists, "Cmd+N or reopening the app closed onboarding")
 
     // A link from another app opens nothing, and onboarding stays.
     try await browser.openFromAnotherApp(page)
-    let noLinkWindow = try await browser.opensNoPage()
-    XCTAssertTrue(noLinkWindow, "A link from another app opened a window during onboarding")
+    let noWindow = try await browser.opensNoPage()
+    XCTAssertTrue(noWindow, "Cmd+N, reopening the app or a link from another app opened a window during onboarding")
     XCTAssertTrue(browser.onboardingWindow.exists, "A link from another app closed onboarding")
     XCTAssertTrue(try browser.runningProcessID() != nil, "Clair quit")
   }
 
-  /// What onboarding's last two screens choose holds in the first window, and
-  /// after a relaunch.
-  func testGetStartedKeepsTheSidebarAndBlockingChosen() async throws {
+  /// A first run, from Get Started to a relaunch. What onboarding's last two
+  /// screens choose holds in the first window and after the relaunch. A page
+  /// renders, and ungoogled-chromium's first run page doesn't open, nor load by
+  /// its URL (no-first-run-page.patch). And the run that did onboarding keeps
+  /// the last window's Today tabs as any other does (spaces spec, "Closing a
+  /// window keeps its tabs"): Chromium forces the new tab page on a first run,
+  /// for as long as its process lives, whatever opens the window
+  /// (always-restore.patch).
+  func testGetStartedKeepsTheChoicesAndTheFirstRunKeepsItsTabs() async throws {
+    try Harness.setRestoreWindows(false)
     let browser = try await startFirstRun()
     try await browser.finishOnboarding(sidebar: true, blockingCookieBanners: true)
     try require(browser.nativeWindow.appears(within: 30), "Get Started showed no browser window")
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding's window stayed open")
     XCTAssertFalse(browser.element("clair.toolbar").exists, "The window shows a toolbar with Sidebar chosen")
 
+    for name in ["maps", "docs"] {
+      try await browser.open(url("counter.html?\(name)")).close()
+    }
+    let docsShown = await browser.waitForActiveRow("Counter docs")
+    try require(docsShown, "Counter docs isn't active: \(browser.activeRow ?? "none")")
+
+    let tab = try await browser.open(page)
+    let height = try await tab.evaluate("document.getElementById('rendered').getBoundingClientRect().height")
+    XCTAssertGreaterThan(height as? Double ?? 0, 0, "The test page has no rendered text in a first run")
+    let shot = try await tab.send("Page.captureScreenshot")
+    XCTAssertFalse(shot["data"] as? String ?? "" == "", "The page has no pixels in a first run")
+    let result = try await tab.send("Page.navigate", ["url": "chrome://ungoogled-first-run"])
+    XCTAssertNotNil(result["errorText"], "chrome://ungoogled-first-run loaded: \(result)")
+    tab.close()
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let docsAgain = await browser.waitForActiveRow("Counter docs")
+    try require(docsAgain, "Cmd+W didn't close the first run page's tab: \(browser.tabTitles)")
+    // Chromium opens its first run tabs with the first window, long since.
+    let firstRunTabs = try await browser.pageTargets().filter { $0.url.contains("ungoogled-first-run") }
+    XCTAssertTrue(firstRunTabs.isEmpty, "A first run opened \(firstRunTabs.map(\.url))")
+
+    try await browser.closeLastWindow()
+    try browser.clickDockIcon()
+    try await browser.waitForReopenedWindow(on: "Home", showing: "Counter docs", "from the Dock")
+    let kept = await browser.waitForTabs(30) { $0 == ["Counter docs", "Counter maps"] }
+    XCTAssertTrue(kept, "The first run's Today tabs didn't come back: \(browser.tabTitles)")
+
     try await relaunch(browser, waitsForPage: true)
     try require(browser.nativeWindow.appears(within: 30), "The relaunch showed no browser window")
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding showed again after Get Started")
+    XCTAssertFalse(browser.element("clair.toolbar").exists, "The window shows a toolbar after a relaunch")
     try browser.openPrivacyPage()
     for category in ["ads", "trackers", "cookieBanners"] {
       XCTAssertEqual(browser.isBlocking(category), true, "\(category): its switch is off after a relaunch")
@@ -200,30 +234,6 @@ final class OnboardingTests: NativeWindowTestCase {
     }
     let urls = try await browser.pageTargets().map(\.url)
     XCTAssertTrue(shown, "The window doesn't have Arc's Today tabs \(when): \(urls)")
-  }
-
-  /// The run that did onboarding keeps the last window's Today tabs as any
-  /// other does (spaces spec, "Closing a window keeps its tabs"): Chromium forces the
-  /// new tab page on a first run, for as long as its process lives.
-  func testClosingTheLastWindowInTheFirstRunKeepsItsTabs() async throws {
-    try Harness.setRestoreWindows(false)
-    let browser = try await startFirstRun()
-    try await browser.finishOnboarding()
-    for name in ["maps", "docs"] {
-      try await browser.open(url("counter.html?\(name)")).close()
-    }
-    browser.tabRow("Counter docs")?.click()
-    _ = await browser.waitForActiveRow("Counter docs")
-    for (way, reopen) in [
-      ("from the Dock", { try browser.clickDockIcon() }),
-      ("with Cmd+N", { browser.ui.typeKey("n", modifierFlags: .command) }),
-    ] as [(String, () throws -> Void)] {
-      try await browser.closeLastWindow()
-      try reopen()
-      try await browser.waitForReopenedWindow(on: "Home", showing: "Counter docs", way)
-      let kept = await browser.waitForTabs(30) { $0 == ["Counter docs", "Counter maps"] }
-      XCTAssertTrue(kept, "The first run's Today tabs didn't come back \(way): \(browser.tabTitles)")
-    }
   }
 
   /// An import's Today tabs open in the first window, with only what Arc

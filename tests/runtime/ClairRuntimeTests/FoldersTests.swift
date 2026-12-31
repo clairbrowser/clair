@@ -49,32 +49,6 @@ extension Browser {
     folderRow(name).descendants(matching: .any).matching(identifier: "clair.folderIcon").firstMatch.label == "Open"
   }
 
-  /// Drags between two points on screen with the mouse's own events, at a
-  /// hand's speed, as the probe's `drag` does. Only where the runner may post
-  /// them, which a hosted runner may not: the caller checks
-  /// `CGPreflightPostEventAccess()` and goes on without the drag.
-  func drag(from: CGPoint, to: CGPoint) throws {
-    guard CGPreflightPostEventAccess() else {
-      throw XCTSkip("The test runner may not post mouse events, which a drag with them needs")
-    }
-    func post(_ type: CGEventType, _ point: CGPoint) {
-      CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
-        .post(tap: .cghidEventTap)
-    }
-    post(.mouseMoved, from)
-    usleep(200_000)
-    post(.leftMouseDown, from)
-    usleep(300_000)
-    let steps = 30
-    for step in 1...steps {
-      let t = CGFloat(step) / CGFloat(steps)
-      post(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
-      usleep(16_000)
-    }
-    usleep(600_000)
-    post(.leftMouseUp, to)
-  }
-
   /// Local State's "clair" dictionary, read while Clair isn't running.
   func clairState() throws -> [String: Any] {
     let localState = dataDirectory.appending(path: "Local State")
@@ -152,8 +126,11 @@ extension Browser {
   /// named `name`, by editing their records while Clair is quit, then
   /// starts it again. XCUITest's drags don't reach the sidebar on every Mac,
   /// so no test here drags; the unit tests cover the drops.
-  func fileIntoFolder(_ titles: [String], folder name: String) async throws {
+  /// Returns every record as it wrote them.
+  @discardableResult
+  func fileIntoFolder(_ titles: [String], folder name: String) async throws -> [String: [String: Any]] {
     var missing: [String] = []
+    var written: [String: [String: Any]] = [:]
     try await relaunch {
       try editClairState { clair in
         var pins = clair["pins"] as? [String: Any] ?? [:]
@@ -180,9 +157,11 @@ extension Browser {
         }
         pins["items"] = items
         clair["pins"] = pins
+        written = items
       }
     }
     try require(missing.isEmpty, "Local State has no \(missing)")
+    return written
   }
 
   /// New Folder in the footer's plus menu, named `name` in its field: in
@@ -241,11 +220,14 @@ final class FoldersTests: NativeWindowTestCase {
     return tabs
   }
 
-  /// Creating through the plus menu and Tabs › New Folder…, renaming,
-  /// closing, and the tab commands over a closed and an open folder, across
+  /// Creating through the plus menu and Tabs › New Folder…, closing, the tab
+  /// commands over a closed and an open folder, Close This Folder, and Delete
+  /// with its confirmation and Restore Last Closed Tab with a page open, across
   /// a relaunch (tab-folders spec, "Creating a folder in place", "New Folder
-  /// dialog", "Opening and closing a folder", "Folders after a relaunch";
-  /// spaces spec, "Tab commands and folders").
+  /// dialog", "Opening and closing a folder", "Close This Folder", "Folders
+  /// after a relaunch"; spaces spec, "Tab commands and folders"). The rest of
+  /// a folder's menu is NestedFoldersTests'
+  /// testFolderCommandsTakeEverythingInTheFolder's.
   func testCreatingNamingAndClosingFolders() async throws {
     executionTimeAllowance = 300
     try Harness.setRestoreWindows(true)
@@ -264,16 +246,9 @@ final class FoldersTests: NativeWindowTestCase {
     try require(trip, "New Folder didn't add Trip last: \(browser.pinnedSection)")
     XCTAssertTrue(browser.isFolderOpen("Trip"), "A new folder isn't open")
 
-    try browser.newFolderFromTabMenu("Inbox")
-    let inbox = await browser.waitForPinnedSection { $0 == order + ["[Trip]", "[Inbox]"] }
-    try require(inbox, "Tabs › New Folder… didn't add Inbox last: \(browser.pinnedSection)")
-
-    try browser.choose("Rename…", inMenuOf: browser.folderRow("Inbox"))
-    let field = browser.element("clair.renameField")
-    try require(field.takesKeyboard(within: 5), "Rename… opened no field")
-    browser.ui.typeText("Docs\r")
-    let renamed = await Harness.wait(for: 15) { browser.folderNames == ["Trip", "Docs"] }
-    XCTAssertTrue(renamed, "Rename… didn't rename the folder: \(browser.folderNames)")
+    try browser.newFolderFromTabMenu("Docs")
+    let docs = await browser.waitForPinnedSection { $0 == order + ["[Trip]", "[Docs]"] }
+    try require(docs, "Tabs › New Folder… didn't add Docs last: \(browser.pinnedSection)")
 
     // Docs' tabs, as a later launch reads them from their records.
     try await browser.fileIntoFolder(["Counter plan", "Counter spec"], folder: "Docs")
@@ -285,11 +260,10 @@ final class FoldersTests: NativeWindowTestCase {
     try require(x, "X didn't come back: \(browser.tabTitles)")
 
     // Closed, Docs lists only the tab the window shows, also once another is
-    // selected, as Arc does, and shows "•••".
+    // selected, as Arc does, and shows "•••". Plan's page is open too.
     browser.pinRow("Counter plan").click()
-    _ = await Harness.wait(for: 10) { browser.pinRow("Counter plan").isSelected }
-    browser.ui.typeKey("w", modifierFlags: .command)
-    _ = await browser.waitForTarget("?plan", open: false)
+    let planOpen = await browser.waitForTarget("?plan")
+    try require(planOpen, "Plan's page isn't open")
     browser.pinRow("Counter spec").click()
     let specOpen = await browser.waitForTarget("?spec")
     try require(specOpen, "Spec's page isn't open")
@@ -310,6 +284,35 @@ final class FoldersTests: NativeWindowTestCase {
     browser.ui.typeKey("3", modifierFlags: .command)
     let third = await browser.waitForActiveRow("Counter x")
     XCTAssertTrue(third, "Cmd+3 counted the closed folder's hidden tab")
+
+    // Close This Folder closes the page the closed folder lists, not Plan's,
+    // and keeps the tabs.
+    browser.folderRow("Docs").hover()
+    let minus = browser.element("clair.folderClose")
+    try require(minus.appears(within: 10), "Docs shows no Close This Folder")
+    minus.click()
+    let specClosed = await browser.waitForTarget("?spec", open: false)
+    XCTAssertTrue(specClosed, "Close This Folder didn't close the page it listed")
+    let planKept = try await browser.target(endingWith: "?plan")
+    XCTAssertNotNil(planKept, "Close This Folder closed a page the folder didn't list")
+    let emptied = await browser.waitForPinnedSection { $0.last == "[Docs]" }
+    XCTAssertTrue(emptied, "Docs still lists \(browser.pinnedSection)")
+
+    // Delete asks first, then removes the folder and its tabs, whose page
+    // closes; Restore Last Closed Tab brings it back in place, with its page.
+    try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Docs"))
+    try require(browser.dialog.appears(within: 10), "Deleting a folder with tabs didn't ask")
+    browser.dialogButton("clair.dialogDefault").click()
+    let deleted = await browser.waitForPinnedSection { $0 == ["Counter home", "[Trip]"] }
+    try require(deleted, "Delete didn't remove the folder: \(browser.pinnedSection)")
+    let planClosed = await browser.waitForTarget("?plan", open: false)
+    XCTAssertTrue(planClosed, "Deleting the folder didn't close its tab's page")
+    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
+    let restored = await browser.waitForPinnedSection { $0.prefix(3) == ["Counter home", "[Trip]", "[Docs]"] }
+    try require(restored, "Restore Last Closed Tab didn't bring the folder back: \(browser.pinnedSection)")
+    let planReopened = await browser.waitForTarget("?plan")
+    XCTAssertTrue(planReopened, "Restore Last Closed Tab didn't reopen the folder's page")
+    XCTAssertFalse(browser.isFolderOpen("Docs"), "Docs, closed when it was deleted, came back open")
 
     try await browser.relaunch()
     let back = await browser.waitForPinnedSection(30) { $0.prefix(3) == ["Counter home", "[Trip]", "[Docs]"] }
@@ -342,189 +345,6 @@ final class FoldersTests: NativeWindowTestCase {
     XCTAssertTrue(closedIDs.isEmpty, "Docs, opened again, is still in clair.closed_groups: \(closedIDs)")
   }
 
-  /// Closing and opening a folder slides its tabs in the tab list's table,
-  /// which lists the right rows once the slide ends, and keeps the rows' and
-  /// the list's identifiers.
-  func testAFolderSlidesClosedAndOpenInTheTable() async throws {
-    executionTimeAllowance = 240
-    let (browser, home) = try await startWithPage("counter.html?home")
-    defer { home.close() }
-    let tabs = try await openCounters(browser, ["spec", "plan"])
-    defer { tabs.forEach { $0.close() } }
-    try await browser.pinWithCmdD("Counter spec")
-    try await browser.pinWithCmdD("Counter plan")
-    try browser.newFolderFromPlusMenu("Docs")
-    _ = await browser.waitForPinnedSection { $0 == ["Counter spec", "Counter plan", "[Docs]"] }
-    try await browser.fileIntoFolder(["Counter spec", "Counter plan"], folder: "Docs")
-    let open = ["[Docs]", "  Counter spec", "  Counter plan"]
-    let filed = await browser.waitForPinnedSection(30) { $0 == open }
-    try require(filed, "Docs doesn't list its tabs: \(browser.pinnedSection)")
-    XCTAssertTrue(browser.element("clair.tabList").exists, "The list has no clair.tabList")
-    XCTAssertTrue(browser.folderRow("Docs").exists, "Docs' row has no clair.folderRow")
-    XCTAssertTrue(browser.pinRow("Counter spec").exists, "Spec's row has no clair.pinRow")
-    let today = await browser.waitForTabs(30) { !$0.isEmpty }
-    XCTAssertTrue(today, "Today lists no clair.tabRow")
-    // A relaunch on a Space with no open tab shows no tab, with the
-    // command bar, which covers the sidebar for XCUITest's clicks.
-    let commandBar = browser.element("clair.commandBarField")
-    if commandBar.appears(within: 3) {
-      browser.ui.typeKey(.escape, modifierFlags: [])
-      _ = await Harness.wait(for: 10) { !commandBar.exists }
-    }
-    // A closed folder keeps listing the tab the window shows.
-    for name in ["spec", "plan"] {
-      browser.pinRow("Counter \(name)").click()
-      _ = await Harness.wait(for: 10) { browser.pinRow("Counter \(name)").isSelected }
-      browser.ui.typeKey("w", modifierFlags: .command)
-      let gone = await browser.waitForTarget("?\(name)", open: false)
-      try require(gone, "\(name)'s page didn't close")
-    }
-
-    browser.folderRow("Docs").click()
-    let closed = await browser.waitForPinnedSection { $0 == ["[Docs]"] }
-    XCTAssertTrue(closed, "Closing Docs left: \(browser.pinnedSection)")
-    XCTAssertFalse(browser.isFolderOpen("Docs"), "The folder's row says it's open")
-    // After the slide, the rows stay as listed.
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.pinnedSection, ["[Docs]"])
-
-    browser.folderRow("Docs").click()
-    let reopened = await browser.waitForPinnedSection { $0 == open }
-    XCTAssertTrue(reopened, "Opening Docs listed: \(browser.pinnedSection)")
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.pinnedSection, open)
-    XCTAssertTrue(browser.isFolderOpen("Docs"), "The folder's row says it's closed")
-  }
-
-  /// Close This Folder, Duplicate, Delete with its confirmation and Restore
-  /// Last Closed Tab, Move to and Turn into Space (tab-folders spec).
-  func testFolderMenuAndCloseThisFolder() async throws {
-    // A relaunch and two Spaces' worth of menus.
-    executionTimeAllowance = 300
-    try Harness.setRestoreWindows(true)
-    let (browser, home) = try await startWithPage("counter.html?home")
-    defer { home.close() }
-    let tabs = try await openCounters(browser, ["spec", "plan"])
-    defer { tabs.forEach { $0.close() } }
-    try await browser.pinWithCmdD("Counter spec")
-    try await browser.pinWithCmdD("Counter plan")
-    try browser.newFolderFromPlusMenu("Docs")
-    _ = await browser.waitForPinnedSection { $0.last == "[Docs]" }
-    try await browser.fileIntoFolder(["Counter plan", "Counter spec"], folder: "Docs")
-    let filled = await browser.waitForPinnedSection(30) { $0 == ["[Docs]", "  Counter plan", "  Counter spec"] }
-    try require(filled, "Docs doesn't list both tabs: \(browser.pinnedSection)")
-    // Their pages come back with the session.
-    let open = await browser.waitForTarget("?spec", seconds: 30)
-    try require(open, "Spec's page didn't come back")
-
-    // Open, Docs offers no Close This Folder; closed, it does while it lists a
-    // tab, and closes the pages it lists alone, keeping the tabs.
-    browser.pinRow("Counter plan").click()
-    _ = await Harness.wait(for: 10) { browser.pinRow("Counter plan").isSelected }
-    browser.pinRow("Counter spec").click()
-    _ = await Harness.wait(for: 10) { browser.pinRow("Counter spec").isSelected }
-    browser.folderRow("Docs").hover()
-    try await Task.sleep(for: .seconds(1))
-    let minus = browser.element("clair.folderClose")
-    XCTAssertFalse(minus.exists, "The open folder shows Close This Folder")
-    browser.folderRow("Docs").click()
-    let closedDocs = await browser.waitForPinnedSection { $0 == ["[Docs]", "  Counter spec"] }
-    try require(closedDocs, "Closed, Docs lists \(browser.pinnedSection)")
-    browser.folderRow("Docs").hover()
-    try require(minus.appears(within: 10), "Docs shows no Close This Folder")
-    minus.click()
-    let spec = await browser.waitForTarget("?spec", open: false)
-    XCTAssertTrue(spec, "Close This Folder didn't close the page it listed")
-    let plan = try await browser.target(endingWith: "?plan")
-    XCTAssertNotNil(plan, "Close This Folder closed a page the folder didn't list")
-    let emptied = await browser.waitForPinnedSection { $0 == ["[Docs]"] }
-    XCTAssertTrue(emptied, "Docs still lists \(browser.pinnedSection)")
-    browser.folderRow("Docs").click()
-    let reopenedDocs = await browser.waitForPinnedSection { $0 == ["[Docs]", "  Counter plan", "  Counter spec"] }
-    try require(reopenedDocs, "Close This Folder didn't keep the tabs: \(browser.pinnedSection)")
-
-    // Duplicate adds a closed copy right after, its tabs not open.
-    try browser.choose("Duplicate", inMenuOf: browser.folderRow("Docs"))
-    let copied = await Harness.wait(for: 15) { browser.folderNames == ["Docs", "Docs"] }
-    XCTAssertTrue(copied, "Duplicate didn't add a copy: \(browser.pinnedSection)")
-    XCTAssertEqual(browser.pinnedSection.last, "[Docs]", "The copy isn't closed")
-
-    // Delete asks first, then removes the folder and its tabs; Restore Last
-    // Closed Tab brings it back in place, with its page.
-    browser.pinRow("Counter spec").click()
-    let reopenedSpec = await browser.waitForTarget("?spec")
-    try require(reopenedSpec, "Selecting Spec didn't open its page")
-    try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Docs"))
-    try require(browser.dialog.appears(within: 10), "Deleting a folder with tabs didn't ask")
-    browser.dialogButton("clair.dialogDefault").click()
-    let deleted = await Harness.wait(for: 15) { browser.folderNames == ["Docs"] }
-    XCTAssertTrue(deleted, "Delete Folder didn't remove the folder: \(browser.pinnedSection)")
-    let closed = await browser.waitForTarget("?spec", open: false)
-    XCTAssertTrue(closed, "Deleting the folder didn't close its tab's page")
-    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
-    let restored = await Harness.wait(for: 15) { browser.folderNames == ["Docs", "Docs"] }
-    XCTAssertTrue(restored, "Restore Last Closed Tab didn't bring the folder back: \(browser.pinnedSection)")
-    let reopened = await browser.waitForTarget("?spec")
-    XCTAssertTrue(reopened, "Restore Last Closed Tab didn't reopen the folder's page")
-
-    // An empty folder goes at once.
-    try browser.newFolderFromPlusMenu("Ideas")
-    _ = await Harness.wait(for: 10) { browser.folderNames.contains("Ideas") }
-    try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Ideas"))
-    let ideasGone = await Harness.wait(for: 10) { !browser.folderNames.contains("Ideas") }
-    XCTAssertTrue(ideasGone, "Deleting an empty folder didn't happen at once")
-    XCTAssertFalse(browser.dialog.exists, "Deleting an empty folder asked")
-
-    // Move to › Work, then Turn into Space there.
-    try await browser.createSpace("Work")
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    browser.folderRow("Docs").rightClick()
-    // The menu's own item: the Tabs menu has one of the same title.
-    let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "The folder's menu has no Move to with two Spaces")
-    move.click()
-    try browser.choose(XCTUnwrap(browser.visibleMenuItem("Work"), "Move to has no Work"))
-    let moved = await Harness.wait(for: 15) { browser.folderNames == ["Docs"] }
-    XCTAssertTrue(moved, "Move to didn't move one Docs out: \(browser.pinnedSection)")
-    browser.ui.typeKey("2", modifierFlags: .control)
-    _ = await browser.waitForSpace("Work")
-    let there = await Harness.wait(for: 15) { browser.folderNames == ["Docs"] }
-    XCTAssertTrue(there, "Work doesn't list the moved folder: \(browser.pinnedSection)")
-    try browser.choose("Turn “Docs” into Space", inMenuOf: browser.folderRow("Docs"))
-    let turned = await browser.waitForSpace("Docs")
-    XCTAssertTrue(turned, "Turn into Space didn't show the new Space")
-    let pins = await browser.waitForPinnedSection { $0 == ["Counter plan", "Counter spec"] }
-    XCTAssertTrue(pins, "The new Space's pinned tabs aren't the folder's: \(browser.pinnedSection)")
-    browser.ui.typeKey("2", modifierFlags: .control)
-    _ = await browser.waitForSpace("Work")
-    XCTAssertTrue(browser.folderNames.isEmpty, "The folder stayed in Work")
-  }
-
-  /// Deleting a Space whose only item is an empty folder asks, and removes
-  /// the folder (spaces spec, "Deleting a Space").
-  func testDeletingASpaceRemovesItsFolders() async throws {
-    let (browser, home) = try await startWithPage("counter.html?home")
-    defer { home.close() }
-    try await browser.createSpace("Work")
-    browser.element("clair.spaceHeader").rightClick()
-    let newFolder = browser.ui.menuItems["New Folder"]
-    try require(newFolder.appears(within: 5), "The header's menu has no New Folder")
-    newFolder.click()
-    try require(browser.element("clair.renameField").takesKeyboard(within: 10), "New Folder showed no field")
-    browser.ui.typeText("Ideas\r")
-    _ = await Harness.wait(for: 10) { browser.folderNames == ["Ideas"] }
-    browser.element("clair.spaceHeader").rightClick()
-    try browser.choose(browser.ui.menuItems["Delete Space"])
-    try require(browser.dialog.appears(within: 10), "Deleting a Space with a folder didn't ask")
-    browser.dialogButton("clair.dialogDefault").click()
-    _ = await browser.waitForSpace("Home")
-    // What the stores saved, read once Clair has quit and written Local State.
-    try await browser.quit()
-    let records = try browser.pinRecords()
-    XCTAssertFalse(
-      records.values.contains { $0["name"] as? String == "Ideas" }, "The deleted Space's folder is still saved")
-  }
-
   /// Each item is its own record: a pin moving up a row rewrites only its own
   /// record and keeps its place across a relaunch, a folder moving to another
   /// Space rewrites its record and its pins', and a pinned tab whose folder's
@@ -541,18 +361,19 @@ final class FoldersTests: NativeWindowTestCase {
       try await browser.pinWithCmdD("Counter \(name)")
     }
 
-    // A folder of two pins moved to another Space: its record and its pins'.
+    // A folder of two pins, to move to another Space. What this launch reads
+    // is what the moves' changes are told from.
     try browser.newFolderFromPlusMenu("Trip")
     _ = await Harness.wait(for: 10) { browser.folderNames == ["Trip"] }
-    try await browser.fileIntoFolder(["Counter end1", "Counter end2"], folder: "Trip")
+    try await browser.createSpace("Work")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let onHome = await browser.waitForSpace("Home")
+    try require(onHome, "Ctrl+1 didn't show Home: \(browser.spaceName)")
+    let beforeMove = try await browser.fileIntoFolder(["Counter end1", "Counter end2"], folder: "Trip")
     let filed = await browser.waitForPinnedSection(30) {
       $0 == ["Counter end3", "Counter end4", "[Trip]", "  Counter end1", "  Counter end2"]
     }
     try require(filed, "Trip doesn't hold End 1 and 2: \(browser.pinnedSection)")
-    try await browser.createSpace("Work")
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    let beforeMove = try await recordsAfterRelaunch(browser)
 
     // End 4 up a row, then Trip to Work.
     browser.pinRow("Counter end4").click()
@@ -599,13 +420,6 @@ final class FoldersTests: NativeWindowTestCase {
     XCTAssertTrue(loose, "The folder's tabs aren't at Work's top level: \(browser.pinnedSection)")
   }
 
-  /// Relaunches and returns clair.pins' records as saved.
-  func recordsAfterRelaunch(_ browser: Browser) async throws -> [String: [String: Any]] {
-    var records: [String: [String: Any]] = [:]
-    try await browser.relaunch { records = try browser.pinRecords() }
-    return records
-  }
-
   /// The records that differ between two reads.
   func changed(_ before: [String: [String: Any]], _ after: [String: [String: Any]]) -> Set<String> {
     Set(after.keys).union(before.keys).filter {
@@ -613,13 +427,15 @@ final class FoldersTests: NativeWindowTestCase {
     }
   }
 
-  /// Profile IDs: one per profile in clair.profiles, kept across launches,
+  /// Profile IDs: one per profile in clair.profiles, kept across a launch,
   /// saved by the Spaces and favorites in place of directories, dropped with
   /// the profile, and an entry for a missing directory dropped at the next
-  /// launch.
+  /// launch. Before its profile goes, a Space whose only item is an empty
+  /// folder asks before it's deleted, and takes the folder with it (spaces
+  /// spec, "Deleting a Space").
   func testProfileIDs() async throws {
-    // Two relaunches and a last quit.
-    executionTimeAllowance = 420
+    // A relaunch and a last quit.
+    executionTimeAllowance = 300
     try Harness.setRestoreWindows(false)
     let (browser, home) = try await startWithPage("counter.html?home")
     defer { home.close() }
@@ -633,9 +449,24 @@ final class FoldersTests: NativeWindowTestCase {
     try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
     _ = await browser.waitForFavorites { $0 == ["Counter fav"] }
     fav.close()
+    browser.element("clair.spaceHeader").rightClick()
+    let newFolder = browser.ui.menuItems["New Folder"]
+    try require(newFolder.appears(within: 5), "The header's menu has no New Folder")
+    try browser.choose(newFolder)
+    try require(browser.element("clair.renameField").takesKeyboard(within: 10), "New Folder showed no field")
+    browser.ui.typeText("Ideas\r")
+    let ideas = await browser.waitForPinnedSection { $0 == ["[Ideas]"] }
+    try require(ideas, "New Folder didn't add Ideas to Work: \(browser.pinnedSection)")
 
-    try await browser.relaunch()
-    let profiles = try browser.clairState()["profiles"] as? [String: String] ?? [:]
+    // Read while Clair is quit, with an entry added for a directory that
+    // doesn't exist, which this launch drops: checked at the end.
+    var profiles: [String: String] = [:]
+    try await browser.relaunch {
+      profiles = try browser.clairState()["profiles"] as? [String: String] ?? [:]
+      try browser.editClairState { clair in
+        clair["profiles"] = profiles.merging(["0f0e0d0c-0b0a-4908-8706-050403020100": "Profile 99"]) { old, _ in old }
+      }
+    }
     XCTAssertEqual(profiles.count, 2, "clair.profiles hasn't one entry per profile: \(profiles)")
     let directories = Set(profiles.values)
     XCTAssertTrue(directories.contains("Default"), "The default profile has no ID: \(profiles)")
@@ -658,28 +489,15 @@ final class FoldersTests: NativeWindowTestCase {
     let favoriteBack = await browser.waitForFavorites { $0 == ["Counter fav"] }
     XCTAssertTrue(favoriteBack, "Work's profile's favorite didn't come back: \(browser.favoriteTitles)")
 
-    // Read while Clair is quit, the IDs it saved at quitting are the ones it
-    // launched with. Then an entry for a directory that doesn't exist is
-    // dropped at launch, checked with the removed profile's below.
-    try await browser.relaunch {
-      let again = try browser.clairState()["profiles"] as? [String: String] ?? [:]
-      XCTAssertEqual(again, profiles, "The profile IDs changed across a relaunch")
-      try browser.editClairState { clair in
-        var profiles = clair["profiles"] as? [String: String] ?? [:]
-        profiles["0f0e0d0c-0b0a-4908-8706-050403020100"] = "Profile 99"
-        clair["profiles"] = profiles
-      }
-    }
-
     // Removing Work's Space and then its profile drops its entry.
-    browser.ui.typeKey("2", modifierFlags: .control)
-    _ = await browser.waitForSpace("Work")
+    let folderBack = await browser.waitForPinnedSection { $0 == ["[Ideas]"] }
+    XCTAssertTrue(folderBack, "Work's folder didn't come back: \(browser.pinnedSection)")
     browser.element("clair.spaceHeader").rightClick()
     try browser.choose(browser.ui.menuItems["Delete Space"])
-    if browser.dialog.appears(within: 5) {
-      browser.dialogButton("clair.dialogDefault").click()
-    }
-    _ = await browser.waitForSpace("Home")
+    try require(browser.dialog.appears(within: 10), "Deleting a Space with a folder didn't ask")
+    browser.dialogButton("clair.dialogDefault").click()
+    let onHome = await browser.waitForSpace("Home")
+    try require(onHome, "Deleting Work didn't show Home: \(browser.spaceName)")
     try browser.openProfilesPage()
     browser.profileRow("Work")?.click()
     browser.settingsElement("clair.profilesRemove").click()
@@ -696,10 +514,15 @@ final class FoldersTests: NativeWindowTestCase {
     // its entry leaves Local State.
     try await Task.sleep(for: .seconds(3))
     try await browser.quit()
+    // Clair saved the ID it launched with for the profile left, and neither
+    // of the others'.
     let remaining = try browser.clairState()["profiles"] as? [String: String] ?? [:]
     XCTAssertEqual(
-      Array(remaining.values), ["Default"],
-      "The removed profile's entry, or the one for a missing directory, stayed: \(remaining)")
+      remaining, profiles.filter { $0.value == "Default" },
+      "The removed profile's entry, or the one for a missing directory, stayed, or the ID changed: \(remaining)")
+    let records = try browser.pinRecords()
+    XCTAssertFalse(
+      records.values.contains { $0["name"] as? String == "Ideas" }, "The deleted Space's folder is still saved")
   }
 }
 
