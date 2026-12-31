@@ -104,11 +104,20 @@ write_plist "$stray/Contents/Info.plist" org.sparkle-project.Sparkle.Updater Upd
 expect "an app outside Sparkle.framework still needs Clair's prefix" fail "$app" "Updater.app has identifier"
 
 for string in "Application Support/Chromium/NativeMessagingHosts" "Chromium Apps.localized" \
-  "/Library/Google/Chrome/CloudManagementEnrollmentToken"; do
+  "/Library/Google/Chrome/CloudManagementEnrollmentToken" "/Library/Google/Chrome" \
+  "/Library/Google/Chrome/NativeMessagingHosts/Other"; do
   app="$(make_app "$workdir/foreign" Clair com.clairbrowser.clair Clair 15.6 com.clairbrowser.clair.helper arm64.bin)"
   printf '%s' "$string" >>"$app/Contents/Frameworks/Clair Framework.framework/Versions/A/Clair Framework"
   expect "a framework naming '$string' fails" fail "$app" "names another browser's location"
 done
+
+# Strings in a framework end with a zero byte.
+app="$(make_app "$workdir/hosts" Clair com.clairbrowser.clair Clair 15.6 com.clairbrowser.clair.helper arm64.bin)"
+framework="$app/Contents/Frameworks/Clair Framework.framework/Versions/A/Clair Framework"
+printf '/Library/Google/Chrome/NativeMessagingHosts\0next\0' >>"$framework"
+expect "a framework naming Chrome's native messaging folder passes" pass "$app"
+printf '/Library/Google/Chrome/CloudManagementEnrollmentToken\0' >>"$framework"
+expect "a framework naming that folder and another of Chrome's fails" fail "$app" "location: Library/Google/Chrome/CloudManagementEnrollmentToken"
 
 app="$(make_app "$workdir/noframework" Clair com.clairbrowser.clair Clair 15.6 com.clairbrowser.clair.helper arm64.bin)"
 rm "$app/Contents/Frameworks/Clair Framework.framework/Versions/A/Clair Framework"

@@ -2,13 +2,13 @@
 
 ## 1. Native messaging hosts registered for Chrome
 
-- [ ] 1.1 Add `engine/patches/clair/native-messaging-hosts.patch` after `clair/data-paths.patch` in `engine/patches/series`: Chrome's two folders in place of Clair's, and the skip of `com.apple.passwordmanager` (design D1, D4, D6). Its header gives the reasons, says that Chromium's launch now creates Chrome's folder for the user (design D2), and says when the skip can go. In the same step, take the native messaging hunk and its header line out of `data-paths.patch`. Verify that the whole series applies with no fuzz on a copy of the patched tree.
-- [ ] 1.2 In `scripts/package/verify-app.sh`, allow exactly `Library/Google/Chrome/NativeMessagingHosts` and fail on any other string that starts with `Library/Google/Chrome` (design D7). Add both cases to `verify-app.test.sh`, and verify with that test and `shellcheck -S warning`.
+- [x] 1.1 Add `engine/patches/clair/native-messaging-hosts.patch` after `clair/data-paths.patch` in `engine/patches/series`: Chrome's two folders in place of Clair's, and the skip of `com.apple.passwordmanager` (design D1, D4, D6). Its header gives the reasons, says that Chromium's launch now creates Chrome's folder for the user (design D2), and says when the skip can go. In the same step, take the native messaging hunk and its header line out of `data-paths.patch`. Verify that the whole series applies with no fuzz on a copy of the patched tree.
+- [x] 1.2 In `scripts/package/verify-app.sh`, allow exactly `Library/Google/Chrome/NativeMessagingHosts` and fail on any other string that starts with `Library/Google/Chrome` (design D7). Add both cases to `verify-app.test.sh`, and verify with that test and `shellcheck -S warning`.
 
 ## 2. The brand in client hints
 
-- [ ] 2.1 Add `engine/patches/helium/chrome-ua-brand.patch` to the series (design D5, D6), crediting Helium. Verify that the series still applies with no fuzz.
-- [ ] 2.2 Record in `docs/product.md` that Clair names itself "Google Chrome" in client hints, and why. Verify that it agrees with the `app-identity` delta.
+- [x] 2.1 Add `engine/patches/helium/chrome-ua-brand.patch` to the series (design D5, D6), crediting Helium. Verify that the series still applies with no fuzz.
+- [x] 2.2 Record in `docs/product.md` that Clair names itself "Google Chrome" in client hints, and why. Verify that it agrees with the `app-identity` delta.
 
 ## 3. The engine and the runtime test
 

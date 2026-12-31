@@ -142,13 +142,13 @@ fi
 # --- other browsers' folders ------------------------------------------------------
 # Clair keeps to its own data and configuration (engine/patches/clair/data-paths.patch), and
 # no-first-run-page.patch keeps ungoogled-chromium's first run page, which names Chromium's
-# folder, out of the build. A Chromium update could add these back.
+# folder, out of the build. A Chromium update could add these back. The one folder of
+# Chrome's that Clair uses is for native messaging hosts (native-messaging-hosts.patch).
 foreign_strings=(
   "Application Support/Chromium"
   "Chromium Initial Preferences"
   "Chromium Apps.localized"
   "Google Chrome Brand.plist"
-  "Library/Google/Chrome"
   "Chrome Cloud Enrollment"
   ".org.chromium.Chromium.unexportable-keys"
 )
@@ -162,6 +162,12 @@ while IFS= read -r -d '' file; do
       found=$((found + 1))
     fi
   done
+  while IFS= read -r string; do
+    if [[ "$string" != "Library/Google/Chrome/NativeMessagingHosts" ]]; then
+      fail "Clair Framework names another browser's location: $string"
+      found=$((found + 1))
+    fi
+  done < <(LC_ALL=C grep -aoE 'Library/Google/Chrome[[:print:]]*' "$file" | sort -u)
   if (( found == 0 )); then
     pass "Clair Framework names no other browser's locations"
   fi
