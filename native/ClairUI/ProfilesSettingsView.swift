@@ -411,7 +411,9 @@ struct ProfilesSettingsView: View {
               Image(systemName: "arrow.right").foregroundStyle(Color.accentColor)
             }
             .padding(.horizontal, 12)
-            .frame(height: 36)
+            // Taller when a longer language's title takes a second line.
+            .padding(.vertical, 7)
+            .frame(minHeight: 36)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)

@@ -11,8 +11,6 @@ import SwiftUI
 /// rows are its content, "Add Rule" its leading button, and Cancel, which
 /// turns into "Discard Changes" over unsaved edits, and Done its buttons.
 enum LinkRulesDialog {
-  /// Dia's dialog is 640 pt wide.
-  static let width: CGFloat = 640
   static let doneTitle = String(
     localized: "Done", bundle: #bundle, comment: "Button that closes a dialog, keeping its changes.")
   static let cancelTitle = String(
@@ -42,10 +40,11 @@ enum LinkRulesDialog {
   static func page(state: LinkRulesState) -> ClairDialogPage {
     ClairDialogPage(
       title: LinkRulesState.title,
-      content: AnyView(LinkRulesList(state: state, width: ClairDialogView.contentWidth(forCardWidth: width))),
+      content: AnyView(
+        LinkRulesList(state: state, width: ClairDialogView.contentWidth(forCardWidth: LinkRulesLayout.current.width))),
       buttons: buttons(for: state),
       leadingButton: addRuleButton(for: state),
-      width: width)
+      width: LinkRulesLayout.current.width)
   }
 
   /// Cancel, or the red Discard Changes, then Done. Neither answers by
@@ -94,6 +93,46 @@ enum LinkRulesDialog {
   }
 }
 
+/// The widths that follow the language: Dia's, or wider when a row's words and
+/// menus need more to show whole. Every row has the same, so their controls
+/// line up.
+struct LinkRulesLayout {
+  /// The match menu, as wide as its widest option: Dia's 142 pt at least.
+  let matchMenuWidth: CGFloat
+  /// The dialog's card, wide enough for a row that shows "Choose a Space":
+  /// Dia's 640 pt at least.
+  let width: CGFloat
+
+  static let fieldWidth: CGFloat = 186
+  static let removeWidth: CGFloat = 22
+  static let spacing: CGFloat = 8
+  static let padding = EdgeInsets(top: 0, leading: 11, bottom: 0, trailing: 8)
+  static let fontSize: CGFloat = 13
+  /// What a borderless menu adds to its title: its arrows and the room
+  /// around them.
+  private static let menuChrome: CGFloat = 20
+
+  /// The rows' own: the language can't change while Clair runs.
+  static let current = LinkRulesLayout(
+    open: LinkRuleRow.open, matches: LinkRuleMatch.menuOrder.map(\.title), inWord: LinkRuleRow.inWord,
+    chooseSpace: LinkRulesState.chooseSpace)
+
+  init(open: String, matches: [String], inWord: String, chooseSpace: String) {
+    matchMenuWidth = max(142, (matches.map(Self.textWidth).max() ?? 0) + Self.menuChrome)
+    let views = [
+      Self.textWidth(open), matchMenuWidth, Self.fieldWidth, Self.textWidth(inWord),
+      Self.textWidth(chooseSpace) + Self.menuChrome, Self.removeWidth,
+    ]
+    let row =
+      Self.padding.leading + views.reduce(0, +) + CGFloat(views.count - 1) * Self.spacing + Self.padding.trailing
+    width = max(640, row + ClairDialogView.width - ClairDialogView.contentWidth)
+  }
+
+  private static func textWidth(_ text: String) -> CGFloat {
+    ceil((text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: fontSize)]).width)
+  }
+}
+
 /// The list area: Dia's grey rounded area holding a row per rule, separated
 /// by inset hairlines, or the empty state's message, then the error line.
 struct LinkRulesList: View {
@@ -138,7 +177,10 @@ struct LinkRulesList: View {
         Text(error)
           .font(.system(size: 13))
           .foregroundStyle(Color(nsColor: .systemOrange))
-          .frame(height: 25, alignment: .bottom)
+          // On as many lines as a longer language needs.
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, 9)
+          .frame(minHeight: 25, alignment: .bottom)
           .accessibilityIdentifier("clair.linkRulesError")
       }
     }
@@ -202,19 +244,24 @@ private struct LinkRuleRow: View {
   let row: LinkRulesState.Row
   var focusedField: FocusState<LinkRulesState.Row.ID?>.Binding
 
+  // The row reads as one sentence around its controls. "Open" has its own
+  // key: as a folder's state, VoiceOver reads the same English.
+  static let open = String(
+    localized: "Link rule row: Open", defaultValue: "Open", bundle: #bundle,
+    comment: """
+      Link Rules dialog: the word that starts each rule's row, which reads “Open [URLs containing] \
+      [example.com] in [Space]”, the brackets being a menu, a field and a menu. A verb.
+      """)
+  static let inWord = String(
+    localized: "in", bundle: #bundle,
+    comment: """
+      Link Rules dialog: the word between a rule's field and its Space menu, in a row that reads “Open \
+      [URLs containing] [example.com] in [Space]”.
+      """)
+
   var body: some View {
-    HStack(spacing: 8) {
-      // The row reads as one sentence around its controls. "Open" has its own
-      // key: as a folder's state, VoiceOver reads the same English.
-      Text(
-        String(
-          localized: "Link rule row: Open", defaultValue: "Open", bundle: #bundle,
-          comment: """
-            Link Rules dialog: the word that starts each rule's row, which reads “Open [URLs containing] \
-            [example.com] in [Space]”, the brackets being a menu, a field and a menu. A verb.
-            """)
-      )
-      .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
+    HStack(spacing: LinkRulesLayout.spacing) {
+      word(Self.open)
       Picker(
         String(
           localized: "Match", bundle: #bundle,
@@ -228,14 +275,14 @@ private struct LinkRuleRow: View {
       .labelsHidden()
       .pickerStyle(.menu)
       .buttonStyle(.borderless)
-      .frame(width: 142, alignment: .leading)
+      .frame(width: LinkRulesLayout.current.matchMenuWidth, alignment: .leading)
       .accessibilityIdentifier("clair.linkRuleMatch")
       TextField(
         row.match.placeholder ?? "",
         text: Binding(get: { row.text }, set: { state.setText($0, of: row.id) })
       )
       .textFieldStyle(.roundedBorder)
-      .frame(width: 186)
+      .frame(width: LinkRulesLayout.fieldWidth)
       .focused(focusedField, equals: row.id)
       .onSubmit {
         state.finishEditing(row.id)
@@ -247,23 +294,18 @@ private struct LinkRuleRow: View {
           comment: "Link Rules dialog: what VoiceOver reads for a rule's field, which holds a domain or address.")
       )
       .accessibilityIdentifier("clair.linkRuleText")
-      Text(
-        "in", bundle: #bundle,
-        comment: """
-          Link Rules dialog: the word between a rule's field and its Space menu, in a row that reads “Open \
-          [URLs containing] [example.com] in [Space]”.
-          """
-      )
-      .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
-      Spacer(minLength: 4)
+      word(Self.inWord)
+      // In the room that's left, where a Space's name too long for it is
+      // truncated.
       spacePicker
+        .frame(maxWidth: .infinity, alignment: .trailing)
       Button {
         state.remove(row.id)
       } label: {
         Image(systemName: "xmark")
           .font(.system(size: 11, weight: .semibold))
           .foregroundStyle(.secondary)
-          .frame(width: 22, height: 22)
+          .frame(width: LinkRulesLayout.removeWidth, height: 22)
           .contentShape(Rectangle())
       }
       .buttonStyle(.borderless)
@@ -271,11 +313,16 @@ private struct LinkRuleRow: View {
       .accessibilityLabel(LinkRulesState.removeLabel)
       .accessibilityIdentifier("clair.linkRuleRemove")
     }
-    .font(.system(size: 13))
-    .padding(.leading, 11)
-    .padding(.trailing, 8)
+    .font(.system(size: LinkRulesLayout.fontSize))
+    .padding(LinkRulesLayout.padding)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("clair.linkRule")
+  }
+
+  private func word(_ text: String) -> some View {
+    Text(text)
+      .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
+      .fixedSize()
   }
 
   /// The Spaces, under their profiles' names when there's more than one
@@ -311,7 +358,6 @@ private struct LinkRuleRow: View {
     .labelsHidden()
     .pickerStyle(.menu)
     .buttonStyle(.borderless)
-    .fixedSize()
     .accessibilityIdentifier("clair.linkRuleSpace")
   }
 

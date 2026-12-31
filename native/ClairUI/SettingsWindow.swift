@@ -359,13 +359,15 @@ struct LinksSettingsView: View {
 }
 
 /// A row of a label and a button, centred in its card. The grouped form's own
-/// layout sets such a row 1.75 pt above the card's centre.
+/// layout sets such a row 1.75 pt above the card's centre. The button keeps its
+/// title whole, and the label wraps when there's no room for both.
 struct CenteredButtonRowStyle: LabeledContentStyle {
   func makeBody(configuration: Configuration) -> some View {
     HStack(alignment: .center) {
       configuration.label
       Spacer(minLength: 8)
       configuration.content
+        .fixedSize()
     }
   }
 }
