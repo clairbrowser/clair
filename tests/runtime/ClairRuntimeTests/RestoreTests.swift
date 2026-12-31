@@ -260,6 +260,13 @@ final class RestoreTests: NativeWindowTestCase {
     let removed = await Harness.wait(for: 10) { (board.value as? String ?? "").isEmpty }
     XCTAssertTrue(removed, "Remove Icon left the favorite's icon: \(board.value ?? "none")")
     XCTAssertEqual(browser.icons(ofTabs: "Board"), ["📌", "📌"], "Remove Icon changed the copies' icons")
+    // Nor does the page it had then, as Restore Last Closed Tab brings it back.
+    browser.ui.typeKey("t", modifierFlags: [.command, .shift])
+    let reopened = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "counter.html?b") == 2 }
+    try require(reopened, "Restore Last Closed Tab didn't reopen the favorite's page")
+    let shown = await Harness.wait(for: 15) { board.isSelected }
+    XCTAssertTrue(shown, "The favorite's page came back apart from it")
+    XCTAssertEqual(board.value as? String ?? "", "", "The page's return brought the removed icon back")
   }
 
   func testRestoringOnKeepsSpacesAndClosedTabs() async throws {
