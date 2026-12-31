@@ -204,18 +204,16 @@ final class ExportMenu: NSObject {
       flow.chooseDestination = { name, done in
         ExportDialog.chooseDestination(named: name, on: window, done: done)
       }
-      flow.prepareWindow = { ready in
+      flow.prepareWindow = { [weak flow] ready in
         // With incognito or guest windows alone, the engine has no window to
         // bring the profiles' tabs back in.
         if BrowserWindowController.hasRegularWindow {
           ready()
         } else {
-          MenuDialog.openWindow { _ in
-            // The dialog's window stays in front, for its progress and its
-            // end.
-            window?.makeKeyAndOrderFront(nil)
-            ready()
-          }
+          // The new window comes forward, and again once its tabs are back,
+          // so the dialog's does when there's something to read on it.
+          flow?.onEnd = { window?.makeKeyAndOrderFront(nil) }
+          MenuDialog.openWindow { _ in ready() }
         }
       }
       return ExportDialog.show(flow, on: controller.dialogs)

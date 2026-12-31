@@ -42,6 +42,9 @@ final class ExportFlow {
   /// Today tabs through. Without it, one is taken to be.
   @ObservationIgnored var prepareWindow: (@MainActor (_ ready: @escaping @MainActor () -> Void) -> Void)?
 
+  /// Called as the export ends, whether or not it saved the file.
+  @ObservationIgnored var onEnd: (@MainActor () -> Void)?
+
   @ObservationIgnored private let host: any ClairHost
   @ObservationIgnored private let settings: @MainActor () -> ClairSettings
   @ObservationIgnored private let temporaryDirectory: URL
@@ -108,6 +111,7 @@ final class ExportFlow {
       guard let self else { return }
       let exported = await write(profileIDs, to: file)
       step = exported ? .complete : .failed
+      onEnd?()
     }
   }
 

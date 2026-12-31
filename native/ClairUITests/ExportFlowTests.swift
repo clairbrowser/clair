@@ -92,8 +92,11 @@ struct ExportFlowTests {
     let snapshot = host.exportSnapshot
     host.exportSnapshot = { _ in nil }
     let unread = flow()
+    var ends = 0
+    unread.onEnd = { ends += 1 }
     unread.export(to: file)
     await unread.exportTask?.value
+    #expect(ends == 1)
     #expect(unread.step == .failed)
     #expect(!FileManager.default.fileExists(atPath: file.path))
 
