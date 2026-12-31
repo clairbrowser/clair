@@ -178,12 +178,8 @@ final class FavoriteTileView: TitledElementView {
     setAccessibilityIdentifier(content.isSplit ? "clair.favoriteSplitTile" : "clair.favoriteTile")
     setAccessibilityLabel(content.pages.map(\.title).joined(separator: ", "))
     setAccessibilitySelected(content.isSelected)
-    // The tile stands for its icon, whose custom one VoiceOver reads.
-    if case .emoji(let emoji)? = content.pages.first?.icon, !content.isSplit {
-      setAccessibilityValue(emoji)
-    } else {
-      setAccessibilityValue(nil)
-    }
+    // A split's two pages each say their own.
+    setAccessibilityValue(content.isSplit ? nil : content.pages.first.flatMap(Self.spokenIcon))
     onAccessibilityPress = content.open
     // A split's two pages each say their own.
     titleTooltip = content.isSplit ? nil : content.pages.first.map { TitleTooltip(title: $0.title) }
@@ -204,6 +200,12 @@ final class FavoriteTileView: TitledElementView {
     if notes.isHidden == showsNotes { notes.isHidden = !showsNotes }
     notes.isPlaying = showsNotes
     updateFill(animated: false)
+  }
+
+  /// What VoiceOver reads for a page's icon, which the tile or its chip stands
+  /// for: a custom one.
+  private static func spokenIcon(of page: Page) -> String? {
+    if case .emoji(let emoji)? = page.icon { emoji } else { nil }
   }
 
   private func showIconPicker(_ edit: TabIconEdit?) {
@@ -227,6 +229,7 @@ final class FavoriteTileView: TitledElementView {
     }
     for (chip, page) in zip(chips, content.pages) {
       chip.setAccessibilityLabel(page.title)
+      chip.setAccessibilityValue(Self.spokenIcon(of: page))
       chip.titleTooltip = TitleTooltip(title: page.title)
     }
   }

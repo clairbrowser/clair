@@ -27,6 +27,16 @@ struct TabIconTests {
     #expect(w.model.tabs.first?.customIcon == nil)
   }
 
+  @Test func pinningASplitKeepsItsPagesIcons() {
+    let w = PinWindow()
+    let news = w.browser.addTab(title: "News", url: "https://news.example/")
+    let docs = w.browser.addTab(title: "Docs", url: "https://docs.example/")
+    w.controller.setIcon("🗞️", for: .tab(news.tabID))
+    w.browser.split(tab: news.tabID, with: docs.tabID, side: .trailing)
+    w.controller.pin(tab: news.tabID)
+    #expect(w.model.pinnedItems.first?.split?.pins.map(\.customIcon) == ["🗞️", nil])
+  }
+
   /// "A pinned tab whose page isn't open": its copy shows, with its name and
   /// icon, and it stays closed.
   @Test func duplicatingAClosedPinnedTabKeepsItsNameAndIcon() throws {
@@ -169,9 +179,23 @@ struct TabIconPickerTests {
     expectSoundLayout(of: tile(picking: true), sizes: [31, 484].map { NSSize(width: $0, height: 47) })
   }
 
+  /// A favorited split's segments each say their page's icon.
+  @Test func aSplitsTileReadsEachPagesIcon() {
+    let tile = FavoriteTileView()
+    tile.show(
+      FavoriteTileView.Content(
+        id: "split",
+        pages: [("News", TabIcon.emoji("🗞️")), ("Docs", nil)].map {
+          FavoriteTileView.Page(title: $0.0, icon: $0.1, menu: { [] })
+        }, isSelected: false, peek: nil, dragItem: .pin("news"), open: {}))
+    let chips = (tile.accessibilityChildren() ?? []).compactMap { $0 as? NSView }
+    #expect(chips.map { $0.accessibilityValue() as? String } == ["🗞️", nil])
+    #expect(tile.accessibilityValue() == nil)
+  }
+
   /// A cell or a tile given another tab, or whose edit ended, puts the picker
   /// away; its own row's change keeps it.
-  @Test func thePickerGoesWithItsTab() throws {
+  @Test func thePickerGoesWithItsTab() async throws {
     let row = TabCell(frame: .zero)
     func show(_ id: TabID, edit: TabIconEdit?) {
       row.show(
@@ -183,7 +207,10 @@ struct TabIconPickerTests {
     show(1, edit: TabIconEdit(target: .tab(1), icon: "🍎", actions: nil))
     #expect(row.iconPicker === picker && picker.picker.icon == "🍎" && picker.picker.isPicking)
     show(2, edit: nil)
-    #expect(row.iconPicker == nil && picker.superview == nil && !picker.picker.isPicking)
+    #expect(row.iconPicker == nil)
+    // It gives the keyboard up a turn later.
+    for _ in 0..<100 where picker.superview != nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(picker.superview == nil && !picker.picker.isPicking)
   }
 
   /// The tile follows the model: the picker, and then the icon.

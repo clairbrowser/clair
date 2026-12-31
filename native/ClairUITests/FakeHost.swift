@@ -975,8 +975,12 @@ final class FakeHost: NSObject, ClairHost {
     setList(
       list(lead.spaceID).filter { ![lead.tabID, trail.tabID, lead.peekID, trail.peekID].contains($0.tabID) },
       inSpace: lead.spaceID)
-    bind(ids[0], to: lead)
-    bind(ids[1], to: trail)
+    for (id, tab) in zip(ids, [lead, trail]) {
+      // Each pin takes its tab's name and icon, as in the engine.
+      records[id]?.name = tab.name
+      records[id]?.customIcon = tab.customIcon
+      bind(id, to: tab)
+    }
   }
 
   /// Makes a pinned tab and a Today tab a pinned split in the pinned tab's

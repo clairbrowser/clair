@@ -32,9 +32,13 @@ final class TabIconPicker: NSView {
   /// one, which `place` puts over the icon and lays out. Nil without an edit.
   static func show(_ edit: TabIconEdit?, in current: TabIconPicker?, place: (TabIconPicker) -> Void) -> TabIconPicker? {
     if let current, current.target != edit?.target {
-      // Its row or tile shows another tab now, or something else ended it.
-      current.picker.cancelPicking()
-      current.removeFromSuperview()
+      // Its row or tile shows another tab now, or something else ended it. The
+      // keyboard moves a turn later: this may be a layout pass.
+      current.alphaValue = 0
+      DispatchQueue.main.async {
+        current.picker.cancelPicking()
+        current.removeFromSuperview()
+      }
     }
     guard let edit else { return nil }
     if let current, current.target == edit.target {
