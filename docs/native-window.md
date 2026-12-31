@@ -239,6 +239,8 @@ Every piece of text `ClairUI` shows comes from one Xcode String Catalog, `native
   3. For each language they cover, run `crowdin upload translations -l <Crowdin id> --import-eq-suggestions` (after `crowdin login`; add `--dryrun` first to see what it would import). It imports the catalog's translations in that language, unapproved unless `--auto-approve-imported` is given, and leaves Crowdin's English untouched.
   4. Discard the local changes: `git restore native/ClairUI/Localizable.xcstrings`.
 
+  The catalog has to hold every translation the language already has on `main`, not only the new ones: with `--import-eq-suggestions`, Crowdin takes a string without an entry as its English, which then covers the string's translation. Importing again doesn't undo it, since Crowdin skips a translation it already has: each English one has to be deleted in Crowdin.
+
   Without `--import-eq-suggestions` Crowdin skips every translation that reads the same as its English, such as "OK", and a string with substitutions whose own format stays `%1$@, %2$#@tabs@` then comes back with an empty format.
 - **The doubled-strings pass.** `tests/probe/launch-clair.sh --double-strings` launches the test copy with `NSDoubleLocalizedStrings`, which shows every string that goes through a lookup twice ("Close Tab Close Tab") and leaves text that bypasses the catalog single. Walk every surface: the sidebar and its menus, the menu bar, the toolbar, the command bar, Settings, each dialog and prompt, the import flow, the update prompts and About.
   - Clair's text shown once is a missing lookup. Other text that stays single is Chromium's, macOS's, a name or a page's.
