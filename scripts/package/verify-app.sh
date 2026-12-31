@@ -123,16 +123,17 @@ fi
 
 machos=0
 bad_machos=0
-while IFS= read -r -d '' file; do
-  [[ -L "$file" ]] && continue
-  grep -q 'Mach-O' <<<"$(file -b "$file")" || continue
+# One run of file for them all, which prints a path, a NUL and what it is. A
+# universal binary gets a line for each architecture too, with no such path.
+while IFS= read -r -d '' file && IFS= read -r kind; do
+  [[ "$kind" == *Mach-O* && -f "$file" ]] || continue
   machos=$((machos + 1))
   archs="$(lipo -archs "$file" 2>/dev/null)"
   if [[ "$archs" != "arm64" ]]; then
     fail "${file#"$app"/} has architectures '$archs', expected only arm64"
     bad_machos=$((bad_machos + 1))
   fi
-done < <(find "$app" -type f -print0)
+done < <(find "$app" -type f -print0 | xargs -0 file -0 --)
 if (( machos == 0 )); then
   fail "no Mach-O files found"
 elif (( bad_machos == 0 )); then
@@ -156,18 +157,15 @@ frameworks=0
 while IFS= read -r -d '' file; do
   frameworks=$((frameworks + 1))
   found=0
-  for string in "${foreign_strings[@]}"; do
-    if grep -aqF -- "$string" "$file"; then
-      fail "Clair Framework names another browser's location: $string"
-      found=$((found + 1))
-    fi
-  done
+  # One pass of the 250 MB binary: a grep for each string takes 4 s.
   while IFS= read -r string; do
     if [[ "$string" != "Library/Google/Chrome/NativeMessagingHosts" ]]; then
       fail "Clair Framework names another browser's location: $string"
       found=$((found + 1))
     fi
-  done < <(LC_ALL=C grep -aoE 'Library/Google/Chrome[[:print:]]*' "$file" | sort -u)
+  done < <(LC_ALL=C perl -0777 -ne '
+    BEGIN { $names = join "|", map { quotemeta } splice(@ARGV, 1) }
+    print "$1\n" while m{($names|Library/Google/Chrome[\x20-\x7e]*)}g' "$file" "${foreign_strings[@]}" | sort -u)
   if (( found == 0 )); then
     pass "Clair Framework names no other browser's locations"
   fi
