@@ -137,7 +137,9 @@ struct FindBarTests {
     _ = try open("clair")
     #expect(log.calls == ["find clair true"])
     let empty = FindBarView(text: "", model: model, actions: log)
-    window.contentView?.addSubview(empty)
+    // Constrained, as the window places it: a bar kept at its zero frame logs
+    // conflicts when it is laid out, which another test's layout check can read.
+    window.contentView?.addSubview(constrained: empty)
     #expect(log.calls == ["find clair true"])
   }
 
