@@ -54,6 +54,7 @@ constexpr char kOrderKey[] = "order";
 constexpr char kURLKey[] = "url";
 constexpr char kTitleKey[] = "title";
 constexpr char kNameKey[] = "name";
+constexpr char kCustomIconKey[] = "icon";
 constexpr char kIconDirName[] = "Clair Pin Icons";
 constexpr char kIconExtension[] = ".png";
 
@@ -64,6 +65,23 @@ std::string Clean(std::string_view text, size_t max) {
   std::string cut;
   base::TruncateUTF8ToByteSize(trimmed, max, &cut);
   return cut;
+}
+
+TabLook CleanLook(const TabLook& look) {
+  return {.name = Clean(look.name, ClairPinStore::kMaxNameLength),
+          .icon = ClairSpaceStore::CleanIcon(look.icon)};
+}
+
+// The custom name and icon of a stored pin.
+TabLook LookIn(const base::DictValue& item) {
+  TabLook look;
+  if (const std::string* name = item.FindString(kNameKey)) {
+    look.name = *name;
+  }
+  if (const std::string* icon = item.FindString(kCustomIconKey)) {
+    look.icon = *icon;
+  }
+  return CleanLook(look);
 }
 
 bool IsPinID(std::string_view id) {
@@ -384,9 +402,7 @@ void ClairPinStore::Load() {
         if (const std::string* title = item->FindString(kTitleKey)) {
           pin.title = Clean(*title, kMaxTitleLength);
         }
-        if (const std::string* name = item->FindString(kNameKey)) {
-          pin.name = Clean(*name, kMaxNameLength);
-        }
+        pin.look = LookIn(*item);
         pins_[pin.id] = std::move(pin);
         continue;
       }
@@ -403,9 +419,7 @@ void ClairPinStore::Load() {
       if (const std::string* title = item->FindString(kTitleKey)) {
         pin.title = Clean(*title, kMaxTitleLength);
       }
-      if (const std::string* name = item->FindString(kNameKey)) {
-        pin.name = Clean(*name, kMaxNameLength);
-      }
+      pin.look = LookIn(*item);
       pins_[pin.id] = std::move(pin);
     }
   }
@@ -539,8 +553,11 @@ void ClairPinStore::Save() {
     }
     item.Set(kURLKey, pin.url.spec());
     item.Set(kTitleKey, pin.title);
-    if (!pin.name.empty()) {
-      item.Set(kNameKey, pin.name);
+    if (!pin.look.name.empty()) {
+      item.Set(kNameKey, pin.look.name);
+    }
+    if (!pin.look.icon.empty()) {
+      item.Set(kCustomIconKey, pin.look.icon);
     }
     items.Set(id, std::move(item));
   }
@@ -903,7 +920,7 @@ std::string ClairPinStore::Create(const PinContainer& container,
                                   size_t index,
                                   const GURL& url,
                                   std::string_view title,
-                                  std::string_view name) {
+                                  const TabLook& look) {
   if (!IsPinnableURL(url) || !IsValid(container)) {
     return std::string();
   }
@@ -913,7 +930,7 @@ std::string ClairPinStore::Create(const PinContainer& container,
   pin.order = KeyAt(container, index, std::string());
   pin.url = url;
   pin.title = Clean(title, kMaxTitleLength);
-  pin.name = Clean(name, kMaxNameLength);
+  pin.look = CleanLook(look);
   std::string id = pin.id;
   pins_[id] = std::move(pin);
   Changed(container);
@@ -1112,7 +1129,7 @@ std::string ClairPinStore::CreateSplit(const PinContainer& container,
     pin.container = container;
     pin.url = source->url;
     pin.title = Clean(source->title, kMaxTitleLength);
-    pin.name = Clean(source->name, kMaxNameLength);
+    pin.look = CleanLook(source->look);
     pin.split = split.id;
     pin.split_index = pane++;
     std::string pin_id = pin.id;
@@ -1147,7 +1164,7 @@ std::string ClairPinStore::AddToNewSplit(std::string_view id,
   pin.container = container;
   pin.url = added.url;
   pin.title = Clean(added.title, kMaxTitleLength);
-  pin.name = Clean(added.name, kMaxNameLength);
+  pin.look = CleanLook(added.look);
   pin.split = split.id;
   pin.split_index = added_leading ? 0 : 1;
   const std::string pin_id = pin.id;
@@ -1275,10 +1292,20 @@ void ClairPinStore::SetName(std::string_view id, std::string_view name) {
     return;
   }
   auto found = pins_.find(std::string(id));
-  if (found == pins_.end() || found->second.name == cleaned) {
+  if (found == pins_.end() || found->second.look.name == cleaned) {
     return;
   }
-  found->second.name = std::move(cleaned);
+  found->second.look.name = std::move(cleaned);
+  Changed(found->second.container);
+}
+
+void ClairPinStore::SetCustomIcon(std::string_view id, std::string_view icon) {
+  auto found = pins_.find(std::string(id));
+  std::string cleaned = ClairSpaceStore::CleanIcon(icon);
+  if (found == pins_.end() || found->second.look.icon == cleaned) {
+    return;
+  }
+  found->second.look.icon = std::move(cleaned);
   Changed(found->second.container);
 }
 

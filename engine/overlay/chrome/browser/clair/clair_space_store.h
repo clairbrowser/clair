@@ -78,6 +78,10 @@ class ClairSpaceStore {
   static constexpr size_t kMaxNameLength = 200;
   static constexpr size_t kMaxIconLength = 64;
 
+  // An emoji icon as it's stored, a Space's or a tab's: trimmed, and empty when
+  // it's too long, since a cut emoji would be a different one.
+  static std::string CleanIcon(std::string_view icon);
+
   // browser_prefs.cc, through clair::RegisterLocalStatePrefs.
   static void RegisterPrefs(PrefRegistrySimple* registry);
 

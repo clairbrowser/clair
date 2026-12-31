@@ -88,12 +88,12 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // The window group a restored tab's window belonged to.
   static void SetRestoredWindowTag(content::WebContents* contents,
                                    const std::string& group);
-  // The pin a restored tab was bound to and its custom name, read from the
+  // The pin a restored tab was bound to and its custom name and icon, read from the
   // session before the tab joins a strip. A new tab opened for a pin carries
   // the pin the same way.
   static void SetRestoredPinTag(content::WebContents* contents,
                                 const std::string& pin,
-                                const std::string& name);
+                                const clair::TabLook& look);
   static void SetPendingPin(content::WebContents* contents,
                             const std::string& pin);
   // The name of the split a restored tab was a pane of, read from the session
@@ -184,10 +184,16 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   std::vector<tabs::TabInterface*> PinnedTabsIn(const std::string& space) const;
   // The bound tabs of the profile's favorites, in their order.
   std::vector<tabs::TabInterface*> FavoriteTabs() const;
-  // The tab's custom name: its pin's while bound, or its own.
+  // The tab's custom name and icon: its pin's while bound, or its own.
+  clair::TabLook LookOf(const tabs::TabInterface* tab) const;
   std::string NameOf(const tabs::TabInterface* tab) const;
   // Sets a Today tab's name, or its pin's while bound.
   void SetName(tabs::TabInterface* tab, const std::string& name);
+  // Sets a Today tab's custom icon, or its pin's while bound; an empty one
+  // removes it.
+  void SetIcon(tabs::TabInterface* tab, const std::string& icon);
+  // Gives `copy`, a copy of a tab or a pin, the original's name and icon.
+  void SetLookOfCopy(tabs::TabInterface* copy, const clair::TabLook& look);
   // The name of `tab`'s split, or empty outside one: a pinned or favorited
   // split's own, or else the one both its panes carry in their tags, which ride
   // in the session.
@@ -519,6 +525,7 @@ void ReturnToPinnedURL(const std::string& pin);
 void ReplacePinnedURLWithCurrent(const std::string& pin);
 void SetPinnedURL(const std::string& pin, const GURL& url);
 void SetPinName(const std::string& pin, const std::string& name);
+void SetPinIcon(const std::string& pin, const std::string& icon);
 // The browser's pin calls, for `window`.
 void OpenPin(ClairBrowserWindow* window, const std::string& pin);
 void Unpin(ClairBrowserWindow* window, const std::string& pin, int index);

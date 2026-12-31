@@ -49,7 +49,7 @@ void ReadSpaceExtraData(content::WebContents* contents,
     ClairSpaceTabs::SetRestoredWindowTag(contents, group->second);
   }
   // The tab binds to its pin once it joins a strip, if the pin has no tab; and
-  // it keeps its name.
+  // it keeps its name and icon.
   if (contents) {
     std::string pin;
     if (auto found = extra_data.find(kPinSessionKey);
@@ -57,13 +57,17 @@ void ReadSpaceExtraData(content::WebContents* contents,
         base::Uuid::ParseLowercase(found->second).is_valid()) {
       pin = found->second;
     }
-    std::string name;
+    TabLook look;
     if (auto found = extra_data.find(kNameSessionKey);
         found != extra_data.end() && base::IsStringUTF8(found->second)) {
-      base::TruncateUTF8ToByteSize(found->second, 200, &name);
+      base::TruncateUTF8ToByteSize(found->second, 200, &look.name);
     }
-    if (!pin.empty() || !name.empty()) {
-      ClairSpaceTabs::SetRestoredPinTag(contents, pin, name);
+    if (auto found = extra_data.find(kIconSessionKey);
+        found != extra_data.end()) {
+      look.icon = ClairSpaceStore::CleanIcon(found->second);
+    }
+    if (!pin.empty() || look != TabLook()) {
+      ClairSpaceTabs::SetRestoredPinTag(contents, pin, look);
     }
     // (split-view spec, "Naming a split")
     if (auto found = extra_data.find(kSplitNameSessionKey);

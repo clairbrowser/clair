@@ -64,6 +64,18 @@ struct PinContainer {
   auto operator<=>(const PinContainer&) const = default;
 };
 
+// What the user gave a tab, pinned tab or favorite in place of its page's title
+// and icon, which goes wherever the tab goes and to its copies. The two travel
+// as one, so that nothing carries the name and leaves the icon.
+struct TabLook {
+  // The custom name, or empty.
+  std::string name;
+  // The custom icon, one emoji, or empty.
+  std::string icon;
+
+  friend bool operator==(const TabLook&, const TabLook&) = default;
+};
+
 // A pinned tab or favorite: a saved item that stays whether or not a page is
 // open.
 struct Pin {
@@ -82,8 +94,8 @@ struct Pin {
   GURL url;
   // The page's title when its tab was last at the pinned URL; may be empty.
   std::string title;
-  // The custom name, or empty.
-  std::string name;
+  // Its custom name and icon.
+  TabLook look;
   // The pinned or favorited split holding the pin, or empty, and its pane
   // there, 0 for the leading one. A pin in a split takes no place of its own:
   // its container is the split's, and `order` is empty.
@@ -136,7 +148,7 @@ struct Folder {
 //                   "<uuid>": { "kind": "pin", "space": "<space uuid>",
 //                               "group": "<group uuid>", "order": "a0",
 //                               "url": "https://…", "title": "…",
-//                               "name": "…" },
+//                               "name": "…", "icon": "📚" },
 //                   "<uuid>": { "kind": "pin", "profile": "<profile ID>",
 //                               "order": "a0", … },
 //                   "<uuid>": { "kind": "split", "space": "<space uuid>",
@@ -165,7 +177,8 @@ struct Folder {
 // keeps the pins it has as pins in its place. On load, a record whose Space or
 // profile is missing, or without a valid sort key, is dropped with its icon.
 //
-// Each pin's icon is a PNG of at most 64 × 64 pixels in
+// A pin's "icon" is its custom one, an emoji, left out without one. Its page's
+// is a PNG of at most 64 × 64 pixels in
 // `<user data dir>/Clair Pin Icons/<pin uuid>.png`, written and read on a
 // background sequence, and not a row of Chromium's favicon database, which
 // clearing history empties. It also remembers the last 25 pins and folders
@@ -252,7 +265,7 @@ class ClairPinStore {
   std::optional<size_t> IndexOf(std::string_view id) const;
   // The profile a pin's tab uses: a favorite's own, or its Space's.
   std::string ProfileOf(const Pin& pin) const;
-  // The cached icon, or nil.
+  // Its page's icon, cached, or nil.
   NSImage* IconOf(std::string_view id) const;
   // Whether a folder is open on this Mac.
   bool IsOpen(std::string_view folder) const;
@@ -270,7 +283,7 @@ class ClairPinStore {
                      size_t index,
                      const GURL& url,
                      std::string_view title,
-                     std::string_view name);
+                     const TabLook& look);
   // Moves a pin or a split to `index` in `container`, which may be another,
   // or a folder to `index` in a Space's section or in a folder, with
   // everything in it. A pin of a split moves its split. Refuses a folder
@@ -287,7 +300,7 @@ class ClairPinStore {
   struct NewPin {
     GURL url;
     std::string title;
-    std::string name;
+    TabLook look;
   };
   // Adds a split of two new pins, leading pane first, named `name`, at
   // `index` in `container`, and returns its ID, or an empty string for an
@@ -320,10 +333,12 @@ class ClairPinStore {
   void SwapSplitPanes(std::string_view id);
   // Names a pin or a split; an empty name clears it.
   void SetName(std::string_view id, std::string_view name);
+  // Gives a pin a custom icon, one emoji; an empty one removes it.
+  void SetCustomIcon(std::string_view id, std::string_view icon);
   void SetTitle(std::string_view id, std::string_view title);
   // Sets the pinned URL; ignored for an invalid one.
   void SetURL(std::string_view id, const GURL& url);
-  // Keeps `icon` as the pin's, nil leaving it as it is.
+  // Keeps `icon` as its page's, nil leaving it as it is.
   void SetIcon(std::string_view id, NSImage* icon);
 
   // --- Folders ---

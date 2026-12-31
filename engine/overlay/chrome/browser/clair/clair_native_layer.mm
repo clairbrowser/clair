@@ -514,6 +514,20 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
   clair::SetPinName(PinIDOf(pinID), base::SysNSStringToUTF8(name ?: @""));
 }
 
+- (void)setIcon:(NSString*)icon forTab:(ClairTabID)tabID {
+  CHECK([NSThread isMainThread]);
+  tabs::TabInterface* tab = TabOf(tabID);
+  if (ClairSpaceTabs* lists =
+          tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr) {
+    lists->SetIcon(tab, base::SysNSStringToUTF8(icon ?: @""));
+  }
+}
+
+- (void)setIcon:(NSString*)icon forPin:(ClairPinID)pinID {
+  CHECK([NSThread isMainThread]);
+  clair::SetPinIcon(PinIDOf(pinID), base::SysNSStringToUTF8(icon ?: @""));
+}
+
 // (split-view spec, "Naming a split")
 - (void)setSplitName:(NSString*)name forTab:(ClairTabID)tabID {
   CHECK([NSThread isMainThread]);
