@@ -89,6 +89,27 @@ extension Browser {
     (try clairState()["spaces"] as? [String: Any])?["spaces"] as? [String: [String: Any]] ?? [:]
   }
 
+  /// Has a new data folder start with the Spaces Home and `names`, in that
+  /// order, all on the default profile, as the New Space form would leave them
+  /// in Local State. Called before the first launch, which shows Home.
+  /// `spaceRecords()` then gives their IDs. A Space on a second profile is
+  /// `seedWorkProfile()`'s.
+  func seedSpaces(_ names: [String] = []) throws {
+    let profile = "11111111-1111-4111-8111-111111111111"
+    var spaces: [String: [String: Any]] = [:]
+    for (index, name) in (["Home"] + names).enumerated() {
+      spaces[String(format: "00000000-0000-4000-9000-%012d", index + 1)] = [
+        "name": name, "profile": profile, "order": "a\(index)",
+      ]
+    }
+    let localState: [String: Any] = [
+      "profile": ["info_cache": ["Default": ["name": "Your Clair"]]],
+      "clair": ["profiles": [profile: "Default"], "spaces": ["version": 1, "spaces": spaces]],
+    ]
+    try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+    try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
+  }
+
   /// Quits, which writes Local State and the session (see `quit()`), and
   /// runs `body` before starting again.
   func relaunch(between body: () throws -> Void = {}) async throws {
@@ -527,18 +548,21 @@ final class FoldersTests: NativeWindowTestCase {
 }
 
 /// Folders in folders, and what a closed folder lists, from records written
-/// into Local State while Clair is quit.
+/// into Local State before Clair starts.
 @MainActor
 final class NestedFoldersTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
 
   /// clair.pins' records, made one by one, each after the last in its folder.
   struct Records {
+    /// The name of the Space the next records go in.
+    var space = "Home"
     private(set) var items: [String: [String: Any]] = [:]
 
     private mutating func add(_ record: [String: Any], in folder: String?) -> String {
       let id = String(format: "00000000-0000-4000-8000-%012d", items.count + 1)
       var record = record
+      record["space"] = space
       if let folder { record["group"] = folder }
       record["order"] = record["order"] ?? "a\(items.values.filter { $0["group"] as? String == folder }.count)"
       items[id] = record
@@ -559,7 +583,9 @@ final class NestedFoldersTests: NativeWindowTestCase {
       let split = add(["kind": "split", "ratio": 0.5], in: folder)
       for (index, pane) in panes.enumerated() {
         let id = add(["kind": "pin", "title": pane.title, "url": pane.url], in: nil)
+        // A split's pin names its split, not a place.
         items[id]?["order"] = nil
+        items[id]?["space"] = nil
         items[id]?["split"] = split
         items[id]?["index"] = index
       }
@@ -569,31 +595,34 @@ final class NestedFoldersTests: NativeWindowTestCase {
     mutating func move(_ id: String, into folder: String) { items[id]?["group"] = folder }
   }
 
-  private func write(_ records: Records, closed: [String], in browser: Browser) throws {
-    let space = try XCTUnwrap(try browser.spaceRecords().first { $0.value["name"] as? String == "Home" }?.key)
-    try browser.editClairState { clair in
-      clair["pins"] = ["version": 1, "items": records.items.mapValues { record in
-        // A split's pin names its split, not a place.
-        record["split"] == nil ? record.merging(["space": space]) { old, _ in old } : record
-      }]
-      clair["closed_groups"] = closed
+  /// `records` as Local State keeps them, each with its Space's ID.
+  private func stored(_ records: Records, in browser: Browser) throws -> [String: [String: Any]] {
+    let spaces = try browser.spaceRecords()
+    return try records.items.mapValues { record in
+      guard let name = record["space"] as? String else { return record }
+      let id = spaces.first { $0.value["name"] as? String == name }?.key
+      return record.merging(["space": try XCTUnwrap(id, "Local State has no Space \(name)")]) { _, new in new }
     }
   }
 
-  /// Starts Clair with the page "Counter home" in Today, and `records` as its
-  /// pinned section.
+  /// Starts Clair with the page "Counter home" in Today, and with `records` as
+  /// its pinned sections, the folders `closed` and, after Home, the Spaces
+  /// `spaces` already in the data folder.
   private func start(
-    with records: Records, closed: [String] = [], arguments: [String] = []
+    with records: Records, closed: [String] = [], spaces: [String] = [], arguments: [String] = []
   ) async throws -> Browser {
     try Harness.setRestoreWindows(true)
-    let (browser, home) = try await startWithPage("counter.html?home", arguments: arguments)
+    let (browser, home) = try await startWithPage("counter.html?home", arguments: arguments) { browser in
+      try browser.seedSpaces(spaces)
+      let items = try stored(records, in: browser)
+      try browser.editClairState { clair in
+        clair["pins"] = ["version": 1, "items": items]
+        clair["closed_groups"] = closed
+      }
+    }
     home.close()
-    try await browser.quit()
-    try write(records, closed: closed, in: browser)
-    try await browser.start(arguments: arguments)
-    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
-    let back = await browser.waitForTabs(30) { $0.contains("Counter home") }
-    try require(back, "Counter home didn't come back: \(browser.tabTitles)")
+    let listed = await browser.waitForActiveRow("Counter home")
+    try require(listed, "Counter home isn't in Today: \(browser.tabTitles)")
     return browser
   }
 
@@ -625,60 +654,98 @@ final class NestedFoldersTests: NativeWindowTestCase {
     _ = try await session.send("Target.activateTarget", ["targetId": try XCTUnwrap(target).id])
   }
 
-  /// A store without nesting lists and saves as before; nested folders
-  /// load in their folders; and a folder whose outer folder is missing, two
-  /// that hold each other, and an eighth go to the top level.
-  func testLoadingNestedFolders() async throws {
-    executionTimeAllowance = 420
-    var flat = Records()
-    let trip = flat.folder("Trip")
-    flat.pin("Flights", counter("flights"), in: trip)
-    flat.pin("Hotels", counter("hotels"), in: trip)
-    flat.pin("Mail", counter("mail"))
-    let browser = try await start(with: flat)
-    await expect(["[Trip]", "  Flights", "  Hotels", "Mail"], in: browser, "A store without nesting lists")
-    // Another pin saves the store.
-    try await browser.pinWithCmdD("Counter home")
-
-    var nested = Records()
-    let outer = nested.folder("Outer")
-    let inner = nested.folder("Inner", in: outer)
-    nested.pin("Deep", counter("deep"), in: inner)
-    let orphan = nested.folder("Orphan")
-    nested.move(orphan, into: "00000000-0000-4000-8000-999999999999")
-    let first = nested.folder("Loop 1")
-    let second = nested.folder("Loop 2")
-    nested.move(first, into: second)
-    nested.move(second, into: first)
-    nested.pin("Looped", counter("looped"), in: second)
-    var saved: [String: [String: Any]] = [:]
-    try await browser.relaunch {
-      saved = try browser.pinRecords()
-      try write(nested, closed: [], in: browser)
-    }
-    let space = try XCTUnwrap(saved.values.compactMap { $0["space"] as? String }.first)
-    for (id, record) in flat.items {
-      XCTAssertEqual(
-        NSDictionary(dictionary: saved[id] ?? [:]),
-        NSDictionary(dictionary: record.merging(["space": space]) { old, _ in old }), "Saving changed a record")
-    }
-    let top = await browser.waitForPinnedSection(30) { $0.contains("    Deep") && $0.contains("  Looped") }
-    XCTAssertTrue(top, "The nested store lists \(browser.pinnedSection)")
-    let section = browser.pinnedSection
-    XCTAssertEqual(section.filter { $0.hasPrefix("[") }.sorted(), ["[Loop 1]", "[Loop 2]", "[Orphan]", "[Outer]"])
-    XCTAssertEqual(
-      section.firstIndex(of: "[Outer]").map { Array(section[($0 + 1)...].prefix(2)) }, ["  [Inner]", "    Deep"])
-
-    var chain = Records()
+  /// Stored folders load in their folders, and an eighth goes to the top level
+  /// with what it holds, as do, in a second Space, a folder whose outer folder
+  /// is missing and two that hold each other. The seventh offers no nested
+  /// folder, and the sixth, closed, opens for one ("New Nested Folder" and
+  /// "Folders inside folders" in the tab-folders spec). All of it comes back
+  /// after a relaunch ("Folders after a relaunch"), for which the records of
+  /// folders and tabs without nesting were saved as they were.
+  ///
+  /// A runtime test for the engine, which loads, checks and saves the records.
+  func testLoadingFoldersAndNestingToTheLimit() async throws {
+    executionTimeAllowance = 240
+    var records = Records()
     var last: String?
-    for depth in 1...8 { last = chain.folder("\(depth)", in: last) }
-    chain.pin("Eighth", counter("eighth"), in: last)
-    try await browser.relaunch { try write(chain, closed: [], in: browser) }
+    for depth in 1...8 { last = records.folder("\(depth)", in: last) }
+    records.pin("Eighth", counter("eighth"), in: last)
+    // In a Space of its own: the window lists about a dozen rows at once.
+    records.space = "Work"
+    let trip = records.folder("Trip")
+    let flat = [
+      trip, records.pin("Flights", counter("flights"), in: trip), records.pin("Hotels", counter("hotels"), in: trip),
+      records.pin("Mail", counter("mail")),
+    ]
+    let orphan = records.folder("Orphan")
+    records.move(orphan, into: "00000000-0000-4000-8000-999999999999")
+    let first = records.folder("Loop 1")
+    let second = records.folder("Loop 2")
+    records.move(first, into: second)
+    records.move(second, into: first)
+    records.pin("Looped", counter("looped"), in: second)
+    let browser = try await start(with: records, spaces: ["Work"])
+
     // The eighth, with its pin, at the top level, beside the first.
     let seven = (1...7).map { String(repeating: "  ", count: $0 - 1) + "[\($0)]" }
     let eighth = ["[8]", "  Eighth"]
-    let placed = await browser.waitForPinnedSection(30) { $0 == seven + eighth || $0 == eighth + seven }
+    let placed = await browser.waitForPinnedSection { $0 == seven + eighth || $0 == eighth + seven }
     XCTAssertTrue(placed, "Eight folders deep lists \(browser.pinnedSection)")
+
+    browser.folderRow("7").rightClick()
+    let item = try XCTUnwrap(
+      browser.ui.menuItems.matching(NSPredicate(format: "title == %@", "New Nested Folder…")).allElementsBoundByIndex.first)
+    XCTAssertFalse(item.isEnabled, "The seventh folder offers New Nested Folder…")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+
+    browser.folderRow("6").click()
+    let closed = await browser.waitForPinnedSection { !$0.contains(seven[6]) }
+    try require(closed, "A click on the sixth folder didn't close it: \(browser.pinnedSection)")
+    try browser.choose("New Nested Folder…", inMenuOf: browser.folderRow("6"))
+    let field = browser.element("clair.renameField")
+    try require(field.takesKeyboard(within: 10), "New Nested Folder… showed no name field")
+    browser.ui.typeText("Added\r")
+    let nested = seven + [String(repeating: "  ", count: 6) + "[Added]"]
+    func waitForHome(_ seconds: TimeInterval = 15) async -> Bool {
+      await browser.waitForPinnedSection(seconds) { $0 == nested + eighth || $0 == eighth + nested }
+    }
+    let added = await waitForHome()
+    XCTAssertTrue(added, "The sixth folder didn't open with the added one last: \(browser.pinnedSection)")
+
+    func checkWork(_ when: String) async {
+      let listed = await browser.waitForPinnedSection(30) { $0.contains("  Looped") && $0.contains("Mail") }
+      let section = browser.pinnedSection
+      XCTAssertTrue(listed, "Work lists \(section) \(when)")
+      XCTAssertEqual(
+        Array(section.prefix(4)), ["[Trip]", "  Flights", "  Hotels", "Mail"], "The folder without nesting \(when)")
+      XCTAssertEqual(
+        section.filter { $0.hasPrefix("[") }.sorted(), ["[Loop 1]", "[Loop 2]", "[Orphan]", "[Trip]"],
+        "The top level's folders \(when)")
+      XCTAssertEqual(
+        section.firstIndex(of: "[Loop 2]").map { Array(section[($0 + 1)...].prefix(1)) }, ["  Looped"],
+        "The second folder's tab \(when)")
+    }
+    browser.ui.typeKey("2", modifierFlags: .control)
+    let work = await browser.waitForSpace("Work")
+    try require(work, "Ctrl+2 didn't show Work: \(browser.spaceName)")
+    await checkWork("at first")
+
+    // Adding the folder saved the store.
+    var saved: [String: [String: Any]] = [:]
+    try await browser.relaunch { saved = try browser.pinRecords() }
+    let expected = try stored(records, in: browser)
+    for id in flat {
+      XCTAssertEqual(
+        NSDictionary(dictionary: saved[id] ?? [:]), NSDictionary(dictionary: expected[id] ?? [:]),
+        "Saving changed a record")
+    }
+    let workAgain = await browser.waitForSpace("Work", seconds: 30)
+    try require(workAgain, "The window came back on \(browser.spaceName), not Work")
+    await checkWork("after the relaunch")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let home = await browser.waitForSpace("Home")
+    try require(home, "Ctrl+1 didn't show Home: \(browser.spaceName)")
+    let back = await waitForHome(30)
+    XCTAssertTrue(back, "The nested folders came back as \(browser.pinnedSection)")
   }
 
   /// spaces spec, "Tab commands and folders": the rows of open folders at
@@ -737,7 +804,11 @@ final class NestedFoldersTests: NativeWindowTestCase {
   }
 
   /// tab-folders spec, "What a closed folder lists", "Close This Folder" and
-  /// "Opening a folder that lists the shown tab".
+  /// "Opening a folder that lists the shown tab". Each closed folder lists what
+  /// was shown since it closed itself ("A closed folder in it"), and, with two
+  /// windows, the tab each of them shows.
+  ///
+  /// A runtime test for the engine, which decides what a closed folder lists.
   func testWhatAClosedFolderLists() async throws {
     executionTimeAllowance = 300
     var records = Records()
@@ -803,13 +874,58 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(["[Docs]"], in: browser, "With Spec's page closed, Docs lists")
     browser.folderRow("Docs").click()
     await expect(open, in: browser, "Both tabs are where they were")
+
+    // Docs closing around the closed Drafts, and opening again, leaves
+    // Drafts' list.
+    try await select("Counter plan", in: browser)
+    browser.folderRow("Drafts").click()
+    let draftsClosed = await Harness.wait(for: 10) { !browser.isFolderOpen("Drafts") }
+    try require(draftsClosed, "A click on Drafts didn't close it")
+    await expect(open, in: browser, "Closed on Plan, Drafts lists")
+    try await selectHome(in: browser)
+    browser.folderRow("Docs").click()
+    await expect(["[Docs]"], in: browser, "Closed from Home around Drafts, Docs lists")
+    browser.folderRow("Docs").click()
+    await expect(open, in: browser, "Docs' closing emptied Drafts' list")
+    XCTAssertFalse(browser.isFolderOpen("Drafts"), "Opening Docs opened Drafts")
+
+    // Closed in a second window, which shows Plan, while the first shows Spec.
+    try await select("Counter spec", in: browser)
+    let b = try await browser.open(counter("b"), newWindow: true)
+    defer { b.close() }
+    _ = try await browser.waitForNativeWindows(2)
+    let shownSpec = try await browser.session(endingWith: "?spec")
+    defer { shownSpec.close() }
+    try await tile([shownSpec, b], in: browser)
+    try await Task.sleep(for: .seconds(1))
+    let windows = try await browser.waitForNativeWindows(2).sorted { $0.frame.minX < $1.frame.minX }
+    func row(_ identifier: String, _ title: String) -> XCUIElement {
+      windows[1].element.descendants(matching: .any)
+        .matching(NSPredicate(format: "identifier == %@ AND label == %@", identifier, title)).firstMatch
+    }
+    row("clair.pinRow", "Counter plan").click()
+    let shown = await Harness.wait(for: 15) { row("clair.pinRow", "Counter plan").isSelected }
+    try require(shown, "The second window doesn't show Plan")
+    row("clair.folderRow", "Docs").click()
+    for window in windows {
+      let listed = await Harness.wait(for: 15) {
+        (try? window.element.snapshot()).map(Browser.pinnedSection) == ["[Docs]", "  Counter spec", "  Counter plan"]
+      }
+      XCTAssertTrue(
+        listed,
+        "With a tab shown in each window, one lists \((try? window.element.snapshot()).map(Browser.pinnedSection) ?? [])")
+    }
   }
 
   /// tab-folders spec, "The popover beside a closed folder": resting on a
   /// closed folder shows its tabs, at any depth; typing and Return show one,
-  /// which the folder, still closed, then lists; × and − act and leave the
-  /// popover open; Esc gives the keyboard back to the page's field; a click on
-  /// the row opens the folder; an open folder shows none.
+  /// which the folder, still closed, then lists; Esc gives the keyboard back to
+  /// the page's field; and a click on the row opens the folder. Its rows' × and
+  /// −, and that an open folder shows none, are ClairUITests'
+  /// FolderPopoverViewTests and FolderPopoverControllerTests.
+  ///
+  /// A runtime test for the keyboard, which crosses between a page, the window
+  /// and the popover's panel.
   func testAClosedFoldersPopover() async throws {
     executionTimeAllowance = 300
     var records = Records()
@@ -847,29 +963,6 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(["[Docs]", "  Counter kiwi"], in: browser, "Docs, still closed, lists")
     XCTAssertFalse(browser.isFolderOpen("Docs"), "Choosing a tab opened Docs")
 
-    // × removes a tab, − closes the selected one's page, and it stays.
-    try await showPopover("Docs showed no popover again")
-    let plan = rows.matching(NSPredicate(format: "label == 'Counter plan'")).firstMatch
-    plan.hover()
-    let remove = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverRemove").firstMatch
-    try require(remove.appears(within: 10), "Plan's row shows no ×")
-    remove.click()
-    let removed = await Harness.wait(for: 10) { popoverTitles() == ["Counter spec", "Counter kiwi"] }
-    XCTAssertTrue(removed, "× left \(popoverTitles())")
-    XCTAssertTrue(field.exists, "× closed the popover")
-    let kiwiRow = rows.matching(NSPredicate(format: "label == 'Counter kiwi'")).firstMatch
-    kiwiRow.hover()
-    let close = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverClose").firstMatch
-    try require(close.appears(within: 10), "The selected Kiwi's row shows no −")
-    close.click()
-    let closed = await browser.waitForTarget("?kiwi", open: false)
-    XCTAssertTrue(closed, "− didn't close Kiwi's page")
-    XCTAssertTrue(field.exists, "− closed the popover")
-    XCTAssertEqual(popoverTitles(), ["Counter spec", "Counter kiwi"], "− removed Kiwi")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    let escaped = await Harness.wait(for: 10) { !field.exists }
-    XCTAssertTrue(escaped, "Esc didn't close the popover")
-
     // Esc gives the keyboard back to the page's field it was in.
     try await selectHome(in: browser)
     let home = try await browser.session(endingWith: "?home")
@@ -888,7 +981,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     try require(before, "Before the popover, typing didn't reach the page's field")
     try await showPopover("Docs showed no popover over Home")
     browser.ui.typeKey(.escape, modifierFlags: [])
-    _ = await Harness.wait(for: 10) { !field.exists }
+    XCTAssertTrue(field.disappears(within: 10), "Esc didn't close the popover")
     // The pointer is still on the row: no popover until it leaves. (It came
     // back as the keyboard passed from the panel to the window, which ended
     // the row's hover for a moment.)
@@ -907,11 +1000,6 @@ final class NestedFoldersTests: NativeWindowTestCase {
     browser.folderRow("Docs").click()
     let opened = await Harness.wait(for: 10) { browser.isFolderOpen("Docs") }
     try require(opened, "A click on Docs' row with its popover showing didn't open it")
-
-    // An open folder shows none.
-    browser.folderRow("Docs").hover()
-    try await Task.sleep(for: .seconds(1.5))
-    XCTAssertFalse(field.exists, "An open folder showed its popover")
   }
 
   /// tab-folders spec, "A closed folder keeps a playing or recording tab
@@ -975,113 +1063,28 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(["[Media]"], in: browser, "With the camera off, Media lists")
   }
 
-  /// Every window agrees: a folder that closes lists the tab each window
-  /// shows.
-  func testAClosedFolderListsTheTabOfEachWindow() async throws {
-    executionTimeAllowance = 300
-    var records = Records()
-    let docs = records.folder("Docs")
-    for name in ["one", "two", "three"] { records.pin("Counter \(name)", counter(name), in: docs) }
-    let browser = try await start(with: records)
-    let a = try await browser.session(endingWith: "?home")
-    defer { a.close() }
-    try await select("Counter three", in: browser)
-    try await select("Counter one", in: browser)
-    let b = try await browser.open(counter("b"), newWindow: true)
-    defer { b.close() }
-    _ = try await browser.waitForNativeWindows(2)
-    let one = try await browser.session(endingWith: "?one")
-    defer { one.close() }
-    try await tile([one, b], in: browser)
-    try await Task.sleep(for: .seconds(1))
-    let windows = try await browser.waitForNativeWindows(2).sorted { $0.frame.minX < $1.frame.minX }
-    func row(_ identifier: String, _ title: String, in window: NativeWindow) -> XCUIElement {
-      window.element.descendants(matching: .any)
-        .matching(NSPredicate(format: "identifier == %@ AND label == %@", identifier, title)).firstMatch
-    }
-    row("clair.pinRow", "Counter two", in: windows[1]).click()
-    let shown = await Harness.wait(for: 15) { row("clair.pinRow", "Counter two", in: windows[1]).isSelected }
-    try require(shown, "The second window doesn't show Two")
-    row("clair.folderRow", "Docs", in: windows[1]).click()
-    for window in windows {
-      let listed = await Harness.wait(for: 15) {
-        (try? window.element.snapshot()).map(Browser.pinnedSection) == ["[Docs]", "  Counter one", "  Counter two"]
-      }
-      XCTAssertTrue(
-        listed,
-        "A window lists \((try? window.element.snapshot()).map(Browser.pinnedSection) ?? [])")
-    }
-  }
-
-  /// tab-folders spec, "New Nested Folder" and "Folders inside folders": by
-  /// the menu, down to the seventh, whose item is disabled, and all of it
-  /// back after a relaunch.
-  func testNewNestedFolderDownToTheLimit() async throws {
+  /// Close This Folder on an open pinned split, which closes both pages
+  /// without taking the split apart. Then Duplicate, Delete, Restore Last Closed
+  /// Tab, Move to and Turn into Space on a folder holding a split and a closed
+  /// folder, which holds another, and Restore once the outer folder is gone
+  /// (tab-folders spec).
+  ///
+  /// A runtime test for the engine, which acts on everything in the folder.
+  func testFolderCommandsTakeEverythingInTheFolder() async throws {
     executionTimeAllowance = 420
     var records = Records()
-    let docs = records.folder("1")
-    records.pin("Counter spec", counter("spec"), in: docs)
-    let browser = try await start(with: records, closed: [docs])
-    await expect(["[1]"], in: browser, "Closed, the folder lists")
-    for depth in 2...7 {
-      try browser.choose("New Nested Folder…", inMenuOf: browser.folderRow("\(depth - 1)"))
-      let field = browser.element("clair.renameField")
-      try require(field.takesKeyboard(within: 10), "New Nested Folder… showed no name field")
-      browser.ui.typeText("\(depth)\r")
-      let added = await Harness.wait(for: 15) { browser.folderNames.contains("\(depth)") }
-      try require(added, "There's no folder \(depth): \(browser.pinnedSection)")
-    }
-    let section =
-      ["[1]", "  Counter spec"] + (2...7).map { String(repeating: "  ", count: $0 - 1) + "[\($0)]" }
-    await expect(section, in: browser, "Nested to the limit")
-    browser.folderRow("7").rightClick()
-    let item = try XCTUnwrap(
-      browser.ui.menuItems.matching(NSPredicate(format: "title == %@", "New Nested Folder…")).allElementsBoundByIndex.first)
-    XCTAssertFalse(item.isEnabled, "The seventh folder offers New Nested Folder…")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-
-    try await browser.relaunch()
-    let back = await browser.waitForPinnedSection(30) { $0 == section }
-    XCTAssertTrue(back, "The folders came back as \(browser.pinnedSection)")
-  }
-
-  /// Each closed folder lists what was shown since it closed itself: Docs
-  /// closing around the closed Drafts, and opening again, leaves Drafts' list.
-  func testAnOuterFolderLeavesAClosedOnesList() async throws {
-    executionTimeAllowance = 240
-    var records = Records()
     let docs = records.folder("Docs")
+    records.pin("Counter spec", counter("spec"), in: docs)
+    records.split([("Counter left", counter("left")), ("Counter right", counter("right"))], in: docs)
     let drafts = records.folder("Drafts", in: docs)
     records.pin("Counter plan", counter("plan"), in: drafts)
-    let browser = try await start(with: records)
-    try await select("Counter plan", in: browser)
-    browser.folderRow("Drafts").click()
-    let listed = ["[Docs]", "  [Drafts]", "    Counter plan"]
-    await expect(listed, in: browser, "Closed on Plan, Drafts lists")
-    try await selectHome(in: browser)
-    browser.folderRow("Docs").click()
-    await expect(["[Docs]"], in: browser, "Closed from Home, Docs lists")
-    browser.folderRow("Docs").click()
-    await expect(listed, in: browser, "Docs' closing emptied Drafts' list")
-    XCTAssertFalse(browser.isFolderOpen("Drafts"), "Opening Docs opened Drafts")
-  }
-
-  /// A folder three deep moves to another Space whole, also as Turn into Space
-  /// moves it; and Close This Folder on an open pinned split closes both pages
-  /// without taking the split apart.
-  func testMovingATreeAndClosingItsSplit() async throws {
-    executionTimeAllowance = 300
-    var records = Records()
-    let docs = records.folder("Docs")
-    let drafts = records.folder("Drafts", in: docs)
     let notes = records.folder("Notes", in: drafts)
-    records.pin("Counter plan", counter("plan"), in: notes)
-    records.split([("Counter left", counter("left")), ("Counter right", counter("right"))], in: notes)
-    let browser = try await start(with: records)
-    let tree = [
-      "[Docs]", "  [Drafts]", "    [Notes]", "      Counter plan", "      Counter left, Counter right",
-    ]
-    await expect(tree, in: browser, "The tree lists")
+    records.pin("Counter kiwi", counter("kiwi"), in: notes)
+    records.split([("Counter east", counter("east")), ("Counter west", counter("west"))], in: notes)
+    let browser = try await start(with: records, closed: [drafts], spaces: ["Work"])
+    let inside = ["  Counter spec", "  Counter left, Counter right", "  [Drafts]"]
+    let inDrafts = ["  Counter plan", "  [Notes]", "    Counter kiwi", "    Counter east, Counter west"]
+    await expect(["[Docs]"] + inside, in: browser, "Docs lists")
 
     // Closed on the split, − closes both pages, and the split stays.
     let split = browser.nativeWindow.descendants(matching: .any).matching(identifier: "clair.splitRow").firstMatch
@@ -1098,43 +1101,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     let right = await browser.waitForTarget("?right", open: false)
     XCTAssertTrue(left && right, "Close This Folder left a pane's page open")
     browser.folderRow("Docs").click()
-    await expect(tree, in: browser, "Close This Folder took the split apart")
-
-    // To Work, with everything in it.
-    try await browser.createSpace("Work")
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    browser.folderRow("Docs").rightClick()
-    let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "Docs' menu has no Move to")
-    move.click()
-    let work = try XCTUnwrap(browser.visibleMenuItem("Work"), "Move to has no Work")
-    work.click()
-    await expect([], in: browser, "Without Docs, Home lists")
-    browser.ui.typeKey("2", modifierFlags: .control)
-    _ = await browser.waitForSpace("Work")
-    await expect(tree, in: browser, "Moved to Work, the tree lists")
-
-    // And as a Space: Drafts with Notes and what Notes holds.
-    try browser.choose("Turn “Docs” into Space", inMenuOf: browser.folderRow("Docs"))
-    let turned = await browser.waitForSpace("Docs")
-    XCTAssertTrue(turned, "Turn into Space didn't show the new Space")
-    await expect(tree.dropFirst().map { String($0.dropFirst(2)) }, in: browser, "The new Space lists")
-  }
-
-  /// Duplicate, Delete, Restore Last Closed Tab, Move to and Turn into
-  /// Space on a folder holding a split and a closed folder, and Restore once
-  /// the outer folder is gone (tab-folders spec).
-  func testFolderCommandsTakeEverythingInTheFolder() async throws {
-    executionTimeAllowance = 420
-    var records = Records()
-    let docs = records.folder("Docs")
-    records.pin("Counter spec", counter("spec"), in: docs)
-    records.split([("Counter left", counter("left")), ("Counter right", counter("right"))], in: docs)
-    let drafts = records.folder("Drafts", in: docs)
-    records.pin("Counter plan", counter("plan"), in: drafts)
-    let browser = try await start(with: records, closed: [drafts])
-    let inside = ["  Counter spec", "  Counter left, Counter right", "  [Drafts]"]
-    await expect(["[Docs]"] + inside, in: browser, "Docs lists")
+    await expect(["[Docs]"] + inside, in: browser, "Close This Folder took the split apart")
 
     // The copy is closed, and so is the folder in it.
     try browser.choose("Duplicate", inMenuOf: browser.folderRow("Docs"))
@@ -1155,12 +1122,9 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(["[Docs]"] + inside + ["[Docs]"], in: browser, "Restored, the section lists")
     browser.folderRow("Drafts").click()
     await expect(
-      ["[Docs]"] + inside + ["    Counter plan", "[Docs]"], in: browser, "Drafts came back without its tab")
+      ["[Docs]"] + inside + inDrafts.map { "  " + $0 } + ["[Docs]"], in: browser, "Drafts came back without what it holds")
 
-    // The nested folder to another Space, out of Docs.
-    try await browser.createSpace("Work")
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
+    // The nested folder to another Space, out of Docs, with the one in it.
     browser.folderRow("Drafts").rightClick()
     let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "Drafts' menu has no Move to")
     move.click()
@@ -1168,7 +1132,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(["[Docs]"] + inside.dropLast() + ["[Docs]"], in: browser, "Without Drafts, Home lists")
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
-    await expect(["[Drafts]", "  Counter plan"], in: browser, "Work lists")
+    await expect(["[Drafts]"] + inDrafts, in: browser, "Work lists")
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
 
@@ -1181,6 +1145,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Ideas"))
     let gone = await Harness.wait(for: 15) { !browser.folderNames.contains("Ideas") }
     try require(gone, "Deleting an empty nested folder didn't happen at once")
+    XCTAssertFalse(browser.dialog.exists, "Deleting an empty nested folder asked")
     try browser.choose("Turn “Docs” into Space", inMenuOf: browser.folderRow("Docs"))
     let turned = await browser.waitForSpace("Docs")
     XCTAssertTrue(turned, "Turn into Space didn't show the new Space")
@@ -1190,9 +1155,14 @@ final class NestedFoldersTests: NativeWindowTestCase {
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     await expect(["[Docs]", "[Ideas]"], in: browser, "With Docs gone, Ideas came back as")
 
-    // The copy, which still holds Drafts, brings it along.
+    // The copy, which still holds Drafts, brings it along, and Notes in it,
+    // both closed since they were copied.
     try browser.choose("Turn “Docs” into Space", inMenuOf: browser.folderRow("Docs"))
-    await expect(
-      ["Counter spec", "Counter left, Counter right", "[Drafts]"], in: browser, "The copy's Space lists")
+    let copied = ["Counter spec", "Counter left, Counter right", "[Drafts]"]
+    await expect(copied, in: browser, "The copy's Space lists")
+    browser.folderRow("Drafts").click()
+    await expect(copied + inDrafts.prefix(2), in: browser, "Opened, the copy's Drafts lists")
+    browser.folderRow("Notes").click()
+    await expect(copied + inDrafts, in: browser, "Opened, the copy's Notes lists")
   }
 }

@@ -37,14 +37,17 @@ class NativeWindowTestCase: RuntimeTestCase {
   /// Starts Clair with one tab showing `page`, and returns that tab. With
   /// `workProfile`, it starts with a second Space, "Work", on a second profile
   /// of that name (`seedWorkProfile()`), and still shows Home. `spaces` are
-  /// more Spaces, on the default profile, after it (`seedSpaces`).
+  /// more Spaces, on the default profile, after it (`seedSpaces`), and
+  /// `seeding` writes more of the data folder, after that and before the launch.
   func startWithPage(
     _ page: String = "index.html", arguments: [String] = [], searchSuggestions: Bool = false,
-    developerMode: Bool = false, workProfile: Bool = false, spaces: [String] = []
+    developerMode: Bool = false, workProfile: Bool = false, spaces: [String] = [],
+    seeding: (Browser) throws -> Void = { _ in }
   ) async throws -> (Browser, DevToolsSession) {
     let browser = try Browser()
     self.browser = browser
     if workProfile || !spaces.isEmpty { try browser.seedSpaces(spaces, workProfile: workProfile) }
+    try seeding(browser)
     try await browser.start(
       arguments: arguments, searchSuggestions: searchSuggestions, developerMode: developerMode)
     let tab = try await browser.open(url(page))
@@ -241,13 +244,12 @@ extension Browser {
     return session
   }
 
-  /// Has the default profile and a second one, named `profile`, which it
-  /// makes, save their downloads to `folder` without asking, however many a
-  /// page starts. Called before the first launch: it writes the data folder's
-  /// files, and a profile added later starts with preferences of its own. DevTools' override,
-  /// allowDownloads(to:), reaches one profile, and a file it saves never opens
-  /// in Clair.
-  func addProfile(_ profile: String, savingDownloadsTo folder: URL) throws {
+  /// Has the default profile and `seedWorkProfile()`'s Work save their
+  /// downloads to `folder` without asking, however many a page starts. Called
+  /// before the first launch: it writes the data folder's files. DevTools'
+  /// override, allowDownloads(to:), reaches one profile, and a file it saves
+  /// never opens in Clair.
+  func seedDownloads(to folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let preferences: [String: Any] = [
       "search": ["suggest_enabled": false],
@@ -262,8 +264,6 @@ extension Browser {
       try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
       try data.write(to: file)
     }
-    let localState = ["profile": ["info_cache": ["Profile 1": ["name": profile]]]]
-    try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
   }
 
   /// Has a new data folder start with two Spaces, "Home" on the default
@@ -276,6 +276,8 @@ extension Browser {
   /// Has a new data folder start with Home, with `workProfile` the second
   /// profile and its Space (`seedWorkProfile()`), then a Space of the default
   /// profile for each of `names`, in order. At most ten Spaces in all.
+  /// `profiles_created` numbers the next profile's folder: without it, a
+  /// profile a test adds would get Work's.
   func seedSpaces(_ names: [String], workProfile: Bool = false) throws {
     let home = "11111111-1111-4111-8111-111111111111"
     let work = "22222222-2222-4222-8222-222222222222"
@@ -293,7 +295,7 @@ extension Browser {
       records["33333333-3333-4333-8333-33333333333\(index)"] = ["name": name, "profile": profile, "order": "a\(index)"]
     }
     let localState: [String: Any] = [
-      "profile": ["info_cache": info],
+      "profile": ["info_cache": info, "profiles_created": info.count] as [String: Any],
       "clair": ["profiles": profiles, "spaces": ["version": 1, "spaces": records] as [String: Any]] as [String: Any],
     ]
     try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
@@ -730,9 +732,31 @@ final class FullscreenTests: NativeWindowTestCase {
   static let againNotice = "esc again to exit fullscreen"
   static let hiddenCursorNotice = "Your cursor is hidden. Press esc to show cursor."
 
-  func testPageFullscreenFillsTheScreenAndEndsWithEscape() async throws {
-    let (browser, tab) = try await startWithPage("fullscreen.html")
+  /// A page that hides the cursor says how to show it, and Esc does. Then page
+  /// full screen fills the screen alone and says how to leave it, also while the
+  /// page locks the pointer there, and Esc ends it.
+  ///
+  /// A runtime test for the engine: the page's requests, and the keyboard,
+  /// whose Esc goes to the engine before the page.
+  func testPageFullscreenAndPointerLock() async throws {
+    let (browser, tab) = try await startWithPage("pointer-lock.html")
     defer { tab.close() }
+    // The lock needs the page to have the focus.
+    browser.cardPoint(0.5, 0.5).click()
+    let locked = try await tab.evaluate("lock()") as? String
+    try require(locked == "locked", "The page couldn't lock the pointer")
+    let hiddenCursor = await waitForNotice(browser, Self.hiddenCursorNotice)
+    XCTAssertTrue(hiddenCursor, "No notice says the cursor is hidden: \(noticeText(browser))")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let unlocked = await Harness.wait(for: 15) {
+      try await tab.evaluate("document.pointerLockElement === null") as? Bool == true
+    }
+    XCTAssertTrue(unlocked, "Esc didn't end the pointer lock")
+    // Well within the popup's own 5 s, so the end of the lock hid it.
+    let gone = await Harness.wait(for: 1.5) { !self.notice(browser).exists }
+    XCTAssertTrue(gone, "The hidden-cursor notice stayed after the lock ended")
+
+    // Page full screen.
     let entered = try await tab.evaluate("enter()") as? String
     try require(entered == "entered", "The page couldn't enter full screen")
     let screen = NSScreen.main?.frame.size ?? .zero
@@ -745,6 +769,14 @@ final class FullscreenTests: NativeWindowTestCase {
     // The notice appears once the window has finished moving into full screen.
     let shown = await waitForNotice(browser, Self.pageNotice)
     XCTAssertTrue(shown, "No notice says how to leave full screen: \(noticeText(browser))")
+
+    // A pointer lock there shows the full-screen notice. Chromium refuses one
+    // for a moment after the Esc that ended the last.
+    let lockedAgain = await Harness.wait(for: 5) { try await tab.evaluate("lock()") as? String == "locked" }
+    try require(lockedAgain, "The page couldn't lock the pointer in full screen")
+    let hidden = await Harness.wait(for: 3) { self.noticeText(browser) == Self.hiddenCursorNotice }
+    XCTAssertFalse(hidden, "Page full screen showed the hidden-cursor notice")
+    XCTAssertEqual(noticeText(browser), Self.pageNotice, "The notice after a pointer lock in page full screen")
     browser.ui.typeKey(.escape, modifierFlags: [])
     let ended = await Harness.wait(for: 30) {
       try await tab.evaluate("document.fullscreenElement === null") as? Bool == true
@@ -752,47 +784,6 @@ final class FullscreenTests: NativeWindowTestCase {
     XCTAssertTrue(ended, "Esc didn't end page full screen")
     let back = await Harness.wait(for: 30) { browser.isSidebarInWindow }
     XCTAssertTrue(back, "The sidebar didn't come back")
-  }
-
-  /// A page that hides the cursor says how to show it, and Esc does.
-  func testHiddenCursorNoticeEndsWithEscape() async throws {
-    let (browser, tab) = try await startWithPage("pointer-lock.html")
-    defer { tab.close() }
-    // The lock needs the page to have the focus.
-    browser.cardPoint(0.5, 0.5).click()
-    let locked = try await tab.evaluate("lock()") as? String
-    try require(locked == "locked", "The page couldn't lock the pointer")
-    let shown = await waitForNotice(browser, Self.hiddenCursorNotice)
-    XCTAssertTrue(shown, "No notice says the cursor is hidden: \(noticeText(browser))")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    let unlocked = await Harness.wait(for: 15) {
-      try await tab.evaluate("document.pointerLockElement === null") as? Bool == true
-    }
-    XCTAssertTrue(unlocked, "Esc didn't end the pointer lock")
-    // Well within the popup's own 5 s, so the end of the lock hid it.
-    let gone = await Harness.wait(for: 1.5) { !self.notice(browser).exists }
-    XCTAssertTrue(gone, "The hidden-cursor notice stayed after the lock ended")
-  }
-
-  /// In page full screen, a pointer lock shows the full-screen notice.
-  func testPointerLockInPageFullscreenShowsTheFullscreenNotice() async throws {
-    let (browser, tab) = try await startWithPage("pointer-lock.html")
-    defer { tab.close() }
-    browser.cardPoint(0.5, 0.5).click()
-    let entered = try await tab.evaluate("enter()") as? String
-    try require(entered == "entered", "The page couldn't enter full screen")
-    let shown = await waitForNotice(browser, Self.pageNotice)
-    XCTAssertTrue(shown, "No notice says how to leave full screen: \(noticeText(browser))")
-    let locked = try await tab.evaluate("lock()") as? String
-    try require(locked == "locked", "The page couldn't lock the pointer in full screen")
-    let hidden = await Harness.wait(for: 3) { self.noticeText(browser) == Self.hiddenCursorNotice }
-    XCTAssertFalse(hidden, "Page full screen showed the hidden-cursor notice")
-    XCTAssertEqual(noticeText(browser), Self.pageNotice)
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    let ended = await Harness.wait(for: 30) {
-      try await tab.evaluate("document.fullscreenElement === null") as? Bool == true
-    }
-    XCTAssertTrue(ended, "Esc didn't end page full screen")
   }
 
   /// The window's own full screen leaves on a second Esc while the first

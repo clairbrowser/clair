@@ -94,14 +94,12 @@ extension Browser {
     return (titles("bookmark_bar"), titles("other"))
   }
 
-  /// clair.link_rules' rules, in order, each as "<match> <text> in <Space>",
-  /// read while Clair isn't running.
-  func savedLinkRules() throws -> [String] {
+  /// `savedLinkRules()`, each as "<match> <text> in <Space>".
+  func savedLinkRulesInWords() throws -> [String] {
     let spaces = try spaceRecords()
-    let rules = (try clairState()["link_rules"] as? [String: Any])?["rules"] as? [[String: Any]] ?? []
-    return rules.map { rule in
-      let space = (rule["space"] as? String).flatMap { spaces[$0]?["name"] as? String } ?? "no Space"
-      return "\(rule["match"] as? String ?? "no match") \(rule["text"] as? String ?? "no text") in \(space)"
+    return try savedLinkRules().map { rule in
+      let space = rule["space"].flatMap { spaces[$0]?["name"] as? String } ?? "no Space"
+      return "\(rule["match"] ?? "no match") \(rule["text"] ?? "no text") in \(space)"
     }
   }
 
@@ -236,7 +234,7 @@ final class ImportTests: NativeWindowTestCase {
     let flatName = "Parent Folder / Child Folder"
     var rulesAfterTwo: [String] = []
     try await browser.relaunch {
-      rulesAfterTwo = try browser.savedLinkRules()
+      rulesAfterTwo = try browser.savedLinkRulesInWords()
       let space1 = try XCTUnwrap(try browser.spaceRecords().first { $0.value["name"] as? String == "Space 1" }?.key)
       try browser.editClairState { clair in
         var pins = clair["pins"] as? [String: Any] ?? [:]
@@ -259,7 +257,7 @@ final class ImportTests: NativeWindowTestCase {
     // nor the route to the most recent Space.
     let rules = ["contains arc-routed in Space 2", "contains arc-work in Space 3"]
     XCTAssertEqual(rulesAfterTwo, rules, "The link rules after two imports")
-    let rulesAfterThree = try browser.savedLinkRules()
+    let rulesAfterThree = try browser.savedLinkRulesInWords()
     XCTAssertEqual(rulesAfterThree, rules, "The link rules after the third import")
     let profiles = try browser.profileNames()
     XCTAssertEqual(profiles.values.filter { $0.hasPrefix("Work") }, ["Work"], "Profiles: \(profiles)")
@@ -326,7 +324,7 @@ final class ImportTests: NativeWindowTestCase {
 
     try await browser.quit()
     // Dia's rules with their own options.
-    let rules = try browser.savedLinkRules()
+    let rules = try browser.savedLinkRulesInWords()
     XCTAssertEqual(
       rules,
       [
