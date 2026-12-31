@@ -368,6 +368,21 @@ struct DownloadsListTests {
     #expect(row.accessibilityLabel() == "a.txt, 1 second ago")
   }
 
+  /// A status with no room for all of it is in the row's tooltip, and one that
+  /// fits isn't, as the download changes.
+  @Test func aStatusCutShortHasATooltip() throws {
+    let long = "Cancelled by an extension you installed"
+    show([
+      FakeDownload(id: "a", fileName: "a.txt", state: .interrupted, failureText: "Blocked"),
+      FakeDownload(id: "b", fileName: "b.txt", state: .interrupted, failureText: long),
+    ])
+    #expect(try row("a").statusTooltip == nil)
+    #expect(try row("b").statusTooltip == Tooltip(text: long))
+    w.browser.setDownloads([FakeDownload(id: "b", fileName: "b.txt", state: .interrupted, failureText: "Blocked")])
+    window.contentView?.layoutSubtreeIfNeeded()
+    #expect(try row("b").statusTooltip == nil)
+  }
+
   /// Closed, it's out of the pointer's way and of VoiceOver's sight, and its clock
   /// stops; opening it says the downloads were seen.
   @Test func itHidesAsItCloses() {

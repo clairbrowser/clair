@@ -200,6 +200,10 @@ final class PlusMenuView: ElementView {
     highlightChanged()
   }
 
+  /// The width the rows need to show their titles whole, without the shadow's
+  /// room: what the panel, which is a window, is sized by.
+  var rowsWidth: CGFloat { fittingSize.width - 2 * Metrics.PlusMenu.shadowMargin }
+
   override func layout() {
     let off = disabled()
     for row in rows { row.isEnabled = !off.contains(row.item) }
@@ -639,7 +643,8 @@ final class PlusMenuPresenter {
     guard let panel, let view, let parent = parentWindow, let button, button.window === parent else { return }
     let buttonFrame = parent.convertToScreen(button.convert(button.bounds, to: nil))
     let place = Metrics.PlusMenu.place(
-      button: buttonFrame, window: parent.frame, bodyHeight: Metrics.PlusMenu.bodyHeight(view.items),
+      button: buttonFrame, window: parent.frame, rowsWidth: view.rowsWidth,
+      bodyHeight: Metrics.PlusMenu.bodyHeight(view.items),
       rightToLeft: button.userInterfaceLayoutDirection == .rightToLeft)
     // With the shadow's room around the popover.
     let margin = Metrics.PlusMenu.shadowMargin

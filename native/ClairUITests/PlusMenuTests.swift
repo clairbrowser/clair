@@ -35,7 +35,7 @@ struct PlusMenuLogicTests {
   /// before the button's middle, as Arc's; the body is 16 pt above it.
   @Test func aWideSidebarLinesUpTheTrailingEdges() {
     let button = button(sidebar: 300)
-    let place = Metrics.PlusMenu.place(button: button, window: window, bodyHeight: 153)
+    let place = Metrics.PlusMenu.place(button: button, window: window, rowsWidth: 180, bodyHeight: 153)
     #expect(place.frame.width == 210)
     #expect(place.frame.maxX == button.maxX)
     #expect(place.tipX == button.midX - 3)
@@ -46,16 +46,29 @@ struct PlusMenuLogicTests {
   /// page, the tip on the button's middle.
   @Test func theNarrowestSidebarStartsInsideTheWindow() {
     let button = button(sidebar: 164)
-    let place = Metrics.PlusMenu.place(button: button, window: window, bodyHeight: 153)
+    let place = Metrics.PlusMenu.place(button: button, window: window, rowsWidth: 180, bodyHeight: 153)
     #expect(place.frame.minX == window.minX + 6)
     #expect(place.frame.width == 210)
+    #expect(place.tipX == button.midX)
+  }
+
+  /// A regression: a longer language's titles were cut short at 210 pt. The body
+  /// is as wide as its rows need, and no wider than the smallest window holds
+  /// with 6 pt at each side.
+  @Test(arguments: [(330.2, 331), (600, 488)] as [(CGFloat, CGFloat)])
+  func longTitlesWidenIt(rows: CGFloat, width: CGFloat) {
+    let window = NSRect(x: 100, y: 100, width: 500, height: 300)
+    let button = button(sidebar: 240)
+    let place = Metrics.PlusMenu.place(button: button, window: window, rowsWidth: rows, bodyHeight: 193)
+    #expect(place.frame.width == width && place.frame.minX == window.minX + 6)
+    #expect(place.frame.maxX <= window.maxX - 6)
     #expect(place.tipX == button.midX)
   }
 
   /// Right to left, the same mirrored.
   @Test func rightToLeftIsMirrored() {
     let button = NSRect(x: window.maxX - 164 + 8, y: 109, width: 32, height: 32)
-    let place = Metrics.PlusMenu.place(button: button, window: window, bodyHeight: 153, rightToLeft: true)
+    let place = Metrics.PlusMenu.place(button: button, window: window, rowsWidth: 180, bodyHeight: 153, rightToLeft: true)
     #expect(place.frame.maxX == window.maxX - 6)
     #expect(place.tipX == button.midX)
   }
@@ -164,6 +177,18 @@ struct PlusMenuViewTests {
     for items in [all, incognito] {
       expectSoundLayout(of: PlusMenuView(items: items), sizes: [Metrics.PlusMenu.contentSize(items)])
     }
+  }
+
+  /// The width the rows ask for shows the longest title whole, and its row the
+  /// room round it: 50 pt before it, and after it 8 pt, the shortcut and 20 pt.
+  @Test func theRowsAskForTheirTitlesWidth() throws {
+    let view = view()
+    #expect(view.rowsWidth < 210)
+    let row = view.rows[2], label = row.titleLabel
+    label.stringValue = String(repeating: "Lange Beschriftung ", count: 2)
+    let shortcut = try #require(row.shortcutLabel).intrinsicContentSize.width
+    let needed = 50 + label.intrinsicContentSize.width + 8 + shortcut + 20
+    #expect(nearly(view.rowsWidth, needed, in: view), "\(view.rowsWidth), not \(needed)")
   }
 
   /// VoiceOver reads a menu of items, and the runtime suite finds the

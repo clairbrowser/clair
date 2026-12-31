@@ -248,7 +248,7 @@ Every piece of text `ClairUI` shows comes from one Xcode String Catalog, `native
   - A plural string reads as its format (`#@value@ %#@value@`, or find's "lld of lld 1 of 1"). That is Foundation doubling the format, not a missing lookup.
 
   Known at double length, so not new findings:
-  - The Link Rules row's match menu (142 pt) and long Space names in Manage Spaces' list clip or truncate, at fixed sizes taken from Arc or Dia and left until a language needs them wider.
+  - Long Space names in Manage Spaces' list truncate, at a fixed size taken from Arc or Dia and left until a language needs it wider.
   - At the narrowest sidebar, 164 pt, an ellipsis cuts short the New Space form's title, button, "Profile" label and placeholder, the update banner's lines ("New Clair Version Available" in English too) and the tab rows' titles.
 
 ## Onboarding

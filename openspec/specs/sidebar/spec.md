@@ -1081,7 +1081,11 @@ The footer's plus menu SHALL be a popover of Clair's own, as Arc's, never a syst
 - **THEN** the popover closes, the toast "Cannot Add New Pane" shows, and the split doesn't change
 
 ### Requirement: The plus menu's place and look
-The plus menu SHALL show above the footer, 210 pt wide at every sidebar width, with an arrow on its bottom edge that points at the plus button, as in Arc. Its trailing edge SHALL line up with the button's where the window has room, and it SHALL otherwise start 6 pt inside the window's leading edge and reach over the page, the arrow still on the button. Its highlight and lines SHALL be tinted with the Mac's accent colour, where Arc's take the Space's colour, in Light and in Dark Mode.
+The plus menu SHALL show above the footer, at least 210 pt wide at every sidebar width, with an arrow on its bottom edge that points at the plus button, as in Arc. Its trailing edge SHALL line up with the button's where the window has room, and it SHALL otherwise start 6 pt inside the window's leading edge and reach over the page, the arrow still on the button. Its highlight and lines SHALL be tinted with the Mac's accent colour, where Arc's take the Space's colour, in Light and in Dark Mode.
+
+#### Scenario: A longer language
+- **WHEN** a row's title needs more room than 210 pt gives it, as in Russian
+- **THEN** the menu is as wide as the title needs, and no nearer than 6 pt to either side of the window
 
 #### Scenario: A wide sidebar
 - **WHEN** the sidebar is 300 pt wide and the user clicks the plus button

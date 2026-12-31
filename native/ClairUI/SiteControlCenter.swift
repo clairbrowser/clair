@@ -46,13 +46,13 @@ enum SiteControlCenterLink {
   static let siteSettings = URL(string: "chrome://settings/content")!
 }
 
-/// The Site Control Center's sizes: a column of
-/// 216 pt; the headings, each 10 pt above what it heads; the grid of 48 × 32 pt
-/// tiles, four to a row, 8 pt apart; the settings; a line; and the footer, with
-/// the connection's pill at its leading end and "…" at its trailing end.
+/// The Site Control Center's sizes: a column of 216 pt, or as wide as its
+/// longest label needs; the headings, each 10 pt above what it heads; the grid
+/// of 48 × 32 pt tiles, four to a row, 8 pt apart; the settings; a line; and the
+/// footer, with the connection's pill at its leading end and "…" at its trailing
+/// end.
 enum SiteControlCenterMetrics {
   static let padding = Metrics.SiteControlsPopover.padding
-  static var width: CGFloat { columnWidth + 2 * padding }
   /// Between a heading and what it heads.
   static let gap: CGFloat = 10
   /// Between the grid and the next section.
@@ -68,7 +68,8 @@ enum SiteControlCenterMetrics {
   static let pillPadding: CGFloat = 12
   static let pillGap: CGFloat = 6
   static let moreSize: CGFloat = 32
-  /// The column of the heading, the grid, the line and the footer.
+  /// The least width of the column the capture button, the headings, the grid,
+  /// the settings, the line and the footer are in: four tiles across.
   static let columnWidth: CGFloat = 216
 }
 
@@ -135,7 +136,8 @@ final class SiteControlCenterViewController: NSViewController {
 /// The Site Control Center's content, one under the other with the same
 /// padding all round: the capture button, for a page it works on, the heading, the grid, the "Settings" section while the
 /// page's site has a setting, the line and the footer. It's as tall as every
-/// row of the grid needs. The grid reaches past the column and over the gap
+/// row of the grid needs, and wider than four tiles only where what shows has a
+/// longer label, as in a longer language. The grid reaches past the column and over the gap
 /// below it, for the pin badges. It reads the model as it updates its
 /// constraints; tiles are kept by extension, so one under the pointer keeps
 /// its hover and its press as the actions change.
@@ -203,6 +205,9 @@ final class SiteControlCenterView: NSView {
   /// The heading's top, below the capture button or, without it, at the top.
   private let headingBelowCapture: NSLayoutConstraint
   private var headingAtTop: NSLayoutConstraint!
+  /// What comes and goes with the page, each as wide as the column only while it
+  /// shows: hidden, its label would widen the column still.
+  private let fills: [(view: NSView, constraint: NSLayoutConstraint)]
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?, dismiss: @escaping () -> Void) {
     self.model = model
@@ -211,7 +216,12 @@ final class SiteControlCenterView: NSView {
     belowGrid = lower.topAnchor.constraint(equalTo: grid.bottomAnchor)
     headingBelowCapture = headingLabel.topAnchor.constraint(
       equalTo: capture.bottomAnchor, constant: SiteControlCenterMetrics.sectionGap)
+    let column = NSLayoutGuide()
+    fills = [capture, developerMode, blockAds, suggestSafari].map {
+      ($0, $0.widthAnchor.constraint(equalTo: column.widthAnchor))
+    }
     super.init(frame: .zero)
+    addLayoutGuide(column)
     headingAtTop = headingLabel.topAnchor.constraint(
       equalTo: topAnchor, constant: SiteControlCenterMetrics.padding)
     capture.onClick = { [weak self] in
@@ -270,15 +280,23 @@ final class SiteControlCenterView: NSView {
     // In the order VoiceOver reads them.
     for view in [capture, headingLabel, grid, lower, footer] as [NSView] { addSubview(constrained: view) }
     let pad = SiteControlCenterMetrics.padding
+    // As narrow as its labels let it be: under their resistance, and over the
+    // popover's own width, at 501, which is its last one as the rows change.
+    let narrow = column.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth)
+    narrow.priority = .init(600)
     NSLayoutConstraint.activate(
-      [settingsHeading, developerMode, blockAds, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
-        + [capture, headingLabel, lower, footer].flatMap {
+      [settingsHeading, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
+        + [headingLabel, lower, footer].flatMap {
           [
-            $0.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
-            $0.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth),
+            $0.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            $0.widthAnchor.constraint(equalTo: column.widthAnchor),
           ]
         } + [
-        widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.width),
+        column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
+        column.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -pad),
+        column.widthAnchor.constraint(greaterThanOrEqualToConstant: SiteControlCenterMetrics.columnWidth),
+        narrow,
+        capture.leadingAnchor.constraint(equalTo: column.leadingAnchor),
         capture.topAnchor.constraint(equalTo: topAnchor, constant: pad),
         headingAtTop,
         grid.topAnchor.constraint(equalTo: headingLabel.bottomAnchor, constant: SiteControlCenterMetrics.gap),
@@ -324,6 +342,7 @@ final class SiteControlCenterView: NSView {
     siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: tab?.url)
     siteInfo.level = tab?.securityLevel ?? .none
     showSettings()
+    for fill in fills { fill.constraint.isActive = !fill.view.isHidden }
     let gap = settingsHeading.isHidden ? SiteControlCenterMetrics.lineGapAbove : SiteControlCenterMetrics.sectionGap
     // Measured from the tiles, which end short of the grid.
     belowGrid.constant = gap - SiteControlCenterMetrics.badgeOverhang
@@ -421,8 +440,9 @@ final class SiteControlCenterView: NSView {
 }
 
 /// A setting for the page's site: its label, and the system's switch at the
-/// trailing edge, which VoiceOver reads by the label. A click on the label
-/// turns the switch as one on the switch does. Disabled, it's dimmed and takes
+/// trailing edge, which VoiceOver reads by the label. The label is whole, and
+/// the popover as wide as it needs. A click on the label turns the switch as
+/// one on the switch does. Disabled, it's dimmed and takes
 /// neither.
 final class SiteSettingRowView: NSView {
   let label: NSTextField
@@ -446,9 +466,7 @@ final class SiteSettingRowView: NSView {
   init(_ title: String) {
     label = NSTextField.label(title, isElement: false, takesClicks: false)
     super.init(frame: .zero)
-    // Cut short in a longer language, the label is read whole under the
-    // pointer. The row's, since the label takes no events.
-    toolTip = title
+    label.setContentCompressionResistancePriority(.control, for: .horizontal)
     toggle.controlSize = .small
     toggle.target = self
     toggle.action = #selector(toggled)

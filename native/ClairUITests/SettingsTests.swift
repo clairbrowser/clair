@@ -243,6 +243,24 @@ final class LinkRulesDialogTests {
     #expect(state.emptyMessage == nil)
   }
 
+  /// Longer languages' options were cut short in a match menu fixed at Dia's
+  /// 142 pt.
+  @Test func theDialogWidensWithALongMatchOption() {
+    func layout(_ option: String) -> LinkRulesLayout {
+      LinkRulesLayout(open: "Open", matches: ["URLs with", option], inWord: "in", chooseSpace: "Choose a Space")
+    }
+    let english = layout("URLs starting with")
+    #expect(english.matchMenuWidth == 142)
+    #expect(english.width == 640)
+    let option = "domeinen die overeenkomen met"
+    let long = layout(option)
+    #expect(long.matchMenuWidth > (option as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13)]).width)
+    #expect(long.width > 640)
+    // The menu's room comes from the card, not from the rest of the row.
+    let longer = layout(option + option)
+    #expect(longer.width - long.width == longer.matchMenuWidth - long.matchMenuWidth)
+  }
+
   @Test func addRuleAppendsAFocusedEmptyRowOnTheFirstSpace() throws {
     host.addSpaces("Work")
     host.storeLinkRules([FakeLinkRule(.prefix, "https://example.com/inbox", in: FakeHost.homeID)])

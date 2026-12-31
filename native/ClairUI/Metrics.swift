@@ -196,6 +196,8 @@ enum Metrics {
   /// The footer's plus menu, as Arc's
   /// (docs/reference/arc-spaces-and-profiles.md).
   enum PlusMenu {
+    /// The body's least width, Arc's: it's wider where a row's title needs it, as
+    /// in a longer language.
     static let width: CGFloat = 210
     /// From the body's bottom down to the button's top, which the arrow
     /// hangs into.
@@ -206,7 +208,7 @@ enum Metrics {
     static let arrowJoin: CGFloat = 2
     /// The arrow's tip, at most this far before the body's trailing edge.
     static let arrowTipInset: CGFloat = 19
-    /// The least room between the body and the window's leading edge.
+    /// The least room between the body and the window's sides.
     static let windowMargin: CGFloat = 6
     static let cornerRadius: CGFloat = 12
     /// Above the first row and below the last.
@@ -234,7 +236,8 @@ enum Metrics {
     static let shadowOpacity: CGFloat = 0.14
     static let darkShadowOpacity: CGFloat = 0.5
 
-    /// The content's size for `items`: the popover and the shadow's room.
+    /// The content's size for `items` at its least width: the popover and the
+    /// shadow's room.
     static func contentSize(_ items: [SpacesLogic.PlusMenuItem]) -> NSSize {
       NSSize(width: width + 2 * shadowMargin, height: bodyHeight(items) + arrowHeight + 2 * shadowMargin)
     }
@@ -257,14 +260,17 @@ enum Metrics {
     }
 
     /// Where the popover goes, in screen coordinates: its panel's frame,
-    /// the body and the arrow under it, and the arrow tip's x. The body's
+    /// the body and the arrow under it, and the arrow tip's x. The body is
+    /// `width` wide, or as wide as its rows need, `rowsWidth`, and no wider than
+    /// leaves `windowMargin` each side of it in `window`. The body's
     /// trailing edge is the button's, moved to start `windowMargin` inside
     /// `window` where that's before its leading edge; the tip is at the
     /// button's middle or `arrowTipInset` before the body's trailing edge,
     /// whichever comes first. Mirrored right to left.
     static func place(
-      button: NSRect, window: NSRect, bodyHeight: CGFloat, rightToLeft: Bool = false
+      button: NSRect, window: NSRect, rowsWidth: CGFloat, bodyHeight: CGFloat, rightToLeft: Bool = false
     ) -> (frame: NSRect, tipX: CGFloat) {
+      let width = max(PlusMenu.width, min(rowsWidth.rounded(.up), window.width - 2 * windowMargin))
       let x: CGFloat
       let tipX: CGFloat
       if rightToLeft {
