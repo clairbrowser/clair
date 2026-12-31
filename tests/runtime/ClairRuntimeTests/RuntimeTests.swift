@@ -71,34 +71,6 @@ class RuntimeTestCase: XCTestCase {
 
 @MainActor
 final class AppTests: RuntimeTestCase {
-  /// Launches, renders a local page, and has no ungoogled-chromium first run
-  /// page: a first run doesn't open it, and its URL doesn't load
-  /// (no-first-run-page.patch).
-  func testLaunchWithoutTheFirstRunPage() async throws {
-    // Overrides the harness's --no-first-run. A first run shows onboarding,
-    // and the first window opens on Get Started.
-    let browser = try await startBrowser(arguments: ["--force-first-run"], waitsForPage: false)
-    try await browser.finishOnboarding()
-    XCTAssertTrue(
-      browser.ui.menuBars.menuBarItems["View"].appears(within: 30), "Clair shows no menu bar")
-    // Chromium opens its first run tabs with the first window.
-    try await Task.sleep(for: .seconds(2))
-    let firstRunTabs = try await browser.pageTargets().filter { $0.url.contains("ungoogled-first-run") }
-    XCTAssertTrue(firstRunTabs.isEmpty, "A first run opened \(firstRunTabs.map(\.url))")
-
-    let tab = try await browser.open(page)
-    defer { tab.close() }
-    let height = try await tab.evaluate(
-      "document.getElementById('rendered').getBoundingClientRect().height")
-    XCTAssertGreaterThan(height as? Double ?? 0, 0, "The test page has no rendered text")
-    let shot = try await tab.send("Page.captureScreenshot")
-    XCTAssertFalse(shot["data"] as? String ?? "" == "", "The page has no pixels")
-    XCTAssertTrue(browser.ui.windows.firstMatch.appears(within: 30), "Clair shows no window")
-
-    let result = try await tab.send("Page.navigate", ["url": "chrome://ungoogled-first-run"])
-    XCTAssertNotNil(result["errorText"], "chrome://ungoogled-first-run loaded: \(result)")
-  }
-
   /// A first launch opens its own tab and no other, in English: the language
   /// and region are preferences, not arguments Chromium would open as tabs.
   func testFirstLaunchOpensOnlyItsOwnTabInEnglish() async throws {

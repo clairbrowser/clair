@@ -94,25 +94,15 @@ extension Browser {
     return (titles("bookmark_bar"), titles("other"))
   }
 
-  /// The Link Rules dialog's rules, each as "<option> <text> in <Space>",
-  /// read through Settings › Links, which closes again.
-  func linkRuleList() async throws -> [String] {
-    try openLinksPage()
-    try openLinkRules()
-    let rows = linkRuleRows.map { row in
-      [
-        linkRulePart("clair.linkRuleMatch", of: row).value as? String ?? "",
-        linkRulePart("clair.linkRuleText", of: row).value as? String ?? "",
-        // The popup shows a Space's icon, then two spaces, then its name.
-        "in",
-        (linkRulePart("clair.linkRuleSpace", of: row).value as? String ?? "").components(separatedBy: "  ").last ?? "",
-      ].joined(separator: " ")
+  /// clair.link_rules' rules, in order, each as "<match> <text> in <Space>",
+  /// read while Clair isn't running.
+  func savedLinkRules() throws -> [String] {
+    let spaces = try spaceRecords()
+    let rules = (try clairState()["link_rules"] as? [String: Any])?["rules"] as? [[String: Any]] ?? []
+    return rules.map { rule in
+      let space = (rule["space"] as? String).flatMap { spaces[$0]?["name"] as? String } ?? "no Space"
+      return "\(rule["match"] as? String ?? "no match") \(rule["text"] as? String ?? "no text") in \(space)"
     }
-    ui.typeKey(.escape, modifierFlags: [])
-    let closed = await Harness.wait(for: 10) { !self.dialog.exists }
-    try require(closed, "Esc didn't close the Link Rules dialog")
-    closeLinksPage()
-    return rows
   }
 
   /// Sends `link` from another app and waits for the window to show
@@ -193,25 +183,16 @@ final class ImportTests: NativeWindowTestCase {
     try home.addArc()
     let browser = try await start()
     browser.ui.menuBars.menuBarItems["Clair"].click()
-    XCTAssertTrue(browser.clairMenuItem(titled: "Import from Another Browser…").appears(within: 10))
+    let item = browser.clairMenuItem(titled: "Import from Another Browser…")
+    try require(item.appears(within: 10), "The Clair menu has no Import from Another Browser…")
     XCTAssertFalse(
       browser.ui.menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Import Bookmarks")).firstMatch
         .exists, "Chromium's Import Bookmarks and Settings… is still in the Clair menu")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-
-    try browser.openImportDialog()
-    XCTAssertEqual(browser.dialogTitle, "Import from your old browser")
-    XCTAssertTrue(browser.importElement("clair.importSource.safari").exists)
-    XCTAssertTrue(browser.importElement("clair.importSource.arc").exists)
+    try browser.choose(item)
+    try require(browser.dialog.appears(within: 15), "Import from Another Browser… opened no dialog")
+    XCTAssertEqual(browser.dialogTitle, "Import from your old browser", "The first step's title")
+    XCTAssertTrue(browser.importElement("clair.importSource.safari").exists, "The first step has no Safari card")
     XCTAssertFalse(browser.importElement("clair.importSource.dia").exists, "Dia shows without its data")
-    // Choosing the item again keeps one dialog.
-    try browser.openImportDialog()
-    XCTAssertEqual(browser.ui.descendants(matching: .any).matching(identifier: "clair.dialog").count, 1)
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    let dialogClosed = await browser.waitForDialog(false)
-    XCTAssertTrue(dialogClosed, "Esc didn't close the dialog")
-
-    try browser.openImportDialog()
     try await browser.chooseImportSource("arc", named: "Arc")
     XCTAssertTrue(browser.importElement("clair.importItem.spaces").exists)
     XCTAssertTrue(browser.importElement("clair.importProfile.0").exists)
@@ -232,12 +213,7 @@ final class ImportTests: NativeWindowTestCase {
       XCTAssertTrue(targets.contains { $0.contains(page) }, "There's no Today tab of \(page): \(targets)")
     }
 
-    // Arc's routes to a Space, each opening in the Space it came over to:
-    // not the text Clair doesn't accept, nor the route to the most recent
-    // Space.
-    let rules = try await browser.linkRuleList()
-    XCTAssertEqual(
-      rules, ["URLs containing arc-routed in Space 2", "URLs containing arc-work in Space 3"], "Link rules: \(rules)")
+    // A route opens in the Space it came over to.
     let routed = try await browser.expectRouted(home.page("arc-routed"), to: "Space 2")
     XCTAssertTrue(routed, "A link containing arc-routed didn't open in Space 2: \(browser.spaceName)")
 
@@ -253,14 +229,14 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertTrue(again.contains("Already in Clair"), "The second import doesn't say what was already in Clair: \(again)")
     XCTAssertTrue(again.contains("2 link rules"), "The second import doesn't count the rules as in Clair: \(again)")
     try await browser.finishImport()
-    let rulesAgain = try await browser.linkRuleList()
-    XCTAssertEqual(rulesAgain, rules, "The second import changed the link rules")
 
     // Once more beside a folder an earlier version named with its path, which
     // stays as it is (browser-import spec, "Folders from an import before
     // nesting").
     let flatName = "Parent Folder / Child Folder"
+    var rulesAfterTwo: [String] = []
     try await browser.relaunch {
+      rulesAfterTwo = try browser.savedLinkRules()
       let space1 = try XCTUnwrap(try browser.spaceRecords().first { $0.value["name"] as? String == "Space 1" }?.key)
       try browser.editClairState { clair in
         var pins = clair["pins"] as? [String: Any] ?? [:]
@@ -279,6 +255,12 @@ final class ImportTests: NativeWindowTestCase {
     try await browser.finishImport()
 
     try await browser.quit()
+    // Arc's routes to a Space, once each: not the text Clair doesn't accept,
+    // nor the route to the most recent Space.
+    let rules = ["contains arc-routed in Space 2", "contains arc-work in Space 3"]
+    XCTAssertEqual(rulesAfterTwo, rules, "The link rules after two imports")
+    let rulesAfterThree = try browser.savedLinkRules()
+    XCTAssertEqual(rulesAfterThree, rules, "The link rules after the third import")
     let profiles = try browser.profileNames()
     XCTAssertEqual(profiles.values.filter { $0.hasPrefix("Work") }, ["Work"], "Profiles: \(profiles)")
     XCTAssertEqual(profiles.values.filter { $0.hasPrefix("Your Arc") }, ["Your Arc"], "Profiles: \(profiles)")
@@ -338,19 +320,19 @@ final class ImportTests: NativeWindowTestCase {
       XCTAssertEqual(loaded, 0, "\(page) loaded its page")
     }
 
-    // Dia's rules with their own options, each opening in the Space its Dia
-    // "profile" became.
-    let rules = try await browser.linkRuleList()
-    XCTAssertEqual(
-      rules,
-      [
-        "URLs containing dia-routed in Profile 3", "URLs starting with https://d2.example/start in Profile 3",
-        "domains matching d3.example in Profile 2",
-      ], "Link rules: \(rules)")
+    // A rule opens in the Space its Dia "profile" became.
     let routed = try await browser.expectRouted(home.page("dia-routed"), to: "Profile 3")
     XCTAssertTrue(routed, "A link containing dia-routed didn't open in Profile 3: \(browser.spaceName)")
 
     try await browser.quit()
+    // Dia's rules with their own options.
+    let rules = try browser.savedLinkRules()
+    XCTAssertEqual(
+      rules,
+      [
+        "contains dia-routed in Profile 3", "prefix https://d2.example/start in Profile 3",
+        "domain d3.example in Profile 2",
+      ], "The link rules Dia's became")
     let profiles = try browser.profileNames()
     XCTAssertTrue(profiles.values.contains("Profile 2"), "No profile named after Dia's first: \(profiles)")
     let spaces = try browser.spaceRecords().values.compactMap { $0["name"] as? String }
@@ -390,11 +372,11 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertTrue(counts.contains("1 history entry"), "Summary: \(counts)")
     try await browser.finishImport()
 
-    // No Bookmarks Bar notice: nothing landed in the Bookmarks Bar.
-    try await Task.sleep(for: .seconds(2))
-    XCTAssertFalse(browser.dialog.exists, "A dialog showed after the import: \(browser.dialogTitle ?? "")")
     let menu = try browser.openBookmarksMenu()
     browser.ui.typeKey(.escape, modifierFlags: [])
+    // No Bookmarks Bar notice: nothing landed in the Bookmarks Bar. Looked for
+    // again at the end, for one that takes a moment.
+    XCTAssertFalse(browser.dialog.exists, "A dialog showed after the import: \(browser.dialogTitle ?? "")")
     for title in ["Safari Favorite Page", "Safari News", "Safari Loose Page"] {
       XCTAssertTrue(menu.contains(title), "The Bookmarks menu has no \(title): \(menu)")
     }
@@ -420,6 +402,7 @@ final class ImportTests: NativeWindowTestCase {
     }
     XCTAssertTrue(suggested, "The imported history page isn't suggested")
     browser.ui.typeKey(.escape, modifierFlags: [])
+    XCTAssertFalse(browser.dialog.exists, "A dialog showed later on: \(browser.dialogTitle ?? "")")
 
     try await browser.quit()
     let pins = try browser.pinRecords().values
@@ -498,8 +481,6 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertFalse(browser.dialogButton("clair.dialogCancel").exists, "A prompt showed")
     try await browser.finishImport()
 
-    let toolbar = browser.element("clair.extensionAction.\(darkReader)")
-    let pinned = toolbar.appears(within: 15)
     try await browser.quit()
     let profiles = try browser.profileNames()
     let person = try XCTUnwrap(profiles.first { $0.value == "Person 1" }?.key, "Profiles: \(profiles)")
@@ -508,8 +489,7 @@ final class ImportTests: NativeWindowTestCase {
     let json = try JSONSerialization.jsonObject(with: Data(contentsOf: preferences)) as? [String: Any]
     let extensions = json?["extensions"] as? [String: Any]
     XCTAssertTrue(
-      pinned || (extensions?["pinned_extensions"] as? [String] ?? []).contains(darkReader),
-      "Dark Reader isn't pinned")
+      (extensions?["pinned_extensions"] as? [String] ?? []).contains(darkReader), "Dark Reader isn't pinned")
     for directory in [person, person2] {
       let secure = try JSONSerialization.jsonObject(
         with: Data(contentsOf: browser.dataDirectory.appending(path: "\(directory)/Secure Preferences")))

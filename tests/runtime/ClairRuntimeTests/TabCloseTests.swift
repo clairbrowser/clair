@@ -52,66 +52,14 @@ final class TabCloseTests: NativeWindowTestCase {
     return (browser, home)
   }
 
-  /// Cmd+W on a Space's only tab, on its new tab page: with an open favorite,
-  /// the favorite shows; closing that leaves the window with no tab and the
-  /// command bar; and Cmd+W then closes the window, while another Space has
-  /// tabs, which it reopens with (spaces spec, "Tab chosen after a close" and
-  /// "Closing a window keeps its tabs").
-  func testClosingAnEmptyingSpacesTabs() async throws {
-    let (browser, home) = try await startInHome()
-    defer { home.close() }
-    let fav = try await browser.open(counter("fav"))
-    defer { fav.close() }
-    _ = await browser.waitForActiveRow("Counter fav")
-    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
-    let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
-    try require(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
-
-    try await createSpace("Work", in: browser)
-    try await browser.open("chrome://newtab/").close()
-    let only = await browser.waitForTabs { $0 == ["New Tab"] }
-    try require(only, "Work doesn't list its new tab page alone: \(browser.tabTitles)")
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let favShown = await Harness.wait(for: 15) { try await browser.visibility(of: fav) == "visible" }
-    XCTAssertTrue(favShown, "Closing the new tab page didn't show the open favorite")
-    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "Closing the new tab page closed the window")
-    XCTAssertEqual(browser.spaceName, "Work", "Closing the new tab page left Work")
-    let none = try await browser.newTabPageCount()
-    XCTAssertEqual(none, 0, "A new tab page is open beside the favorite")
-
-    // The favorite closes onto no tab, and Cmd+W, with the command bar still
-    // open, closes the window.
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let empty = await browser.waitForNoTab()
-    try require(empty, "Closing the last open favorite didn't leave the window with no tab: \(browser.tabTitles)")
-    XCTAssertTrue(
-      browser.element("clair.commandBarField").appears(within: 10), "The command bar didn't open")
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let closed = await Harness.wait(for: 15) { browser.visibleNativeWindowCount == 0 }
-    try require(closed, "Cmd+W with no tab didn't close the window")
-
-    // Reopened, the window shows Work with no tab and the command bar, and Home
-    // lists the tab it kept.
-    try browser.clickDockIcon()
-    let reopened = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
-    try require(reopened, "The Dock icon didn't reopen the window")
-    let onWork = await browser.waitForSpace("Work", seconds: 30)
-    XCTAssertTrue(onWork, "The window reopened on \(browser.spaceName), not Work")
-    let reopenedEmpty = await browser.waitForNoTab(seconds: 30)
-    XCTAssertTrue(reopenedEmpty, "Work shows or lists a tab: \(browser.tabTitles)")
-    XCTAssertTrue(
-      browser.element("clair.commandBarField").appears(within: 10), "The reopened window opened no command bar")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    browser.ui.typeKey("1", modifierFlags: .control)
-    _ = await browser.waitForSpace("Home")
-    let homeKept = await browser.waitForTabs(30) { $0 == ["Counter home"] }
-    XCTAssertTrue(homeKept, "Home doesn't list the tab it kept: \(browser.tabTitles)")
-  }
-
   /// A tab on its new tab page closes as any tab does, and leaves the window
   /// open with no tab: one that went back to it, one loading a page entered in
-  /// the command bar, and a pinned tab.
-  func testClosingATabOnItsNewTabPage() async throws {
+  /// the command bar, and a pinned tab. With an open favorite, the favorite
+  /// shows; closing that leaves the window with no tab and the command bar; and
+  /// Cmd+W then closes the window, while another Space has tabs, which it
+  /// reopens with (spaces spec, "Tab chosen after a close" and "Closing a window
+  /// keeps its tabs").
+  func testClosingASpacesOnlyTabOnItsNewTabPage() async throws {
     executionTimeAllowance = 240
     let (browser, home) = try await startInHome()
     defer { home.close() }
@@ -178,6 +126,50 @@ final class TabCloseTests: NativeWindowTestCase {
     try require(unlisted, "The pinned new tab page is still a Today tab: \(browser.tabTitles)")
     try await closeExpectingNoTab("a pinned tab on the new tab page")
     XCTAssertEqual(browser.pinTitles, ["New Tab"], "Closing the pinned tab removed its pin")
+
+    // With an open favorite, that shows.
+    let fav = try await browser.open(counter("fav"))
+    defer { fav.close() }
+    _ = await browser.waitForActiveRow("Counter fav")
+    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow("Counter fav")))
+    let favorite = await browser.waitForFavorites { $0 == ["Counter fav"] }
+    try require(favorite, "Move to › Favorites didn't add a tile: \(browser.favoriteTitles)")
+    try await openNewTabPage().close()
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let favShown = await Harness.wait(for: 15) { try await browser.visibility(of: fav) == "visible" }
+    XCTAssertTrue(favShown, "Closing the new tab page didn't show the open favorite")
+    XCTAssertEqual(browser.visibleNativeWindowCount, 1, "Closing the new tab page closed the window")
+    XCTAssertEqual(browser.spaceName, "Work", "Closing the new tab page left Work")
+    let none = try await browser.newTabPageCount()
+    XCTAssertEqual(none, 0, "A new tab page is open beside the favorite")
+
+    // The favorite closes onto no tab, and Cmd+W, with the command bar still
+    // open, closes the window.
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let empty = await browser.waitForNoTab()
+    try require(empty, "Closing the last open favorite didn't leave the window with no tab: \(browser.tabTitles)")
+    XCTAssertTrue(
+      browser.element("clair.commandBarField").appears(within: 10), "The command bar didn't open")
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let closed = await Harness.wait(for: 15) { browser.visibleNativeWindowCount == 0 }
+    try require(closed, "Cmd+W with no tab didn't close the window")
+
+    // Reopened, the window shows Work with no tab and the command bar, and Home
+    // lists the tab it kept.
+    try browser.clickDockIcon()
+    let reopened = await Harness.wait(for: 60) { browser.visibleNativeWindowCount == 1 }
+    try require(reopened, "The Dock icon didn't reopen the window")
+    let onWork = await browser.waitForSpace("Work", seconds: 30)
+    XCTAssertTrue(onWork, "The window reopened on \(browser.spaceName), not Work")
+    let reopenedEmpty = await browser.waitForNoTab(seconds: 30)
+    XCTAssertTrue(reopenedEmpty, "Work shows or lists a tab: \(browser.tabTitles)")
+    XCTAssertTrue(
+      browser.element("clair.commandBarField").appears(within: 10), "The reopened window opened no command bar")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("1", modifierFlags: .control)
+    _ = await browser.waitForSpace("Home")
+    let homeKept = await browser.waitForTabs(30) { $0 == ["Counter home"] }
+    XCTAssertTrue(homeKept, "Home doesn't list the tab it kept: \(browser.tabTitles)")
   }
 
   /// A page that closes its own tab (window.close()): the window shows the
@@ -247,7 +239,9 @@ final class TabCloseTests: NativeWindowTestCase {
     XCTAssertEqual(uShown, "visible", "U's page isn't shown")
 
     // With an open favorite and no other row, the favorite shows.
-    try await createSpace("Travel", in: browser)
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let workEmptied = await browser.waitForNoTab()
+    try require(workEmptied, "Closing U didn't empty Work: \(browser.tabTitles)")
     let fav = try await browser.open(counter("fav"))
     defer { fav.close() }
     _ = await browser.waitForActiveRow("Counter fav")
@@ -256,22 +250,22 @@ final class TabCloseTests: NativeWindowTestCase {
     let alone = try await browser.openAlone(url("close-self.html?alone"))
     defer { alone.close() }
     let onAlone = await browser.waitForActiveRow("Close alone")
-    try require(onAlone, "Travel doesn't show the page that closes itself: \(browser.activeRow ?? "none")")
+    try require(onAlone, "Work doesn't show the page that closes itself: \(browser.activeRow ?? "none")")
     let favoritePagesBefore = try await browser.newTabPageCount()
     try await alone.click("close")
     let favShown = await Harness.wait(for: 15) { try await browser.visibility(of: fav) == "visible" }
     XCTAssertTrue(favShown, "The page's close didn't show the open favorite")
     let favoritePagesAfter = try await browser.newTabPageCount()
     XCTAssertEqual(favoritePagesAfter, favoritePagesBefore, "The page's close opened a new tab page")
-    XCTAssertEqual(browser.spaceName, "Travel", "The page's close left Travel")
+    XCTAssertEqual(browser.spaceName, "Work", "The page's close left Work")
 
-    // A page that asks, Travel's only Today tab now: Cmd+W, then staying.
+    // A page that asks, Work's only Today tab now: Cmd+W, then staying.
     let asking = try await browser.open(url("beforeunload.html"))
     defer { asking.close() }
     let page = "Clair leave page"
     _ = await browser.waitForActiveRow(page)
     let only = await browser.waitForTabs { $0 == [page] }
-    try require(only, "Travel doesn't list the page that asks alone: \(browser.tabTitles)")
+    try require(only, "Work doesn't list the page that asks alone: \(browser.tabTitles)")
     // The page asks only after a click.
     _ = try await asking.evaluate("document.body.id = 'body'; 1")
     try await asking.click("body")
@@ -283,10 +277,10 @@ final class TabCloseTests: NativeWindowTestCase {
     cancel.click()
     try await Task.sleep(for: .seconds(1))
     XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
-    XCTAssertEqual(browser.tabTitles, [page], "Staying on the page changed Travel's list")
+    XCTAssertEqual(browser.tabTitles, [page], "Staying on the page changed Work's list")
     let askingPagesAfter = try await browser.newTabPageCount()
     XCTAssertEqual(askingPagesAfter, askingPagesBefore, "Staying on the page opened a new tab page")
-    XCTAssertEqual(browser.spaceName, "Travel", "Staying on the page left Travel")
+    XCTAssertEqual(browser.spaceName, "Work", "Staying on the page left Work")
     _ = try await asking.evaluate("window.guard = false; 1")
   }
 
