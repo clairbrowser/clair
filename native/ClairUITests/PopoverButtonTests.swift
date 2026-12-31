@@ -17,6 +17,8 @@ struct PopoverButtonTests {
     let titled = PopoverButton(title: "Open in Safari")
     #expect(titled.intrinsicContentSize.height == PopoverButton.Metrics.tile.height)
     expectSoundLayout(of: titled, sizes: [titled.intrinsicContentSize, NSSize(width: 300, height: 32)])
+    let both = PopoverButton(symbol: "camera.viewfinder", title: "Capture Full Page")
+    expectSoundLayout(of: both, sizes: [both.intrinsicContentSize, NSSize(width: 300, height: 32)])
   }
 
   /// Under the pointer it lights and grows, a wide one's edges by as many

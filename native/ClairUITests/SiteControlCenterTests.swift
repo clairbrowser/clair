@@ -176,8 +176,9 @@ struct SiteControlCenterViewTests {
 
   @Test func itListsThePinnedFirstThenAToZ() {
     let elements = elements()
-    #expect((elements.first as? NSTextField)?.stringValue == "Extensions")
-    let buttons = elements.dropFirst().map {
+    #expect(elements.first === content.capture && content.capture.accessibilityLabel() == "Capture Full Page")
+    #expect((elements.dropFirst().first as? NSTextField)?.stringValue == "Extensions")
+    let buttons = elements.dropFirst(2).map {
       let label = $0.accessibilityLabel() ?? ""
       return "\($0.accessibilityIdentifier()) \(label.isEmpty ? $0.accessibilityTitle() ?? "" : label)"
     }.filter { $0 != " " }  // The settings' own texts, which have a value alone.
@@ -220,7 +221,9 @@ struct SiteControlCenterViewTests {
     /// A label's text, or a symbol's ink.
     func ink(_ view: NSView) -> CGRect { content.convert(view.alignmentRect(forFrame: view.bounds), from: view) }
     let heading = ink(content.headingLabel)
-    #expect(heading.minX == 14 && heading.minY >= 14)
+    let capture = frame(content.capture)
+    #expect(capture == CGRect(x: 14, y: 14, width: 216, height: 32))
+    #expect(heading.minX == 14 && nearly(heading.minY - capture.maxY, 15, in: content))
     let first = frame(tiles[0].button), fifth = frame(tiles[4].button), second = frame(tiles[1].button)
     #expect(first.minX == 14 && first.size == CGSize(width: 48, height: 32))
     #expect(nearly(first.minY - heading.maxY, 10, in: content))
@@ -248,6 +251,7 @@ struct SiteControlCenterViewTests {
     w.browser.addTab(title: "New Tab", url: "chrome://newtab/")
     settle()
     #expect(frame(content.more).minY == frame(content.grid.addTile).maxY + 13 + 1 + 12)
+    #expect(content.capture.isHidden && ink(content.headingLabel).minY < 14 + 4)
   }
 
   /// With no extension, and with many rows, each with no switch in the
@@ -326,6 +330,29 @@ struct SiteControlCenterViewTests {
     settle()
     #expect(content.settingsHeading.isHidden && content.developerMode.isHidden && content.blockAds.isHidden)
     #expect(controller.preferredContentSize.height < plain.height)
+  }
+
+  /// "Capture Full Page button": it closes the popover and captures the page,
+  /// waits for a capture that runs, and isn't there for a page it can't do.
+  @Test func theCaptureButtonCapturesThePage() throws {
+    let tab = try #require(w.model.activeTab)
+    content.capture.performClick(nil)
+    #expect(log.dismissed == 1 && w.browser.commands.last == "capture \(tab.tabID)")
+    content.layoutSubtreeIfNeeded()
+    #expect(!content.capture.isHidden && !content.capture.isEnabled)
+    w.browser.capture?.completion(.tabClosed)
+    content.layoutSubtreeIfNeeded()
+    #expect(content.capture.isEnabled)
+    let height = controller.preferredContentSize.height
+    // "In a Peek": its page, not its parent's.
+    let peek = try #require(w.browser.openPeek(of: tab.tabID, title: "Peek", url: "https://a.com/peek"))
+    content.layoutSubtreeIfNeeded()
+    content.capture.performClick(nil)
+    #expect(w.browser.commands.last == "capture \(peek.tabID)")
+    w.browser.capture?.completion(.tabClosed)
+    w.browser.addTab(title: "Paper", url: "https://a.com/paper.pdf")
+    settle()
+    #expect(content.capture.isHidden && controller.preferredContentSize.height == height - 32 - 15)
   }
 
   /// "Switching blocking off for a site": each way is one change for the

@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clair capture page</title>
+<!-- A page 12,000 px tall with a red fixed header, a field that has the
+     keyboard, a green frame of another site, a cyan WebGL canvas, a section
+     whose black heading sticks to the window, and an image too far down for
+     Chromium to load before the page is scrolled. The last 100 px are blue. -->
+<style>
+  body { margin: 0; height: 12000px; background: #ffffff; position: relative; }
+  header { position: fixed; inset: 0 0 auto 0; height: 50px; background: #ff0000; }
+  img, iframe, canvas { position: absolute; left: 0; width: 200px; height: 200px; border: 0; }
+  section { position: absolute; top: 2800px; height: 2000px; left: 400px; width: 100px; }
+  h2 { position: sticky; top: 100px; margin: 0; height: 50px; background: #000000; }
+  footer { position: absolute; inset: auto 0 0 0; height: 100px; background: #0000ff; }
+</style>
+<header><input id="field" autofocus></header>
+<iframe src="http://127.0.0.1:8123/pages/capture-frame.html" style="top: 2000px"></iframe>
+<canvas id="canvas" width="200" height="200" style="top: 2400px"></canvas>
+<section><h2></h2></section>
+<img id="lazy" loading="lazy" src="favicon.svg?capture" style="top: 10000px">
+<footer></footer>
+<script>
+  const gl = document.getElementById("canvas").getContext("webgl");
+  if (gl) {
+    gl.clearColor(0, 1, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+</script>

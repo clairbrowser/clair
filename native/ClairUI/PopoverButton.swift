@@ -12,7 +12,8 @@ import AppKit
 ///
 /// One with a symbol is a 48 × 32 pt tile, four of which fill the Site
 /// Control Center's width, and shows its name as a tooltip. One with a title
-/// is as wide as the title needs, and takes the room a row gives it.
+/// is as wide as the title needs, with a symbol before it or not, and takes the
+/// room a row gives it.
 final class PopoverButton: IconButton {
   /// Arc's sizes and motion, measured.
   enum Metrics {
@@ -23,6 +24,8 @@ final class PopoverButton: IconButton {
     static let symbolSize: CGFloat = 15
     static let titleFont = NSFont.systemFont(ofSize: 13)
     static let titlePadding: CGFloat = 12
+    /// Between a symbol and the title after it.
+    static let symbolGap: CGFloat = 6
     /// How much larger a tile is under the pointer, and how fast it grows.
     static let hoverScale: CGFloat = 1.02
     static let hoverDuration: TimeInterval = 0.1
@@ -47,6 +50,27 @@ final class PopoverButton: IconButton {
       title, font: Metrics.titleFont, color: PopoverButtonFill.content, isElement: false, takesClicks: false)
     face = PopoverButtonFace(content: label)
     let width = label.intrinsicContentSize.width.rounded(.up) + 2 * Metrics.titlePadding
+    super.init(glyph: .view(face), size: NSSize(width: width, height: Metrics.tile.height))
+    help = title
+    showsTooltip = false
+    setContentHuggingPriority(.init(1), for: .horizontal)
+    setUp()
+  }
+
+  /// A button with the symbol `symbol` before `title`, the two together in
+  /// its middle, as wide as they need, or as its row is.
+  init(symbol: String, title: String) {
+    let image = NSImageView.symbol(symbol, size: Metrics.symbolSize, weight: .regular, color: PopoverButtonFill.content)
+    let label = NSTextField.label(
+      title, font: Metrics.titleFont, color: PopoverButtonFill.content, isElement: false, takesClicks: false)
+    let content = NSStackView(views: [image, label])
+    content.orientation = .horizontal
+    content.alignment = .centerY
+    content.spacing = Metrics.symbolGap
+    face = PopoverButtonFace(content: content)
+    let width =
+      (image.intrinsicContentSize.width + Metrics.symbolGap + label.intrinsicContentSize.width).rounded(.up)
+      + 2 * Metrics.titlePadding
     super.init(glyph: .view(face), size: NSSize(width: width, height: Metrics.tile.height))
     help = title
     showsTooltip = false

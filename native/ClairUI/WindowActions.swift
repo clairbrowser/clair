@@ -47,6 +47,8 @@ protocol WindowActions: SpaceActions, PinActions, SplitActions {
   func showSiteInfo()
   /// Opens the active tab's DevTools on `panel`, or closes it.
   func toggleDevTools(_ panel: DevToolsPanel)
+  /// Takes a picture of `tabID`'s whole page and opens it in Preview.
+  func captureFullPage(of tabID: TabID)
   /// Blocks ads and trackers on `site`, the active tab's page's, or stops, and
   /// reloads the tab to show it.
   func setContentBlocked(_ blocked: Bool, site: String)

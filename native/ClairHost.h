@@ -806,6 +806,17 @@ typedef NS_ENUM(NSInteger, ClairDownloadFailure) {
   ClairDownloadFailureCancelledByExtension = 3,
 } NS_SWIFT_NAME(DownloadFailure);
 
+// How -[ClairBrowser captureFullPageOfTab:…] ended.
+typedef NS_ENUM(NSInteger, ClairPageCaptureResult) {
+  // The picture is in the file.
+  ClairPageCaptureResultDone = 0,
+  // The page couldn't be captured, crashed or went to another address, or the
+  // file couldn't be written.
+  ClairPageCaptureResultFailed = 1,
+  // The user closed the tab, which needs no explanation.
+  ClairPageCaptureResultTabClosed = 2,
+} NS_SWIFT_NAME(PageCaptureResult);
+
 // The whole app's download progress, as the Dock shows it: the running
 // downloads of every profile, paused ones included.
 typedef struct {
@@ -891,6 +902,10 @@ NS_SWIFT_NAME(ClairTab)
 // Whether the page's renderer crashed or was killed; the card shows the
 // crashed-page view instead of the page.
 @property(nonatomic, readonly) BOOL isCrashed;
+// Whether -[ClairBrowser captureFullPageOfTab:…] can take a picture of the
+// page: not the new tab page, a PDF, a tab whose first page hasn't loaded, nor a
+// page whose renderer is gone.
+@property(nonatomic, readonly) BOOL canCaptureFullPage;
 // The indicators the URL field shows for the tab.
 @property(nonatomic, readonly) ClairTabIndicators indicators;
 // The tab's infobars, top first.
@@ -1564,6 +1579,22 @@ NS_SWIFT_NAME(ClairBrowser)
                        size:(NSSize)size
                  completion:(void (^)(NSImage *_Nullable preview))completion
     NS_SWIFT_NAME(requestPreview(of:size:completion:));
+
+// --- Capture Full Page ---
+// Writes a PNG of the tab's whole page to `file`, whose folder exists and which
+// only the user can read, at the resolution it has on the screen or, for a very
+// tall page, a lower one. The page takes no input from now until the end, and
+// is scrolled through to load what loads on scroll. `cover` runs first, with a
+// picture of the page as it shows, or nil when that copy failed, for ClairUI to
+// put over the page before it moves. `completion` runs once, at the end, with
+// the page back where it was scrolled. Both run on the main thread, maybe
+// before this returns. It fails for an unknown tab, one that can't be captured
+// and one being captured already.
+- (void)captureFullPageOfTab:(ClairTabID)tabID
+                      toFile:(NSURL *)file
+                       cover:(void (^)(NSImage *_Nullable picture))cover
+                  completion:(void (^)(ClairPageCaptureResult result))completion
+    NS_SWIFT_NAME(captureFullPage(of:to:cover:completion:));
 
 // --- Pins ---
 // Selects a pinned tab or favorite of the window's profile: activates its bound

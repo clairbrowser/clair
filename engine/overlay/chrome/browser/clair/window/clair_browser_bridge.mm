@@ -11,6 +11,7 @@
 #include <set>
 #include <vector>
 
+#include "base/apple/foundation_util.h"
 #include "base/check.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -18,6 +19,8 @@
 #include "base/scoped_multi_source_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "chrome/app/chrome_command_ids.h"
 #import "chrome/browser/clair/window/clair_autocomplete.h"
 #import "chrome/browser/clair/window/clair_bookmarks.h"
@@ -27,6 +30,7 @@
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_downloads.h"
 #include "chrome/browser/clair/window/clair_extensions.h"
+#include "chrome/browser/clair/window/clair_page_capture.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
 #include "chrome/browser/clair/clair_profiles.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -853,6 +857,51 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
       tab, gfx::SizeF(size.width, size.height),
       base::BindOnce(^(NSImage* preview) {
         completion(preview);
+      }));
+}
+
+// --- ClairBrowser: Capture Full Page ---
+
+- (void)captureFullPageOfTab:(ClairTabID)tabID
+                      toFile:(NSURL*)file
+                       cover:(void (^)(NSImage*))cover
+                  completion:(void (^)(ClairPageCaptureResult))completion {
+  tabs::TabInterface* tab = [self anyTabWithID:tabID];
+  ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+  if (!holder || !file.fileURL) {
+    completion(ClairPageCaptureResultFailed);
+    return;
+  }
+  base::WeakPtr<clair::PageCapture> capture = clair::PageCapture::Prepare(
+      tab->GetContents(), base::apple::NSURLToFilePath(file),
+      base::BindOnce(^(clair::PageCapture::Result result) {
+        switch (result) {
+          case clair::PageCapture::Result::kDone:
+            completion(ClairPageCaptureResultDone);
+            return;
+          case clair::PageCapture::Result::kFailed:
+            completion(ClairPageCaptureResultFailed);
+            return;
+          case clair::PageCapture::Result::kTabClosed:
+            completion(ClairPageCaptureResultTabClosed);
+            return;
+        }
+      }));
+  if (!capture) {
+    return;
+  }
+  base::WeakPtr<ClairBrowserWindow> window = holder->GetWeakPtr();
+  holder->CopyPage(
+      tab, base::BindOnce(^(const SkBitmap& copy) {
+        if (!capture) {
+          return;
+        }
+        cover(window ? window->PageImageFrom(copy) : nil);
+        // Once ClairUI has drawn it, which it does by the end of this turn of
+        // the run loop.
+        base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+            FROM_HERE, base::BindOnce(&clair::PageCapture::Run, capture),
+            base::Milliseconds(50));
       }));
 }
 

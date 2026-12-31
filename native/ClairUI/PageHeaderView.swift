@@ -95,6 +95,7 @@ final class PageHeaderView: TitleBarAreaView {
     }
     /// The developer bar's, after the extensions.
     static let developerLink: Float = 180
+    static let capture: Float = 185
     static let devTools: Float = 190
     static let core: Float = 200
     /// The leading group, from the host outwards: the lock beside the host
@@ -163,11 +164,12 @@ final class PageHeaderView: TitleBarAreaView {
       return Self.presentsSiteControls(model: self.model, slot: self.slot)
     })
   let split = SplitButtonView()
-  /// The developer bar's controls: "i" before the URL, and copy link and the
-  /// DevTools buttons after it.
+  /// The developer bar's controls: "i" before the URL, and copy link, capture
+  /// and the DevTools buttons after it.
   let siteInfo = IconButton(
     glyph: .symbol("info", size: Metrics.IconButton.toolbarGlyph, weight: .bold), size: PageHeaderView.buttonSize)
   let developerLink = CopyURLButton(glyphSize: Metrics.IconButton.toolbarGlyph, size: PageHeaderView.buttonSize)
+  let capture = PageHeaderView.devToolsButton("camera.viewfinder")
   let console = PageHeaderView.devToolsButton("apple.terminal")
   let network = PageHeaderView.devToolsButton("globe")
   let inspect = PageHeaderView.devToolsButton("scope")
@@ -189,9 +191,10 @@ final class PageHeaderView: TitleBarAreaView {
   /// The trailing group: the indicators, the pinned extensions, the site
   /// controls, the split button and ×.
   private let trailingGroup = HeaderStackView()
-  /// The developer bar's copy link and its DevTools buttons, each with the
+  /// The developer bar's copy link, capture and DevTools buttons, each with the
   /// line after it: a group that's left out takes its line along.
   private let developerLinkSlot = HeaderStackView()
+  private let captureSlot = HeaderStackView()
   private let devToolsSlot = HeaderStackView()
   /// The developer bar's stripes, behind everything.
   private let stripes = DeveloperBarStripesView()
@@ -397,6 +400,13 @@ final class PageHeaderView: TitleBarAreaView {
     developerLink.shortcut = link.shortcut
     developerLink.onCopy = { [weak self] in self?.copyURL() }
     developerLink.setAccessibilityIdentifier("clair.copyURL")
+    capture.help = PageCaptureLogic.title
+    capture.onClick = { [weak self] in
+      guard let self else { return }
+      let tabID = self.pane.tabID ?? self.model.activeTabID
+      self.onPane { $0.captureFullPage(of: tabID) }
+    }
+    capture.setAccessibilityIdentifier("clair.captureFullPage")
     console.help = String(
       localized: "Console", bundle: #bundle,
       comment: "Tooltip of the developer bar's button that opens the developer tools on their Console panel.")
@@ -526,7 +536,9 @@ final class PageHeaderView: TitleBarAreaView {
     reloadAndLink.setCustomSpacing(Metrics.PageHeader.spacing, after: reload)
     siteControlsSlot.addSubview(constrained: siteControls)
     siteControlsSlot.addSubview(constrained: siteControlsAnchor)
-    for (slot, buttons) in [(developerLinkSlot, [developerLink]), (devToolsSlot, [console, network, inspect])] {
+    for (slot, buttons) in [
+      (developerLinkSlot, [developerLink]), (captureSlot, [capture]), (devToolsSlot, [console, network, inspect]),
+    ] {
       slot.spacing = Metrics.PageHeader.spacing
       slot.setViews(buttons + [DeveloperBarLineView()], in: .leading)
       slot.onLayout = { [weak self] in self?.controlsDidLayout() }
@@ -536,7 +548,7 @@ final class PageHeaderView: TitleBarAreaView {
     leadingGroup.setViews([sidebarToggle, back, forward, reloadAndLink, siteInfo], in: .leading)
     leadingGroup.setViews([hostNotSecure], in: .trailing)
     trailingGroup.setViews(
-      [developerLinkSlot, devToolsSlot] + indicators.map(\.1) + [siteControlsSlot, split, close], in: .trailing)
+      [developerLinkSlot, captureSlot, devToolsSlot] + indicators.map(\.1) + [siteControlsSlot, split, close], in: .trailing)
     for view in [leadingGroup, host, trailingGroup] as [NSView] { addSubview(constrained: view) }
     hostCollapsed = host.widthAnchor.constraint(equalToConstant: 0)
     hostCentred = host.centerXAnchor.constraint(equalTo: centerXAnchor)
@@ -620,6 +632,7 @@ final class PageHeaderView: TitleBarAreaView {
       add(reloadAndLink, Visibility.developerReload, if: content.showsReload)
       add(siteInfo, Visibility.siteInfo)
       add(developerLinkSlot, Visibility.developerLink)
+      add(captureSlot, Visibility.capture)
       add(devToolsSlot, Visibility.devTools)
     } else if content.showsReload {
       add(reloadAndLink, Visibility.reloadAndLink)
@@ -863,6 +876,7 @@ final class PageHeaderView: TitleBarAreaView {
       back.isEnabled = state.canGoBack
       forward.isEnabled = state.canGoForward
       reload.isEnabled = state.canReload
+      capture.isEnabled = state.canCapture
       reload.isLoading = state.isLoading
       reload.help =
         state.isLoading
@@ -879,8 +893,8 @@ final class PageHeaderView: TitleBarAreaView {
       siteControls.ignoresClicks = state.isSiteControlCenterOpen
       siteControls.isOpen = Self.presentsSiteControls(model: model, slot: slot)
       for button in [
-        sidebarToggle, back, forward, reload, link, siteInfo, developerLink, console, network, inspect, siteControls,
-        split, close,
+        sidebarToggle, back, forward, reload, link, siteInfo, developerLink, capture, console, network, inspect,
+        siteControls, split, close,
       ] as [IconButton] {
         button.isWindowKey = state.isWindowKey
       }
@@ -1031,8 +1045,8 @@ final class PageHeaderView: TitleBarAreaView {
   private func controlsDidLayout() {
     let controls: [NSView] =
       [
-        sidebarToggle, back, forward, reload, siteInfo, notSecure, link, hostNotSecure, host, developerLink, console,
-        network, inspect,
+        sidebarToggle, back, forward, reload, siteInfo, notSecure, link, hostNotSecure, host, developerLink, capture,
+        console, network, inspect,
       ] + indicators.map(\.1) + extensions + [siteControls, split, close]
     let frames = controls.map { isShown($0) ? $0.convert($0.bounds, to: self) : .zero }
     guard frames != laidOutFrames else { return }
@@ -1164,8 +1178,8 @@ final class PageHeaderView: TitleBarAreaView {
   override func accessibilityChildren() -> [Any]? {
     let controls: [NSView] =
       [
-        sidebarToggle, back, forward, reload, siteInfo, notSecure, hostNotSecure, host, link, developerLink, console,
-        network, inspect,
+        sidebarToggle, back, forward, reload, siteInfo, notSecure, hostNotSecure, host, link, developerLink, capture,
+        console, network, inspect,
       ] + indicators.map(\.1) + extensions + [siteControls, siteControlsAnchor, split, close]
     return controls.filter { $0.window != nil && !$0.isHiddenOrHasHiddenAncestor && $0.isAccessibilityElement() }
   }

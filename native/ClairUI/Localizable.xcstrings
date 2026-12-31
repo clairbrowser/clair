@@ -5982,6 +5982,12 @@
         }
       }
     },
+    "Capture Full Page" : {
+      "comment" : "File menu item, button in the Site Control Center and tooltip of the developer bar's camera button. Takes a picture of the whole page, from top to bottom, and opens it in Preview."
+    },
+    "Capturing Page…" : {
+      "comment" : "Notice while Clair takes a picture of the whole page, which can take a few seconds."
+    },
     "Change Profile" : {
       "comment" : "Spaces menu item, with a submenu of the profiles the window's Space can use.",
       "localizations" : {
@@ -10116,6 +10122,9 @@
     },
     "Copy Zip Archive" : {
       "comment" : "Menu item of a finished download, a zip archive, in the sidebar's downloads list. Puts the file on the pasteboard."
+    },
+    "Couldn't Capture Page" : {
+      "comment" : "Notice when Capture Full Page couldn't take a picture of the page."
     },
     "Create" : {
       "comment" : "Button in the New Folder dialog. Makes the folder.",

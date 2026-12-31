@@ -160,22 +160,30 @@ The popup SHALL spring in from its top centre, from 40% of its size and with no 
 - **THEN** the popup fades in at its full size, and later fades out
 
 ### Requirement: A notice that waits
-While the pointer is over a notice with a button, the notice SHALL stay, and SHALL have its full time again once the pointer leaves. A notice that asks for an answer (`protected-media`) SHALL stay until it's answered or closed with its close button.
+While the pointer is over a notice with a button, the notice SHALL stay, and SHALL have its full time again once the pointer leaves. A notice that asks for an answer (`protected-media`) SHALL stay until it's answered or closed with its close button. A notice of something under way (`page-capture`) SHALL stay until that ends, and SHALL have no close button.
 
 #### Scenario: The pointer on a notice with a button
 - **WHEN** "Copied Current URL" shows and the user rests the pointer on it for 10 seconds, then moves it off
 - **THEN** the notice stays all that time, and hides about 5 seconds after the pointer left
+
+#### Scenario: Something under way
+- **WHEN** "Capturing Page…" shows and the capture takes 9 seconds
+- **THEN** the notice stays all that time, and hides as the capture ends
 
 #### Scenario: The pointer on a notice without a button
 - **WHEN** the popup shows the zoom level and the pointer rests on it
 - **THEN** it hides after about 5 seconds
 
 ### Requirement: Sending a notice away
-A swipe with two fingers on a trackpad, or a drag, of 16 points on the popup, towards the window's edge beside it or up, SHALL send the popup away. The page below SHALL NOT scroll with the swipe.
+A swipe with two fingers on a trackpad, or a drag, of 16 points on the popup, towards the window's edge beside it or up, SHALL send the popup away, unless it tells of something under way (`A notice that waits`). The page below SHALL NOT scroll with the swipe.
 
 #### Scenario: Swiping a notice away
 - **WHEN** a notice shows and the user swipes right with two fingers on it
 - **THEN** it leaves at once, and the page doesn't scroll
+
+#### Scenario: A notice of something under way
+- **WHEN** "Capturing Page…" shows and the user swipes or drags it towards the window's edge
+- **THEN** it stays where it is until the capture ends
 
 #### Scenario: Dragging a notice away
 - **WHEN** a notice shows and the user drags it up

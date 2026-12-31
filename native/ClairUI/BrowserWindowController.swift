@@ -32,6 +32,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     return open.first { $0.browserWindow === NSApp.mainWindow } ?? open.first { $0.browserWindow.isVisible }
   }
 
+  /// The controller of the window that has `tabID`'s page.
+  static func holding(_ tabID: TabID) -> BrowserWindowController? {
+    all.allObjects.first { $0.browser?.pageView(for: tabID) != nil }
+  }
+
   /// The key window's controller, if a browser window is key.
   static var key: BrowserWindowController? {
     all.allObjects.first { $0.browser != nil && $0.browserWindow === NSApp.keyWindow }
@@ -139,6 +144,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   var protectedMediaNotice: ProtectedMediaMessage?
   /// Opens a page in Safari; tests set it.
   var pageOpener: any PageOpener = WorkspacePageOpener()
+  /// Follows the app's running capture of a page.
+  private var pageCaptureEffect: ModelEffect?
+  /// The capture this window's notice has told of.
+  var noticedCapture: UUID?
   /// How the find view opens, once updateOverlays makes it.
   private struct FindOpening {
     /// Whether the field takes the keyboard.
@@ -157,7 +166,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   init(
     browser: any ClairBrowser, spaces: SpacesModel? = nil, updateBanner: UpdateBannerState? = nil,
     protectedMedia: ProtectedMediaModel? = nil, developerMode: DeveloperModeModel? = nil,
-    contentBlocking: ContentBlockingModel? = nil, pageColors: PageColors? = nil,
+    contentBlocking: ContentBlockingModel? = nil, pageColors: PageColors? = nil, pageCaptures: PageCaptures? = nil,
     preferences: SidebarPreferences = SidebarPreferences(),
     dragPreference: WindowDragPreference = WindowDragPreference(),
     peekPreference: PeekPreference = PeekPreference(), pinsPreferences: PinsPreferences = PinsPreferences(),
@@ -191,6 +200,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if let contentBlocking = contentBlocking ?? NativeLayer.current?.contentBlocking {
       model.contentBlocking = contentBlocking
     }
+    if let pageCaptures = pageCaptures ?? NativeLayer.current?.pageCaptures { model.pageCaptures = pageCaptures }
     if let pageColors = pageColors ?? NativeLayer.current?.pageColors { model.pageColors = pageColors }
     self.model = model
     folderPopover = FolderPopoverController(model: model)
@@ -275,6 +285,10 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.mediaPlayers.tabsChanged(Array(switcherTabs.values))
     protectedMediaEffect = ModelEffect { [weak self] in self?.followProtectedMedia() }
     pageColorsEffect = ModelEffect { [weak self] in self?.followPageColors() }
+    pageCaptureEffect = ModelEffect { [weak self] in
+      _ = self?.model.pageCaptures.running
+      ModelEffect.untracked { self?.followPageCapture() }
+    }
     refreshPinPreferences()
     observers.append(
       NotificationCenter.default.addObserver(
@@ -967,6 +981,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
       if expands { pageArea.card.swell() }
     }
     panes.pagesPlaced()
+    followPageCapture()
     pageArea.needsLayout = true
   }
 
@@ -1195,6 +1210,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// shows another text: the page's selection, or a find pasteboard another
   /// app changed. It searches that text itself.
   func showFind(text: String, focus: Bool) {
+    // Its matches would scroll a page that's being captured.
+    if isActivePageCaptured {
+      browser?.stopFinding()
+      return
+    }
     if model.find == nil {
       // The view is made a turn later, in updateOverlays.
       model.find = FindState(text: text)
@@ -1405,6 +1425,8 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     tabSwitcher.stop()
     pageArea.card.show(devTools: nil, layout: DevToolsLayout(dockSide: .none, pageBounds: .zero, hidesPage: false))
     browser = nil
+    // Another window may have taken the tab being captured.
+    followPageCapture()
   }
 
   // MARK: WindowActions

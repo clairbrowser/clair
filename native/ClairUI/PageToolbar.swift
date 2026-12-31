@@ -192,6 +192,8 @@ struct PageHeaderState: Equatable {
   var isSidebarHidden: Bool
   var isWindowKey: Bool
   var isSiteControlCenterOpen: Bool
+  /// Whether the page can be captured now.
+  var canCapture: Bool
 
   @MainActor
   init(model: BrowserWindowModel, slot: PageHeaderSlot) {
@@ -231,6 +233,7 @@ struct PageHeaderState: Equatable {
     isSidebarHidden = model.sidebar.isHidden
     isWindowKey = model.isWindowKey
     isSiteControlCenterOpen = model.siteControlsPopover == .controlCenter
+    canCapture = model.canCaptureFullPage(tab)
   }
 
   /// Which of the toolbar's groups the header in `slot` shows, from the

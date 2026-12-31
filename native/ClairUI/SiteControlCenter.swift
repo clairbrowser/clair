@@ -103,6 +103,7 @@ final class SiteControlCenterViewController: NSViewController {
     sizeEffect = ModelEffect { [weak self, weak view] in
       guard let view else { return }
       _ = view.tileCount
+      _ = view.showsCapture
       _ = view.safariSuggestionSite
       _ = view.blockingSite
       _ = view.developerModeSite
@@ -132,7 +133,7 @@ final class SiteControlCenterViewController: NSViewController {
 }
 
 /// The Site Control Center's content, one under the other with the same
-/// padding all round: the heading, the grid, the "Settings" section while the
+/// padding all round: the capture button, for a page it works on, the heading, the grid, the "Settings" section while the
 /// page's site has a setting, the line and the footer. It's as tall as every
 /// row of the grid needs. The grid reaches past the column and over the gap
 /// below it, for the pin badges. It reads the model as it updates its
@@ -174,6 +175,8 @@ final class SiteControlCenterView: NSView {
   private weak var actions: (any WindowActions)?
   private let dismiss: () -> Void
 
+  /// Above everything, as the row of buttons in Arc's is.
+  let capture = PopoverButton(symbol: "camera.viewfinder", title: PageCaptureLogic.title)
   let headingLabel = NSTextField.label(
     SiteControlCenterView.heading, font: SiteControlCenterView.headingFont, color: .labelColor)
   let grid = SiteControlCenterGridView()
@@ -197,13 +200,26 @@ final class SiteControlCenterView: NSView {
     size: NSSize(width: SiteControlCenterMetrics.moreSize, height: SiteControlCenterMetrics.moreSize))
   /// From the grid to the settings or, without any, to the line.
   private let belowGrid: NSLayoutConstraint
+  /// The heading's top, below the capture button or, without it, at the top.
+  private let headingBelowCapture: NSLayoutConstraint
+  private var headingAtTop: NSLayoutConstraint!
 
   init(model: BrowserWindowModel, actions: (any WindowActions)?, dismiss: @escaping () -> Void) {
     self.model = model
     self.actions = actions
     self.dismiss = dismiss
     belowGrid = lower.topAnchor.constraint(equalTo: grid.bottomAnchor)
+    headingBelowCapture = headingLabel.topAnchor.constraint(
+      equalTo: capture.bottomAnchor, constant: SiteControlCenterMetrics.sectionGap)
     super.init(frame: .zero)
+    headingAtTop = headingLabel.topAnchor.constraint(
+      equalTo: topAnchor, constant: SiteControlCenterMetrics.padding)
+    capture.onClick = { [weak self] in
+      guard let self else { return }
+      self.dismiss()
+      self.actions?.captureFullPage(of: self.model.activeTabID)
+    }
+    capture.setAccessibilityIdentifier("clair.captureFullPage")
     grid.run = { [weak self] id in
       self?.dismiss()
       self?.actions?.runExtension(id, pinned: false)
@@ -252,18 +268,19 @@ final class SiteControlCenterView: NSView {
     }
     suggestSafari.toggle.setAccessibilityIdentifier("clair.suggestSafari")
     // In the order VoiceOver reads them.
-    for view in [headingLabel, grid, lower, footer] as [NSView] { addSubview(constrained: view) }
+    for view in [capture, headingLabel, grid, lower, footer] as [NSView] { addSubview(constrained: view) }
     let pad = SiteControlCenterMetrics.padding
     NSLayoutConstraint.activate(
       [settingsHeading, developerMode, blockAds, suggestSafari, divider].map { $0.widthAnchor.constraint(equalTo: lower.widthAnchor) }
-        + [headingLabel, lower, footer].flatMap {
+        + [capture, headingLabel, lower, footer].flatMap {
           [
             $0.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
             $0.widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.columnWidth),
           ]
         } + [
         widthAnchor.constraint(equalToConstant: SiteControlCenterMetrics.width),
-        headingLabel.topAnchor.constraint(equalTo: topAnchor, constant: pad),
+        capture.topAnchor.constraint(equalTo: topAnchor, constant: pad),
+        headingAtTop,
         grid.topAnchor.constraint(equalTo: headingLabel.bottomAnchor, constant: SiteControlCenterMetrics.gap),
         grid.leadingAnchor.constraint(equalTo: leadingAnchor, constant: pad),
         belowGrid,
@@ -289,10 +306,20 @@ final class SiteControlCenterView: NSView {
   /// The tiles, the + tile among them, as the model has them.
   var tileCount: Int { model.extensionActions.count + 1 }
 
+  /// Whether the page can be captured, one being captured included, which the
+  /// button only waits for.
+  var showsCapture: Bool { model.activeTab?.canCaptureFullPage == true }
+
   /// The model's extensions and the active tab's connection, read where
   /// AppKit follows them: what the grid holds changes its rows.
   override func updateConstraints() {
     grid.show(SiteControlCenterLogic.ordered(model.extensionActions))
+    capture.isHidden = !showsCapture
+    capture.isEnabled = model.pageCaptures.running == nil
+    // The one that goes goes first: both can't hold at once.
+    let (holds, goes) = showsCapture ? (headingBelowCapture, headingAtTop!) : (headingAtTop!, headingBelowCapture)
+    goes.isActive = false
+    holds.isActive = true
     let tab = model.activeTab
     siteInfo.isHidden = !SiteControlCenterLogic.showsSiteInfo(url: tab?.url)
     siteInfo.level = tab?.securityLevel ?? .none

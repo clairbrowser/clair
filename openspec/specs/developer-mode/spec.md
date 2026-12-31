@@ -154,11 +154,11 @@ Before the URL, the developer bar SHALL have a button that opens Chromium's page
 - **THEN** the button shows "i", with no lock beside it, and page info says how secure the connection is
 
 ### Requirement: Controls at the developer bar's trailing end
-From the URL to its trailing edge, the developer bar SHALL hold copy link; Console, Network and Inspect Element; then the indicators, the pinned extensions, the site-controls button and the split button. A thin line SHALL separate these three groups. Each button SHALL have a tooltip and a VoiceOver label.
+From the URL to its trailing edge, the developer bar SHALL hold copy link; Capture Full Page; Console, Network and Inspect Element; then the indicators, the pinned extensions, the site-controls button and the split button. A thin line SHALL separate these four groups. Each button SHALL have a tooltip and a VoiceOver label.
 
 #### Scenario: Two pinned extensions
 - **WHEN** two extensions are pinned and the active tab shows a developer mode page
-- **THEN** the bar ends with copy link, a line, Console, Network, Inspect Element, a line, the two extensions, the site-controls button and the split button
+- **THEN** the bar ends with copy link, a line, Capture Full Page, a line, Console, Network, Inspect Element, a line, the two extensions, the site-controls button and the split button
 
 #### Scenario: Copying the URL
 - **WHEN** the user clicks copy link
@@ -167,6 +167,17 @@ From the URL to its trailing edge, the developer bar SHALL hold copy link; Conso
 #### Scenario: Turning developer mode off
 - **WHEN** the user clicks the site-controls button in the developer bar and turns "Developer Mode" off
 - **THEN** the bar goes, and the Site Control Center closes with the button it opened from
+
+### Requirement: Capture button in the developer bar
+The developer bar's capture button SHALL capture its page (`page-capture`), with the tooltip and VoiceOver label "Capture Full Page". In a split, it SHALL focus its pane and capture that pane's page. It SHALL be disabled while a capture is running, and for a page that can't be captured.
+
+#### Scenario: Capturing a local page
+- **WHEN** the active tab shows `http://localhost:3000/` and the user clicks the capture button in the developer bar
+- **THEN** the picture of the whole page opens in Preview
+
+#### Scenario: The other pane
+- **WHEN** a split shows a developer mode page in the pane that isn't focused, and the user clicks the capture button in its bar
+- **THEN** that pane is focused, and the picture is of its page alone
 
 ### Requirement: DevTools buttons
 Console, Network and Inspect Element SHALL open the page's DevTools, on the Console panel, on the Network panel and picking an element. While DevTools is docked in the card, Console and Network SHALL close it, as Chromium's Console command does, and Inspect Element SHALL start picking an element in it. While DevTools is in its own window, each SHALL bring that window forward.
@@ -258,7 +269,7 @@ The developer bar SHALL be striped at 45°, faintly, in near white in Light Mode
 - **THEN** the bar turns dark grey with faint stripes, and light symbols and text
 
 ### Requirement: The developer bar in little room
-A URL too long for its room SHALL be cut at its end with an ellipsis. Once its host would be cut, the bar SHALL leave controls out: the pinned extensions, starting with the one farthest from the site-controls button, then copy link, then the DevTools buttons together. Left-out controls SHALL return as there is room. With even less room, "Pane headers in a narrow pane" (`split-view`) SHALL apply.
+A URL too long for its room SHALL be cut at its end with an ellipsis. Once its host would be cut, the bar SHALL leave controls out: the pinned extensions, starting with the one farthest from the site-controls button, then copy link, then Capture Full Page, then the DevTools buttons together. Left-out controls SHALL return as there is room. With even less room, "Pane headers in a narrow pane" (`split-view`) SHALL apply.
 
 #### Scenario: A long URL
 - **WHEN** a developer mode page's URL is longer than the bar in a wide window
@@ -267,6 +278,10 @@ A URL too long for its room SHALL be cut at its end with an ellipsis. Once its h
 #### Scenario: Narrowing the window
 - **WHEN** two extensions are pinned and the window is narrowed until the bar has no room for them beside the URL's host
 - **THEN** the extensions go first, and the site-controls button and the DevTools buttons stay
+
+#### Scenario: Narrower still
+- **WHEN** the window is narrowed further, with the extensions already gone
+- **THEN** copy link goes next, then Capture Full Page, and the DevTools buttons after it
 
 ### Requirement: The developer bar's menu
 Right-clicking the developer bar, on its URL or a blank area, SHALL open a menu with Copy URL and "Turn Off Developer Mode for This Site". It SHALL NOT offer the toolbar's own items, which change nothing in the bar.

@@ -1,0 +1,53 @@
+# Capture Full Page (page-capture) records a page with Chromium's Paint
+# Preview, whose browser side, compositor process and hook for frames of other
+# sites the engine already has. The logic lives in
+# engine/overlay/chrome/browser/clair/window/clair_page_capture.mm.
+#
+# - BUILD.gn compiles it.
+# - scrollable_area_painter.cc keeps overlay scroll bars out of the recording,
+#   as Chromium does when it prints. Their fade is the compositor's, so without
+#   it each is drawn at full strength, long after it has gone from the screen.
+
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4725,6 +4725,8 @@
+       "clair/window/clair_extensions.mm",
+       "clair/window/clair_native_window.h",
+       "clair/window/clair_native_window.mm",
++      "clair/window/clair_page_capture.h",
++      "clair/window/clair_page_capture.mm",
+       "clair/window/clair_peek_session.h",
+       "clair/window/clair_peek_session.mm",
+       "clair/window/clair_peeks.h",
+@@ -4755,11 +4757,16 @@
+       "//chrome/browser/web_applications",
+       "//components/clair_content_blocking/browser",
+       "//components/history/core/browser",
++      "//components/paint_preview/browser",
++      "//components/paint_preview/common",
++      "//components/paint_preview/public",
++      "//components/pdf/common:constants",
+       "//components/os_crypt/common:keychain_password_mac",
+       "//components/os_crypt/common:switches",
+       "//components/sessions",
+       "//crypto",
+       "//sql",
++      "//third_party/zlib",
+     ]
+ 
+     # ClairUI calls these Objective-C protocol implementations; a method
+--- a/third_party/blink/renderer/core/paint/scrollable_area_painter.cc
++++ b/third_party/blink/renderer/core/paint/scrollable_area_painter.cc
+@@ -311,8 +311,10 @@
+   GraphicsContext& context = paint_info.context;
+   // Don't paint overlay scrollbars when printing otherwise all scrollbars will
+   // be visible and cover contents.
+-  if (scrollbar.IsOverlayScrollbar() &&
+-      scrollable_area_.GetLayoutBox()->GetDocument().Printing()) {
++  // Clair: nor in Paint Preview's recording, for the same reason.
++  if (scrollbar.IsOverlayScrollbar() && scrollable_area_.GetLayoutBox()
++                                            ->GetDocument()
++                                            .IsPrintingOrPaintingPreview()) {
+     return;
+   }
+ 
