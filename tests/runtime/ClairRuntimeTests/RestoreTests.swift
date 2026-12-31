@@ -254,6 +254,12 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertTrue(closedCopied, "The closed favorite's copy hasn't its name and icon: \(browser.tabTitles)")
     let opened = try await browser.pageCount(endingWith: "pins.html")
     XCTAssertEqual(opened, 1, "Duplicate opened the closed favorite itself, or no copy")
+
+    // Remove Icon brings the page's own back, and leaves the copies theirs.
+    try browser.choose("Remove Icon", inMenuOf: board)
+    let removed = await Harness.wait(for: 10) { (board.value as? String ?? "").isEmpty }
+    XCTAssertTrue(removed, "Remove Icon left the favorite's icon: \(board.value ?? "none")")
+    XCTAssertEqual(browser.icons(ofTabs: "Board"), ["📌", "📌"], "Remove Icon changed the copies' icons")
   }
 
   func testRestoringOnKeepsSpacesAndClosedTabs() async throws {

@@ -469,7 +469,9 @@ final class FavoriteTileView: TitledElementView {
   /// recording dot inside while it shows.
   override func accessibilityChildren() -> [Any]? {
     if content?.isSplit == true { return chips }
-    return recordingDot.isHidden ? [] : [recordingDot]
+    // The field that takes the icon has the keyboard, so VoiceOver has to find
+    // it.
+    return [iconPicker?.picker, recordingDot.isHidden ? nil : recordingDot].compactMap(\.self)
   }
 
   // MARK: Images for drags
