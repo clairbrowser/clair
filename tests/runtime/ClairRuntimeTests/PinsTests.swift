@@ -100,9 +100,10 @@ extension Browser {
 final class PinsTests: NativeWindowTestCase {
   let pinsTitle = "Clair pins page"
 
-  /// Starts with the pins page, active, and pins it with Cmd+D.
-  func startPinned() async throws -> (Browser, DevToolsSession) {
-    let (browser, tab) = try await startWithPage("pins.html")
+  /// Starts with the pins page, active, and pins it with Cmd+D. `spaces` are
+  /// startWithPage's.
+  func startPinned(spaces: [String] = []) async throws -> (Browser, DevToolsSession) {
+    let (browser, tab) = try await startWithPage("pins.html", spaces: spaces)
     _ = await browser.waitForActiveRow(pinsTitle)
     browser.ui.typeKey("d", modifierFlags: .command)
     let pinned = await browser.waitForPins { $0 == [self.pinsTitle] }
@@ -117,13 +118,15 @@ final class PinsTests: NativeWindowTestCase {
   /// brings it back as it was; a tab renamed with Return gives the page the
   /// keyboard, so the next key reaches it (sidebar spec, "The keyboard after
   /// a rename"); its name survives navigation and pinning; and unpinning and
-  /// Move to › Favorites keep the page. Last, an incognito window clears its
-  /// only tab, which closes it.
+  /// Move to › Favorites keep the page. The favorite shows in another Space
+  /// too, on the same page, from which a URL of another site opens a Today
+  /// tab, and Cmd-click a tab, not a Peek. Last, an incognito window clears
+  /// its only tab, which closes it.
   ///
   /// A runtime test for the engine, which keeps and closes the pins' pages
   /// and chooses what Clear closes, and for the keyboard crossing from ClairUI's rename field to a page.
   func testPinLifecycle() async throws {
-    let (browser, tab) = try await startPinned()
+    let (browser, tab) = try await startPinned(spaces: ["Travel"])
     tab.close()
     XCTAssertFalse(browser.tabTitles.contains(pinsTitle), "The pinned tab stayed among the Today tabs")
     let open = try await browser.target(endingWith: "pins.html")
@@ -145,8 +148,8 @@ final class PinsTests: NativeWindowTestCase {
     let shown = await browser.waitForActiveRow("Counter b")
     try require(shown, "Counter b isn't active: \(browser.activeRow ?? "none")")
     browser.ui.typeKey("1", modifierFlags: .command)
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertTrue(browser.pinRow(pinsTitle).isSelected, "Cmd+1 didn't select the pinned tab")
+    let pinShown = await Harness.wait(for: 15) { browser.pinRow(self.pinsTitle).isSelected }
+    XCTAssertTrue(pinShown, "Cmd+1 didn't select the pinned tab")
     browser.ui.typeKey("w", modifierFlags: .command)
     let closed = await browser.waitForTarget("pins.html", open: false)
     XCTAssertTrue(closed, "Cmd+W didn't close the pinned tab's page")
@@ -196,7 +199,8 @@ final class PinsTests: NativeWindowTestCase {
 
     // × on the closed pin removes it; it comes back still closed.
     browser.pinRow(pinsTitle).click()
-    try await Task.sleep(for: .seconds(1))
+    let pinSelected = await Harness.wait(for: 15) { browser.pinRow(self.pinsTitle).isSelected }
+    try require(pinSelected, "Clicking the restored pin didn't show it")
     browser.ui.typeKey("w", modifierFlags: .command)
     _ = await browser.waitForTarget("pins.html", open: false)
     _ = await browser.waitForActiveRow(today)
@@ -259,6 +263,40 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertFalse(browser.tabTitles.contains(pinsTitle), "The favorite stayed among the Today tabs")
     let stillOpen = try await browser.target(endingWith: "pins.html")
     XCTAssertNotNil(stillOpen, "Move to › Favorites closed the page")
+
+    // Another Space of the profile shows the favorite, on the same page.
+    try await browser.showSeededSpace("Travel", 2)
+    XCTAssertEqual(browser.favoriteTitles, [pinsTitle], "Another Space of the profile doesn't show the favorite")
+    let tile = browser.favoriteTile(pinsTitle)
+    tile.click()
+    let tileShown = await Harness.wait(for: 15) { tile.isSelected }
+    try require(tileShown, "Clicking the favorite in another Space didn't show it")
+    let pages = try await browser.pageCount(endingWith: "pins.html")
+    XCTAssertEqual(pages, 1, "Selecting the favorite in another Space opened another page")
+    XCTAssertEqual(browser.spaceName, "Travel", "Selecting the favorite left the Space")
+
+    // A URL to another site from the favorite opens a Today tab.
+    let favoritePage = try await browser.session(endingWith: "pins.html")
+    defer { favoritePage.close() }
+    browser.ui.typeKey("l", modifierFlags: .command)
+    let address = browser.element("clair.commandBarField")
+    try require(address.takesKeyboard(within: 10), "Cmd+L didn't open the command bar")
+    address.typeKey("a", modifierFlags: .command)
+    address.paste("http://127.0.0.1:8123/pages/counter.html?typed")
+    address.typeText("\r")
+    let typed = await browser.waitForTabs { $0 == ["Counter typed"] }
+    XCTAssertTrue(typed, "The URL didn't open as Travel's only Today tab: \(browser.tabTitles)")
+    let kept = try await favoritePage.evaluate("location.pathname") as? String
+    XCTAssertEqual(kept, "/pages/pins.html", "The favorite navigated to another site")
+
+    // A Cmd-click from the favorite opens a tab, not a Peek.
+    tile.click()
+    let tileAgain = await Harness.wait(for: 15) { tile.isSelected }
+    try require(tileAgain, "Clicking the favorite again didn't show it")
+    try await favoritePage.click("other", modifiers: 4)
+    let linked = await browser.waitForTarget("?other")
+    XCTAssertTrue(linked, "Cmd-click didn't open the link")
+    XCTAssertFalse(browser.peek.exists, "Cmd-click opened a Peek")
 
     // An incognito window clears too (pinned-tabs, "The incognito window's only
     // tab"): Shift+Cmd+K closes its only tab, and the window stays, with none.
@@ -408,10 +446,11 @@ final class PinsTests: NativeWindowTestCase {
 
     // A script without a click navigates the tab. The page keeps a user
     // gesture for 5 seconds, and the clicks and evaluations above, which run
-    // as gestures, would make the script's navigation a click's: wait it out.
+    // as gestures, would make the script's navigation a click's: a new
+    // document starts without one, so load the page again.
     browser.pinRow(pinsTitle).click()
-    try await Task.sleep(for: .seconds(6))
-    _ = try await tab.send("Runtime.evaluate", ["expression": "goElsewhere()", "userGesture": false])
+    try await tab.navigate(to: url("pins.html?edited"), asUser: false)
+    _ = try await tab.evaluate("goElsewhere()", asUser: false)
     let scripted = await Harness.wait(for: 15) {
       try await tab.evaluate("location.search") as? String == "?script"
     }
@@ -442,55 +481,6 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertFalse(browser.peek.exists, "A Peek opened with the toggle off")
   }
 
-  /// Creates a Space from the Spaces menu and closes the command bar it
-  /// opens with.
-  func createSpace(_ name: String, in browser: Browser) async throws {
-    try browser.chooseSpacesItem("New Space…")
-    let field = browser.element("clair.newSpaceName")
-    try require(field.appears(within: 10), "The New Space form didn't open")
-    field.click()
-    field.typeText(name)
-    browser.element("clair.createSpace").click()
-    let shown = await browser.waitForSpace(name)
-    try require(shown, "The window doesn't show \(name)")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-  }
-
-  func testFavoritesAcrossSpacesAndLeavingTheirSite() async throws {
-    let (browser, tab) = try await startWithPage("pins.html")
-    defer { tab.close() }
-    _ = await browser.waitForActiveRow(pinsTitle)
-    try browser.moveToFavorites(try XCTUnwrap(browser.tabRow(pinsTitle)))
-    _ = await browser.waitForFavorites { $0 == [self.pinsTitle] }
-    try await createSpace("Travel", in: browser)
-    XCTAssertEqual(browser.favoriteTitles, [pinsTitle], "Another Space of the profile doesn't show the favorite")
-    // The same page, in the other Space.
-    browser.favoriteTile(pinsTitle).click()
-    try await Task.sleep(for: .seconds(1))
-    let pages = try await browser.pageTargets().map(\.url)
-    XCTAssertEqual(pages, [url("pins.html")], "Selecting the favorite in another Space opened another page")
-    XCTAssertEqual(browser.spaceName, "Travel", "Selecting the favorite left the Space")
-
-    // A URL to another site from the favorite opens a Today tab.
-    browser.ui.typeKey("l", modifierFlags: .command)
-    try await Task.sleep(for: .seconds(1))
-    browser.ui.typeKey("a", modifierFlags: .command)
-    browser.ui.paste("http://127.0.0.1:8123/pages/counter.html?typed")
-    browser.ui.typeText("\r")
-    let today = await browser.waitForTabs { $0.first == "Counter typed" }
-    XCTAssertTrue(today, "The URL didn't open as a Today tab: \(browser.tabTitles)")
-    let kept = try await tab.evaluate("location.pathname") as? String
-    XCTAssertEqual(kept, "/pages/pins.html", "The favorite navigated to another site")
-
-    // A Cmd-click from the favorite opens a tab, not a Peek.
-    browser.favoriteTile(pinsTitle).click()
-    try await Task.sleep(for: .seconds(1))
-    try await tab.click("other", modifiers: 4)
-    let opened = await browser.waitForTarget("?other")
-    XCTAssertTrue(opened, "Cmd-click didn't open the link")
-    XCTAssertFalse(browser.peek.exists, "Cmd-click opened a Peek")
-  }
-
   /// The tab shown after a close among pinned tabs and favorites (spaces
   /// spec, "The next tab among pinned tabs and favorites"): an open pinned
   /// tab before no tab, a pinned tab whose page isn't open never opened; with
@@ -498,7 +488,7 @@ final class PinsTests: NativeWindowTestCase {
   /// active open favorite; and after the last open favorite, no tab.
   func testTheTabShownAfterACloseAmongPinsAndFavorites() async throws {
     executionTimeAllowance = 300
-    let (browser, tab) = try await startPinned()
+    let (browser, tab) = try await startPinned(spaces: ["Travel", "Work"])
     defer { tab.close() }
     let alone = await browser.waitForTabs { $0.isEmpty }
     try require(alone, "Home lists more than its pinned tab: \(browser.tabTitles)")
@@ -525,7 +515,7 @@ final class PinsTests: NativeWindowTestCase {
     XCTAssertNil(mStillClosed, "Closing the last Today tab opened the pinned tab that wasn't open")
 
     // Only pinned tabs that aren't open: no tab, and Q's page stays closed.
-    try await createSpace("Travel", in: browser)
+    try await browser.showSeededSpace("Travel", 2)
     let q = try await browser.open(url("counter.html?Q"))
     defer { q.close() }
     _ = await browser.waitForActiveRow("Counter Q")
@@ -550,7 +540,7 @@ final class PinsTests: NativeWindowTestCase {
 
     // The Space's last tab, not selected from another, with an open
     // favorite: the favorite shows.
-    try await createSpace("Work", in: browser)
+    try await browser.showSeededSpace("Work", 3)
     let fav = try await browser.open(url("counter.html?fav"))
     defer { fav.close() }
     _ = await browser.waitForActiveRow("Counter fav")

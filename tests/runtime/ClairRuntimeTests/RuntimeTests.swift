@@ -71,21 +71,37 @@ class RuntimeTestCase: XCTestCase {
 
 @MainActor
 final class AppTests: RuntimeTestCase {
-  /// A first launch opens its own tab and no other, in English: the language
-  /// and region are preferences, not arguments Chromium would open as tabs.
-  func testFirstLaunchOpensOnlyItsOwnTabInEnglish() async throws {
-    let browser = try await startBrowser()
-    XCTAssertTrue(
-      browser.ui.menuBars.menuBarItems["View"].appears(within: 30), "Chromium's menus aren't in English")
-    // Chromium opens its command line's URLs with the first tab.
-    try await Task.sleep(for: .seconds(2))
-    let pages = try await browser.pageTargets()
-    XCTAssertEqual(pages.count, 1, "Clair opened more than its own tab: \(pages.map(\.url))")
-  }
-
+  /// The Clair menu's items: Check for Updates… says that Clair is up to date,
+  /// against a local appcast with no newer version, and Settings… opens
+  /// Clair's own window. And the Bookmarks menu of a new profile, without
+  /// bookmarks: only its two items, no notice about the Bookmarks Bar, no
+  /// View › Always Show Bookmarks Bar, and Option+Cmd+B opens the bookmark
+  /// manager.
   func testApplicationMenu() async throws {
+    try skipAutomaticCheck()
     let browser = try await startBrowser(feed: upToDateFeed)
+    let tab = try await browser.open(page)
+    defer { tab.close() }
     browser.ui.activate()
+
+    XCTAssertEqual(
+      try browser.openBookmarksMenu(), ["Bookmark This Page…", "Manage Bookmarks"],
+      "The Bookmarks menu without bookmarks has other items")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.menuBars.menuBarItems["View"].click()
+    XCTAssertTrue(browser.ui.menuBars.menuItems["Hide Sidebar"].appears(within: 5), "The View menu didn't open")
+    XCTAssertFalse(
+      browser.ui.menuBars.menuItems["Always Show Bookmarks Bar"].exists, "View offers Always Show Bookmarks Bar")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    browser.ui.typeKey("b", modifierFlags: [.command, .option])
+    // It opens on Other Bookmarks, ID 2 in a new profile, not the Bookmarks Bar.
+    let managed = await Harness.wait(for: 15) {
+      try await browser.pageTargets().contains { $0.url == "chrome://bookmarks/?id=2" }
+    }
+    let urls = (try? await browser.pageTargets().map(\.url)) ?? []
+    XCTAssertTrue(managed, "Option+Cmd+B didn't open chrome://bookmarks on Other Bookmarks: \(urls)")
+    XCTAssertFalse(browser.dialog.exists, "A profile with no Bookmarks Bar showed the notice")
+
     let clair = browser.ui.menuBars.menuBarItems["Clair"]
     try require(clair.appears(within: 30), "There's no Clair menu")
     clair.click()
@@ -94,8 +110,13 @@ final class AppTests: RuntimeTestCase {
         browser.clairMenuItem(titled: title).appears(within: 10),
         "The Clair menu has no \(title) item")
     }
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    try browser.chooseUpdateItem(titled: "Check for Updates…")
+    try browser.requireAlert(titled: "Clair is up to date")
+    try browser.clickAlertButton("OK")
 
     // Settings… opens Clair's own window, not a chrome://settings tab.
+    clair.click()
     let settings = browser.clairMenuItem(titled: "Settings…")
     try require(settings.appears(within: 10), "The Clair menu has no Settings… item")
     let items = browser.ui.menuBars.menuItems
@@ -112,10 +133,41 @@ final class AppTests: RuntimeTestCase {
     XCTAssertTrue(settingsTabs.isEmpty, "Settings… opened \(settingsTabs.map(\.url))")
   }
 
+  /// The files a PKI metadata component holds: the Certificate Transparency
+  /// log list, the static key pins and the Chrome Root Store.
+  private static let pkiMetadataFiles = ["ct_config.pb", "kp_pinslist.pb", "crs.pb"]
+
+  /// The version folders in `PKIMetadata` that hold every file the component
+  /// carries.
+  private func installedPKIMetadata(in dataDirectory: URL) -> [String] {
+    let root = dataDirectory.appending(path: "PKIMetadata")
+    let versions = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+    return versions.filter { version in
+      Self.pkiMetadataFiles.allSatisfy {
+        FileManager.default.fileExists(atPath: root.appending(path: version).appending(path: $0).path)
+      }
+    }
+  }
+
+  /// Clair's own data folder, caches and keychain item, and none of
+  /// Chromium's. Last, the certificate data check: the component updater lets
+  /// the PKI metadata component through, fetches it over HTTPS, from the
+  /// network, and installs it into the data folder.
   func testUsesClairsDataDirectoryAndKeychainItem() async throws {
+    // The component may take up to three minutes, past run.sh's default
+    // allowance.
+    executionTimeAllowance = 300
     let home = FileManager.default.homeDirectoryForCurrentUser
     let support = home.appending(path: "Library/Application Support")
-    let browser = try await startBrowser(defaultDataDirectory: true, feed: upToDateFeed)
+    // The updater makes its first check a minute after its first component
+    // registers, and Chromium's own switch makes that ten seconds. Not less:
+    // a component that registers after the check waits five hours for the
+    // next, and the components register one after another once the first
+    // has (the PKI metadata 0.2 s after it on a development Mac).
+    let browser = try await startBrowser(
+      defaultDataDirectory: true, feed: upToDateFeed, arguments: ["--component-updater=initial-delay=10"])
+    XCTAssertTrue(
+      installedPKIMetadata(in: browser.dataDirectory).isEmpty, "A fresh data folder already holds PKI metadata")
     // Saving a cookie makes Chromium fetch its storage key.
     let tab = try await browser.open(page)
     defer { tab.close() }
@@ -149,6 +201,13 @@ final class AppTests: RuntimeTestCase {
       binary.range(of: Data("Chromium Safe Storage".utf8)),
       "The engine still names the \"Chromium Safe Storage\" keychain item")
     XCTAssertNotNil(binary.range(of: Data("Clair Safe Storage".utf8)))
+
+    let installed = await Harness.wait(for: 180) {
+      !self.installedPKIMetadata(in: browser.dataDirectory).isEmpty
+    }
+    XCTAssertTrue(
+      installed,
+      "No PKIMetadata/<version>/ with \(Self.pkiMetadataFiles.joined(separator: ", ")) within three minutes")
   }
 
   /// macOS 26 and later shrink an app icon they can't show whole onto a grey tile:
@@ -208,14 +267,6 @@ final class UpdateMenuTests: RuntimeTestCase {
     // times, past run.sh's default allowance.
     executionTimeAllowance = 420
     try await super.setUp()
-  }
-
-  func testCheckReportsUpToDate() async throws {
-    try skipAutomaticCheck()
-    let browser = try await startBrowser(feed: upToDateFeed)
-    try browser.chooseUpdateItem(titled: "Check for Updates…")
-    try browser.requireAlert(titled: "Clair is up to date")
-    try browser.clickAlertButton("OK")
   }
 
   /// A manual check finds the update, Later leaves it waiting behind "Update

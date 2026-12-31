@@ -36,14 +36,15 @@ class NativeWindowTestCase: RuntimeTestCase {
 
   /// Starts Clair with one tab showing `page`, and returns that tab. With
   /// `workProfile`, it starts with a second Space, "Work", on a second profile
-  /// of that name (`seedWorkProfile()`), and still shows Home.
+  /// of that name (`seedWorkProfile()`), and still shows Home. `spaces` are
+  /// more Spaces, on the default profile, after it (`seedSpaces`).
   func startWithPage(
     _ page: String = "index.html", arguments: [String] = [], searchSuggestions: Bool = false,
-    developerMode: Bool = false, workProfile: Bool = false
+    developerMode: Bool = false, workProfile: Bool = false, spaces: [String] = []
   ) async throws -> (Browser, DevToolsSession) {
     let browser = try Browser()
     self.browser = browser
-    if workProfile { try browser.seedWorkProfile() }
+    if workProfile || !spaces.isEmpty { try browser.seedSpaces(spaces, workProfile: workProfile) }
     try await browser.start(
       arguments: arguments, searchSuggestions: searchSuggestions, developerMode: developerMode)
     let tab = try await browser.open(url(page))
@@ -270,31 +271,46 @@ extension Browser {
   /// Profiles and the New Space form would leave it, in Local State. Called
   /// before the first launch. The default profile is listed too: a Space falls
   /// back to the first listed profile when its own isn't.
-  func seedWorkProfile() throws {
+  func seedWorkProfile() throws { try seedSpaces([], workProfile: true) }
+
+  /// Has a new data folder start with Home, with `workProfile` the second
+  /// profile and its Space (`seedWorkProfile()`), then a Space of the default
+  /// profile for each of `names`, in order. At most ten Spaces in all.
+  func seedSpaces(_ names: [String], workProfile: Bool = false) throws {
     let home = "11111111-1111-4111-8111-111111111111"
     let work = "22222222-2222-4222-8222-222222222222"
+    var profiles = [home: "Default"]
+    var info = ["Default": ["name": "Your Clair"]]
+    var spaces = [("Home", home)]
+    if workProfile {
+      profiles[work] = "Profile 1"
+      info["Profile 1"] = ["name": "Work"]
+      spaces.append(("Work", work))
+    }
+    spaces += names.map { ($0, home) }
+    var records: [String: [String: String]] = [:]
+    for (index, (name, profile)) in spaces.enumerated() {
+      records["33333333-3333-4333-8333-33333333333\(index)"] = ["name": name, "profile": profile, "order": "a\(index)"]
+    }
     let localState: [String: Any] = [
-      "profile": ["info_cache": ["Default": ["name": "Your Clair"], "Profile 1": ["name": "Work"]]],
-      "clair": [
-        "profiles": [home: "Default", work: "Profile 1"],
-        "spaces": [
-          "version": 1,
-          "spaces": [
-            "33333333-3333-4333-8333-333333333333": ["name": "Home", "profile": home, "order": "a0"],
-            "44444444-4444-4444-8444-444444444444": ["name": "Work", "profile": work, "order": "a1"],
-          ],
-        ],
-      ],
+      "profile": ["info_cache": info],
+      "clair": ["profiles": profiles, "spaces": ["version": 1, "spaces": records] as [String: Any]] as [String: Any],
     ]
     try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
     try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
   }
 
   /// Shows Work, empty so far, with Ctrl+2, and closes the command bar.
-  func showSeededWork() async throws {
-    ui.typeKey("2", modifierFlags: .control)
-    let shown = await waitForSpace("Work", seconds: 30)
-    try require(shown, "Ctrl+2 doesn't show the seeded Work: \(spaceName)")
+  func showSeededWork() async throws { try await showSeededSpace("Work", 2) }
+
+  /// Shows a seeded Space, empty so far, in the key window with Ctrl and its
+  /// `number`, and closes the command bar an empty Space opens.
+  func showSeededSpace(_ name: String, _ number: Int) async throws {
+    ui.typeKey("\(number)", modifierFlags: .control)
+    let shown = await waitForSpace(name, seconds: 30)
+    try require(shown, "Ctrl+\(number) doesn't show the seeded \(name): \(spaceName)")
+    try require(
+      element("clair.commandBarField").takesKeyboard(within: 10), "The empty \(name) didn't open the command bar")
     ui.typeKey(.escape, modifierFlags: [])
   }
 
