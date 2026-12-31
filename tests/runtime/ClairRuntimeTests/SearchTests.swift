@@ -74,23 +74,16 @@ final class SearchTests: NativeWindowTestCase {
     return String(decoding: paths, as: UTF8.self).split(separator: "\n").map(String.init)
   }
 
-  /// Return searches Google with only the query and its encoding (search-engine
-  /// spec, "Searching from the command bar").
-  func testSearchingOpensGoogle() async throws {
-    let (browser, tab) = try await start()
-    defer { tab.close() }
-    try editAddress(browser).typeText("clair browser\n")
-    let query = try await resultsPageQuery(tab)
-    XCTAssertEqual(query, "q=clair+browser&ie=UTF-8", "The results page's address has other parameters")
-  }
-
   /// Typing asks the search engine's suggest address for suggestions and
   /// lists what it answers, and choosing one opens Google's results for it
   /// (command-bar spec, "Search engine suggestions"). The answer is the test
   /// server's, for the text Clair sent it, so no other row can read like it.
   /// The requests the server got hold only the client's name and the text
   /// typed so far (search-engine spec, "A captured suggestion request").
-  func testTheSearchEnginesSuggestionsAreListedAndSearched() async throws {
+  ///
+  /// Then Return searches Google with only the query and its encoding
+  /// (search-engine spec, "Searching from the command bar").
+  func testSuggestionsAndSearching() async throws {
     let (browser, tab) = try await start()
     defer { tab.close() }
     let earlier = try await suggestionRequests().count
@@ -114,6 +107,10 @@ final class SearchTests: NativeWindowTestCase {
     let searched = URLComponents(string: "?" + query.replacingOccurrences(of: "+", with: "%20"))?
       .queryItems?.first { $0.name == "q" }?.value
     XCTAssertEqual(searched, suggestion, "Choosing \(suggestion) didn't search for it: \(query)")
+
+    try editAddress(browser).typeText("clair browser\n")
+    let typed = try await resultsPageQuery(tab)
+    XCTAssertEqual(typed, "q=clair+browser&ie=UTF-8", "The results page's address has other parameters")
   }
 }
 

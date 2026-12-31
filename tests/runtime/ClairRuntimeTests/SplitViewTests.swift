@@ -557,7 +557,8 @@ final class SplitViewTests: NativeWindowTestCase {
 
     // A Peek from a pane: no Open in Split View. A click in the other pane,
     // beside the Peek centred over both, closes it.
-    browser.element("clair.pane.0").click()
+    // Below the page's links, one of which is at the pane's middle.
+    browser.element("clair.pane.0").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).click()
     let leading = await browser.waitForFocusedPane(0)
     try require(leading, "A click in the leading pane didn't focus it")
     try await peekTarget.shiftClick("blank")

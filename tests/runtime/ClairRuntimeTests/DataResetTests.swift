@@ -13,8 +13,14 @@ extension Browser {
     let page = ui.toolbars.buttons["Advanced"]
     try require(page.appears(within: 15), "Settings has no Advanced page")
     page.click()
+    try require(ui.windows["Advanced"].appears(within: 10), "The Advanced page didn't open")
+    try clickDeleteAllData()
+  }
+
+  /// Clicks "Delete All Data & Reset…" on the open Advanced page, up to its
+  /// dialog.
+  func clickDeleteAllData() throws {
     let window = ui.windows["Advanced"]
-    try require(window.appears(within: 10), "The Advanced page didn't open")
     let button = window.descendants(matching: .any).matching(identifier: "clair.deleteAllDataButton").firstMatch
     try require(button.appears(within: 10), "The Advanced page has no Delete All Data & Reset…")
     button.click()
@@ -49,7 +55,7 @@ final class DataResetTests: NativeWindowTestCase {
   private var createdWebApps: [URL] = []
 
   override func setUp() async throws {
-    // Two launches with a quit between, or the leftovers' 4 minutes.
+    // Three launches with a quit between, or the leftovers' 4 minutes.
     executionTimeAllowance = 600
     try await super.setUp()
     try removeLeftovers()
@@ -164,18 +170,14 @@ final class DataResetTests: NativeWindowTestCase {
 
   // MARK: Tests
 
-  /// A full reset with everything that would usually hold a quit up or ask
-  /// about it: two profiles, Warn before quitting, a page that asks before
-  /// it's left, and downloads in a normal and an incognito window.
-  func testResetDeletesEverythingAndStartsOver() async throws {
-    let browser = try Browser(defaultDataDirectory: true)
-    self.browser = browser
-    // As an existing user has it. --no-first-run never writes it, and without
-    // it the last launch would be a first run whatever the reset deleted.
+  /// What an interrupted reset left is deleted by the next launch, once, and
+  /// nothing of a data folder in use. Then, from that second launch, a full
+  /// reset with everything that would usually hold a quit up or ask about it:
+  /// two profiles, Warn before quitting, a page that asks before it's left, and
+  /// downloads in a normal and an incognito window.
+  func testLaunchesDeleteWhatAResetLeftAndAResetDeletesEverything() async throws {
+    let browser = try await launchesDeleteWhatAResetLeft()
     let firstRun = dataFolder.appending(path: "First Run")
-    try write("", to: firstRun)
-    try Harness.setShowsToolbar(false)
-    try await browser.start()
     browser.ui.activate()
     try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
 
@@ -213,13 +215,12 @@ final class DataResetTests: NativeWindowTestCase {
     XCTAssertEqual(PeekTests.isOn(warns), true, "Warn before quitting isn't on")
     browser.ui.typeKey(.return, modifierFlags: [])
     browser.ui.typeKey(.escape, modifierFlags: [])
-    try await Task.sleep(for: .seconds(2))
+    try require(browser.dialog.disappears(within: 10), "Esc left the dialog open")
+    // Asking again takes a Clair that neither key has quit.
+    try browser.clickDeleteAllData()
     try require(try browser.runningProcessID() != nil, "Return or Esc quit Clair")
-    XCTAssertFalse(browser.dialog.exists, "Esc left the dialog open")
     XCTAssertTrue(exists(firstRun), "Return or Esc deleted data")
     XCTAssertTrue(exists(caches.appending(path: "Clair")), "There's no cache folder to delete")
-
-    try browser.openDataResetDialog()
     try await browser.confirmDataReset()
 
     // Gone from where a launch looks as soon as Clair has quit.
@@ -244,11 +245,62 @@ final class DataResetTests: NativeWindowTestCase {
     try browser.waitForOnboarding()
     XCTAssertTrue(
       browser.onboardingElement("clair.onboarding.welcome").exists, "Onboarding didn't start from its welcome screen")
-    let noPage = try await browser.opensNoPage()
+    // OnboardingTests waits to see that a first run opens none.
+    let noPage = try await browser.pageTargets().isEmpty
     XCTAssertTrue(noPage, "A browser window opened beside onboarding")
     XCTAssertNil(try preference("ClairShowsToolbar"), "A setting survived the reset")
     let profiles = try FileManager.default.contentsOfDirectory(atPath: dataFolder.path)
     XCTAssertFalse(profiles.contains { $0.hasPrefix("Profile ") }, "The second profile survived: \(profiles)")
+  }
+
+  /// Two launches: the first finds what an interrupted reset left, and the
+  /// second a data folder in use, which it returns running with.
+  private func launchesDeleteWhatAResetLeft() async throws -> Browser {
+    for folder in [support, caches] {
+      for name in ["Clair.CHROME_DELETE", "Clair (1).CHROME_DELETE"] {
+        try write("left", to: folder.appending(path: "\(name)/Default/left.txt"))
+      }
+    }
+    // Stopped once the data folder had moved, before the rest.
+    let marker = support.appending(path: "Clair.RESET_PENDING")
+    try write("", to: marker)
+    try Harness.setShowsToolbar(false)
+    let app = try addWebApp("Clair Reset Test Default", madeIn: dataFolder.path)
+    let added = try Harness.run(
+      "/usr/bin/security",
+      ["add-generic-password", "-s", "Clair Safe Storage", "-a", "Clair", "-j", "left by a reset", "-w", "test"])
+    try require(added.status == 0, "Couldn't add a keychain item: \(added.output)")
+
+    let browser = try await startBrowser(defaultDataDirectory: true)
+    XCTAssertFalse(exists(marker), "The launch kept the marker")
+    XCTAssertNil(try preference("ClairShowsToolbar"), "The launch kept the preferences")
+    XCTAssertFalse(exists(app), "The launch kept the web app")
+    // This launch may have made an item of its own by now.
+    let item = try Harness.run("/usr/bin/security", ["find-generic-password", "-s", "Clair Safe Storage"])
+    XCTAssertFalse(item.output.contains("left by a reset"), "The launch kept the keychain item")
+    // Chromium sweeps once start-up is over: when a visible page has loaded,
+    // or after 3 minutes at most.
+    let tab = try await browser.open(page)
+    defer { tab.close() }
+    let deleted = await Harness.wait(for: 240) {
+      try self.leftovers(in: self.support).isEmpty && self.leftovers(in: self.caches).isEmpty
+    }
+    let left = try leftovers(in: support) + leftovers(in: caches)
+    XCTAssertTrue(deleted, "The launch left \(left.map(\.path))")
+    XCTAssertTrue(exists(dataFolder.appending(path: "Default")), "The launch deleted the data folder itself")
+
+    // With a data folder that's been in use, a marker deletes nothing.
+    try await browser.quit()
+    // --no-first-run never writes this file, which an existing user has, and
+    // without it the launch after the full reset would be a first run whatever
+    // that deleted.
+    try write("", to: dataFolder.appending(path: "First Run"))
+    try write("", to: marker)
+    try Harness.setShowsToolbar(false)
+    try await browser.start()
+    XCTAssertFalse(exists(marker), "The second launch kept the marker")
+    XCTAssertEqual(try preference("ClairShowsToolbar"), "0", "A marker deleted the preferences of a folder in use")
+    return browser
   }
 
   /// A copy with a data folder of its own, reset with no browser window open,
@@ -295,51 +347,5 @@ final class DataResetTests: NativeWindowTestCase {
     XCTAssertTrue(try hasKeychainItem(), "The keychain item was deleted")
     XCTAssertTrue(exists(defaultsApp), "The default folder's web app was deleted")
     XCTAssertTrue(exists(neighboursApp), "The web app of a folder named alike was deleted")
-  }
-
-  /// What an interrupted reset left is deleted by the next launch, once, and
-  /// nothing of a data folder in use.
-  func testALaunchDeletesWhatAResetLeft() async throws {
-    for folder in [support, caches] {
-      for name in ["Clair.CHROME_DELETE", "Clair (1).CHROME_DELETE"] {
-        try write("left", to: folder.appending(path: "\(name)/Default/left.txt"))
-      }
-    }
-    // Stopped once the data folder had moved, before the rest.
-    let marker = support.appending(path: "Clair.RESET_PENDING")
-    try write("", to: marker)
-    try Harness.setShowsToolbar(false)
-    let app = try addWebApp("Clair Reset Test Default", madeIn: dataFolder.path)
-    let added = try Harness.run(
-      "/usr/bin/security",
-      ["add-generic-password", "-s", "Clair Safe Storage", "-a", "Clair", "-j", "left by a reset", "-w", "test"])
-    try require(added.status == 0, "Couldn't add a keychain item: \(added.output)")
-
-    let browser = try await startBrowser(defaultDataDirectory: true)
-    XCTAssertFalse(exists(marker), "The launch kept the marker")
-    XCTAssertNil(try preference("ClairShowsToolbar"), "The launch kept the preferences")
-    XCTAssertFalse(exists(app), "The launch kept the web app")
-    // This launch may have made an item of its own by now.
-    let item = try Harness.run("/usr/bin/security", ["find-generic-password", "-s", "Clair Safe Storage"])
-    XCTAssertFalse(item.output.contains("left by a reset"), "The launch kept the keychain item")
-    // Chromium sweeps once start-up is over: when a visible page has loaded,
-    // or after 3 minutes at most.
-    let tab = try await browser.open(page)
-    defer { tab.close() }
-    let deleted = await Harness.wait(for: 240) {
-      try self.leftovers(in: self.support).isEmpty && self.leftovers(in: self.caches).isEmpty
-    }
-    let left = try leftovers(in: support) + leftovers(in: caches)
-    XCTAssertTrue(deleted, "The launch left \(left.map(\.path))")
-    XCTAssertTrue(exists(dataFolder.appending(path: "Default")), "The launch deleted the data folder itself")
-
-    // With a data folder that's been in use, a marker deletes nothing.
-    try await browser.quit()
-    try write("", to: dataFolder.appending(path: "First Run"))
-    try write("", to: marker)
-    try Harness.setShowsToolbar(false)
-    try await browser.start()
-    XCTAssertFalse(exists(marker), "The second launch kept the marker")
-    XCTAssertEqual(try preference("ClairShowsToolbar"), "0", "A marker deleted the preferences of a folder in use")
   }
 }

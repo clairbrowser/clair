@@ -62,12 +62,19 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     browser.cardPoint(0.5, 0.5).click()
   }
 
-  /// By default Ctrl with a number shows a Space and Cmd with a number
-  /// selects a row, both before the page can take the key, while a number
-  /// with nothing to act on is the page's. Choosing Cmd for the Spaces in
-  /// Settings swaps the two at once, and is kept across a relaunch.
+  /// With Cmd stored for the Spaces, Cmd with a number shows a Space and Ctrl
+  /// with a number selects a row, both before the page can take the key.
+  /// Choosing Ctrl in Settings, the default, swaps the two at once, while a
+  /// number with nothing to act on is the page's. And in an incognito window,
+  /// which has no Spaces, the Spaces' key is the page's.
+  ///
+  /// settings-window, "Kept across launches", is in two halves: the launch
+  /// reads the stored choice, and a choice in Settings is stored. What an unset
+  /// value or one that is no choice means is SettingsTests'
+  /// `theSpacesShortcutIsCtrlUnlessCmdIsStored`.
   func testNumberShortcutsFollowTheSettingAndComeBeforeThePage() async throws {
     executionTimeAllowance = 300
+    try Harness.setSpaceShortcut("command")
     let (browser, home) = try await startWithPage("keys.html?home")
     defer { home.close() }
     try await createSpace("Work", in: browser, fromPlusMenu: true)
@@ -82,21 +89,60 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     let three = await browser.waitForTabs { $0 == ["Keys z", "Keys y", "Keys x"] }
     try require(three, "Work doesn't list its three tabs: \(browser.tabTitles)")
 
-    // spaces, "A page that uses the Spaces' key" and "The default".
+    // spaces, "Cmd for Spaces" and "Ctrl for tabs", each before the page.
+    try await show("Keys x", in: browser)
+    browser.ui.typeKey("1", modifierFlags: .command)
+    var shown = await browser.waitForSpace("Home")
+    XCTAssertTrue(shown, "Cmd+1 didn't show the first Space with Cmd stored for Spaces")
+    browser.ui.typeKey("2", modifierFlags: .command)
+    shown = await browser.waitForSpace("Work")
+    XCTAssertTrue(shown, "Cmd+2 didn't show the second Space with Cmd stored for Spaces")
+    XCTAssertEqual(browser.activeRow, "Keys x", "Cmd+2 selected a row with Cmd stored for Spaces")
+    try await show("Keys x", in: browser)
+    browser.ui.typeKey("1", modifierFlags: .control)
+    var active = await browser.waitForActiveRow("Keys z")
+    XCTAssertTrue(active, "Ctrl+1 didn't select the first row with Cmd stored for Spaces")
+    XCTAssertEqual(browser.spaceName, "Work", "Ctrl+1 changed the Space with Cmd stored for Spaces")
+    var got = try await keys(x)
+    XCTAssertEqual(got, [], "The page got a key with Cmd stored for Spaces")
+
+    // settings-window, "Shortcut for Spaces row", "… subtitle" and
+    // "… preference".
+    let (general, picker) = try openShortcutSetting(browser)
+    XCTAssertEqual(picker.value as? String, Self.commandChoice, "The menu doesn't show the stored Cmd")
+    XCTAssertTrue(
+      picker.label.contains("Shortcut for Spaces") || general.staticTexts["Shortcut for Spaces"].exists,
+      "The row isn't labelled Shortcut for Spaces")
+    XCTAssertTrue(
+      general.staticTexts["Tabs use \(Self.controlChoice)"].exists, "The subtitle doesn't name the tabs' Ctrl keys")
+    let location = general.descendants(matching: .any).matching(identifier: "clair.locationBar").firstMatch
+    let autoClose = general.popUpButtons.matching(identifier: "clair.autoCloseTabsPicker").firstMatch
+    XCTAssertGreaterThan(picker.frame.minY, location.frame.maxY, "The menu isn't below the first card")
+    XCTAssertLessThan(picker.frame.maxY, autoClose.frame.minY, "The menu isn't above Automatically close unpinned tabs")
+    picker.click()
+    try browser.choose(picker.menuItems[Self.controlChoice])
+    let stored = await Harness.wait(for: 5) { try Harness.spaceShortcut() == "control" }
+    XCTAssertTrue(stored, "Choosing the Ctrl keys didn't store control")
+    let subtitled = await Harness.wait(for: 5) { general.staticTexts["Tabs use \(Self.commandChoice)"].exists }
+    XCTAssertTrue(subtitled, "The subtitle doesn't follow the choice")
+    general.typeKey("w", modifierFlags: .command)
+
+    // spaces, "Changing it while a window is open", "A page that uses the
+    // Spaces' key" and "The default".
     try await show("Keys z", in: browser)
     browser.ui.typeKey("1", modifierFlags: .control)
-    var shown = await browser.waitForSpace("Home")
+    shown = await browser.waitForSpace("Home")
     XCTAssertTrue(shown, "Ctrl+1 on a page that takes it didn't show the first Space")
     browser.ui.typeKey("2", modifierFlags: .control)
     shown = await browser.waitForSpace("Work")
     XCTAssertTrue(shown, "Ctrl+2 didn't show the second Space")
-    var got = try await keys(z)
+    got = try await keys(z)
     XCTAssertEqual(got, [], "The page got a Space's key")
 
     // "A page that uses the tabs' key".
     try await show("Keys z", in: browser)
     browser.ui.typeKey("2", modifierFlags: .command)
-    var active = await browser.waitForActiveRow("Keys y")
+    active = await browser.waitForActiveRow("Keys y")
     XCTAssertTrue(active, "Cmd+2 on a page that takes it didn't select the second row")
     got = try await keys(z)
     XCTAssertEqual(got, [], "The page got a tab's key")
@@ -128,75 +174,17 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     got = try await keys(y)
     XCTAssertEqual(got, ["ctrl+5", "meta+5"], "The page got the last tab's key")
 
-    // settings-window, "Shortcut for Spaces row", "… subtitle" and
-    // "… preference".
-    var (general, picker) = try openShortcutSetting(browser)
-    XCTAssertEqual(picker.value as? String, Self.controlChoice, "The menu doesn't show Ctrl by default")
-    XCTAssertTrue(
-      picker.label.contains("Shortcut for Spaces") || general.staticTexts["Shortcut for Spaces"].exists,
-      "The row isn't labelled Shortcut for Spaces")
-    XCTAssertTrue(
-      general.staticTexts["Tabs use \(Self.commandChoice)"].exists, "The subtitle doesn't name the tabs' Cmd keys")
-    let location = general.descendants(matching: .any).matching(identifier: "clair.locationBar").firstMatch
-    let autoClose = general.popUpButtons.matching(identifier: "clair.autoCloseTabsPicker").firstMatch
-    XCTAssertGreaterThan(picker.frame.minY, location.frame.maxY, "The menu isn't below the first card")
-    XCTAssertLessThan(picker.frame.maxY, autoClose.frame.minY, "The menu isn't above Automatically close unpinned tabs")
-    picker.click()
-    try browser.choose(picker.menuItems[Self.commandChoice])
-    let stored = await Harness.wait(for: 5) { try Harness.spaceShortcut() == "command" }
-    XCTAssertTrue(stored, "Choosing the Cmd keys didn't store command")
-    let subtitled = await Harness.wait(for: 5) { general.staticTexts["Tabs use \(Self.controlChoice)"].exists }
-    XCTAssertTrue(subtitled, "The subtitle doesn't follow the choice")
-    general.typeKey("w", modifierFlags: .command)
-
-    // spaces, "Changing it while a window is open", "Cmd for Spaces" and
-    // "Ctrl for tabs", each before the page.
-    try await show("Keys x", in: browser)
-    browser.ui.typeKey("1", modifierFlags: .command)
-    shown = await browser.waitForSpace("Home")
-    XCTAssertTrue(shown, "Cmd+1 didn't show the first Space once Cmd was chosen for Spaces")
-    browser.ui.typeKey("2", modifierFlags: .command)
-    shown = await browser.waitForSpace("Work")
-    XCTAssertTrue(shown, "Cmd+2 didn't show the second Space once Cmd was chosen for Spaces")
-    XCTAssertEqual(browser.activeRow, "Keys x", "Cmd+2 selected a row with Cmd chosen for Spaces")
-    try await show("Keys x", in: browser)
-    browser.ui.typeKey("1", modifierFlags: .control)
-    active = await browser.waitForActiveRow("Keys z")
-    XCTAssertTrue(active, "Ctrl+1 didn't select the first row once Cmd was chosen for Spaces")
-    XCTAssertEqual(browser.spaceName, "Work", "Ctrl+1 changed the Space with Cmd chosen for Spaces")
-    got = try await keys(x)
-    XCTAssertEqual(got, [], "The page got a key after the change")
-
-    // "Kept across launches".
-    try await browser.quit()
-    try await browser.start()
-    browser.ui.activate()
-    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
-    (general, picker) = try openShortcutSetting(browser)
-    XCTAssertEqual(picker.value as? String, Self.commandChoice, "The choice wasn't kept across a relaunch")
-    general.typeKey("w", modifierFlags: .command)
+    try await checkAWindowWithoutSpaces(browser, x)
   }
 
-  /// A stored value that is neither choice means Ctrl, in Settings and for
-  /// the keys; and in an incognito window, which has no Spaces, the Spaces'
-  /// key is the page's.
-  func testAValueThatIsNoChoiceAndAWindowWithoutSpaces() async throws {
-    try Harness.setSpaceShortcut("option")
-    let (browser, tab) = try await startWithPage("keys.html?regular")
-    defer { tab.close() }
-    try await createSpace("Work", in: browser)
-    let (general, picker) = try openShortcutSetting(browser)
-    XCTAssertEqual(picker.value as? String, Self.controlChoice, "A value that isn't a choice doesn't show as Ctrl")
-    general.typeKey("w", modifierFlags: .command)
-    browser.nativeWindow.click()
-    browser.ui.typeKey("1", modifierFlags: .control)
-    let shown = await browser.waitForSpace("Home")
-    XCTAssertTrue(shown, "Ctrl+1 didn't show the first Space with a value that isn't a choice")
-
-    // spaces, "A window without Spaces".
+  /// spaces, "A window without Spaces", and the regular window after it. Starts
+  /// in "Work", the second Space, on `tab`, with Ctrl for the Spaces.
+  private func checkAWindowWithoutSpaces(_ browser: Browser, _ tab: DevToolsSession) async throws {
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let incognito = await Harness.wait(for: 30) { browser.nativeWindows.count == 2 }
     try require(incognito, "No incognito window opened")
+    let field = browser.ui.descendants(matching: .any).matching(identifier: "clair.commandBarField").firstMatch
+    try require(field.takesKeyboard(within: 10), "The incognito window didn't open the command bar")
     browser.ui.paste(keysPage("private"))
     browser.ui.typeText("\n")
     let opened = await browser.waitForTarget("keys.html?private")
@@ -222,9 +210,9 @@ final class SpaceShortcutTests: NativeWindowTestCase {
     let closed = await Harness.wait(for: 30) { browser.nativeWindows.count == 1 }
     try require(closed, "The incognito window didn't close")
     browser.cardPoint(0.5, 0.5).click()
-    browser.ui.typeKey("2", modifierFlags: .control)
-    let work = await browser.waitForSpace("Work")
-    XCTAssertTrue(work, "Ctrl+2 didn't show the second Space after an incognito window had the key")
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let first = await browser.waitForSpace("Home")
+    XCTAssertTrue(first, "Ctrl+1 didn't show the first Space after an incognito window had the key")
     let got = try await keys(tab)
     XCTAssertEqual(got, [], "The page got a Space's key after an incognito window had it")
   }

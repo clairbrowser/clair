@@ -109,40 +109,9 @@ final class PeekTests: NativeWindowTestCase {
     try require(browser.peek.appears(within: 15), "Shift+clicking #\(id) shows no Peek")
   }
 
-  /// A Peek whose page closes itself (window.close()) returns to its tab,
-  /// which a tab's close by its page leaves alone.
-  func testAPeekThatClosesItself() async throws {
-    let browser = try await startBrowser()
-    let other = try await browser.open(url("index.html?other"))
-    let links = try await browser.open(url("peek-close.html"))
-    defer {
-      links.close()
-      other.close()
-    }
-    browser.ui.activate()
-    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
-    let title = "Clair Peek close links"
-    let active = await browser.waitForActiveRow(title)
-    try require(active, "The page of links isn't active: \(browser.activeRow ?? "none")")
-    let rows = browser.tabTitles
-    let space = browser.spaceName
-    try await openPeek("closes", in: links, browser: browser, suffix: "?peek")
-    let peek = try await browser.session(endingWith: "?peek")
-    defer { peek.close() }
-    try await peek.click("close")
-    let gone = await Harness.wait(for: 15) { !browser.peek.exists }
-    XCTAssertTrue(gone, "The Peek that closed itself is still shown")
-    let closed = await browser.waitForTarget("?peek", open: false)
-    XCTAssertTrue(closed, "The Peek's page didn't close")
-    let parent = await Harness.wait(for: 15) { try await browser.visibility(of: links) == "visible" }
-    XCTAssertTrue(parent, "The Peek's close didn't return to its tab")
-    XCTAssertEqual(browser.activeRow, title, "The Peek's close showed another row")
-    XCTAssertEqual(browser.tabTitles, rows, "The Peek's close changed the rows")
-    XCTAssertEqual(browser.spaceName, space, "The Peek's close left the Space")
-    let newTabPages = try await browser.newTabPageCount()
-    XCTAssertEqual(newTabPages, 0, "The Peek's close opened a new tab page")
-  }
-
+  /// A Peek opens, shows with its tab, closes each way it can, and expands.
+  /// Then, from a new page of links: a Peek that closes itself, an Esc the
+  /// Peek's page keeps, the Links setting, and quitting with a Peek open.
   func testPeekOpensClosesAndExpands() async throws {
     let (browser, links, other) = try await startWithLinks()
     defer {
@@ -274,6 +243,102 @@ final class PeekTests: NativeWindowTestCase {
     let peekClosed = await browser.waitForTarget("?blank", open: false)
     XCTAssertTrue(parentClosed, "The parent's row didn't close")
     XCTAssertTrue(peekClosed, "Closing the parent left its Peek open")
+
+    // The expanded Peek is still open at ?plain, so no Peek from here on is.
+    let again = try await browser.open(url("peek.html"))
+    defer { again.close() }
+    let active = await browser.waitForActiveRow(Self.links)
+    try require(active, "The new page of links isn't active: \(browser.activeRow ?? "none")")
+    try await checkAPeekThatClosesItself(browser, again)
+    try await checkAnEscThePageKeeps(browser, again)
+    try await checkTheLinksSetting(browser, again)
+    other.close()
+    try await checkQuittingWithAPeekOpen(browser, again)
+  }
+
+  /// A Peek whose page closes itself (window.close()) returns to its tab,
+  /// which a tab's close by its page leaves alone.
+  private func checkAPeekThatClosesItself(_ browser: Browser, _ links: DevToolsSession) async throws {
+    let rows = browser.tabTitles
+    let space = browser.spaceName
+    try await openPeek("closes", in: links, browser: browser, suffix: "?peek")
+    let peek = try await browser.session(endingWith: "?peek")
+    defer { peek.close() }
+    try await peek.click("close")
+    let gone = await Harness.wait(for: 15) { !browser.peek.exists }
+    XCTAssertTrue(gone, "The Peek that closed itself is still shown")
+    let closed = await browser.waitForTarget("?peek", open: false)
+    XCTAssertTrue(closed, "The Peek's page didn't close")
+    let parent = await Harness.wait(for: 15) { try await browser.visibility(of: links) == "visible" }
+    XCTAssertTrue(parent, "The Peek's close didn't return to its tab")
+    XCTAssertEqual(browser.activeRow, Self.links, "The Peek's close showed another row")
+    XCTAssertEqual(browser.tabTitles, rows, "The Peek's close changed the rows")
+    XCTAssertEqual(browser.spaceName, space, "The Peek's close left the Space")
+    let newTabPages = try await browser.newTabPageCount()
+    XCTAssertEqual(newTabPages, 0, "The Peek's close opened a new tab page")
+  }
+
+  /// The page closes its own dialog on Esc and keeps the Peek, while Close
+  /// turns into Confirm half a second later. Two seconds later, Esc reaches the
+  /// page again, whose text field keeps it; and one more, before that Confirm
+  /// goes, closes the Peek (peek spec, "Esc the page keeps").
+  private func checkAnEscThePageKeeps(_ browser: Browser, _ links: DevToolsSession) async throws {
+    try await openPeek("esc", in: links, browser: browser, suffix: "?modal")
+    let page = try await browser.session(endingWith: "?modal")
+    defer { page.close() }
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    var kept = await Harness.wait(for: 5) { try await page.evaluate("window.escapes") as? Int == 1 }
+    try require(kept, "The page didn't get the first Esc")
+    let confirming = await Harness.wait(for: 5) { browser.peekClose.label.contains("Confirm") }
+    XCTAssertTrue(confirming, "Close doesn't show Confirm: \(browser.peekClose.label)")
+    let confirmed = await Harness.wait(for: 5) { !browser.peekClose.label.contains("Confirm") }
+    XCTAssertTrue(confirmed, "Confirm didn't go away")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    kept = await Harness.wait(for: 5) { try await page.evaluate("window.escapes") as? Int == 2 }
+    XCTAssertTrue(kept, "The Esc after Confirm went away didn't reach the page")
+    let stillOpen = try await browser.target(endingWith: "?modal") != nil
+    XCTAssertTrue(stillOpen, "Esc in the page's text field closed the Peek")
+    browser.ui.typeKey(.escape, modifierFlags: [])
+    let closed = await browser.waitForTarget("?modal", open: false)
+    XCTAssertTrue(closed, "Esc again didn't close the Peek")
+  }
+
+  /// With the Links setting off, Shift+click opens a window, as in Chromium.
+  private func checkTheLinksSetting(_ browser: Browser, _ links: DevToolsSession) async throws {
+    browser.ui.typeKey(",", modifierFlags: .command)
+    let linksPage = browser.ui.toolbars.buttons["Links"]
+    try require(linksPage.appears(within: 15), "Settings has no Links page")
+    linksPage.click()
+    // A form draws the toggle as a switch, its label beside it.
+    let toggle = browser.ui.switches["clair.peekToggle"]
+    try require(toggle.appears(within: 10), "The Links page has no Peek toggle")
+    XCTAssertEqual(Self.isOn(toggle), true, "The Peek toggle isn't on by default")
+    toggle.click()
+    try await links.shiftClick("window")
+    let window = await Harness.wait(for: 15) { try await browser.windowCount() == 2 }
+    XCTAssertTrue(window, "Shift+click with the setting off didn't open a window")
+    XCTAssertFalse(browser.peek.exists, "Shift+click with the setting off opened a Peek")
+    if let opened = try await browser.target(endingWith: "?window") {
+      let page = try await browser.session(onTarget: opened.id)
+      defer { page.close() }
+      try await browser.closeWindow(showing: page)
+    }
+    toggle.click()
+    XCTAssertEqual(Self.isOn(toggle), true, "The Peek toggle didn't turn back on")
+    browser.ui.typeKey("w", modifierFlags: .command)
+  }
+
+  /// A Peek open at quit doesn't come back with its tab.
+  private func checkQuittingWithAPeekOpen(_ browser: Browser, _ links: DevToolsSession) async throws {
+    try await openPeek("blank", in: links, browser: browser, suffix: "?blank")
+    links.close()
+    try await browser.quit()
+    // With no switch: tabs come back at launch by default.
+    try await browser.start()
+    let restored = await browser.waitForTarget("peek.html", seconds: 60)
+    try require(restored, "The Peek's parent tab didn't come back")
+    let peekRestored = try await browser.target(endingWith: "?blank") != nil
+    XCTAssertFalse(peekRestored, "The Peek came back after quitting")
   }
 
   func testThePeekComesBackSurvivesACancelledCloseAndMovesWithItsTab() async throws {
@@ -315,11 +380,12 @@ final class PeekTests: NativeWindowTestCase {
     let cancel = browser.ui.buttons["Cancel"]
     try require(cancel.appears(within: 15), "Closing the window didn't ask about the page")
     cancel.click()
-    try await Task.sleep(for: .seconds(1))
-    let kept = try await browser.target(endingWith: "?plain") != nil
-    XCTAssertTrue(kept, "Staying on the page lost the Peek")
+    let answered = cancel.disappears(within: 10)
+    try require(answered, "Cancel didn't close the page's dialog")
     browser.tabRow(Self.links)?.click()
     XCTAssertTrue(browser.peek.appears(within: 15), "The parent's row doesn't show its Peek after staying")
+    let kept = try await browser.target(endingWith: "?plain") != nil
+    XCTAssertTrue(kept, "Staying on the page lost the Peek")
     _ = try await asking.evaluate("window.guard = false; 1")
 
     // With another window open, closing the parent's window keeps the parent
@@ -344,95 +410,13 @@ final class PeekTests: NativeWindowTestCase {
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     let reopened = await browser.waitForTarget("peek.html", seconds: 30)
     XCTAssertTrue(reopened, "Reopening the window didn't bring the parent back")
-    try await Task.sleep(for: .seconds(2))
-    let peekReopened = try await browser.target(endingWith: "?plain") != nil
-    XCTAssertFalse(peekReopened, "Reopening the window brought the Peek back")
-    let parents = try await browser.pageTargets().filter { $0.url.hasSuffix("peek.html") }.count
-    XCTAssertEqual(parents, 1, "The parent came back \(parents) times")
     // Its row may show its URL until its page loads, in its turn: the session
     // doesn't always hold a page's title.
     let listed = await browser.waitForTabs(30) { $0.filter { $0 == Self.links }.count == 1 }
     XCTAssertTrue(listed, "The parent isn't listed once: \(browser.tabTitles)")
-  }
-
-  func testEscapeTheLinksSettingAndQuitting() async throws {
-    let (browser, links, other) = try await startWithLinks()
-    defer {
-      links.close()
-      other.close()
-    }
-
-    // Esc on a page that doesn't use it closes the Peek.
-    try await openPeek("plain", in: links, browser: browser, suffix: "?plain")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    var closed = await browser.waitForTarget("?plain", open: false)
-    XCTAssertTrue(closed, "Esc didn't close the Peek")
-
-    // The page closes its own dialog on Esc and keeps the Peek; Close turns
-    // into Confirm half a second later, and Esc again closes the Peek.
-    try await openPeek("esc", in: links, browser: browser, suffix: "?modal")
-    var page = try await browser.session(endingWith: "?modal")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    var kept = await Harness.wait(for: 5) { try await page.evaluate("window.escapes") as? Int == 1 }
-    try require(kept, "The page didn't get the first Esc")
-    let confirming = await Harness.wait(for: 5) { browser.peekClose.label.contains("Confirm") }
-    XCTAssertTrue(confirming, "Close doesn't show Confirm: \(browser.peekClose.label)")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    closed = await browser.waitForTarget("?modal", open: false)
-    XCTAssertTrue(closed, "Esc while Confirm showed didn't close the Peek")
-    page.close()
-
-    // Two seconds later, Esc reaches the page again: its text field keeps it.
-    try await openPeek("esc", in: links, browser: browser, suffix: "?modal")
-    page = try await browser.session(endingWith: "?modal")
-    defer { page.close() }
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    kept = await Harness.wait(for: 5) { try await page.evaluate("window.escapes") as? Int == 1 }
-    try require(kept, "The page didn't get the first Esc")
-    try await Task.sleep(for: .seconds(2))
-    XCTAssertFalse(browser.peekClose.label.contains("Confirm"), "Confirm didn't go away")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    kept = await Harness.wait(for: 5) { try await page.evaluate("window.escapes") as? Int == 2 }
-    XCTAssertTrue(kept, "The Esc after Confirm went away didn't reach the page")
-    let stillOpen = try await browser.target(endingWith: "?modal") != nil
-    XCTAssertTrue(stillOpen, "Esc in the page's text field closed the Peek")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    closed = await browser.waitForTarget("?modal", open: false)
-    XCTAssertTrue(closed, "Esc again didn't close the Peek")
-
-    // With the Links setting off, Shift+click opens a window, as in Chromium.
-    browser.ui.typeKey(",", modifierFlags: .command)
-    let linksPage = browser.ui.toolbars.buttons["Links"]
-    try require(linksPage.appears(within: 15), "Settings has no Links page")
-    linksPage.click()
-    // A form draws the toggle as a switch, its label beside it.
-    let toggle = browser.ui.switches["clair.peekToggle"]
-    try require(toggle.appears(within: 10), "The Links page has no Peek toggle")
-    XCTAssertEqual(Self.isOn(toggle), true, "The Peek toggle isn't on by default")
-    toggle.click()
-    try await links.shiftClick("window")
-    let window = await Harness.wait(for: 15) { try await browser.windowCount() == 2 }
-    XCTAssertTrue(window, "Shift+click with the setting off didn't open a window")
-    XCTAssertFalse(browser.peek.exists, "Shift+click with the setting off opened a Peek")
-    if let opened = try await browser.target(endingWith: "?window") {
-      let page = try await browser.session(onTarget: opened.id)
-      defer { page.close() }
-      try await browser.closeWindow(showing: page)
-    }
-    toggle.click()
-    XCTAssertEqual(Self.isOn(toggle), true, "The Peek toggle didn't turn back on")
-    browser.ui.typeKey("w", modifierFlags: .command)
-
-    // A Peek open at quit doesn't come back with its tab.
-    try await openPeek("plain", in: links, browser: browser, suffix: "?plain")
-    links.close()
-    other.close()
-    try await browser.quit()
-    // With no switch: tabs come back at launch by default.
-    try await browser.start()
-    let restored = await browser.waitForTarget("peek.html", seconds: 60)
-    try require(restored, "The Peek's parent tab didn't come back")
-    let peekRestored = try await browser.target(endingWith: "?plain") != nil
-    XCTAssertFalse(peekRestored, "The Peek came back after quitting")
+    let peekReopened = try await browser.target(endingWith: "?plain") != nil
+    XCTAssertFalse(peekReopened, "Reopening the window brought the Peek back")
+    let parents = try await browser.pageTargets().filter { $0.url.hasSuffix("peek.html") }.count
+    XCTAssertEqual(parents, 1, "The parent came back \(parents) times")
   }
 }
