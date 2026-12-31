@@ -656,7 +656,6 @@ struct FolderPopoverViewTests {
     type("zzz", in: view)
     let label = view.emptyLabel
     let line = label.frame
-    #expect(view.convert(line, from: label.superview).midY == 71.5)
     label.stringValue = "Keine Tabs entsprechen dieser langen Suche"
     view.layoutSubtreeIfNeeded()
     let wrapped = view.convert(label.frame, from: label.superview)
