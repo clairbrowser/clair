@@ -14,23 +14,10 @@ extension Browser {
   var switcherCards: [XCUIElement] {
     ui.descendants(matching: .any).matching(identifier: "clair.tabSwitcherCard").allElementsBoundByIndex
   }
-
-  /// A row's context menu's items, "|" for a divider, read and closed again.
-  func menuTitles(of row: XCUIElement) -> [String] {
-    row.rightClick()
-    defer { ui.typeKey(.escape, modifierFlags: []) }
-    let menu = ui.menus.containing(NSPredicate(format: "title == 'Copy Link'")).firstMatch
-    guard menu.appears(within: 5) else { return [] }
-    var titles = menu.children(matching: .menuItem).allElementsBoundByIndex.map { $0.title.isEmpty ? "|" : $0.title }
-    // AppKit appends a section of its own to a context menu, whose items
-    // are hidden but whose divider XCUITest lists.
-    while titles.last == "|" { titles.removeLast() }
-    return titles
-  }
 }
 
-/// Ctrl+Tab's switcher and the tab menus, driven with Ctrl held through
-/// XCUITest.
+/// Ctrl+Tab's switcher, driven with Ctrl held through XCUITest, and a pinned
+/// tab's Remove Pin.
 @MainActor
 final class TabSwitcherTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
@@ -59,10 +46,11 @@ final class TabSwitcherTests: NativeWindowTestCase {
 
   /// tab-switcher: a quick Ctrl+Tab goes back with no panel; held, the panel
   /// lists the recent tabs, the second selected; releasing Ctrl, Esc and a
-  /// click choose or keep a tab; Opt+Cmd+Down still steps through the rows,
-  /// and Close Tabs Below and Cmd+number still work; a link opened in the
-  /// background is the second card; and W closes the shown tab with the panel
-  /// up, where the pointer then chooses a card.
+  /// click choose or keep a tab; the tab Opt+Cmd+Down shows is the most recent
+  /// ("Next Tab"); Close Tabs Below still works; a link opened in the background
+  /// is the second card; and W closes the shown tab with the panel up, where
+  /// the pointer then chooses a card. The other tab commands are
+  /// SpacesTests.testSwitchingSpacesAndTabCommands.
   func testCtrlTabGoesBackToRecentTabs() async throws {
     let (browser, a) = try await startWithPage("counter.html?a")
     let b = try await browser.open(counter("b"))
@@ -110,22 +98,16 @@ final class TabSwitcherTests: NativeWindowTestCase {
     shown = await browser.waitForActiveRow("Counter a")
     XCTAssertTrue(shown, "Clicking a card didn't show its tab: \(browser.activeRow ?? "none")")
 
-    // Opt+Cmd+Down still steps through the rows (c, b, a top down), and the
-    // tab it shows becomes the most recent.
+    // Opt+Cmd+Down steps through the rows (c, b, a top down), and the tab it
+    // shows becomes the most recent.
     browser.tabRow("Counter c")?.click()
     _ = await browser.waitForActiveRow("Counter c")
     browser.ui.typeKey(.downArrow, modifierFlags: [.command, .option])
     shown = await browser.waitForActiveRow("Counter b")
     XCTAssertTrue(shown, "Opt+Cmd+Down didn't select the next row")
-    browser.ui.typeKey(.upArrow, modifierFlags: [.command, .option])
-    shown = await browser.waitForActiveRow("Counter c")
-    XCTAssertTrue(shown, "Opt+Cmd+Up didn't select the previous row")
     browser.ui.typeKey(.tab, modifierFlags: .control)
-    shown = await browser.waitForActiveRow("Counter b")
-    XCTAssertTrue(shown, "Ctrl+Tab after Opt+Cmd+Up didn't go back to the row Next Tab showed")
-    browser.ui.typeKey("1", modifierFlags: .command)
     shown = await browser.waitForActiveRow("Counter c")
-    XCTAssertTrue(shown, "Cmd+1 didn't select the first row")
+    XCTAssertTrue(shown, "Ctrl+Tab after Opt+Cmd+Down didn't go back to the tab before it")
 
     // Close Tabs Below, from the row's menu, still closes the rows below.
     try browser.chooseOnScreen("Close Tabs Below", inMenuOf: try XCTUnwrap(browser.tabRow("Counter b")))
@@ -192,12 +174,12 @@ final class TabSwitcherTests: NativeWindowTestCase {
     XCTAssertTrue(back, "A second Ctrl+Tab didn't go back to Work")
   }
 
-  /// sidebar, "Today tab's menu", and pinned-tabs, "The menu's items": the
-  /// menus' groups in order, and Remove Pin on a pinned tab that isn't shown
-  /// takes it out of the sidebar and closes its page.
+  /// Remove Pin, from the menu of a pinned tab that isn't shown, takes it out
+  /// of the sidebar and closes its page. What the menus list is ClairUITests'
+  /// PinsLogicTests.theMenusListTheirGroupsInOrder.
   ///
   /// A runtime test for the engine, which closes the page of a pin it removes.
-  func testTabMenusAndRemovingAPin() async throws {
+  func testRemovingAPin() async throws {
     let (browser, a) = try await startWithPage("counter.html?a")
     let b = try await browser.open(counter("b"))
     defer {
@@ -206,28 +188,12 @@ final class TabSwitcherTests: NativeWindowTestCase {
     }
     _ = await browser.waitForActiveRow("Counter b")
     let today = try XCTUnwrap(browser.tabRow("Counter a"), "No row for Counter a")
-    XCTAssertEqual(
-      browser.menuTitles(of: today),
-      [
-        "Copy Link", "Pin Tab", "|", "Change Icon…", "Rename…", "Mute", "|", "Split with Tab", "Duplicate", "Move to",
-        "|", "Close Tab", "Close Tabs Below",
-      ],
-      "The Today tab's menu isn't in its groups")
-
     try browser.chooseOnScreen("Pin Tab", inMenuOf: today)
     let pinned = await browser.waitForPins { $0 == ["Counter a"] }
     try require(pinned, "Pin Tab didn't pin Counter a: \(browser.pinTitles)")
     browser.tabRow("Counter b")?.click()
     _ = await browser.waitForActiveRow("Counter b")
-    let pin = browser.pinRow("Counter a")
-    XCTAssertEqual(
-      browser.menuTitles(of: pin),
-      [
-        "Copy Link", "|", "Change Icon…", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate",
-        "Move to", "|", "Remove Pin",
-      ],
-      "The pinned tab's menu isn't in its groups")
-    try browser.chooseOnScreen("Remove Pin", inMenuOf: pin)
+    try browser.chooseOnScreen("Remove Pin", inMenuOf: browser.pinRow("Counter a"))
     let closed = await browser.waitForTarget("counter.html?a", open: false)
     XCTAssertTrue(closed, "Remove Pin didn't close the pinned tab's page")
     XCTAssertEqual(browser.pinTitles, [], "Remove Pin left the pin")

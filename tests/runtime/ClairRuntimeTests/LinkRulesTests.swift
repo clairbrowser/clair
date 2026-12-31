@@ -73,6 +73,29 @@ extension Browser {
     }
   }
 
+  /// Has a new data folder start with link rules, as the dialog would have
+  /// saved them: each a stored match option, a text, and the name of a Space,
+  /// which Local State must have by now (`seedSpaces`, `seedWorkProfile`).
+  /// Returns the texts, in order.
+  @discardableResult
+  func seedLinkRules(_ rules: [(match: String, text: String, space: String)]) throws -> [String] {
+    let spaces = try spaceRecords()
+    let stored = try rules.enumerated().map { index, rule -> [String: Any] in
+      guard let space = spaces.first(where: { $0.value["name"] as? String == rule.space })?.key else {
+        throw HarnessError("Local State has no Space \(rule.space)")
+      }
+      let id = String(format: "00000000-0000-4000-a000-%012d", index + 1)
+      return ["id": id, "match": rule.match, "text": rule.text, "space": space]
+    }
+    try editClairState { $0["link_rules"] = ["version": 1, "rules": stored] }
+    return rules.map(\.text)
+  }
+
+  /// The link rules Local State holds, in order, read while Clair isn't running.
+  func savedLinkRules() throws -> [[String: String]] {
+    (try clairState()["link_rules"] as? [String: Any])?["rules"] as? [[String: String]] ?? []
+  }
+
   /// Chooses Done and waits for the dialog to close.
   func saveLinkRules() async throws {
     dialogElement("clair.dialogDefault").click()
@@ -86,6 +109,13 @@ extension Browser {
   /// runs.
   func openFromAnotherApp(_ link: String, arguments: [String] = []) async throws {
     guard let url = URL(string: link) else { throw HarnessError("Not a URL: \(link)") }
+    // Launch Services can still list a copy whose process has just ended, and
+    // opening it then failed with "a miscellaneous error".
+    if try runningProcessID() == nil {
+      _ = await Harness.wait(for: 10) {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Harness.bundleID).isEmpty
+      }
+    }
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.arguments = arguments
     let failure: String? = await withCheckedContinuation { continuation in
@@ -103,8 +133,8 @@ extension Browser {
 @MainActor
 final class LinkRulesTests: NativeWindowTestCase {
   override func setUp() async throws {
-    // Each test drives the dialog and sends several links, some across a
-    // relaunch, past run.sh's default allowance.
+    // Links by the dozen, a relaunch, and a launch through Launch Services can
+    // pass run.sh's default allowance.
     executionTimeAllowance = 300
     try await super.setUp()
   }
@@ -123,19 +153,6 @@ final class LinkRulesTests: NativeWindowTestCase {
   /// The counter page on another host of the suite's server: Chromium
   /// resolves every `*.localhost` to the loopback address.
   func counter(_ name: String, host: String) -> String { "http://\(host):\(port)/pages/counter.html?\(name)" }
-
-  /// Starts with a Home tab and the Spaces `names` after Home, showing Home.
-  func start(withSpaces names: [String]) async throws -> (Browser, DevToolsSession) {
-    try Harness.setRestoreWindows(false)
-    let (browser, home) = try await startWithPage("counter.html?home")
-    for name in names {
-      try await browser.createSpace(name)
-    }
-    browser.ui.typeKey("1", modifierFlags: .control)
-    let onHome = await browser.waitForSpace("Home")
-    try require(onHome, "Ctrl+1 didn't show Home")
-    return (browser, home)
-  }
 
   /// Sends `link` from another app while the window shows Home, and checks
   /// that its tab, titled `title`, opens active in `space`, or in Home when
@@ -160,35 +177,53 @@ final class LinkRulesTests: NativeWindowTestCase {
 
   /// Links from other apps: matching (link-rules' "Match options", "Texts
   /// without a scheme", "First matching rule wins", "Where a matched link
-  /// opens", "Links opened inside Clair are not routed"), with rules saved
-  /// through the dialog; an unmatched link opens as a tab in the window
-  /// already open; and with no window open, a matched link opens one.
+  /// opens", "Links opened inside Clair are not routed"); an unmatched link
+  /// opens as a tab in the window already open; and with no window open, a
+  /// matched link opens one. Most rules are in the data folder before the
+  /// launch, among them one stored with the removed "this exact URL", which
+  /// goes ("A rule stored with a removed option"); two are saved through the
+  /// dialog; and all of them are kept across a relaunch ("Rules kept across
+  /// launches").
+  ///
+  /// A runtime test for another process, whose links these are, and for the
+  /// engine, which reads, rewrites and matches the rules.
   func testLinksFromOtherApps() async throws {
-    let (browser, home) = try await start(withSpaces: ["Work", "Personal"])
+    try Harness.setRestoreWindows(false)
+    var seeded: [String] = []
+    let (browser, home) = try await startWithPage("counter.html?home") { browser in
+      try browser.seedSpaces(["Work", "Personal"])
+      seeded = try browser.seedLinkRules([
+        ("exact", "counter.html?exact", "Work"),
+        ("contains", "Counter.HTML?Meet", "Work"),
+        ("prefix", "\(fixture.baseURL)/pages/counter.html?inbox", "Work"),
+        ("prefix", "\(fixture.baseURL)/pages/counter.html?acme", "Personal"),
+        ("contains", "counter.html?docs", "Work"),
+        // Matches the same links: the first rule wins.
+        ("contains", "html?docs", "Personal"),
+      ])
+    }
     defer { home.close() }
+    seeded.removeFirst()
+    func texts() -> [String] {
+      browser.linkRuleRows.map { browser.linkRulePart("clair.linkRuleText", of: $0).value as? String ?? "" }
+    }
     try browser.openLinksPage()
     try browser.openLinkRules()
-    XCTAssertEqual(browser.text("clair.linkRulesEmpty"), "No link rules yet", "The empty list doesn't say so")
-    try await browser.addLinkRule("URLs containing", "Counter.HTML?Meet", in: "Work")
-    try await browser.addLinkRule("URLs starting with", "\(fixture.baseURL)/pages/counter.html?inbox", in: "Work")
-    try await browser.addLinkRule("URLs starting with", "\(fixture.baseURL)/pages/counter.html?acme", in: "Personal")
+    XCTAssertEqual(texts(), seeded, "The dialog doesn't list the stored rules in order, without the exact one")
+    if let first = browser.linkRuleRows.first {
+      XCTAssertEqual(
+        browser.linkRulePart("clair.linkRuleSpace", of: first).value as? String, "Work",
+        "The first stored rule's Space isn't Work")
+    }
     // Typed without a scheme, so it gains https:// and http links don't match.
     try await browser.addLinkRule("URLs starting with", "\(hostAndPort)/pages/counter.html?secure", in: "Work")
     // Typed as a URL, so it keeps only the host. The dialog's other options,
     // placeholders and rewriting are ClairUITests' LinkRulesDialogTests; these
     // two check the engine's rewriting through the dialog.
     try await browser.addLinkRule("domains matching", "https://sub.localhost/inbox?x=1", in: "Personal")
-    let rewritten = ["https://\(hostAndPort)/pages/counter.html?secure", "sub.localhost"]
-    var texts: [String] = []
-    let kept = await Harness.wait(for: 5) {
-      texts = browser.linkRuleRows.map { browser.linkRulePart("clair.linkRuleText", of: $0).value as? String ?? "" }
-      return Array(texts.suffix(2)) == rewritten
-    }
-    XCTAssertTrue(kept, "The dialog didn't rewrite the texts as their options keep them: \(texts)")
-    try await browser.addLinkRule("URLs containing", "counter.html?docs", in: "Work")
-    // Matches the same links: the first rule wins.
-    try await browser.addLinkRule("URLs containing", "html?docs", in: "Personal")
-    XCTAssertEqual(browser.linkRuleRows.count, 7, "The dialog doesn't list seven rules")
+    let rules = seeded + ["https://\(hostAndPort)/pages/counter.html?secure", "sub.localhost"]
+    let kept = await Harness.wait(for: 5) { texts() == rules }
+    XCTAssertTrue(kept, "The dialog didn't rewrite the texts as their options keep them: \(texts())")
     try await browser.saveLinkRules()
     browser.closeLinksPage()
     browser.nativeWindow.click()
@@ -251,67 +286,48 @@ final class LinkRulesTests: NativeWindowTestCase {
     let homeKept = await browser.waitForTabs(30) { $0.contains("Counter docs-inside") }
     XCTAssertTrue(homeKept, "Home's kept tabs didn't come back: \(browser.tabTitles)")
 
+    // Every rule is saved, the seeded ones as they were. After the relaunch,
+    // one from the dialog still routes its links.
     // With restoring windows on, the link opens one window, not two.
     try Harness.setRestoreWindows(true)
     try await browser.quit()
+    let saved = try browser.savedLinkRules()
+    XCTAssertEqual(saved.map { $0["text"] }, rules, "The quit didn't leave every rule in Local State, in order")
     try await browser.start()
     try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
     try await Task.sleep(for: .seconds(3))
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let closedAgain = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 0 }
     try require(closedAgain, "Shift+Cmd+W didn't close the window with restoring on")
-    try await browser.openFromAnotherApp(counter("meet-on"))
+    try await browser.openFromAnotherApp(counter("dom-on", host: "sub.localhost"))
     let opened = await Harness.wait(for: 30) {
-      browser.visibleNativeWindowCount == 1 && browser.activeRow == "Counter meet-on"
+      browser.visibleNativeWindowCount == 1 && browser.activeRow == "Counter dom-on"
     }
     XCTAssertTrue(opened, "The link didn't open a window with restoring on: \(browser.tabTitles)")
-    let workBack = await browser.waitForTabs(30) { $0.contains("Counter meet-new") }
-    XCTAssertTrue(workBack, "Work's kept tabs didn't come back with restoring on: \(browser.tabTitles)")
+    XCTAssertEqual(browser.spaceName, "Personal", "The dialog's domain rule didn't last through the relaunch")
+    let personalBack = await browser.waitForTabs(30) { $0.contains("Counter dom-1") }
+    XCTAssertTrue(personalBack, "Personal's kept tabs didn't come back with restoring on: \(browser.tabTitles)")
     try await Task.sleep(for: .seconds(3))
     XCTAssertEqual(browser.visibleNativeWindowCount, 1, "The link opened two windows with restoring on")
-    XCTAssertEqual(browser.activeRow, "Counter meet-on", "The kept tabs took the window from the link's page")
+    XCTAssertEqual(browser.activeRow, "Counter dom-on", "The kept tabs took the window from the link's page")
   }
 
-  /// Rules kept across launches and following their Space (link-rules'
-  /// "Link rules" and "Rules follow their Space"), and a rule stored with
-  /// the removed "this exact URL" dropped at launch.
-  func testRulesFollowTheirSpaceAndLast() async throws {
-    let (browser, home) = try await start(withSpaces: ["Work", "Personal"])
-    try browser.openLinksPage()
-    try browser.openLinkRules()
-    try await browser.addLinkRule("URLs containing", "counter.html?keep", in: "Work")
-    try await browser.saveLinkRules()
-    browser.closeLinksPage()
-
-    // Kept across a relaunch; an "exact" rule from before goes.
-    home.close()
-    try await browser.quit()
-    try browser.editClairState { clair in
-      var stored = clair["link_rules"] as? [String: Any] ?? [:]
-      var rules = stored["rules"] as? [[String: Any]] ?? []
-      let space = rules.first?["space"] as? String ?? ""
-      rules.insert(
-        ["id": UUID().uuidString.lowercased(), "match": "exact", "text": "counter.html?exact", "space": space], at: 0)
-      stored["rules"] = rules
-      clair["link_rules"] = stored
+  /// A rule follows its Space through a rename ("Renaming a Space"), and a link
+  /// that launches Clair then opens in it, of another profile (link-rules'
+  /// "Clair not running" and "Work uses another profile"). XCUITest doesn't
+  /// follow a launch it didn't start, so the cookie the Work profile set tells
+  /// where that link opened.
+  func testALinkThatLaunchesClairOpensInItsProfile() async throws {
+    try Harness.setRestoreWindows(false)
+    let (browser, home) = try await startWithPage("counter.html?home", workProfile: true) { browser in
+      try browser.seedLinkRules([("contains", "cookie.html?cold", "Work")])
     }
-    try await browser.start()
-    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
-    try browser.openLinksPage()
-    try browser.openLinkRules()
-    try require(
-      browser.linkRuleRows.count == 1, "The rule didn't survive a relaunch, or the exact one stayed: \(browser.linkRuleRows.count)")
-    let row = browser.linkRuleRows[0]
-    XCTAssertEqual(browser.linkRulePart("clair.linkRuleText", of: row).value as? String, "counter.html?keep")
-    XCTAssertEqual(browser.linkRulePart("clair.linkRuleSpace", of: row).value as? String, "Work")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    _ = await Harness.wait(for: 10) { !browser.dialog.exists }
-    browser.closeLinksPage()
+    try await browser.showSeededWork()
+    let setter = try await browser.open(cookie("set"))
+    let set = await Harness.wait(for: 15) { try await browser.hasCookie(setter) }
+    try require(set, "The cookie page didn't set its cookie in Work")
 
     // Renaming the Space keeps its rule.
-    browser.nativeWindow.click()
-    browser.ui.typeKey("2", modifierFlags: .control)
-    _ = await browser.waitForSpace("Work")
     browser.element("clair.spaceHeader").rightClick()
     try browser.choose(browser.ui.menuItems["Rename Space…"])
     let name = browser.element("clair.spaceNameField")
@@ -320,29 +336,7 @@ final class LinkRulesTests: NativeWindowTestCase {
     name.typeText("Office\n")
     let renamed = await browser.waitForSpace("Office")
     try require(renamed, "Work wasn't renamed")
-    try await expect(counter("keep-1"), titled: "Counter keep-1", toOpenIn: "Office", in: browser)
-  }
-
-  /// A link that launches Clair opens in its rule's Space, of another
-  /// profile (link-rules' "Clair not running" and "Work uses another
-  /// profile"). XCUITest doesn't follow a launch it didn't start, so the
-  /// cookie the Work profile set tells where the link opened.
-  func testALinkThatLaunchesClairOpensInItsProfile() async throws {
-    try Harness.setRestoreWindows(false)
-    let (browser, home) = try await startWithPage("counter.html?home")
-    try browser.openProfilesPage()
-    try await browser.addProfile("Client")
-    browser.ui.windows["Profiles"].typeKey("w", modifierFlags: .command)
-    browser.nativeWindow.click()
-    try await browser.createSpace("Work", profile: "Client")
-    let setter = try await browser.open(cookie("set"))
-    let set = await Harness.wait(for: 15) { try await browser.hasCookie(setter) }
-    try require(set, "The cookie page didn't set its cookie in Work")
-    try browser.openLinksPage()
-    try browser.openLinkRules()
-    try await browser.addLinkRule("URLs containing", "cookie.html?cold", in: "Work")
-    try await browser.saveLinkRules()
-    browser.closeLinksPage()
+    try await expect(cookie("cold-renamed"), titled: "Cookie cold-renamed", toOpenIn: "Office", in: browser)
     [home, setter].forEach { $0.close() }
     try await browser.quit()
 

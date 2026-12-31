@@ -23,11 +23,85 @@ extension Harness {
   }
 }
 
+extension Browser {
+  /// When the saved session says the tab whose URL ends with `suffix` was last
+  /// in use, read while Clair is quit: the newest value of its tag, in
+  /// microseconds since 1601, as Chromium counts.
+  func savedLastUse(endingWith suffix: String) throws -> Date {
+    let data = try Data(contentsOf: try sessionFile())
+    guard let tab = SessionCommands.tabs(in: data).last(where: { $0.url.hasSuffix(suffix) })?.id,
+      let value = SessionCommands.tags(in: data, key: Self.lastUseTag).last(where: { $0.tab == tab })?.value,
+      let microseconds = Double(value)
+    else {
+      throw HarnessError("The session doesn't say when \(suffix) was last in use")
+    }
+    return Date(timeIntervalSince1970: microseconds / 1_000_000 - Self.unixEpoch)
+  }
+
+  /// Has the saved session say `date` instead, as if that much more time had
+  /// passed while Clair was quit: in Clair's tag and in Chromium's own time the
+  /// tab was last active, the later of which counts.
+  func setSavedLastUse(endingWith suffix: String, to date: Date) throws {
+    let microseconds = Int64((date.timeIntervalSince1970 + Self.unixEpoch) * 1_000_000)
+    try tagSavedTab(endingWith: suffix, Self.lastUseTag, String(microseconds))
+    let file = try sessionFile()
+    guard let tab = SessionCommands.tabs(in: try Data(contentsOf: file)).last(where: { $0.url.hasSuffix(suffix) })?.id
+    else {
+      throw HarnessError("The session has no tab at \(suffix)")
+    }
+    func bytes(_ value: some FixedWidthInteger) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+    // kCommandLastActiveTime, a struct written as it lies in memory: the tab,
+    // four bytes of padding and the time.
+    let command = Data([21]) + bytes(tab) + bytes(Int32(0)) + bytes(microseconds)
+    let handle = try FileHandle(forWritingTo: file)
+    defer { try? handle.close() }
+    try handle.seekToEnd()
+    try handle.write(contentsOf: bytes(UInt16(command.count)) + command)
+  }
+
+  private static let lastUseTag = "clair_last_used"
+  /// 1970 in seconds since 1601.
+  private static let unixEpoch: TimeInterval = 11_644_473_600
+}
+
+extension SessionCommands {
+  /// Each kCommandAddTabExtraData's tab and value for `key`, in the file's
+  /// order.
+  static func tags(in data: Data, key: String) -> [(tab: Int32, value: String)] {
+    let bytes = [UInt8](data)
+    func int32(_ at: Int) -> Int32 {
+      Int32(bitPattern: (0..<4).reduce(UInt32(0)) { $0 | UInt32(bytes[at + $1]) << (8 * UInt32($1)) })
+    }
+    var tags: [(Int32, String)] = []
+    var next = 8  // "SNSS" and the version
+    while next + 2 <= bytes.count {
+      let start = next + 2
+      next = start + Int(bytes[next]) + Int(bytes[next + 1]) << 8
+      guard next > start, next <= bytes.count else { break }
+      guard bytes[start] == 33, start + 9 <= next else { continue }
+      // The pickle: its payload's size, the tab, and the key and the value,
+      // each a length and bytes padded to four.
+      var at = start + 9
+      func string() -> String? {
+        guard at + 4 <= next else { return nil }
+        let length = Int(int32(at)), text = at + 4
+        guard length >= 0, text + length <= next else { return nil }
+        at = text + (length + 3) / 4 * 4
+        return String(decoding: bytes[text..<(text + length)], as: UTF8.self)
+      }
+      guard string() == key, let value = string() else { continue }
+      tags.append((int32(start + 5), value))
+    }
+    return tags
+  }
+}
+
 /// Closing idle unpinned tabs, with one hour of the setting made one second,
 /// so "12 hours" is 12 seconds and the sweep runs every second.
 @MainActor
 final class TabAutoCloseTests: NativeWindowTestCase {
-  static let hourSeconds = ["CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS": "1"]
+  static let hourVariable = "CLAIR_TEST_AUTO_CLOSE_HOUR_SECONDS"
+  static let hourSeconds = [hourVariable: "1"]
   let pinsTitle = "Clair pins page"
 
   /// Starts Clair with one tab showing `page`.
@@ -39,9 +113,10 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     return (browser, tab)
   }
 
-  /// Relaunches Clair on the same profile, with the same clock.
-  func relaunch(_ browser: Browser) async throws {
-    try await browser.start(environment: Self.hourSeconds)
+  /// Relaunches Clair on the same profile, with the same clock unless
+  /// `hourSeconds` says how long an hour is.
+  func relaunch(_ browser: Browser, hourSeconds: Int = 1) async throws {
+    try await browser.start(environment: [Self.hourVariable: String(hourSeconds)])
     browser.ui.activate()
     try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
   }
@@ -221,6 +296,11 @@ final class TabAutoCloseTests: NativeWindowTestCase {
   /// Idle time survives a relaunch: a tab shown for longer than the setting
   /// and hidden just before quitting stays after the relaunch, and a tab
   /// that went idle before quitting closes once the time while quit adds up.
+  ///
+  /// How soon a launched Clair closes a tab says little: one that started every
+  /// tab's idle time again would close it too, only later. So the time a tab was
+  /// last in use is read from the saved session, and has to be the same after a
+  /// relaunch, and the last launch's setting is far longer than the test waits.
   func testIdleTimeAcrossARelaunch() async throws {
     executionTimeAllowance = 400
     // 24 seconds, so a relaunch takes well under the setting.
@@ -237,11 +317,17 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     let longActive = await browser.waitForActiveRow("Counter long")
     try require(longActive, "Counter long isn't active: \(browser.activeRow ?? "none")")
     try await Task.sleep(for: .seconds(27))
+    let hiding = Date.now
     _ = try await browser.open(url("counter.html?other"))
     let otherActive = await browser.waitForActiveRow("Counter other")
     try require(otherActive, "Counter other isn't active: \(browser.activeRow ?? "none")")
-    let hiddenSince = Date.now
+    let hidden = Date.now
     try await browser.quit()
+    let lastUse = try browser.savedLastUse(endingWith: "counter.html?long")
+    // The sweep marks the shown tab every second, and hiding it marks it again.
+    XCTAssertTrue(
+      lastUse > hiding.addingTimeInterval(-2) && lastUse <= hidden,
+      "The session has Counter long last in use at \(lastUse), not between \(hiding) and \(hidden), as it was hidden")
     try await relaunch(browser)
 
     // Hidden just now, it counts from when it was hidden, not from when it
@@ -252,14 +338,18 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     let stays = try await isOpen(browser, "counter.html?long")
     try require(stays, "A tab hidden just before quitting closed at launch")
 
+    // Its idle time didn't start again with that launch.
+    try await browser.quit()
+    let lastUseAgain = try browser.savedLastUse(endingWith: "counter.html?long")
+    XCTAssertEqual(lastUseAgain, lastUse, "The relaunch changed when Counter long was last in use")
+
     // tab-auto-close, "Time while quit"; browser-window, "Tabs idle past
     // the chosen time": still open when Clair quits, it closes after the
-    // launch.
-    try await browser.quit()
-    // Quit until the tab has been hidden for 26 seconds, past the setting,
-    // counting the time it was hidden while Clair ran.
-    try await sleep(until: hiddenSince.addingTimeInterval(26))
-    try await relaunch(browser)
+    // launch. The setting is 24 minutes for this one, and the tab's last use an
+    // hour earlier, so only a tab that counts the time while Clair was quit can
+    // close within the wait, however slow the launch.
+    try browser.setSavedLastUse(endingWith: "counter.html?long", to: lastUse.addingTimeInterval(-3600))
+    try await relaunch(browser, hourSeconds: 60)
     let restoredAgain = await browser.waitForTarget("pins.html", seconds: 30)
     try require(restoredAgain, "The session wasn't restored: the pinned page didn't come back")
     let closed = await Harness.wait(for: 30) { try await !self.isOpen(browser, "counter.html?long") }
