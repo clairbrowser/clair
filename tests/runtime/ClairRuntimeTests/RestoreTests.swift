@@ -529,7 +529,7 @@ final class RestoreTests: NativeWindowTestCase {
     _ = await browser.waitForActiveRow("Counter named")
     try browser.choose("Rename…", inMenuOf: try XCTUnwrap(browser.tabRow("Counter named")))
     let field = browser.element("clair.renameField")
-    try require(field.appears(within: 5), "Rename… opened no field")
+    try require(field.takesKeyboard(within: 5), "Rename… opened no field")
     try await Task.sleep(for: .seconds(0.5))
     field.typeText("Fruit Co\r")
     _ = await browser.waitForTabs { $0.contains("Fruit Co") }

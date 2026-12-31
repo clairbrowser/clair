@@ -200,7 +200,7 @@ extension Browser {
       forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: -60, dy: -157)), withVelocity: .slow,
       thenHoldForDuration: 0.3)
     let field = element("clair.renameField")
-    try require(field.appears(within: 10), "New Folder showed no name field")
+    try require(field.takesKeyboard(within: 10), "New Folder showed no name field")
     ui.typeText("\(name)\r")
   }
 
@@ -209,7 +209,7 @@ extension Browser {
     try choose(tabMenuItem("New Folder…"))
     try require(dialog.appears(within: 10), "Tabs › New Folder… opened no dialog")
     let field = element("clair.newFolderField", in: dialog)
-    try require(field.appears(within: 5), "The New Folder dialog has no field")
+    try require(field.takesKeyboard(within: 5), "The New Folder dialog has no field")
     ui.typeText("\(name)\r")
   }
 
@@ -270,7 +270,7 @@ final class FoldersTests: NativeWindowTestCase {
 
     try browser.choose("Rename…", inMenuOf: browser.folderRow("Inbox"))
     let field = browser.element("clair.renameField")
-    try require(field.appears(within: 5), "Rename… opened no field")
+    try require(field.takesKeyboard(within: 5), "Rename… opened no field")
     browser.ui.typeText("Docs\r")
     let renamed = await Harness.wait(for: 15) { browser.folderNames == ["Trip", "Docs"] }
     XCTAssertTrue(renamed, "Rename… didn't rename the folder: \(browser.folderNames)")
@@ -510,7 +510,7 @@ final class FoldersTests: NativeWindowTestCase {
     let newFolder = browser.ui.menuItems["New Folder"]
     try require(newFolder.appears(within: 5), "The header's menu has no New Folder")
     newFolder.click()
-    try require(browser.element("clair.renameField").appears(within: 10), "New Folder showed no field")
+    try require(browser.element("clair.renameField").takesKeyboard(within: 10), "New Folder showed no field")
     browser.ui.typeText("Ideas\r")
     _ = await Harness.wait(for: 10) { browser.folderNames == ["Ideas"] }
     browser.element("clair.spaceHeader").rightClick()
@@ -1203,7 +1203,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     for depth in 2...7 {
       try browser.choose("New Nested Folder…", inMenuOf: browser.folderRow("\(depth - 1)"))
       let field = browser.element("clair.renameField")
-      try require(field.appears(within: 10), "New Nested Folder… showed no name field")
+      try require(field.takesKeyboard(within: 10), "New Nested Folder… showed no name field")
       browser.ui.typeText("\(depth)\r")
       let added = await Harness.wait(for: 15) { browser.folderNames.contains("\(depth)") }
       try require(added, "There's no folder \(depth): \(browser.pinnedSection)")
@@ -1352,7 +1352,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     // Ideas, deleted from the first Docs, whose place then goes as Docs
     // turns into a Space: Restore puts it last in Home.
     try browser.choose("New Nested Folder…", inMenuOf: browser.folderRow("Docs"))
-    try require(browser.element("clair.renameField").appears(within: 10), "No name field showed")
+    try require(browser.element("clair.renameField").takesKeyboard(within: 10), "No name field showed")
     browser.ui.typeText("Ideas\r")
     _ = await Harness.wait(for: 15) { browser.folderNames.contains("Ideas") }
     try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Ideas"))

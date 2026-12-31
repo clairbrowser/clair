@@ -635,7 +635,7 @@ final class DockedDevToolsTests: NativeWindowTestCase {
     // The URL is edited in the bar, with Chromium's suggestions under it.
     browser.element("clair.urlField").click()
     let field = browser.element("clair.developerURLField")
-    try require(field.appears(within: 10), "A click on the URL didn't edit it in the bar")
+    try require(field.takesKeyboard(within: 10), "A click on the URL didn't edit it in the bar")
     field.typeText(url("index.html?typed"))
     let suggested = await Harness.wait(for: 10) { browser.element("clair.suggestion").exists }
     XCTAssertTrue(suggested, "Typing a URL in the bar listed no suggestions")
@@ -1535,7 +1535,7 @@ final class CommandBarTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser, _ key: String) throws -> XCUIElement {
     browser.ui.typeKey(key, modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.appears(within: 10), "Cmd+\(key.uppercased()) didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+\(key.uppercased()) didn't open the command bar")
     return field
   }
 

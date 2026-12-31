@@ -153,7 +153,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     // shows the view again.
     let incognito = try await openWindow(browser, incognito: true)
     let commandBar = browser.element("clair.commandBarField", in: incognito)
-    XCTAssertTrue(commandBar.appears(within: 10), "The incognito window didn't open the command bar")
+    XCTAssertTrue(commandBar.takesKeyboard(within: 10), "The incognito window didn't open the command bar")
     XCTAssertTrue(browser.showsNoTab(in: incognito), "The incognito window shows a tab, or no logo")
     let rows = incognito.descendants(matching: .any).matching(identifier: "clair.tabRow")
     XCTAssertEqual(rows.count, 0, "The incognito window lists a tab")

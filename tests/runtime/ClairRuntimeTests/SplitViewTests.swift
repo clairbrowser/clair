@@ -424,7 +424,7 @@ final class SplitViewTests: NativeWindowTestCase {
 
     // Cmd+L on it adds to its history.
     browser.ui.typeKey("l", modifierFlags: .command)
-    try require(commandBar.appears(within: 10), "Cmd+L didn't open the command bar")
+    try require(commandBar.takesKeyboard(within: 10), "Cmd+L didn't open the command bar")
     commandBar.paste(url("counter.html?second"))
     commandBar.typeText("\n")
     let second = await browser.waitForSplitRows { $0 == ["Counter news, Counter second"] }
@@ -1120,7 +1120,7 @@ final class SplitViewTests: NativeWindowTestCase {
     // Rename… from the trailing chip names the split.
     try browser.choose("Rename…", inMenuOf: browser.element("clair.splitChip.1"))
     let field = browser.element("clair.renameField")
-    try require(field.appears(within: 5), "Rename… showed no field")
+    try require(field.takesKeyboard(within: 5), "Rename… showed no field")
     field.typeText("Reading\r")
     let named = await Harness.wait(for: 10) { browser.namedSplitRows == ["Reading"] }
     XCTAssertTrue(named, "Rename… didn't name the split: \(browser.namedSplitRows)")

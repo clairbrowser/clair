@@ -315,7 +315,7 @@ final class LinkRulesTests: NativeWindowTestCase {
     browser.element("clair.spaceHeader").rightClick()
     try browser.choose(browser.ui.menuItems["Rename Space…"])
     let name = browser.element("clair.spaceNameField")
-    try require(name.appears(within: 5), "Rename Space… didn't show a field")
+    try require(name.takesKeyboard(within: 5), "Rename Space… didn't show a field")
     name.typeKey("a", modifierFlags: .command)
     name.typeText("Office\n")
     let renamed = await browser.waitForSpace("Office")

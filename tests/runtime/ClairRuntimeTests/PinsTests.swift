@@ -224,7 +224,7 @@ final class PinsTests: NativeWindowTestCase {
     try require(pageHasKeyboard, "A click in the page to rename didn't give it the keyboard")
     try browser.choose("Rename…", inMenuOf: try XCTUnwrap(browser.tabRow("Counter name")))
     let field = browser.element("clair.renameField")
-    try require(field.appears(within: 5), "Rename… opened no field")
+    try require(field.takesKeyboard(within: 5), "Rename… opened no field")
     field.typeText("Fruit Co\r")
     let renamed = await browser.waitForTabs { $0.contains("Fruit Co") }
     try require(renamed, "Return didn't name the row: \(browser.tabTitles)")
@@ -266,7 +266,7 @@ final class PinsTests: NativeWindowTestCase {
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
     try require(incognito.appears(within: 30), "No incognito window opened")
     let commandBar = browser.element("clair.commandBarField", in: incognito)
-    try require(commandBar.appears(within: 10), "The incognito window didn't open the command bar")
+    try require(commandBar.takesKeyboard(within: 10), "The incognito window didn't open the command bar")
     commandBar.paste(url("counter.html?private"))
     commandBar.typeText("\n")
     let rows = incognito.descendants(matching: .any).matching(identifier: "clair.tabRow")
@@ -333,7 +333,7 @@ final class PinsTests: NativeWindowTestCase {
     browser.ui.menuItems["Edit Pinned Page"].hover()
     try browser.choose(browser.ui.menuItems["Edit…"])
     let field = browser.ui.textFields["clair.pinnedURLField"]
-    try require(field.appears(within: 10), "Edit… opened no URL field")
+    try require(field.takesKeyboard(within: 10), "Edit… opened no URL field")
     field.typeKey("a", modifierFlags: .command)
     field.typeText("not a url")
     XCTAssertFalse(browser.ui.buttons["clair.dialogDefault"].isEnabled, "Save is on without a URL")

@@ -154,7 +154,7 @@ final class TabCloseTests: NativeWindowTestCase {
     try await openNewTabPage().close()
     browser.ui.typeKey("l", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.appears(within: 10), "Cmd+L didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+L didn't open the command bar")
     field.typeKey("a", modifierFlags: .command)
     field.paste("\(fixture.baseURL)/slow-page")
     field.typeText("\n")

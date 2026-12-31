@@ -23,7 +23,7 @@ final class FindTests: NativeWindowTestCase {
   /// Opens find with Cmd+F, and types `text` where the keyboard is.
   private func find(_ text: String, in browser: Browser) throws {
     browser.ui.typeKey("f", modifierFlags: .command)
-    try require(field(browser).appears(within: 10), "Cmd+F didn't open the find field")
+    try require(field(browser).takesKeyboard(within: 10), "Cmd+F didn't open the find field")
     browser.ui.typeText(text)
   }
 
@@ -148,7 +148,7 @@ final class FindTests: NativeWindowTestCase {
     // or not: Cmd+A, so that typing replaces it.
     _ = try await first.evaluate("document.title = 'Find first'")
     browser.ui.typeKey("f", modifierFlags: .command)
-    try require(field(browser).appears(within: 10), "Cmd+F didn't open the find field in the first tab")
+    try require(field(browser).takesKeyboard(within: 10), "Cmd+F didn't open the find field in the first tab")
     browser.ui.typeKey("a", modifierFlags: .command)
     browser.ui.typeText("clair")
     try require(

@@ -49,7 +49,7 @@ final class SearchTests: NativeWindowTestCase {
   private func editAddress(_ browser: Browser) throws -> XCUIElement {
     browser.ui.typeKey("l", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.appears(within: 10), "Cmd+L didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+L didn't open the command bar")
     field.typeKey("a", modifierFlags: .command)
     return field
   }

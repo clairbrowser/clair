@@ -44,7 +44,7 @@ extension Browser {
     for (index, page) in pages.enumerated() {
       if index > 0 { ui.typeKey("t", modifierFlags: .command) }
       let field = window.element("clair.commandBarField")
-      try require(field.appears(within: 10), "The blank window has no command bar for \(page.title)")
+      try require(field.takesKeyboard(within: 10), "The blank window has no command bar for \(page.title)")
       field.paste(page.url)
       field.typeText("\n")
       let shown = await window.waitForActiveRow(page.title)

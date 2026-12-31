@@ -157,6 +157,14 @@ extension XCUIElement {
     poll(for: timeout) { exists }
   }
 
+  /// Whether the element exists and has the keyboard within `timeout`. Wait
+  /// for this before typing into a field that has just appeared: some take the
+  /// keyboard a turn after they're added, and what's typed before then is lost
+  /// or fails the test.
+  func takesKeyboard(within timeout: TimeInterval) -> Bool {
+    poll(for: timeout) { exists && value(forKey: "hasKeyboardFocus") as? Bool == true }
+  }
+
   /// Whether the element is gone within `timeout`, looked for as `appears` does.
   func disappears(within timeout: TimeInterval) -> Bool {
     poll(for: timeout) { !exists }

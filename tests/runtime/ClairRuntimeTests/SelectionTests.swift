@@ -154,7 +154,7 @@ final class SelectionTests: NativeWindowTestCase {
     XCTAssertTrue(filed, "New Folder with 2 Items didn't file both tabs in order: \(browser.pinnedSection)")
     XCTAssertTrue(browser.isFolderOpen("Untitled"), "The new folder isn't open")
     let field = browser.element("clair.renameField")
-    try require(field.appears(within: 10), "The new folder shows no name field")
+    try require(field.takesKeyboard(within: 10), "The new folder shows no name field")
     browser.ui.typeText("Pair\r")
     let named = await browser.waitForPinnedSection { $0.contains("[Pair]") }
     XCTAssertTrue(named, "The name field didn't name the folder: \(browser.pinnedSection)")

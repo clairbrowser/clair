@@ -411,7 +411,7 @@ final class ImportTests: NativeWindowTestCase {
       _ = field.disappears(within: 5)
     }
     browser.ui.typeKey("t", modifierFlags: .command)
-    try require(field.appears(within: 10), "Cmd+T didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+T didn't open the command bar")
     field.typeText("Clair Safari History")
     let suggested = await Harness.wait(for: 15) {
       !browser.ui.descendants(matching: .any).matching(
