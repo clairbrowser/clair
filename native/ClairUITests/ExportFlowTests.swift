@@ -122,11 +122,11 @@ struct ExportFlowTests {
       flow.onEnd = { ended?.resume() }
       flow.export(to: file)
     }
-    let answer = try #require(ready)
-    ready = nil
     await withCheckedContinuation { continuation in
       ended = continuation
-      answer(true)
+      ready?(true)
+      // The last reference but the task's, which hasn't started yet.
+      ready = nil
     }
     #expect(SafariExport.zipEntries(file).contains("clair.json"))
   }

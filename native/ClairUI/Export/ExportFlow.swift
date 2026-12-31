@@ -128,8 +128,8 @@ final class ExportFlow {
 
   private func run(to file: URL) {
     let profileIDs = rows.filter(\.isTicked).map(\.id)
-    exportTask = Task { [weak self] in
-      guard let self else { return }
+    // Strongly, from the start, until it ends.
+    exportTask = Task { [self] in
       end(with: await write(profileIDs, to: file))
     }
   }
