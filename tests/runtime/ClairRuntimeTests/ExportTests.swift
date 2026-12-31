@@ -6,6 +6,45 @@ import AppKit
 import Foundation
 import XCTest
 
+extension Browser {
+  /// Types a path in the open or save panel on the dialog's window and accepts
+  /// the panel.
+  func chooseInPanel(_ path: String) async throws {
+    try require(ui.sheets.firstMatch.appears(within: 10), "No file panel opened")
+    ui.typeKey("g", modifierFlags: [.command, .shift])
+    ui.typeText(path + "\n")
+    // The panel says nothing once it has gone to the folder.
+    try await Task.sleep(for: .seconds(1))
+    ui.typeKey(.return, modifierFlags: [])
+  }
+
+  /// Exports everything with Clair › Export Clair Data… into `folder`, which
+  /// has no other .zip, and returns the file.
+  func exportData(to folder: URL) async throws -> URL {
+    ui.menuBars.menuBarItems["Clair"].click()
+    let item = clairMenuItem(titled: "Export Clair Data…")
+    try require(item.appears(within: 10), "The Clair menu has no Export Clair Data…")
+    item.click()
+    let opened = await waitForDialogTitle("Export your Clair data")
+    try require(opened, "Export Clair Data… opened no dialog")
+    dialogButton("clair.dialogDefault").click()
+    try await chooseInPanel(folder.path)
+    let saved = await waitForDialogTitle("Export Complete", seconds: 60)
+    try require(saved, "The export didn't finish: \(dialogTitle ?? "no title")")
+    try await finishImport()
+    let name = try FileManager.default.contentsOfDirectory(atPath: folder.path).first { $0.hasSuffix(".zip") }
+    return folder.appending(path: try XCTUnwrap(name, "No file was saved"))
+  }
+
+  /// Unpacks an export beside it.
+  static func unpack(_ zip: URL) throws -> URL {
+    let folder = zip.deletingPathExtension()
+    let unzip = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", zip.path, folder.path])
+    unzip.waitUntilExit()
+    return folder
+  }
+}
+
 /// Exporting Clair's data and importing it back, which needs the engine on
 /// both sides: it reads the stores, the tab strips, the bookmarks, the history
 /// and the icons, and writes them again from the file.
@@ -48,17 +87,6 @@ final class ExportTests: NativeWindowTestCase {
     return export
   }
 
-  /// Types a path in the open or save panel on the dialog's window and accepts
-  /// the panel.
-  private func choose(_ path: String, in browser: Browser) async throws {
-    try require(browser.ui.sheets.firstMatch.waitForExistence(timeout: 10), "No file panel opened")
-    browser.ui.typeKey("g", modifierFlags: [.command, .shift])
-    browser.ui.typeText(path + "\n")
-    // The panel says nothing once it has gone to the folder.
-    try await Task.sleep(for: .seconds(1))
-    browser.ui.typeKey(.return, modifierFlags: [])
-  }
-
   private func json(_ file: URL) throws -> [String: Any] {
     try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any], file.path)
   }
@@ -74,17 +102,18 @@ final class ExportTests: NativeWindowTestCase {
 
   /// An export imported, then exported again, holds what it did: both profiles
   /// with their Spaces in order, a nested folder, a named split, names, icons,
-  /// favorites, bookmarks, history, link rules and settings.
+  /// favorites, bookmarks, history, link rules and settings, whether or not a
+  /// window has shown its Spaces since the launch.
   func testAnExportComesBackAsItWas() async throws {
     let source = try export()
     let browser = try await startBrowser()
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
 
     try browser.openImportDialog()
     try await browser.chooseImportSource("clair", named: "Clair")
     browser.dialogButton("clair.dialogDefault").click()
-    try await choose(source.path, in: browser)
+    try await browser.chooseInPanel(source.path)
     let accepted = await Harness.wait(for: 10) { browser.dialogButton("clair.dialogDefault").label == "Import" }
     try require(accepted, "The export wasn't accepted")
     let counts = try await browser.runImport()
@@ -93,27 +122,17 @@ final class ExportTests: NativeWindowTestCase {
     }
     try await browser.finishImport()
 
-    browser.ui.menuBars.menuBarItems["Clair"].click()
-    let item = browser.clairMenuItem(titled: "Export Clair Data…")
-    try require(item.waitForExistence(timeout: 10), "The Clair menu has no Export Clair Data…")
-    item.click()
-    let opened = await browser.waitForDialogTitle("Export your Clair data")
-    try require(opened, "Export Clair Data… opened no dialog")
-    browser.dialogButton("clair.dialogDefault").click()
-    try await choose(folder.path, in: browser)
-    let saved = await browser.waitForDialogTitle("Export Complete", seconds: 60)
-    try require(saved, "The export didn't finish: \(browser.dialogTitle ?? "no title")")
-    try await browser.finishImport()
-
-    let name = try XCTUnwrap(
-      try FileManager.default.contentsOfDirectory(atPath: folder.path).first { $0.hasSuffix(".zip") }, "No file was saved")
-    XCTAssertTrue(name.wholeMatch(of: /Clair Export \d{4}-\d\d-\d\d\.zip/) != nil, "The file is named \(name)")
-    let zip = folder.appending(path: name)
+    // Quit and relaunched into Clair's own Space, so nothing has shown the
+    // imported profiles' Spaces before they're exported.
+    try await browser.relaunch()
+    browser.ui.activate()
+    let zip = try await browser.exportData(to: folder)
+    XCTAssertTrue(
+      zip.lastPathComponent.wholeMatch(of: /Clair Export \d{4}-\d\d-\d\d\.zip/) != nil,
+      "The file is named \(zip.lastPathComponent)")
     let mode = try FileManager.default.attributesOfItem(atPath: zip.path)[.posixPermissions] as? Int
     XCTAssertEqual(mode, 0o600, "Others can read the file")
-    let again = folder.appending(path: "again")
-    let unzip = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", zip.path, again.path])
-    unzip.waitUntilExit()
+    let again = try Browser.unpack(zip)
 
     let before = try json(source.appending(path: "clair.json")), after = try json(again.appending(path: "clair.json"))
     let profiles = { (export: [String: Any]) in

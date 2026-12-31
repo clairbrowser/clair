@@ -479,6 +479,20 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertFalse(browser.dialogButton("clair.dialogCancel").exists, "A prompt showed")
     try await browser.finishImport()
 
+    // An export lists it for each profile, with the manifest that lets it
+    // install elsewhere without a prompt.
+    let exported = home.root.appending(path: "export")
+    try FileManager.default.createDirectory(at: exported, withIntermediateDirectories: true)
+    let export = try Browser.unpack(try await browser.exportData(to: exported))
+    for name in ["Person 1", "Person 2"] {
+      let list = try JSONSerialization.jsonObject(
+        with: Data(contentsOf: export.appending(path: "\(name)/extensions.json"))) as? [String: [[String: Any]]]
+      let entry = list?["extensions"]?.first { $0["id"] as? String == darkReader }
+      XCTAssertEqual(entry?["name"] as? String, "Dark Reader", "\(name)'s export has no Dark Reader: \(list ?? [:])")
+      XCTAssertEqual(entry?["enabled"] as? Bool, true, "\(name)'s export has it turned off")
+      XCTAssertTrue(
+        (entry?["manifest"] as? String ?? "").contains("host_permissions"), "\(name)'s export has no manifest for it")
+    }
     try await browser.quit()
     let profiles = try browser.profileNames()
     let person = try XCTUnwrap(profiles.first { $0.value == "Person 1" }?.key, "Profiles: \(profiles)")
