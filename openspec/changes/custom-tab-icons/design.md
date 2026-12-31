@@ -26,7 +26,7 @@ See `proposal.md` for the motivation and `specs/` for the behavior.
 
 ### 1. The custom icon is a string beside the name
 
-`Pin` gains `custom_icon`, stored as `"icon"` in the pin's record and left out when empty; `SpaceTag` gains the same, saved in the session tag `clair_icon`. Both hold the emoji itself, as a Space's record does, cleaned by the same rule: trimmed, and dropped whole over 64 bytes, since a cut emoji is a different one. `CleanIcon` moves out of `clair_space_store.mm` so that the three share it.
+`Pin` gains `custom_icon`, stored as `"icon"` in the pin's record and left out when empty; `SpaceTag` gains the same, saved in the session tag `clair_icon`. Both hold the emoji itself, as a Space's record does, cleaned by the same rule: trimmed, and dropped whole over 64 bytes, since a cut emoji is a different one. `CleanIcon` becomes a static function of `ClairSpaceStore` so that the three share it.
 
 - *Rejected: drawing the emoji into the pin's PNG.* It would lose the favicon that Remove Icon brings back, the next page load would overwrite it, and ADR 008 leaves the PNGs out of sync.
 - *Rejected: keeping it in `ClairUI`'s user defaults by tab.* Tab IDs don't outlast a launch.
@@ -41,7 +41,7 @@ The favicon is still kept up to date under a custom icon, so removing it shows t
 
 ### 3. The name and the icon move together in the engine
 
-The functions that take a tab's name to carry it (`NewPin`, `Create`, `SetRestoredPinTag`, `OpenTabInSpace`, and the binding and unbinding code) take a small struct, `TabLook { name, icon }`, in its place. A path that is missed then fails to compile instead of dropping the icon. It covers pinning, unpinning, pinning a split, a tab reopened in another profile, a tab whose contents Chromium replaced, and session restore. `ClairPinStore::DuplicateFolder` and Restore Last Closed Tab copy whole records, and need nothing.
+The functions that take a tab's name to carry it (`NewPin`, `Create`, `SetRestoredPinTag`, `OpenTabInSpace`, and the binding and unbinding code) take a small struct, `TabLook { name, icon }`, in its place, and `Pin` and `SpaceTag` hold one. It is in `clair_pin_store.h`: a file of its own would need a line in a Chromium patch. A path that is missed then fails to compile instead of dropping the icon. It covers pinning, unpinning, pinning a split, a tab reopened in another profile, a tab whose contents Chromium replaced, and session restore. `ClairPinStore::DuplicateFolder` and Restore Last Closed Tab copy whole records, and need nothing.
 
 ### 4. Every copy is made in the engine, which gives it the look
 
@@ -61,7 +61,7 @@ What needs an image (a menu item, `IconColor`'s main colour, a drag's picture) t
 
 ### 6. The picker is the Space's, over the row's icon
 
-`Change Icon…` sets `model.iconEdit`, a tab or a pin, as `model.renaming` holds a rename. The row or tile it names puts an `IconPickerView` over its `PageIconView`, with the header's dashed square, and begins picking. `IconPickerView` takes its accessibility label from its owner instead of always reading "Space Icon", and `SpaceIcon` becomes `EmojiIcon`, as it is no longer only a Space's.
+`Change Icon…` sets `model.iconEdit`, a tab or a pin, as `model.renaming` holds a rename. The row or tile it names puts an `IconPickerView` over its `PageIconView`, with the header's dashed square, and begins picking. `IconPickerView` takes its accessibility label from its owner instead of always reading "Space Icon", and `SpaceIcon` becomes `EmojiIcon`, as it is no longer only a Space's. `TabIconPicker` holds it with the square, and leaves the row or tile to draw the icon.
 
 - `iconEdit` and `renaming` clear each other, and `iconEdit` joins `sidebarHold`'s `.editing`.
 - A chosen emoji comes back through the model as a changed tab or pin, which updates the row in place. The picker view must survive that update, and be cancelled when its cell is reused for another row.
