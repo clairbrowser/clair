@@ -1,3 +1,0 @@
-kind: Fixed
-body: In longer languages, the Site Control Center, the sidebar's + menu and the search in a folder's popover no longer cut off their text, and Capture Full Page keeps the room around it. A download's status that doesn't fit its row shows in full in a tooltip.
-time: 2026-12-30T23:33:18.214393-05:00
