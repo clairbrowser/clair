@@ -49,7 +49,8 @@ A registration still names the extension IDs that may use it, and Chromium still
 
 macOS registers `com.apple.passwordmanager` in `/Library/Google/Chrome/NativeMessagingHosts`. The helper has a parent launch constraint: `codesign -dvvvv` on macOS 27.3 lists the browsers that may start it, without Clair, and the entitlement `com.apple.developer.web-browser.public-key-credential`, which Clair doesn't have. Ardia found that macOS kills the helper at each connection from any other parent, and leaves a crash report. `FindManifest` skips that one name, so the iCloud Passwords extension gets "not found", as it does now.
 
-- **Checking the entitlement at run time, as Ardia does:** rejected while Clair can't have it. Whoever adds the entitlement removes the skip, and the patch's header says so.
+- **Adding the entitlement now:** not in this change. Apple has to grant it to the team, and the app then needs a provisioning profile that allows it. Clair has neither yet. It would also let Clair use passkeys from iCloud Keychain, so it's worth a change of its own once Apple grants it. That change removes the skip, and the patch's header says so.
+- **Checking the entitlement at run time, as Ardia does:** rejected while no build of Clair has it.
 
 ### D5. The brand is a constant, as in Helium
 
