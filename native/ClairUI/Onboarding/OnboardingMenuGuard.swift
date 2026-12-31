@@ -6,8 +6,8 @@ import AppKit
 
 /// What the menu bar holds back while onboarding shows: every command that
 /// opens a browser window or a page, Settings…, "Import from Another
-/// Browser…" and View › Hide Toolbar, whose choice onboarding's last screen
-/// makes. It takes those items over, validating them as disabled, so their
+/// Browser…", "Export Clair Data…" and View › Hide Toolbar, whose choice
+/// onboarding's last screen makes. It takes those items over, validating them as disabled, so their
 /// key equivalents do nothing too, and greys the History and Bookmarks menus,
 /// whose items Chromium builds as they open. `end()` hands every item back as
 /// it was. Clair's Spaces, Tabs, Pins and Split items need nothing: with no

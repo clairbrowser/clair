@@ -20,7 +20,7 @@ private func outline(_ items: [ImportItem]) -> [String] {
   items.map { item in
     switch item {
     case .tab(let tab): tab.name ?? tab.title
-    case .split(let panes, _): panes.map(\.title).joined(separator: "|")
+    case .split(let panes, _, _): panes.map(\.title).joined(separator: "|")
     case .folder(let name, let children): "\(name)[\(outline(children).joined(separator: ","))]"
     }
   }

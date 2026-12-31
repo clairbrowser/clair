@@ -161,7 +161,7 @@ final class ImportFlow {
         the button macOS shows: keep them as macOS shows them.
         """
   )
-  static let wrongFile = String(
+  nonisolated static let wrongFile = String(
     localized: "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to.",
     bundle: #bundle, comment: "Error in the import dialog when the file chosen for Safari isn't Safari's export.")
   static let summaryTitle = String(
@@ -185,10 +185,21 @@ final class ImportFlow {
   /// The user's ticks, by extension ID, for this source's details: kept while
   /// an extension leaves the step because its profile was unticked.
   private var extensionChoices: [String: Bool] = [:]
-  /// The chosen Safari export, once it checked out.
-  private(set) var safariExport: SafariExport?
-  /// Why the chosen Safari file was refused.
-  private(set) var safariError: String?
+  /// The source with the file the user chose, once it checked out.
+  private var chosen: (any ImportSource)?
+  /// Why the chosen file was refused.
+  private(set) var fileError: String?
+  /// The check of the file last chosen, for tests to wait on.
+  @ObservationIgnored private(set) var fileTask: Task<Void, Never>?
+  /// Whether Clair's settings come over, from a source that has them.
+  var importsSettings = true
+  /// Whether the step says that they replace the user's, as they don't in
+  /// onboarding, where the user has chosen none.
+  @ObservationIgnored var saysSettingsAreReplaced = false
+  /// Gives Clair the settings that came over.
+  @ObservationIgnored var applySettings: @MainActor (ClairSettings) -> Void
+  /// Whether this import has.
+  private(set) var appliedSettings = false
   /// Whether the selected source is running, so the step asks to quit it.
   private(set) var isSourceRunning = false
   private(set) var progress: Double = 0
@@ -219,16 +230,18 @@ final class ImportFlow {
 
   init(
     host: any ClairHost, environment: ImportEnvironment,
-    apps: any ImportAppWatcher = WorkspaceAppWatcher(), sources: [any ImportSource]? = nil
+    apps: any ImportAppWatcher = WorkspaceAppWatcher(), sources: [any ImportSource]? = nil,
+    applySettings: @escaping @MainActor (ClairSettings) -> Void = { _ in }
   ) {
     self.host = host
+    self.applySettings = applySettings
     self.sources = sources ?? ImportSources.present(environment)
     coordinator = ImportCoordinator(host: host, environment: environment)
     self.apps = apps
     apps.onChange = { [weak self] in self?.refreshRunning() }
   }
 
-  var source: any ImportSource { sources[min(selectedIndex, sources.count - 1)] }
+  var source: any ImportSource { chosen ?? sources[min(selectedIndex, sources.count - 1)] }
 
   // MARK: Steps
 
@@ -247,23 +260,31 @@ final class ImportFlow {
   }
 
   private func showDetails() {
+    chosen = nil
+    fileError = nil
+    importsSettings = true
+    listProfiles()
+    step = .details
+    refreshRunning()
+  }
+
+  /// The source's profiles and their extensions, all ticked.
+  private func listProfiles() {
     let sourceProfiles = source.profiles()
     rows = sourceProfiles.map { Row(profile: $0) }
     extensionsByProfile = Dictionary(
       uniqueKeysWithValues: sourceProfiles.map { ($0.key, source.storeExtensions(profileKeys: [$0.key])) })
     extensionRows = []
     extensionChoices = [:]
-    safariExport = nil
-    safariError = nil
-    step = .details
-    refreshRunning()
   }
 
   /// Back: the extensions step goes to the profiles, the profiles to the
   /// first step, the source still selected.
   func back() {
     switch step {
-    case .details: step = .choose
+    case .details:
+      chosen = nil
+      step = .choose
     case .extensions: step = .details
     default: break
     }
@@ -300,19 +321,28 @@ final class ImportFlow {
     return tickedKeys.flatMap { extensionsByProfile[$0] ?? [] }.filter { seen.insert($0.id).inserted }
   }
 
-  /// Checks the Safari file the user dropped or chose.
-  func chooseSafariFile(_ url: URL) {
-    do {
-      safariExport = try SafariExport.check(url)
-      safariError = nil
-    } catch {
-      safariExport = nil
-      safariError = Self.wrongFile
+  /// Checks the file the user dropped or chose, off the main thread, since it
+  /// may have to be unpacked, then lists what it holds.
+  func chooseFile(_ url: URL) {
+    guard step == .details, needsFile else { return }
+    let source = self.source
+    fileTask?.cancel()
+    fileTask = Task { [weak self] in
+      let checked = await Task.detached { Result { try source.taking(url) } }.value
+      guard let self, !Task.isCancelled, step == .details, needsFile, self.source.id == source.id else { return }
+      switch checked {
+      case .success(let source):
+        chosen = source
+        fileError = nil
+        listProfiles()
+      case .failure(let error):
+        fileError = (error as? ImportFileError)?.message
+      }
     }
   }
 
-  /// Whether the step needs Safari's file before it can import.
-  var needsSafariFile: Bool { source.requirement == .exportFile && safariExport == nil }
+  /// Whether the step needs the exported file before it can import.
+  var needsFile: Bool { source.requirement == .exportFile && chosen == nil }
 
   /// What the default button does on the second and extensions steps.
   enum DetailsAction: Equatable {
@@ -323,7 +353,7 @@ final class ImportFlow {
   }
 
   var detailsAction: DetailsAction {
-    if step == .details, needsSafariFile { return .chooseFile }
+    if step == .details, needsFile { return .chooseFile }
     if isSourceRunning { return .quitSource }
     if step == .details, !offeredExtensions.isEmpty { return .continueToExtensions }
     return .importNow
@@ -331,7 +361,7 @@ final class ImportFlow {
 
   /// Whether the default button can be pressed: a profile must be ticked.
   var canProceed: Bool {
-    step != .details || needsSafariFile || !tickedKeys.isEmpty
+    step != .details || needsFile || !tickedKeys.isEmpty
   }
 
   /// Runs the second or extensions step's default button.
@@ -365,7 +395,8 @@ final class ImportFlow {
   }
 
   private func refreshRunning() {
-    // Safari's data comes from a file, so it may keep running.
+    // An exported file's data comes from the file, so the app may keep
+    // running, as Clair itself does.
     isSourceRunning = source.requirement != .exportFile && apps.isRunning(source.bundleID)
   }
 
@@ -376,7 +407,7 @@ final class ImportFlow {
     let clairProfiles = host.profiles
     return Dictionary(
       uniqueKeysWithValues: rows.filter(\.isTicked).map { row -> (String, ImportPlan.Destination) in
-        if source.requirement == .exportFile {
+        if source.fillsOnlyProfile {
           if clairProfiles.count == 1, let only = clairProfiles.first {
             return (row.profile.key, .profile(only.profileID))
           }
@@ -389,11 +420,7 @@ final class ImportFlow {
   /// Import: reads the source, now that the user asked, and applies the plan.
   func startImport() {
     guard step == .details || step == .extensions, detailsAction == .importNow, canProceed else { return }
-    var importing = source
-    if var safari = importing as? SafariExportSource {
-      safari.export = safariExport
-      importing = safari
-    }
+    let importing = source
     let destinations = self.destinations
     let profiles = Set(tickedKeys)
     let extensions = Set(extensionRows.filter(\.isTicked).map(\.extensionInfo.id))
@@ -407,8 +434,13 @@ final class ImportFlow {
         self?.progress = fraction
         self?.phase = phase
       }
-      self?.summary = summary
-      self?.step = .summary
+      guard let self else { return }
+      self.summary = summary
+      if importsSettings, !failed, let settings = importing.settings {
+        applySettings(settings)
+        appliedSettings = true
+      }
+      step = .summary
     }
   }
 
@@ -444,7 +476,7 @@ final class ImportFlow {
       case .chooseFile:
         String(
           localized: "Choose File…", bundle: #bundle,
-          comment: "Button in the import dialog. Opens a panel to choose Safari's exported file.")
+          comment: "Button in the import dialog. Opens a panel to choose the file Safari or Clair exported.")
       case .quitSource:
         String(
           localized: "Quit \(source.name)", bundle: #bundle,
@@ -466,7 +498,7 @@ final class ImportFlow {
 
   /// Said while the source runs.
   var quitNotice: String? {
-    (step == .details || step == .extensions) && isSourceRunning && !needsSafariFile
+    (step == .details || step == .extensions) && isSourceRunning && !needsFile
       ? String(
         localized: "Quit \(source.name) to import from it.", bundle: #bundle,
         comment: "Note in the import dialog while the old browser runs. The placeholder is its name, such as Arc.")
@@ -538,6 +570,9 @@ final class ImportFlow {
     for kind in Self.summaryKinds where source.items.contains(kind) {
       rows.append((kind.symbol, Self.count(summary.imported, of: kind)))
     }
+    if appliedSettings {
+      rows.append((ImportItemKind.settings.symbol, ImportItemKind.settings.title))
+    }
     let already = Self.summaryKinds.compactMap { kind -> String? in
       summary.alreadyInClair[keyPath: Self.countPath(of: kind)] == 0
         ? nil : Self.count(summary.alreadyInClair, of: kind)
@@ -574,6 +609,7 @@ final class ImportFlow {
     case .history: \.history
     case .extensions: \.extensions
     case .linkRules: \.linkRules
+    case .settings: preconditionFailure("Settings aren't counted")
     }
   }
 
@@ -652,6 +688,7 @@ final class ImportFlow {
             number.
             """
       )
+    case .settings: ImportItemKind.settings.title
     }
   }
 

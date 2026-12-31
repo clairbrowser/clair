@@ -77,6 +77,9 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     var icon: String?
     var pinned: [ImportItem] = []
     var today: [ImportItem] = []
+    /// Its place in the source's order of Spaces, whichever profiles they
+    /// use, when that isn't the plan's order: a Clair export's.
+    var position: Int?
   }
 
   enum History: Codable, Equatable, Sendable {
@@ -89,6 +92,8 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
   enum Favicons: Codable, Equatable, Sendable {
     /// A private copy of a Chromium `Favicons` database.
     case chromiumDB(String)
+    /// The private folder holding a Clair export's `icons.json` and `icons/`.
+    case iconFiles(String)
   }
 
   struct Session: Codable, Equatable, Sendable {
@@ -215,32 +220,40 @@ nonisolated extension ImportPlan.History {
 }
 
 nonisolated extension ImportPlan.Favicons {
-  private enum CodingKeys: String, CodingKey { case chromiumDB }
+  private enum CodingKeys: String, CodingKey { case chromiumDB, iconFiles }
 
   init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self = .chromiumDB(try container.decode(String.self, forKey: .chromiumDB))
+    if let path = try container.decodeIfPresent(String.self, forKey: .chromiumDB) {
+      self = .chromiumDB(path)
+    } else {
+      self = .iconFiles(try container.decode(String.self, forKey: .iconFiles))
+    }
   }
 
   func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
     case .chromiumDB(let path): try container.encode(path, forKey: .chromiumDB)
+    case .iconFiles(let path): try container.encode(path, forKey: .iconFiles)
     }
   }
 }
 
 /// A tab as an import brings it: its URL, its page's title and the custom
-/// name the user gave it, if any.
+/// name and icon the user gave it, if any.
 nonisolated struct ImportTab: Codable, Equatable, Sendable {
   var url: String
   var title: String
   var name: String?
+  /// One emoji, from a Clair export.
+  var icon: String?
 
-  init(url: String, title: String, name: String? = nil) {
+  init(url: String, title: String, name: String? = nil, icon: String? = nil) {
     self.url = url
     self.title = title
     self.name = name.flatMap { $0.isEmpty ? nil : $0 }
+    self.icon = icon
   }
 }
 
@@ -249,12 +262,13 @@ nonisolated struct ImportTab: Codable, Equatable, Sendable {
 /// Clair's.
 nonisolated indirect enum ImportItem: Codable, Equatable, Sendable {
   case tab(ImportTab)
-  /// Panes in order; `ratio` is the leading pane's share of the width.
-  case split(panes: [ImportTab], ratio: Double)
+  /// Panes in order; `ratio` is the leading pane's share of the width. Only a
+  /// Clair export's has a name.
+  case split(panes: [ImportTab], ratio: Double, name: String? = nil)
   case folder(name: String, children: [ImportItem])
 
   private enum CodingKeys: String, CodingKey { case tab, split, folder }
-  private struct Split: Codable { var panes: [ImportTab]; var ratio: Double }
+  private struct Split: Codable { var panes: [ImportTab]; var ratio: Double; var name: String? }
   private struct Folder: Codable { var name: String; var children: [ImportItem] }
 
   init(from decoder: any Decoder) throws {
@@ -262,7 +276,7 @@ nonisolated indirect enum ImportItem: Codable, Equatable, Sendable {
     if let tab = try container.decodeIfPresent(ImportTab.self, forKey: .tab) {
       self = .tab(tab)
     } else if let split = try container.decodeIfPresent(Split.self, forKey: .split) {
-      self = .split(panes: split.panes, ratio: split.ratio)
+      self = .split(panes: split.panes, ratio: split.ratio, name: split.name)
     } else {
       let folder = try container.decode(Folder.self, forKey: .folder)
       self = .folder(name: folder.name, children: folder.children)
@@ -273,7 +287,8 @@ nonisolated indirect enum ImportItem: Codable, Equatable, Sendable {
     var container = encoder.container(keyedBy: CodingKeys.self)
     switch self {
     case .tab(let tab): try container.encode(tab, forKey: .tab)
-    case .split(let panes, let ratio): try container.encode(Split(panes: panes, ratio: ratio), forKey: .split)
+    case .split(let panes, let ratio, let name):
+      try container.encode(Split(panes: panes, ratio: ratio, name: name), forKey: .split)
     case .folder(let name, let children): try container.encode(Folder(name: name, children: children), forKey: .folder)
     }
   }
@@ -282,7 +297,7 @@ nonisolated indirect enum ImportItem: Codable, Equatable, Sendable {
   var tabs: [ImportTab] {
     switch self {
     case .tab(let tab): [tab]
-    case .split(let panes, _): panes
+    case .split(let panes, _, _): panes
     case .folder(_, let children): children.flatMap(\.tabs)
     }
   }
@@ -444,10 +459,10 @@ nonisolated enum ImportShape {
     switch item {
     case .tab:
       return [item]
-    case .split(let panes, let ratio):
+    case .split(let panes, let ratio, let name):
       guard panes.count == 2 else { return panes.map(ImportItem.tab) }
       let clamped = ratio.isFinite && ratio > 0 && ratio < 1 ? ratio : 0.5
-      return [.split(panes: panes, ratio: clamped)]
+      return [.split(panes: panes, ratio: clamped, name: name)]
     case .folder(_, let children):
       return flat(children)
     }

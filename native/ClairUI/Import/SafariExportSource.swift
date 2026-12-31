@@ -27,6 +27,18 @@ nonisolated struct SafariExportSource: ImportSource {
     [ImportSourceProfile(key: "Safari", name: "Safari", profileName: "Safari")]
   }
 
+  func taking(_ url: URL) throws -> any ImportSource {
+    guard let export = try? SafariExport.check(url) else { throw ImportFileError(message: ImportFlow.wrongFile) }
+    return SafariExportSource(export: export)
+  }
+
+  var fileWords: ImportFileWords? {
+    ImportFileWords(
+      intro: SafariInstructions.intro, steps: SafariInstructions.steps, panelMessage: SafariInstructions.panelMessage)
+  }
+
+  var fillsOnlyProfile: Bool { true }
+
   func makePlan(_ context: ImportContext) throws -> ImportPlan {
     guard let export else { throw SafariExport.Error.notAnExport }
     let folder: URL
@@ -41,7 +53,7 @@ nonisolated struct SafariExportSource: ImportSource {
     var profile = ImportPlan.Profile(
       sourceKey: "Safari", sourceName: "Safari", destination: context.destinations["Safari"] ?? .named("Safari"))
     if let bookmarks = files.bookmarks, let html = try? String(contentsOf: bookmarks, encoding: .utf8) {
-      let parsed = SafariBookmarks.parse(html)
+      let parsed = BookmarksHTML.parse(html, isSafaris: true)
       profile.bookmarks = parsed.isEmpty ? nil : parsed
     }
     if files.histories.count == 1 {
@@ -166,17 +178,20 @@ nonisolated struct SafariExport: Equatable, Sendable {
   }
 }
 
-/// Safari's `Bookmarks.html`, in Netscape's format: the Favorites bar's
-/// contents first, then the file's other top-level items, with no folder
-/// added around them; the Reading List is dropped.
-nonisolated enum SafariBookmarks {
+/// Bookmarks in Netscape's format, as Safari's and Clair's own
+/// `Bookmarks.html` have them, with no folder added around the file's
+/// top-level items. From Safari, the Favorites bar's contents come first and
+/// the Reading List is dropped; in Clair's file, folders of those names are
+/// the user's own.
+nonisolated enum BookmarksHTML {
   private struct Folder {
     var name: String
     var id: String?
     var children: [ImportBookmark] = []
   }
 
-  static func parse(_ html: String) -> [ImportBookmark] {
+  static func parse(_ html: String, isSafaris: Bool) -> [ImportBookmark] {
+    let marked = { (folder: Folder) in isSafaris ? marked(folder) : .folder(name: folder.name, children: folder.children) }
     var stack = [Folder(name: "")]
     var pendingFolder: (name: String, id: String?)?
     var index = html.startIndex

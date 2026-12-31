@@ -32,6 +32,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     return open.first { $0.browserWindow === NSApp.mainWindow } ?? open.first { $0.browserWindow.isVisible }
   }
 
+  /// Whether a window that isn't incognito or guest is open.
+  static var hasRegularWindow: Bool {
+    all.allObjects.contains { $0.browser != nil && $0.model.profileKind == .regular }
+  }
+
   /// The controller of the window that has `tabID`'s page.
   static func holding(_ tabID: TabID) -> BrowserWindowController? {
     all.allObjects.first { $0.browser?.pageView(for: tabID) != nil }

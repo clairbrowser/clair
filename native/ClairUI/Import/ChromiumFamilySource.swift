@@ -62,7 +62,7 @@ nonisolated struct ChromiumFamilySource: ImportSource {
 
   var items: [ImportItemKind] {
     switch descriptor.sidebar {
-    case .arc, .dia: ImportItemKind.allCases
+    case .arc, .dia: ImportItemKind.ofAnotherBrowser
     case .session: [.pinnedTabs, .todayTabs, .bookmarks, .history, .extensions]
     }
   }

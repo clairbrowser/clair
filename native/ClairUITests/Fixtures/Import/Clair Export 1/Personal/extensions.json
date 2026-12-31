@@ -1,0 +1,11 @@
+{
+  "extensions" : [
+    {
+      "enabled" : true,
+      "id" : "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+      "manifest" : "{\"manifest_version\":3,\"name\":\"Dark Reader\"}",
+      "name" : "Dark Reader",
+      "pinned" : true
+    }
+  ]
+}

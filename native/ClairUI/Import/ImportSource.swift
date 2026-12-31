@@ -10,6 +10,12 @@ import Security
 /// (browser-import "What will come over").
 nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
   case spaces, favorites, pinnedTabs, todayTabs, bookmarks, history, extensions, linkRules
+  /// Clair's own settings, which only a Clair export has.
+  case settings
+
+  /// What a browser with a sidebar like Clair's has: everything but Clair's
+  /// settings.
+  static let ofAnotherBrowser = allCases.filter { $0 != .settings }
 
   var title: String {
     switch self {
@@ -50,6 +56,13 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
       String(
         localized: "Link Rules", bundle: #bundle,
         comment: "The import dialog's list of what the old browser has to import, beside a checkbox.")
+    case .settings:
+      String(
+        localized: "Settings", bundle: #bundle,
+        comment: """
+          The import dialog, importing a file Clair exported: the checkbox that brings Clair's settings, and the \
+          summary's line saying that they came over.
+          """)
     }
   }
 
@@ -63,6 +76,7 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
     case .history: "clock"
     case .extensions: "puzzlepiece.extension"
     case .linkRules: "arrow.triangle.branch"
+    case .settings: "gearshape"
     }
   }
 }
@@ -70,7 +84,8 @@ nonisolated enum ImportItemKind: String, CaseIterable, Sendable {
 /// What a source needs before it can import.
 nonisolated enum ImportRequirement: Equatable, Sendable {
   case none
-  /// Safari: the file its File › Export Browsing Data to File… writes.
+  /// Safari and Clair: a file the user exported, which the second step asks
+  /// for.
   case exportFile
   /// Dia: its storage key, read from the keychain after Import.
   case keychain(service: String)
@@ -230,12 +245,47 @@ nonisolated protocol ImportSource: Sendable {
   /// Reads the source and makes the plan. Runs off the main thread; it may
   /// read the keychain.
   func makePlan(_ context: ImportContext) throws -> ImportPlan
+
+  // For a source that takes an exported file.
+
+  /// The source with `url`, the file or folder the user chose, once it has
+  /// checked out; throws an `ImportFileError` for another. Runs off the main
+  /// thread.
+  func taking(_ url: URL) throws -> any ImportSource
+  /// The words that ask for the file.
+  var fileWords: ImportFileWords? { get }
+  /// Whether the file's one profile goes into Clair's only profile, whatever
+  /// its name, as Safari's.
+  var fillsOnlyProfile: Bool { get }
+  /// The Clair settings it has.
+  var settings: ClairSettings? { get }
+}
+
+/// What the second step says while it asks for an exported file.
+nonisolated struct ImportFileWords: Equatable, Sendable {
+  var intro: String
+  /// The numbered steps under it.
+  var steps: [String] = []
+  /// The file panel's message.
+  var panelMessage: String
+}
+
+/// Why a chosen file was refused, in the words the step shows.
+nonisolated struct ImportFileError: Error, Equatable {
+  var message: String
 }
 
 extension ImportSource {
+  nonisolated func taking(_ url: URL) throws -> any ImportSource { self }
+  nonisolated var fileWords: ImportFileWords? { nil }
+  nonisolated var fillsOnlyProfile: Bool { false }
+  nonisolated var settings: ClairSettings? { nil }
+
   /// The app's icon from its bundle ID, or a generic one when it isn't
   /// installed.
   @MainActor var icon: NSImage {
+    // Clair's own is this copy's: Launch Services may know another.
+    if bundleID == DefaultBrowser.bundleIdentifier { return NSApplication.shared.applicationIconImage }
     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
       return NSWorkspace.shared.icon(forFile: url.path)
     }
@@ -317,6 +367,7 @@ nonisolated enum ImportSources {
       ChromiumFamilySource(.arc, environment: environment),
       ChromiumFamilySource(.dia, environment: environment),
       ChromiumFamilySource(.chrome, environment: environment),
+      ClairExportSource(temporaryDirectory: environment.temporaryDirectory),
     ]
   }
 

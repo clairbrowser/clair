@@ -66,8 +66,8 @@ struct DetailsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      if flow.needsSafariFile {
-        SafariInstructions(flow: flow, chooseFile: chooseFile)
+      if flow.needsFile {
+        FileInstructions(flow: flow, chooseFile: chooseFile)
       } else {
         if let note = flow.privacyNote {
           Text(note)
@@ -78,7 +78,7 @@ struct DetailsView: View {
         }
         // What comes over on the left, the profiles to import on the right.
         HStack(alignment: .top, spacing: 16) {
-          ItemsList(kinds: flow.source.items)
+          ItemsList(flow: flow)
             .frame(width: 180, alignment: .leading)
           ProfileChecklist(flow: flow)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,15 +95,26 @@ struct DetailsView: View {
 }
 
 /// What the source brings, one per line with its icon, with no counts and
-/// nothing to leave out.
+/// nothing to leave out but Clair's settings.
 struct ItemsList: View {
-  let kinds: [ImportItemKind]
+  @Bindable var flow: ImportFlow
   @Environment(\.colorScheme) private var colorScheme
+
+  static let replacesSettings = String(
+    localized: "Replaces your current settings", bundle: #bundle,
+    comment: """
+      The import dialog, importing a file Clair exported: under the Settings checkbox, what ticking it does. No full \
+      stop.
+      """)
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      ForEach(kinds, id: \.self) { kind in
-        ItemLabel(text: kind.title, symbol: kind.symbol, identifier: "clair.importItem.\(kind.rawValue)")
+      ForEach(flow.source.items, id: \.self) { kind in
+        if kind == .settings {
+          settings
+        } else {
+          ItemLabel(text: kind.title, symbol: kind.symbol, identifier: "clair.importItem.\(kind.rawValue)")
+        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,6 +122,26 @@ struct ItemsList: View {
     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("clair.importItems")
+  }
+
+  private var settings: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Toggle(isOn: $flow.importsSettings) {
+        Text(ImportItemKind.settings.title)
+          .font(.system(size: 13))
+      }
+      .toggleStyle(.checkbox)
+      .accessibilityHint(flow.saysSettingsAreReplaced ? Self.replacesSettings : "")
+      .accessibilityIdentifier("clair.importItem.settings")
+      if flow.saysSettingsAreReplaced {
+        Text(Self.replacesSettings)
+          .font(.system(size: 11))
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.leading, 20)
+          .accessibilityHidden(true)
+      }
+    }
   }
 }
 
@@ -218,13 +249,8 @@ struct ExtensionsList: View {
   }
 }
 
-/// Safari's export steps and the area that takes the file (Dia's steps, in
-/// Clair's words).
-struct SafariInstructions: View {
-  @Bindable var flow: ImportFlow
-  let chooseFile: @MainActor () -> Void
-  @State private var isTargeted = false
-
+/// How to export Safari's data (Dia's steps, in Clair's words).
+nonisolated enum SafariInstructions {
   static let intro = String(
     localized: "Open Safari and follow these steps to import your bookmarks and history.", bundle: #bundle,
     comment: "Import from Safari: the text above the numbered steps for exporting Safari's data.")
@@ -243,26 +269,40 @@ struct SafariInstructions: View {
       localized: "Upload the .zip file to Clair.", bundle: #bundle,
       comment: "Import from Safari: step 4 of exporting Safari's data, using the drop area below the steps."),
   ]
+  static let panelMessage = String(
+    localized: "Choose the .zip Safari exported, or the folder it unpacks to.", bundle: #bundle,
+    comment: "Import from Safari: the message of the file panel that picks Safari's exported browsing data.")
+}
+
+/// How to get the file the source needs, and the area that takes it.
+struct FileInstructions: View {
+  @Bindable var flow: ImportFlow
+  let chooseFile: @MainActor () -> Void
+  @State private var isTargeted = false
+
+  private var words: ImportFileWords { flow.source.fileWords ?? ImportFileWords(intro: "", panelMessage: "") }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(Self.intro)
+      Text(words.intro)
         .font(.system(size: 13))
         .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
         .fixedSize(horizontal: false, vertical: true)
-      VStack(alignment: .leading, spacing: 6) {
-        ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
-          HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(
-              "\(index + 1).", bundle: #bundle,
-              comment:
-                "Import from Safari: the number in front of each export step. The placeholder is the step's number."
-            )
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
-            Text(step)
+      if !words.steps.isEmpty {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(Array(words.steps.enumerated()), id: \.offset) { index, step in
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+              Text(
+                "\(index + 1).", bundle: #bundle,
+                comment:
+                  "Import from Safari: the number in front of each export step. The placeholder is the step's number."
+              )
+              .monospacedDigit()
+              .foregroundStyle(.secondary)
+              Text(step)
+            }
+            .font(.system(size: 13))
           }
-          .font(.system(size: 13))
         }
       }
       let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -272,10 +312,10 @@ struct SafariInstructions: View {
           .foregroundStyle(.secondary)
         Text(
           "Choose .zip file or drag it here", bundle: #bundle,
-          comment: "Import from Safari: the area that takes Safari's exported data, by a click or a dropped file."
+          comment: "Import from Safari or from Clair's own export: the area that takes the file, by a click or a drop."
         )
         .font(.system(size: 13, weight: .medium))
-        if let error = flow.safariError {
+        if let error = flow.fileError {
           Text(error)
             .font(.system(size: 12))
             .foregroundStyle(Color(nsColor: .systemRed))
@@ -297,7 +337,7 @@ struct SafariInstructions: View {
         guard let provider = providers.first else { return false }
         _ = provider.loadObject(ofClass: URL.self) { url, _ in
           guard let url else { return }
-          Task { @MainActor in flow.chooseSafariFile(url) }
+          Task { @MainActor in flow.chooseFile(url) }
         }
         return true
       }

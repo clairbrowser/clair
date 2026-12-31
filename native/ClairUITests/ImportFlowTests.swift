@@ -127,7 +127,7 @@ struct ImportFlowTests {
     let flow = flow(fixture)
     select("arc", in: flow)
     flow.continueToDetails()
-    #expect(flow.source.items == ImportItemKind.allCases)
+    #expect(flow.source.items == ImportItemKind.ofAnotherBrowser)
     #expect(
       flow.source.items.map(\.title) == [
         "Spaces", "Favorites", "Pinned Tabs", "Today Tabs", "Bookmarks", "History", "Extensions", "Link Rules",
@@ -305,7 +305,7 @@ struct ImportFlowTests {
 
   // MARK: Safari's file
 
-  @Test func safariAsksForItsFileAndRefusesAWrongOne() throws {
+  @Test func safariAsksForItsFileAndRefusesAWrongOne() async throws {
     let fixture = try ImportFixture(empty: true)
     defer { fixture.remove() }
     apps.running = ["com.apple.Safari"]
@@ -316,15 +316,78 @@ struct ImportFlowTests {
     #expect(flow.defaultButtonTitle == "Choose File…")
     let wrong = fixture.root.appending(path: "notes.txt")
     try Data("hi".utf8).write(to: wrong)
-    flow.chooseSafariFile(wrong)
-    #expect(flow.safariError == ImportFlow.wrongFile)
+    flow.chooseFile(wrong)
+    await flow.fileTask?.value
+    #expect(flow.fileError == ImportFlow.wrongFile)
     #expect(flow.detailsAction == .chooseFile)
-    flow.chooseSafariFile(ImportFixture.safariFolder)
-    #expect(flow.safariError == nil)
+    flow.chooseFile(ImportFixture.safariFolder)
+    await flow.fileTask?.value
+    #expect(flow.fileError == nil)
     // Safari may keep running: its data comes from the file.
     #expect(flow.defaultButtonTitle == "Import")
     #expect(flow.source.items.map(\.title) == ["Bookmarks", "History"])
     #expect(flow.rows.map(\.profile.name) == ["Safari"])
+  }
+
+  // MARK: Clair's file
+
+  /// A flow at Clair's second step with the version 1 export chosen. Clair
+  /// runs, as it does whenever it imports.
+  private func clairFlow(_ fixture: ImportFixture, applied: @escaping @MainActor (ClairSettings) -> Void) async -> ImportFlow {
+    apps.running = ["com.clairbrowser.clair"]
+    let flow = ImportFlow(host: host, environment: fixture.environment(), apps: apps, applySettings: applied)
+    select("clair", in: flow)
+    flow.continueToDetails()
+    #expect(flow.defaultButtonTitle == "Choose File…")
+    flow.chooseFile(ClairExportTests.version1)
+    await flow.fileTask?.value
+    return flow
+  }
+
+  @Test func clairsFileListsItsProfilesAndNeverAsksToQuit() async throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    let flow = await clairFlow(fixture) { _ in }
+    #expect(flow.title == "Import from Clair")
+    #expect(flow.rows.map(\.profile.name) == ["Personal", "Work"])
+    #expect(flow.quitNotice == nil)
+    #expect(flow.defaultButtonTitle == "Continue")
+    // Back forgets the file.
+    flow.back()
+    #expect(flow.source.id == "clair")
+    flow.continueToDetails()
+    #expect(flow.needsFile)
+  }
+
+  @Test func clairsSettingsComeOverWhileTicked() async throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    var applied: [ClairSettings] = []
+    for ticked in [false, true] {
+      let flow = await clairFlow(fixture) { applied.append($0) }
+      #expect(flow.importsSettings)
+      flow.importsSettings = ticked
+      flow.proceed()
+      flow.startImport()
+      await flow.importTask?.value
+      #expect(applied.count == (ticked ? 1 : 0))
+      #expect(flow.summaryLines.contains("Settings") == ticked)
+    }
+    #expect(applied.first?.locationBar == .sidebar)
+    #expect(host.importPlans.last?.profiles.map(\.destination) == [.named("Personal"), .named("Work")])
+  }
+
+  @Test func aFailedImportChangesNoSetting() async throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    host.importSummary = ImportSummary(skipped: [ImportSkip(reason: .importFailed, name: "Personal")])
+    var applied = 0
+    let flow = await clairFlow(fixture) { _ in applied += 1 }
+    flow.proceed()
+    flow.startImport()
+    await flow.importTask?.value
+    #expect(flow.title == "Import Failed")
+    #expect(applied == 0)
   }
 
   @Test func safariGoesIntoTheOnlyProfile() async throws {
@@ -332,7 +395,8 @@ struct ImportFlowTests {
     defer { fixture.remove() }
     let flow = flow(fixture)
     flow.continueToDetails()
-    flow.chooseSafariFile(ImportFixture.safariFolder)
+    flow.chooseFile(ImportFixture.safariFolder)
+    await flow.fileTask?.value
     flow.startImport()
     #expect(flow.step == .importing)
     await flow.importTask?.value
@@ -349,7 +413,8 @@ struct ImportFlowTests {
     host.createProfile(named: "Work") { _ in }
     let flow = flow(fixture)
     flow.continueToDetails()
-    flow.chooseSafariFile(ImportFixture.safariFolder)
+    flow.chooseFile(ImportFixture.safariFolder)
+    await flow.fileTask?.value
     flow.startImport()
     await flow.importTask?.value
     #expect(host.importPlans.first?.profiles.first?.destination == .named("Safari"))
@@ -391,7 +456,7 @@ struct ImportFlowTests {
         "2 link rules", "Already in Clair: 1 bookmark, 1 link rule",
       ])
     // Each with the second step's icon, and a checkmark for what was there.
-    #expect(flow.summaryRows.map(\.symbol) == ImportItemKind.allCases.map(\.symbol) + ["checkmark"])
+    #expect(flow.summaryRows.map(\.symbol) == ImportItemKind.ofAnotherBrowser.map(\.symbol) + ["checkmark"])
     // The reader's skips come first, then the engine's, kept though the
     // summary doesn't list them.
     #expect(flow.summary?.skipped.first?.name == "Trip Board")
@@ -486,7 +551,8 @@ struct ImportFlowTests {
     ditto.waitUntilExit()
     let flow = flow(fixture)
     flow.continueToDetails()
-    flow.chooseSafariFile(zip)
+    flow.chooseFile(zip)
+    await flow.fileTask?.value
     try FileManager.default.removeItem(at: zip)
     flow.startImport()
     await flow.importTask?.value

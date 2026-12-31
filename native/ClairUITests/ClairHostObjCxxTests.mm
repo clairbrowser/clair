@@ -191,6 +191,13 @@
 }
 - (void)deleteAllDataAndQuit {
 }
+- (void)makeExportSnapshotOfProfiles:(NSArray<NSString*>*)profileIDs
+                    includingHistory:(BOOL)includesHistory
+                          intoFolder:(NSURL*)folder
+                            progress:(void (^)(double, NSString*))progress
+                          completion:(void (^)(NSData*))completion {
+  completion(nil);
+}
 - (void)applyImportPlan:(NSData*)plan
                progress:(void (^)(double, NSString*))progress
              completion:(void (^)(NSData*))completion {

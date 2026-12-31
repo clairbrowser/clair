@@ -13,7 +13,7 @@ private func outline(_ items: [ImportItem]) -> [String] {
   items.map { item in
     switch item {
     case .tab(let tab): tab.name ?? tab.title
-    case .split(let panes, _): panes.map { $0.name ?? $0.title }.joined(separator: "|")
+    case .split(let panes, _, _): panes.map { $0.name ?? $0.title }.joined(separator: "|")
     case .folder(let name, let children): "\(name)[\(outline(children).joined(separator: ","))]"
     }
   }
@@ -38,17 +38,17 @@ struct ImportPresenceTests {
   @Test func onlySafariShowsWithoutBrowserData() throws {
     let fixture = try ImportFixture(empty: true)
     defer { fixture.remove() }
-    #expect(ImportSources.present(fixture.environment()).map(\.id) == ["safari"])
+    #expect(ImportSources.present(fixture.environment()).map(\.id) == ["safari", "clair"])
   }
 
   @Test func sourcesShowInTheirOrderWhenTheirDataExists() throws {
     let fixture = try ImportFixture()
     defer { fixture.remove() }
     // Dia's fixture has no tabs.db yet.
-    #expect(ImportSources.present(fixture.environment()).map(\.id) == ["safari", "arc", "chrome"])
+    #expect(ImportSources.present(fixture.environment()).map(\.id) == ["safari", "arc", "chrome", "clair"])
     try DiaDatabaseBuilder.write(
       userData: fixture.applicationSupport.appending(path: "Dia/User Data"), profile: "Profile 4", base: [], walOnly: [])
-    #expect(ImportSources.present(fixture.environment()).map(\.id) == ["safari", "arc", "dia", "chrome"])
+    #expect(ImportSources.present(fixture.environment()).map(\.id) == ["safari", "arc", "dia", "chrome", "clair"])
   }
 
   @Test func arcNeedsItsSidebar() throws {
@@ -70,7 +70,7 @@ struct ImportPresenceTests {
     defer { fixture.remove() }
     try DiaDatabaseBuilder.write(
       userData: fixture.applicationSupport.appending(path: "Dia/User Data"), profile: "Profile 4", base: [], walOnly: [])
-    #expect(ImportSources.present(fixture.environment(installed: [])).map(\.id) == ["safari"])
+    #expect(ImportSources.present(fixture.environment(installed: [])).map(\.id) == ["safari", "clair"])
     for descriptor in [ChromiumFamilyDescriptor.arc, .dia, .chrome] {
       let others = ImportFixture.allBrowsers.subtracting([descriptor.bundleID])
       #expect(!ChromiumFamilySource(descriptor, environment: fixture.environment(installed: others)).isPresent)
@@ -110,7 +110,7 @@ struct ImportPresenceTests {
     #expect(environment.home.standardizedFileURL == fixture.home.standardizedFileURL)
     // The fixtures stand for installed browsers, whatever the runner has.
     #expect(environment.isInstalled(ChromiumFamilyDescriptor.arc.bundleID))
-    #expect(ImportSources.present(environment).map(\.id) == ["safari", "arc", "chrome"])
+    #expect(ImportSources.present(environment).map(\.id) == ["safari", "arc", "chrome", "clair"])
     let arc = ChromiumFamilySource(.arc, environment: environment)
     #expect(arc.userData.path.hasPrefix(fixture.home.path))
   }
@@ -398,7 +398,7 @@ struct ArcSidebarTests {
         "https://en.wikipedia.org/wiki/Dog|https://en.wikipedia.org/wiki/Cat",
         "https://news.ycombinator.com/|https://www.engadget.com/", "https://weather.com/",
       ])
-    guard case .split(_, let stackedRatio) = today[3], case .split(_, let ratio) = today[4] else {
+    guard case .split(_, let stackedRatio, _) = today[3], case .split(_, let ratio, _) = today[4] else {
       Issue.record("no splits")
       return
     }
@@ -548,7 +548,7 @@ struct DiaSidebarTests {
     #expect(outline(profile.spaces[0].pinned) == ["A[B[C[Renamed,D[E[F[G[Deep]]]]]]]"])
     // The deleted window's orphan stays out.
     #expect(outline(profile.spaces[0].today) == ["Docs|Mail", "Africa", "Europe", "Asia", "Weather"])
-    guard case .split(_, let ratio) = profile.spaces[0].today[0] else {
+    guard case .split(_, let ratio, _) = profile.spaces[0].today[0] else {
       Issue.record("no split")
       return
     }
