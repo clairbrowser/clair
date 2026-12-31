@@ -86,7 +86,7 @@ final class ExportTests: NativeWindowTestCase {
     browser.dialogButton("clair.dialogDefault").click()
     try await choose(source.path, in: browser)
     let accepted = await Harness.wait(for: 10) { browser.dialogButton("clair.dialogDefault").label == "Import" }
-    try require(accepted, "The export wasn't accepted: \(browser.importElement("clair.importFileError").label)")
+    try require(accepted, "The export wasn't accepted")
     let counts = try await browser.runImport()
     for count in ["3 Spaces", "1 favorite", "3 pinned tabs", "1 Today tab", "2 bookmarks", "1 history entry", "2 link rules", "Settings"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
