@@ -403,19 +403,34 @@ struct Counts {
   }
 };
 
+struct Skipped {
+  std::string reason;
+  std::string name;
+  // The kind of item, as ClairUI's ImportItemKind names it, or "icons"; empty
+  // for a whole profile or import.
+  std::string kind;
+  // The source profile's name, or empty for the whole import.
+  std::string profile;
+};
+
 struct Summary {
   Counts imported;
   Counts already;
-  std::vector<std::pair<std::string, std::string>> skipped;
-
-  void Skip(std::string reason, std::string name) {
-    skipped.emplace_back(std::move(reason), std::move(name));
-  }
+  std::vector<Skipped> skipped;
 
   std::string ToJSON() const {
     base::ListValue list;
-    for (const auto& [reason, name] : skipped) {
-      list.Append(base::DictValue().Set("reason", reason).Set("name", name));
+    for (const Skipped& skip : skipped) {
+      base::DictValue entry = base::DictValue()
+                                  .Set("reason", skip.reason)
+                                  .Set("name", skip.name);
+      if (!skip.kind.empty()) {
+        entry.Set("kind", skip.kind);
+      }
+      if (!skip.profile.empty()) {
+        entry.Set("profile", skip.profile);
+      }
+      list.Append(std::move(entry));
     }
     base::DictValue root = base::DictValue()
                                .Set("imported", imported.ToDict())
@@ -1222,6 +1237,13 @@ class ClairImport {
 
   void StepDone() { ++steps_done_; }
 
+  // Something of the current profile's didn't come over.
+  void Skip(std::string reason, std::string name, std::string kind) {
+    summary_.skipped.push_back({std::move(reason), std::move(name),
+                                std::move(kind),
+                                plan_.profiles[index_].source_name});
+  }
+
   // --- Profiles ---
 
   void NextProfile() {
@@ -1291,7 +1313,7 @@ class ClairImport {
   }
 
   void SkipProfile() {
-    summary_.Skip("importFailed", plan_.profiles[index_].source_name);
+    Skip("importFailed", plan_.profiles[index_].source_name, std::string());
     steps_done_ += 5 + static_cast<int>(plan_.profiles[index_].extensions.size());
     ++index_;
     NextProfile();
@@ -1326,7 +1348,7 @@ class ClairImport {
   void OnSessionRead(SessionRead read) {
     PlanProfile& planned = plan_.profiles[index_];
     if (!read.ok) {
-      summary_.Skip("unreadableData", planned.source_name + "'s tabs");
+      Skip("unreadableData", planned.source_name + "'s tabs", "todayTabs");
     }
     if (!read.pinned.empty() || !read.today.empty() ||
         planned.spaces.empty()) {
@@ -1460,13 +1482,15 @@ class ClairImport {
                  const std::vector<PlanItem>& items,
                  int Counts::* field) {
     ClairPinStore* store = ClairPinStore::Get();
+    const std::string kind =
+        field == &Counts::favorites ? "favorites" : "pinnedTabs";
     std::set<GURL> urls = URLsIn(container);
     std::set<SplitKey> splits = SplitsIn(container);
     for (const PlanItem& item : items) {
       const size_t end = store->ChildrenOf(container).size();
       if (item.kind == PlanItem::Kind::kTab) {
         if (!IsOpenableURL(item.tab.url)) {
-          summary_.Skip("invalidURL", item.tab.url.possibly_invalid_spec());
+          Skip("invalidURL", item.tab.url.possibly_invalid_spec(), kind);
           continue;
         }
         if (urls.contains(item.tab.url)) {
@@ -1485,7 +1509,7 @@ class ClairImport {
         const PlanTab& lead = item.panes[0];
         const PlanTab& trail = item.panes[1];
         if (!IsOpenableURL(lead.url) || !IsOpenableURL(trail.url)) {
-          summary_.Skip("invalidURL", lead.url.possibly_invalid_spec());
+          Skip("invalidURL", lead.url.possibly_invalid_spec(), kind);
           continue;
         }
         if (splits.contains(KeyOf(lead.url, trail.url))) {
@@ -1581,7 +1605,7 @@ class ClairImport {
         // Kept for the first window.
         KeepTodayForFirstWindow();
       } else if (any) {
-        summary_.Skip("importFailed", "Today tabs");
+        Skip("importFailed", "Today tabs", "todayTabs");
       }
       SidebarDone();
       return;
@@ -1594,7 +1618,7 @@ class ClairImport {
   void WriteTodayIn(ClairBrowserWindow* member) {
     const PlanProfile& planned = plan_.profiles[index_];
     if (!member) {
-      summary_.Skip("importFailed", "Today tabs");
+      Skip("importFailed", "Today tabs", "todayTabs");
       SidebarDone();
       return;
     }
@@ -1609,7 +1633,7 @@ class ClairImport {
         std::string invalid;
         if (!IsWritableToday(item, &invalid)) {
           if (!invalid.empty()) {
-            summary_.Skip("invalidURL", invalid);
+            Skip("invalidURL", invalid, "todayTabs");
           }
           continue;
         }
@@ -1639,7 +1663,7 @@ class ClairImport {
         std::string invalid;
         if (!IsWritableToday(item, &invalid)) {
           if (!invalid.empty()) {
-            summary_.Skip("invalidURL", invalid);
+            Skip("invalidURL", invalid, "todayTabs");
           }
           continue;
         }
@@ -1664,7 +1688,12 @@ class ClairImport {
     const PlanProfile& planned = plan_.profiles[index_];
     bookmarks::BookmarkModel* model =
         BookmarkModelFactory::GetForBrowserContext(profile_.get());
-    if (!planned.bookmarks || planned.bookmarks->empty() || !model) {
+    if (!planned.bookmarks || planned.bookmarks->empty()) {
+      BookmarksDone();
+      return;
+    }
+    if (!model) {
+      Skip("importFailed", "Bookmarks", "bookmarks");
       BookmarksDone();
       return;
     }
@@ -1674,6 +1703,7 @@ class ClairImport {
     if (!model->loaded() || (surface && !surface->loaded())) {
       if (!surface) {
         // No service to wait for: the model's load is what there is.
+        Skip("importFailed", "Bookmarks", "bookmarks");
         BookmarksDone();
         return;
       }
@@ -1712,7 +1742,7 @@ class ClairImport {
         continue;
       }
       if (!item.url.is_valid()) {
-        summary_.Skip("invalidURL", item.url.possibly_invalid_spec());
+        Skip("invalidURL", item.url.possibly_invalid_spec(), "bookmarks");
         continue;
       }
       const bool present = std::ranges::any_of(
@@ -1756,7 +1786,7 @@ class ClairImport {
 
   void OnHistoryRead(bool safari, HistoryRead read) {
     if (!read.ok) {
-      summary_.Skip("unreadableData", "History");
+      Skip("unreadableData", "History", "history");
       HistoryDone();
       return;
     }
@@ -1774,6 +1804,9 @@ class ClairImport {
     history::HistoryService* service = HistoryServiceFactory::GetForProfile(
         profile_.get(), ServiceAccessType::EXPLICIT_ACCESS);
     if (!service || history_next_ >= history_rows_.size()) {
+      if (history_next_ < history_rows_.size()) {
+        Skip("importFailed", "History", "history");
+      }
       history_rows_.clear();
       HistoryDone();
       return;
@@ -1842,7 +1875,7 @@ class ClairImport {
 
   void OnFaviconsRead(FaviconsRead read) {
     if (!read.ok) {
-      summary_.Skip("unreadableData", "Icons");
+      Skip("unreadableData", "Icons", "icons");
     }
     if (!read.favicons.empty()) {
       base::MakeRefCounted<ProfileWriter>(profile_.get())->AddFavicons(
@@ -1888,14 +1921,14 @@ class ClairImport {
                                                     : extension.name;
     if (extensions::ExtensionRegistry::Get(profile_.get())->GetInstalledExtension(
             extension.id)) {
-      summary_.Skip("alreadyInstalled", name);
+      Skip("alreadyInstalled", name, "extensions");
       ExtensionDone();
       return;
     }
     if (!extension.manifest) {
       // Without the installed manifest there's nothing to approve the
       // store's version against, and Clair doesn't ask.
-      summary_.Skip("storeFailed", name);
+      Skip("storeFailed", name, "extensions");
       ExtensionDone();
       return;
     }
@@ -1949,8 +1982,8 @@ class ClairImport {
     const PlanExtension& extension =
         plan_.profiles[index_].extensions[extension_next_];
     LOG(WARNING) << "Clair import: " << id << " didn't install: " << error;
-    summary_.Skip("storeFailed",
-                  extension.name.empty() ? extension.id : extension.name);
+    Skip("storeFailed", extension.name.empty() ? extension.id : extension.name,
+         "extensions");
     ExtensionDone();
   }
 
@@ -2100,7 +2133,8 @@ void ApplyImportPlan(
       ClairImport::RemoveFolder(plan->folder);
     }
     Summary summary;
-    summary.Skip("importFailed", plan ? plan->source : std::string("Import"));
+    summary.skipped.push_back(
+        {"importFailed", plan ? plan->source : std::string("Import")});
     std::move(done).Run(summary.ToJSON());
     return;
   }

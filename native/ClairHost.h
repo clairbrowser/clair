@@ -551,7 +551,9 @@ NS_SWIFT_NAME(ClairHost)
 // ("profiles", "sidebar", "bookmarks", "history", "favicons" or "extensions"),
 // and `completion` once, when everything is done, extension installs included,
 // with the summary's UTF-8 JSON: counts per item kind imported and already in
-// Clair, and what was skipped, with a reason code and the item's name or URL.
+// Clair, and what was skipped, with a reason code, the item's name or URL, its
+// `kind` (an item kind's name, or "icons") and its source `profile`; a skipped
+// profile has no kind, and a skipped import neither.
 // A plan it can't read, or one sent while another import runs, completes at
 // once with a summary skipping it as "importFailed". When the import ends,
 // Chromium removes the plan's `folder`, the import's private folder in the
