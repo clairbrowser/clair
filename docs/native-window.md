@@ -277,6 +277,8 @@ What an export holds is in [`openspec/specs/data-export/spec.md`](../openspec/sp
 
 - **`ClairUI` can't read Clair's own files instead,** as it reads Arc's: Chromium holds an exclusive lock on its history and favicon databases while it runs, and Local State and the session files lag behind the screen.
 - **A profile whose tabs haven't come back yet** gets a member in the frontmost window first, and the export waits for its session restore. Otherwise its Today tabs would be missing with nothing to say so. That needs a regular window, so with incognito windows alone the export opens one.
+- **An export that gets no further for a minute fails,** and names what it was reading. It isn't only a precaution: when a profile's history database can't be opened, Chromium never answers the task that reads it. Chromium first shows an alert of its own about a damaged profile, and the time stands still while that's open.
+- **What failed in an import** is listed at its end. Each skip the engine or a reader reports has a reason, a kind of item and a profile, and `ImportSkipReason.isFailure` says which reasons are failures. A new reader reports what it can't read, rather than returning nothing.
 - **Adding a setting:** give it a field in `ClairSettings`, read and set in `ClairSettingsStore`, or name its key as left out in `ClairSettingsTests`, which fails until one is done. A field is optional, and its name is the file's own.
 - **Adding a kind of item:** an optional field in `ClairExport`, the snapshot and the plan. The engine's half needs an engine build.
 - **Never edit a `Clair Export <version>` fixture.** Users have files like it. A new version of the format gets a new one.

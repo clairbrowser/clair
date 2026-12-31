@@ -402,7 +402,7 @@ struct SummaryView: View {
   }
 
   private var failures: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 6) {
       ForEach(Array(flow.failureRows.enumerated()), id: \.offset) { _, row in
         ItemLabel(text: row.text, symbol: row.symbol, identifier: "clair.importFailure")
           .lineLimit(1)
@@ -410,6 +410,7 @@ struct SummaryView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(12)
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
   }
 }
