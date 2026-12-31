@@ -236,7 +236,7 @@ Safari's second step SHALL first say "Open Safari and follow these steps to impo
 - **THEN** a file panel opens for the .zip or the folder it unpacks to
 
 ### Requirement: Importing and its summary
-Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and of what was already in Clair, with one Done button that Return and Esc choose. The summary SHALL NOT list what wasn't imported: the second step already shows what comes over.
+Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and of what was already in Clair, with one Done button that Return and Esc choose. Beneath the counts it SHALL list what failed ("What failed to come over").
 
 #### Scenario: Summary
 - **WHEN** an import from Arc finishes
@@ -244,11 +244,44 @@ Import SHALL show the import's progress in the dialog, with no buttons, until ev
 
 #### Scenario: Unreadable data
 - **WHEN** a source's sidebar data can't be read, for example after the source changed its format
-- **THEN** everything else is imported
+- **THEN** everything else is imported, and the summary lists "Spaces and tabs" as failed
 
 #### Scenario: Unreadable link rules
 - **WHEN** a source's link rules can't be read
-- **THEN** everything else is imported, and the summary counts no link rules
+- **THEN** everything else is imported, and the summary shows a dash for link rules
+
+### Requirement: What failed to come over
+Under "Couldn't be imported", the summary SHALL list, once each, what failed: an extension by its name, a page Clair can't open by its address, a kind of item that couldn't be read or written with its profile ("History from “Work”"), and a profile that failed whole ("Everything from “Work”"). Without a failure, it SHALL show no list. A long list SHALL scroll. "Import Failed" SHALL show no list.
+
+#### Scenario: An extension the store no longer has
+- **WHEN** an import brings Dark Reader and an extension the Chrome Web Store no longer has, "Old Tool"
+- **THEN** the summary counts 1 extension and lists "Old Tool" under "Couldn't be imported"
+
+#### Scenario: One profile's history
+- **WHEN** the history of "Work" can't be read and that of "Personal" comes over
+- **THEN** the summary counts the history entries of "Personal" and lists "History from “Work”"
+
+#### Scenario: Nothing failed
+- **WHEN** everything comes over
+- **THEN** the summary shows no "Couldn't be imported"
+
+### Requirement: A dash for a kind that failed whole
+When something of a kind of item failed, and nothing of that kind came over or was already in Clair, the summary SHALL show a dash in place of its count, as "– History".
+
+#### Scenario: No history
+- **WHEN** an import's history can't be read, and it has no other
+- **THEN** the summary shows "– History" in the history's place, and not "0 history entries"
+
+#### Scenario: A source without any
+- **WHEN** a source has no bookmarks
+- **THEN** the summary shows "0 bookmarks"
+
+### Requirement: What isn't a failure
+The summary SHALL NOT list what no import brings: extensions from outside the Chrome Web Store, themes, apps, and sidebar items Clair has no place for, such as Arc's Easels. An extension the destination already has SHALL NOT be listed either.
+
+#### Scenario: An unpacked extension
+- **WHEN** a source profile has an extension loaded unpacked
+- **THEN** the summary doesn't mention it
 
 ### Requirement: Counting extensions
 The summary SHALL count each extension once, however many Clair profiles it was installed in, as the extensions step lists it once.
@@ -480,7 +513,7 @@ When an import runs while no browser window is open, as in onboarding (`onboardi
 - **THEN** each Today tab shows once
 
 ### Requirement: Counting Today tabs kept for the first window
-A Today tab or split SHALL be kept for the first window only if it passes the checks an import with a window open makes of it. The summary SHALL count each kept one as imported. One that fails a check SHALL NOT be kept or counted, and the summary SHALL NOT list it, as "Importing and its summary" says of what wasn't imported. When a counted tab shows is for "Kept Today tabs that can't be added yet" to say.
+A Today tab or split SHALL be kept for the first window only if it passes the checks an import with a window open makes of it. The summary SHALL count each kept one as imported. One that fails a check SHALL NOT be kept or counted, and the summary SHALL list it ("What failed to come over"). When a counted tab shows is for "Kept Today tabs that can't be added yet" to say.
 
 #### Scenario: Kept tabs are counted
 - **WHEN** an import in onboarding brings a Space with 20 Today tabs Clair can open, each with its own URL
@@ -488,7 +521,7 @@ A Today tab or split SHALL be kept for the first window only if it passes the ch
 
 #### Scenario: A tab Clair can't open
 - **WHEN** an import in onboarding brings a Today tab whose URL is `javascript:alert(1)` beside 19 others
-- **THEN** the summary counts 19 Today tabs and doesn't mention the other, and the first browser window shows the 19
+- **THEN** the summary counts 19 Today tabs and lists the other as failed, and the first browser window shows the 19
 
 ### Requirement: Kept Today tabs that can't be added yet
 A kept Today tab SHALL stay kept until it is added to its Space or found already showing there, and SHALL NOT be added after that. When the first browser window opens and a profile's kept tabs can't be added, as when the profile fails to load, they SHALL stay kept and SHALL be added the next time a window opens for that profile. A kept tab SHALL be dropped only when its profile or its Space no longer exists.

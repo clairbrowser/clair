@@ -547,12 +547,13 @@ final class ImportFlow {
   var failed: Bool {
     guard let summary else { return false }
     return summary.imported.isEmpty && summary.alreadyInClair.isEmpty
-      && summary.skipped.contains { $0.reason == .importFailed }
+      && summary.skipped.contains { $0.reason == .importFailed && $0.kind == nil }
   }
 
   /// The summary's lines, each with its symbol: a count per kind imported,
-  /// in the second step's order and with its icon, then what was already in
-  /// Clair, with a checkmark; or, when the import failed, a line saying so.
+  /// in the second step's order and with its icon, or a dash for a kind that
+  /// failed whole, then what was already in Clair, with a checkmark; or, when
+  /// the import failed, a line saying so.
   var summaryRows: [(symbol: String, text: String)] {
     guard let summary else { return [] }
     if failed {
@@ -567,11 +568,14 @@ final class ImportFlow {
       ]
     }
     var rows: [(symbol: String, text: String)] = []
-    for kind in Self.summaryKinds where source.items.contains(kind) {
-      rows.append((kind.symbol, Self.count(summary.imported, of: kind)))
+    let failed = failedKinds
+    for kind in Self.summaryKinds where source.items.contains(kind) || failed.contains(kind) {
+      rows.append((kind.symbol, failed.contains(kind) ? Self.dash(kind) : Self.count(summary.imported, of: kind)))
     }
     if appliedSettings {
       rows.append((ImportItemKind.settings.symbol, ImportItemKind.settings.title))
+    } else if failed.contains(.settings) {
+      rows.append((ImportItemKind.settings.symbol, Self.dash(.settings)))
     }
     let already = Self.summaryKinds.compactMap { kind -> String? in
       summary.alreadyInClair[keyPath: Self.countPath(of: kind)] == 0
@@ -592,6 +596,85 @@ final class ImportFlow {
         ))
     }
     return rows
+  }
+
+  /// The kinds something of failed and nothing of came over or was in Clair
+  /// already.
+  private var failedKinds: Set<ImportItemKind> {
+    guard let summary else { return [] }
+    let kinds = Set(summary.skipped.filter(\.reason.isFailure).flatMap(\.kinds))
+    return kinds.filter { kind in
+      guard kind != .settings else { return true }
+      let path = Self.countPath(of: kind)
+      let hasInstalled = kind == .extensions && summary.skipped.contains { $0.reason == .alreadyInstalled }
+      return summary.imported[keyPath: path] == 0 && summary.alreadyInClair[keyPath: path] == 0 && !hasInstalled
+    }
+  }
+
+  private static func dash(_ kind: ImportItemKind) -> String {
+    String(
+      localized: "– \(kind.title)", bundle: #bundle,
+      comment: """
+        The import dialog's summary: a kind of item that failed to come over, with a dash where the others have their \
+        count, such as “– History”. The placeholder is the kind.
+        """)
+  }
+
+  static let failuresTitle = String(
+    localized: "Couldn't be imported", bundle: #bundle,
+    comment: "The import dialog's summary: above the list of what failed to come over.")
+
+  /// What failed to come over, each once, for the list under the counts. None
+  /// when the whole import failed, which says so itself.
+  var failureRows: [(symbol: String, text: String)] {
+    guard let summary, !failed else { return [] }
+    var seen: Set<String> = []
+    return summary.skipped.filter(\.reason.isFailure).map(Self.failure).filter { seen.insert($0.text).inserted }
+  }
+
+  private static func failure(_ skip: ImportSkip) -> (symbol: String, text: String) {
+    let kind = skip.kind.flatMap(ImportItemKind.init(rawValue:))
+    switch skip.reason {
+    case .storeFailed, .invalidURL:
+      // An extension's name or a page's address, as it is.
+      return (kind?.symbol ?? "globe", skip.name)
+    case .sidebarUnreadable:
+      return (
+        ImportItemKind.spaces.symbol,
+        String(
+          localized: "Spaces and tabs", bundle: #bundle,
+          comment: "The import dialog's summary, in the list of what failed: everything in the old browser's sidebar.")
+      )
+    default:
+      break
+    }
+    let what: String
+    let symbol: String
+    if let kind {
+      (what, symbol) = (kind.title, kind.symbol)
+    } else if skip.kind == ImportSkip.icons {
+      what = String(
+        localized: "Website icons", bundle: #bundle,
+        comment: "The import dialog's summary, in the list of what failed: the icons of the imported tabs' websites.")
+      symbol = "photo"
+    } else {
+      return (
+        "person.crop.circle",
+        String(
+          localized: "Everything from “\(skip.profile ?? skip.name)”", bundle: #bundle,
+          comment: "The import dialog's summary, in the list of what failed. The placeholder is a profile's name.")
+      )
+    }
+    guard let profile = skip.profile else { return (symbol, what) }
+    return (
+      symbol,
+      String(
+        localized: "\(what) from “\(profile)”", bundle: #bundle,
+        comment: """
+          The import dialog's summary, in the list of what failed, such as “History from “Work””. The placeholders are \
+          a kind of item and a profile's name.
+          """)
+    )
   }
 
   /// The kinds the summary counts, in the second step's order.

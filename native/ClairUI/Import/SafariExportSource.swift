@@ -52,14 +52,22 @@ nonisolated struct SafariExportSource: ImportSource {
     let files = SafariExport.files(in: folder)
     var profile = ImportPlan.Profile(
       sourceKey: "Safari", sourceName: "Safari", destination: context.destinations["Safari"] ?? .named("Safari"))
-    if let bookmarks = files.bookmarks, let html = try? String(contentsOf: bookmarks, encoding: .utf8) {
-      let parsed = BookmarksHTML.parse(html, isSafaris: true)
-      profile.bookmarks = parsed.isEmpty ? nil : parsed
+    if let bookmarks = files.bookmarks {
+      if let html = try? String(contentsOf: bookmarks, encoding: .utf8) {
+        let parsed = BookmarksHTML.parse(html, isSafaris: true)
+        profile.bookmarks = parsed.isEmpty ? nil : parsed
+      } else {
+        profile.skipped.append(.unreadable(.bookmarks))
+      }
     }
     if files.histories.count == 1 {
       profile.history = .safariJSON(files.histories[0].path)
     } else if !files.histories.isEmpty {
-      profile.history = .safariJSON(try SafariExport.mergeHistories(files.histories, into: context.folder).path)
+      do {
+        profile.history = .safariJSON(try SafariExport.mergeHistories(files.histories, into: context.folder).path)
+      } catch {
+        profile.skipped.append(.unreadable(.history))
+      }
     }
     return ImportPlan(source: id, sourceName: name, folder: context.folder.url.path, profiles: [profile])
   }

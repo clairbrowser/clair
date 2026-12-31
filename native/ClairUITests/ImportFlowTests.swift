@@ -458,10 +458,70 @@ struct ImportFlowTests {
       ])
     // Each with the second step's icon, and a checkmark for what was there.
     #expect(flow.summaryRows.map(\.symbol) == ImportItemKind.ofAnotherBrowser.map(\.symbol) + ["checkmark"])
-    // The reader's skips come first, then the engine's, kept though the
-    // summary doesn't list them.
+    // What failed is listed, and not what no import brings, as Arc's Easel
+    // "Trip Board".
+    #expect(flow.failureRows.map(\.text) == ["Gone"])
+    // The reader's skips come first, then the engine's.
     #expect(flow.summary?.skipped.first?.name == "Trip Board")
     #expect(flow.summary?.skipped.last?.name == "Gone")
+  }
+
+  /// The summary's lines and list of failures for what the engine reports.
+  private func summary(_ summary: ImportSummary) async throws -> (lines: [String], failures: [String]) {
+    let fixture = try ImportFixture()
+    defer { fixture.remove() }
+    host.importSummary = summary
+    let flow = flow(fixture)
+    select("chrome", in: flow)
+    flow.continueToDetails()
+    flow.startImport()
+    if flow.step != .importing {
+      flow.proceed()
+      flow.startImport()
+    }
+    await flow.importTask?.value
+    return (flow.summaryLines, flow.failureRows.map(\.text))
+  }
+
+  private func history(_ profile: String) -> ImportSkip {
+    ImportSkip(reason: .unreadableData, name: "History", kind: "history", profile: profile)
+  }
+
+  @Test func aKindThatFailedWholeShowsADashAndIsListed() async throws {
+    let shown = try await summary(ImportSummary(imported: .init(bookmarks: 2), skipped: [history("Work")]))
+    #expect(shown.lines.contains("– History"))
+    #expect(!shown.lines.contains { $0.contains("history entr") })
+    // None is no failure.
+    #expect(shown.lines.contains("0 pinned tabs"))
+    #expect(shown.failures == ["History from “Work”"])
+  }
+
+  @Test func aKindThatFailedInPartKeepsItsCount() async throws {
+    let shown = try await summary(
+      ImportSummary(
+        imported: .init(todayTabs: 19, history: 5),
+        skipped: [
+          history("Work"), history("Work"),
+          ImportSkip(reason: .invalidURL, name: "javascript:alert(1)", kind: "todayTabs", profile: "Work"),
+          ImportSkip(reason: .importFailed, name: "Home", profile: "Home"),
+          ImportSkip(reason: .unreadableData, name: "Icons", kind: "icons", profile: "Work"),
+        ]))
+    #expect(shown.lines.contains("5 history entries") && shown.lines.contains("19 Today tabs"))
+    #expect(
+      shown.failures == [
+        "History from “Work”", "javascript:alert(1)", "Everything from “Home”", "Website icons from “Work”",
+      ])
+  }
+
+  @Test func whatNoImportBringsIsNoFailure() async throws {
+    let shown = try await summary(
+      ImportSummary(
+        imported: .init(bookmarks: 1),
+        skipped: [ImportSkipReason.notFromWebStore, .themeOrApp, .alreadyInstalled, .unsupportedItem].map {
+          ImportSkip(reason: $0, name: "Item", kind: "extensions", profile: "Work")
+        }))
+    #expect(shown.lines.contains("0 extensions"))
+    #expect(shown.failures.isEmpty)
   }
 
   @Test func aProfileThatFailedBesideOneThatRanIsStillComplete() async throws {

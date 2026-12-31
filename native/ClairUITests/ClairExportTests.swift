@@ -134,6 +134,20 @@ struct ClairExportTests {
     #expect(refusal(newer) == ClairExportSource.newerFile)
   }
 
+  /// The rest still comes over, and the summary says what didn't.
+  @Test func aDamagedPartIsReported() throws {
+    let copy = try changed { _ in }
+    for file in ["settings.json", "Personal/extensions.json"] {
+      try Data("damaged".utf8).write(to: copy.appending(path: file))
+    }
+    try Data([0xFF, 0xFE, 0xFF]).write(to: copy.appending(path: "Personal/Bookmarks.html"))
+    let source = try source(copy)
+    #expect(!source.items.contains(.settings))
+    let skipped = try plan(source).profiles[0].skipped
+    #expect(skipped.flatMap(\.kinds) == [.bookmarks, .extensions, .settings])
+    #expect(skipped.map(\.profile) == ["Personal", "Personal", nil])
+  }
+
   @Test func aFieldFromLaterIsIgnored() throws {
     #expect(refusal(try changed { $0["later"] = ["a": 1] }) == nil)
   }

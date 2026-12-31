@@ -368,18 +368,48 @@ struct ProgressStep: View {
   }
 }
 
-/// Each count with its item's icon; what wasn't imported isn't listed, since
-/// the second step showed what comes over (browser-import "Importing and its
-/// summary").
+/// Each count with its item's icon, or a dash for a kind that failed whole,
+/// then a list of what failed (browser-import "What failed to come over").
 struct SummaryView: View {
   let flow: ImportFlow
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      ForEach(Array(flow.summaryRows.enumerated()), id: \.offset) { _, row in
-        ItemLabel(text: row.text, symbol: row.symbol, identifier: "clair.importCount")
+    VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(Array(flow.summaryRows.enumerated()), id: \.offset) { _, row in
+          ItemLabel(text: row.text, symbol: row.symbol, identifier: "clair.importCount")
+        }
+      }
+      if !flow.failureRows.isEmpty {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(ImportFlow.failuresTitle)
+            .font(.system(size: 13, weight: .medium))
+          // Scrolls only when it has to, and leaves the counts their room in
+          // onboarding's window.
+          ViewThatFits(in: .vertical) {
+            failures
+            ScrollView { failures }
+          }
+          .frame(maxHeight: 110)
+          .fixedSize(horizontal: false, vertical: true)
+          .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ClairDialogView.listBackground(colorScheme)))
+        }
       }
     }
     .padding(.top, 4)
+  }
+
+  private var failures: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ForEach(Array(flow.failureRows.enumerated()), id: \.offset) { _, row in
+        ItemLabel(text: row.text, symbol: row.symbol, identifier: "clair.importFailure")
+          .lineLimit(1)
+          .truncationMode(.middle)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(12)
   }
 }

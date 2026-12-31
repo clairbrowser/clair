@@ -201,7 +201,7 @@ final class ImportTests: NativeWindowTestCase {
     ] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
-    XCTAssertFalse(browser.importElement("clair.importSkipped").exists, "The summary lists what wasn't imported")
+    XCTAssertFalse(browser.importElement("clair.importFailure").exists, "The summary lists a failure")
     try await browser.finishImport()
     XCTAssertEqual(leftoverFolders(), [], "The import left its private folder")
 

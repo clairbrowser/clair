@@ -478,7 +478,8 @@ struct ArcLinkRoutingTests {
     #expect(missing.profiles[0].spaces.count == 2)
     let unreadable = try plan { try Data("{".utf8).write(to: $0.applicationSupport.appending(path: path)) }
     #expect(unreadable.linkRules == nil)
-    #expect(unreadable.profiles.flatMap(\.skipped).allSatisfy { $0.reason != .sidebarUnreadable })
+    #expect(unreadable.profiles.flatMap(\.skipped).filter(\.reason.isFailure).flatMap(\.kinds) == [.linkRules])
+    #expect(missing.profiles.flatMap(\.skipped).filter(\.reason.isFailure).isEmpty)
   }
 }
 
@@ -668,7 +669,7 @@ struct DiaSidebarTests {
     let plan = try plan(secret: B.secret, fixture: fixture)
     #expect(plan.linkRules == nil)
     #expect(plan.profiles.first?.spaces.count == 2)
-    #expect(plan.profiles.first?.skipped.isEmpty == true)
+    #expect(plan.profiles.first?.skipped.flatMap(\.kinds) == [.linkRules])
   }
 
   @Test func aDeniedKeychainBringsNoRules() throws {

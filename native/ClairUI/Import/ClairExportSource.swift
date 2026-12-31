@@ -121,7 +121,11 @@ nonisolated struct ClairExportSource: ImportSource {
         planned.favicons = .iconFiles(copies.path)
       }
       planned.extensions = contents.extensions.filter { context.extensions?.contains($0.id) ?? true }
+      planned.skipped = contents.unreadable.map { .unreadable($0, profile: profile.name) }
       profiles.append(planned)
+    }
+    if file.hasUnreadableSettings, !profiles.isEmpty {
+      profiles[0].skipped.append(.unreadable(.settings))
     }
     var plan = ImportPlan(source: id, sourceName: name, folder: context.folder.url.path, profiles: profiles)
     let rules = (file.export.linkRules ?? []).compactMap { rule -> ImportPlan.LinkRule? in
@@ -166,10 +170,14 @@ nonisolated final class ClairExportFile: Sendable {
     var history: URL?
     var iconList: URL?
     var icons: [URL] = []
+    /// The kinds whose file is there and doesn't read.
+    var unreadable: [ImportItemKind] = []
   }
 
   let export: ClairExport
   let settings: ClairSettings?
+  /// Whether the export has settings that don't read.
+  let hasUnreadableSettings: Bool
   let contents: [Contents]
   private let unpacked: ImportWorkFolder?
 
@@ -200,6 +208,7 @@ nonisolated final class ClairExportFile: Sendable {
       let read = try Self.read(folder)
       export = read.export
       settings = read.settings
+      hasUnreadableSettings = read.hasUnreadableSettings
       contents = read.contents
       unpacked = work
     } catch {
@@ -211,7 +220,7 @@ nonisolated final class ClairExportFile: Sendable {
   deinit { unpacked?.remove() }
 
   private static func read(_ folder: URL) throws -> (
-    export: ClairExport, settings: ClairSettings?, contents: [Contents]
+    export: ClairExport, settings: ClairSettings?, hasUnreadableSettings: Bool, contents: [Contents]
   ) {
     guard let root = root(in: folder), let list = file([ClairExport.fileName], in: root) else {
       throw ImportFileError(message: ClairExportSource.wrongFile)
@@ -230,18 +239,23 @@ nonisolated final class ClairExportFile: Sendable {
     guard !folders.isEmpty, Set(folders).count == folders.count, folders.allSatisfy(isName) else {
       throw ImportFileError(message: ClairExportSource.wrongFile)
     }
-    let settings = file([ClairExport.settingsName], in: root)
-      .flatMap { try? decoder.decode(ClairSettings.self, from: Data(contentsOf: $0)) }
+    let settingsFile = file([ClairExport.settingsName], in: root)
+    let settings = settingsFile.flatMap { try? decoder.decode(ClairSettings.self, from: Data(contentsOf: $0)) }
     let contents = folders.map { folder -> Contents in
       var contents = Contents()
-      if let bookmarks = file([folder, ClairExport.bookmarksName], in: root),
-        let html = try? String(contentsOf: bookmarks, encoding: .utf8)
-      {
-        contents.bookmarks = BookmarksHTML.parse(html, isSafaris: false)
+      if let bookmarks = file([folder, ClairExport.bookmarksName], in: root) {
+        if let html = try? String(contentsOf: bookmarks, encoding: .utf8) {
+          contents.bookmarks = BookmarksHTML.parse(html, isSafaris: false)
+        } else {
+          contents.unreadable.append(.bookmarks)
+        }
       }
       if let extensions = file([folder, ClairExport.extensionsName], in: root) {
-        contents.extensions =
-          (try? decoder.decode(ClairExport.Extensions.self, from: Data(contentsOf: extensions)))?.extensions ?? []
+        if let list = try? decoder.decode(ClairExport.Extensions.self, from: Data(contentsOf: extensions)) {
+          contents.extensions = list.extensions
+        } else {
+          contents.unreadable.append(.extensions)
+        }
       }
       contents.history = file([folder, ClairExport.historyName], in: root)
       contents.iconList = file([folder, ClairExport.iconListName], in: root)
@@ -250,7 +264,7 @@ nonisolated final class ClairExportFile: Sendable {
         .compactMap { file([folder, ClairExport.iconFolderName, $0], in: root) }
       return contents
     }
-    return (export, settings, contents)
+    return (export, settings, settingsFile != nil && settings == nil, contents)
   }
 
   /// The folder with `clair.json`: `folder`, or the one folder in it, as when

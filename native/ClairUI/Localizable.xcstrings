@@ -203,6 +203,17 @@
         }
       }
     },
+    "%@ from “%@”" : {
+      "comment" : "The import dialog's summary, in the list of what failed, such as “History from “Work””. The placeholders are a kind of item and a profile's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ from “%2$@”"
+          }
+        }
+      }
+    },
     "%@, %lld tabs" : {
       "comment" : "What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the number of its tabs.",
       "localizations" : {
@@ -16655,6 +16666,9 @@
         }
       }
     },
+    "Couldn't be imported" : {
+      "comment" : "The import dialog's summary: above the list of what failed to come over."
+    },
     "Couldn't Capture Page" : {
       "comment" : "Notice when Capture Full Page couldn't take a picture of the page.",
       "localizations" : {
@@ -22750,6 +22764,9 @@
           }
         }
       }
+    },
+    "Everything from “%@”" : {
+      "comment" : "The import dialog's summary, in the list of what failed. The placeholder is a profile's name."
     },
     "Expand" : {
       "comment" : "Tooltip of the button beside a Peek, the preview of a link over the page, that opens it as a tab.",
@@ -45048,6 +45065,9 @@
         }
       }
     },
+    "Spaces and tabs" : {
+      "comment" : "The import dialog's summary, in the list of what failed: everything in the old browser's sidebar."
+    },
     "Split view" : {
       "comment" : "Tooltip of the toolbar button that opens the split view menu, to show pages side by side.",
       "localizations" : {
@@ -49507,6 +49527,9 @@
         }
       }
     },
+    "Website icons" : {
+      "comment" : "The import dialog's summary, in the list of what failed: the icons of the imported tabs' websites."
+    },
     "Welcome" : {
       "comment" : "Onboarding: the greeting that stands alone on Clair's first screen, below its icon. It shows in each language in turn, so write it as your language greets a new user, with no punctuation.",
       "localizations" : {
@@ -51425,6 +51448,9 @@
           }
         }
       }
+    },
+    "– %@" : {
+      "comment" : "The import dialog's summary: a kind of item that failed to come over, with a dash where the others have their count, such as “– History”. The placeholder is the kind."
     },
     "“%@” contains malware, so Clair turned it off for your safety." : {
       "comment" : "Alert shown when one extension was turned off as malware. The placeholder is the extension's name.",

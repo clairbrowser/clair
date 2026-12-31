@@ -361,12 +361,47 @@ nonisolated enum ImportSkipReason: String, Codable, Sendable, CaseIterable {
   /// The whole import: a plan the engine couldn't read, or one sent while
   /// another ran.
   case importFailed
+
+  /// Whether something failed, which the summary lists, rather than was left
+  /// out as every import does, or was there already.
+  var isFailure: Bool {
+    switch self {
+    case .storeFailed, .sidebarUnreadable, .unreadableData, .invalidURL, .importFailed: true
+    case .notFromWebStore, .themeOrApp, .alreadyInstalled, .unsupportedItem: false
+    }
+  }
 }
 
 nonisolated struct ImportSkip: Codable, Equatable, Sendable {
   var reason: ImportSkipReason
   /// The item's name or URL.
   var name: String
+  /// What it is: an `ImportItemKind`'s raw value or `icons`. Nil for a whole
+  /// profile or import.
+  var kind: String?
+  /// The source profile's name; nil for what is the whole source's.
+  var profile: String?
+
+  /// The kind of websites' icons, which the summary doesn't count.
+  static let icons = "icons"
+
+  init(reason: ImportSkipReason, name: String, kind: String? = nil, profile: String? = nil) {
+    self.reason = reason
+    self.name = name
+    self.kind = kind
+    self.profile = profile
+  }
+
+  /// A kind of item of a profile that couldn't be read at all.
+  static func unreadable(_ kind: ImportItemKind, profile: String? = nil) -> ImportSkip {
+    ImportSkip(reason: .unreadableData, name: kind.rawValue, kind: kind.rawValue, profile: profile)
+  }
+
+  /// The kinds of item it leaves missing.
+  var kinds: [ImportItemKind] {
+    if reason == .sidebarUnreadable { return [.spaces, .favorites, .pinnedTabs, .todayTabs] }
+    return kind.flatMap(ImportItemKind.init(rawValue:)).map { [$0] } ?? []
+  }
 }
 
 /// What an import did, as the engine reports it at the end.

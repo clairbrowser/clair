@@ -16,11 +16,12 @@ nonisolated enum ArcLinkRoutingReader {
     var spaceID: String
   }
 
-  /// No routes when the file is missing or doesn't parse.
-  static func read(_ file: URL) -> [Route] {
+  /// No routes when the file is missing, and nil when it doesn't parse.
+  static func read(_ file: URL) -> [Route]? {
+    guard FileManager.default.fileExists(atPath: file.path) else { return [] }
     guard let data = try? Data(contentsOf: file),
       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-    else { return [] }
+    else { return nil }
     return read(json)
   }
 
