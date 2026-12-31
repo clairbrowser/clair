@@ -97,6 +97,19 @@ extension Browser {
     (try clairState()["pins"] as? [String: Any])?["items"] as? [String: [String: Any]] ?? [:]
   }
 
+  /// Changes a record of clair.pins while Clair isn't running.
+  func editPin(_ id: String, _ change: (inout [String: Any]) -> Void) throws {
+    var records = try pinRecords()
+    guard var record = records[id] else { throw HarnessError("clair.pins has no \(id)") }
+    change(&record)
+    records[id] = record
+    try editClairState { clair in
+      var pins = clair["pins"] as? [String: Any] ?? [:]
+      pins["items"] = records
+      clair["pins"] = pins
+    }
+  }
+
   /// clair.spaces' records, by ID.
   func spaceRecords() throws -> [String: [String: Any]] {
     (try clairState()["spaces"] as? [String: Any])?["spaces"] as? [String: [String: Any]] ?? [:]

@@ -36,6 +36,15 @@ struct KeyboardAfterRenameTests {
     window.contentView?.layoutSubtreeIfNeeded()
   }
 
+  /// Lays out and waits until `done` holds, for at most 5 seconds.
+  private func settle(until done: () -> Bool) async throws {
+    for _ in 0..<250 {
+      window.contentView?.layoutSubtreeIfNeeded()
+      if done() { return }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+  }
+
   private func find<View: NSView>(_ type: View.Type, _ identifier: String) -> View? {
     func find(in view: NSView) -> View? {
       if let match = view as? View, view.accessibilityIdentifier() == identifier { return match }
@@ -206,6 +215,33 @@ struct KeyboardAfterRenameTests {
     #expect(w.model.shownSpace?.name == "Research")
     w.controller.endEditingSpaceHeader()
     try await settle()
+  }
+
+  /// tab-icons, "Changing a tab's icon" and "The place of an icon being
+  /// chosen": the emoji goes to the tab it was chosen for, whose row keeps the
+  /// picker as the list changes, and Return gives the page the keyboard.
+  @Test func aTabsIconPicker() async throws {
+    let before = pageFocuses
+    w.controller.beginChangingIcon(of: .tab(tab.tabID))
+    try await settle { window.firstResponder is NSTextView }
+    let picker = try #require(find(IconPickerView.self, "clair.tabIconField"))
+    let editor = try #require(window.firstResponder as? NSTextView)
+    #expect(editor.delegate === picker.input)
+    let other = w.browser.addTab(title: "Docs", activate: false)
+    try await settle { w.model.tabs.contains { $0.tabID == other.tabID } }
+    #expect(find(IconPickerView.self, "clair.tabIconField") === picker)
+    #expect(window.firstResponder === editor)
+    // Typing changes nothing, and the last emoji stands.
+    for text in ["a", "🍎", "🍐"] { editor.insertText(text, replacementRange: editor.selectedRange) }
+    try await settle { picker.icon == "🍐" && w.host.tab(tab.tabID)?.customIcon == "🍐" }
+    #expect(w.host.tab(tab.tabID)?.customIcon == "🍐")
+    #expect(w.host.tab(other.tabID)?.customIcon == nil)
+    #expect(find(IconPickerView.self, "clair.tabIconField") === picker)
+    #expect(picker.control(picker.input, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+    try await settle { pageFocuses > before && find(IconPickerView.self, "clair.tabIconField") == nil }
+    #expect(w.model.iconEdit == nil)
+    #expect(find(IconPickerView.self, "clair.tabIconField") == nil)
+    #expect(pageFocuses == before + 1)
   }
 
   /// A field outside the sidebar that has the keyboard as the New Space form

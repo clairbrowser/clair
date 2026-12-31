@@ -8,7 +8,7 @@ import ClairHost
 /// One page of a split's row.
 struct SplitChipPage {
   let title: String
-  let icon: NSImage?
+  let icon: TabIcon?
   /// The tab, while the page is open.
   let tab: (any ClairTab)?
   /// The pin, for a pinned or favorited split's page.
@@ -16,12 +16,12 @@ struct SplitChipPage {
   /// The page's tab as it changes, which a chip reads as it lays out, and
   /// what the chip shows for it.
   var state: TabRowState? = nil
-  var describe: (@MainActor (any ClairTab) -> (title: String, icon: NSImage?))? = nil
+  var describe: (@MainActor (any ClairTab) -> (title: String, icon: TabIcon?))? = nil
 
   /// What the chip shows now: the page's tab as it is, or as the list gave
   /// it.
   @MainActor
-  var shown: (title: String, icon: NSImage?, isLoading: Bool) {
+  var shown: (title: String, icon: TabIcon?, isLoading: Bool) {
     if let state, let describe {
       let tab = state.tab
       let (title, icon) = describe(tab)
@@ -374,7 +374,7 @@ final class SplitChipView: TitledElementView {
     self.page = page
     if previous?.state !== page.state
       || page.state == nil
-        && (previous?.title != page.title || previous?.icon !== page.icon
+        && (previous?.title != page.title || previous?.icon != page.icon
           || previous?.tab?.isLoading != page.tab?.isLoading || previous?.tab?.indicators != page.tab?.indicators)
     {
       needsLayout = true

@@ -408,13 +408,16 @@ final class FavoritesView: NSView, NSDraggingSource {
           title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.icon(of: pin, tab: tab),
           menu: { [weak actions] in
             PinMenus.items(
-              PinsLogic.favoriteMenu(sound: PinsLogic.Sound(of: tab)), pin: pin, actions: actions)
+              PinsLogic.favoriteMenu(sound: PinsLogic.Sound(of: tab), hasIcon: pin.customIcon != nil), pin: pin,
+              actions: actions)
           })
       ],
       isSelected: isSelected, yieldsToNewTab: model.opensNewTab, peek: peek,
       indicators: tab?.indicators ?? [],
       // Where its page is now, not where it's pinned.
       playsMusic: tab.map { $0.mediaPlayback == .playing && MusicSites.contains($0.url) } ?? false,
+      iconEdit: model.iconEdit == .pin(pinID)
+        ? TabIconEdit(target: .pin(pinID), icon: pin.customIcon, actions: actions) : nil,
       dragItem: .pin(pinID),
       open: { [weak actions] in actions?.openPin(pinID) },
       onClick: { [weak actions] click, _ in actions?.clickFavorite(pinID, click) })

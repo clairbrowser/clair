@@ -306,7 +306,7 @@ final class SplitButtonView: IconButton {
   /// The menu for `entries`: a heading as a section header, a tab with its
   /// favicon.
   static func menu(
-    _ entries: [SplitLogic.MenuEntry], icon: (TabID) -> NSImage?, choose: @escaping (SplitLogic.MenuEntry) -> Void
+    _ entries: [SplitLogic.MenuEntry], icon: (TabID) -> TabIcon?, choose: @escaping (SplitLogic.MenuEntry) -> Void
   ) -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
@@ -321,7 +321,7 @@ final class SplitButtonView: IconButton {
         continue
       case .tab(let tabID, let title):
         item = MenuBuilder.item(title) { choose(entry) }
-        item.setFavicon(icon(tabID))
+        item.setTabIcon(icon(tabID))
       case .moveLeft(let isEnabled), .moveRight(let isEnabled):
         item = MenuBuilder.item(entry.title) { choose(entry) }
         item.isEnabled = isEnabled

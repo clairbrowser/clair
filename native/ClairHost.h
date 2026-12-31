@@ -266,9 +266,10 @@ NS_SWIFT_NAME(ClairHost)
 
 // Pins a Today tab at `index` in its Space's pinned section, or in
 // `folderID`, a folder of that Space: the pin takes the tab's URL as its
-// pinned URL, its title, icon and custom name, and the tab, with its Peek,
-// stays open and bound to it. A folder of another Space is ignored. A tab of a
-// split of two Today tabs pins the split, as one pinned split with its ratio.
+// pinned URL, its page's title and icon, and its custom name and icon, and the
+// tab, with its Peek, stays open and bound to it. A folder of another Space is
+// ignored. A tab of a split of two Today tabs pins the split, as one pinned
+// split with its ratio.
 - (void)pinTab:(ClairTabID)tabID
       inFolder:(nullable ClairFolderID)folderID
        atIndex:(NSInteger)index NS_SWIFT_NAME(pin(tab:inFolder:at:));
@@ -308,6 +309,10 @@ NS_SWIFT_NAME(ClairHost)
 // empty once trimmed, clears it. A bound tab's name is its pin's.
 - (void)setName:(nullable NSString *)name forTab:(ClairTabID)tabID NS_SWIFT_NAME(setName(_:forTab:));
 - (void)setName:(nullable NSString *)name forPin:(ClairPinID)pinID NS_SWIFT_NAME(setName(_:forPin:));
+// Gives a tab, pinned tab or favorite a custom icon, one emoji, which ClairUI
+// shows in place of its page's. Nil removes it. A bound tab's icon is its pin's.
+- (void)setIcon:(nullable NSString *)icon forTab:(ClairTabID)tabID NS_SWIFT_NAME(setIcon(_:forTab:));
+- (void)setIcon:(nullable NSString *)icon forPin:(ClairPinID)pinID NS_SWIFT_NAME(setIcon(_:forPin:));
 // Names the split holding the tab, as Arc does: its row shows the name in
 // place of its pages' chips (split-view spec, "Naming a split"). A pinned or
 // favorited split's name is its own, which -setName:forPinnedSplit: sets
@@ -927,6 +932,9 @@ NS_SWIFT_NAME(ClairTab)
 // The tab's custom name, which rows and the window's title show in place of
 // `title`, or nil. A bound tab's is its pin's.
 @property(nonatomic, readonly, copy, nullable) NSString *name;
+// The tab's custom icon, one emoji, which ClairUI shows in place of `favicon`,
+// or nil. A bound tab's is its pin's.
+@property(nonatomic, readonly, copy, nullable) NSString *customIcon;
 // The other tab of the tab's split, or ClairTabIDNone outside a split. A split
 // holds two tabs of one window, shown side by side; the active tab is the
 // focused pane. Its tabs are two Today tabs or a pinned or favorited split's,
@@ -965,6 +973,8 @@ NS_SWIFT_NAME(ClairPin)
 @property(nonatomic, readonly, copy) NSString *title;
 // The custom name, or nil.
 @property(nonatomic, readonly, copy, nullable) NSString *name;
+// The custom icon, one emoji, or nil.
+@property(nonatomic, readonly, copy, nullable) NSString *customIcon;
 // The page's icon when the bound tab was last at the pinned URL, or nil.
 @property(nonatomic, readonly, nullable) NSImage *icon;
 // The bound tab, or ClairTabIDNone while the pin's page isn't open.
@@ -1552,7 +1562,8 @@ NS_SWIFT_NAME(ClairBrowser)
 // -[ClairHost tabsInSpace:] counts it, Peeks included. The tab ends at
 // `index` and its Peek right after it.
 - (void)moveTab:(ClairTabID)tabID toIndex:(NSInteger)index NS_SWIFT_NAME(move(tab:to:));
-// Opens a copy of the tab, with its history, as Chromium's Duplicate does.
+// Opens a copy of the tab, with its history, as Chromium's Duplicate does, and
+// with its custom name and icon.
 - (void)duplicateTab:(ClairTabID)tabID NS_SWIFT_NAME(duplicate(tab:));
 // Mutes or unmutes the tab.
 - (void)setMuted:(BOOL)muted forTab:(ClairTabID)tabID NS_SWIFT_NAME(setMuted(_:tab:));
@@ -1675,16 +1686,16 @@ NS_SWIFT_NAME(ClairBrowser)
 - (void)closeSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(closeSplit(of:));
 // Sets the leading pane's share of the width, clamped to 0.05 to 0.95.
 - (void)setSplitRatio:(double)ratio ofTab:(ClairTabID)tabID NS_SWIFT_NAME(setSplitRatio(_:of:));
-// Opens a copy of the pin's page as a background Today tab, first in the
-// shown Space: a duplicate of its page while it's open, in whichever window
-// holds it, or a new tab at its pinned URL while it isn't, which stays not
-// open. Returns the copy's tab, which ClairUI passes to the calls above, or
-// ClairTabIDNone for an unknown pin, and in an incognito, guest or blank
-// window.
+// Opens a copy of the pin's page as a background Today tab, with the pin's
+// custom name and icon, first in the shown Space: a duplicate of its page while
+// it's open, in whichever window holds it, or a new tab at its pinned URL while
+// it isn't, which stays not open. Returns the copy's tab, which ClairUI passes
+// to the calls above, or ClairTabIDNone for an unknown pin, and in an
+// incognito, guest or blank window.
 - (ClairTabID)openCopyOfPin:(ClairPinID)pinID NS_SWIFT_NAME(openCopy(ofPin:));
 // Duplicate in a Today split's menu: opens a copy of each of its pages, as
-// -duplicateTab: does, as a new Today split with the same pane order and ratio,
-// unnamed, the pane matching the focused one focused, as the row directly below
+// -duplicateTab: does, as a new Today split with the same name, pane order and
+// ratio, the pane matching the focused one focused, as the row directly below
 // the split's, and shows it. Ignored for a tab outside a split.
 - (void)duplicateSplitOfTab:(ClairTabID)tabID NS_SWIFT_NAME(duplicateSplit(of:));
 // Duplicate in a pinned or favorited split's menu: the same, with a page that

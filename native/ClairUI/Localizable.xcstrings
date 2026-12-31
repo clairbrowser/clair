@@ -9662,6 +9662,9 @@
         }
       }
     },
+    "Change Icon…" : {
+      "comment" : "Menu item of a tab in the sidebar. Opens macOS's emoji picker, to choose the tab's icon."
+    },
     "Change Profile" : {
       "comment" : "Spaces menu item, with a submenu of the profiles the window's Space can use.",
       "localizations" : {
@@ -38815,6 +38818,9 @@
         }
       }
     },
+    "Remove Icon" : {
+      "comment" : "Menu item of a tab whose icon the user chose. Brings back its website's own icon."
+    },
     "Remove Link Rule" : {
       "comment" : "Tooltip and VoiceOver label of the button that removes a link rule.",
       "localizations" : {
@@ -45884,6 +45890,9 @@
           }
         }
       }
+    },
+    "Tab Icon" : {
+      "comment" : "What VoiceOver reads for the field that takes a tab's emoji icon."
     },
     "Tab was moved to %@" : {
       "comment" : "Notice after the Move to menu moves a tab to a Space the window doesn't show. The placeholder is that Space's name.",

@@ -40,19 +40,24 @@ enum PinsLogic {
     return pin.title
   }
 
-  /// The icon the row shows: the open page's while it's at the pinned URL,
-  /// or else the one kept from the pinned page.
-  static func icon(of pin: any ClairPin, tab: (any ClairTab)?) -> NSImage? {
-    if !isNavigatedAway(pin), let favicon = tab?.favicon {
-      return favicon
-    }
-    return pin.icon
+  /// The icon of a tab, wherever Clair shows the tab and not its page: the
+  /// custom one, or the page's (tab-icons spec).
+  static func icon(of tab: any ClairTab) -> TabIcon? {
+    TabIcon(emoji: tab.customIcon, favicon: tab.favicon)
   }
 
-  /// The icon at rest on the pin's row: the page's it shows, which away from
-  /// the pinned URL is the current page's, as its title is.
-  static func rowIcon(of pin: any ClairPin, tab: (any ClairTab)?) -> NSImage? {
-    if isNavigatedAway(pin), let tab { return tab.favicon }
+  /// The icon the pin shows: the custom one; or else the open page's while
+  /// it's at the pinned URL; or else the one kept from the pinned page.
+  static func icon(of pin: any ClairPin, tab: (any ClairTab)?) -> TabIcon? {
+    let page = isNavigatedAway(pin) ? nil : tab?.favicon
+    return TabIcon(emoji: pin.customIcon, favicon: page ?? pin.icon)
+  }
+
+  /// The icon at rest on the pin's row: the custom one, or the page's it
+  /// shows, which away from the pinned URL is the current page's, as its
+  /// title is.
+  static func rowIcon(of pin: any ClairPin, tab: (any ClairTab)?) -> TabIcon? {
+    if isNavigatedAway(pin), let tab { return TabIcon(emoji: pin.customIcon, favicon: tab.favicon) }
     return icon(of: pin, tab: tab)
   }
 
@@ -557,6 +562,8 @@ enum PinsLogic {
 
   enum MenuCommand: Equatable {
     case copyLink
+    case changeIcon
+    case removeIcon
     case rename
     case duplicate
     case mute
@@ -622,6 +629,21 @@ enum PinsLogic {
     title: String(
       localized: "Duplicate", bundle: #bundle,
       comment: "Menu item of a tab or folder in the sidebar. Makes a copy of it."), command: .duplicate)
+  /// Change Icon…, and Remove Icon for a tab that has one of its own
+  /// (tab-icons spec).
+  private static func icon(isCustom: Bool) -> [MenuItem] {
+    let change = MenuItem(
+      title: String(
+        localized: "Change Icon…", bundle: #bundle,
+        comment: "Menu item of a tab in the sidebar. Opens macOS's emoji picker, to choose the tab's icon."),
+      command: .changeIcon)
+    let remove = MenuItem(
+      title: String(
+        localized: "Remove Icon", bundle: #bundle,
+        comment: "Menu item of a tab whose icon the user chose. Brings back its website's own icon."),
+      command: .removeIcon)
+    return isCustom ? [change, remove] : [change]
+  }
   private static let rename = MenuItem(
     title: String(localized: "Rename…", bundle: #bundle, comment: "Menu item that starts renaming the thing it's on."),
     command: .rename)
@@ -697,31 +719,32 @@ enum PinsLogic {
 
   /// A Today tab's menu (sidebar spec, "Today tab menu"): nil entries are
   /// dividers. Incognito and guest windows (`canPin` false) have no Pin Tab,
-  /// Rename… or Move to ›.
-  static func todayMenu(sound: Sound, canPin: Bool) -> [MenuItem?] {
+  /// Change Icon…, Rename… or Move to ›. `hasIcon` is whether it has a custom
+  /// icon.
+  static func todayMenu(sound: Sound, canPin: Bool, hasIcon: Bool = false) -> [MenuItem?] {
     joined([
       [copyLink] + (canPin ? [pinTab] : []),
-      (canPin ? [rename] : []) + [mute(sound)],
+      (canPin ? icon(isCustom: hasIcon) + [rename] : []) + [mute(sound)],
       [splitWithTab, duplicate] + (canPin ? [moveTo] : []),
       [closeTab, closeTabsBelow],
     ])
   }
 
   /// A pinned tab's menu (pinned-tabs spec, "Pinned tab menu").
-  static func pinnedMenu(sound: Sound) -> [MenuItem?] {
+  static func pinnedMenu(sound: Sound, hasIcon: Bool = false) -> [MenuItem?] {
     joined([
       [copyLink],
-      [rename, mute(sound), editPinnedPage],
+      icon(isCustom: hasIcon) + [rename, mute(sound), editPinnedPage],
       [splitWithTab, duplicate, moveTo],
       [removePin],
     ])
   }
 
   /// A favorite's menu (favorites spec, "Favorite menu").
-  static func favoriteMenu(sound: Sound) -> [MenuItem?] {
+  static func favoriteMenu(sound: Sound, hasIcon: Bool = false) -> [MenuItem?] {
     joined([
       [copyLink],
-      [rename, mute(sound), editPinnedPage],
+      icon(isCustom: hasIcon) + [rename, mute(sound), editPinnedPage],
       [splitWithTab, duplicate],
       [removeFavorite],
     ])

@@ -25,7 +25,7 @@ final class ClairUIMain: NSObject, ClairUIEntryPoint {
   /// A page's favicon for an item of Chromium's Bookmarks and History menus,
   /// as in Clair's own.
   static func menuImage(for favicon: NSImage) -> NSImage {
-    HistoryMenuBuilder.icon(favicon)
+    HistoryMenuBuilder.icon(.favicon(favicon))
   }
 
   /// Clair's wording that the engine shows or stores, from the catalog like

@@ -723,6 +723,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     model.spaceHeaderEdit = nil
     model.newSpaceForm = nil
     model.renaming = nil
+    model.iconEdit = nil
     // A switch closes the command bar (spaces spec, "Showing a Space that has
     // no tab here"), also when no other tab becomes active, as between two
     // Spaces the window shows no tab in. The engine asks for it again after
@@ -841,6 +842,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// The window's rows were added, closed or moved, or it shows another
   /// Space.
   private func tabsChanged() {
+    endIconEditOfUnlisted()
     // A Peek opened, closed or expanded, or a split changed.
     showPages()
     devToolsDidChange()
@@ -1678,11 +1680,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   }
 
   /// Reveals a hidden sidebar over the page for the New Space form, a
-  /// Space's name field or the icon picker, and leaves it hidden: it stays
+  /// Space's name field or an icon's picker, and leaves it hidden: it stays
   /// out while they're up (`BrowserWindowModel.sidebarHold`). Before any
   /// shows, so that the sidebar is in its panel when a field takes the
   /// keyboard.
-  private func revealSidebarForEditing() {
+  func revealSidebarForEditing() {
     if model.sidebar.isHidden, !model.sidebar.isRevealed {
       model.sidebar.isRevealed = true
     }
@@ -1692,6 +1694,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     guard model.showsSpaces else { return }
     revealSidebarForEditing()
     model.spaceHeaderEdit = nil
+    model.iconEdit = nil
     // The popup starts on the profile of the Space shown before.
     model.newSpaceForm = NewSpaceFormState(profileID: model.spaces.defaultProfile(after: model.shownSpaceID))
   }
@@ -1714,6 +1717,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     guard model.shownSpace != nil else { return }
     revealSidebarForEditing()
     model.newSpaceForm = nil
+    model.iconEdit = nil
     model.spaceHeaderEdit = .renaming
   }
 
@@ -1721,6 +1725,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     guard model.shownSpace != nil else { return }
     revealSidebarForEditing()
     model.newSpaceForm = nil
+    model.iconEdit = nil
     model.spaceHeaderEdit = .icon
   }
 

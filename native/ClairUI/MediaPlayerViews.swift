@@ -257,8 +257,8 @@ final class MediaPlayerCardView: ElementView {
     // A spinner while it loads without a favicon, as its row, then a blank
     // square.
     icon.icon =
-      if let favicon = tab.favicon {
-        .favicon(favicon)
+      if let tabIcon = PinsLogic.icon(of: tab) {
+        PageIconView.Icon(tabIcon)
       } else if tab.isLoading {
         .spinner
       } else {

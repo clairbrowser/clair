@@ -39,7 +39,7 @@ Keeping an empty name SHALL remove the custom name, so the row shows the page's 
 - **THEN** the row shows the page's title again
 
 ### Requirement: A name lasts as long as the tab
-A custom name SHALL stay through navigation, to any site, through pinning and unpinning, Move to › and relaunches that restore the tab, until the user clears it. Duplicate SHALL give the new tab no custom name. The page's own title SHALL not change.
+A custom name SHALL stay through navigation, to any site, through pinning and unpinning, Move to › and relaunches that restore the tab, until the user clears it. Duplicate SHALL give the new tab the custom name too, which is then its own. The page's own title SHALL not change.
 
 #### Scenario: Navigating
 - **WHEN** the tab named "Fruit Co" follows a link to another site
@@ -52,6 +52,18 @@ A custom name SHALL stay through navigation, to any site, through pinning and un
 #### Scenario: Relaunch
 - **WHEN** the user quits with a Today tab named "Fruit Co", and relaunches with tabs restored
 - **THEN** the tab's row reads "Fruit Co"
+
+#### Scenario: Duplicate
+- **WHEN** the user chooses Duplicate on the tab named "Fruit Co"
+- **THEN** the new tab's row reads "Fruit Co" too
+
+#### Scenario: Renaming the copy
+- **WHEN** the user then renames the copy "Fruit Co 2"
+- **THEN** the first tab's row still reads "Fruit Co"
+
+#### Scenario: Duplicating a pinned tab whose page isn't open
+- **WHEN** the user chooses Duplicate on the pinned tab named "Docs", whose page isn't open
+- **THEN** the new Today tab's row reads "Docs"
 
 ### Requirement: Titles in tooltips
 Resting the pointer for about 2 seconds on the row of a tab, pinned tab, split or folder, or on a favorite's tile, SHALL show its title in full in a tooltip: the name the row shows, or else its page's title, cut off in the row or not. Each chip of a split without a name, and each half of a favorited split's tile, SHALL show its own page's.

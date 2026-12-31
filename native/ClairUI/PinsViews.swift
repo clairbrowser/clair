@@ -28,6 +28,12 @@ protocol PinActions: AnyObject {
   func duplicate(pin pinID: PinID)
   func setMuted(_ muted: Bool, pin pinID: PinID)
   func movePin(_ pinID: PinID, toSpace spaceID: SpaceID)
+  /// Opens the emoji picker at the row's or tile's icon.
+  func beginChangingIcon(of target: TabIconTarget)
+  /// Gives it `icon`, an emoji, or with nil its page's again.
+  func setIcon(_ icon: String?, for target: TabIconTarget)
+  /// The emoji picker's edit ended.
+  func endChangingIcon(of target: TabIconTarget)
   /// Turns a row's title into a field.
   func beginRenaming(_ rename: RowRename)
   /// The field closed: Return keeps `change`, anything else cancels.
@@ -159,7 +165,8 @@ extension PinMenus {
     pin: any ClairPin, tab: (any ClairTab)?, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     items(
-      PinsLogic.pinnedMenu(sound: PinsLogic.Sound(of: tab)), pin: pin, moveTargets: moveTargets, actions: actions)
+      PinsLogic.pinnedMenu(sound: PinsLogic.Sound(of: tab), hasIcon: pin.customIcon != nil), pin: pin,
+      moveTargets: moveTargets, actions: actions)
   }
 }
 
@@ -207,6 +214,8 @@ enum PinMenus {
     let pinID = pin.pinID
     switch command {
     case .copyLink: actions?.copyLink(ofPin: pinID)
+    case .changeIcon: actions?.beginChangingIcon(of: .pin(pinID))
+    case .removeIcon: actions?.setIcon(nil, for: .pin(pinID))
     case .rename:
       if pin.isFavorite {
         actions?.renameFavorite(pinID)

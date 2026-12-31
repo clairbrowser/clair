@@ -514,6 +514,23 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
   clair::SetPinName(PinIDOf(pinID), base::SysNSStringToUTF8(name ?: @""));
 }
 
+- (void)setIcon:(NSString*)icon forTab:(ClairTabID)tabID {
+  CHECK([NSThread isMainThread]);
+  tabs::TabInterface* tab = TabOf(tabID);
+  // A blank window's tabs take none from the user. One moved there, by an
+  // extension, keeps its own, and so does its copy.
+  if (ClairSpaceTabs* lists =
+          tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
+      lists && !ClairSpaceTabs::IsBlankSpace(lists->SpaceOf(tab))) {
+    lists->SetIcon(tab, base::SysNSStringToUTF8(icon ?: @""));
+  }
+}
+
+- (void)setIcon:(NSString*)icon forPin:(ClairPinID)pinID {
+  CHECK([NSThread isMainThread]);
+  clair::SetPinIcon(PinIDOf(pinID), base::SysNSStringToUTF8(icon ?: @""));
+}
+
 // (split-view spec, "Naming a split")
 - (void)setSplitName:(NSString*)name forTab:(ClairTabID)tabID {
   CHECK([NSThread isMainThread]);

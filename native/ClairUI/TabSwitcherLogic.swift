@@ -276,7 +276,8 @@ struct SwitcherCard: Identifiable {
   /// The title or custom name; empty for a split, whose card shows both
   /// favicons with no title.
   let title: String
-  let favicons: [NSImage?]
+  /// Each page's tab's icon.
+  let favicons: [TabIcon?]
   /// What VoiceOver and the runtime suite read: the title, or a split's
   /// two.
   let label: String
@@ -301,11 +302,11 @@ struct SwitcherCard: Identifiable {
       let panes = tab.isLeadingPane ? [tab, partner] : [partner, tab]
       return SwitcherCard(
         id: rowID, paneIDs: panes.map(\.tabID), leadingShare: panes[0].splitRatio, title: "",
-        favicons: panes.map(\.favicon), label: panes.map(name).joined(separator: ", "),
+        favicons: panes.map { PinsLogic.icon(of: $0) }, label: panes.map(name).joined(separator: ", "),
         indicators: tab.indicators.union(partner.indicators))
     }
     return SwitcherCard(
-      id: rowID, paneIDs: [rowID], title: name(tab), favicons: [tab.favicon], label: name(tab),
+      id: rowID, paneIDs: [rowID], title: name(tab), favicons: [PinsLogic.icon(of: tab)], label: name(tab),
       indicators: tab.indicators)
   }
 }

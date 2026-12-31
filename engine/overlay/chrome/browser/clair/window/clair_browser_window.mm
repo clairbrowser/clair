@@ -1882,6 +1882,11 @@ tabs::TabInterface* ClairBrowserWindow::DuplicateTab(tabs::TabInterface* tab,
   tabs::TabInterface* copied =
       copy ? tabs::TabInterface::MaybeGetFromContents(copy) : nullptr;
   if (copied && space_tabs_) {
+    if (lists) {
+      space_tabs_->SetLookOfCopy(copied, lists->LookOf(tab));
+      // The copy became the active tab before it had its name.
+      UpdateTitleBar();
+    }
     // A pinned tab's or favorite's copy is a Today tab at the top.
     if (bound) {
       space_tabs_->MoveTab(copied, 0);

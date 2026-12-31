@@ -469,9 +469,9 @@ final class PageHeaderView: TitleBarAreaView {
       paneTabID != nil
       ? SplitLogic.paneMenu(isLeading: slot == .pane(0))
       : SplitLogic.singlePageMenu(shown: tabID, today: model.tabs)
-    let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
+    let tabs = Dictionary(model.allTabs.map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
     let isOtherPane = pane.isOther
-    return SplitButtonView.menu(entries, icon: { favicons[$0]?.favicon }) { [weak self] entry in
+    return SplitButtonView.menu(entries, icon: { tabs[$0].flatMap(PinsLogic.icon(of:)) }) { [weak self] entry in
       guard let actions = self?.actions else { return }
       if isOtherPane { actions.focusPane(tabID) }
       switch entry {

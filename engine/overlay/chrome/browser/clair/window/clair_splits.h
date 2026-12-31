@@ -179,11 +179,12 @@ class ClairSplits : public TabStripModelObserver {
   // favorited split with `partner`.
   static bool IsLonePinnedPage(const tabs::TabInterface* tab,
                                const tabs::TabInterface* partner);
-  // `copies`, leading first, as a new Today split with `ratio`, the row right
-  // below `above`'s, or the first of Today without it, the copy at
+  // `copies`, leading first, as a new Today split with `ratio` and `name`, the
+  // row right below `above`'s, or the first of Today without it, the copy at
   // `focus_index` focused.
   void MakeDuplicate(const std::vector<tabs::TabInterface*>& copies,
                      double ratio,
+                     const std::string& name,
                      size_t focus_index,
                      tabs::TabInterface* above);
   // Both panes of the shown split are visible, and a page leaving it isn't

@@ -116,6 +116,10 @@
 }
 - (void)setName:(NSString*)name forPin:(ClairPinID)pinID {
 }
+- (void)setIcon:(NSString*)icon forTab:(ClairTabID)tabID {
+}
+- (void)setIcon:(NSString*)icon forPin:(ClairPinID)pinID {
+}
 - (void)setSplitName:(NSString*)name forTab:(ClairTabID)tabID {
 }
 - (void)setName:(NSString*)name forPinnedSplit:(ClairPinnedSplitID)splitID {

@@ -125,11 +125,12 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // bound to before Remove Pin, so that Restore Last Closed Tab binds it again.
   // Bound or not is ClairSpaceTabs::bound_'s.
   std::string pin;
-  // The tab's custom name while it isn't bound; a bound tab's is its pin's.
-  std::string name;
+  // The tab's custom name and icon while it isn't bound; a bound tab's are its
+  // pin's.
+  clair::TabLook look;
   // What the session holds for the two; nullopt when unknown.
   std::optional<std::string> written_pin;
-  std::optional<std::string> written_name;
+  std::optional<clair::TabLook> written_look;
   // The name of the split the tab is a pane of, which its partner carries too,
   // and what the session holds for it. A tab that left its split by closing its
   // partner keeps it, unshown.
@@ -366,7 +367,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                          spaceID:(NSString*)spaceID
                        browserID:(ClairBrowserID)browserID
                            pinID:(NSString*)pinID
-                            name:(NSString*)name
+                            look:(const clair::TabLook&)look
                   splitPartnerID:(ClairTabID)splitPartnerID
                    isLeadingPane:(BOOL)isLeadingPane
                       splitRatio:(double)splitRatio
@@ -402,6 +403,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize browserID = _browserID;
 @synthesize pinID = _pinID;
 @synthesize name = _name;
+@synthesize customIcon = _customIcon;
 @synthesize splitPartnerID = _splitPartnerID;
 @synthesize isLeadingPane = _isLeadingPane;
 @synthesize splitRatio = _splitRatio;
@@ -413,7 +415,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
                          spaceID:(NSString*)spaceID
                        browserID:(ClairBrowserID)browserID
                            pinID:(NSString*)pinID
-                            name:(NSString*)name
+                            look:(const clair::TabLook&)look
                   splitPartnerID:(ClairTabID)splitPartnerID
                    isLeadingPane:(BOOL)isLeadingPane
                       splitRatio:(double)splitRatio
@@ -428,7 +430,9 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     _spaceID = [spaceID copy];
     _browserID = browserID;
     _pinID = [pinID copy];
-    _name = [name copy];
+    _name = look.name.empty() ? nil : base::SysUTF8ToNSString(look.name);
+    _customIcon =
+        look.icon.empty() ? nil : base::SysUTF8ToNSString(look.icon);
     const GURL& url = contents->GetVisibleURL();
     _tabID = clair::TabIDOf(contents);
     _url = url.is_valid() ? net::NSURLWithGURL(url) : nil;
@@ -502,6 +506,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize url = _url;
 @synthesize title = _title;
 @synthesize name = _name;
+@synthesize customIcon = _customIcon;
 @synthesize icon = _icon;
 @synthesize tabID = _tabID;
 @synthesize tabs = _tabs;
@@ -527,7 +532,10 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     if (_title.length == 0) {
       _title = base::SysUTF16ToNSString(url_formatter::FormatUrl(pin.url));
     }
-    _name = pin.name.empty() ? nil : base::SysUTF8ToNSString(pin.name);
+    _name =
+        pin.look.name.empty() ? nil : base::SysUTF8ToNSString(pin.look.name);
+    _customIcon =
+        pin.look.icon.empty() ? nil : base::SysUTF8ToNSString(pin.look.icon);
     _icon = store->IconOf(pin.id);
     _tabs = [tabs copy] ?: @[];
     _tabID = _tabs.count ? _tabs.firstObject.tabID : ClairTabIDNone;
@@ -904,15 +912,15 @@ std::string ClairSpaceTabs::WindowTag(content::WebContents* contents) {
 // static
 void ClairSpaceTabs::SetRestoredPinTag(content::WebContents* contents,
                                        const std::string& pin,
-                                       const std::string& name) {
+                                       const clair::TabLook& look) {
   if (!contents) {
     return;
   }
   SpaceTag* tag = EnsureTag(contents);
   tag->pin = pin;
-  tag->name = name;
+  tag->look = look;
   tag->written_pin = pin;
-  tag->written_name = name;
+  tag->written_look = look;
 }
 
 // static
@@ -977,8 +985,12 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   if (!pin.empty()) {
     tags[clair::kPinSessionKey] = pin;
   }
-  if (std::string name = lists->NameOf(tab); !name.empty()) {
-    tags[clair::kNameSessionKey] = name;
+  const clair::TabLook look = lists->LookOf(tab);
+  if (!look.name.empty()) {
+    tags[clair::kNameSessionKey] = look.name;
+  }
+  if (!look.icon.empty()) {
+    tags[clair::kIconSessionKey] = look.icon;
   }
   // (split-view spec, "Naming a split")
   if (!tag->split_name.empty()) {
@@ -1352,14 +1364,18 @@ std::vector<tabs::TabInterface*> ClairSpaceTabs::FavoriteTabs() const {
   return result;
 }
 
-std::string ClairSpaceTabs::NameOf(const tabs::TabInterface* tab) const {
+clair::TabLook ClairSpaceTabs::LookOf(const tabs::TabInterface* tab) const {
   const std::string pin = PinOf(tab);
   if (!pin.empty()) {
     const clair::Pin* record = clair::ClairPinStore::Get()->Find(pin);
-    return record ? record->name : std::string();
+    return record ? record->look : clair::TabLook();
   }
   SpaceTag* tag = tab ? GetTag(tab->GetContents()) : nullptr;
-  return tag ? tag->name : std::string();
+  return tag ? tag->look : clair::TabLook();
+}
+
+std::string ClairSpaceTabs::NameOf(const tabs::TabInterface* tab) const {
+  return LookOf(tab).name;
 }
 
 void ClairSpaceTabs::SetName(tabs::TabInterface* tab, const std::string& name) {
@@ -1376,13 +1392,39 @@ void ClairSpaceTabs::SetName(tabs::TabInterface* tab, const std::string& name) {
     return;
   }
   SpaceTag* tag = EnsureTag(tab->GetContents());
-  if (tag->name == cut) {
+  if (tag->look.name == cut) {
     return;
   }
-  tag->name = cut;
+  tag->look.name = cut;
   TabChanged(tab->GetContents());
   // Its session tags are written with its list.
   ListChanged(SpaceOf(tab));
+}
+
+void ClairSpaceTabs::SetIcon(tabs::TabInterface* tab, const std::string& icon) {
+  if (!tab || !is_regular()) {
+    return;
+  }
+  const std::string pin = PinOf(tab);
+  if (!pin.empty()) {
+    clair::ClairPinStore::Get()->SetCustomIcon(pin, icon);
+    return;
+  }
+  SpaceTag* tag = EnsureTag(tab->GetContents());
+  std::string cleaned = clair::ClairSpaceStore::CleanIcon(icon);
+  if (tag->look.icon == cleaned) {
+    return;
+  }
+  tag->look.icon = std::move(cleaned);
+  TabChanged(tab->GetContents());
+  // Its session tags are written with its list.
+  ListChanged(SpaceOf(tab));
+}
+
+void ClairSpaceTabs::SetLookOfCopy(tabs::TabInterface* copy,
+                                   const clair::TabLook& look) {
+  SetName(copy, look.name);
+  SetIcon(copy, look.icon);
 }
 
 namespace {
@@ -1562,7 +1604,6 @@ id<ClairTab> ClairSpaceTabs::Snapshot(content::WebContents* contents) const {
     }
   }
   const std::string pin = PinOf(tab);
-  const std::string name = NameOf(tab);
   const std::string split_name = SplitNameOf(tab);
   tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
   return [[ClairChromiumTab alloc]
@@ -1572,7 +1613,7 @@ id<ClairTab> ClairSpaceTabs::Snapshot(content::WebContents* contents) const {
                spaceID:base::SysUTF8ToNSString(SpaceOf(tab))
              browserID:browser_id
                  pinID:pin.empty() ? nil : base::SysUTF8ToNSString(pin)
-                  name:name.empty() ? nil : base::SysUTF8ToNSString(name)
+                  look:LookOf(tab)
         splitPartnerID:partner ? clair::TabIDOf(partner->GetContents())
                                : ClairTabIDNone
          isLeadingPane:partner && ClairSplits::IsLeading(tab)
@@ -1791,13 +1832,13 @@ bool ClairSpaceTabs::Bind(tabs::TabInterface* tab, const std::string& pin) {
   if (IsShownInAWindow(tab)) {
     store->SetShown(pin, true);
   }
-  // The name moves into the record.
-  if (!tag->name.empty()) {
-    if (record->name.empty()) {
-      store->SetName(pin, tag->name);
-    }
-    tag->name.clear();
+  // The name moves into the record, which keeps its own. The icon doesn't: a
+  // new pin has it already, and a tab Restore Last Closed Tab brings back may
+  // carry one the user has removed from the pin since.
+  if (!tag->look.name.empty() && record->look.name.empty()) {
+    store->SetName(pin, tag->look.name);
   }
+  tag->look = clair::TabLook();
   changed_bound_.insert(tab->GetHandle());
   clair::PinsChanged(record->container);
   TabChanged(contents);
@@ -1877,9 +1918,9 @@ std::string ClairSpaceTabs::OwnSpace() const {
 
 namespace {
 
-// What a new pin takes from `tab`: its URL, title and custom name.
+// What a new pin takes from `tab`: its URL, title, and custom name and icon.
 clair::ClairPinStore::NewPin NewPinFrom(tabs::TabInterface* tab,
-                                        const std::string& name) {
+                                        const clair::TabLook& look) {
   content::WebContents* contents = tab->GetContents();
   content::NavigationEntry* entry =
       contents->GetController().GetLastCommittedEntry();
@@ -1887,7 +1928,7 @@ clair::ClairPinStore::NewPin NewPinFrom(tabs::TabInterface* tab,
   pin.url = entry && !entry->IsInitialEntry() ? entry->GetURL()
                                               : contents->GetVisibleURL();
   pin.title = base::UTF16ToUTF8(contents->GetTitle());
-  pin.name = name;
+  pin.look = look;
   return pin;
 }
 
@@ -1921,7 +1962,7 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const std::string split = store->CreateSplit(
       container, index, ClairSplits::RatioOf(lead),
-      NewPinFrom(lead, lead_tag->name), NewPinFrom(trail, trail_tag->name),
+      NewPinFrom(lead, lead_tag->look), NewPinFrom(trail, trail_tag->look),
       SplitNameOf(lead));
   const std::vector<const clair::Pin*> pins = store->PinsOfSplit(split);
   if (pins.size() != 2) {
@@ -1931,8 +1972,8 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
   const std::string trail_pin = pins[1]->id;
   TakeIcon(lead, lead_pin);
   TakeIcon(trail, trail_pin);
-  lead_tag->name.clear();
-  trail_tag->name.clear();
+  lead_tag->look = clair::TabLook();
+  trail_tag->look = clair::TabLook();
   // The split's name is the pinned split's now.
   lead_tag->split_name.clear();
   trail_tag->split_name.clear();
@@ -1957,7 +1998,7 @@ std::string ClairSpaceTabs::PinTab(tabs::TabInterface* tab,
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const std::string pin =
       store->Create(container, index, url, base::UTF16ToUTF8(contents->GetTitle()),
-                    tag->name);
+                    tag->look);
   if (pin.empty()) {
     return pin;
   }
@@ -1968,7 +2009,7 @@ std::string ClairSpaceTabs::PinTab(tabs::TabInterface* tab,
       store->SetIcon(pin, image.ToNSImage());
     }
   }
-  tag->name.clear();
+  tag->look = clair::TabLook();
   Bind(tab, pin);
   return pin;
 }
@@ -1983,12 +2024,12 @@ bool ClairSpaceTabs::PinBeside(tabs::TabInterface* tab,
   }
   SpaceTag* tag = EnsureTag(tab->GetContents());
   const std::string added = clair::ClairPinStore::Get()->AddToNewSplit(
-      pin, NewPinFrom(tab, tag->name), leading);
+      pin, NewPinFrom(tab, tag->look), leading);
   if (added.empty()) {
     return false;
   }
   TakeIcon(tab, added);
-  tag->name.clear();
+  tag->look = clair::TabLook();
   Bind(tab, added);
   return true;
 }
@@ -2001,9 +2042,9 @@ void ClairSpaceTabs::UnbindToToday(tabs::TabInterface* tab,
     return;
   }
   const clair::Pin* record = clair::ClairPinStore::Get()->Find(pin);
-  const std::string name = record ? record->name : std::string();
+  const clair::TabLook look = record ? record->look : clair::TabLook();
   Unbind(tab, /*keep_tag=*/false);
-  EnsureTag(tab->GetContents())->name = name;
+  EnsureTag(tab->GetContents())->look = look;
   ListInToday(tab, space, index);
   changed_bound_.erase(tab->GetHandle());
 }
@@ -2317,7 +2358,7 @@ void ClairSpaceTabs::EndMove(tabs::TabInterface* tab) {
     tag->written_rank = -1;
     tag->written_window.clear();
     tag->written_pin.reset();
-    tag->written_name.reset();
+    tag->written_look.reset();
   }
   if (!PinOf(tab).empty()) {
     changed_bound_.insert(tab->GetHandle());
@@ -2649,13 +2690,13 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   SpaceTag* tag = EnsureTag(contents);
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
   const std::string group = GroupOf(contents);
-  // Its pin and its name.
+  // Its pin, and its name and icon.
   const std::string pin = SessionPinOf(tab);
-  const std::string name = NameOf(tab);
+  const clair::TabLook look = LookOf(tab);
   if (!service || !browser ||
       (tag->written_space == space && tag->written_rank == rank &&
        tag->written_window == group && tag->written_pin == pin &&
-       tag->written_name == name &&
+       tag->written_look == look &&
        tag->written_split_name == tag->split_name)) {
     return;
   }
@@ -2675,10 +2716,13 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
     service->AddTabExtraData(window_id, tab_id, clair::kWindowSessionKey,
                              group);
   }
-  // Written even when empty, so an unpinned or unnamed tab doesn't come back
-  // with what it had.
+  // Written even when empty, so a tab unpinned, or left without its name or
+  // icon, doesn't come back with what it had.
   service->AddTabExtraData(window_id, tab_id, clair::kPinSessionKey, pin);
-  service->AddTabExtraData(window_id, tab_id, clair::kNameSessionKey, name);
+  service->AddTabExtraData(window_id, tab_id, clair::kNameSessionKey,
+                           look.name);
+  service->AddTabExtraData(window_id, tab_id, clair::kIconSessionKey,
+                           look.icon);
   // (split-view spec, "Naming a split")
   service->AddTabExtraData(window_id, tab_id, clair::kSplitNameSessionKey,
                            tag->split_name);
@@ -2686,7 +2730,7 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   tag->written_rank = rank;
   tag->written_window = group;
   tag->written_pin = pin;
-  tag->written_name = name;
+  tag->written_look = look;
   tag->written_split_name = tag->split_name;
 }
 
@@ -2737,7 +2781,7 @@ void ClairSpaceTabs::OnTabStripModelChanged(
         new_tag->space = old_tag->space;
         new_tag->rank = old_tag->rank;
         new_tag->pin = old_tag->pin;
-        new_tag->name = old_tag->name;
+        new_tag->look = old_tag->look;
         new_tag->split_name = old_tag->split_name;
       }
       ListChanged(SpaceOf(replace->tab));
@@ -3089,7 +3133,7 @@ tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
                                    const std::string& space,
                                    int rank,
                                    const std::string& pin = std::string(),
-                                   const std::string& name = std::string(),
+                                   const TabLook& look = TabLook(),
                                    base::Time last_active = base::Time()) {
   Profile* profile = window->browser()->GetProfile();
   content::WebContents::CreateParams create_params(profile);
@@ -3099,8 +3143,8 @@ tabs::TabInterface* OpenTabInSpace(ClairBrowserWindow* window,
   // Its Space and place, before it joins the strip, as a restored tab's, and
   // the pin it's bound to.
   ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
-  if (!pin.empty() || !name.empty()) {
-    ClairSpaceTabs::SetRestoredPinTag(contents.get(), pin, name);
+  if (!pin.empty() || look != TabLook()) {
+    ClairSpaceTabs::SetRestoredPinTag(contents.get(), pin, look);
   }
   contents->GetController().LoadURL(
       url.is_valid() ? url : GURL(chrome::kChromeUINewTabURL),
@@ -3245,20 +3289,21 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               const std::string previous = group->shown_space();
               const GURL url = row->GetContents()->GetVisibleURL();
               const int this_rank = rank++;
-              // A bound tab reopens bound to its pin, and a tab keeps its name.
+              // A bound tab reopens bound to its pin, and a tab keeps its name
+              // and icon.
               ClairSpaceTabs* lists =
                   ClairSpaceTabs::ForWebContents(row->GetContents());
               const std::string pin =
                   lists ? lists->PinOf(row) : std::string();
-              const std::string name =
-                  lists && pin.empty() ? lists->NameOf(row) : std::string();
+              const TabLook look =
+                  lists && pin.empty() ? lists->LookOf(row) : TabLook();
               // The profile is loaded, so the member comes at once.
               group->EnsureMember(
                   profile,
                   base::BindOnce(
                       [](tabs::TabHandle handle, GURL url, std::string space,
                          int rank, bool shown, std::string previous,
-                         std::string pin, std::string name,
+                         std::string pin, TabLook look,
                          base::Time last_active,
                          base::WeakPtr<ClairBrowserWindow> holder,
                          scoped_refptr<base::RefCountedData<
@@ -3279,7 +3324,7 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                           }
                         }
                         tabs::TabInterface* reopened = OpenTabInSpace(
-                            member, url, space, rank, pin, name, last_active);
+                            member, url, space, rank, pin, look, last_active);
                         if (reopened) {
                           reopened_of->data[handle] = reopened->GetHandle();
                         }
@@ -3302,7 +3347,7 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                         CloseReopened(handle);
                       },
                       handle, url, space, this_rank, shown, previous, pin,
-                      name, unfocused.contains(handle) ? before : base::Time(),
+                      look, unfocused.contains(handle) ? before : base::Time(),
                       holder->GetWeakPtr(), reopened_of));
             }
             for (const SplitPanes& split : splits) {
@@ -4003,6 +4048,10 @@ void SetPinName(const std::string& pin, const std::string& name) {
   UpdateWindowTitles();
 }
 
+void SetPinIcon(const std::string& pin, const std::string& icon) {
+  ClairPinStore::Get()->SetCustomIcon(pin, icon);
+}
+
 namespace {
 
 // When a page that opens for `pin`, a pane of `split`, counts as looked at: at
@@ -4040,7 +4089,7 @@ void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
       tabs::TabInterface* tab = lists->BoundTab(pane->id);
       if (!tab) {
         tab = OpenTabInSpace(window, pane->url, std::string(), -1, pane->id,
-                             std::string(),
+                             TabLook(),
                              LastActiveTimeInSplit(lists, *pane, *split, now));
       }
       if (tab) {
@@ -4116,7 +4165,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
         lists->UnbindToToday(tab, space, at);
       } else {
         tab = OpenTabInSpace(home, pins[i]->url, space, at, std::string(),
-                             pins[i]->name, last_active[i]);
+                             pins[i]->look, last_active[i]);
         lists->TabOpened(tab);
       }
       if (tab) {
@@ -4155,10 +4204,10 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   }
   // A pin without a page opens one, in the background.
   const GURL url = record->url;
-  const std::string name = record->name;
+  const TabLook look = record->look;
   store->Remove(pin, /*remember=*/false);
   lists->TabOpened(
-      OpenTabInSpace(window, url, space, index, std::string(), name));
+      OpenTabInSpace(window, url, space, index, std::string(), look));
 }
 
 bool SplitPinWithTab(ClairBrowserWindow* window,
@@ -4183,7 +4232,7 @@ bool SplitPinWithTab(ClairBrowserWindow* window,
   const tabs::TabHandle handle = tab->GetHandle();
   tabs::TabInterface* page = lists->BoundTab(pin);
   if (!page) {
-    page = OpenTabInSpace(window, url, std::string(), -1, pin, std::string());
+    page = OpenTabInSpace(window, url, std::string(), -1, pin);
   }
   window->ShowPinnedSplit(tab_leading ? handle.Get() : page,
                           tab_leading ? page : handle.Get(), /*ratio=*/0.5);

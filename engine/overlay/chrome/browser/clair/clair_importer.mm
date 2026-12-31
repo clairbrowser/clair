@@ -787,7 +787,7 @@ tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
   ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
   if (!tab.name.empty()) {
     ClairSpaceTabs::SetRestoredPinTag(contents.get(), std::string(),
-                                      tab.name);
+                                      {.name = tab.name});
   }
   std::unique_ptr<content::NavigationEntry> entry =
       content::NavigationController::CreateNavigationEntry(
@@ -1368,7 +1368,8 @@ class ClairImport {
           continue;
         }
         const std::string id = store->Create(container, end, item.tab.url,
-                                             item.tab.title, item.tab.name);
+                                             item.tab.title,
+                                             {.name = item.tab.name});
         if (!id.empty()) {
           urls.insert(item.tab.url);
           pin_urls_.emplace_back(id, item.tab.url);
@@ -1387,8 +1388,9 @@ class ClairImport {
           continue;
         }
         const std::string split = store->CreateSplit(
-            container, end, item.ratio, {lead.url, lead.title, lead.name},
-            {trail.url, trail.title, trail.name}, std::string_view());
+            container, end, item.ratio,
+            {lead.url, lead.title, {.name = lead.name}},
+            {trail.url, trail.title, {.name = trail.name}}, std::string_view());
         if (split.empty()) {
           continue;
         }

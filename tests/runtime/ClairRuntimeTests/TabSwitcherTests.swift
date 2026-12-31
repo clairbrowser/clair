@@ -209,8 +209,8 @@ final class TabSwitcherTests: NativeWindowTestCase {
     XCTAssertEqual(
       browser.menuTitles(of: today),
       [
-        "Copy Link", "Pin Tab", "|", "Rename…", "Mute", "|", "Split with Tab", "Duplicate", "Move to", "|",
-        "Close Tab", "Close Tabs Below",
+        "Copy Link", "Pin Tab", "|", "Change Icon…", "Rename…", "Mute", "|", "Split with Tab", "Duplicate", "Move to",
+        "|", "Close Tab", "Close Tabs Below",
       ],
       "The Today tab's menu isn't in its groups")
 
@@ -223,8 +223,8 @@ final class TabSwitcherTests: NativeWindowTestCase {
     XCTAssertEqual(
       browser.menuTitles(of: pin),
       [
-        "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "Move to", "|",
-        "Remove Pin",
+        "Copy Link", "|", "Change Icon…", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate",
+        "Move to", "|", "Remove Pin",
       ],
       "The pinned tab's menu isn't in its groups")
     try browser.chooseOnScreen("Remove Pin", inMenuOf: pin)

@@ -41,6 +41,7 @@ final class FakeTab: NSObject, ClairTab {
   let browserID: BrowserID
   let pinID: PinID?
   let name: String?
+  let customIcon: String?
   let splitPartnerID: TabID
   let isLeadingPane: Bool
   let splitRatio: Double
@@ -54,9 +55,10 @@ final class FakeTab: NSObject, ClairTab {
     browserID: BrowserID = 0, pinID: PinID? = nil, name: String? = nil, splitPartnerID: TabID = ClairTabIDNone,
     isLeadingPane: Bool = false, splitRatio: Double = 0.5, splitName: String? = nil, favicon: NSImage? = nil,
     mediaPlayback: MediaPlayback = .none, mediaActions: MediaActions = [], playsSilentVideo: Bool = false,
-    securityLevel: SecurityLevel? = nil
+    securityLevel: SecurityLevel? = nil, customIcon: String? = nil
   ) {
     tabID = id
+    self.customIcon = customIcon
     self.mediaPlayback = mediaPlayback
     self.playsSilentVideo = playsSilentVideo
     // The engine reports no actions for a page without controllable media.
@@ -101,7 +103,7 @@ final class FakeTab: NSObject, ClairTab {
     pinID: PinID?? = nil, name: String?? = nil, splitPartnerID: TabID? = nil, isLeadingPane: Bool? = nil,
     splitRatio: Double? = nil, splitName: String?? = nil, infobars: [any ClairInfobar]? = nil,
     favicon: NSImage?? = nil, mediaPlayback: MediaPlayback? = nil, mediaActions: MediaActions? = nil,
-    playsSilentVideo: Bool? = nil, securityLevel: SecurityLevel? = nil
+    playsSilentVideo: Bool? = nil, securityLevel: SecurityLevel? = nil, customIcon: String?? = nil
   ) -> FakeTab {
     FakeTab(
       id: tabID, title: title ?? self.title, url: url ?? (self.url?.absoluteString),
@@ -118,7 +120,8 @@ final class FakeTab: NSObject, ClairTab {
       splitName: splitName ?? self.splitName, favicon: favicon ?? self.favicon,
       mediaPlayback: mediaPlayback ?? self.mediaPlayback, mediaActions: mediaActions ?? self.mediaActions,
       playsSilentVideo: playsSilentVideo ?? self.playsSilentVideo,
-      securityLevel: securityLevel ?? (isNotSecure == nil && url == nil ? self.securityLevel : nil))
+      securityLevel: securityLevel ?? (isNotSecure == nil && url == nil ? self.securityLevel : nil),
+      customIcon: customIcon ?? self.customIcon)
   }
 
   /// A copy outside any split.
@@ -136,6 +139,7 @@ final class FakePin: NSObject, ClairPin {
   let url: URL
   let title: String
   let name: String?
+  let customIcon: String?
   var icon: NSImage?
   let tabID: TabID
   let tabs: [any ClairTab]
@@ -149,9 +153,10 @@ final class FakePin: NSObject, ClairPin {
     id: PinID, isFavorite: Bool = false, spaceID: SpaceID? = FakeHost.homeID,
     profileID: ProfileID = FakeHost.defaultProfileID, url: String, title: String = "", name: String? = nil,
     tab: FakeTab? = nil, isAtPinnedURL: Bool = true, isListed: Bool? = nil, folderID: FolderID? = nil,
-    pinnedSplitID: PinnedSplitID? = nil
+    pinnedSplitID: PinnedSplitID? = nil, customIcon: String? = nil
   ) {
     pinID = id
+    self.customIcon = customIcon
     self.pinnedSplitID = pinnedSplitID
     self.isFavorite = isFavorite
     self.folderID = isFavorite ? nil : folderID
@@ -1376,13 +1381,16 @@ final class FakeBrowser: NSObject, ClairBrowser {
   /// The tab, or for a pinned tab's or favorite's page a copy of it, a new
   /// Today tab at the top of the shown Space.
   private func copyOfPinned(_ tab: FakeTab) -> TabID {
-    guard tab.pinID != nil else { return tab.tabID }
-    return addCopy(title: tab.title, url: tab.urlText)
+    guard let pinID = tab.pinID else { return tab.tabID }
+    let record = host.pinRecord(pinID)
+    return addCopy(title: tab.title, url: tab.urlText, name: record?.name, customIcon: record?.customIcon)
   }
 
   /// A new background Today tab at `url`, first in the shown Space.
-  private func addCopy(title: String, url: String) -> TabID {
-    let copy = FakeTab(id: host.newTabID(), title: title, url: url, spaceID: shownSpaceID, browserID: browserID)
+  private func addCopy(title: String, url: String, name: String?, customIcon: String?) -> TabID {
+    let copy = FakeTab(
+      id: host.newTabID(), title: title, url: url, spaceID: shownSpaceID, browserID: browserID, name: name,
+      customIcon: customIcon)
     host.pageViews[copy.tabID] = NSView()
     mutate(shownSpaceID) { $0.insert(copy, at: 0) }
     clairWindow?.tabDidOpen(copy.tabID)
@@ -1410,7 +1418,9 @@ final class FakeBrowser: NSObject, ClairBrowser {
       guard showsSpaces, let record = host.pinRecord(pinID) else { return }
       // A closed pin stays closed: the copy opens at its pinned URL.
       let bound = host.boundTab(of: pinID)
-      copy = addCopy(title: bound?.title ?? record.title, url: bound?.urlText ?? record.url)
+      copy = addCopy(
+        title: bound?.title ?? record.title, url: bound?.urlText ?? record.url, name: record.name,
+        customIcon: record.customIcon)
     }
     return copy
   }
@@ -1425,11 +1435,14 @@ final class FakeBrowser: NSObject, ClairBrowser {
       }
       let (lead, trail) = tab.isLeadingPane ? (tab, partner) : (partner, tab)
       let focused = host.lastActive(row: trail.tabID) > host.lastActive(row: lead.tabID) ? 1 : 0
-      let copies = [lead, trail].map { addCopy(title: $0.title, url: $0.urlText) }
+      let copies = [lead, trail].map {
+        addCopy(title: $0.title, url: $0.urlText, name: $0.name, customIcon: $0.customIcon)
+      }
       // The row right below the split's.
       moveRow(copies[0], beside: trail.tabID, after: true)
       moveRow(copies[1], beside: copies[0], after: true)
       host.setSplit(copies[0], copies[1], ratio: lead.splitRatio)
+      if let name = lead.splitName { host.setSplitName(name, forTab: copies[0]) }
       setActive(copies[focused])
     }
   }
@@ -1449,10 +1462,12 @@ final class FakeBrowser: NSObject, ClairBrowser {
     guard pins.count == 2 else { return }
     let copies = pins.map { pin in
       let bound = host.boundTab(of: pin.id)
-      return addCopy(title: bound?.title ?? pin.title, url: bound?.urlText ?? pin.url)
+      return addCopy(
+        title: bound?.title ?? pin.title, url: bound?.urlText ?? pin.url, name: pin.name, customIcon: pin.customIcon)
     }
     moveRow(copies[0], beside: copies[1], after: false)
     host.setSplit(copies[0], copies[1], ratio: split.ratio)
+    if let name = split.name { host.setSplitName(name, forTab: copies[0]) }
     setActive(copies[0])
   }
 

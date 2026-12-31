@@ -26,7 +26,7 @@ class TabInterface;
 }  // namespace tabs
 
 // Each tab's Space and its index in the Space's list ride in the tab's session
-// extra data, with its window's group, its pin and its custom name.
+// extra data, with its window's group, its pin, and its custom name and icon.
 // ClairSpaceTabs writes them through SessionService::AddTabExtraData when they
 // change; engine/patches/clair/space-session.patch writes them again in the
 // session file's rebuild, adds them for Reopen Closed Tab and Window, and reads
@@ -41,6 +41,8 @@ inline constexpr char kWindowSessionKey[] = "clair_window";
 // or empty.
 inline constexpr char kPinSessionKey[] = "clair_pin";
 inline constexpr char kNameSessionKey[] = "clair_name";
+// The tab's custom icon, an emoji, or empty.
+inline constexpr char kIconSessionKey[] = "clair_icon";
 // The name of the split the tab is a pane of, or empty. Both panes carry it.
 inline constexpr char kSplitNameSessionKey[] = "clair_split_name";
 // When the tab was last in use, in microseconds since the Windows epoch.

@@ -651,7 +651,7 @@ final class TabSwitcherCardView: ElementView {
     label.isHidden = isSplit
     for icon in paneIcons { icon.isHidden = !isSplit }
     for (icon, favicon) in zip(icons, favicons) {
-      icon.icon = favicon.map { .favicon($0) } ?? .blank(.switcher)
+      icon.icon = favicon.map { PageIconView.Icon($0) } ?? .blank(.switcher)
     }
     if title.stringValue != card.title { title.stringValue = card.title }
     title.isHidden = card.title.isEmpty

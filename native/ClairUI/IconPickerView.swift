@@ -4,10 +4,10 @@
 
 import AppKit
 
-/// A Space's icon that only the emoji picker changes: no visible text field,
+/// An icon, a Space's or a tab's, that only the emoji picker changes: no visible text field,
 /// caret or typing. The picker needs a text view to insert into, so while
 /// picking an invisible field behind the icon has focus; whatever arrives in
-/// it is cleared at once, and the first emoji kept (`SpaceIcon.edit(for:)`).
+/// it is cleared at once, and the first emoji kept (`EmojiIcon.edit(for:)`).
 /// Delete removes the icon, Return or Esc ends the edit, and other keys do
 /// nothing. Clicks pass through to the views behind it.
 final class IconPickerView: NSView, NSTextFieldDelegate {
@@ -19,6 +19,11 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
   /// The point size of the emoji.
   var size: CGFloat = 18 {
     didSet { label.font = .systemFont(ofSize: size) }
+  }
+
+  /// Whether it draws the icon: not over a tab's, which its row draws.
+  var showsIcon = true {
+    didSet { label.isHidden = !showsIcon }
   }
 
   /// The picker chose an emoji, different from `icon`, or Delete removed it.
@@ -111,7 +116,7 @@ final class IconPickerView: NSView, NSTextFieldDelegate {
 
   /// Text arrived: the picker's emoji, or typing, which changes nothing.
   func receive(_ text: String) {
-    guard isPicking, case .set(let emoji) = SpaceIcon.edit(for: text), emoji != icon else { return }
+    guard isPicking, case .set(let emoji) = EmojiIcon.edit(for: text), emoji != icon else { return }
     icon = emoji
     onChange(emoji)
   }

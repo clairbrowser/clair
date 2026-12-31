@@ -419,10 +419,18 @@ struct TabList {
         title: PinsLogic.title(of: pin, tab: tab), icon: PinsLogic.rowIcon(of: pin, tab: tab), tab: tab, pin: pin)
     case .tab(let tab):
       return SplitChipPage(
-        title: tab.name.flatMap { $0.isEmpty ? nil : $0 } ?? tab.title, icon: tab.favicon, tab: tab, pin: nil)
+        title: tab.name.flatMap { $0.isEmpty ? nil : $0 } ?? tab.title, icon: PinsLogic.icon(of: tab), tab: tab,
+        pin: nil)
     default:
       return nil
     }
+  }
+
+  /// The choosing of the row's icon, if it's under way and the list is the
+  /// one that takes clicks.
+  private func iconEdit(of target: TabIconTarget, icon: String?) -> TabIconEdit? {
+    guard actions != nil, model.iconEdit == target else { return nil }
+    return TabIconEdit(target: target, icon: icon, actions: actions)
   }
 
   /// What the row's cell shows.
@@ -437,7 +445,7 @@ struct TabList {
         PinCell.Content(
           pin: pin, tab: tab, peek: peek, isActive: pin.tabID != ClairTabIDNone && pin.tabID == highlighted,
           moveTargets: moveTargets, rename: model.renaming?.row == .pin(pin.pinID) ? model.renaming : nil,
-          actions: actions,
+          iconEdit: iconEdit(of: .pin(pin.pinID), icon: pin.customIcon), actions: actions,
           tabState: tab.map(model.rowState(of:)), peekState: peek.map(model.rowState(of:)),
           developerMode: model.developerMode))
     case .pinned(.split(let split, _)):
@@ -466,7 +474,8 @@ struct TabList {
           tab: tab, isActive: tab.tabID == highlighted,
           isIncognito: model.profileKind == .incognito, canPin: model.showsPins, peek: peeks[tab.tabID],
           moveTargets: moveTargets, rename: model.renaming?.row == .tab(tab.tabID) ? model.renaming : nil,
-          actions: actions, state: model.rowState(of: tab), peekState: peeks[tab.tabID].map(model.rowState(of:)),
+          iconEdit: iconEdit(of: .tab(tab.tabID), icon: tab.customIcon), actions: actions,
+          state: model.rowState(of: tab), peekState: peeks[tab.tabID].map(model.rowState(of:)),
           developerMode: model.developerMode))
     }
   }

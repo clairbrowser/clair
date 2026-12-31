@@ -354,7 +354,10 @@ tabs::TabInterface* ClairSplits::CopyOfPin(const std::string& pin) {
     return CopyOfPinned(bound);
   }
   // A closed pin stays closed: the copy opens at its pinned URL, unbound.
-  return window_->OpenBackgroundTab(record->url);
+  const clair::TabLook look = record->look;
+  tabs::TabInterface* copy = window_->OpenBackgroundTab(record->url);
+  lists->SetLookOfCopy(copy, look);
+  return copy;
 }
 
 void ClairSplits::Duplicate(tabs::TabInterface* tab) {
@@ -382,8 +385,10 @@ void ClairSplits::Duplicate(tabs::TabInterface* tab) {
     }
     copies.push_back(copy);
   }
-  MakeDuplicate(copies, RatioOf(tab), focused == panes[1] ? 1 : 0,
-                panes.back());
+  ClairSpaceTabs* lists = window_->space_tabs();
+  MakeDuplicate(copies, RatioOf(tab),
+                lists ? lists->SplitNameOf(tab) : std::string(),
+                focused == panes[1] ? 1 : 0, panes.back());
 }
 
 void ClairSplits::DuplicatePinned(const std::string& split) {
@@ -411,11 +416,13 @@ void ClairSplits::DuplicatePinned(const std::string& split) {
     }
     copies.push_back(copy);
   }
-  MakeDuplicate(copies, record->ratio, focus_index, /*above=*/nullptr);
+  MakeDuplicate(copies, record->ratio, record->name, focus_index,
+                /*above=*/nullptr);
 }
 
 void ClairSplits::MakeDuplicate(const std::vector<tabs::TabInterface*>& copies,
                                 double ratio,
+                                const std::string& name,
                                 size_t focus_index,
                                 tabs::TabInterface* above) {
   if (copies.size() != 2) {
@@ -432,6 +439,10 @@ void ClairSplits::MakeDuplicate(const std::vector<tabs::TabInterface*>& copies,
   }
   Make(copies[0], copies[1], /*other_leading=*/false, ratio,
        copies[std::min<size_t>(focus_index, 1)]);
+  // A name is the split's, so once there is one.
+  if (ClairSpaceTabs* lists = window_->space_tabs(); lists && !name.empty()) {
+    lists->SetSplitName(copies[0], name);
+  }
 }
 
 void ClairSplits::Replace(tabs::TabInterface* pane,

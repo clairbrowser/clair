@@ -53,15 +53,6 @@ std::string Clean(std::string_view text, size_t max) {
   return cut;
 }
 
-// An icon is kept only whole: a cut emoji would be a different one.
-std::string CleanIcon(std::string_view icon) {
-  std::string trimmed(base::TrimWhitespaceASCII(icon, base::TRIM_ALL));
-  return trimmed.size() <= ClairSpaceStore::kMaxIconLength &&
-                 base::IsStringUTF8(trimmed)
-             ? trimmed
-             : std::string();
-}
-
 // The first Space's name in the language ClairUI shows, cut like any other.
 // ClairUI's entry point is set before anything first uses the store; a bare
 // engine names it in English.
@@ -73,6 +64,14 @@ std::string FirstSpaceName() {
 }
 
 }  // namespace
+
+// static
+std::string ClairSpaceStore::CleanIcon(std::string_view icon) {
+  std::string trimmed(base::TrimWhitespaceASCII(icon, base::TRIM_ALL));
+  return trimmed.size() <= kMaxIconLength && base::IsStringUTF8(trimmed)
+             ? trimmed
+             : std::string();
+}
 
 // static
 void ClairSpaceStore::RegisterPrefs(PrefRegistrySimple* registry) {
