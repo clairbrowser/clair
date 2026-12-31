@@ -28,7 +28,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     try require(opened, "No \(incognito ? "incognito " : "")window opened")
     if incognito {
       let window = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
-      try require(window.waitForExistence(timeout: 10), "The new window has no incognito badge")
+      try require(window.appears(within: 10), "The new window has no incognito badge")
       return window
     }
     return browser.ui
@@ -38,7 +38,7 @@ final class NewTabPageTests: NativeWindowTestCase {
   func openCommandBar(_ browser: Browser, in root: XCUIElement) throws -> XCUIElement {
     browser.ui.typeKey("l", modifierFlags: .command)
     let field = browser.element("clair.commandBarField", in: root)
-    try require(field.waitForExistence(timeout: 10), "Cmd+L didn't open the command bar")
+    try require(field.appears(within: 10), "Cmd+L didn't open the command bar")
     return field
   }
 
@@ -123,7 +123,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     try require(shown, "The new window shows no new tab page view")
     XCTAssertEqual(newTabPage(in: window).images.count, 0, "The logo is an accessibility element")
     try require(
-      browser.element("clair.commandBarField", in: window).waitForExistence(timeout: 10),
+      browser.element("clair.commandBarField", in: window).appears(within: 10),
       "The new window didn't open the command bar")
     XCTAssertTrue(newTabPage(in: window).exists, "The new tab page view went behind the command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
@@ -137,7 +137,8 @@ final class NewTabPageTests: NativeWindowTestCase {
     _ = await browser.waitForActiveRow("New Tab")
     let field = try openCommandBar(browser, in: window)
     field.typeKey("a", modifierFlags: .command)
-    field.typeText(url("index.html?chosen") + "\n")
+    field.paste(url("index.html?chosen"))
+    field.typeText("\n")
     let gone = await waitForNewTabPage(false, in: window)
     XCTAssertTrue(gone, "The new tab page view stayed over the chosen page")
     let loaded = await Harness.wait(for: 15) {
@@ -152,7 +153,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     // shows the view again.
     let incognito = try await openWindow(browser, incognito: true)
     let commandBar = browser.element("clair.commandBarField", in: incognito)
-    XCTAssertTrue(commandBar.waitForExistence(timeout: 10), "The incognito window didn't open the command bar")
+    XCTAssertTrue(commandBar.appears(within: 10), "The incognito window didn't open the command bar")
     XCTAssertTrue(browser.showsNoTab(in: incognito), "The incognito window shows a tab, or no logo")
     let rows = incognito.descendants(matching: .any).matching(identifier: "clair.tabRow")
     XCTAssertEqual(rows.count, 0, "The incognito window lists a tab")
@@ -169,7 +170,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     browser.ui.typeKey("w", modifierFlags: .command)
     let empty = await Harness.wait(for: 15) { rows.count == 0 && browser.showsNoTab(in: incognito) }
     XCTAssertTrue(empty, "The incognito window's last tab closing didn't leave it with no tab")
-    XCTAssertTrue(commandBar.waitForExistence(timeout: 10), "The last tab's close didn't open the command bar")
+    XCTAssertTrue(commandBar.appears(within: 10), "The last tab's close didn't open the command bar")
     // A regression: the command bar, which opens before the tab has gone,
     // offered to switch to it.
     let forgotten = await browser.waitForNoSwitchToTab(in: incognito)

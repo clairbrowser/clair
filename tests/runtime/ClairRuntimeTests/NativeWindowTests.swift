@@ -43,7 +43,7 @@ class NativeWindowTestCase: RuntimeTestCase {
       arguments: arguments, searchSuggestions: searchSuggestions, developerMode: developerMode)
     let tab = try await browser.open(url(page))
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     return (browser, tab)
   }
 
@@ -117,7 +117,7 @@ extension Browser {
   func choosePlusMenuRow(_ name: String, in root: XCUIElement? = nil) throws {
     element("clair.footerNew", in: root).click()
     let row = plusMenuRow(name)
-    try require(row.waitForExistence(timeout: 5), "The plus menu has no \(name) row")
+    try require(row.appears(within: 5), "The plus menu has no \(name) row")
     row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
   }
 
@@ -130,26 +130,26 @@ extension Browser {
     // The site-controls button shows under the pointer, and a tile's pin badge
     // only while the pointer is on the tile: hidden views have no element.
     let urlField = element("clair.urlField")
-    try require(urlField.waitForExistence(timeout: 30), "The sidebar has no URL field")
+    try require(urlField.appears(within: 30), "The sidebar has no URL field")
     urlField.hover()
     let siteControls = element("clair.siteControls")
-    try require(siteControls.waitForExistence(timeout: 10), "Hovering the URL field shows no site controls")
+    try require(siteControls.appears(within: 10), "Hovering the URL field shows no site controls")
     siteControls.click()
     let tile = ui.descendants(matching: .any).matching(identifier: "clair.siteControlsExtension").firstMatch
-    try require(tile.waitForExistence(timeout: 30), "The Site Control Center doesn't list the extension")
+    try require(tile.appears(within: 30), "The Site Control Center doesn't list the extension")
     // A pointer that lands on the tile in one jump can miss its hover in a
     // popover that has just opened, so move across it as a pointer would.
     let pin = ui.buttons["Pin"].firstMatch
     var hovered = false
     for offset in [0.2, 0.5, 0.8] where !hovered {
       tile.coordinate(withNormalizedOffset: CGVector(dx: offset, dy: 0.5)).hover()
-      hovered = pin.waitForExistence(timeout: 3)
+      hovered = pin.appears(within: 3)
     }
     try require(hovered, "Hovering a tile shows no pin badge")
     pin.click()
     ui.typeKey(.escape, modifierFlags: [])
     let pinned = element("clair.extensionAction")
-    try require(pinned.waitForExistence(timeout: 10), "The pinned action has no button")
+    try require(pinned.appears(within: 10), "The pinned action has no button")
     return pinned
   }
 
@@ -158,7 +158,9 @@ extension Browser {
   /// each: a hidden sidebar leaves the tree, as it may between asking
   /// whether it exists and reading its frame.
   var isSidebarInWindow: Bool {
-    guard let sidebar = try? sidebar.snapshot(), let window = try? nativeWindow.snapshot() else { return false }
+    // A snapshot of an element that isn't there is retried for a second or more.
+    guard self.sidebar.exists, let sidebar = try? sidebar.snapshot(), let window = try? nativeWindow.snapshot()
+    else { return false }
     return sidebar.frame.width > 0 && sidebar.frame.minX >= window.frame.minX - 1
   }
   var card: XCUIElement { element("clair.card") }
@@ -267,7 +269,7 @@ extension Browser {
   /// waits for it to have `count` rows.
   func openDownloads(count: Int, _ step: String) async throws {
     // From elsewhere: a pointer that's on the button already opens nothing.
-    card.hover()
+    cardPoint(0.5, 0.5).hover()
     element("clair.downloads").hover()
     let listed = await Harness.wait(for: 15) { self.downloadRows.count == count }
     try require(listed, "\(step): the list has \(downloadRows.map(\.label)), not \(count) rows")
@@ -308,7 +310,7 @@ extension Browser {
     try require(moved, "The window showing the tab didn't move to \(left)")
     let count = ui.nativeWindowQuery.count
     let close = try XCTUnwrap(target).buttons[XCUIIdentifierCloseWindow]
-    try require(close.waitForExistence(timeout: 5), "The window has no close button")
+    try require(close.appears(within: 5), "The window has no close button")
     close.click()
     let closed = await Harness.wait(for: 15) { self.ui.nativeWindowQuery.count == count - 1 }
     try require(closed, "The window's close button didn't close it")
@@ -366,7 +368,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     XCTAssertEqual(
       items.filter { !$0.isEmpty }, ["Visit Website", "Improve Translation", "Send Feedback"],
       "The Help menu doesn't offer Clair's links alone")
-    help.menus.firstMatch.menuItems["Send Feedback"].click()
+    try browser.choose(help.menus.firstMatch.menuItems["Send Feedback"])
     let opened = await browser.waitForTarget("github.com/clairbrowser/clair/issues/new/choose")
     XCTAssertTrue(opened, "Help › Send Feedback didn't open the issue chooser")
 
@@ -378,7 +380,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     }
     XCTAssertTrue(incognito, "The incognito window isn't native")
     XCTAssertTrue(
-      browser.ui.staticTexts["Incognito"].waitForExistence(timeout: 10), "The incognito window doesn't say so")
+      browser.ui.staticTexts["Incognito"].appears(within: 10), "The incognito window doesn't say so")
     browser.ui.typeKey(.escape, modifierFlags: [])
     if let window = browser.nativeWindows.first(where: { $0.frame != regular?.frame }) {
       let empty = await Harness.wait(for: 15) { window.tabTitles.isEmpty && browser.showsNoTab(in: window.element) }
@@ -445,7 +447,7 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     // The row's favicon and title, without sound.
     let favicon = browser.element("clair.tabFavicon", in: row)
     let title = browser.element("clair.tabTitle", in: row)
-    try require(favicon.waitForExistence(timeout: 10) && title.exists, "The row shows no favicon or title")
+    try require(favicon.appears(within: 10) && title.exists, "The row shows no favicon or title")
     XCTAssertEqual(favicon.frame.minX - row.frame.minX, 11, accuracy: 1, "The favicon's inset in the pill")
     XCTAssertEqual(favicon.frame.width, 14, accuracy: 1, "The favicon's width")
     // The title after the favicon (sidebar, "Today tabs"); its frame starts
@@ -633,7 +635,7 @@ final class DockedDevToolsTests: NativeWindowTestCase {
     // The URL is edited in the bar, with Chromium's suggestions under it.
     browser.element("clair.urlField").click()
     let field = browser.element("clair.developerURLField")
-    try require(field.waitForExistence(timeout: 10), "A click on the URL didn't edit it in the bar")
+    try require(field.appears(within: 10), "A click on the URL didn't edit it in the bar")
     field.typeText(url("index.html?typed"))
     let suggested = await Harness.wait(for: 10) { browser.element("clair.suggestion").exists }
     XCTAssertTrue(suggested, "Typing a URL in the bar listed no suggestions")
@@ -644,10 +646,10 @@ final class DockedDevToolsTests: NativeWindowTestCase {
 
     browser.cardPoint(0.5, 0.5).click()
     browser.ui.typeKey("l", modifierFlags: .command)
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "Cmd+L didn't edit the URL in the bar")
+    XCTAssertTrue(field.appears(within: 10), "Cmd+L didn't edit the URL in the bar")
     XCTAssertFalse(browser.element("clair.commandBar").exists, "Cmd+L opened the command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
-    XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Esc didn't end the edit")
+    XCTAssertTrue(field.disappears(within: 10), "Esc didn't end the edit")
     browser.ui.typeKey("d", modifierFlags: .control)
     let toolbarShows = await waitForDeveloperBar(false, in: browser)
     XCTAssertTrue(toolbarShows, "Ctrl+D didn't bring the toolbar in the developer bar's place")
@@ -752,7 +754,7 @@ final class FullscreenTests: NativeWindowTestCase {
     browser.ui.menuBars.menuBarItems["View"].click()
     // The View menu holds Chromium's item and AppKit's, one of them hidden.
     let items = browser.ui.menuBars.menuItems.matching(NSPredicate(format: "title == %@", "Enter Full Screen"))
-    try require(items.firstMatch.waitForExistence(timeout: 5), "View doesn't offer Enter Full Screen")
+    try require(items.firstMatch.appears(within: 5), "View doesn't offer Enter Full Screen")
     let enter = try XCTUnwrap(items.allElementsBoundByIndex.first { $0.isHittable }, "Enter Full Screen isn't shown")
     enter.click()
     let entered = await Harness.wait(for: 30) { try await self.isWindowFullscreen(browser, tab) }
@@ -774,7 +776,7 @@ final class FullscreenTests: NativeWindowTestCase {
     // An Esc that closes the command bar only closes it.
     browser.ui.typeKey("t", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    try require(field.appears(within: 10), "Cmd+T didn't open the command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
     let closed = await Harness.wait(for: 5) { !field.exists }
     XCTAssertTrue(closed, "Esc didn't close the command bar")
@@ -783,8 +785,10 @@ final class FullscreenTests: NativeWindowTestCase {
     let kept = try await isWindowFullscreen(browser, tab)
     XCTAssertTrue(kept, "The Esc that closed the command bar left full screen")
 
-    // Nor do two that the page uses.
+    // Nor do two that the page uses, once the click has given it the keyboard.
     browser.cardPoint(0.5, 0.5).click()
+    let focused = await Harness.wait(for: 10) { try await tab.isFocused() }
+    try require(focused, "A click on the page didn't give it the keyboard")
     _ = try await tab.evaluate(
       "window.escapes = 0; onkeydown = event => { if (event.key === 'Escape') { event.preventDefault(); escapes++ } }")
     browser.ui.typeKey(.escape, modifierFlags: [])
@@ -821,7 +825,8 @@ final class FullscreenTests: NativeWindowTestCase {
   /// which throws rather than fails the test when the notice goes between
   /// finding it and reading it, as it does when it times out.
   func noticeText(_ browser: Browser) -> String {
-    guard let snapshot = try? notice(browser).snapshot() else { return "none" }
+    // As isSidebarInWindow does, before a snapshot that would be retried.
+    guard notice(browser).exists, let snapshot = try? notice(browser).snapshot() else { return "none" }
     return snapshot.value as? String ?? ""
   }
 
@@ -846,7 +851,7 @@ final class ZoomTests: NativeWindowTestCase {
     browser.cardPoint(0.5, 0.5).click()
     browser.ui.typeKey("=", modifierFlags: .command)
     let notice = browser.element("clair.zoomNotice")
-    XCTAssertTrue(notice.waitForExistence(timeout: 10), "Zooming in showed no zoom notice")
+    XCTAssertTrue(notice.appears(within: 10), "Zooming in showed no zoom notice")
     XCTAssertEqual(notice.value as? String, "110%")
     XCTAssertFalse(browser.element("clair.toast").exists, "Zooming in showed a toast")
     browser.ui.typeKey("=", modifierFlags: .command)
@@ -888,9 +893,9 @@ final class NavigationTests: NativeWindowTestCase {
     // The back menu, not the menu bar's History menu, which lists the same
     // pages: the toolbar's, in the card, by default.
     let menu = browser.nativeWindow.descendants(matching: .menu).firstMatch
-    try require(menu.waitForExistence(timeout: 10), "Right-clicking back opened no menu")
+    try require(menu.appears(within: 10), "Right-clicking back opened no menu")
     let first = menu.menuItems["Clair link page"]
-    try require(first.waitForExistence(timeout: 10), "The back menu doesn't list the first page")
+    try require(first.appears(within: 10), "The back menu doesn't list the first page")
     let second = menu.menuItems["Clair runtime test page"]
     XCTAssertTrue(second.exists, "The back menu doesn't list the second page")
     if second.exists {
@@ -909,7 +914,7 @@ final class NavigationTests: NativeWindowTestCase {
     let middle = forward.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     middle.click(forDuration: 1.5, thenDragTo: middle)
     let next = menu.menuItems["Clair runtime test page"]
-    XCTAssertTrue(next.waitForExistence(timeout: 10), "Holding forward left no menu open")
+    XCTAssertTrue(next.appears(within: 10), "Holding forward left no menu open")
     let stayed = (try await tab.evaluate("location.pathname") as? String)?.hasSuffix("link.html")
     XCTAssertEqual(stayed, true, "Letting go of a held press went forward")
     browser.ui.typeKey(.escape, modifierFlags: [])
@@ -940,7 +945,7 @@ final class PermissionPromptTests: NativeWindowTestCase {
   private func ask(_ browser: Browser, _ tab: DevToolsSession, choose button: String, expect result: String) async throws {
     _ = try await tab.evaluate("ask(); 1")
     let choice = browser.ui.buttons[button]
-    try require(choice.waitForExistence(timeout: 20), "No permission prompt with \(button)")
+    try require(choice.appears(within: 20), "No permission prompt with \(button)")
     if let screen = NSScreen.main?.frame {
       XCTAssertTrue(
         screen.contains(choice.frame), "The prompt's \(button) button is off screen at \(choice.frame)")
@@ -981,7 +986,7 @@ final class PermissionPromptTests: NativeWindowTestCase {
     let choice = browser.ui.buttons.matching(
       NSPredicate(format: "label IN %@", ["Allow this time", "MacOS settings"])
     ).firstMatch
-    try require(choice.waitForExistence(timeout: 20), "Pressing the site's button shows no prompt")
+    try require(choice.appears(within: 20), "Pressing the site's button shows no prompt")
     XCTAssertTrue(card.contains(choice.frame), "The site's button's prompt isn't over the page: \(choice.frame) in \(card)")
 
     try await element.navigate(to: url("counter.html?after"))
@@ -1034,7 +1039,7 @@ final class TabSharingTests: NativeWindowTestCase {
     }
     let state = try await call.evaluate("window.state") as? String
     try require(shown, "The tab isn't shared and shown: \(state ?? "no answer")")
-    XCTAssertTrue(ring.waitForExistence(timeout: 10), "The shared tab's row shows no ring")
+    XCTAssertTrue(ring.appears(within: 10), "The shared tab's row shows no ring")
     XCTAssertEqual(ring.label, "This tab is being shared")
     XCTAssertFalse(browser.element("clair.infobar").exists, "A bar shows over the shared tab")
 
@@ -1077,7 +1082,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
     XCTAssertEqual(pinned.label, "3 badges for this page", "The pinned action's VoiceOver label isn't its title")
     pinned.click()
     let popup = browser.ui.dialogs["clair.extensionPopup"]
-    XCTAssertTrue(popup.waitForExistence(timeout: 15), "The action's popup didn't open")
+    XCTAssertTrue(popup.appears(within: 15), "The action's popup didn't open")
     let session = try await browser.browserSession()
     defer { session.close() }
     let targets = try await session.send("Target.getTargets")
@@ -1086,7 +1091,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
       infos.contains { ($0["url"] as? String)?.hasSuffix("/popup.html") == true },
       "No popup page is loaded")
     let close = popup.buttons[XCUIIdentifierCloseWindow]
-    try require(close.waitForExistence(timeout: 10), "The popup window has no close button")
+    try require(close.appears(within: 10), "The popup window has no close button")
     XCTAssertTrue(close.isEnabled, "The popup window's close button is disabled")
     close.click()
     let closed = await Harness.wait(for: 15) { !popup.exists }
@@ -1094,7 +1099,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
 
     // The Extensions menu.
     let menu = browser.ui.menuBars.menuBarItems["Extensions"]
-    try require(menu.waitForExistence(timeout: 30), "The menu bar has no Extensions menu")
+    try require(menu.appears(within: 30), "The menu bar has no Extensions menu")
     // The menu lists what the window has when it opens, and the extension may
     // still be loading: open it again until it's there. It lists the extension
     // by its name, not its action's title.
@@ -1102,16 +1107,16 @@ final class ExtensionActionTests: NativeWindowTestCase {
     var listed = false
     for _ in 0..<5 where !listed {
       menu.click()
-      listed = item.waitForExistence(timeout: 3)
+      listed = item.appears(within: 3)
       if !listed {
         browser.ui.typeKey(.escape, modifierFlags: [])
       }
     }
     try require(listed, "The Extensions menu doesn't list the extension")
     XCTAssertTrue(browser.ui.menuItems["Manage Extensions…"].exists, "The Extensions menu has no Manage Extensions…")
-    item.click()
-    XCTAssertTrue(popup.waitForExistence(timeout: 15), "Choosing the extension didn't open its popup")
-    if close.waitForExistence(timeout: 5) {
+    try browser.choose(item)
+    XCTAssertTrue(popup.appears(within: 15), "Choosing the extension didn't open its popup")
+    if close.appears(within: 5) {
       close.click()
     }
     let closedAgain = await Harness.wait(for: 15) { !popup.exists }
@@ -1119,7 +1124,7 @@ final class ExtensionActionTests: NativeWindowTestCase {
 
     // The background script.
     _ = try await worker.evaluate("chrome.action.openPopup()")
-    XCTAssertTrue(popup.waitForExistence(timeout: 15), "chrome.action.openPopup() didn't open the popup")
+    XCTAssertTrue(popup.appears(within: 15), "chrome.action.openPopup() didn't open the popup")
 
     // 1Password's Add an account: the tab the page opens closes the popup,
     // which once took the page away before the tab had its URL.
@@ -1204,7 +1209,7 @@ final class DownloadsTests: NativeWindowTestCase {
     // The one with the "Incognito" badge, found as
     // testWhichWindowsAreNativeAndTheMenuBar finds it.
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
-    try require(incognito.waitForExistence(timeout: 10), "The new window has no incognito badge")
+    try require(incognito.appears(within: 10), "The new window has no incognito badge")
     _ = try await tab.evaluate("location.href = '/slow-download'; 1")
     let incognitoButton = browser.element("clair.downloads", in: incognito)
     let shared = await Harness.wait(for: 30) { (incognitoButton.value as? String)?.hasSuffix("%") == true }
@@ -1216,7 +1221,7 @@ final class DownloadsTests: NativeWindowTestCase {
     try require(closed, "The incognito window didn't close")
 
     let button = browser.element("clair.downloads")
-    try require(button.waitForExistence(timeout: 30), "No downloads button appeared")
+    try require(button.appears(within: 30), "No downloads button appeared")
     let progress = await Harness.wait(for: 30) { (button.value as? String)?.hasSuffix("%") == true }
     XCTAssertTrue(progress, "The downloads button shows no progress")
     _ = try await URLSession.shared.data(from: URL(string: "\(fixture.baseURL)/slow-download/finish")!)
@@ -1252,7 +1257,7 @@ final class DownloadsTests: NativeWindowTestCase {
     // is, after a relaunch too, when the list has none of it.
     try await browser.relaunch()
     let again = browser.element("clair.downloads")
-    try require(again.waitForExistence(timeout: 30), "No downloads button appeared after the relaunch")
+    try require(again.appears(within: 30), "No downloads button appeared after the relaunch")
     again.click()
     let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
     let revealed = await Harness.wait(for: 20) { finder.windows["Moved files"].exists }
@@ -1281,7 +1286,7 @@ final class SidebarFooterTests: NativeWindowTestCase {
     let newTab = browser.plusMenuRow("newTab")
     func openPopover() async throws {
       plus.click()
-      try require(newTab.waitForExistence(timeout: 5), "The plus button opened no popover")
+      try require(newTab.appears(within: 5), "The plus button opened no popover")
     }
     func popoverClosed() async -> Bool { await Harness.wait(for: 10) { !newTab.exists } }
 
@@ -1323,7 +1328,7 @@ final class SidebarFooterTests: NativeWindowTestCase {
     try await openPopover()
     browser.ui.typeKey(.return, modifierFlags: [])
     let field = browser.element("clair.commandBarField")
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "Return in the plus menu didn't open the command bar")
+    XCTAssertTrue(field.appears(within: 10), "Return in the plus menu didn't open the command bar")
     let closedByReturn = await popoverClosed()
     XCTAssertTrue(closedByReturn, "Return didn't close the popover")
   }
@@ -1353,7 +1358,7 @@ final class TabListTests: NativeWindowTestCase {
     let row = browser.tabRows[1]
     row.hover()
     let close = browser.element("clair.tabClose", in: row)
-    try require(close.waitForExistence(timeout: 10), "Hovering a row shows no close button")
+    try require(close.appears(within: 10), "Hovering a row shows no close button")
     close.click()
     let closed = await browser.waitForTabs { $0.count == count - 1 }
     XCTAssertTrue(closed, "The close button didn't close the tab")
@@ -1517,8 +1522,8 @@ final class SidebarHidingTests: NativeWindowTestCase {
     browser.cardPoint(0.5, 0.5).click()
     browser.ui.typeKey("s", modifierFlags: [.command, .shift])
     let saving =
-      browser.ui.sheets.firstMatch.waitForExistence(timeout: 10)
-      || browser.ui.dialogs.firstMatch.waitForExistence(timeout: 5)
+      browser.ui.sheets.firstMatch.appears(within: 10)
+      || browser.ui.dialogs.firstMatch.appears(within: 5)
     XCTAssertTrue(saving, "Shift+Cmd+S opened no save panel")
     browser.ui.typeKey(.escape, modifierFlags: [])
   }
@@ -1530,7 +1535,7 @@ final class CommandBarTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser, _ key: String) throws -> XCUIElement {
     browser.ui.typeKey(key, modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.waitForExistence(timeout: 10), "Cmd+\(key.uppercased()) didn't open the command bar")
+    try require(field.appears(within: 10), "Cmd+\(key.uppercased()) didn't open the command bar")
     return field
   }
 
@@ -1548,7 +1553,8 @@ final class CommandBarTests: NativeWindowTestCase {
     defer { first.close() }
     let count = browser.tabRows.count
     let typed = try openCommandBar(browser, "t")
-    typed.typeText(url("index.html?typed") + "\n")
+    typed.paste(url("index.html?typed"))
+    typed.typeText("\n")
     let opened = await Harness.wait(for: 15) {
       try await browser.pageTargets().contains { $0.url.hasSuffix("?typed") }
     }
@@ -1560,7 +1566,8 @@ final class CommandBarTests: NativeWindowTestCase {
     let tabs = try await browser.pageTargets().count
     let edited = try openCommandBar(browser, "l")
     edited.typeKey("a", modifierFlags: .command)
-    edited.typeText(url("index.html?edited") + "\n")
+    edited.paste(url("index.html?edited"))
+    edited.typeText("\n")
     let navigated = await Harness.wait(for: 15) {
       let urls = try await browser.pageTargets().map(\.url)
       return urls.contains { $0.hasSuffix("?edited") } && !urls.contains { $0.hasSuffix("?typed") }
@@ -1570,11 +1577,11 @@ final class CommandBarTests: NativeWindowTestCase {
     XCTAssertEqual(afterEdit, tabs, "Cmd+L created a tab")
 
     let field = try openCommandBar(browser, "t")
-    field.typeText(url("index.html?open"))
+    field.paste(url("index.html?open"))
     let row = browser.ui.descendants(matching: .any).matching(
       NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS 'Switch to Tab'")
     ).firstMatch
-    try require(row.waitForExistence(timeout: 15), "No Switch to Tab suggestion")
+    try require(row.appears(within: 15), "No Switch to Tab suggestion")
     row.click()
     let switched = await Harness.wait(for: 15) { try await browser.visibility(of: first) == "visible" }
     XCTAssertTrue(switched, "Choosing Switch to Tab didn't activate the open tab")
@@ -1584,7 +1591,7 @@ final class CommandBarTests: NativeWindowTestCase {
     // Command+Return opens a page behind this one, and the bar stays for
     // another: Option+Return, on a list the arrow keys held, puts it beside.
     let several = try openCommandBar(browser, "t")
-    several.typeText(url("index.html?behind"))
+    several.paste(url("index.html?behind"))
     several.typeKey(.return, modifierFlags: .command)
     let behind = await browser.waitForTarget("?behind")
     try require(behind, "Command+Return opened no page")
@@ -1592,7 +1599,7 @@ final class CommandBarTests: NativeWindowTestCase {
     let stillShown = try await browser.visibility(of: first)
     XCTAssertEqual(stillShown, "visible", "Command+Return's tab took the page's place")
     several.typeKey("a", modifierFlags: .command)
-    several.typeText(url("index.html?beside"))
+    several.paste(url("index.html?beside"))
     let listed2 = await Harness.wait(for: 15) {
       browser.ui.descendants(matching: .any).matching(
         NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS '?beside'")
@@ -1626,7 +1633,7 @@ final class CommandBarTests: NativeWindowTestCase {
       let row = browser.ui.descendants(matching: .any).matching(
         NSPredicate(format: "identifier == 'clair.suggestion' AND label BEGINSWITH 'Clair favicon test page'")
       ).firstMatch
-      guard row.waitForExistence(timeout: 10) else { return false }
+      guard row.appears(within: 10) else { return false }
       return await Harness.wait(for: 3) { Self.showsMagenta(row.screenshot().image, within: 40) }
     }
     XCTAssertTrue(shown, "The favicon page's row doesn't show its favicon")
@@ -1712,7 +1719,7 @@ final class ToolbarTests: NativeWindowTestCase {
 
     browser.ui.menuBars.menuBarItems["View"].click()
     XCTAssertTrue(
-      browser.ui.menuBars.menuItems["Show Toolbar"].waitForExistence(timeout: 5), "View doesn't offer Show Toolbar")
+      browser.ui.menuBars.menuItems["Show Toolbar"].appears(within: 5), "View doesn't offer Show Toolbar")
     browser.ui.typeKey(.escape, modifierFlags: [])
 
     browser.ui.typeKey("d", modifierFlags: [.command, .shift])
@@ -1723,9 +1730,9 @@ final class ToolbarTests: NativeWindowTestCase {
     // The Location bar row of Settings › General.
     browser.ui.typeKey(",", modifierFlags: .command)
     let general = browser.ui.windows["General"]
-    try require(general.waitForExistence(timeout: 15), "Settings didn't open on General")
+    try require(general.appears(within: 15), "Settings didn't open on General")
     let row = general.descendants(matching: .any).matching(identifier: "clair.locationBar").firstMatch
-    try require(row.waitForExistence(timeout: 10), "General has no Location bar row")
+    try require(row.appears(within: 10), "General has no Location bar row")
     XCTAssertEqual(row.label, "Location bar", "The row's group isn't labelled Location bar")
     let toolbar = general.descendants(matching: .any).matching(identifier: "clair.locationBar.toolbar").firstMatch
     let sidebar = general.descendants(matching: .any).matching(identifier: "clair.locationBar.sidebar").firstMatch

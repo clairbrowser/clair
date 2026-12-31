@@ -12,10 +12,10 @@ extension Browser {
   /// divider. The menu stays open; Esc closes it.
   func openBookmarksMenu() throws -> [String] {
     ui.activate()
-    try require(bookmarksMenu.waitForExistence(timeout: 30), "The menu bar has no Bookmarks menu")
+    try require(bookmarksMenu.appears(within: 30), "The menu bar has no Bookmarks menu")
     bookmarksMenu.click()
     let menu = bookmarksMenu.menus.firstMatch
-    try require(menu.waitForExistence(timeout: 5), "The Bookmarks menu didn't open")
+    try require(menu.appears(within: 5), "The Bookmarks menu didn't open")
     return try menu.snapshot().children.filter { $0.elementType == .menuItem }.map {
       $0.title.isEmpty ? "-" : $0.title
     }
@@ -93,7 +93,7 @@ final class BookmarksTests: NativeWindowTestCase {
     try await browser.start(arguments: arguments)
     let tab = try await browser.open(url(page))
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     return (browser, tab)
   }
 
@@ -131,7 +131,7 @@ final class BookmarksTests: NativeWindowTestCase {
       ["Bookmark This Page…", "Manage Bookmarks", "-", "Bar Alpha", "Bar Beta", "Clair Reading List", "Reading"])
     browser.bookmarksMenu.menuItems["Reading"].hover()
     XCTAssertTrue(
-      browser.bookmarksMenu.menuItems["Reading Article"].waitForExistence(timeout: 5),
+      browser.bookmarksMenu.menuItems["Reading Article"].appears(within: 5),
       "The Reading submenu doesn't list its bookmark")
     browser.ui.typeKey(.escape, modifierFlags: [])
     browser.ui.typeKey(.escape, modifierFlags: [])
@@ -153,7 +153,7 @@ final class BookmarksTests: NativeWindowTestCase {
     try await browser.quit()
     try await browser.start(arguments: arguments)
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window after relaunch")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window after relaunch")
     try await Task.sleep(for: .seconds(5))
     XCTAssertFalse(browser.dialog.exists, "The notice showed again after a relaunch")
   }
@@ -170,7 +170,7 @@ final class BookmarksTests: NativeWindowTestCase {
     XCTAssertFalse(browser.dialog.exists, "A profile with no Bookmarks Bar showed the notice")
 
     browser.ui.menuBars.menuBarItems["View"].click()
-    XCTAssertTrue(browser.ui.menuBars.menuItems["Hide Sidebar"].waitForExistence(timeout: 5), "The View menu didn't open")
+    XCTAssertTrue(browser.ui.menuBars.menuItems["Hide Sidebar"].appears(within: 5), "The View menu didn't open")
     XCTAssertFalse(
       browser.ui.menuBars.menuItems["Always Show Bookmarks Bar"].exists, "View offers Always Show Bookmarks Bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
@@ -190,7 +190,7 @@ final class BookmarksTests: NativeWindowTestCase {
     defer { tab.close() }
     let tabs = try await browser.pageTargets().count
     _ = try browser.openBookmarksMenu()
-    browser.bookmarksMenu.menuItems["Clair Reading List"].click()
+    try browser.choose(browser.bookmarksMenu.menuItems["Clair Reading List"])
     let loaded = await Harness.wait(for: 15) {
       let urls = try await browser.pageTargets().map(\.url)
       return urls.contains { $0.hasSuffix("?reading-list") } && !urls.contains { $0.hasSuffix("?start") }
@@ -236,14 +236,14 @@ final class BookmarksTests: NativeWindowTestCase {
     try await browser.pressBookmarkThisPage()
     XCTAssertEqual(browser.dialogTitle, "Edit Bookmark")
     let folder = browser.dialogElement("clair.bookmarkFolder")
-    try require(folder.waitForExistence(timeout: 5), "The dialog has no Folder popup")
+    try require(folder.appears(within: 5), "The dialog has no Folder popup")
     folder.click()
     let items = folder.menuItems.allElementsBoundByIndex.map(\.title)
     XCTAssertEqual(items.first, "Bookmarks")
     XCTAssertTrue(items.contains("Reading"), "The popup doesn't list Reading: \(items)")
     XCTAssertFalse(
       items.contains { $0.localizedCaseInsensitiveContains("bookmarks bar") }, "The popup lists the Bookmarks Bar")
-    folder.menuItems["Reading"].click()
+    try browser.choose(folder.menuItems["Reading"])
     browser.dialogElement("clair.dialogDefault").click()
     closed = await browser.waitForDialog(false)
     try require(closed, "Done didn't close the bookmark dialog")
@@ -256,9 +256,9 @@ final class BookmarksTests: NativeWindowTestCase {
     // New Folder…: Return creates it, selected, and Return again saves.
     try await browser.pressBookmarkThisPage()
     folder.click()
-    folder.menuItems["New Folder…"].click()
+    try browser.choose(folder.menuItems["New Folder…"])
     let newFolder = browser.dialogElement("clair.bookmarkNewFolderName")
-    try require(newFolder.waitForExistence(timeout: 5), "New Folder… didn't show its field")
+    try require(newFolder.appears(within: 5), "New Folder… didn't show its field")
     let focusedField = browser.dialog.descendants(matching: .any).matching(
       NSPredicate(format: "identifier == 'clair.bookmarkNewFolderName' AND hasKeyboardFocus == true")
     ).firstMatch
@@ -303,7 +303,7 @@ final class BookmarksTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser) throws -> XCUIElement {
     browser.ui.typeKey("t", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    try require(field.appears(within: 10), "Cmd+T didn't open the command bar")
     return field
   }
 

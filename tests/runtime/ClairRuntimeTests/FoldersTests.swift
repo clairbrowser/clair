@@ -131,8 +131,8 @@ extension Browser {
   func chooseOnScreen(_ title: String, inMenuOf row: XCUIElement) throws {
     row.rightClick()
     let found = visibleMenuItem(title)
-    try require(found != nil, "The menu has no \(title)")
-    found?.click()
+    guard let found else { throw HarnessError("The menu has no \(title)") }
+    try choose(found)
   }
 
   func visibleMenuItem(_ title: String) -> XCUIElement? {
@@ -200,16 +200,16 @@ extension Browser {
       forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: -60, dy: -157)), withVelocity: .slow,
       thenHoldForDuration: 0.3)
     let field = element("clair.renameField")
-    try require(field.waitForExistence(timeout: 10), "New Folder showed no name field")
+    try require(field.appears(within: 10), "New Folder showed no name field")
     ui.typeText("\(name)\r")
   }
 
   /// Tabs › New Folder…, named `name` in its dialog.
   func newFolderFromTabMenu(_ name: String) throws {
-    try tabMenuItem("New Folder…").click()
-    try require(dialog.waitForExistence(timeout: 10), "Tabs › New Folder… opened no dialog")
+    try choose(tabMenuItem("New Folder…"))
+    try require(dialog.appears(within: 10), "Tabs › New Folder… opened no dialog")
     let field = element("clair.newFolderField", in: dialog)
-    try require(field.waitForExistence(timeout: 5), "The New Folder dialog has no field")
+    try require(field.appears(within: 5), "The New Folder dialog has no field")
     ui.typeText("\(name)\r")
   }
 
@@ -270,7 +270,7 @@ final class FoldersTests: NativeWindowTestCase {
 
     try browser.choose("Rename…", inMenuOf: browser.folderRow("Inbox"))
     let field = browser.element("clair.renameField")
-    try require(field.waitForExistence(timeout: 5), "Rename… opened no field")
+    try require(field.appears(within: 5), "Rename… opened no field")
     browser.ui.typeText("Docs\r")
     let renamed = await Harness.wait(for: 15) { browser.folderNames == ["Trip", "Docs"] }
     XCTAssertTrue(renamed, "Rename… didn't rename the folder: \(browser.folderNames)")
@@ -367,7 +367,7 @@ final class FoldersTests: NativeWindowTestCase {
     // A relaunch on a Space with no open tab shows no tab, with the
     // command bar, which covers the sidebar for XCUITest's clicks.
     let commandBar = browser.element("clair.commandBarField")
-    if commandBar.waitForExistence(timeout: 3) {
+    if commandBar.appears(within: 3) {
       browser.ui.typeKey(.escape, modifierFlags: [])
       _ = await Harness.wait(for: 10) { !commandBar.exists }
     }
@@ -431,7 +431,7 @@ final class FoldersTests: NativeWindowTestCase {
     let closedDocs = await browser.waitForPinnedSection { $0 == ["[Docs]", "  Counter spec"] }
     try require(closedDocs, "Closed, Docs lists \(browser.pinnedSection)")
     browser.folderRow("Docs").hover()
-    try require(minus.waitForExistence(timeout: 10), "Docs shows no Close This Folder")
+    try require(minus.appears(within: 10), "Docs shows no Close This Folder")
     minus.click()
     let spec = await browser.waitForTarget("?spec", open: false)
     XCTAssertTrue(spec, "Close This Folder didn't close the page it listed")
@@ -455,7 +455,7 @@ final class FoldersTests: NativeWindowTestCase {
     let reopenedSpec = await browser.waitForTarget("?spec")
     try require(reopenedSpec, "Selecting Spec didn't open its page")
     try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Docs"))
-    try require(browser.dialog.waitForExistence(timeout: 10), "Deleting a folder with tabs didn't ask")
+    try require(browser.dialog.appears(within: 10), "Deleting a folder with tabs didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
     let deleted = await Harness.wait(for: 15) { browser.folderNames == ["Docs"] }
     XCTAssertTrue(deleted, "Delete Folder didn't remove the folder: \(browser.pinnedSection)")
@@ -483,8 +483,7 @@ final class FoldersTests: NativeWindowTestCase {
     // The menu's own item: the Tabs menu has one of the same title.
     let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "The folder's menu has no Move to with two Spaces")
     move.click()
-    try require(browser.visibleMenuItem("Work") != nil, "Move to has no Work")
-    browser.visibleMenuItem("Work")?.click()
+    try browser.choose(XCTUnwrap(browser.visibleMenuItem("Work"), "Move to has no Work"))
     let moved = await Harness.wait(for: 15) { browser.folderNames == ["Docs"] }
     XCTAssertTrue(moved, "Move to didn't move one Docs out: \(browser.pinnedSection)")
     browser.ui.typeKey("2", modifierFlags: .control)
@@ -511,12 +510,12 @@ final class FoldersTests: NativeWindowTestCase {
     let newFolder = browser.ui.menuItems["New Folder"]
     try require(newFolder.appears(within: 5), "The header's menu has no New Folder")
     newFolder.click()
-    try require(browser.element("clair.renameField").waitForExistence(timeout: 10), "New Folder showed no field")
+    try require(browser.element("clair.renameField").appears(within: 10), "New Folder showed no field")
     browser.ui.typeText("Ideas\r")
     _ = await Harness.wait(for: 10) { browser.folderNames == ["Ideas"] }
     browser.element("clair.spaceHeader").rightClick()
-    browser.ui.menuItems["Delete Space"].click()
-    try require(browser.dialog.waitForExistence(timeout: 10), "Deleting a Space with a folder didn't ask")
+    try browser.choose(browser.ui.menuItems["Delete Space"])
+    try require(browser.dialog.appears(within: 10), "Deleting a Space with a folder didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
     _ = await browser.waitForSpace("Home")
     // What the stores saved, read once Clair has quit and written Local State.
@@ -563,8 +562,7 @@ final class FoldersTests: NativeWindowTestCase {
     try require(up, "Ctrl+Shift+PageUp didn't move End 4 up: \(browser.pinnedSection)")
     browser.folderRow("Trip").rightClick()
     browser.visibleMenuItem("Move to")?.click()
-    try require(browser.visibleMenuItem("Work") != nil, "Move to has no Work")
-    browser.visibleMenuItem("Work")?.click()
+    try browser.choose(XCTUnwrap(browser.visibleMenuItem("Work"), "Move to has no Work"))
     _ = await Harness.wait(for: 10) { browser.folderNames.isEmpty }
     // The records as saved, then, for the end, the folder's record removed
     // in the same relaunch.
@@ -677,15 +675,15 @@ final class FoldersTests: NativeWindowTestCase {
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
     browser.element("clair.spaceHeader").rightClick()
-    browser.ui.menuItems["Delete Space"].click()
-    if browser.dialog.waitForExistence(timeout: 5) {
+    try browser.choose(browser.ui.menuItems["Delete Space"])
+    if browser.dialog.appears(within: 5) {
       browser.dialogButton("clair.dialogDefault").click()
     }
     _ = await browser.waitForSpace("Home")
     try browser.openProfilesPage()
     browser.profileRow("Work")?.click()
     browser.settingsElement("clair.profilesRemove").click()
-    try require(browser.dialog.waitForExistence(timeout: 10), "Remove didn't ask")
+    try require(browser.dialog.appears(within: 10), "Remove didn't ask")
     let field = browser.dialogElement("clair.deleteProfileName")
     field.click()
     field.typeText("Work")
@@ -967,7 +965,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     // − closes Plan's page, not Spec's, and both tabs stay.
     browser.folderRow("Docs").hover()
     let minus = browser.element("clair.folderClose")
-    try require(minus.waitForExistence(timeout: 10), "Docs shows no Close This Folder")
+    try require(minus.appears(within: 10), "Docs shows no Close This Folder")
     minus.click()
     let closed = await browser.waitForTarget("?plan", open: false)
     XCTAssertTrue(closed, "Close This Folder left Plan's page open")
@@ -1006,7 +1004,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     func showPopover(_ message: String) async throws {
       browser.element("clair.newTabRow").hover()
       browser.folderRow("Docs").hover()
-      try require(field.waitForExistence(timeout: 10), message)
+      try require(field.appears(within: 10), message)
     }
 
     // Its tabs, flat, in the sidebar's order.
@@ -1031,7 +1029,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     let plan = rows.matching(NSPredicate(format: "label == 'Counter plan'")).firstMatch
     plan.hover()
     let remove = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverRemove").firstMatch
-    try require(remove.waitForExistence(timeout: 10), "Plan's row shows no ×")
+    try require(remove.appears(within: 10), "Plan's row shows no ×")
     remove.click()
     let removed = await Harness.wait(for: 10) { popoverTitles() == ["Counter spec", "Counter kiwi"] }
     XCTAssertTrue(removed, "× left \(popoverTitles())")
@@ -1039,7 +1037,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     let kiwiRow = rows.matching(NSPredicate(format: "label == 'Counter kiwi'")).firstMatch
     kiwiRow.hover()
     let close = browser.ui.descendants(matching: .any).matching(identifier: "clair.folderPopoverClose").firstMatch
-    try require(close.waitForExistence(timeout: 10), "The selected Kiwi's row shows no −")
+    try require(close.appears(within: 10), "The selected Kiwi's row shows no −")
     close.click()
     let closed = await browser.waitForTarget("?kiwi", open: false)
     XCTAssertTrue(closed, "− didn't close Kiwi's page")
@@ -1205,7 +1203,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     for depth in 2...7 {
       try browser.choose("New Nested Folder…", inMenuOf: browser.folderRow("\(depth - 1)"))
       let field = browser.element("clair.renameField")
-      try require(field.waitForExistence(timeout: 10), "New Nested Folder… showed no name field")
+      try require(field.appears(within: 10), "New Nested Folder… showed no name field")
       browser.ui.typeText("\(depth)\r")
       let added = await Harness.wait(for: 15) { browser.folderNames.contains("\(depth)") }
       try require(added, "There's no folder \(depth): \(browser.pinnedSection)")
@@ -1271,7 +1269,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     await expect(["[Docs]", "  Counter left, Counter right"], in: browser, "Closed on the split, Docs lists")
     browser.folderRow("Docs").hover()
     let minus = browser.element("clair.folderClose")
-    try require(minus.waitForExistence(timeout: 10), "Docs shows no Close This Folder")
+    try require(minus.appears(within: 10), "Docs shows no Close This Folder")
     minus.click()
     let left = await browser.waitForTarget("?left", open: false)
     let right = await browser.waitForTarget("?right", open: false)
@@ -1327,7 +1325,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
 
     // Delete asks, for the tabs, and Restore brings everything back as it was.
     try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Docs"))
-    try require(browser.dialog.waitForExistence(timeout: 10), "Deleting a folder with tabs didn't ask")
+    try require(browser.dialog.appears(within: 10), "Deleting a folder with tabs didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
     await expect(["[Docs]"], in: browser, "Deleted, the section lists")
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
@@ -1343,8 +1341,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     browser.folderRow("Drafts").rightClick()
     let move = try XCTUnwrap(browser.visibleMenuItem("Move to"), "Drafts' menu has no Move to")
     move.click()
-    try require(browser.visibleMenuItem("Work") != nil, "Move to has no Work")
-    browser.visibleMenuItem("Work")?.click()
+    try browser.choose(XCTUnwrap(browser.visibleMenuItem("Work"), "Move to has no Work"))
     await expect(["[Docs]"] + inside.dropLast() + ["[Docs]"], in: browser, "Without Drafts, Home lists")
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
@@ -1355,7 +1352,7 @@ final class NestedFoldersTests: NativeWindowTestCase {
     // Ideas, deleted from the first Docs, whose place then goes as Docs
     // turns into a Space: Restore puts it last in Home.
     try browser.choose("New Nested Folder…", inMenuOf: browser.folderRow("Docs"))
-    try require(browser.element("clair.renameField").waitForExistence(timeout: 10), "No name field showed")
+    try require(browser.element("clair.renameField").appears(within: 10), "No name field showed")
     browser.ui.typeText("Ideas\r")
     _ = await Harness.wait(for: 15) { browser.folderNames.contains("Ideas") }
     try browser.chooseOnScreen("Delete", inMenuOf: browser.folderRow("Ideas"))

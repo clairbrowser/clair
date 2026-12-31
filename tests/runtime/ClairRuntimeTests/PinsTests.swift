@@ -65,10 +65,10 @@ extension Browser {
 
   /// A Tabs menu item, opened and read; Esc closes the menu again.
   func tabMenuItem(_ title: String) throws -> XCUIElement {
-    try require(tabMenu.waitForExistence(timeout: 30), "The menu bar has no Tabs menu")
+    try require(tabMenu.appears(within: 30), "The menu bar has no Tabs menu")
     tabMenu.click()
     let item = tabMenu.menuItems[title]
-    try require(item.waitForExistence(timeout: 5), "The Tabs menu has no \(title)")
+    try require(item.appears(within: 5), "The Tabs menu has no \(title)")
     return item
   }
 
@@ -88,8 +88,8 @@ extension Browser {
     let move = try tabMenuItem("Move to")
     move.hover()
     let favorites = move.menuItems["Favorites"]
-    try require(favorites.waitForExistence(timeout: 5), "Tabs › Move to has no Favorites")
-    favorites.click()
+    try require(favorites.appears(within: 5), "Tabs › Move to has no Favorites")
+    try choose(favorites)
   }
 }
 
@@ -165,7 +165,7 @@ final class PinsTests: NativeWindowTestCase {
     try require(onToday, "Clicking Counter b didn't show it: \(browser.activeRow ?? "none")")
     let clear = try browser.tabMenuItem("Clear Unpinned Tabs")
     XCTAssertTrue(clear.isEnabled, "Clear Unpinned Tabs is off with Today tabs")
-    clear.click()
+    try browser.choose(clear)
     let others = await browser.waitForTabs { !$0.contains("Counter a") }
     XCTAssertTrue(others, "Clear Unpinned Tabs left the other Today tab: \(browser.tabTitles)")
     XCTAssertTrue(browser.tabTitles.contains("Counter b"), "Clear Unpinned Tabs closed the focused Today tab")
@@ -184,7 +184,7 @@ final class PinsTests: NativeWindowTestCase {
     _ = await browser.waitForActiveRow(today)
     browser.pinRow(pinsTitle).hover()
     let remove = browser.element("clair.pinRemove")
-    try require(remove.waitForExistence(timeout: 5), "The open, unselected pin shows no ×")
+    try require(remove.appears(within: 5), "The open, unselected pin shows no ×")
     remove.click()
     let gone = await browser.waitForTarget("pins.html", open: false)
     let removed = await browser.waitForPins { $0.isEmpty }
@@ -201,7 +201,7 @@ final class PinsTests: NativeWindowTestCase {
     _ = await browser.waitForTarget("pins.html", open: false)
     _ = await browser.waitForActiveRow(today)
     browser.pinRow(pinsTitle).hover()
-    try require(remove.waitForExistence(timeout: 5), "The unselected pin shows no ×")
+    try require(remove.appears(within: 5), "The unselected pin shows no ×")
     remove.click()
     let removedClosed = await browser.waitForPins { $0.isEmpty }
     XCTAssertTrue(removedClosed, "× didn't remove the closed pin")
@@ -224,7 +224,7 @@ final class PinsTests: NativeWindowTestCase {
     try require(pageHasKeyboard, "A click in the page to rename didn't give it the keyboard")
     try browser.choose("Rename…", inMenuOf: try XCTUnwrap(browser.tabRow("Counter name")))
     let field = browser.element("clair.renameField")
-    try require(field.waitForExistence(timeout: 5), "Rename… opened no field")
+    try require(field.appears(within: 5), "Rename… opened no field")
     field.typeText("Fruit Co\r")
     let renamed = await browser.waitForTabs { $0.contains("Fruit Co") }
     try require(renamed, "Return didn't name the row: \(browser.tabTitles)")
@@ -264,10 +264,11 @@ final class PinsTests: NativeWindowTestCase {
     // tab"): Shift+Cmd+K closes its only tab, and the window stays, with none.
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
-    try require(incognito.waitForExistence(timeout: 30), "No incognito window opened")
+    try require(incognito.appears(within: 30), "No incognito window opened")
     let commandBar = browser.element("clair.commandBarField", in: incognito)
-    try require(commandBar.waitForExistence(timeout: 10), "The incognito window didn't open the command bar")
-    commandBar.typeText(url("counter.html?private") + "\n")
+    try require(commandBar.appears(within: 10), "The incognito window didn't open the command bar")
+    commandBar.paste(url("counter.html?private"))
+    commandBar.typeText("\n")
     let rows = incognito.descendants(matching: .any).matching(identifier: "clair.tabRow")
     let listed = await Harness.wait(for: 15) { rows.count == 1 }
     try require(listed, "The incognito window doesn't list its tab")
@@ -291,7 +292,7 @@ final class PinsTests: NativeWindowTestCase {
     }
     try require(queried, "A link to another query didn't navigate the pinned tab")
     XCTAssertFalse(
-      browser.element("clair.backToPinnedURL").waitForExistence(timeout: 3),
+      browser.element("clair.backToPinnedURL").appears(within: 3),
       "Another query shows the pinned tab navigated away")
     // A same-site link navigates the pinned tab.
     try await tab.click("same")
@@ -301,7 +302,7 @@ final class PinsTests: NativeWindowTestCase {
     try require(navigated, "A link within the site didn't navigate the pinned tab")
     let shown = await browser.waitForPins { $0 == ["Clair pins guide"] }
     XCTAssertTrue(shown, "The navigated row doesn't show the page's title: \(browser.pinTitles)")
-    XCTAssertTrue(browser.element("clair.backToPinnedURL").waitForExistence(timeout: 5), "No Back to Pinned URL")
+    XCTAssertTrue(browser.element("clair.backToPinnedURL").appears(within: 5), "No Back to Pinned URL")
     let history = try await tab.evaluate("history.length") as? Int ?? 0
     // The row's icon.
     browser.element("clair.backToPinnedURL").click()
@@ -322,7 +323,7 @@ final class PinsTests: NativeWindowTestCase {
     row.rightClick()
     browser.ui.menuItems["Edit Pinned Page"].hover()
     let replace = browser.ui.menuItems["Replace Pinned URL with Current"]
-    try require(replace.waitForExistence(timeout: 5), "No Replace Pinned URL with Current")
+    try require(replace.appears(within: 5), "No Replace Pinned URL with Current")
     replace.click()
     let plain = await Harness.wait(for: 10) { !browser.element("clair.backToPinnedURL").exists }
     XCTAssertTrue(plain, "The row still shows it navigated away")
@@ -330,14 +331,14 @@ final class PinsTests: NativeWindowTestCase {
     // Edit… sets another, which Back to Pinned URL then loads.
     browser.pinRow("Clair pins guide").rightClick()
     browser.ui.menuItems["Edit Pinned Page"].hover()
-    browser.ui.menuItems["Edit…"].click()
+    try browser.choose(browser.ui.menuItems["Edit…"])
     let field = browser.ui.textFields["clair.pinnedURLField"]
-    try require(field.waitForExistence(timeout: 10), "Edit… opened no URL field")
+    try require(field.appears(within: 10), "Edit… opened no URL field")
     field.typeKey("a", modifierFlags: .command)
     field.typeText("not a url")
     XCTAssertFalse(browser.ui.buttons["clair.dialogDefault"].isEnabled, "Save is on without a URL")
     field.typeKey("a", modifierFlags: .command)
-    field.typeText(url("pins.html?edited"))
+    field.paste(url("pins.html?edited"))
     XCTAssertEqual(field.value as? String, url("pins.html?edited"), "The URL field doesn't hold what was typed")
     browser.ui.buttons["clair.dialogDefault"].click()
     let saved = await Harness.wait(for: 10) { !field.exists }
@@ -346,7 +347,7 @@ final class PinsTests: NativeWindowTestCase {
     browser.pinRow("Clair pins guide").rightClick()
     browser.ui.menuItems["Edit Pinned Page"].hover()
     let backItem = browser.ui.menuItems["Back to Pinned URL"]
-    try require(backItem.waitForExistence(timeout: 5), "Edit Pinned Page has no Back to Pinned URL")
+    try require(backItem.appears(within: 5), "Edit Pinned Page has no Back to Pinned URL")
     XCTAssertTrue(backItem.isEnabled, "Back to Pinned URL is off on a page away from its pinned URL")
     backItem.click()
     let edited = await browser.waitForTarget("pins.html?edited")
@@ -355,7 +356,7 @@ final class PinsTests: NativeWindowTestCase {
 
     // From the pinned tab, another subdomain is another site, as in Arc.
     try await tab.click("sub")
-    XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "A link to a subdomain opened no Peek")
+    XCTAssertTrue(browser.peek.appears(within: 15), "A link to a subdomain opened no Peek")
     browser.peekClose.click()
     let peekClosed = await Harness.wait(for: 10) { !browser.peek.exists }
     try require(peekClosed, "The subdomain's Peek didn't close")
@@ -364,7 +365,7 @@ final class PinsTests: NativeWindowTestCase {
     try await tab.click("blank")
     let targetOpened = await browser.waitForTarget("?blank")
     XCTAssertTrue(targetOpened, "A link with a target opened nothing")
-    XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "A link with a target opened no Peek")
+    XCTAssertTrue(browser.peek.appears(within: 15), "A link with a target opened no Peek")
     XCTAssertEqual(browser.tabTitles, rows, "A link with a target opened a tab")
     // Another page its script opens meanwhile is a tab, which the script
     // holds, and the Peek keeps its page.
@@ -374,7 +375,7 @@ final class PinsTests: NativeWindowTestCase {
     let held = try await tab.evaluate("window.again !== null && !window.again.closed") as? Bool
     XCTAssertEqual(held, true, "window.open() with a Peek open gave the page no window")
     browser.pinRow(pinsTitle).click()
-    try require(browser.peek.waitForExistence(timeout: 15), "The pinned tab lost its Peek to window.open()")
+    try require(browser.peek.appears(within: 15), "The pinned tab lost its Peek to window.open()")
     browser.peekClose.click()
     let targetClosed = await browser.waitForTarget("?blank", open: false)
     try require(targetClosed, "The Peek of the link with a target didn't close")
@@ -386,7 +387,7 @@ final class PinsTests: NativeWindowTestCase {
     browser.pinRow(pinsTitle).click()
     // Another site opens in a Peek, and the tab stays.
     try await tab.click("other")
-    XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "A link to another site opened no Peek")
+    XCTAssertTrue(browser.peek.appears(within: 15), "A link to another site opened no Peek")
     let stayed = try await tab.evaluate("location.pathname") as? String
     XCTAssertEqual(stayed, "/pages/pins.html", "The pinned tab navigated")
     // Expanding it puts a Today tab at the top.
@@ -419,7 +420,7 @@ final class PinsTests: NativeWindowTestCase {
 
     // With the toggle off on Settings' Links page, the pinned tab navigates.
     let away = browser.element("clair.backToPinnedURL")
-    try require(away.waitForExistence(timeout: 10), "The navigated pinned tab shows no Back to Pinned URL")
+    try require(away.appears(within: 10), "The navigated pinned tab shows no Back to Pinned URL")
     away.click()
     let returnedAgain = await Harness.wait(for: 15) {
       try await tab.evaluate("location.search") as? String == "?edited"
@@ -427,10 +428,10 @@ final class PinsTests: NativeWindowTestCase {
     try require(returnedAgain, "Back to Pinned URL didn't load the pinned URL again")
     browser.ui.typeKey(",", modifierFlags: .command)
     let linksPage = browser.ui.toolbars.buttons["Links"]
-    try require(linksPage.waitForExistence(timeout: 15), "Settings has no Links page")
+    try require(linksPage.appears(within: 15), "Settings has no Links page")
     linksPage.click()
     let toggle = browser.ui.switches["clair.peekOtherSitesToggle"]
-    try require(toggle.waitForExistence(timeout: 10), "The Links page has no toggle for other sites")
+    try require(toggle.appears(within: 10), "The Links page has no toggle for other sites")
     toggle.click()
     browser.ui.typeKey("w", modifierFlags: .command)
     try await tab.click("other")
@@ -446,7 +447,7 @@ final class PinsTests: NativeWindowTestCase {
   func createSpace(_ name: String, in browser: Browser) async throws {
     try browser.chooseSpacesItem("New Space…")
     let field = browser.element("clair.newSpaceName")
-    try require(field.waitForExistence(timeout: 10), "The New Space form didn't open")
+    try require(field.appears(within: 10), "The New Space form didn't open")
     field.click()
     field.typeText(name)
     browser.element("clair.createSpace").click()
@@ -474,7 +475,8 @@ final class PinsTests: NativeWindowTestCase {
     browser.ui.typeKey("l", modifierFlags: .command)
     try await Task.sleep(for: .seconds(1))
     browser.ui.typeKey("a", modifierFlags: .command)
-    browser.ui.typeText("http://127.0.0.1:8123/pages/counter.html?typed\r")
+    browser.ui.paste("http://127.0.0.1:8123/pages/counter.html?typed")
+    browser.ui.typeText("\r")
     let today = await browser.waitForTabs { $0.first == "Counter typed" }
     XCTAssertTrue(today, "The URL didn't open as a Today tab: \(browser.tabTitles)")
     let kept = try await tab.evaluate("location.pathname") as? String

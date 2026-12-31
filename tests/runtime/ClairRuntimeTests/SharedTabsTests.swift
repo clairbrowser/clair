@@ -215,7 +215,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     let closed = await windowA.waitForStill(false)
     XCTAssertTrue(closed, "Closing the still's tab left the still")
     XCTAssertTrue(
-      windowA.element("clair.commandBarField").waitForExistence(timeout: 10),
+      windowA.element("clair.commandBarField").appears(within: 10),
       "A didn't open the command bar once its still's tab closed")
     XCTAssertEqual(windowA.tabTitles, ["Counter x", "Counter b"], "The closed tab is listed, or a new one")
     XCTAssertTrue(browser.showsNoTab(in: windowA.element), "A shows a tab once its still's closed")
@@ -228,7 +228,7 @@ final class SharedTabsTests: NativeWindowTestCase {
   func createSpace(_ name: String, in window: NativeWindow) async throws {
     try window.browser.choosePlusMenuRow("newSpace", in: window.element)
     let field = window.element("clair.newSpaceName")
-    try require(field.waitForExistence(timeout: 10), "The New Space form didn't open")
+    try require(field.appears(within: 10), "The New Space form didn't open")
     // Typing needs the field focused; the form focuses it as it appears,
     // which can come after this.
     field.click()
@@ -309,7 +309,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     }
     XCTAssertTrue(empty, "B shows \(windowB.activeRow ?? "no row") in \(windowB.spaceName), not no tab in Play")
     XCTAssertEqual(windowB.tabTitles, ["Counter p"], "Play lists another tab")
-    XCTAssertFalse(windowB.element(commandBar).waitForExistence(timeout: 2), "B's command bar opened in Play")
+    XCTAssertFalse(windowB.element(commandBar).appears(within: 2), "B's command bar opened in Play")
     XCTAssertFalse(windowA.showsStill, "B took the tab A showed")
   }
 
@@ -406,7 +406,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     try await links.shiftClick("plain")
     let opened = await browser.waitForTarget("?plain")
     try require(opened, "Shift+clicking the link opened nothing")
-    try require(windowA.element("clair.peek").waitForExistence(timeout: 15), "A shows no Peek")
+    try require(windowA.element("clair.peek").appears(within: 15), "A shows no Peek")
     let peek = try await browser.session(endingWith: "?plain")
     defer { peek.close() }
     _ = try await links.evaluate("window.mark = 3; 1")
@@ -415,7 +415,7 @@ final class SharedTabsTests: NativeWindowTestCase {
     // B takes the tab: it shows with its Peek, both pages as they were.
     windowB.click()
     windowB.tabRow(PeekTests.links)?.click()
-    try require(windowB.element("clair.peek").waitForExistence(timeout: 15), "B shows the tab without its Peek")
+    try require(windowB.element("clair.peek").appears(within: 15), "B shows the tab without its Peek")
     let marks = [try await links.evaluate("window.mark") as? Double, try await peek.evaluate("window.mark") as? Double]
     XCTAssertEqual(marks, [3, 4], "Taking the tab reloaded a page")
     _ = await windowA.waitForStill()

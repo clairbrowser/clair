@@ -41,7 +41,7 @@ extension Browser {
     spacesMenu.click()
     let item = spacesMenu.menuItems[title]
     try require(item.appears(within: 5), "The Spaces menu has no \(title)")
-    item.click()
+    try choose(item)
   }
 
   /// Waits for the window to show the Space named `name`.
@@ -69,7 +69,7 @@ extension NativeWindowTestCase {
       try browser.chooseSpacesItem("New Space…")
     }
     let field = browser.element("clair.newSpaceName")
-    try require(field.waitForExistence(timeout: 10), "The New Space form didn't open")
+    try require(field.appears(within: 10), "The New Space form didn't open")
     let create = browser.element("clair.createSpace")
     XCTAssertFalse(create.isEnabled, "Create Space is on before a name is typed")
     field.click()
@@ -80,7 +80,7 @@ extension NativeWindowTestCase {
     // The new Space opens with no tab and the command bar (spaces spec,
     // "Creating a Space"); close it.
     try require(
-      browser.element("clair.commandBarField").waitForExistence(timeout: 10),
+      browser.element("clair.commandBarField").appears(within: 10),
       "The new Space \(name) didn't open the command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
     let empty = await browser.waitForNoTab()
@@ -157,14 +157,14 @@ final class SpacesTests: NativeWindowTestCase {
     // shows").
     let commandBar = browser.element("clair.commandBarField")
     browser.ui.typeKey("t", modifierFlags: .command)
-    try require(commandBar.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    try require(commandBar.appears(within: 10), "Cmd+T didn't open the command bar")
     browser.element("clair.newTabRow").click()
     var closed = await Harness.wait(for: 5) { !commandBar.exists }
     XCTAssertTrue(closed, "Clicking New Tab didn't close its command bar")
     try await Task.sleep(for: .seconds(1))
     XCTAssertFalse(commandBar.exists, "Clicking New Tab opened the command bar again")
     browser.ui.typeKey("t", modifierFlags: .command)
-    try require(commandBar.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    try require(commandBar.appears(within: 10), "Cmd+T didn't open the command bar")
     browser.switcherItems[0].click()
     var shown = await browser.waitForSpace("Home")
     XCTAssertTrue(shown, "The first click on the switcher, under the command bar, didn't show Home")
@@ -205,9 +205,9 @@ final class SpacesTests: NativeWindowTestCase {
 
     browser.element("clair.spaceHeader").rightClick()
     let delete = browser.ui.menuItems["Delete Space"]
-    try require(delete.waitForExistence(timeout: 5), "The header's menu has no Delete Space")
+    try require(delete.appears(within: 5), "The header's menu has no Delete Space")
     delete.click()
-    try require(browser.dialog.waitForExistence(timeout: 10), "Deleting a Space with tabs didn't ask")
+    try require(browser.dialog.appears(within: 10), "Deleting a Space with tabs didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
     let home = await browser.waitForSpace("Home")
     try require(home, "The window didn't show the Space before the deleted one")
@@ -221,11 +221,11 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertFalse(browser.ui.menuItems["Delete Space"].isEnabled, "The only Space can be deleted")
     browser.ui.typeKey(.escape, modifierFlags: [])
     try require(
-      browser.ui.menuItems["Delete Space"].waitForNonExistence(timeout: 10), "Esc didn't close the header's menu")
+      browser.ui.menuItems["Delete Space"].disappears(within: 10), "Esc didn't close the header's menu")
 
     try await browser.quit()
     try await browser.start()
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
     try await Task.sleep(for: .seconds(3))
     XCTAssertTrue(browser.pinTitles.isEmpty, "The deleted Space's pin came back")
   }
@@ -290,7 +290,7 @@ final class SpacesTests: NativeWindowTestCase {
       let windows = try await browser.waitForNativeWindows(2)
       let window = try XCTUnwrap(windows.first { $0.frame != first.frame }, "Can't tell the new window \(when)")
       XCTAssertTrue(
-        window.element("clair.commandBarField").waitForExistence(timeout: 10),
+        window.element("clair.commandBarField").appears(within: 10),
         "The new window didn't open the command bar \(when)")
       XCTAssertTrue(browser.showsNoTab(in: window.element), "The new window shows a tab \(when)")
       XCTAssertEqual(window.tabTitles, rows, "The new window's list changed \(when)")
@@ -302,7 +302,7 @@ final class SpacesTests: NativeWindowTestCase {
     // Closed unused, by Cmd+W once Esc has closed the command bar.
     var window = try await newWindow("at first")
     browser.ui.typeKey(.escape, modifierFlags: [])
-    let barClosed = window.element("clair.commandBarField").waitForNonExistence(timeout: 10)
+    let barClosed = window.element("clair.commandBarField").disappears(within: 10)
     XCTAssertTrue(barClosed, "Esc didn't close the command bar")
     XCTAssertTrue(browser.showsNoTab(in: window.element), "Esc showed a tab")
     browser.ui.typeKey("w", modifierFlags: .command)
@@ -311,7 +311,8 @@ final class SpacesTests: NativeWindowTestCase {
 
     // A page typed in the command bar.
     window = try await newWindow("the second time")
-    window.element("clair.commandBarField").typeText(counter("typed") + "\n")
+    window.element("clair.commandBarField").paste(counter("typed"))
+    window.element("clair.commandBarField").typeText("\n")
     let typed = await window.waitForActiveRow("Counter typed")
     try require(typed, "The page typed didn't open: \(window.activeRow ?? "none")")
     XCTAssertEqual(window.tabTitles, ["Counter typed", "Counter docs"], "The page isn't the only new tab, at the top")
@@ -345,7 +346,7 @@ final class SpacesTests: NativeWindowTestCase {
     try await createSpace("Travel", in: browser)
     let commandBar = browser.element("clair.commandBarField")
     browser.ui.typeKey("t", modifierFlags: .command)
-    try require(commandBar.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    try require(commandBar.appears(within: 10), "Cmd+T didn't open the command bar")
     browser.switcherItems[1].click()
     let onWork = await browser.waitForSpace("Work")
     XCTAssertTrue(onWork, "The click on the switcher, under the command bar, didn't show Work")
@@ -357,12 +358,12 @@ final class SpacesTests: NativeWindowTestCase {
 
     // Cmd+L opens a new tab's command bar, empty; again, it closes it.
     browser.ui.typeKey(.escape, modifierFlags: [])
-    try require(commandBar.waitForNonExistence(timeout: 10), "Esc didn't close the command bar")
+    try require(commandBar.disappears(within: 10), "Esc didn't close the command bar")
     browser.ui.typeKey("l", modifierFlags: .command)
-    try require(commandBar.waitForExistence(timeout: 10), "Cmd+L didn't open the command bar")
+    try require(commandBar.appears(within: 10), "Cmd+L didn't open the command bar")
     XCTAssertEqual(commandBar.value as? String ?? "", "", "Cmd+L's command bar isn't empty")
     browser.ui.typeKey("l", modifierFlags: .command)
-    XCTAssertTrue(commandBar.waitForNonExistence(timeout: 10), "Cmd+L again didn't close the command bar")
+    XCTAssertTrue(commandBar.disappears(within: 10), "Cmd+L again didn't close the command bar")
 
     let viewMenu = browser.ui.menuBars.menuBarItems["View"]
     viewMenu.click()
@@ -398,7 +399,7 @@ final class SpacesTests: NativeWindowTestCase {
     browser.ui.typeKey("n", modifierFlags: .command)
     let windows = try await browser.waitForNativeWindows(2)
     let second = try XCTUnwrap(windows.first { $0.frame != first.frame }, "Can't tell the new window")
-    try require(second.element("clair.commandBarField").waitForExistence(timeout: 10), "Cmd+N opened no command bar")
+    try require(second.element("clair.commandBarField").appears(within: 10), "Cmd+N opened no command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
     browser.ui.typeKey("1", modifierFlags: .command)
     let shown = await second.waitForActiveRow("Counter docs")
@@ -408,7 +409,7 @@ final class SpacesTests: NativeWindowTestCase {
     browser.ui.typeKey("w", modifierFlags: .command)
     let none = await Harness.wait(for: 15) { second.tabTitles.isEmpty && browser.showsNoTab(in: second.element) }
     XCTAssertTrue(none, "Closing the only tab didn't leave the window with no tab")
-    try require(second.element("clair.commandBarField").waitForExistence(timeout: 10), "The close opened no command bar")
+    try require(second.element("clair.commandBarField").appears(within: 10), "The close opened no command bar")
     let forgotten = await browser.waitForNoSwitchToTab(in: second.element)
     XCTAssertTrue(forgotten, "The command bar lists the tab that closed")
     browser.ui.typeKey("w", modifierFlags: .command)
@@ -443,14 +444,14 @@ final class SpacesTests: NativeWindowTestCase {
 
     browser.ui.typeKey("w", modifierFlags: .command)
     let cancel = browser.ui.buttons["Cancel"]
-    try require(cancel.waitForExistence(timeout: 15), "Closing the tab didn't ask about the page")
+    try require(cancel.appears(within: 15), "Closing the tab didn't ask about the page")
     cancel.click()
     try await Task.sleep(for: .seconds(1))
     XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
 
     browser.ui.typeKey("w", modifierFlags: .command)
     let leave = browser.ui.buttons["Leave"]
-    try require(leave.waitForExistence(timeout: 15), "Closing the tab again didn't ask about the page")
+    try require(leave.appears(within: 15), "Closing the tab again didn't ask about the page")
     leave.click()
     let back = await browser.waitForActiveRow("Counter I")
     XCTAssertTrue(back, "Leaving the page didn't go back to I, where it was selected from: \(browser.activeRow ?? "none")")

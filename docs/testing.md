@@ -277,8 +277,8 @@ A runtime test says in its comment which row of the table above makes it one; wi
 
 ## Keeping a test cheap
 
-- **Extend a launch before adding a runtime test.** A test with the same arguments, preferences, profiles and pages takes the new steps. A relaunch costs 8 to 12 s: check everything it can show after one. Keep a scenario under about 60 s, with a message on each assertion that names its step.
-- **Wait on a condition, never for a time.** No sleep is needed before a quit: quitting saves the session and the preferences. To show that nothing happens, check once after a later step, or make the wait a closure the test replaces.
+- **Extend a launch before adding a runtime test.** A test with the same arguments, preferences, profiles and pages takes the new steps. A relaunch costs about 3 s and its own waits: check everything it can show after one. Keep a scenario under about 60 s, with a message on each assertion that names its step.
+- **Wait on a condition, never for a time.** In a runtime test, wait for an element with `appears(within:)` and `disappears(within:)`: XCTest's `waitForExistence(timeout:)` takes a second even when the element is there. No sleep is needed before a quit: quitting saves the session and the preferences. To show that nothing happens, check once after a later step, or make the wait a closure the test replaces.
 - **Test the decision, not the view.** Put it in a function that needs no view. The window suites are a seventh of the unit tests and three quarters of their time.
 - **No real network.** Pages come from `tests/runtime/pages`. A request for another host is sent to the suite's server in that host's name, with `--host-resolver-rules` and `--ignore-certificate-errors-spki-list`, as `SearchTests` does.
 - **Safe to run beside other tests.** No `UserDefaults.standard`, no fixed path under `/tmp`, and every popover and window closed: the unit tests are to be split across processes.
@@ -295,7 +295,7 @@ Each time a change adds or changes a test:
 
 1. **Read the suite or the class it lands in**, all of it, before writing the test.
 2. **Merge or remove what the new test supersedes**, in the same pull request: a test whose path the new one walks, a variant that now takes the same branch, a runtime test whose decision moved into `ClairUI`. Delete a removed test with the helpers only it used; never disable it.
-3. **Say what it cost** in the pull request. For a runtime class: its time in the latest nightly run, the launches and relaunches added and removed (6 s a launch, 8 to 12 s a relaunch), and what was merged or removed to make room, or why nothing could go. For unit tests: how many were added and removed in suites that open a window. Never start a quality run to time a test. Read the class in the first nightly run after the merge, and follow up if it grew by more than predicted:
+3. **Say what it cost** in the pull request. For a runtime class: its time in the latest nightly run, the launches and relaunches added and removed (6 s a launch, about 3 s a relaunch), and what was merged or removed to make room, or why nothing could go. For unit tests: how many were added and removed in suites that open a window. Never start a quality run to time a test. Read the class in the first nightly run after the merge, and follow up if it grew by more than predicted:
 
    ```sh
    gh run view --job <id> --log | grep -E "Test Case .* (passed|failed) \(|Executed [0-9]+ tests"

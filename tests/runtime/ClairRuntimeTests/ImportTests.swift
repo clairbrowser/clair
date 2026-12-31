@@ -11,12 +11,12 @@ extension Browser {
   func openImportDialog() throws {
     ui.activate()
     let clair = ui.menuBars.menuBarItems["Clair"]
-    try require(clair.waitForExistence(timeout: 30), "There's no Clair menu")
+    try require(clair.appears(within: 30), "There's no Clair menu")
     clair.click()
     let item = clairMenuItem(titled: "Import from Another Browser…")
-    try require(item.waitForExistence(timeout: 10), "The Clair menu has no Import from Another Browser…")
-    item.click()
-    try require(dialog.waitForExistence(timeout: 15), "Import from Another Browser… opened no dialog")
+    try require(item.appears(within: 10), "The Clair menu has no Import from Another Browser…")
+    try choose(item)
+    try require(dialog.appears(within: 15), "Import from Another Browser… opened no dialog")
   }
 
   func importElement(_ identifier: String) -> XCUIElement {
@@ -30,7 +30,7 @@ extension Browser {
   /// Selects a browser's card on the first step and continues.
   func chooseImportSource(_ id: String, named name: String) async throws {
     let card = importElement("clair.importSource.\(id)")
-    try require(card.waitForExistence(timeout: 10), "The first step has no \(name) card")
+    try require(card.appears(within: 10), "The first step has no \(name) card")
     card.click()
     dialogButton("clair.dialogDefault").click()
     let shown = await waitForDialogTitle("Import from \(name)")
@@ -165,7 +165,7 @@ final class ImportTests: NativeWindowTestCase {
   private func start() async throws -> Browser {
     let browser = try await startBrowser(environment: home.environment)
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     return browser
   }
 
@@ -193,7 +193,7 @@ final class ImportTests: NativeWindowTestCase {
     try home.addArc()
     let browser = try await start()
     browser.ui.menuBars.menuBarItems["Clair"].click()
-    XCTAssertTrue(browser.clairMenuItem(titled: "Import from Another Browser…").waitForExistence(timeout: 10))
+    XCTAssertTrue(browser.clairMenuItem(titled: "Import from Another Browser…").appears(within: 10))
     XCTAssertFalse(
       browser.ui.menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", "Import Bookmarks")).firstMatch
         .exists, "Chromium's Import Bookmarks and Settings… is still in the Clair menu")
@@ -375,9 +375,10 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertEqual(choose.label, "Choose File…")
     choose.click()
     let panel = browser.ui.sheets.firstMatch
-    try require(panel.waitForExistence(timeout: 10), "Choose File… opened no panel")
+    try require(panel.appears(within: 10), "Choose File… opened no panel")
     browser.ui.typeKey("g", modifierFlags: [.command, .shift])
-    browser.ui.typeText(zip.path + "\n")
+    browser.ui.paste(zip.path)
+    browser.ui.typeText("\n")
     try await Task.sleep(for: .seconds(1))
     browser.ui.typeKey(.return, modifierFlags: [])
     let accepted = await Harness.wait(for: 10) { browser.dialogButton("clair.dialogDefault").label == "Import" }
@@ -407,10 +408,10 @@ final class ImportTests: NativeWindowTestCase {
     let field = browser.element("clair.commandBarField")
     if field.exists {
       browser.ui.typeKey(.escape, modifierFlags: [])
-      _ = field.waitForNonExistence(timeout: 5)
+      _ = field.disappears(within: 5)
     }
     browser.ui.typeKey("t", modifierFlags: .command)
-    try require(field.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    try require(field.appears(within: 10), "Cmd+T didn't open the command bar")
     field.typeText("Clair Safari History")
     let suggested = await Harness.wait(for: 15) {
       !browser.ui.descendants(matching: .any).matching(
@@ -490,7 +491,7 @@ final class ImportTests: NativeWindowTestCase {
     try await browser.chooseImportSource("chrome", named: "Chrome")
     try await browser.continueToExtensions()
     let box = "clair.importExtension.\(darkReader)"
-    try require(browser.importElement(box).waitForExistence(timeout: 10), "There's no \(box)")
+    try require(browser.importElement(box).appears(within: 10), "There's no \(box)")
     XCTAssertEqual((browser.importElement(box).value as? NSNumber)?.boolValue, true, "Dark Reader starts unticked")
     let counts = try await browser.runImport(seconds: 300)
     XCTAssertTrue(counts.split(separator: "\n").contains("1 extension"), "Summary: \(counts)")
@@ -498,7 +499,7 @@ final class ImportTests: NativeWindowTestCase {
     try await browser.finishImport()
 
     let toolbar = browser.element("clair.extensionAction.\(darkReader)")
-    let pinned = toolbar.waitForExistence(timeout: 15)
+    let pinned = toolbar.appears(within: 15)
     try await browser.quit()
     let profiles = try browser.profileNames()
     let person = try XCTUnwrap(profiles.first { $0.value == "Person 1" }?.key, "Profiles: \(profiles)")

@@ -49,7 +49,7 @@ final class SearchTests: NativeWindowTestCase {
   private func editAddress(_ browser: Browser) throws -> XCUIElement {
     browser.ui.typeKey("l", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.waitForExistence(timeout: 10), "Cmd+L didn't open the command bar")
+    try require(field.appears(within: 10), "Cmd+L didn't open the command bar")
     field.typeKey("a", modifierFlags: .command)
     return field
   }
@@ -100,7 +100,7 @@ final class SearchTests: NativeWindowTestCase {
       NSPredicate(format: "identifier == 'clair.suggestion' AND label BEGINSWITH %@", suggestion)
     ).firstMatch
     try require(
-      suggested.waitForExistence(timeout: 30),
+      suggested.appears(within: 30),
       "Typing weather lists no suggestion from the search engine: \(browser.suggestionLabels)")
     // The server keeps every test's requests: this test's come after those.
     let requests = Array(try await suggestionRequests().dropFirst(earlier))

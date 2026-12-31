@@ -27,7 +27,7 @@ final class SiteSearchTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser) throws -> XCUIElement {
     browser.ui.typeKey("t", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.waitForExistence(timeout: 10), "Cmd+T didn't open the command bar")
+    try require(field.appears(within: 10), "Cmd+T didn't open the command bar")
     return field
   }
 
@@ -47,7 +47,7 @@ final class SiteSearchTests: NativeWindowTestCase {
     let row = browser.ui.descendants(matching: .any).matching(
       NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS[c] %@", text)
     ).firstMatch
-    try require(row.waitForExistence(timeout: 15), "Typing \(text) lists no row for it")
+    try require(row.appears(within: 15), "Typing \(text) lists no row for it")
     let offered = await Harness.wait(for: 10) { self.offer(browser) == expected }
     try require(offered, "Typing \(text) offers \(offer(browser) ?? "nothing"), not \(expected ?? "nothing")")
   }
@@ -83,7 +83,7 @@ final class SiteSearchTests: NativeWindowTestCase {
     try await type("you", into: field, browser, offers: "Search YouTube")
     field.typeKey(.tab, modifierFlags: [])
     let chip = browser.element("clair.commandBarKeyword")
-    try require(chip.waitForExistence(timeout: 5), "Tab didn't enter YouTube's search")
+    try require(chip.appears(within: 5), "Tab didn't enter YouTube's search")
     XCTAssertEqual(field.value as? String, "", "Tab left text in the field")
     field.typeKey(.delete, modifierFlags: [])
     let left = await Harness.wait(for: 5) { field.value as? String == "you" }
@@ -93,7 +93,7 @@ final class SiteSearchTests: NativeWindowTestCase {
     let after = try await siteRequests()
     XCTAssertEqual(after, before, "Offering a site sent it a request")
     field.typeKey(.tab, modifierFlags: [])
-    try require(chip.waitForExistence(timeout: 5), "Tab didn't enter Wikipedia's search")
+    try require(chip.appears(within: 5), "Tab didn't enter Wikipedia's search")
     field.typeText("Arc\n")
     let search = "https://en.wikipedia.org/w/index.php?search=Arc"
     let searched = await Harness.wait(for: 30) { try await browser.pageTargets().contains { $0.url == search } }
@@ -102,9 +102,9 @@ final class SiteSearchTests: NativeWindowTestCase {
 
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
-    try require(incognito.waitForExistence(timeout: 30), "No incognito window opened")
+    try require(incognito.appears(within: 30), "No incognito window opened")
     let incognitoField = browser.element("clair.commandBarField", in: incognito)
-    try require(incognitoField.waitForExistence(timeout: 10), "The incognito window didn't open the command bar")
+    try require(incognitoField.appears(within: 10), "The incognito window didn't open the command bar")
     try await type("you", into: incognitoField, browser, offers: "Search YouTube")
     try await optionReturnSwitchesToAnotherIncognitoWindowsTab(browser)
   }
@@ -117,7 +117,8 @@ final class SiteSearchTests: NativeWindowTestCase {
     func page(_ name: String) -> String { url("index.html?\(name)") }
     func enter(_ name: String) async throws {
       browser.ui.typeKey("a", modifierFlags: .command)
-      browser.ui.typeText(page(name) + "\n")
+      browser.ui.paste(page(name))
+      browser.ui.typeText("\n")
       let opened = await browser.waitForTarget("?\(name)")
       try require(opened, "The incognito window didn't open ?\(name)")
     }
@@ -134,11 +135,11 @@ final class SiteSearchTests: NativeWindowTestCase {
     try require(second, "No second incognito window opened")
     try await enter("own")
     browser.ui.typeKey("t", modifierFlags: .command)
-    browser.ui.typeText(page("private"))
+    browser.ui.paste(page("private"))
     let row = browser.ui.descendants(matching: .any).matching(
       NSPredicate(format: "identifier == 'clair.suggestion' AND label CONTAINS 'Switch to Tab'")
     ).firstMatch
-    try require(row.waitForExistence(timeout: 15), "The other incognito window's tab isn't offered")
+    try require(row.appears(within: 15), "The other incognito window's tab isn't offered")
     for _ in 0..<5 where !row.isSelected { browser.ui.typeKey(.downArrow, modifierFlags: []) }
     browser.ui.typeKey(.return, modifierFlags: .option)
     let switched = await Harness.wait(for: 10) { try await browser.visibility(of: tab) == "visible" }
@@ -194,7 +195,7 @@ final class SiteSearchTests: NativeWindowTestCase {
     // English first: the tests read the offers. German is in the region.
     try await browser.start(arguments: try sitesAtTheTestServer() + arguments, locale: "en_DE")
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     let field = try openCommandBar(browser)
     for (text, expected) in offered.sorted(by: { $0.key < $1.key }) {
       try await type(text, into: field, browser, offers: expected)

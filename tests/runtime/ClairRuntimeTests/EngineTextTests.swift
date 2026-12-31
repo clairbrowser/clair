@@ -23,11 +23,11 @@ final class EngineTextTests: NativeWindowTestCase {
     // Chromium's Bookmarks menu, whose first item the engine titles.
     browser.ui.activate()
     let menu = browser.ui.menuBars.menuBarItems.matching(NSPredicate(format: "title BEGINSWITH 'Bookmarks'")).firstMatch
-    try require(menu.waitForExistence(timeout: 30), "The menu bar has no Bookmarks menu")
+    try require(menu.appears(within: 30), "The menu bar has no Bookmarks menu")
     menu.click()
     defer { browser.ui.typeKey(.escape, modifierFlags: []) }
     let opened = menu.menus.firstMatch
-    try require(opened.waitForExistence(timeout: 5), "The Bookmarks menu didn't open")
+    try require(opened.appears(within: 5), "The Bookmarks menu didn't open")
     let first = try opened.snapshot().children.first { $0.elementType == .menuItem }?.title ?? ""
     XCTAssertEqual(first, "Bookmark This Page… Bookmark This Page…", "The Bookmarks menu's first item isn't the catalog's doubled title")
   }

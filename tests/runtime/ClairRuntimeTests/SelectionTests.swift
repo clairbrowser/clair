@@ -154,7 +154,7 @@ final class SelectionTests: NativeWindowTestCase {
     XCTAssertTrue(filed, "New Folder with 2 Items didn't file both tabs in order: \(browser.pinnedSection)")
     XCTAssertTrue(browser.isFolderOpen("Untitled"), "The new folder isn't open")
     let field = browser.element("clair.renameField")
-    try require(field.waitForExistence(timeout: 10), "The new folder shows no name field")
+    try require(field.appears(within: 10), "The new folder shows no name field")
     browser.ui.typeText("Pair\r")
     let named = await browser.waitForPinnedSection { $0.contains("[Pair]") }
     XCTAssertTrue(named, "The name field didn't name the folder: \(browser.pinnedSection)")
@@ -199,7 +199,7 @@ final class SelectionTests: NativeWindowTestCase {
     let section = browser.pinnedSection
     browser.commandClick(browser.folderRow("Pair"))
     try browser.chooseOnScreen("Remove", inMenuOf: try row("r", in: browser))
-    try require(browser.dialog.waitForExistence(timeout: 10), "Remove with a folder with tabs didn't ask")
+    try require(browser.dialog.appears(within: 10), "Remove with a folder with tabs didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
     let removed = await browser.waitForPinnedSection { $0 == ["Counter wiki"] }
     XCTAssertTrue(removed, "Remove left the folder: \(browser.pinnedSection)")
