@@ -7,6 +7,25 @@ import CryptoKit
 import Foundation
 import SQLite3
 
+/// Dark Reader, from the Chrome Web Store, with the manifest an installed copy
+/// keeps: its store public key, and the permissions of its 4.9 releases, with a
+/// few more so the store's version asks for no more and an approval holds.
+enum DarkReader {
+  static let id = "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+  static var manifest: [String: Any] {
+    [
+      "key":
+        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqBY2tfTtJYiVMirbII2r3WofqCDaxS2zwPddSsgxUWKRm/MW/ymL2ZaP24MmwnegGIoxHkBVyi4cps4/q76c98ViyijoQvdJjAv3ZtUOwbWlYnZ5pU6gPCeZrScHxoTJdxxJJ30DZpMc6qsc3yJVQJlABG2FQFPrhPEGFLP9sCq/M7pY1xH++KsG+jYLB6cU3ItvZ4zntUXRwG2ZBx+XZelsd6FdkVXbDXj/47TNk2Qq8PAqyiK45GgQ+KJjuISAo89ip1xI4tONLCjSHPinD3nz6HiMikQzwn4L8SsB4Wy7rBhMhPRGIWbwHed+L+W3LXhB05Lhwk0YxuOb7QNWRQIDAQAB",
+      "name": "Dark Reader", "version": "4.9.135", "manifest_version": 3,
+      "background": ["service_worker": "background/index.js"],
+      "permissions": ["alarms", "contextMenus", "fontSettings", "scripting", "storage", "tabs"],
+      "host_permissions": ["<all_urls>"],
+      "optional_permissions": ["contextMenus"],
+      "content_scripts": [["matches": ["<all_urls>"], "js": ["inject/index.js"], "all_frames": true]],
+    ]
+  }
+}
+
 /// A fake home folder holding other browsers' data, which Clair's sources read
 /// through `CLAIR_TEST_IMPORT_ROOT`. Arc's comes from ClairUI's unit test
 /// fixtures; the rest is made here, with pages of the suite's server so a

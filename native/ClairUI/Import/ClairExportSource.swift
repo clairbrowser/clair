@@ -97,6 +97,11 @@ nonisolated struct ClairExportSource: ImportSource {
   func makePlan(_ context: ImportContext) throws -> ImportPlan {
     guard let file else { throw ImportFileError(message: Self.wrongFile) }
     var profiles: [ImportPlan.Profile] = []
+    // The names the extensions step showed, one for each ID: a file could give
+    // an extension another name in each profile.
+    let shown = Dictionary(
+      storeExtensions(profileKeys: self.profiles().map(\.key).filter { context.profiles?.contains($0) ?? true })
+        .map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
     for (index, (profile, contents)) in zip(file.export.profiles, file.contents).enumerated()
     where context.profiles?.contains(profile.folder) ?? true {
       let copies = try context.folder.subfolder("\(index)")
@@ -131,7 +136,12 @@ nonisolated struct ClairExportSource: ImportSource {
         planned.skipped.append(
           ImportSkip(reason: .unreadableData, name: "Icons", kind: ImportSkip.icons, profile: profile.name))
       }
-      planned.extensions = contents.extensions.filter { context.extensions?.contains($0.id) ?? true }
+      planned.extensions = contents.extensions.filter { context.extensions?.contains($0.id) ?? true }.map {
+        var checked = $0
+        checked.name = shown[$0.id] ?? $0.name
+        checked.checksName = true
+        return checked
+      }
       profiles.append(planned)
     }
     if file.hasUnreadableSettings, !profiles.isEmpty {

@@ -416,6 +416,21 @@ Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be
 - **WHEN** a source profile has an extension loaded unpacked
 - **THEN** it isn't offered or installed
 
+### Requirement: An extension from a Clair export is the one shown
+A Clair export may come from someone else. An extension from one SHALL install only when the Chrome Web Store's extension has the name the extensions step showed. Otherwise it SHALL NOT install, not even for a moment, and SHALL be listed as failed ("What failed to come over").
+
+#### Scenario: Another extension's ID
+- **WHEN** a file lists "Dark Reader" with another extension's ID, and the user leaves it ticked and imports
+- **THEN** the other extension isn't installed, and the summary lists "Dark Reader" under "Couldn't be imported"
+
+#### Scenario: Two names for one extension
+- **WHEN** a file gives one extension's ID the name "Dark Reader" in one profile and its real name in another
+- **THEN** the step lists "Dark Reader", and the extension is installed in neither profile
+
+#### Scenario: Renamed since the export
+- **WHEN** an extension's maker renamed it after the export
+- **THEN** it isn't installed, and the summary lists it by the name in the export
+
 ### Requirement: Link rules from an import
 An import from Arc or Dia SHALL bring the source's link rules whose Space comes over from a ticked profile ("Spaces from an import"), each opening links in the Clair Space its source Space imported into. They SHALL follow Clair's existing rules, in the source's order, so Clair's own rules keep winning. A rule whose Space belongs to an unticked profile, or whose text Clair wouldn't accept for its match option (`link-rules`), SHALL NOT come over.
 

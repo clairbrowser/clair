@@ -153,6 +153,9 @@ struct PlanExtension {
   std::string name;
   bool enabled = true;
   bool pinned = false;
+  // Whether it installs only when the store's extension of that ID has this
+  // name, the one the user was shown.
+  bool checks_name = false;
   std::optional<base::DictValue> manifest;
 };
 
@@ -341,6 +344,8 @@ std::optional<Plan> ParsePlan(const std::string& json) {
         planned.name = StringOf(*extension, "name");
         planned.enabled = extension->FindBool("enabled").value_or(true);
         planned.pinned = extension->FindBool("pinned").value_or(false);
+        planned.checks_name =
+            extension->FindBool("checksName").value_or(false);
         if (const std::string* manifest = extension->FindString("manifest")) {
           planned.manifest =
               base::JSONReader::ReadDict(*manifest, base::JSON_PARSE_RFC);
@@ -1925,9 +1930,10 @@ class ClairImport {
       ExtensionDone();
       return;
     }
-    if (!extension.manifest) {
-      // Without the installed manifest there's nothing to approve the
-      // store's version against, and Clair doesn't ask.
+    if (!extension.manifest ||
+        (extension.checks_name && extension.name.empty())) {
+      // Without the installed manifest, or the name the user was shown, there's
+      // nothing to approve the store's version against, and Clair doesn't ask.
       Skip("storeFailed", name, "extensions");
       ExtensionDone();
       return;
@@ -1944,6 +1950,9 @@ class ClairImport {
             profile_.get(), extension.id, extension.manifest->Clone(),
             /*strict_manifest_check=*/false);
     approval->skip_post_install_ui = true;
+    if (extension.checks_name) {
+      approval->expected_name = extension.name;
+    }
     // Not WebstoreStandaloneInstaller, whose first step needs Google's API key.
     auto installer = base::MakeRefCounted<extensions::WebstoreInstaller>(
         profile_.get(),

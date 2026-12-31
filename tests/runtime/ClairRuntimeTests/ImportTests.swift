@@ -450,22 +450,9 @@ final class ImportTests: NativeWindowTestCase {
   /// pinned. It's in both of Chrome's profiles, so it installs in both, and
   /// the summary counts it once (browser-import "Counting extensions").
   func testAStoreExtensionInstallsWithoutAPrompt() async throws {
-    // Dark Reader, with the manifest an installed copy keeps: its store
-    // public key, and the permissions of its 4.9 releases, with a few more so
-    // the store's version asks for no more and the approval holds.
-    let darkReader = "eimadpbcbfnmbkopoojfekhnkhdbieeh"
-    let key =
-      "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqBY2tfTtJYiVMirbII2r3WofqCDaxS2zwPddSsgxUWKRm/MW/ymL2ZaP24MmwnegGIoxHkBVyi4cps4/q76c98ViyijoQvdJjAv3ZtUOwbWlYnZ5pU6gPCeZrScHxoTJdxxJJ30DZpMc6qsc3yJVQJlABG2FQFPrhPEGFLP9sCq/M7pY1xH++KsG+jYLB6cU3ItvZ4zntUXRwG2ZBx+XZelsd6FdkVXbDXj/47TNk2Qq8PAqyiK45GgQ+KJjuISAo89ip1xI4tONLCjSHPinD3nz6HiMikQzwn4L8SsB4Wy7rBhMhPRGIWbwHed+L+W3LXhB05Lhwk0YxuOb7QNWRQIDAQAB"
+    let darkReader = DarkReader.id
     let settings: [String: Any] = [
-      "location": 1, "from_webstore": true, "disable_reasons": [Int](),
-      "manifest": [
-        "key": key, "name": "Dark Reader", "version": "4.9.135", "manifest_version": 3,
-        "background": ["service_worker": "background/index.js"],
-        "permissions": ["alarms", "contextMenus", "fontSettings", "scripting", "storage", "tabs"],
-        "host_permissions": ["<all_urls>"],
-        "optional_permissions": ["contextMenus"],
-        "content_scripts": [["matches": ["<all_urls>"], "js": ["inject/index.js"], "all_frames": true]],
-      ],
+      "location": 1, "from_webstore": true, "disable_reasons": [Int](), "manifest": DarkReader.manifest,
     ]
     try home.addChrome(
       extensions: [darkReader: settings], pinnedExtensions: [darkReader], person2Extensions: [darkReader: settings])

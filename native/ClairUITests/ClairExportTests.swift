@@ -182,6 +182,25 @@ struct ClairExportTests {
     }
   }
 
+  /// The extensions step lists an extension once, by the first name the file
+  /// gives it, so that's the one the store's has to have in every profile: a
+  /// file can't show one name and install by another.
+  @Test func anExtensionIsCheckedAgainstTheNameShown() throws {
+    let copy = try changed { _ in }
+    for (folder, name) in [("Personal", "Dark Reader"), ("Work", "What It Really Is")] {
+      let list = ClairExport.Extensions(
+        extensions: [.init(id: "abc", name: name, enabled: true, pinned: false, manifest: "{}")])
+      try JSONEncoder().encode(list).write(to: copy.appending(path: "\(folder)/extensions.json"))
+    }
+    let source = try source(copy)
+    #expect(source.storeExtensions(profileKeys: ["Personal", "Work"]).map(\.name) == ["Dark Reader"])
+    let both = try plan(source).profiles.flatMap(\.extensions)
+    #expect(both.map(\.name) == ["Dark Reader", "Dark Reader"])
+    #expect(both.allSatisfy { $0.checksName == true })
+    // Alone, the other's own name is what was shown.
+    #expect(try plan(source, profiles: ["Work"]).profiles[0].extensions.map(\.name) == ["What It Really Is"])
+  }
+
   @Test func anIconThatIsntOneEmojiIsDropped() throws {
     let copy = try changed { json in
       var profiles = json["profiles"] as! [[String: Any]]
@@ -253,7 +272,10 @@ struct ClairExportTests {
       #expect(planned.spaces == exported.spaces)
       #expect(planned.favorites == exported.favorites)
       #expect(planned.bookmarks ?? [] == exported.bookmarks)
-      #expect(planned.extensions == exported.extensions)
+      #expect(planned.extensions.map(\.name) == exported.extensions.map(\.name))
+      #expect(planned.extensions.map(\.manifest) == exported.extensions.map(\.manifest))
+      #expect(planned.extensions.map(\.pinned) == exported.extensions.map(\.pinned))
+      #expect(planned.extensions.map(\.enabled) == exported.extensions.map(\.enabled))
       #expect((planned.history != nil) == (exported.history != nil))
     }
     #expect(

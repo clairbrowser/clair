@@ -112,6 +112,10 @@ nonisolated struct ImportPlan: Codable, Equatable, Sendable {
     /// without a prompt only while the store's version asks for no more
     /// than it.
     var manifest: String?
+    /// True to install it only when the store's extension of that ID has this
+    /// name, which the user was shown. Nil for one read from a browser on this
+    /// Mac, whose name can be in another language than the store gives.
+    var checksName: Bool?
 
     init(id: String, name: String, enabled: Bool, pinned: Bool, manifest: String? = nil) {
       self.id = id

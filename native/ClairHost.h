@@ -566,7 +566,10 @@ NS_SWIFT_NAME(ClairHost)
 //   follow the existing ones in the order of their positions, whichever
 //   profiles they use, rather than in the plan's;
 // - `favicons` as {"iconFiles": folder}: a folder with `icons.json` and
-//   `icons/`, as -makeExportSnapshotOfProfiles: writes them.
+//   `icons/`, as -makeExportSnapshotOfProfiles: writes them;
+// - an extension's `checksName`: true to install it only when the store's
+//   extension of that ID has the plan's name, which the user was shown. The
+//   file may come from someone else, and name one extension with another's ID.
 - (void)applyImportPlan:(NSData *)plan
                progress:(void (^)(double fraction, NSString *phase))progress
              completion:(void (^)(NSData *summary))completion

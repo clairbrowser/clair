@@ -66,7 +66,8 @@ final class ExportTests: NativeWindowTestCase {
 
   /// ClairUI's version 1 export, whose Today tab is a page of the suite's
   /// server, with a visit an hour old, since history drops older ones, a pinned
-  /// tab's icon, and no extension to install.
+  /// tab's icon, and, as a file made to deceive would have it, Dark Reader's ID
+  /// and permissions under another name.
   private func export() throws -> URL {
     let export = folder.appending(path: "export")
     try FileManager.default.copyItem(at: ImportHome.unitFixtures.appending(path: "Clair Export 1"), to: export)
@@ -83,7 +84,12 @@ final class ExportTests: NativeWindowTestCase {
     try Data(
       #"{"icons":[{"file":"1.png","pages":["https://map.example/"],"url":"https://map.example/icon.png"}]}"#.utf8
     ).write(to: personal.appending(path: "icons.json"))
-    try FileManager.default.removeItem(at: personal.appending(path: "extensions.json"))
+    let manifest = String(decoding: try JSONSerialization.data(withJSONObject: DarkReader.manifest), as: UTF8.self)
+    let disguised: [String: Any] = [
+      "id": DarkReader.id, "name": "Another Tool", "enabled": true, "pinned": false, "manifest": manifest,
+    ]
+    try JSONSerialization.data(withJSONObject: ["extensions": [disguised]])
+      .write(to: personal.appending(path: "extensions.json"))
     return export
   }
 
@@ -114,12 +120,15 @@ final class ExportTests: NativeWindowTestCase {
     try await browser.chooseImportSource("clair", named: "Clair")
     browser.dialogButton("clair.dialogDefault").click()
     try await browser.chooseInPanel(source.path)
-    let accepted = await Harness.wait(for: 10) { browser.dialogButton("clair.dialogDefault").label == "Import" }
+    let accepted = await Harness.wait(for: 10) { browser.dialogButton("clair.dialogDefault").label == "Continue" }
     try require(accepted, "The export wasn't accepted")
     let counts = try await browser.runImport()
     for count in ["3 Spaces", "1 favorite", "3 pinned tabs", "1 Today tab", "2 bookmarks", "1 history entry", "2 link rules", "Settings"] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
+    // ImportTests installs it with the same manifest under its own name.
+    XCTAssertEqual(
+      browser.lines("clair.importFailure"), "Another Tool", "An extension under another's name isn't listed as failed")
     try await browser.finishImport()
 
     // Quit and relaunched into Clair's own Space, so nothing has shown the
@@ -161,6 +170,8 @@ final class ExportTests: NativeWindowTestCase {
     let history = try json(personal.appending(path: "History.json"))["history"] as? [[String: Any]] ?? []
     let visited = history.first { $0["url"] as? String == "https://visited.example/" }
     XCTAssertEqual(visited?["title"] as? String, "Visited", "The history lost its page: \(history)")
+    let extensions = try String(contentsOf: personal.appending(path: "extensions.json"), encoding: .utf8)
+    XCTAssertFalse(extensions.contains(DarkReader.id), "The extension under another's name was installed: \(extensions)")
     let icons = try json(personal.appending(path: "icons.json"))["icons"] as? [[String: Any]] ?? []
     let icon = icons.first { ($0["pages"] as? [String])?.contains("https://map.example/") == true }
     let picture = try XCTUnwrap(
