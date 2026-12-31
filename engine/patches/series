@@ -24,8 +24,10 @@ ungoogled-chromium-macos/add-local-network-usage-description.patch
 helium/change-product-dir-name.patch
 helium/change-keychain-name.patch
 helium/webui-logo-icons.patch
+helium/chrome-ua-brand.patch
 clair/branding.patch
 clair/data-paths.patch
+clair/native-messaging-hosts.patch
 clair/no-first-run-page.patch
 clair/native-layer-hook.patch
 clair/versioning.patch

@@ -5,12 +5,13 @@
 #
 # - Initial preferences: /Library/Application Support/Chromium
 # - External extensions: /Library/Application Support/Google/Chrome
-# - Native messaging hosts: /Library/Application Support/Chromium
 # - Brand code: /Library/Google and ~/Library/Google
 # - Cloud management: /Library/Google/Chrome, ~/Library/Application Support/Google
 #   and the managed preferences of com.google.Chrome
 # - Web app shortcuts: ~/Applications/Chromium Apps.localized
 # - Device-bound session keys: the org.chromium.Chromium keychain access group
+#
+# Native messaging hosts are the exception: native-messaging-hosts.patch.
 
 --- a/chrome/common/chrome_paths.cc
 +++ b/chrome/common/chrome_paths.cc
@@ -24,15 +25,6 @@
                  .Append(FILE_PATH_LITERAL("External Extensions"));
  #else
        if (!base::PathService::Get(base::DIR_MODULE, &cur)) {
-@@ -460,7 +459,7 @@
-           "/Library/Google/ChromeForTesting/NativeMessagingHosts"));
- #else
-       cur = base::FilePath(FILE_PATH_LITERAL(
--          "/Library/Application Support/Chromium/NativeMessagingHosts"));
-+          "/Library/Application Support/Clair/NativeMessagingHosts"));
- #endif
- #else  // BUILDFLAG(IS_MAC)
- #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 --- a/chrome/browser/mac/initial_prefs.mm
 +++ b/chrome/browser/mac/initial_prefs.mm
 @@ -28,9 +28,9 @@

@@ -1,0 +1,69 @@
+# Looks for native messaging hosts in Google Chrome's folders, the user's and
+# then the Mac's, as Brave does: that's where apps register, and few would for
+# Clair. The user's is Chrome's default one, whatever --user-data-dir says.
+#
+# Chromium creates the user's folder at launch when it's missing. Here that's
+# only where Chrome's data folder is: macOS 27 keeps other apps out of
+# ~/Library/Application Support/Google/Chrome but for this folder in it, so
+# without Chrome it would refuse, and tell the user that Clair "tried to access
+# your data from other apps".
+#
+# Apple Passwords' helper is left out: its launch constraint accepts only the
+# browsers Apple lists and those with the entitlement
+# com.apple.developer.web-browser.public-key-credential, and macOS kills it
+# under any other, with a crash report each time. Once Clair is signed with that
+# entitlement, remove the check in launch_context_posix.cc.
+
+--- a/chrome/common/chrome_paths.cc
++++ b/chrome/common/chrome_paths.cc
+@@ -468,7 +468,7 @@
+           "/Library/Google/ChromeForTesting/NativeMessagingHosts"));
+ #else
+       cur = base::FilePath(FILE_PATH_LITERAL(
+-          "/Library/Application Support/Chromium/NativeMessagingHosts"));
++          "/Library/Google/Chrome/NativeMessagingHosts"));
+ #endif
+ #else  // BUILDFLAG(IS_MAC)
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+@@ -485,10 +485,11 @@
+       break;
+ 
+     case chrome::DIR_USER_NATIVE_MESSAGING:
+-      if (!base::PathService::Get(chrome::DIR_USER_DATA, &cur)) {
++      if (!base::PathService::Get(base::DIR_APP_DATA, &cur)) {
+         return false;
+       }
+-      cur = cur.Append(FILE_PATH_LITERAL("NativeMessagingHosts"));
++      cur = cur.Append(
++          FILE_PATH_LITERAL("Google/Chrome/NativeMessagingHosts"));
+       break;
+ #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE) && (BUILDFLAG(IS_LINUX) ||
+         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID))
+--- a/chrome/browser/extensions/api/messaging/launch_context_posix.cc
++++ b/chrome/browser/extensions/api/messaging/launch_context_posix.cc
+@@ -41,6 +41,12 @@
+ base::FilePath LaunchContext::FindManifest(const std::string& host_name,
+                                            bool allow_user_level_hosts,
+                                            std::string& error_message) {
++  // Clair: macOS kills this helper when Clair starts it.
++  if (host_name == "com.apple.passwordmanager") {
++    error_message = "Can't find native messaging host " + host_name;
++    return base::FilePath();
++  }
++
+   base::FilePath result;
+   if (allow_user_level_hosts) {
+     result = FindManifestInDir(chrome::DIR_USER_NATIVE_MESSAGING, host_name);
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -1378,7 +1378,9 @@
+   base::FilePath user_native_messaging_dir;
+   CHECK(base::PathService::Get(chrome::DIR_USER_NATIVE_MESSAGING,
+                                &user_native_messaging_dir));
+-  if (!base::PathExists(user_native_messaging_dir)) {
++  // Clair: it's Chrome's, so only where Chrome's data folder is.
++  if (!base::PathExists(user_native_messaging_dir) &&
++      base::DirectoryExists(user_native_messaging_dir.DirName())) {
+     base::CreateDirectory(user_native_messaging_dir);
+   }
+ #endif
