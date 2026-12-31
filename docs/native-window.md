@@ -220,6 +220,10 @@ Every piece of text `ClairUI` shows comes from one Xcode String Catalog, `native
   | Chinese Simplified | `zh-CN` | `zh-Hans` |
   | Chinese Traditional | `zh-TW` | `zh-Hant` |
   | Brazilian Portuguese | `pt-BR` | `pt-BR` |
+  | Turkish | `tr` | `tr` |
+  | Vietnamese | `vi` | `vi` |
+  | Indonesian | `id` | `id` |
+  | Ukrainian | `uk` | `uk` |
 
 - **Shipping a language.** Xcode compiles every language the catalog holds, so a language ships only once it's added, in one pull request with no source changes:
   1. Add its Crowdin id to `export_languages` in `crowdin.yml` and its Xcode id to `"supported"` under `"localizations"` in `native/ClairUI.xcodeproj/project.xcproj`.
