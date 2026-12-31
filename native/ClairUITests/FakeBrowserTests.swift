@@ -13,6 +13,22 @@ import Testing
 /// window's logic can be tested without an engine.
 @MainActor
 struct FakeBrowserTests {
+  /// A test's window goes with the test. The browser and its window once kept
+  /// each other: every window of the run stayed until the process ended, each
+  /// view of one observing the default notification centre, and each new
+  /// window took longer than the last.
+  @Test func aTestsWindowGoesWithIt() {
+    weak var controller: BrowserWindowController?
+    autoreleasepool {
+      let w = PinWindow()
+      w.browser.addTab(title: "Page")
+      runLoopTurn()
+      controller = w.controller
+    }
+    runLoopTurn()
+    #expect(controller == nil)
+  }
+
   // MARK: Spaces
 
   /// A browser with rows E, D, C, B, A from the top, A active.

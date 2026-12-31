@@ -592,8 +592,9 @@ final class FakeBrowser: NSObject, ClairBrowser {
   /// The page's copy the next still gets; nil as when the copy fails.
   var nextStillImage: NSImage? = NSImage(size: NSSize(width: 4, height: 4))
 
-  /// The window ClairUI returned for this browser.
-  var clairWindow: (any ClairWindow)?
+  /// The window ClairUI returned for this browser. Weak, since it holds the
+  /// browser: most tests never close it, and it would outlive them.
+  weak var clairWindow: (any ClairWindow)?
   private static var nextBrowserID: BrowserID = 1
 
   /// The row the user selected the active tab from, or none.
