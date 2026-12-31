@@ -149,6 +149,18 @@ bool ReopenLastWindow(Profile* profile) {
   return ClairWindowGroup::ReopenLastWindow(profile);
 }
 
+bool RestoreLastWindow(Profile* profile) {
+  return ClairWindowGroup::RestoreLastWindow(profile);
+}
+
+bool OpenWindowBesideBlankOnes() {
+  return ClairWindowGroup::OpenBesideBlankWindows();
+}
+
+Profile* ProfileForPage(Profile* last_used) {
+  return ClairWindowGroup::ProfileForPage(last_used);
+}
+
 bool CanReopenLastWindow() {
   return ClairWindowGroup::CanReopenLastWindow();
 }

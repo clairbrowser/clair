@@ -67,7 +67,7 @@ The window is laid out by Auto Layout through containers and kept up to date by 
   | --- | --- | --- |
   | The top: the top row, the URL field, the pinned extensions | `SidebarTopView`: `TopRowView`, `URLFieldView`, `PinnedExtensionsView` | `PinnedExtensionsGrid` |
   | The favorites | `FavoritesView` | `FavoritesLayout` |
-  | The pager: a Space's header and tab list, or the New Space form | `SpacePagerView` | `SpaceSwipe` |
+  | The pager: a Space's header and tab list, or the New Space form | `SpacePagerView`, `BlankWindowHeaderView` in a blank window | `SpaceSwipe` |
   | The media player's cards | `MediaPlayerStackView` of `MediaPlayerCardView`s | `MediaPlayers`, `MediaTabs`, `MediaPlayerState` |
   | The update banner's slot | `UpdateBannerView` | |
   | The footer, with the Space switcher | `SidebarFooterView`, `SpaceSwitcherView` | `SpacesLogic` |
@@ -271,6 +271,17 @@ What Settings › Advanced › Delete All Data & Reset… deletes and keeps is i
 
 - **The wipe has 10 seconds.** It runs at the very end of the quit, and Chromium's shutdown watchdog (`shutdown_watchdog_mac.cc`) kills a release build whose teardown takes longer than that, the wipe included. A step added to the wipe goes after everything that matters more than it, and never waits: not for the user, and not for a large folder to be deleted.
 
+## Blank windows
+
+A blank window (File › Blank Window, [`openspec/specs/blank-window/spec.md`](../openspec/specs/blank-window/spec.md)) holds tabs that are in no Space. To Chromium it's a normal browser of a regular profile, so its pages, history, extensions and sign-ins are as in any window. To Clair it's a window like an incognito one, with a tab list of its own.
+
+- **What makes one** is `clair_blank` in `BrowserWindowCreateParams`, set as it's created and never changed (`blank-window.patch`). `clair::IsBlankBrowser()` reads it. The session file marks the window with it, so one that comes back is blank still.
+- **Its tabs' Space** is an ID of its own, `window-` and a UUID, that no Space has. It's written with each tab as a Space's is, so a tab closed there and brought back finds its window.
+- **Regular profile or regular window?** They were one question before, and `ClairSpaceTabs::is_regular()` answered it. It's now only about the profile: whether it keeps Spaces, pins and history. Ask `ClairBrowserWindow::ShowsSpaces()` whether a window shows Spaces, and `ClairSpaceTabs::IsUserSpace()` whether a tab's Space is one the user made. In `ClairUI`, `BrowserWindowModel` derives `showsSpaces`, `showsPins` and `listsOwnTabsOnly` from `-[ClairBrowser isBlank]` and the profile's kind; don't read `profileKind` for those.
+- **Its group** is a `ClairWindowGroup` of one browser that never takes a member of another profile, since it shows no Space that could need one. The group isn't regular, so nothing that looks for the last active regular window finds it.
+- **Pages from outside** skip it. Chromium's `FindTabbedBrowser()` finds no blank window unless its caller asks, so a link, a notification or a Help item opens in a regular window. What the user does in the window in front, such as opening a bookmark from the menu bar, stays there.
+- **Automatic closing** leaves its tabs alone, as it does an incognito window's.
+
 ## Closing the last window
 
 Closing the last regular window keeps its Today tabs for the window that opens next: [`openspec/specs/spaces/spec.md`](../openspec/specs/spaces/spec.md), "Closing a window keeps its tabs", and [`openspec/specs/browser-window/spec.md`](../openspec/specs/browser-window/spec.md), "Reopening with no window open".
@@ -282,6 +293,12 @@ Nothing of Clair's stores the tabs. Chromium's `SessionService::WindowClosing` l
 | Asking every page before any closes, committing the close, reopening | `ClairWindowGroup`, in `window/clair_window_group.{h,mm}` |
 | Tagging the open pinned tabs and favorites so they come back not open | `ClairSpaceTabs::WriteUnloadTags`, and `space-session.patch`, which drops them on restore |
 | Reopening from the Dock, File › New Window and Restore Last Closed Tab | `last-window-reopen.patch` and `peek-session.patch` |
+| Leaving a blank window out of all of it | `blank-window.patch` and `window/clair_blank_windows.{h,mm}` |
+
+A blank window doesn't count as open here. If it did, Chromium would take the regular window that closes for one of two, and drop its tabs for good. So a blank window opening starts no restore, and one closing commits none. The Dock icon, too, opens a regular window beside a blank one, where Chromium only brings the open window forward. Two things follow, since a profile can now stay in use while its last regular window's tabs wait:
+
+- **The session file is rebuilt meanwhile.** Chromium rewrites it from the open windows every 250 commands, which the waiting window isn't one of. `SessionService` keeps that window's commands as it closes (`kept_commands_`) and writes them again with each rebuild. Clearing history takes the deleted pages out of them, but for the page each tab is on, as in an open tab.
+- **The profile stays loaded** until its tabs are back, held by a `ScopedProfileKeepAlive` in `ClairWindowGroup`. Chromium unloads a profile as its last window closes, and a profile loaded again starts a new session, which would leave the waiting tabs behind. A profile that stays loaded also remembers which window each closed tab was in, so `clair::WindowInPlaceOf()` gives one that closed in a window now gone to the window open now; Chromium would open one for it.
 
 ## Protected media
 

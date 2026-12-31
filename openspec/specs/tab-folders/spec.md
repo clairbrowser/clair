@@ -7,7 +7,7 @@ Folders group the pinned tabs of a Space, as in Arc: a folder sits in the Space'
 ## Requirements
 
 ### Requirement: Folders hold pinned tabs
-A Space's pinned section SHALL hold pinned tabs, pinned splits (`split-view`) and folders in the user's order. A folder SHALL have a name and hold pinned tabs, pinned splits and folders, in the user's order. A folder SHALL belong to one Space. Favorites and Today tabs SHALL hold no folders, and incognito and guest windows SHALL show none.
+A Space's pinned section SHALL hold pinned tabs, pinned splits (`split-view`) and folders in the user's order. A folder SHALL have a name and hold pinned tabs, pinned splits and folders, in the user's order. A folder SHALL belong to one Space. Favorites and Today tabs SHALL hold no folders, and incognito, guest and blank windows SHALL show none.
 
 #### Scenario: A folder among pinned tabs
 - **WHEN** "Work" has the pinned tab "Mail", then the folder "Docs" holding the pinned tabs "Spec" and "Plan"
@@ -45,7 +45,7 @@ New Folder in the footer's + menu, the Space header's menu and the sidebar's own
 - **THEN** the folder is added after the third
 
 ### Requirement: New Folder dialog
-Tabs › New Folder… SHALL open a dialog titled "New Folder…" with a field, focused, with the placeholder "What are you organizing?", and Cancel and Create. Create SHALL be disabled while the field is empty once trimmed. Create or Return SHALL add an open, empty folder with that name at the end of the Space's pinned section. The item SHALL be disabled in incognito and guest windows.
+Tabs › New Folder… SHALL open a dialog titled "New Folder…" with a field, focused, with the placeholder "What are you organizing?", and Cancel and Create. Create SHALL be disabled while the field is empty once trimmed. Create or Return SHALL add an open, empty folder with that name at the end of the Space's pinned section. The item SHALL be disabled in incognito, guest and blank windows.
 
 #### Scenario: Creating
 - **WHEN** the user chooses Tabs › New Folder…, types "Inbox" and presses Return

@@ -12,6 +12,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -34,6 +35,7 @@
 
 class Browser;
 class ClairBrowserWindow;
+class ClairWindowGroup;
 class SessionService;
 class Profile;
 class TabStripModel;
@@ -54,7 +56,9 @@ class WebContents;
 // coalesced to once per run-loop turn per Space and per tab.
 //
 // An off-the-record profile (incognito, guest) has no Spaces: all its tabs
-// belong to one Space of its own, which isn't in ClairSpaceStore.
+// belong to one Space of its own, which isn't in ClairSpaceStore. A blank window
+// has a Space of its own too, among its regular profile's lists, so a tab moves
+// between it and a user's Space without changing profile.
 //
 // A tab showing a pin's page is bound to the pin. It carries the pin's ID in
 // its tag and in the session, and is in no Space's list: a pinned tab is listed
@@ -138,8 +142,20 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   ~ClairSpaceTabs() override;
 
   Profile* profile() const { return profile_; }
-  // Whether the profile's tabs belong to the user's Spaces.
+  // Whether the profile is regular, neither incognito nor guest. Its windows show
+  // the user's Spaces, but for blank ones: ClairBrowserWindow::ShowsSpaces() says
+  // whether a window does, and IsUserSpace() whether a tab's list is one.
   bool is_regular() const { return private_space_.empty(); }
+  // Whether `space`, one of the lists here, is a Space of the user's. The list of
+  // a blank window, or an off-the-record profile's, isn't: its tabs can't be
+  // pinned or moved to a Space, and don't close by themselves.
+  bool IsUserSpace(const std::string& space) const {
+    return is_regular() && !space.empty() && !IsBlankSpace(space);
+  }
+  // A new blank window's own Space, which is never in ClairSpaceStore, and
+  // whether `space` is one. A restored window has another than it had.
+  static std::string NewBlankSpace();
+  static bool IsBlankSpace(std::string_view space);
   // An off-the-record profile's own Space; empty for a regular profile.
   const std::string& private_space() const { return private_space_; }
 
@@ -250,6 +266,13 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
                      bool after);
   // Moves `tab`, with its Peek, to the top of `space`'s list.
   void SetSpace(tabs::TabInterface* tab, const std::string& space);
+  // Moves `rows`, each a tab or a split's row, to the top of `space`'s list, in
+  // their order.
+  void MoveToTop(const std::vector<tabs::TabInterface*>& rows,
+                 const std::string& space);
+  // Keeps the first `count` tabs of `space`'s list above those session restore
+  // is still bringing back to it.
+  void KeepFirst(const std::string& space, size_t count);
   // `peek`, right after `parent` in the strip, became its Peek; it joins the
   // parent's Space, right after it.
   void PeekLinked(tabs::TabInterface* parent, tabs::TabInterface* peek);
@@ -445,6 +468,12 @@ void DeleteSpace(const std::string& space);
 // Within a profile the tab keeps its page; to a Space of another profile it
 // reopens there. Either way a window whose active tab it was shows the Space.
 void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space);
+// Reopens every tab of the blank `window` at the top of `space`, of another
+// profile, in `group`'s member for it, and closes the window. The tab the window
+// showed becomes active there.
+void ReopenAllTabs(ClairBrowserWindow* window,
+                   const std::string& space,
+                   base::WeakPtr<ClairWindowGroup> group);
 // Makes `space` use `profile` and reopens its tabs there.
 void SetSpaceProfile(const std::string& space, const std::string& profile);
 // When the last-used profile has no Space, the profile of clair.last_space

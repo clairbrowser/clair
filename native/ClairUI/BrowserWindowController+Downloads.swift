@@ -59,7 +59,7 @@ extension BrowserWindowController {
     }
     let finder = finder
     // A guest window's profile isn't one of the host's: the user's own folder.
-    guard let profileID = model.profileID else {
+    guard let profileID = browser?.profileID else {
       finder.open(folder: DownloadsLogic.folder(directory: nil, asksWhereToSave: false))
       return
     }

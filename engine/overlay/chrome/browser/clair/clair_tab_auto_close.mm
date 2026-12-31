@@ -163,6 +163,10 @@ class TabAutoClose {
       }
       std::set<const tabs::TabInterface*> seen;
       for (const std::string& space : lists->SpacesWithTabs()) {
+        // A blank window's tabs stay.
+        if (!lists->IsUserSpace(space)) {
+          continue;
+        }
         for (tabs::TabInterface* tab : lists->TabsIn(space)) {
           // A Peek goes with its row; a bound tab is a pinned tab's, a
           // folder's or a favorite's, and stays.

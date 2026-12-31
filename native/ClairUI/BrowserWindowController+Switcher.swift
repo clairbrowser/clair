@@ -9,7 +9,7 @@ import ClairHost
 extension BrowserWindowController: TabSwitcherHost {
   /// Every tab the window can show, by ID: every Space's tabs, pinned tabs
   /// and favorites, of every profile, as the recents are kept across Spaces
-  /// and follow a profile swap; an incognito or guest window's own.
+  /// and follow a profile swap; an incognito, guest or blank window's own.
   var switcherTabs: [TabID: any ClairTab] { switcherTabs(ofProfile: nil) }
 
   /// The tabs of `switcherTabs` of one profile, or of every one for nil.

@@ -24,6 +24,7 @@
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
+#include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_downloads.h"
 #include "chrome/browser/clair/window/clair_extensions.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -471,19 +472,20 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 
 // The tab named by `tabID` among the window's rows, whichever window holds it:
 // one of this window's, or one another window of the profile holds in a Space.
-// An incognito or guest window's tabs never leave it. Null otherwise.
+// An incognito, guest or blank window's tabs never leave it. Null otherwise.
 - (tabs::TabInterface*)rowTabWithID:(ClairTabID)tabID {
   if (tabs::TabInterface* tab = [self tabWithID:tabID]) {
     return tab;
   }
   ClairSpaceTabs* lists = _browserWindow ? _browserWindow->space_tabs() : nullptr;
-  if (!lists || !lists->is_regular() || tabID == ClairTabIDNone) {
+  if (!lists || !_browserWindow->ShowsSpaces() || tabID == ClairTabIDNone) {
     return nullptr;
   }
   tabs::TabInterface* tab = tabs::TabHandle(static_cast<int32_t>(tabID)).Get();
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
   // A bound tab, and its Peek, are rows too.
-  if (!holder || holder->space_tabs() != lists || !lists->IsListed(tab)) {
+  if (!holder || !holder->ShowsSpaces() || holder->space_tabs() != lists ||
+      !lists->IsListed(tab)) {
     return nullptr;
   }
   return tab;
@@ -515,7 +517,7 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   // A Peek is linked or unlinked on the active row, in the shown Space: a
   // Today tab, a pinned tab or a favorite.
   lists->ListChanged(_browserWindow->shown_space());
-  if (lists->is_regular()) {
+  if (_browserWindow->ShowsSpaces()) {
     clair::PinsChanged(clair::PinContainer::OfSpace(_browserWindow->shown_space()));
     clair::PinsChanged(clair::PinContainer::OfProfile(
         clair::ClairProfiles::IDOf(lists->profile())));
@@ -608,6 +610,18 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
   }
   return profile->IsOffTheRecord() ? ClairProfileKindIncognito
                                    : ClairProfileKindRegular;
+}
+
+- (ClairProfileID)profileID {
+  if (!_browserWindow || self.profileKind != ClairProfileKindRegular) {
+    return nil;
+  }
+  return base::SysUTF8ToNSString(clair::ClairProfiles::IDOf(
+      _browserWindow->browser()->GetProfile()));
+}
+
+- (BOOL)isBlank {
+  return _browserWindow && _browserWindow->is_blank();
 }
 
 - (ClairBrowserID)browserID {
@@ -710,6 +724,13 @@ int EventFlagsFor(ClairOpenDisposition disposition) {
 - (void)showSpace:(ClairSpaceID)spaceID {
   if (_browserWindow && spaceID) {
     _browserWindow->ShowSpace(base::SysNSStringToUTF8(spaceID));
+  }
+}
+
+- (void)moveAllTabsToSpace:(ClairSpaceID)spaceID {
+  if (_browserWindow && spaceID) {
+    ClairWindowGroup::MoveAllTabs(_browserWindow,
+                                  base::SysNSStringToUTF8(spaceID));
   }
 }
 

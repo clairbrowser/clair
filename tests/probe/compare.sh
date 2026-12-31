@@ -42,8 +42,9 @@ out="$work/compare"
 # together; before 8, `menu-new`, the system's menu, in place of
 # `panel-menu-new`, the plus menu's popover; before 9, none of the media
 # player's states; before 10, none of a window with no tab's page or toolbar,
-# or of an incognito window's page; before 11, none of developer mode's.
-capture_format=11
+# or of an incognito window's page; before 11, none of developer mode's; before
+# 12, none of a blank window's.
+capture_format=12
 # How far apart two captures of the same thing may be in any of r, g and b.
 tolerance=2
 
@@ -187,6 +188,9 @@ peek-hover        LD  with_peek hover clair.tabRow 4
 incognito         LD  incognito rest
 incognito-hover   LD  incognito hover clair.tabRow
 page-incognito    LD  incognito rest
+blank             LDN blank rest
+blank-hover       LDN blank hover clair.tabRow
+menu-blank        L   blank menu clair.blankWindowHeader
 guest             LDN relaunched --guest rest
 guest-hover       LD  relaunched --guest hover clair.tabRow
 guest-new         LD  relaunched --guest hover clair.footerNew
@@ -1529,6 +1533,26 @@ with_crashed_tab() {
 # chrome://newtab from the command bar it opens with, which closes with Esc.
 incognito() {
   probe "key n cmd,shift" "sleep 2.5" "type chrome://newtab" "key return" "sleep 2" "key escape" "sleep 0.5" >/dev/null
+  place_window
+  away
+  tree
+  "$@"
+  probe "key w cmd,shift" "sleep 1.5" >/dev/null
+  place_window
+  away
+  tree
+}
+# Runs the rest of the line in a blank window, on a page opened from the command
+# bar it opens with. A base from before blank windows opens none: the state is
+# new there.
+blank() {
+  probe "key n cmd,ctrl" "sleep 2.5" >/dev/null
+  if ! grep -q "identifier: 'clair.blankWindowHeader'" <<<"$(probe tree)"; then
+    [[ "$side" == base ]] || die "$mode, $state: no blank window opened"
+    touch "$dir/$state.absent"
+    return
+  fi
+  probe "type localhost:8765/counter.html" "key return" "sleep 2" >/dev/null
   place_window
   away
   tree

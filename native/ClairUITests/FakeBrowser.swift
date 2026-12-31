@@ -557,6 +557,14 @@ final class FakeBrowser: NSObject, ClairBrowser {
   let host: FakeHost
   let window: NSWindow & ClairWindowControls
   let profileKind: ProfileKind
+  let isBlank: Bool
+  /// The shown Space's, as each window's browser is of one profile.
+  var profileID: ProfileID? {
+    guard profileKind == .regular else { return nil }
+    return host.spaces.first { $0.spaceID == shownSpaceID }?.profileID ?? FakeHost.defaultProfileID
+  }
+  /// Whether it shows the user's Spaces: not an incognito, guest or blank window.
+  var showsSpaces: Bool { profileKind == .regular && !isBlank }
   let browserID: BrowserID
   private(set) var shownSpaceID: SpaceID
   /// None while the window shows a still or no tab, over the engine's hidden
@@ -597,14 +605,17 @@ final class FakeBrowser: NSObject, ClairBrowser {
   var historyItems: [HistoryDirection: [FakeHistoryItem]] = [:]
   private(set) var isClosed = false
 
-  init(host: FakeHost = FakeHost(), profileKind: ProfileKind = .regular) {
+  init(host: FakeHost = FakeHost(), profileKind: ProfileKind = .regular, isBlank: Bool = false) {
     self.host = host
     self.profileKind = profileKind
+    self.isBlank = isBlank
     browserID = Self.nextBrowserID
     Self.nextBrowserID += 1
-    // A new window shows the Space last shown; incognito and guest
+    // A new window shows the Space last shown; incognito, guest and blank
     // windows have a Space of their own.
-    if profileKind == .regular {
+    if isBlank {
+      shownSpaceID = "window-\(browserID)"
+    } else if profileKind == .regular {
       shownSpaceID = host.isSpace(host.lastShownSpaceID) ? host.lastShownSpaceID : host.spaces[0].spaceID
     } else {
       // One Space for the off-the-record profile's windows, which list
@@ -624,14 +635,14 @@ final class FakeBrowser: NSObject, ClairBrowser {
 
   /// The tabs of the Space the window shows, in the Space's order, Peeks
   /// included: what its sidebar lists. Every window's in a regular window,
-  /// its own in an incognito or guest one.
+  /// its own in an incognito, guest or blank one.
   var tabs: [any ClairTab] { listed(inSpace: shownSpaceID) }
 
   /// Every tab the window holds, in any Space.
   var allTabs: [FakeTab] { host.tabs(ofBrowser: browserID) }
 
   private func listed(inSpace spaceID: SpaceID) -> [FakeTab] {
-    profileKind == .regular ? host.list(spaceID) : windowTabs(inSpace: spaceID)
+    showsSpaces ? host.list(spaceID) : windowTabs(inSpace: spaceID)
   }
 
   /// The tabs of a Space the window holds, as its tab strip has them.
@@ -649,21 +660,21 @@ final class FakeBrowser: NSObject, ClairBrowser {
   private func rowTab(_ tabID: TabID) -> FakeTab? {
     guard let tab = host.tab(tabID) else { return nil }
     if tab.browserID == browserID { return tab }
-    guard profileKind == .regular, host.isSpace(tab.spaceID) || tab.pinID != nil,
-      host.browser(tab.browserID)?.profileKind == .regular
+    guard showsSpaces, host.isSpace(tab.spaceID) || tab.pinID != nil,
+      host.browser(tab.browserID)?.showsSpaces == true
     else { return nil }
     return tab
   }
 
   /// The open pinned tabs of the Space the window shows, in the pins' order.
   var pinnedTabs: [FakeTab] {
-    profileKind == .regular ? host.pinRecords(inSpace: shownSpaceID).compactMap { host.boundTab(of: $0.id) } : []
+    showsSpaces ? host.pinRecords(inSpace: shownSpaceID).compactMap { host.boundTab(of: $0.id) } : []
   }
 
   /// The rows of open tabs Clair picks the next tab from: open pinned tabs,
   /// of a closed folder's those it lists, then Today rows.
   var openRows: [TabID] {
-    let listed = profileKind == .regular ? host.rowPins(inSpace: shownSpaceID) : []
+    let listed = showsSpaces ? host.rowPins(inSpace: shownSpaceID) : []
     return listed.compactMap { host.boundTab(of: $0)?.tabID } + TabListLogic.rows(tabs).map(\.tabID)
   }
 
@@ -835,7 +846,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   private func setShown(_ spaceID: SpaceID) {
     let previous = shownSpaceID
     shownSpaceID = spaceID
-    if profileKind == .regular {
+    if showsSpaces {
       host.lastShownSpaceID = spaceID
     }
     clairWindow?.shownSpaceDidChange(spaceID, from: previous, swappedInFor: ClairBrowserIDNone)
@@ -1031,7 +1042,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   /// Hands every tab to the most recently active other regular window. Returns
   /// whether there was one.
   private func handTabsToAnotherWindow() -> Bool {
-    guard profileKind == .regular, let target = host.mostRecentBrowser(except: self) else { return false }
+    guard showsSpaces, let target = host.mostRecentBrowser(except: self) else { return false }
     let rows = allTabs.filter { $0.peekParentID == ClairTabIDNone }.map(\.tabID)
     for row in rows {
       target.moveFamilyHere(row)
@@ -1160,10 +1171,14 @@ final class FakeBrowser: NSObject, ClairBrowser {
     false
   }
 
+  func moveAllTabs(toSpace spaceID: SpaceID) {
+    record("moveAllTabs \(spaceID)")
+  }
+
   func showSpace(_ spaceID: SpaceID) {
     host.operation {
       record("showSpace \(spaceID)")
-      guard profileKind == .regular, host.isSpace(spaceID), spaceID != shownSpaceID else { return }
+      guard showsSpaces, host.isSpace(spaceID), spaceID != shownSpaceID else { return }
       // The tab last active there here, whichever window shows it now; else,
       // in a window opened at launch, the most recently active row.
       let list = host.list(spaceID)
@@ -1346,7 +1361,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     var isMade = false
     host.operation {
       record("splitPin \(pinID) \(tabID) \(side.rawValue)")
-      guard profileKind == .regular, let tab = rowTab(tabID), tab.peekParentID == ClairTabIDNone else { return }
+      guard showsSpaces, let tab = rowTab(tabID), tab.peekParentID == ClairTabIDNone else { return }
       isMade = host.addToNewSplit(pinID, tab: tab, leading: side == .leading)
       guard isMade else { return }
       // The pinned tab's page opens if it isn't, and both show.
@@ -1390,7 +1405,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
     var copy = ClairTabIDNone
     host.operation {
       record("openCopy \(pinID)")
-      guard profileKind == .regular, let record = host.pinRecord(pinID) else { return }
+      guard showsSpaces, let record = host.pinRecord(pinID) else { return }
       // A closed pin stays closed: the copy opens at its pinned URL.
       let bound = host.boundTab(of: pinID)
       copy = addCopy(title: bound?.title ?? record.title, url: bound?.urlText ?? record.url)
@@ -1427,7 +1442,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   /// Copies of a pinned or favorited split's pages, or its pinned URLs, as
   /// the first Today row, shown.
   private func duplicatePinnedSplitHere(_ splitID: PinnedSplitID) {
-    guard profileKind == .regular, let split = host.splitRecord(splitID) else { return }
+    guard showsSpaces, let split = host.splitRecord(splitID) else { return }
     let pins = host.pinRecords(ofSplit: splitID)
     guard pins.count == 2 else { return }
     let copies = pins.map { pin in
@@ -1590,7 +1605,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func openPin(_ pinID: PinID) {
     host.operation {
       record("openPin \(pinID)")
-      guard profileKind == .regular, let record = host.pinRecord(pinID) else { return }
+      guard showsSpaces, let record = host.pinRecord(pinID) else { return }
       // A pinned split opens each page that isn't open, as a split with its
       // ratio.
       if let splitID = record.splitID, let split = host.splitRecord(splitID) {
@@ -1634,7 +1649,7 @@ final class FakeBrowser: NSObject, ClairBrowser {
   func unpin(_ pinID: PinID, to index: Int) {
     host.operation {
       record("unpin \(pinID) \(index)")
-      guard profileKind == .regular else { return }
+      guard showsSpaces else { return }
       host.unpin(pinID, toIndex: index, in: self)
     }
   }

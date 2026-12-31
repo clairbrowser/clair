@@ -593,7 +593,7 @@ The loading indicator SHALL NOT show for frames loading on their own, same-docum
 - **THEN** the indicator shows straight away
 
 ### Requirement: Windows restored at launch
-With "When opening Clair, restore windows from previous session" (`settings-window`) off, as by default, Clair SHALL launch with one window on the Space last shown, on its tab last active, else on the most recently active open favorite, else with no tab (`spaces`, "A window with no tab") and the command bar open. With it on, Clair SHALL reopen each window, showing the Space and the tab it showed. Either way the tabs come back in their Spaces, and incognito and guest windows SHALL NOT come back.
+With "When opening Clair, restore windows from previous session" (`settings-window`) off, as by default, Clair SHALL launch with one window on the Space last shown, on its tab last active, else on the most recently active open favorite, else with no tab (`spaces`, "A window with no tab") and the command bar open. With it on, Clair SHALL reopen each regular window, on the Space and tab it showed. Either way the Spaces' tabs come back in them, and incognito and guest windows SHALL NOT come back.
 
 #### Scenario: Off, two windows
 - **WHEN** the setting is off, and the user quits with one window showing "Work" and, last active, another showing "Travel", and relaunches
@@ -618,6 +618,10 @@ With "When opening Clair, restore windows from previous session" (`settings-wind
 #### Scenario: Never changed
 - **WHEN** a user who never changed the setting quits with three windows open and relaunches
 - **THEN** one window opens
+
+#### Scenario: A blank window
+- **WHEN** the user quits with a blank window open and relaunches
+- **THEN** it comes back, or doesn't, as `blank-window`, "Blank windows after a relaunch", says, and its tabs are in no Space
 
 ### Requirement: A launch that opens a page
 A launch that opens a page, such as a link from another app while Clair isn't running, SHALL show that page in its Space, as Arc does, in place of the tab the window showed or of no tab, whether windows are restored or not. The command bar SHALL stay closed.
@@ -650,7 +654,7 @@ A tab showing the new tab page when Clair quits SHALL NOT come back at the next 
 - **THEN** the window comes back showing "Work" with no tab and the command bar open, and "Home" lists the tabs it had
 
 ### Requirement: Tabs always restored at launch
-When Clair launches, it SHALL reopen the tabs that were open when it quit, as Arc does: Today tabs, and pinned tabs and favorites whose pages were open (`pinned-tabs`). They SHALL come back until the user closes them or Clair closes them as idle (`tab-auto-close`), with no setting to start without them: `chrome://settings` SHALL NOT show Chromium's "On startup" section, and a startup choice an extension or a stored preference makes SHALL be ignored. Incognito tabs SHALL NOT come back.
+When Clair launches, it SHALL reopen the tabs that were open in regular windows when it quit: Today tabs, and pinned tabs and favorites whose pages were open (`pinned-tabs`). They SHALL come back until the user closes them or Clair closes them as idle (`tab-auto-close`), with no setting to start without them: `chrome://settings` SHALL NOT show Chromium's "On startup" section, and a startup choice an extension or a stored preference makes SHALL be ignored. Incognito tabs SHALL NOT come back.
 
 #### Scenario: Quit and relaunch
 - **WHEN** a user who never changed a setting quits Clair with several tabs open and launches it again
@@ -676,8 +680,12 @@ When Clair launches, it SHALL reopen the tabs that were open when it quit, as Ar
 - **WHEN** "Automatically close unpinned tabs" is 24 hours, and the user quits with a Today tab last shown 20 hours earlier and relaunches 5 hours later
 - **THEN** the tab is restored and then closes shortly after the launch, and the restored tabs that aren't idle for 24 hours, and the pinned tabs and favorites, stay open
 
+#### Scenario: A blank window's tabs
+- **WHEN** the setting to restore windows is off, and the user quits with tabs open in a blank window and relaunches
+- **THEN** those tabs aren't open again (`blank-window`, "Blank windows after a relaunch")
+
 ### Requirement: Reopening with no window open
-With no window open that isn't incognito or guest, clicking the Dock icon, File › New Window (Cmd+N) and Restore Last Closed Tab (Cmd+Shift+T) SHALL open one window as a launch with restoring windows off does ("Windows restored at launch"): on the Space last shown, on its tab last active, with the tabs the last window kept (`spaces`, "Closing a window keeps its tabs") in their Spaces, and with no tab when its Space has none to show.
+With no window open that isn't incognito, guest or blank, clicking the Dock icon, File › New Window (Cmd+N) and Restore Last Closed Tab (Cmd+Shift+T, but see `blank-window`) SHALL open one window as a launch with restoring windows off does ("Windows restored at launch"): on the Space last shown, on its tab last active, with the tabs the last window kept (`spaces`, "Closing a window keeps its tabs") in their Spaces, and with no tab when its Space has none to show.
 
 #### Scenario: Dock icon
 - **WHEN** the last window closes showing "Docs" in "Work", and the user clicks the Dock icon
@@ -703,8 +711,12 @@ With no window open that isn't incognito or guest, clicking the Dock icon, File 
 - **WHEN** the last regular window closes while an incognito window is open, and the user presses Cmd+N
 - **THEN** a regular window opens with the Today tabs the closed window kept
 
+#### Scenario: Something closed in a blank window since
+- **WHEN** the user closes the last regular window, then a tab of an open blank window, and presses Cmd+Shift+T twice
+- **THEN** the first press brings the tab back in the blank window, and the second opens the regular window (`blank-window`, "Restoring with no regular window open")
+
 ### Requirement: A window opened for a page keeps the last window's tabs
-With no window open that isn't incognito or guest, anything else that opens a window for a page, such as a link from another app, a History item or New Tab, SHALL show that page as it does today, and the tabs the last window kept SHALL come back in their Spaces behind it, without taking the window from that page and without a second window.
+With no window open that isn't incognito, guest or blank, anything else that opens a window for a page, such as a link from another app, a History item or New Tab, SHALL show that page as it does today, and the tabs the last window kept SHALL come back in their Spaces behind it, without taking the window from that page and without a second window.
 
 #### Scenario: A link from another app
 - **WHEN** the last window, which listed "Docs" in "Home", is closed, and the user opens a link from another app that a link rule sends to "Work"
@@ -715,7 +727,7 @@ With no window open that isn't incognito or guest, anything else that opens a wi
 - **THEN** one window opens, not two
 
 ### Requirement: Tabs restored after a quit with no window open
-When Clair quit with no window open that isn't incognito or guest, the next launch SHALL reopen the tabs the last window kept when it closed (`spaces`, "Closing a window keeps its tabs"): its Today tabs and Today splits, of every profile, and no pinned tab's or favorite's page. A later quit with a window open SHALL restore open pinned tabs and favorites as usual ("Tabs always restored at launch").
+When Clair quit with no window open that isn't incognito, guest or blank, the next launch SHALL reopen the tabs the last window kept when it closed (`spaces`, "Closing a window keeps its tabs"): its Today tabs and Today splits, of every profile, and no pinned tab's or favorite's page. A later quit with a window open SHALL restore open pinned tabs and favorites as usual ("Tabs always restored at launch").
 
 #### Scenario: Quit with no window open
 - **WHEN** the user closes the last window, which listed the Today tab "Docs" and showed the open pinned tab "Spec", quits and relaunches

@@ -53,7 +53,7 @@ A tab that is left while its media is paused SHALL have no card, in any window, 
 - **THEN** its card shows
 
 ### Requirement: Which windows show a card
-Every regular window SHALL show the cards of the tabs every regular window holds, of any Space and profile, in the same order. An incognito or guest window SHALL show its own tabs' cards alone, and no other window SHALL show those.
+Every regular window SHALL show the cards of the tabs every regular window holds, of any Space and profile, in the same order. An incognito, guest or blank window SHALL show its own tabs' cards alone, and no other window SHALL show those.
 
 #### Scenario: Another window
 - **WHEN** a tab plays in window A, which shows it, and window B is open on any Space
@@ -95,7 +95,7 @@ A tab's card SHALL stay while its media is paused. It SHALL go when the tab clos
 - **THEN** its card goes at once
 
 ### Requirement: The card's place
-The cards SHALL sit at the bottom of the sidebar, across its width with the inset the update banner has, directly above the update banner when one shows and above the footer otherwise. The tab list SHALL end above them. They SHALL show in incognito and guest windows too, for those windows' tabs.
+The cards SHALL sit at the bottom of the sidebar, across its width with the inset the update banner has, directly above the update banner when one shows and above the footer otherwise. The tab list SHALL end above them. They SHALL show in incognito, guest and blank windows too, for those windows' tabs.
 
 #### Scenario: No update banner
 - **WHEN** a card shows and no update banner does

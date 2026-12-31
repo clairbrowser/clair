@@ -73,14 +73,17 @@ namespace {
 NSString* const kRelaunchedInBackgroundKey = @"ClairRelaunchedInBackground";
 
 // Opens `url` in a new foreground tab of `profile`'s most recently active
-// tabbed window. With no browser to hold the tab, Navigate creates a window.
+// tabbed window that isn't blank, or of the profile of the window that shows
+// Spaces when a blank one is in front. With no browser to hold the tab, Navigate
+// creates a window.
 void OpenURLInProfile(const GURL& url, Profile* profile) {
   if (!profile) {
     LOG(ERROR) << "ClairUI: no profile to open " << url.possibly_invalid_spec()
                << " in";
     return;
   }
-  NavigateParams params(profile, url, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+  NavigateParams params(ClairWindowGroup::ProfileForPage(profile), url,
+                        ui::PAGE_TRANSITION_AUTO_BOOKMARK);
   params.disposition = WindowOpenDisposition::kNewForegroundTab;
   params.window_action = NavigateParams::WindowAction::kShowWindow;
   Navigate(&params);
@@ -283,6 +286,17 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
   app_controller_mac::RunInLastProfileSafely(
       base::BindOnce(&OpenURLInProfile, gurl),
       app_controller_mac::kShowProfilePickerOnFailure);
+}
+
+- (void)openBlankWindow {
+  CHECK([NSThread isMainThread]);
+  // Holding the shortcut down opens one window, whichever window or menu took
+  // the key.
+  NSEvent* event = NSApp.currentEvent;
+  if (event.type == NSEventTypeKeyDown && event.isARepeat) {
+    return;
+  }
+  ClairWindowGroup::OpenBlankWindow();
 }
 
 // --- Spaces ---

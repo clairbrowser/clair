@@ -724,6 +724,49 @@ class FadingIconButton: IconButton {
   override func performClick(_ sender: Any?) {
     if isActive { super.performClick(sender) }
   }
+
+  /// Counts its changes, so a fade that ends after another change leaves it
+  /// alone.
+  private var change = 0
+
+  /// Shows it or puts it away, fading, with `alongside` in the same
+  /// animation group; at once when not `animated`, or with Reduce Motion.
+  /// `alongside` hears which.
+  func setShown(_ shows: Bool, animated: Bool, alongside: (_ isAnimated: Bool) -> Void = { _ in }) {
+    change += 1
+    let change = self.change
+    // It acts no more from the start of its fade out, without the dimming of
+    // a disabled button, which would halve it before it fades.
+    isActive = shows
+    guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+      alongside(false)
+      isHidden = !shows
+      alphaValue = 1
+      return
+    }
+    // From where it is, mid-fade too. The fade is the layer's own: a view
+    // shown in the same turn as its animator's fade starts would show at
+    // once, its layer not yet at the opacity the fade begins from.
+    let from = isHidden ? 0 : layer?.presentation()?.opacity ?? Float(alphaValue)
+    isHidden = false
+    WindowMotion.run({ context in
+      context.duration = IconButton.hoverFade
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      context.allowsImplicitAnimation = true
+      alongside(true)
+    }) { [weak self] in
+      guard let self, self.change == change, !self.isActive else { return }
+      self.isHidden = true
+      self.alphaValue = 1
+    }
+    alphaValue = shows ? 1 : 0
+    let fade = CABasicAnimation(keyPath: "opacity")
+    fade.fromValue = from
+    fade.toValue = Float(shows ? 1 : 0)
+    fade.duration = IconButton.hoverFade
+    fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+    layer?.add(fade, forKey: "opacity")
+  }
 }
 
 /// The tab's speaker, as in Arc: the outline speaker with three waves, or
@@ -1356,10 +1399,6 @@ final class ClearButtonView: FadingIconButton {
   private let place: Place
   private let arrow: NSImageView
   private let label: NSTextField
-  /// Counts its changes, so a fade that ends after another change leaves it
-  /// alone.
-  private var change = 0
-
   private let rest: NSColor
   private static let hovered = NSColor.primary(opacity: 0.8)
 
@@ -1422,45 +1461,6 @@ final class ClearButtonView: FadingIconButton {
 
   private func updateColor() {
     foreground = place == .incognitoBadge && isPressed ? .primary(opacity: 1) : hover.isHovered ? Self.hovered : rest
-  }
-
-  /// Shows it or puts it away, fading, with `alongside` in the same
-  /// animation group; at once when not `animated`, or with Reduce Motion.
-  /// `alongside` hears which.
-  func setShown(_ shows: Bool, animated: Bool, alongside: (_ isAnimated: Bool) -> Void = { _ in }) {
-    change += 1
-    let change = self.change
-    // It acts no more from the start of its fade out, without the dimming of
-    // a disabled button, which would halve it before it fades.
-    isActive = shows
-    guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-      alongside(false)
-      isHidden = !shows
-      alphaValue = 1
-      return
-    }
-    // From where it is, mid-fade too. The fade is the layer's own: a view
-    // shown in the same turn as its animator's fade starts would show at
-    // once, its layer not yet at the opacity the fade begins from.
-    let from = isHidden ? 0 : layer?.presentation()?.opacity ?? Float(alphaValue)
-    isHidden = false
-    WindowMotion.run({ context in
-      context.duration = IconButton.hoverFade
-      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-      context.allowsImplicitAnimation = true
-      alongside(true)
-    }) { [weak self] in
-      guard let self, self.change == change, !self.isActive else { return }
-      self.isHidden = true
-      self.alphaValue = 1
-    }
-    alphaValue = shows ? 1 : 0
-    let fade = CABasicAnimation(keyPath: "opacity")
-    fade.fromValue = from
-    fade.toValue = Float(shows ? 1 : 0)
-    fade.duration = IconButton.hoverFade
-    fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-    layer?.add(fade, forKey: "opacity")
   }
 
   override func accessibilityLabel() -> String? { label.stringValue }

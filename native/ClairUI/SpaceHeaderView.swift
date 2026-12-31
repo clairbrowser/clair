@@ -38,6 +38,9 @@ protocol SpaceActions: AnyObject {
   func deleteSpace(_ spaceID: SpaceID)
   func moveSpace(_ spaceID: SpaceID, to index: Int)
   func moveTab(_ tab: TabID, toSpace spaceID: SpaceID)
+  /// "Move to…" in a blank window's header: every tab goes to the Space, and
+  /// the window closes.
+  func moveAllTabs(toSpace spaceID: SpaceID)
   func manageSpaces()
   /// New Folder: adds an open folder named "Untitled" at the end of the
   /// pinned section, with its name in a field.

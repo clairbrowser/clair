@@ -24,21 +24,27 @@
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
+#include "chrome/browser/clair/window/clair_blank_windows.h"
 #import "chrome/browser/clair/window/clair_browser_bridge.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/clair/window/clair_extensions.h"
 #import "chrome/browser/clair/window/clair_native_window.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
+#include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/sessions/session_service.h"
 #include "chrome/browser/sessions/session_service_factory.h"
+#include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/unload_controller.h"
+#include "components/sessions/core/tab_restore_service.h"
+#include "components/sessions/core/tab_restore_types.h"
 #include "url/gurl.h"
 
 namespace {
@@ -94,6 +100,52 @@ base::OneShotTimer& ArrangeFallback() {
 base::WeakPtr<ClairWindowGroup>& RestoreGroup() {
   static base::NoDestructor<base::WeakPtr<ClairWindowGroup>> group;
   return *group;
+}
+
+// Keeps each profile loaded that the last window's close left with tabs that
+// come back, until they have. Chromium unloads a profile with its last window. A
+// blank window opened after that would start a new session file, holding only
+// itself, and quitting then would lose the tabs in the old one.
+std::map<std::string, std::unique_ptr<ScopedProfileKeepAlive>>& KeptLoaded() {
+  static base::NoDestructor<
+      std::map<std::string, std::unique_ptr<ScopedProfileKeepAlive>>>
+      kept;
+  return *kept;
+}
+
+// When the last regular window closed, or else when Clair started: what closed
+// since closed in a blank window.
+base::Time& LastRegularClose() {
+  static base::Time time = base::Time::Now();
+  return time;
+}
+
+// The profile of what a blank window closed last, itself or one of its tabs,
+// since the last regular window closed. Null with nothing closed there since.
+Profile* ClosedLastInBlankWindow() {
+  Profile* owner = nullptr;
+  base::Time newest = LastRegularClose();
+  for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
+    sessions::TabRestoreService* service =
+        lists->is_regular()
+            ? TabRestoreServiceFactory::GetForProfile(lists->profile())
+            : nullptr;
+    if (!service || service->entries().empty()) {
+      continue;
+    }
+    const sessions::tab_restore::Entry& entry = *service->entries().front();
+    if (entry.timestamp > newest && clair::ClosedInBlankWindow(entry)) {
+      newest = entry.timestamp;
+      owner = lists->profile();
+    }
+  }
+  return owner;
+}
+
+// `profile_id`'s kept tabs are back, or it had none.
+void DoneReopening(const std::string& profile_id) {
+  clair::ClairSpaceStore::Get()->TakeReopenProfile(profile_id);
+  KeptLoaded().erase(profile_id);
 }
 
 bool IsRestored(const ClairBrowserWindow* window) {
@@ -174,7 +226,8 @@ void ClairWindowGroup::Join(ClairBrowserWindow* window) {
           FROM_HERE, base::Seconds(15),
           base::BindOnce(&ClairWindowGroup::ArrangeRestoredWindows));
     }
-  } else if (!others_open && ClairSpaceTabs::ForProfile(profile)->is_regular()) {
+  } else if (!others_open && !window->is_blank() &&
+             ClairSpaceTabs::ForProfile(profile)->is_regular()) {
     // A window opened for a page with no other open, as by a link from another
     // app, takes in what the session restore its creation starts brings back,
     // behind its page.
@@ -329,7 +382,7 @@ ClairBrowserWindow* ClairWindowGroup::MemberFor(
 }
 
 bool ClairWindowGroup::is_regular() const {
-  return shown_ && shown_->space_tabs() && shown_->space_tabs()->is_regular();
+  return shown_ && shown_->ShowsSpaces();
 }
 
 std::string ClairWindowGroup::shown_space() const {
@@ -802,6 +855,8 @@ void ClairWindowGroup::MemberAnswered(int generation, bool proceed) {
 void ClairWindowGroup::CommitClose() {
   asking_ = false;
   committed_ = true;
+  LastRegularClose() = base::Time::Now();
+  clair::LastRegularWindowCloses();
   // The profiles an earlier reopen hasn't brought back yet, as one whose
   // member was still loading, stay listed; CloseNext() adds each member's.
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
@@ -825,6 +880,9 @@ void ClairWindowGroup::MarkClosingMember(ClairBrowserWindow* member) {
       reopen.push_back(profile);
       store->SetReopenProfiles(reopen);
     }
+    KeptLoaded()[profile] = ScopedProfileKeepAlive::TryAcquire(
+        member->browser()->GetProfile(),
+        ProfileKeepAliveOrigin::kSessionRestore);
   }
 }
 
@@ -849,6 +907,7 @@ void ClairWindowGroup::CancelClose() {
     for (ClairBrowserWindow* member : members()) {
       if (member->space_tabs() && !member->browser()->IsDeleteScheduled()) {
         member->space_tabs()->WriteUnloadTags(member, /*unload=*/false);
+        KeptLoaded().erase(ProfileIDOf(member));
       }
     }
     clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
@@ -1023,6 +1082,173 @@ void ClairWindowGroup::OpenInSpace(
 }
 
 // static
+ClairBrowserWindow* ClairWindowGroup::FrontWindow() {
+  for (ClairWindowGroup* group : Groups()) {
+    ClairBrowserWindow* window = group->shown_;
+    if (window && !group->handing_over_ && !group->IsClosing() &&
+        !window->browser()->IsDeleteScheduled() && !IsRestored(window)) {
+      return window;
+    }
+  }
+  return nullptr;
+}
+
+// static
+void ClairWindowGroup::OpenEmptyWindow(Profile* profile,
+                                       bool blank,
+                                       const std::string& space) {
+  if (!profile || !CanCreateBrowser(*profile)) {
+    return;
+  }
+  BrowserWindowCreateParams params(*profile, /*from_user_gesture=*/true);
+  params.clair_blank = blank;
+  BrowserWindowInterface* browser = CreateBrowserWindow(std::move(params));
+  ClairBrowserWindow* window =
+      browser ? ClairBrowserWindow::FromBrowser(browser) : nullptr;
+  if (!window) {
+    return;
+  }
+  if (blank) {
+    window->ShowNoTab(/*command_bar=*/false);
+    window->OpenCommandBarWhenShown();
+  } else {
+    window->OpenOnSpace(space, GURL());
+  }
+  window->Show();
+}
+
+// static
+void ClairWindowGroup::OpenBlankWindow() {
+  clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
+  ClairBrowserWindow* front = FrontWindow();
+  clair::ClairProfiles::Get()->Load(
+      front && front->space_tabs() && front->space_tabs()->is_regular()
+          ? ProfileIDOf(front)
+          : store->ProfileOf(store->last_space()),
+      base::BindOnce([](Profile* profile) {
+        OpenEmptyWindow(profile, /*blank=*/true, std::string());
+      }));
+}
+
+// static
+void ClairWindowGroup::OpenNewWindow() {
+  clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
+  const std::string space = store->last_space();
+  clair::ClairProfiles::Get()->Load(
+      store->ProfileOf(space), base::BindOnce(
+                                   [](std::string space, Profile* profile) {
+                                     if (!ReopenLastWindow(profile)) {
+                                       OpenEmptyWindow(profile, /*blank=*/false,
+                                                       space);
+                                     }
+                                   },
+                                   space));
+}
+
+// static
+bool ClairWindowGroup::OpenBesideBlankWindows() {
+  if (!RegularByActivation().empty() ||
+      std::ranges::none_of(ClairBrowserWindow::All(),
+                           &ClairBrowserWindow::is_blank)) {
+    return false;
+  }
+  OpenNewWindow();
+  return true;
+}
+
+// static
+Profile* ClairWindowGroup::ProfileForPage(Profile* last_used) {
+  ClairBrowserWindow* front = FrontWindow();
+  if (!front || !front->is_blank()) {
+    return last_used;
+  }
+  if (ClairWindowGroup* group = MostRecentlyActive(nullptr)) {
+    return group->shown_->browser()->GetProfile();
+  }
+  clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
+  Profile* profile = clair::ClairProfiles::Get()->LoadedProfile(
+      store->ProfileOf(store->last_space()));
+  return profile ? profile : last_used;
+}
+
+// static
+void ClairWindowGroup::MoveAllTabs(ClairBrowserWindow* window,
+                                   const std::string& space) {
+  clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
+  if (!window || !window->is_blank() || !store->Contains(space) ||
+      window->TodayRows().empty()) {
+    return;
+  }
+  if (ClairWindowGroup* group = MostRecentlyActive(nullptr)) {
+    group->TakeAllTabs(window, space);
+    return;
+  }
+  // A new window, as one opened for a page: what the last window kept comes
+  // back behind the tabs.
+  clair::ClairProfiles::Get()->Load(
+      store->ProfileOf(space),
+      base::BindOnce(
+          [](base::WeakPtr<ClairBrowserWindow> from, std::string space,
+             Profile* profile) {
+            // Its tabs may have closed, or a regular window opened, as the
+            // profile loaded.
+            if (!from || !profile || from->TodayRows().empty() ||
+                !clair::ClairSpaceStore::Get()->Contains(space)) {
+              return;
+            }
+            if (ClairWindowGroup* group = MostRecentlyActive(nullptr)) {
+              group->TakeAllTabs(from.get(), space);
+              return;
+            }
+            if (!CanCreateBrowser(*profile)) {
+              return;
+            }
+            BrowserWindowInterface* browser =
+                CreateBrowserWindow(BrowserWindowCreateParams(
+                    *profile, /*from_user_gesture=*/true));
+            ClairBrowserWindow* window =
+                browser ? ClairBrowserWindow::FromBrowser(browser) : nullptr;
+            ClairWindowGroup* group = window ? Of(window) : nullptr;
+            if (!group) {
+              return;
+            }
+            window->OpenOnSpace(space, GURL());
+            group->TakeAllTabs(from.get(), space);
+            window->Show();
+          },
+          window->GetWeakPtr(), space));
+}
+
+void ClairWindowGroup::TakeAllTabs(ClairBrowserWindow* window,
+                                   const std::string& space) {
+  const std::string profile = clair::ClairSpaceStore::Get()->ProfileOf(space);
+  if (profile != ProfileIDOf(window)) {
+    clair::ReopenAllTabs(window, space, weak_factory_.GetWeakPtr());
+    return;
+  }
+  // The tab it shows, or its first while it shows none.
+  tabs::TabInterface* row = window->HighlightedRow();
+  if (!row) {
+    row = window->TodayRows().front();
+  }
+  // The profile is loaded, so the member comes at once.
+  EnsureMember(profile,
+               base::BindOnce(
+                   [](base::WeakPtr<ClairWindowGroup> group,
+                      base::WeakPtr<ClairBrowserWindow> from, std::string space,
+                      tabs::TabHandle shown, ClairBrowserWindow* member) {
+                     if (!group || !from || !member ||
+                         !from->HandAllTabsTo(member, space)) {
+                       return;
+                     }
+                     group->shown_->ShowTab(shown.Get());
+                     group->shown_->Activate();
+                   },
+                   weak_factory_.GetWeakPtr(), window->GetWeakPtr(), space,
+                   row->GetHandle()));
+}
+
+// static
 void ClairWindowGroup::HandOverToLastSpace(ClairBrowserWindow* window) {
   ClairWindowGroup* group = Of(window);
   if (!group || group->handing_over_ || window->browser()->IsDeleteScheduled()) {
@@ -1062,6 +1288,7 @@ void ClairWindowGroup::Start() {
     return;
   }
   started = true;
+  LastRegularClose();
   // A relaunch, such as Restart and Update or an idle install, brings back
   // every window whatever the setting (software-updates spec, "Relaunch
   // preserves the browsing session").
@@ -1071,6 +1298,11 @@ void ClairWindowGroup::Start() {
   static base::NoDestructor<base::CallbackListSubscription> subscription(
       SessionRestore::RegisterOnSessionRestoredCallback(
           base::BindRepeating(&ClairWindowGroup::SessionRestored)));
+}
+
+// static
+bool ClairWindowGroup::RestoresEveryWindow() {
+  return g_restore_windows;
 }
 
 // static
@@ -1118,8 +1350,7 @@ void ClairWindowGroup::NoteRestoreActivation(ClairBrowserWindow* window) {
 void ClairWindowGroup::SessionRestored(Profile* profile, int tab_count) {
   // The profile's kept tabs are back, or there were none.
   if (profile && !profile->IsOffTheRecord()) {
-    clair::ClairSpaceStore::Get()->TakeReopenProfile(
-        clair::ClairProfiles::IDOf(profile));
+    DoneReopening(clair::ClairProfiles::IDOf(profile));
   }
   // After the current task, when every profile session restore started on
   // has been restored.
@@ -1150,7 +1381,7 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
 
   std::vector<ClairBrowserWindow*> regular;
   for (ClairBrowserWindow* window : windows) {
-    if (window->space_tabs() && window->space_tabs()->is_regular()) {
+    if (window->ShowsSpaces()) {
       regular.push_back(window);
     } else {
       window->Show();
@@ -1321,6 +1552,10 @@ void ClairWindowGroup::ArrangeRestoredWindows() {
   }
   store->KeepWindows(ids);
   ScheduleKeptToday();
+  // The windows above showed after the blank ones.
+  if (last_active && last_active->is_blank()) {
+    last_active->Activate();
+  }
 
   // A restore that brought nothing back, as of a profile whose tabs were all
   // pins', still lets the window opened for a page take in the others'.
@@ -1340,7 +1575,7 @@ void ClairWindowGroup::ReopenProfiles() {
       // Its session restore has run, the member's creation's or the
       // launch's, or is running and takes it out when it finishes.
       if (!SessionRestore::IsRestoring(member->browser()->GetProfile())) {
-        clair::ClairSpaceStore::Get()->TakeReopenProfile(profile_id);
+        DoneReopening(profile_id);
       }
       continue;
     }
@@ -1359,8 +1594,7 @@ void ClairWindowGroup::ReopenProfiles() {
                        }
                        if (!member || !SessionRestore::IsRestoring(
                                           member->browser()->GetProfile())) {
-                         clair::ClairSpaceStore::Get()->TakeReopenProfile(
-                             profile_id);
+                         DoneReopening(profile_id);
                        }
                      },
                      weak_factory_.GetWeakPtr(), profile_id));
@@ -1394,7 +1628,31 @@ bool ClairWindowGroup::ReopenLastWindow(Profile* profile) {
 }
 
 // static
+bool ClairWindowGroup::RestoreLastWindow(Profile* profile) {
+  if (!RegularByActivation().empty()) {
+    return false;
+  }
+  Profile* owner = ClosedLastInBlankWindow();
+  if (!owner) {
+    return ReopenLastWindow(profile);
+  }
+  if (owner == profile) {
+    return false;
+  }
+  // Another profile's: its own window, or a new blank one, takes it.
+  TabRestoreServiceFactory::GetForProfile(owner)->RestoreMostRecentEntry(
+      /*context=*/nullptr);
+  return true;
+}
+
+// static
 bool ClairWindowGroup::CanReopenLastWindow() {
   return clair::IsNativeLayerRunning() && RegularByActivation().empty() &&
-         !clair::ClairSpaceStore::Get()->reopen_profiles().empty();
+         (!clair::ClairSpaceStore::Get()->reopen_profiles().empty() ||
+          ClosedLastInBlankWindow());
+}
+
+// static
+void ClairWindowGroup::ProfileRemoved(const std::string& profile_id) {
+  DoneReopening(profile_id);
 }

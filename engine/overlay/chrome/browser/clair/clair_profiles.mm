@@ -21,6 +21,7 @@
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
+#include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/profiles/delete_profile_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -311,6 +312,8 @@ void ClairProfiles::OnProfileWasRemoved(const base::FilePath& profile_path,
   // A Space whose profile is gone, as when Chromium's own pages delete it, uses
   // the default profile.
   ClairSpaceStore::Get()->ProfileRemoved(profile_path.BaseName().AsUTF8Unsafe());
+  // What its last window kept, too.
+  ClairWindowGroup::ProfileRemoved(profile_path.BaseName().AsUTF8Unsafe());
   // Its favorites go with it.
   ClairPinStore::Get()->RemoveContainer(
       PinContainer::OfProfile(profile_path.BaseName().AsUTF8Unsafe()));

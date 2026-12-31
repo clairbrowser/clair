@@ -165,6 +165,10 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     try require(second, "The incognito window didn't open its second page")
     let privateIdleSince = Date.now
 
+    // A blank window with two pages too (tab-auto-close, "Private windows").
+    try await browser.openBlankWindow(["blank-a", "blank-b"].map { (url("counter.html?\($0)"), "Counter \($0)") })
+    let blankIdleSince = Date.now
+
     // tab-auto-close, "Off". The sweep runs every second, and one that took
     // Off for no time at all would close the idle tab at its first: the tab
     // has been hidden through the incognito window's steps, and this makes
@@ -207,6 +211,9 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     try await sleep(until: privateIdleSince.addingTimeInterval(14))
     let privateOpen = try await isOpen(browser, "index.html?private-a")
     XCTAssertTrue(privateOpen, "The incognito window's hidden tab closed")
+    try await sleep(until: blankIdleSince.addingTimeInterval(14))
+    let blankOpen = try await isOpen(browser, "counter.html?blank-a")
+    XCTAssertTrue(blankOpen, "The blank window's hidden tab closed")
   }
 
   /// Idle time survives a relaunch: a tab shown for longer than the setting

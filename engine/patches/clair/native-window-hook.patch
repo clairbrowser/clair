@@ -467,7 +467,7 @@
        ":global_keyboard_shortcuts_mac",
        "//chrome/browser/apps/app_shim",
        "//chrome/browser/mac",
-@@ -4663,6 +4664,90 @@
+@@ -4663,6 +4664,92 @@
    sources = []
  }
  
@@ -505,6 +505,8 @@
 +      "clair/clair_tab_auto_close.mm",
 +      "clair/window/clair_autocomplete.h",
 +      "clair/window/clair_autocomplete.mm",
++      "clair/window/clair_blank_windows.h",
++      "clair/window/clair_blank_windows.mm",
 +      "clair/window/clair_bookmarks.h",
 +      "clair/window/clair_bookmarks.mm",
 +      "clair/window/clair_browser_bridge.h",

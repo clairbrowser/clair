@@ -59,6 +59,7 @@
 #include "components/url_formatter/url_formatter.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/uuid.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -1033,6 +1034,23 @@ void ClairSpaceTabs::MarkOpenedFromLink(content::WebContents* contents,
   }
 }
 
+namespace {
+
+constexpr char kBlankSpacePrefix[] = "window-";
+
+}  // namespace
+
+// static
+std::string ClairSpaceTabs::NewBlankSpace() {
+  return kBlankSpacePrefix +
+         base::Uuid::GenerateRandomV4().AsLowercaseString();
+}
+
+// static
+bool ClairSpaceTabs::IsBlankSpace(std::string_view space) {
+  return space.starts_with(kBlankSpacePrefix);
+}
+
 ClairSpaceTabs::ClairSpaceTabs(Profile* profile) : profile_(profile) {
   if (profile->IsOffTheRecord()) {
     static int next_private_space = 1;
@@ -1088,6 +1106,10 @@ void ClairSpaceTabs::RemoveBrowser(ClairBrowserWindow* window) {
   for (int i = 0; i < strip->count(); ++i) {
     Unwatch(strip->GetWebContentsAt(i));
     Remove(strip->GetTabAtIndex(i));
+  }
+  // A blank window's list goes with it.
+  if (window->is_blank()) {
+    lists_.erase(window->shown_space());
   }
 }
 
@@ -1460,6 +1482,11 @@ std::string ClairSpaceTabs::IntendedSpaceOf(tabs::TabInterface* tab) const {
   if (!space.empty() || !tab || !is_regular()) {
     return space;
   }
+  // Whatever Space a tab carries, a blank window lists it as its own.
+  if (ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+      holder && holder->is_blank()) {
+    return holder->shown_space();
+  }
   SpaceTag* tag = GetTag(tab->GetContents());
   if (!tag) {
     return std::string();
@@ -1606,6 +1633,12 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
   }
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
   SpaceTag* tag = GetTag(contents);
+  // A tab that lands in a blank window joins its list, whatever Space or pin it
+  // carries, as one an extension moves there.
+  const bool blank = window && window->is_blank();
+  if (blank && tag) {
+    tag->pin.clear();
+  }
   // A tab restored or opened for a pin binds to it, unless the pin is gone or
   // already has a tab.
   if (is_regular() && tag && !tag->pin.empty()) {
@@ -1620,6 +1653,12 @@ void ClairSpaceTabs::Insert(TabStripModel* model,
   std::optional<int> rank;
   if (!is_regular()) {
     space = private_space_;
+  } else if (blank) {
+    space = window->shown_space();
+    // One restored to it, or with it, has its place there.
+    if (tag && IsBlankSpace(tag->space)) {
+      rank = tag->rank;
+    }
   } else if (tag && store->Contains(tag->space)) {
     // Restored from a session, or moved from another window.
     space = tag->space;
@@ -1868,7 +1907,7 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
                                      size_t index) {
   // A split of two Today tabs, as one item.
   for (tabs::TabInterface* tab : {lead, trail}) {
-    if (!tab || !is_regular() || !PinOf(tab).empty() || SpaceOf(tab).empty() ||
+    if (!tab || !IsUserSpace(SpaceOf(tab)) || !PinOf(tab).empty() ||
         PeekParentOf(tab)) {
       return std::string();
     }
@@ -1901,7 +1940,7 @@ std::string ClairSpaceTabs::PinSplit(tabs::TabInterface* lead,
 std::string ClairSpaceTabs::PinTab(tabs::TabInterface* tab,
                                    const clair::PinContainer& container,
                                    size_t index) {
-  if (!tab || !is_regular() || !PinOf(tab).empty() || SpaceOf(tab).empty() ||
+  if (!tab || !IsUserSpace(SpaceOf(tab)) || !PinOf(tab).empty() ||
       PeekParentOf(tab)) {
     return std::string();
   }
@@ -1933,8 +1972,9 @@ std::string ClairSpaceTabs::PinTab(tabs::TabInterface* tab,
 bool ClairSpaceTabs::PinBeside(tabs::TabInterface* tab,
                                const std::string& pin,
                                bool leading) {
-  if (!tab || !is_regular() || IsPlaceholder(tab->GetContents()) ||
-      !PinOf(tab).empty() || SpaceOf(tab).empty() || PeekParentOf(tab)) {
+  if (!tab || !IsUserSpace(SpaceOf(tab)) ||
+      IsPlaceholder(tab->GetContents()) || !PinOf(tab).empty() ||
+      PeekParentOf(tab)) {
     return false;
   }
   SpaceTag* tag = EnsureTag(tab->GetContents());
@@ -2175,6 +2215,33 @@ void ClairSpaceTabs::SetSpace(tabs::TabInterface* tab,
   std::vector<tabs::TabHandle>& list = lists_[space];
   list.insert(list.begin(), handles.begin(), handles.end());
   ListChanged(space);
+}
+
+void ClairSpaceTabs::MoveToTop(const std::vector<tabs::TabInterface*>& rows,
+                               const std::string& space) {
+  const size_t before = lists_[space].size();
+  // Each goes to the top, so from the last one up.
+  for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
+    std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(*row);
+    if (panes.empty()) {
+      panes = {*row};
+    }
+    for (auto pane = panes.rbegin(); pane != panes.rend(); ++pane) {
+      SetSpace(*pane, space);
+    }
+  }
+  KeepFirst(space, lists_[space].size() - before);
+}
+
+void ClairSpaceTabs::KeepFirst(const std::string& space, size_t count) {
+  // A restored tab ranks from 0.
+  const std::vector<tabs::TabHandle>& list = lists_[space];
+  const int first = static_cast<int>(std::min(count, list.size()));
+  for (int i = 0; i < first; ++i) {
+    if (tabs::TabInterface* tab = list[i].Get()) {
+      EnsureTag(tab->GetContents())->rank = i - first;
+    }
+  }
 }
 
 void ClairSpaceTabs::PeekLinked(tabs::TabInterface* parent,
@@ -3087,17 +3154,24 @@ void SwapGroupsShowing(const std::string& space) {
 // originals. In a window that showed one of them, the tab reopened from it
 // becomes active, and the group shows its member. Two rows that were a split's
 // panes are a split again, with its ratio and the pane focused last focused.
+// With `from`, a blank window holding them, they reopen in `into` instead, which
+// comes forward, and `from` closes.
 void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                      const std::string& space,
-                     int first_rank) {
+                     int first_rank,
+                     base::WeakPtr<ClairBrowserWindow> from = nullptr,
+                     base::WeakPtr<ClairWindowGroup> into = nullptr) {
   ClairSpaceStore* store = ClairSpaceStore::Get();
   const std::string profile = store->ProfileOf(space);
   ClairProfiles::Get()->Load(
       profile,
       base::BindOnce(
           [](std::vector<tabs::TabHandle> rows, std::string space,
-             int first_rank, Profile* loaded) {
-            if (!loaded || !ClairSpaceStore::Get()->Contains(space)) {
+             int first_rank, bool all_tabs,
+             base::WeakPtr<ClairBrowserWindow> from,
+             base::WeakPtr<ClairWindowGroup> into, Profile* loaded) {
+            if (!loaded || !ClairSpaceStore::Get()->Contains(space) ||
+                (all_tabs && (!from || !into))) {
               return;
             }
             struct SplitPanes {
@@ -3143,6 +3217,13 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                 shown_rows.insert(handle);
               }
             }
+            if (all_tabs) {
+              if (shown_rows.empty()) {
+                shown_rows.insert(rows.front());
+              }
+              // So that no other of its tabs shows as each closes.
+              from->ShowNoTab(/*command_bar=*/false);
+            }
             // When a split's other pane counts as looked at: before any of them
             // reopens (ClairSplits::LastFocusedPane).
             const base::Time before = base::Time::Now() - base::Microseconds(1);
@@ -3150,9 +3231,10 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
             for (const tabs::TabHandle& handle : rows) {
               tabs::TabInterface* row = handle.Get();
               ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(row);
-              ClairWindowGroup* group =
-                  holder ? ClairWindowGroup::Of(holder) : nullptr;
-              if (!row || !group) {
+              ClairWindowGroup* group = all_tabs ? into.get()
+                                        : holder ? ClairWindowGroup::Of(holder)
+                                                 : nullptr;
+              if (!row || !holder || !group) {
                 continue;
               }
               const bool shown = shown_rows.contains(handle);
@@ -3245,8 +3327,19 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                 }
               }
             }
+            if (all_tabs) {
+              ClairSpaceTabs::ForProfile(loaded)->KeepFirst(
+                  space, reopened_of->data.size());
+              if (into && into->shown()) {
+                into->shown()->Activate();
+              }
+              if (from) {
+                from->CloseIfEmptied();
+              }
+            }
           },
-          std::move(rows), space, first_rank));
+          std::move(rows), space, first_rank, /*all_tabs=*/!!from,
+          from, into));
 }
 
 }  // namespace
@@ -3298,7 +3391,10 @@ void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space) {
       tab = parent;
     }
   }
-  if (lists->SpaceOf(tab) == space) {
+  // A blank window's tabs move all at once (ReopenAllTabs, and
+  // ClairBrowserWindow::HandAllTabsTo).
+  if (lists->SpaceOf(tab) == space ||
+      ClairSpaceTabs::IsBlankSpace(lists->SpaceOf(tab))) {
     return;
   }
   // A pinned tab moves with its pin, to the end of the other Space's pinned
@@ -3347,6 +3443,23 @@ void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space) {
   if (follows) {
     window->FollowActiveTab();
   }
+}
+
+void ReopenAllTabs(ClairBrowserWindow* window,
+                   const std::string& space,
+                   base::WeakPtr<ClairWindowGroup> group) {
+  std::vector<tabs::TabHandle> rows;
+  for (tabs::TabInterface* row : window->TodayRows()) {
+    const std::vector<tabs::TabInterface*> panes = ClairSplits::PanesOf(row);
+    if (panes.empty()) {
+      rows.push_back(row->GetHandle());
+    }
+    for (tabs::TabInterface* pane : panes) {
+      rows.push_back(pane->GetHandle());
+    }
+  }
+  ReopenInProfile(std::move(rows), space, /*first_rank=*/0,
+                  window->GetWeakPtr(), group);
 }
 
 void SetSpaceProfile(const std::string& space, const std::string& profile) {
@@ -3504,7 +3617,7 @@ void PinTab(tabs::TabInterface* tab,
     return;
   }
   const std::string space = lists->SpaceOf(tab);
-  if (space.empty() || !lists->PinOf(tab).empty()) {
+  if (!lists->IsUserSpace(space) || !lists->PinOf(tab).empty()) {
     return;
   }
   // Into a folder of its Space; the store refuses one of another Space.
@@ -3910,7 +4023,7 @@ void OpenPin(ClairBrowserWindow* window, const std::string& pin) {
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   ClairPinStore* store = ClairPinStore::Get();
   const Pin* record = store->Find(pin);
-  if (!lists || !lists->is_regular() || !record ||
+  if (!lists || !window->ShowsSpaces() || !record ||
       store->ProfileOf(*record) != ClairProfiles::IDOf(lists->profile())) {
     return;
   }
@@ -3955,7 +4068,7 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   ClairPinStore* store = ClairPinStore::Get();
   const Pin* record = store->Find(pin);
-  if (!lists || !lists->is_regular() || !record ||
+  if (!lists || !window->ShowsSpaces() || !record ||
       store->ProfileOf(*record) != ClairProfiles::IDOf(lists->profile())) {
     return;
   }
@@ -4051,7 +4164,8 @@ bool SplitPinWithTab(ClairBrowserWindow* window,
   ClairSpaceTabs* lists = window ? window->space_tabs() : nullptr;
   ClairPinStore* store = ClairPinStore::Get();
   const Pin* record = store->Find(pin);
-  if (!lists || !window->splits() || !tab || tab->IsSplit() || !record ||
+  if (!lists || !window->ShowsSpaces() || !window->splits() || !tab ||
+      tab->IsSplit() || !record ||
       store->ProfileOf(*record) != ClairProfiles::IDOf(lists->profile()) ||
       ClairSpaceTabs::ForWebContents(tab->GetContents()) != lists) {
     return false;
@@ -4155,6 +4269,12 @@ ClairBrowserWindow* MemberToRestoreIn(ClairBrowserWindow* window) {
 }  // namespace
 
 bool RestoreLastClosed(ClairBrowserWindow* window) {
+  // In a blank window with no other kind open, the last regular window's close
+  // may be what closed last.
+  if (window->is_blank() &&
+      ClairWindowGroup::RestoreLastWindow(window->browser()->GetProfile())) {
+    return true;
+  }
   ClairBrowserWindow* target = MemberToRestoreIn(window);
   if (RestoreRemovedPin(target)) {
     return true;
@@ -4172,6 +4292,9 @@ bool CanRestoreLastClosed(ClairBrowserWindow* window) {
   ClairWindowGroup* group = ClairWindowGroup::Of(window);
   if (!group) {
     return HasRemovedPin(window);
+  }
+  if (window->is_blank() && ClairWindowGroup::CanReopenLastWindow()) {
+    return true;
   }
   for (ClairBrowserWindow* member : group->members()) {
     if (NewestClosed(member)) {

@@ -197,8 +197,8 @@ final class MediaTabs {
 }
 
 /// A window's player cards, kept from the tab changes the window hears: every
-/// regular window's tabs in a regular window, its own in an incognito or
-/// guest one, but for the tabs it shows.
+/// regular window's tabs in a regular window, its own in an incognito, guest
+/// or blank one, but for the tabs it shows.
 ///
 /// The stack reads `cards`, which is set only when it changes, and each card
 /// its tab's `TabRowState`, so a card follows its own tab alone.
@@ -216,11 +216,11 @@ final class MediaPlayerState {
   @ObservationIgnored fileprivate private(set) var isSwappedOut = false
 
   /// The cards of the window of `browserID`.
-  init(profileKind: ProfileKind, browserID: BrowserID, spaces: SpacesModel) {
-    if profileKind == .regular {
+  init(listsOwnTabsOnly: Bool, browserID: BrowserID, spaces: SpacesModel) {
+    if !listsOwnTabsOnly {
       media = spaces.mediaTabs
-      // A favorite's tab has no Space, and an incognito or guest tab's isn't
-      // one of the user's.
+      // A favorite's tab has no Space, and that of a tab in an incognito, guest
+      // or blank window isn't one of the user's.
       covers = { [unowned spaces] tab in tab.spaceID.isEmpty || spaces.space(tab.spaceID) != nil }
     } else {
       media = MediaTabs()

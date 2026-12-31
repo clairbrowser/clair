@@ -17,7 +17,7 @@ Clair SHALL keep an ordered list of Spaces. Each Space SHALL have a name and an 
 - **THEN** the Spaces "Home", "Work" and "Travel" exist in that order, each with its name and icon
 
 ### Requirement: Space header
-Above the tab list, the sidebar SHALL show the current Space's icon, if it has one, and its name. Right-clicking the header SHALL open a menu offering Change Space Icon…, Remove Space Icon if it has one, Rename Space…, Set Profile (`profiles`), then between dividers New Folder (`tab-folders`), then Manage Spaces… and Delete Space. Hovering the header SHALL show a More button (…) at its end, at once, as in Arc, which opens the same menu. An incognito or guest window SHALL show no Space header.
+Above the tab list, the sidebar SHALL show the current Space's icon, if it has one, and its name. Right-clicking the header SHALL open a menu offering Change Space Icon…, Remove Space Icon if it has one, Rename Space…, Set Profile (`profiles`), then between dividers New Folder (`tab-folders`), then Manage Spaces… and Delete Space. Hovering the header SHALL show a More button (…) at its end, at once, as in Arc, opening the same menu. An incognito, guest or blank window SHALL show no Space header.
 
 #### Scenario: Header shows the Space
 - **WHEN** a window shows the Space "Work", whose icon is 💼
@@ -130,7 +130,7 @@ A swipe SHALL NOT wrap around. Before the first Space and after the last, the co
 - **THEN** the content moves less than a quarter of the sidebar's width, springs back, and the window still shows the last Space
 
 ### Requirement: Where a swipe does nothing
-A swipe SHALL do nothing in an incognito or guest window, with one Space, or while the New Space form shows. Over the footer's switcher, while its strip has more Spaces than fit, it SHALL scroll the strip. A mouse wheel's sideways scroll and the momentum after a swipe SHALL NOT switch Spaces.
+A swipe SHALL do nothing in an incognito, guest or blank window, with one Space, or while the New Space form shows. Over the footer's switcher, while its strip has more Spaces than fit, it SHALL scroll the strip. A mouse wheel's sideways scroll and the momentum after a swipe SHALL NOT switch Spaces.
 
 #### Scenario: One Space
 - **WHEN** there is one Space and the user swipes over the sidebar
@@ -380,7 +380,7 @@ In the Manage Spaces dialog the user SHALL be able to add a Space, remove the se
 - **THEN** Remove is disabled
 
 ### Requirement: Tabs belong to a Space
-Every tab outside incognito and guest windows SHALL belong to exactly one Space, except a favorite's tab, which belongs to its profile (`favorites`). A new tab SHALL join the Space its window shows, whether it comes from Cmd+T, a link, an extension or another app.
+Every tab outside incognito, guest and blank windows SHALL belong to exactly one Space, except a favorite's tab, which belongs to its profile (`favorites`). A new tab outside them SHALL join the Space its window shows, whether it comes from Cmd+T, a link, an extension or another app.
 
 #### Scenario: New tab
 - **WHEN** a window shows "Work" and the user opens a tab with Cmd+T
@@ -414,7 +414,7 @@ Choosing a Space in Move to › in a tab row's context menu SHALL put a Today ta
 - **THEN** "Mail" is the third pinned tab of "Research", with its pinned URL and name, and "Home" no longer lists it
 
 ### Requirement: What Move to lists
-Move to › in the menu of a Today tab, a pinned tab, a split of either or a selection of them SHALL list Favorites first, beside a star, which makes them favorites (`favorites`), then, with more than one Space, a divider and every other Space. Incognito and guest windows SHALL offer no Move to ›.
+Move to › in the menu of a Today tab, a pinned tab, a split of either or a selection of them SHALL list Favorites first, beside a star, which makes them favorites (`favorites`), then, with more than one Space, a divider and every other Space. Incognito, guest and blank windows SHALL offer no Move to ›.
 
 #### Scenario: Several Spaces
 - **WHEN** a window shows "Home", there are also "Work" and "Research", and the user opens Move to in a tab's menu
@@ -577,7 +577,7 @@ When the tab a window shows a still of is closed, the window SHALL show no tab i
 - **THEN** the first click shows "Docs" live in A and leaves B a still of it, as in Arc, and the second shows the other tab in A and "Docs" live in B again
 
 ### Requirement: Closing a window keeps its tabs
-Closing a window while another window that isn't incognito or guest is open SHALL keep its tabs, which stay listed in their Spaces in the remaining windows. Closing the last such window SHALL close its pages, each with its usual leave-page confirmation, and keep its Today tabs and Today splits for the window that opens next (`browser-window`, "Reopening with no window open"). Pinned tabs and favorites whose pages were open SHALL come back not open, as in Arc.
+Closing a window that isn't incognito, guest or blank while another such window is open SHALL keep its tabs, which stay listed in their Spaces in the remaining windows. Closing the last such window SHALL close its pages, each with its usual leave-page confirmation, and keep its Today tabs and Today splits for the window that opens next (`browser-window`, "Reopening with no window open"). Pinned tabs and favorites whose pages were open SHALL come back not open, as in Arc.
 
 #### Scenario: Another window is open
 - **WHEN** two windows are open and the user closes the one showing the tab "Docs"
@@ -826,7 +826,7 @@ Where a requirement of any capability names Ctrl+1 to Ctrl+9 for Spaces, or Cmd+
 - **THEN** the second tab is active and shows its Peek, as `peek` says of Cmd+2 by default
 
 ### Requirement: A window with no tab
-A window with no tab to show SHALL show none: no row highlighted, and the logo and shortcuts in the page area (`new-tab-page`). The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito and guest windows SHALL do the same with their own tabs.
+A window with no tab to show SHALL show none: no row highlighted, and the logo and shortcuts in the page area (`new-tab-page`). The Space's list SHALL gain no tab until the user opens a page, and the window SHALL leave none there when it closes or shows a tab. Incognito, guest and blank windows SHALL do the same with their own tabs.
 
 #### Scenario: Opening a page
 - **WHEN** a window shows "Work" with no tab, and the user types `example.com` in its command bar and presses Return
@@ -872,7 +872,7 @@ The command bar SHALL open by itself, for a new tab (`command-bar`), when a wind
 - **THEN** the window shows no tab, with the command bar open
 
 ### Requirement: What a new window shows
-A window opened while another that isn't incognito or guest is open SHALL show the Space of the window it was opened from, with no tab and the command bar open. With none open, it SHALL open as `browser-window`, "Reopening with no window open", says.
+A window that isn't incognito, guest or blank, opened while another such window is open, SHALL show the Space of the window it was opened from, or the Space last shown when that window is incognito, guest or blank, with no tab and the command bar open. With none open, it SHALL open as `browser-window`, "Reopening with no window open", says.
 
 #### Scenario: From a window
 - **WHEN** a window shows "Work", and the user presses Cmd+N in it

@@ -535,6 +535,8 @@ final class SpacePageView: NSView {
   private let fixed: FixedSpace?
   private weak var actions: (any WindowActions)?
   private(set) var header: SpaceHeaderView?
+  /// A blank window's, in its place.
+  private(set) var blankHeader: BlankWindowHeaderView?
   private let list: TabListTable.Coordinator
   private let scroll: TabListScrollView
   /// The lines at the list's edges, each while rows are hidden past it.
@@ -546,9 +548,13 @@ final class SpacePageView: NSView {
   var isLeaving = false
   private var isInert: Bool { fixed != nil || isLeaving }
 
-  /// Whether the pointer is over the sidebar, which shows Clear.
+  /// Whether the pointer is over the sidebar, which shows Clear, or a blank
+  /// window's "Move to…".
   var isSidebarHovered = false {
-    didSet { if isSidebarHovered != oldValue && window != nil { listEffect?.start() } }
+    didSet {
+      blankHeader?.isSidebarHovered = isSidebarHovered
+      if isSidebarHovered != oldValue && window != nil { listEffect?.start() }
+    }
   }
 
   /// The window's page.
@@ -569,17 +575,20 @@ final class SpacePageView: NSView {
     scroll = list.makeView()
     super.init(frame: .zero)
     wantsLayer = true
-    var top = topAnchor
     if model.showsSpaces {
-      let header = SpaceHeaderView(
+      header = SpaceHeaderView(
         model: model, fixed: fixed.map { ($0.space, $0.items.count, $0.isCollapsed) }, actions: actions)
+    } else if model.isBlank {
+      blankHeader = BlankWindowHeaderView(model: model, actions: actions)
+    }
+    var top = topAnchor
+    if let header: NSView = header ?? blankHeader {
       addSubview(constrained: header)
       NSLayoutConstraint.activate([
         header.leadingAnchor.constraint(equalTo: leadingAnchor), header.trailingAnchor.constraint(equalTo: trailingAnchor),
         header.topAnchor.constraint(equalTo: topAnchor),
       ])
       top = header.bottomAnchor
-      self.header = header
     }
     // Down to the footer, as in Arc: its empty area below the rows moves the
     // window and opens the sidebar's menu. The list holds its own least
@@ -646,6 +655,7 @@ final class SpacePageView: NSView {
   /// Shows what the model has now, rather than a turn after it changed.
   func showModel() {
     header?.showModel()
+    blankHeader?.showModel()
     listEffect?.start()
   }
 

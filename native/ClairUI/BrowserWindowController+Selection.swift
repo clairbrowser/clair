@@ -38,7 +38,7 @@ extension BrowserWindowController {
     var target = target
     var today = model.tabs
     if model.listsOwnTabsOnly {
-      // An incognito or guest window lists its own tabs, and reorders them
+      // An incognito, guest or blank window lists its own tabs, and reorders them
       // among its Space's, which its other windows' tabs share: the plan
       // counts in the Space's list.
       guard case .today(let index) = target else { return }

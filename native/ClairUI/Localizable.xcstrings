@@ -5336,6 +5336,9 @@
         }
       }
     },
+    "Blank Window" : {
+      "comment" : "File menu item, after New Window. Opens a window whose tabs are in no Space."
+    },
     "Block ads" : {
       "comment" : "Settings › Privacy and onboarding's privacy screen: the switch that blocks ads on websites."
     },
@@ -18740,6 +18743,9 @@
     "Move to Trash" : {
       "comment" : "Menu item of a finished download in the sidebar's downloads list. Moves its file to the Trash."
     },
+    "Move to…" : {
+      "comment" : "Button in the header of a blank window's sidebar. Opens a menu of the Spaces, and the one chosen takes all the window's tabs."
+    },
     "Mute" : {
       "comment" : "Menu item of a tab. Silences its sound.",
       "localizations" : {
@@ -29797,6 +29803,9 @@
           }
         }
       }
+    },
+    "This Window" : {
+      "comment" : "Header of a blank window's sidebar, where other windows show their Space's name. The window's tabs are in no Space."
     },
     "Title" : {
       "comment" : "Placeholder of the field that names a split view in the sidebar, while it's empty, as in Arc.",

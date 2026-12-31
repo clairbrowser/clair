@@ -37,6 +37,7 @@
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
+#include "chrome/browser/clair/window/clair_blank_windows.h"
 #import "chrome/browser/clair/window/clair_browser_bridge.h"
 #include "chrome/browser/clair/window/clair_downloads.h"
 #include "chrome/browser/clair/window/clair_extensions.h"
@@ -927,12 +928,22 @@ void ClairStatusBubble::Update() {
 
 ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
     : browser_(browser),
+      is_blank_(clair::IsBlankBrowser(browser)),
       location_bar_(this),
       modal_dialog_host_(this),
       exclusive_access_context_(this),
       status_bubble_(this),
       autofill_bubble_handler_(std::make_unique<ClairAutofillBubbleHandler>()) {
   NativeWindows()[browser] = this;
+  if (is_blank_) {
+    clair::NoteBlankWindow(
+        browser->GetSessionID(),
+        clair::ClairProfiles::IDOf(browser->GetProfile()));
+  } else if (ClairSpaceTabs::ForProfile(browser->GetProfile())->is_regular()) {
+    clair::NoteRegularWindow(
+        browser->GetSessionID(),
+        clair::ClairProfiles::IDOf(browser->GetProfile()));
+  }
 
   gfx::Rect bounds;
   ui::mojom::WindowShowState show_state = ui::mojom::WindowShowState::kDefault;
@@ -949,9 +960,11 @@ ClairBrowserWindow::ClairBrowserWindow(Browser* browser)
   // of the window it was opened from, when it's of the window's profile; or
   // else the profile's Space shown most recently, or its first. A member its
   // group creates waits for the group to show a Space. An incognito or guest
-  // window shows its profile's own.
+  // window shows its profile's own, and a blank one a Space of its own.
   space_tabs_ = ClairSpaceTabs::ForProfile(browser->GetProfile());
-  if (!space_tabs_->is_regular()) {
+  if (is_blank_) {
+    shown_space_ = ClairSpaceTabs::NewBlankSpace();
+  } else if (!space_tabs_->is_regular()) {
     shown_space_ = space_tabs_->private_space();
   } else if (!IsHiddenMember()) {
     shown_space_ = ClairWindowGroup::SpaceForNewWindow(browser->GetProfile());
@@ -1073,8 +1086,13 @@ std::set<content::WebContents*> ClairBrowserWindow::PagesShownWith(
 
 // --- Spaces ---
 
+bool ClairBrowserWindow::ShowsSpaces() const {
+  return space_tabs_ && space_tabs_->is_regular() && !is_blank_;
+}
+
 void ClairBrowserWindow::SetShownSpace(const std::string& space) {
-  if (space == shown_space_) {
+  // A blank window never shows another, as for a tab on its way out of it.
+  if (space == shown_space_ || is_blank_) {
     return;
   }
   const std::string previous = shown_space_;
@@ -1082,7 +1100,7 @@ void ClairBrowserWindow::SetShownSpace(const std::string& space) {
   // A page that asks as the window closes shows its Space, which stays out of
   // what the next window opens on.
   if (!IsClosingForGood()) {
-    if (IsActive() && space_tabs_ && space_tabs_->is_regular()) {
+    if (IsActive() && ShowsSpaces()) {
       clair::ClairSpaceStore::Get()->SetLastSpace(space);
     }
     if (ClairWindowGroup* group = ClairWindowGroup::Of(this)) {
@@ -1103,7 +1121,7 @@ bool ClairBrowserWindow::IsClosingForGood() const {
 
 void ClairBrowserWindow::SyncShownSpace() {
   if (detached_ || browser_->IsDeleteScheduled() || IsClosingForGood() ||
-      !space_tabs_ || !space_tabs_->is_regular()) {
+      !ShowsSpaces()) {
     return;
   }
   if (IsActive()) {
@@ -1214,16 +1232,16 @@ std::vector<tabs::TabInterface*> ClairBrowserWindow::SpaceTabs() const {
   if (!space_tabs_) {
     return std::vector<tabs::TabInterface*>();
   }
-  // Every window lists the Space's tabs; an incognito or guest window lists its
-  // own.
-  return space_tabs_->is_regular() ? space_tabs_->TabsIn(shown_space_)
-                                   : space_tabs_->TabsIn(shown_space_, browser_);
+  // Every window lists the Space's tabs; an incognito, guest or blank window
+  // lists its own.
+  return ShowsSpaces() ? space_tabs_->TabsIn(shown_space_)
+                       : space_tabs_->TabsIn(shown_space_, browser_);
 }
 
 std::vector<const clair::Pin*> ClairBrowserWindow::RowPins(
     const std::string& space) const {
   std::vector<const clair::Pin*> pins;
-  if (space_tabs_ && space_tabs_->is_regular()) {
+  if (ShowsSpaces()) {
     AddRowPins(clair::PinContainer::OfSpace(space), /*closed=*/false, pins);
   }
   return pins;
@@ -1420,7 +1438,8 @@ tabs::TabInterface* ClairBrowserWindow::NextAfterClose(
 
 tabs::TabInterface* ClairBrowserWindow::LatestFavorite(
     base::FunctionRef<bool(tabs::TabInterface*)> usable) const {
-  if (!space_tabs_) {
+  // A blank window takes no tab of its profile's other windows (CanTake()).
+  if (!space_tabs_ || !ShowsSpaces()) {
     return nullptr;
   }
   tabs::TabInterface* latest = nullptr;
@@ -1748,7 +1767,7 @@ void ClairBrowserWindow::CloseTabsBelow(tabs::TabInterface* tab) {
   // From a pinned tab, the open pinned tabs below it and every Today tab; from
   // a Today tab, the Today tabs below it.
   std::vector<tabs::TabInterface*> tabs;
-  if (space_tabs_->is_regular()) {
+  if (ShowsSpaces()) {
     // The pinned rows the window lists.
     for (const clair::Pin* pin : RowPins(space)) {
       if (tabs::TabInterface* bound = space_tabs_->BoundTab(pin->id)) {
@@ -2336,7 +2355,7 @@ std::string ClairBrowserWindow::RestoredGroupTag() const {
 }
 
 void ClairBrowserWindow::ShowRestoredSpace(const std::string& space) {
-  if (!space_tabs_ || !space_tabs_->is_regular()) {
+  if (!ShowsSpaces()) {
     return;
   }
   tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
@@ -2372,7 +2391,7 @@ void ClairBrowserWindow::ShowRestoredSpace(const std::string& space) {
 
 void ClairBrowserWindow::OpenOnSpace(const std::string& space,
                                      const GURL& url) {
-  if (!space_tabs_ || !space_tabs_->is_regular() ||
+  if (!ShowsSpaces() ||
       clair::ClairSpaceStore::Get()->ProfileOf(space) !=
           clair::ClairProfiles::IDOf(browser_->GetProfile())) {
     return;
@@ -2388,8 +2407,7 @@ void ClairBrowserWindow::OpenOnSpace(const std::string& space,
 
 bool ClairBrowserWindow::ShowLaunchPage(const std::string& space) {
   tabs::TabInterface* active = browser_->tab_strip_model()->GetActiveTab();
-  if (!active || !space_tabs_ || !space_tabs_->is_regular() ||
-      !IsLaunchPage(active->GetContents())) {
+  if (!active || !ShowsSpaces() || !IsLaunchPage(active->GetContents())) {
     return false;
   }
   const std::string own = space_tabs_->IntendedSpaceOf(active);
@@ -2399,7 +2417,7 @@ bool ClairBrowserWindow::ShowLaunchPage(const std::string& space) {
 
 void ClairBrowserWindow::ShowSpaceAtLaunch(const std::string& space) {
   // A page the launch opens shows, as in Arc.
-  if (ShowLaunchPage(space) || !space_tabs_ || !space_tabs_->is_regular() ||
+  if (ShowLaunchPage(space) || !ShowsSpaces() ||
       clair::ClairSpaceStore::Get()->ProfileOf(space) !=
           clair::ClairProfiles::IDOf(browser_->GetProfile())) {
     return;
@@ -2487,17 +2505,23 @@ void ClairBrowserWindow::ShowTab(tabs::TabInterface* tab) {
   // A Peek's row is its parent's; a split shows with its pane focused last.
   tabs::TabInterface* row = RowOf(tab);
   ClairSpaceTabs* lists = holder->space_tabs();
-  if (holder == this ||
-      (space_tabs_ && space_tabs_->is_regular() && lists == space_tabs_ &&
-       space_tabs_->IsListed(row))) {
+  // A tab never moves in or out of a blank window this way: the window holding
+  // it comes forward showing it.
+  if (holder != this && (is_blank_ || holder->is_blank()) && space_tabs_ &&
+      space_tabs_->is_regular() && lists && lists->is_regular()) {
+    holder->ActivateRow(row);
+    holder->Activate();
+    return;
+  }
+  if (holder == this || (ShowsSpaces() && lists == space_tabs_ &&
+                         space_tabs_->IsListed(row))) {
     // A tab of another Space shows that Space as it becomes active, ClairUI
     // hearing of the Space first (OnActiveTabChanged).
     ActivateRow(row);
     return;
   }
   // Another profile's tab; the group swaps to its member.
-  if (!space_tabs_ || !space_tabs_->is_regular() || !lists ||
-      !lists->is_regular() || !lists->IsListed(row)) {
+  if (!ShowsSpaces() || !holder->ShowsSpaces() || !lists->IsListed(row)) {
     return;
   }
   std::string space = lists->SpaceOf(row);
@@ -2595,7 +2619,7 @@ void ClairBrowserWindow::ShowSpace(const std::string& space,
                                    bool again,
                                    tabs::TabInterface* tab) {
   clair::ClairSpaceStore* store = clair::ClairSpaceStore::Get();
-  if (!space_tabs_ || !space_tabs_->is_regular() || !store->Contains(space) ||
+  if (!ShowsSpaces() || !store->Contains(space) ||
       (space == shown_space_ && !again)) {
     return;
   }
@@ -2700,7 +2724,7 @@ tabs::TabInterface* ClairBrowserWindow::TabToShowIn(
 
 tabs::TabInterface* ClairBrowserWindow::TabToShowAtLaunch(
     const std::string& space) const {
-  if (!space_tabs_ || !space_tabs_->is_regular()) {
+  if (!ShowsSpaces()) {
     return nullptr;
   }
   auto usable = [this](tabs::TabInterface* row) {
@@ -2853,6 +2877,14 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
       // A pin removed after the last tab Chromium would reopen comes back
       // first. What closed last in any of the group's profiles comes back.
       return clair::RestoreLastClosed(this);
+    case IDC_NEW_WINDOW:
+      // Chromium opens one of this window's profile. From a blank window it
+      // shows the Space last shown, which may be of another.
+      if (is_blank_) {
+        ClairWindowGroup::OpenNewWindow();
+        return true;
+      }
+      return false;
     case IDC_CLOSE_WINDOW:
       // The user closes the window: its tabs may move to another.
       WindowCloseRequested();
@@ -2897,8 +2929,8 @@ bool ClairBrowserWindow::ExecuteTabCommand(int command) {
 
 bool ClairBrowserWindow::CanTake(const tabs::TabInterface* tab) const {
   ClairBrowserWindow* holder = HolderOf(tab);
-  return tab && holder && holder != this && space_tabs_ &&
-         space_tabs_->is_regular() && holder->space_tabs() == space_tabs_ &&
+  return tab && holder && holder != this && ShowsSpaces() &&
+         holder->ShowsSpaces() && holder->space_tabs() == space_tabs_ &&
          !detached_ && !browser_->IsDeleteScheduled() &&
          !ClairSpaceTabs::IsPlaceholder(tab->GetContents());
 }
@@ -3232,6 +3264,16 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target) {
   if (rows.empty()) {
     return false;
   }
+  // Chromium activates a split that was active in the window it leaves, which
+  // would take the target from the tab it shows, as a link's page the last
+  // window's tabs come back behind.
+  TabStripModel* target_strip = target->browser()->tab_strip_model();
+  const tabs::TabHandle target_came_from = target->came_from_;
+  tabs::TabHandle target_shown;
+  if (tabs::TabInterface* tab = target_strip->GetActiveTab();
+      tab && !ClairSpaceTabs::IsPlaceholder(tab->GetContents())) {
+    target_shown = tab->GetHandle();
+  }
   for (const tabs::TabHandle& handle : rows) {
     if (tabs::TabInterface* row = handle.Get()) {
       target->MoveFamilyHere(this, row);
@@ -3241,29 +3283,49 @@ bool ClairBrowserWindow::HandTabsTo(ClairBrowserWindow* target) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&GiveBackToStill, handle));
   }
-  // Emptied, or left with its placeholder, the browser closes; the window goes
-  // now, so it can't become key meanwhile.
-  if (!HasRealTabs()) {
-    OrderOutForClose();
+  if (tabs::TabInterface* tab = target_shown.Get();
+      tab && target_strip->GetActiveTab() != tab) {
+    target->ActivateTab(tab);
+    target->came_from_ = target_came_from;
   }
-  if (!HasRealTabs() && !strip->empty()) {
-    // Only the placeholder is left: it closes, and the browser with it.
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(
-                       [](base::WeakPtr<ClairBrowserWindow> window) {
-                         if (window && !window->HasRealTabs() &&
-                             !window->browser()->IsDeleteScheduled()) {
-                           window->Close();
-                         }
-                       },
-                       weak_factory_.GetWeakPtr()));
-  }
+  CloseIfEmptied();
   // The other window showed a still of one of them: it shows the tab now.
   if (tabs::TabInterface* still = target->still_tab_.Get();
       still && HolderOf(still) == target && !target->IsHiddenMember()) {
     target->ActivateRow(still);
   }
   return true;
+}
+
+bool ClairBrowserWindow::HandAllTabsTo(ClairBrowserWindow* target,
+                                       const std::string& space) {
+  if (!is_blank_ || !target || target->space_tabs_ != space_tabs_) {
+    return false;
+  }
+  space_tabs_->MoveToTop(TodayRows(), space);
+  return HandTabsTo(target);
+}
+
+void ClairBrowserWindow::CloseIfEmptied() {
+  if (HasRealTabs()) {
+    return;
+  }
+  // Emptied, or left with its placeholder, the browser closes; the window goes
+  // now, so it can't become key meanwhile.
+  OrderOutForClose();
+  if (browser_->tab_strip_model()->empty()) {
+    return;
+  }
+  // Only the placeholder is left: it closes, and the browser with it.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](base::WeakPtr<ClairBrowserWindow> window) {
+                       if (window && !window->HasRealTabs() &&
+                           !window->browser()->IsDeleteScheduled()) {
+                         window->Close();
+                       }
+                     },
+                     weak_factory_.GetWeakPtr()));
 }
 
 void ClairBrowserWindow::ForgetFindBar() {
@@ -3290,7 +3352,7 @@ void ClairBrowserWindow::WindowDidBecomeKey() {
     OpenCommandBarWhenShown();
   }
   // The Space a new window shows; not one shown while the window closes.
-  if (space_tabs_ && space_tabs_->is_regular() && !IsClosingForGood()) {
+  if (ShowsSpaces() && !IsClosingForGood()) {
     clair::ClairSpaceStore::Get()->SetLastSpace(shown_space_);
   }
   // A window showing a still takes its tab back, once AppKit has finished
@@ -3363,8 +3425,7 @@ void ClairBrowserWindow::WindowCloseRequested() {
   // Chromium's close flow. Every other close, as by an extension or of a
   // profile, is Chromium's for this browser alone.
   ClairWindowGroup* group = ClairWindowGroup::Of(this);
-  if (group && !browser_->IsDeleteScheduled() && space_tabs_ &&
-      space_tabs_->is_regular()) {
+  if (group && !browser_->IsDeleteScheduled() && ShowsSpaces()) {
     group->CloseByUser();
     return;
   }

@@ -346,7 +346,7 @@ tabs::TabInterface* ClairSplits::CopyOfPin(const std::string& pin) {
   ClairSpaceTabs* lists = window_->space_tabs();
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const clair::Pin* record = store->Find(pin);
-  if (!lists || !lists->is_regular() || !record ||
+  if (!lists || !window_->ShowsSpaces() || !record ||
       store->ProfileOf(*record) != clair::ClairProfiles::IDOf(lists->profile())) {
     return nullptr;
   }
@@ -392,7 +392,7 @@ void ClairSplits::DuplicatePinned(const std::string& split) {
   const clair::PinnedSplit* record = store->FindSplit(split);
   const std::vector<const clair::Pin*> pins =
       record ? store->PinsOfSplit(split) : std::vector<const clair::Pin*>();
-  if (!lists || !lists->is_regular() || pins.size() != 2 ||
+  if (!lists || !window_->ShowsSpaces() || pins.size() != 2 ||
       store->ProfileOf(*pins[0]) != clair::ClairProfiles::IDOf(lists->profile())) {
     return;
   }

@@ -73,7 +73,7 @@ Every `http` or `https` link that macOS hands to Clair from outside it SHALL be 
 - **THEN** it opens where it would without link rules
 
 ### Requirement: Where a matched link opens
-A matched link SHALL open in a new foreground tab of the rule's Space, in its Space's profile, in the most recently active window that isn't incognito or guest, which switches to that Space. With no such window open, a new window showing that Space SHALL open with the link.
+A matched link SHALL open in a new foreground tab of the rule's Space, in its Space's profile, in the most recently active window that isn't incognito, guest or blank, which switches to that Space. With no such window open, a new window showing that Space SHALL open with the link.
 
 #### Scenario: A matching link from another app
 - **WHEN** a window shows the Space Personal, a rule opens URLs containing `example.com` in Work, and the user clicks a link to `https://example.com/` in another app

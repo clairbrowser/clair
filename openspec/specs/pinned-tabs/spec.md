@@ -74,7 +74,7 @@ Pinned tabs SHALL be reorderable by dragging. Dragging a Today tab into the pinn
 - **THEN** "Mail" follows "Work", outside it
 
 ### Requirement: Dropping on the Space header
-Dropping a Today tab, a pinned tab or a favorite on the header of the Space the window shows SHALL pin it last in that Space, keeping its page, as Pin Tab does, whether the pinned section is empty, expanded or collapsed. While a drag is over the header, an accent band SHALL cover the header. The drop SHALL be a move: the pointer SHALL show no "+". Incognito and guest windows SHALL take no drop there.
+Dropping a Today tab, a pinned tab or a favorite on the header of the Space the window shows SHALL pin it last in that Space, keeping its page, as Pin Tab does, whether the pinned section is empty, expanded or collapsed. While a drag is over the header, an accent band SHALL cover the header. The drop SHALL be a move: the pointer SHALL show no "+". Incognito, guest and blank windows SHALL take no drop there.
 
 #### Scenario: Pinning on the header
 - **WHEN** a Space has the pinned tab "Mail" and the user drops a Today tab on its header
@@ -355,7 +355,7 @@ While the pointer is over the sidebar and the window lists a tab, an incognito w
 - **THEN** it shows no Clear, and Tabs › Clear Unpinned Tabs is disabled
 
 ### Requirement: No pins in private windows
-Incognito and guest windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, New Folder…, the Tabs menu's Move to › and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither Pin Tab nor Move to ›.
+Incognito, guest and blank windows SHALL show no pinned section or favorites, and SHALL disable Pin Tab, New Folder…, the Tabs menu's Move to › and Collapse Pinned Tabs. Their tabs' menus SHALL offer neither Pin Tab nor Move to ›.
 
 #### Scenario: Incognito
 - **WHEN** the user opens an incognito window and presses Cmd+D

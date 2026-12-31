@@ -221,6 +221,12 @@ final class FakeHost: NSObject, ClairHost {
     openedURLs.append(url)
   }
 
+  private(set) var openedBlankWindows = 0
+
+  func openBlankWindow() {
+    openedBlankWindows += 1
+  }
+
   // MARK: Helpers for tests and FakeBrowser
 
   /// Adds Spaces named `names` after the existing ones and returns their IDs,
@@ -284,7 +290,7 @@ final class FakeHost: NSObject, ClairHost {
   /// The most recently active other regular window, open.
   func mostRecentBrowser(except browser: FakeBrowser) -> FakeBrowser? {
     activationOrder.lazy.compactMap { self.browser($0) }.first {
-      $0 !== browser && $0.profileKind == .regular && !$0.isClosed
+      $0 !== browser && $0.showsSpaces && !$0.isClosed
     }
   }
 
