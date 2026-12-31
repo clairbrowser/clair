@@ -16,11 +16,11 @@ set -euo pipefail
 
 group_1=(
   AppTests UpdateMenuTests IdleInstallTests RestoreTests SharedTabsTests
-  CommandBarTests SpacesTests EngineTextTests BookmarksTests PinsTests MediaPlayerTests
+  CommandBarTests SpacesTests EngineTextTests BookmarksTests PinsTests MediaPlayerTests TabCloseTests
 )
 group_2=(
   ProfilesTests LinkRulesTests ExtensionActionTests DialogTests FullscreenTests ToolbarTests
-  TabAutoCloseTests TabSwitcherTests NestedFoldersTests
+  TabAutoCloseTests TabSwitcherTests NestedFoldersTests OnboardingTests
 )
 
 usage() {
