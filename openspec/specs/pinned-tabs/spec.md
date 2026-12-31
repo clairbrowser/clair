@@ -161,7 +161,7 @@ A middle-click on a pinned tab's row SHALL do what the row's button does: on the
 - **THEN** "Docs" leaves the pinned section, and Restore Last Closed Tab brings it back
 
 ### Requirement: Navigated away from the pinned URL
-While a pinned tab's page is at another URL than its pinned URL, its row SHALL show the current page's icon, a grey "/" and the current page's title, or its custom name. Hovering the icon SHALL turn it into a button with the pinned page's icon and show "Back to Pinned URL" under the title. Clicking it SHALL load the pinned URL as a new navigation. As in Arc, another query or fragment, or a redirect from the pinned URL, is still at it.
+While a pinned tab's page is at another URL than its pinned URL, its row SHALL show the current page's icon, or its custom icon (`tab-icons`), a grey "/" and the current page's title, or its custom name. Hovering the icon SHALL turn it into a button with the pinned page's icon, or the custom one, and show "Back to Pinned URL" under the title. Clicking it SHALL load the pinned URL as a new navigation. As in Arc, another query or fragment, or a redirect from the pinned URL, is still at it.
 
 #### Scenario: Following a link
 - **WHEN** the pinned tab "Docs" at `https://docs.example.com/` follows a link to `https://docs.example.com/guide` titled "Guide"
@@ -182,6 +182,10 @@ While a pinned tab's page is at another URL than its pinned URL, its row SHALL s
 #### Scenario: At the pinned URL
 - **WHEN** the pinned tab is at its pinned URL and the user hovers its icon
 - **THEN** the icon isn't a button and no "Back to Pinned URL" shows
+
+#### Scenario: With a custom icon
+- **WHEN** the pinned tab "Docs", whose icon is 📚, shows a page of another site, and the pointer comes over its icon
+- **THEN** the row shows 📚 before and after, and "Back to Pinned URL" shows under the title
 
 ### Requirement: The look of a row away from its pinned URL
 While a pinned tab away from its pinned URL isn't selected, hovering its row SHALL fill the row only after its icon and hide the "/", and hovering its icon SHALL fill only the button, as in Arc. The button SHALL be the leading end of the row's pill, as wide as the pill is high; on the selected row it SHALL tint the pill up to a straight edge after the icon. Under the pointer, the button SHALL hide the row's − or ×.
@@ -226,7 +230,7 @@ A pinned tab's menu SHALL offer Edit Pinned Page › with "Back to Pinned URL", 
 - **THEN** Edit Pinned Page › Back to Pinned URL is disabled
 
 ### Requirement: Pinned tab menu
-A pinned tab's context menu SHALL offer, with a divider between each group: Copy Link; Rename…, Mute or Unmute, and Edit Pinned Page ›; Split with Tab › (`split-view`), Duplicate and Move to › (`spaces`); Remove Pin. It SHALL offer no Unpin Tab, which Cmd+D and the Tabs menu keep, and no Close Tab. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
+A pinned tab's context menu SHALL offer, with a divider between each group: Copy Link; Change Icon…, Remove Icon (`tab-icons`), Rename…, Mute or Unmute, and Edit Pinned Page ›; Split with Tab › (`split-view`), Duplicate and Move to › (`spaces`); Remove Pin. It SHALL offer no Unpin Tab, which Cmd+D and the Tabs menu keep, and no Close Tab. Copy Link SHALL copy the page's current URL, or the pinned URL while the page is closed. Duplicate SHALL open the same URL as a new Today tab at the top.
 
 #### Scenario: Copy Link on a closed pinned tab
 - **WHEN** the pinned tab "Mail" has no open page and the user chooses Copy Link
@@ -242,7 +246,7 @@ A pinned tab's context menu SHALL offer, with a divider between each group: Copy
 
 #### Scenario: The menu's items
 - **WHEN** the user right-clicks the pinned tab "Mail", whose page is open
-- **THEN** the menu offers Copy Link, a divider, Rename…, Mute, Edit Pinned Page, a divider, Split with Tab, Duplicate, Move to, a divider and Remove Pin
+- **THEN** the menu offers Copy Link, a divider, Change Icon…, Rename…, Mute, Edit Pinned Page, a divider, Split with Tab, Duplicate, Move to, a divider and Remove Pin
 
 #### Scenario: The menu's last items
 - **WHEN** the user right-clicks a pinned tab, whether or not its page is open
@@ -251,6 +255,14 @@ A pinned tab's context menu SHALL offer, with a divider between each group: Copy
 #### Scenario: A closed pinned tab
 - **WHEN** the user right-clicks a pinned tab whose page isn't open
 - **THEN** the menu offers the same items, and Mute is disabled
+
+#### Scenario: Duplicating a named pinned tab with an icon
+- **WHEN** the user chooses Duplicate on a pinned tab named "Docs" with the icon 📚
+- **THEN** the new Today tab's row shows 📚 and "Docs"
+
+#### Scenario: A pinned tab with a custom icon
+- **WHEN** the user right-clicks a pinned tab whose icon is 📚
+- **THEN** the menu offers Remove Icon between Change Icon… and Rename…
 
 ### Requirement: The Space header's chevron
 While the Space has pinned tabs, hovering the Space header SHALL show a chevron at its leading edge, as in Arc: in a Space with an icon, in the icon's place, at once and without moving the name; in a Space without one, sliding the name aside. Without pinned tabs the header shows no chevron.

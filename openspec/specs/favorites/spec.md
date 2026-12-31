@@ -161,11 +161,11 @@ While the window shows a favorite's page, Cmd+W SHALL close the page and keep th
 - **THEN** "Mail" keeps its tile, its page is closed, and "News" is active
 
 ### Requirement: Favorite menu
-A favorite's context menu SHALL offer, with a divider between each group: Copy Link; Rename…, Mute or Unmute, and Edit Pinned Page › (`pinned-tabs`); Split with Tab › (`split-view`) and Duplicate; Remove Favorite. The items SHALL be the same whether or not the window shows its page or it's open (`sidebar`, "Mute in menus", says when Mute is disabled). Hovering a tile SHALL show no button.
+A favorite's context menu SHALL offer, with a divider between each group: Copy Link; Change Icon…, Remove Icon if it has a custom icon (`tab-icons`), Rename…, Mute or Unmute, and Edit Pinned Page › (`pinned-tabs`); Split with Tab › (`split-view`) and Duplicate; Remove Favorite. The items SHALL be the same whether or not the window shows its page or it's open (`sidebar`, "Mute in menus", says when Mute is disabled). Hovering a tile SHALL show no button.
 
 #### Scenario: The shown favorite's menu
 - **WHEN** the window shows "Mail", which plays sound, and the user right-clicks its tile
-- **THEN** the menu offers Copy Link, a divider, Rename…, Mute, Edit Pinned Page, a divider, Split with Tab, Duplicate, a divider and Remove Favorite
+- **THEN** the menu offers Copy Link, a divider, Change Icon…, Rename…, Mute, Edit Pinned Page, a divider, Split with Tab, Duplicate, a divider and Remove Favorite
 
 #### Scenario: A favorite that isn't shown
 - **WHEN** the window shows another tab and the user right-clicks the tile of "Mail", whose page is open
@@ -174,6 +174,10 @@ A favorite's context menu SHALL offer, with a divider between each group: Copy L
 #### Scenario: A favorite whose page isn't open
 - **WHEN** the user right-clicks the tile of "Calendar", whose page isn't open
 - **THEN** the menu offers the same items, and Mute is disabled
+
+#### Scenario: A favorite with a custom icon
+- **WHEN** the user right-clicks the tile of a favorite whose icon is 📬
+- **THEN** the menu offers Remove Icon between Change Icon… and Rename…
 
 ### Requirement: Leaving a favorite's site
 From a favorite, a URL the user enters in the command bar or URL field that is on another site (another scheme or host, as for Peeks in `peek`) SHALL open in a new Today tab at the top, leaving the favorite's page as it was. A URL on the same site SHALL load in the favorite. A page of a favorited split (`split-view`) SHALL load either in its pane. Its menu's Edit Pinned Page › offers Back to Pinned URL (`pinned-tabs`), except in a favorited split (`split-view`).

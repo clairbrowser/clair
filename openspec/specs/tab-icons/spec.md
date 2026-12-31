@@ -1,10 +1,10 @@
-# Spec Delta
+# tab-icons Specification
 
 ## Purpose
 
 Users can give a tab, pinned tab or favorite an emoji as its icon, as in Arc, which Clair shows in place of the page's icon for as long as the tab lasts.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Changing a tab's icon
 Change Icon… in the menu of a Today tab, a pinned tab or a favorite SHALL open macOS's emoji picker at the row's or tile's icon, and the emoji the user chooses SHALL become its icon. It SHALL work whether or not the page is open, and SHALL NOT select the tab. Choosing SHALL show no text field: typing SHALL NOT change the icon, and only one emoji SHALL be kept.

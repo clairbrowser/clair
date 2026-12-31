@@ -249,7 +249,7 @@ While more than one row is selected, a right click or Control+click on a selecte
 - **THEN** the menu closes and the rows are still selected
 
 ### Requirement: The menu of selected tabs
-For a selection without a folder, the menu SHALL offer, with a divider between each group: Copy Links, and Pin Tabs when every row is in Today; Mute or Unmute, Duplicate, Move to › (`spaces`) and New Folder with N Items; Remove Pins when every row is pinned, and otherwise Close Tabs. It SHALL NOT offer Rename…, Split with Tab ›, Edit Pinned Page ›, Unpin Tabs or Close Tabs Below.
+For a selection without a folder, the menu SHALL offer, with a divider between each group: Copy Links, and Pin Tabs when every row is in Today; Mute or Unmute, Duplicate, Move to › (`spaces`) and New Folder with N Items; Remove Pins when every row is pinned, and otherwise Close Tabs. It SHALL NOT offer Change Icon…, Remove Icon, Rename…, Split with Tab ›, Edit Pinned Page ›, Unpin Tabs or Close Tabs Below.
 
 #### Scenario: Three Today tabs
 - **WHEN** the user right-clicks one of three selected Today tabs

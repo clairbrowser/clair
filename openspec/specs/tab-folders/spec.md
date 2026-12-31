@@ -267,7 +267,7 @@ A folder's context menu SHALL offer New Nested Folder… and Turn "<name>" into 
 - **THEN** the folder's row reads "Specs"
 
 ### Requirement: Duplicating a folder
-Duplicate SHALL add a folder with the same name directly after the folder, holding a copy of everything in it, at every depth and in order, the tabs with their pinned URLs and names, none of them open. The copy and every folder in it SHALL be closed, as in Arc.
+Duplicate SHALL add a folder with the same name directly after the folder, holding a copy of everything in it, at every depth and in order, the tabs with their pinned URLs, names and custom icons (`tab-icons`), none of them open. The copy and every folder in it SHALL be closed, as in Arc.
 
 #### Scenario: Duplicate
 - **WHEN** the folder "Docs" holds "Spec", which is open, and the user chooses Duplicate
@@ -276,6 +276,10 @@ Duplicate SHALL add a folder with the same name directly after the folder, holdi
 #### Scenario: With a nested folder
 - **WHEN** "Docs" holds the open folder "Drafts" with "Plan", and the user chooses Duplicate on "Docs"
 - **THEN** the second "Docs" holds a closed folder "Drafts" with "Plan", not open
+
+#### Scenario: A tab with a custom icon
+- **WHEN** the folder "Docs" holds "Spec" with the icon 📐, and the user chooses Duplicate
+- **THEN** "Spec" in the second "Docs" shows 📐 too
 
 ### Requirement: Moving a folder to another Space
 Choosing a Space in its menu's Move to › SHALL move the folder, with everything in it, to the end of the chosen Space's pinned section. Open tabs SHALL keep their pages within a profile; across profiles, `profiles` applies. Moving the folder holding the window's active tab SHALL switch the window to that Space; moving another SHALL show "Folder was moved to" and the Space's name.
@@ -568,7 +572,7 @@ The popover SHALL list every pinned tab in the folder, at any depth, in the side
 - **THEN** its row shows both icons and "Reading"
 
 ### Requirement: Icons in the popover
-A row's icon in the popover SHALL be the one the tab's row in the sidebar shows (`pinned-tabs`): away from its pinned URL, the current page's. A tab without a favicon SHALL show the faint square of "A row without a favicon" (`sidebar`), or a spinner while its page loads.
+A row's icon in the popover SHALL be the one the tab's row in the sidebar shows (`pinned-tabs`): its custom icon (`tab-icons`), or else, away from its pinned URL, the current page's. A tab without a favicon SHALL show the faint square of "A row without a favicon" (`sidebar`), or a spinner while its page loads.
 
 #### Scenario: Away from the pinned URL
 - **WHEN** "Spec", in the closed folder "Docs", shows a page of another site
@@ -577,6 +581,10 @@ A row's icon in the popover SHALL be the one the tab's row in the sidebar shows 
 #### Scenario: A tab without a favicon
 - **WHEN** "Docs" holds "Spec", whose page has no favicon and isn't loading
 - **THEN** the row of "Spec" in the popover shows a faint square before its name
+
+#### Scenario: A custom icon
+- **WHEN** "Spec", in the closed folder "Docs", has the icon 📐
+- **THEN** its row in the popover shows 📐
 
 ### Requirement: Buttons on the popover's rows
 A row under the pointer SHALL show the button its tab's row shows in the sidebar, with its tooltip: − ("Close and Keep Pinned") on the selected tab and × ("Remove Pin") on any other, its page open or not, as `pinned-tabs` defines. On a split it SHALL be the split's own button, for both pages, as `split-view` defines. A click on it SHALL do what it does in the sidebar and SHALL NOT show the tab. The popover SHALL stay open with the text typed, and go when the folder has no tab left.
