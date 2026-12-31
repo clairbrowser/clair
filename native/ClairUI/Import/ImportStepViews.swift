@@ -295,7 +295,7 @@ struct FileInstructions: View {
               Text(
                 "\(index + 1).", bundle: #bundle,
                 comment:
-                  "Import from Safari: the number in front of each export step. The placeholder is the step's number."
+                  "Import from Safari or Clair: the number in front of each export step. The placeholder is the step's number."
               )
               .monospacedDigit()
               .foregroundStyle(.secondary)

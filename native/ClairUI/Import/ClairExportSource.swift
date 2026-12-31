@@ -12,11 +12,22 @@ import Foundation
 /// say goes through the checks every plan does.
 nonisolated struct ClairExportSource: ImportSource {
   static let intro = String(
-    localized: "Choose the file you saved with Clair › Export Clair Data….", bundle: #bundle,
-    comment: """
-      The import dialog, importing from another copy of Clair: above the area that takes the file. Clair is the app's \
-      menu, and Export Clair Data… the menu item's title: use its translation.
-      """)
+    localized: "Follow these steps to bring your data from another Mac, or from a file you saved earlier.", bundle: #bundle,
+    comment: "Import from Clair: the text above the numbered steps for exporting Clair's data and adding the file.")
+  static let steps = [
+    String(
+      localized: "On the Mac with your data, open Clair.", bundle: #bundle,
+      comment: "Import from Clair: step 1 of exporting Clair's data. The Mac may be this one or another."),
+    String(
+      localized: "Choose Clair › Export Clair Data… and save the file.", bundle: #bundle,
+      comment: """
+        Import from Clair: step 2 of exporting Clair's data. Clair is the app's menu, and Export Clair Data… the menu \
+        item's title: use its translation.
+        """),
+    String(
+      localized: "Move the .zip file to this Mac and add it below.", bundle: #bundle,
+      comment: "Import from Clair: step 3, using the drop area below the steps."),
+  ]
   static let panelMessage = String(
     localized: "Choose the .zip Clair saved, or the folder it unpacks to.", bundle: #bundle,
     comment: "Import from Clair: the message of the file panel that picks the file another copy of Clair exported.")
@@ -45,7 +56,7 @@ nonisolated struct ClairExportSource: ImportSource {
   var accessFolder: URL? { nil }
   var settings: ClairSettings? { file?.settings }
 
-  var fileWords: ImportFileWords? { ImportFileWords(intro: Self.intro, panelMessage: Self.panelMessage) }
+  var fileWords: ImportFileWords? { ImportFileWords(intro: Self.intro, steps: Self.steps, panelMessage: Self.panelMessage) }
 
   func taking(_ url: URL) throws -> any ImportSource {
     ClairExportSource(

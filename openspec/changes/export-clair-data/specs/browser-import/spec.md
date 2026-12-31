@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Clair's export file
-Clair's second step SHALL first say "Choose the file you saved with Clair › Export Clair Data…." above an area reading "Choose .zip file or drag it here", and its default button SHALL read "Choose File…". The area and the button SHALL open a file panel for the .zip or the folder it unpacks to. Once a valid file is chosen, the step SHALL show its columns, with the profiles the file holds.
+Clair's second step SHALL first say how to get the file ("The steps for Clair's file") above an area reading "Choose .zip file or drag it here", and its default button SHALL read "Choose File…". The area and the button SHALL open a file panel for the .zip or the folder it unpacks to. Once a valid file is chosen, the step SHALL show its columns, with the profiles the file holds.
 
 #### Scenario: Dropping the file
 - **WHEN** the user drops an export holding "Personal" and "Work" on the area
@@ -16,6 +16,13 @@ Clair's second step SHALL first say "Choose the file you saved with Clair › Ex
 #### Scenario: Clair is running
 - **WHEN** the user reaches Clair's second step
 - **THEN** it doesn't ask to quit Clair
+
+### Requirement: The steps for Clair's file
+Until a file is chosen, Clair's second step SHALL say "Follow these steps to bring your data from another Mac, or from a file you saved earlier." and number the steps: "On the Mac with your data, open Clair.", "Choose Clair › Export Clair Data… and save the file." and "Move the .zip file to this Mac and add it below.".
+
+#### Scenario: A new Mac
+- **WHEN** a new user chooses Clair in onboarding's import and clicks Continue
+- **THEN** the step shows the three numbered steps above the area that takes the file
 
 ### Requirement: What a Clair export's step lists
 Clair's second step SHALL list only the kinds of item the chosen file holds, in the order Spaces, Favorites, Pinned Tabs, Today Tabs, Bookmarks, History, Extensions, Link Rules, Settings.

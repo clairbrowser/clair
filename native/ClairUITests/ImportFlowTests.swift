@@ -339,6 +339,7 @@ struct ImportFlowTests {
     select("clair", in: flow)
     flow.continueToDetails()
     #expect(flow.defaultButtonTitle == "Choose File…")
+    #expect(flow.source.fileWords?.steps.count == 3)
     flow.chooseFile(ClairExportTests.version1)
     await flow.fileTask?.value
     return flow

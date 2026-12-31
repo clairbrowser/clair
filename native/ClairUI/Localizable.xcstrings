@@ -3692,7 +3692,7 @@
       }
     },
     "%lld." : {
-      "comment" : "Import from Safari: the number in front of each export step. The placeholder is the step's number.",
+      "comment" : "Import from Safari or Clair: the number in front of each export step. The placeholder is the step's number.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10173,6 +10173,9 @@
         }
       }
     },
+    "Choose Clair › Export Clair Data… and save the file." : {
+      "comment" : "Import from Clair: step 2 of exporting Clair's data. Clair is the app's menu, and Export Clair Data… the menu item's title: use its translation."
+    },
     "Choose File › Export Browsing Data to File…" : {
       "comment" : "Import from Safari: step 2 of exporting Safari's data. Use Safari's own menu names in your language.",
       "localizations" : {
@@ -10781,9 +10784,6 @@
           }
         }
       }
-    },
-    "Choose the file you saved with Clair › Export Clair Data…." : {
-      "comment" : "The import dialog, importing from another copy of Clair: above the area that takes the file. Clair is the app's menu, and Export Clair Data… the menu item's title: use its translation."
     },
     "Choose where links open inside Clair" : {
       "comment" : "Settings › Links: the label of the row whose button opens the Link Rules dialog.",
@@ -23984,6 +23984,9 @@
         }
       }
     },
+    "Follow these steps to bring your data from another Mac, or from a file you saved earlier." : {
+      "comment" : "Import from Clair: the text above the numbered steps for exporting Clair's data and adding the file."
+    },
     "General" : {
       "comment" : "Settings window: the toolbar button and title of the General page.",
       "localizations" : {
@@ -29041,6 +29044,9 @@
         }
       }
     },
+    "Move the .zip file to this Mac and add it below." : {
+      "comment" : "Import from Clair: step 3, using the drop area below the steps."
+    },
     "Move to" : {
       "comment" : "Menu item of a tab, split view or folder, in the sidebar and the Tabs menu, with a submenu of the places it can go: Favorites and the other Spaces.",
       "localizations" : {
@@ -32381,6 +32387,9 @@
           }
         }
       }
+    },
+    "On the Mac with your data, open Clair." : {
+      "comment" : "Import from Clair: step 1 of exporting Clair's data. The Mac may be this one or another."
     },
     "Open" : {
       "comment" : "VoiceOver label of a sidebar folder's icon while the folder is open.",
