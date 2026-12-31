@@ -320,7 +320,7 @@ final class RestoreTests: NativeWindowTestCase {
     let x = try await browser.session(endingWith: "?x")
     try await setBounds(of: x, in: browser, ["left": 210, "top": 60, "width": 620, "height": 600])
     let placed = await Harness.wait(for: 15) {
-      browser.nativeWindows.contains { abs($0.frame.minX - 210) <= 2 && abs($0.frame.width - 620) <= 2 }
+      browser.nativeWindows.contains { self.isClose($0.frame, CGRect(x: 210, y: 60, width: 620, height: 600)) }
     }
     try require(placed, "The blank window didn't take its frame: \(browser.nativeWindows.map(\.frame))")
     let all = try await windowsLeftToRight(browser, count: 3)
