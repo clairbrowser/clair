@@ -29,6 +29,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/clair/clair_content_blocking.h"
 #include "chrome/browser/clair/clair_data_reset.h"
+#include "chrome/browser/clair/clair_exporter.h"
 #include "chrome/browser/clair/clair_importer.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_link_rule_store.h"
@@ -850,6 +851,55 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
 }
 
 // --- Importing from another browser ---
+
+- (void)makeExportSnapshotOfProfiles:(NSArray<NSString*>*)profileIDs
+                    includingHistory:(BOOL)includesHistory
+                          intoFolder:(NSURL*)folder
+                            progress:(void (^)(double, NSString*))progress
+                          completion:(void (^)(NSData*, NSString*, ClairProfileID))
+                                         completion {
+  CHECK([NSThread isMainThread]);
+  void (^progressBlock)(double, NSString*) = [progress copy];
+  void (^completionBlock)(NSData*, NSString*, ClairProfileID) =
+      [completion copy];
+  std::vector<std::string> profiles;
+  for (NSString* profileID in profileIDs) {
+    profiles.push_back(base::SysNSStringToUTF8(profileID));
+  }
+  clair::MakeExportSnapshot(
+      std::move(profiles), includesHistory,
+      base::FilePath(base::SysNSStringToUTF8(folder.path)),
+      base::BindRepeating(
+          [](void (^progress)(double, NSString*), double fraction,
+             const std::string& phase) {
+            if (progress) {
+              progress(fraction, base::SysUTF8ToNSString(phase));
+            }
+          },
+          progressBlock),
+      base::BindOnce(
+          [](void (^completion)(NSData*, NSString*, ClairProfileID),
+             std::optional<std::string> snapshot,
+             clair::ExportFailure failure) {
+            if (!completion) {
+              return;
+            }
+            if (snapshot) {
+              completion([NSData dataWithBytes:snapshot->data()
+                                        length:snapshot->size()],
+                         nil, nil);
+              return;
+            }
+            completion(nil,
+                       failure.problem.empty()
+                           ? nil
+                           : base::SysUTF8ToNSString(failure.problem),
+                       failure.profile.empty()
+                           ? nil
+                           : base::SysUTF8ToNSString(failure.profile));
+          },
+          completionBlock));
+}
 
 - (void)applyImportPlan:(NSData*)plan
                progress:(void (^)(double, NSString*))progress

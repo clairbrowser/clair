@@ -203,6 +203,17 @@
         }
       }
     },
+    "%@ from “%@”" : {
+      "comment" : "The import dialog's summary, in the list of what failed, such as “History from “Work””. The placeholders are a kind of item and a profile's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ from “%2$@”"
+          }
+        }
+      }
+    },
     "%@, %lld tabs" : {
       "comment" : "What VoiceOver reads for a row of Manage Spaces' list. The placeholders are the Space's name and the number of its tabs.",
       "localizations" : {
@@ -3692,7 +3703,7 @@
       }
     },
     "%lld." : {
-      "comment" : "Import from Safari: the number in front of each export step. The placeholder is the step's number.",
+      "comment" : "Import from Safari or Clair: the number in front of each export step. The placeholder is the step's number.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4611,6 +4622,9 @@
           }
         }
       }
+    },
+    "A newer version of Clair made this file. Update Clair, then try again." : {
+      "comment" : "Error in the import dialog when the file chosen was exported by a Clair newer than this one."
     },
     "About %@" : {
       "comment" : "Customize Ad Block Lists dialog: the tooltip of a filter list's info button, which opens its publisher's web page. The placeholder is the list's name, such as “EasyList”.",
@@ -9969,7 +9983,7 @@
       }
     },
     "Choose .zip file or drag it here" : {
-      "comment" : "Import from Safari: the area that takes Safari's exported data, by a click or a dropped file.",
+      "comment" : "Import from Safari or from Clair's own export: the area that takes the file, by a click or a drop.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10170,6 +10184,9 @@
         }
       }
     },
+    "Choose Clair › Export Clair Data… and save the file." : {
+      "comment" : "Import from Clair: step 2 of exporting Clair's data. Clair is the app's menu, and Export Clair Data… the menu item's title: use its translation."
+    },
     "Choose File › Export Browsing Data to File…" : {
       "comment" : "Import from Safari: step 2 of exporting Safari's data. Use Safari's own menu names in your language.",
       "localizations" : {
@@ -10272,7 +10289,7 @@
       }
     },
     "Choose File…" : {
-      "comment" : "Button in the import dialog. Opens a panel to choose Safari's exported file.",
+      "comment" : "Button in the import dialog. Opens a panel to choose the file Safari or Clair exported.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10674,6 +10691,9 @@
           }
         }
       }
+    },
+    "Choose the .zip Clair saved, or the folder it unpacks to." : {
+      "comment" : "Import from Clair: the message of the file panel that picks the file another copy of Clair exported."
     },
     "Choose the .zip Safari exported, or the folder it unpacks to." : {
       "comment" : "Import from Safari: the message of the file panel that picks Safari's exported browsing data.",
@@ -11382,6 +11402,9 @@
         }
       }
     },
+    "Clair couldn't export your data. Try again." : {
+      "comment" : "The export dialog, when the data couldn't be exported. No file was saved."
+    },
     "Clair couldn't import your data from %@. Try again." : {
       "comment" : "The import dialog's summary when nothing could be imported. The placeholder is the old browser's name.",
       "localizations" : {
@@ -11482,6 +11505,18 @@
           }
         }
       }
+    },
+    "Clair couldn't read the bookmarks of “%@”. Export again with it unticked." : {
+      "comment" : "The export dialog, when a profile's bookmarks couldn't be read. No file was saved. The placeholder is the profile's name. Unticked is about the profile's checkbox in the dialog."
+    },
+    "Clair couldn't read the history of “%@”. Export again with it or History unticked." : {
+      "comment" : "The export dialog, when a profile's history couldn't be read. No file was saved. The placeholder is the profile's name. History is the title of a checkbox in the dialog: use its translation."
+    },
+    "Clair couldn't read the profile “%@”. Export again with it unticked." : {
+      "comment" : "The export dialog, when a profile couldn't be read. No file was saved. The placeholder is the profile's name. Unticked is about its checkbox in the dialog."
+    },
+    "Clair couldn't save the file. Make sure there's enough space, or choose another place." : {
+      "comment" : "The export dialog, when the file couldn't be written."
     },
     "Clair doesn't have a bookmarks bar" : {
       "comment" : "Title of the notice shown the first time bookmarks are moved out of a bookmarks bar.",
@@ -11684,6 +11719,9 @@
           }
         }
       }
+    },
+    "Clair Export %@" : {
+      "comment" : "The name the save panel proposes for the file Clair exports the user's data to, without its .zip. The placeholder is the date, such as 2026-12-31. It's a file's name: no slash or colon."
     },
     "Clair is made possible by the [Chromium](%@) open source project, Chromium's [open source software](%@), as well as other open source software." : {
       "comment" : "About window, below the version. Markdown: each [text](placeholder) is a link, whose placeholder is its address. Keep each link around the words that name what it opens: the Chromium project and Chromium's credits page. Keep \"Clair\" and \"Chromium\" as they are.",
@@ -16639,6 +16677,9 @@
           }
         }
       }
+    },
+    "Couldn't be imported" : {
+      "comment" : "The import dialog's summary: above the list of what failed to come over."
     },
     "Couldn't Capture Page" : {
       "comment" : "Notice when Capture Full Page couldn't take a picture of the page.",
@@ -22736,6 +22777,9 @@
         }
       }
     },
+    "Everything from “%@”" : {
+      "comment" : "The import dialog's summary, in the list of what failed. The placeholder is a profile's name."
+    },
     "Expand" : {
       "comment" : "Tooltip of the button beside a Peek, the preview of a link over the page, that opens it as a tab.",
       "localizations" : {
@@ -23038,6 +23082,27 @@
           }
         }
       }
+    },
+    "Export Clair Data…" : {
+      "comment" : "Application menu item that opens the dialog saving the user's data to a file. Clair is the app's name."
+    },
+    "Export Complete" : {
+      "comment" : "Title of the export dialog once the file is saved."
+    },
+    "Export Failed" : {
+      "comment" : "Title of the export dialog when the data couldn't be exported."
+    },
+    "Export your Clair data" : {
+      "comment" : "Title of the dialog that exports the user's data from Clair to a file."
+    },
+    "Exporting your data…" : {
+      "comment" : "Title of the export dialog while it exports."
+    },
+    "Exporting…" : {
+      "comment" : "The export dialog's progress line."
+    },
+    "Export…" : {
+      "comment" : "Button in the export dialog. Opens a panel that asks where to save the file."
     },
     "Extensions" : {
       "comment" : "Heading of the Site Control Center, the toolbar's popover of extensions and site settings.\nThe import dialog's list of what the old browser has to import, beside a checkbox.\nTitle of the menu bar's Extensions menu, before Window.",
@@ -23947,6 +24012,9 @@
           }
         }
       }
+    },
+    "Follow these steps to bring your data from another Mac, or from a file you saved earlier." : {
+      "comment" : "Import from Clair: the text above the numbered steps for exporting Clair's data and adding the file."
     },
     "General" : {
       "comment" : "Settings window: the toolbar button and title of the General page.",
@@ -24858,7 +24926,7 @@
       }
     },
     "History" : {
-      "comment" : "The import dialog's list of what the old browser has to import, beside a checkbox.",
+      "comment" : "The export dialog: the checkbox that adds the history to the file.\nThe import dialog's list of what the old browser has to import, beside a checkbox.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29005,6 +29073,9 @@
         }
       }
     },
+    "Move the .zip file to this Mac and add it below." : {
+      "comment" : "Import from Clair: step 3, using the drop area below the steps."
+    },
     "Move to" : {
       "comment" : "Menu item of a tab, split view or folder, in the sidebar and the Tabs menu, with a submenu of the places it can go: Favorites and the other Spaces.",
       "localizations" : {
@@ -32345,6 +32416,9 @@
           }
         }
       }
+    },
+    "On the Mac with your data, open Clair." : {
+      "comment" : "Import from Clair: step 1 of exporting Clair's data. The Mac may be this one or another."
     },
     "Open" : {
       "comment" : "VoiceOver label of a sidebar folder's icon while the folder is open.",
@@ -37800,6 +37874,18 @@
         }
       }
     },
+    "Reading bookmarks…" : {
+      "comment" : "The export dialog's progress line."
+    },
+    "Reading history…" : {
+      "comment" : "The export dialog's progress line."
+    },
+    "Reading icons…" : {
+      "comment" : "The export dialog's progress line, while reading websites' icons."
+    },
+    "Reading Spaces and tabs…" : {
+      "comment" : "The export dialog's progress line."
+    },
     "Regional Ad Blockers" : {
       "comment" : "Customize Ad Block Lists dialog: the heading above the filter lists that block ads on one language's or region's websites.",
       "localizations" : {
@@ -40538,6 +40624,9 @@
         }
       }
     },
+    "Replaces your current settings" : {
+      "comment" : "The import dialog, importing a file Clair exported: under the Settings checkbox, what ticking it does. No full stop."
+    },
     "Restart Clair to finish updating. Your windows and tabs come back." : {
       "comment" : "Message of the alert that offers to restart into a downloaded update.",
       "localizations" : {
@@ -40941,6 +41030,12 @@
           }
         }
       }
+    },
+    "Save your Spaces, tabs, bookmarks and settings to a file you can import into Clair on any Mac." : {
+      "comment" : "Message of the dialog that exports the user's data from Clair to a file."
+    },
+    "Saving the file…" : {
+      "comment" : "The export dialog's progress line."
     },
     "Screen sharing" : {
       "comment" : "Tooltip of the red screen icon in the URL field while the page records or shares the screen.",
@@ -42559,7 +42654,7 @@
       }
     },
     "Settings" : {
-      "comment" : "Heading in the Site Control Center, above the settings Clair keeps for the page's website.",
+      "comment" : "Heading in the Site Control Center, above the settings Clair keeps for the page's website.\nThe import dialog, importing a file Clair exported: the checkbox that brings Clair's settings, and the summary's line saying that they came over.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43670,7 +43765,7 @@
       }
     },
     "Show in Finder" : {
-      "comment" : "Tooltip of the button on a finished download, in the sidebar's downloads list, and a download's menu item.",
+      "comment" : "Button in the export dialog, once the file is saved. Shows it in the Finder.\nTooltip of the button on a finished download, in the sidebar's downloads list, and a download's menu item.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44982,6 +45077,9 @@
         }
       }
     },
+    "Spaces and tabs" : {
+      "comment" : "The import dialog's summary, in the list of what failed: everything in the old browser's sidebar."
+    },
     "Split view" : {
       "comment" : "Tooltip of the toolbar button that opens the split view menu, to show pages side by side.",
       "localizations" : {
@@ -46197,6 +46295,9 @@
         }
       }
     },
+    "The file isn't encrypted, so keep it somewhere safe. Passwords and sign-ins aren't included." : {
+      "comment" : "The export dialog, under its options: what to know about the file."
+    },
     "The updater isn't running." : {
       "comment" : "Message of the alert Check for Updates… shows when the updater couldn't start, below its title.",
       "localizations" : {
@@ -46499,6 +46600,9 @@
           }
         }
       }
+    },
+    "This file isn't a Clair export. Choose the .zip Clair saved, or the folder it unpacks to." : {
+      "comment" : "Error in the import dialog when the file chosen for Clair isn't Clair's export."
     },
     "This file isn't a Safari export. Choose the .zip Safari saved, or the folder it unpacks to." : {
       "comment" : "Error in the import dialog when the file chosen for Safari isn't Safari's export.",
@@ -49435,6 +49539,9 @@
         }
       }
     },
+    "Website icons" : {
+      "comment" : "The import dialog's summary, in the list of what failed: the icons of the imported tabs' websites."
+    },
     "Welcome" : {
       "comment" : "Onboarding: the greeting that stands alone on Clair's first screen, below its icon. It shows in each language in turn, so write it as your language greets a new user, with no punctuation.",
       "localizations" : {
@@ -51353,6 +51460,9 @@
           }
         }
       }
+    },
+    "– %@" : {
+      "comment" : "The import dialog's summary: a kind of item that failed to come over, with a dash where the others have their count, such as “– History”. The placeholder is the kind."
     },
     "“%@” contains malware, so Clair turned it off for your safety." : {
       "comment" : "Alert shown when one extension was turned off as malware. The placeholder is the extension's name.",

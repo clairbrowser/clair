@@ -119,7 +119,7 @@ The second screen SHALL show the import's steps as the import dialog shows them 
 
 #### Scenario: The first step
 - **WHEN** the import screen shows on a Mac with Arc installed
-- **THEN** it reads "Import from your old browser" with a card for Safari and one for Arc, Skip at the bottom leading corner, and Continue alone at the bottom trailing corner
+- **THEN** it reads "Import from your old browser" with a card for Safari, one for Arc and one for Clair, Skip at the bottom leading corner, and Continue alone at the bottom trailing corner
 
 #### Scenario: A protected source
 - **WHEN** the user chooses Chrome and clicks Continue
@@ -192,7 +192,7 @@ Get Started SHALL finish onboarding, close its window and open Clair's first bro
 - **THEN** the browser window that opens has both Spaces, with their pinned tabs and their Today tabs
 
 ### Requirement: No browser window while onboarding shows
-While onboarding shows, Clair SHALL open no browser window, whatever asks for one. Menu commands that open a browser window or a page, Settings…, "Import from Another Browser…" and View › Hide Toolbar, whose choice onboarding's last screen makes, SHALL be disabled. Clicking Clair's Dock icon SHALL bring the onboarding window forward. Quit Clair, Hide Clair and About Clair SHALL work as usual.
+While onboarding shows, Clair SHALL open no browser window, whatever asks for one. Menu commands that open a browser window or a page, Settings…, "Import from Another Browser…", "Export Clair Data…" and View › Hide Toolbar, whose choice onboarding's last screen makes, SHALL be disabled. Clicking Clair's Dock icon SHALL bring the onboarding window forward. Quit Clair, Hide Clair and About Clair SHALL work as usual.
 
 #### Scenario: New Window
 - **WHEN** onboarding shows and the user opens the File menu
@@ -291,3 +291,14 @@ When the privacy screen shows and the user has never chosen which lists are on, 
 #### Scenario: No info buttons
 - **WHEN** the lists dialog shows on the onboarding window
 - **THEN** no row has an info button, and no browser window opens
+
+### Requirement: Settings imported in onboarding
+When an import in onboarding brings settings from a Clair export (`browser-import`, "Settings from a Clair export"), the privacy and location bar screens SHALL still show, with the imported choices. Its Settings checkbox SHALL have no note about replacing settings.
+
+#### Scenario: The later screens
+- **WHEN** a new user imports an export with "Block trackers" off and the location bar in the sidebar, Settings ticked
+- **THEN** the privacy screen shows "Block trackers" off, and the location bar screen shows Sidebar chosen
+
+#### Scenario: Regional lists
+- **WHEN** the exporting user chose which lists are on, with no regional list, and a new user on a Mac in German imports the export with Settings ticked
+- **THEN** the lists dialog shows EasyList Germany unchecked

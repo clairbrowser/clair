@@ -16,8 +16,8 @@ enum ImportDialog {
   static let width: CGFloat = 560
   static var contentWidth: CGFloat { ClairDialogView.contentWidth(forCardWidth: width) }
 
-  /// Shows the flow on `presenter`'s window. `chooseFile` asks for Safari's
-  /// export with a file panel.
+  /// Shows the flow on `presenter`'s window. `chooseFile` asks for the
+  /// exported file with a file panel.
   @discardableResult
   static func show(
     _ flow: ImportFlow, on presenter: ClairDialogPresenter, chooseFile: @escaping @MainActor (ImportFlow) -> Void,
@@ -133,19 +133,18 @@ enum ImportDialog {
         """)
   }
 
-  /// Asks for Safari's export with an open panel on `window`.
-  static func chooseSafariFile(for flow: ImportFlow, on window: NSWindow?) {
+  /// Asks for the file Safari or Clair exported with an open panel on
+  /// `window`.
+  static func chooseFile(for flow: ImportFlow, on window: NSWindow?) {
     let panel = NSOpenPanel()
     panel.canChooseFiles = true
     panel.canChooseDirectories = true
     panel.allowsMultipleSelection = false
     panel.allowedContentTypes = [.zip, .folder]
-    panel.message = String(
-      localized: "Choose the .zip Safari exported, or the folder it unpacks to.", bundle: #bundle,
-      comment: "Import from Safari: the message of the file panel that picks Safari's exported browsing data.")
+    panel.message = flow.source.fileWords?.panelMessage ?? ""
     let done: (NSApplication.ModalResponse) -> Void = { response in
       if response == .OK, let url = panel.url {
-        flow.chooseSafariFile(url)
+        flow.chooseFile(url)
       }
     }
     if let window = window?.attachedSheet ?? window {
@@ -170,15 +169,18 @@ final class ImportMenu: NSObject {
   let item = NSMenuItem(title: ImportMenu.title, action: #selector(choose), keyEquivalent: "")
   private let host: any ClairHost
   private let environment: () -> ImportEnvironment
-  /// The dialog showing, and the window it shows on.
-  private(set) weak var dialog: ClairDialog?
-  private weak var dialogWindow: NSWindow?
-  /// Set while a new window opens for the dialog.
-  private var waitingForWindow = false
+  private let applySettings: @MainActor (ClairSettings) -> Void
+  private let shown = MenuDialog()
+  /// The dialog showing.
+  var dialog: ClairDialog? { shown.dialog }
 
-  init(host: any ClairHost, environment: @escaping () -> ImportEnvironment = { .current }) {
+  init(
+    host: any ClairHost, environment: @escaping () -> ImportEnvironment = { .current },
+    applySettings: @escaping @MainActor (ClairSettings) -> Void = { _ in }
+  ) {
     self.host = host
     self.environment = environment
+    self.applySettings = applySettings
     super.init()
     item.target = self
   }
@@ -206,40 +208,20 @@ final class ImportMenu: NSObject {
   }
 
   @objc func choose() {
-    if let dialog, dialog.presenter != nil, let window = dialogWindow {
-      window.makeKeyAndOrderFront(nil)
-      return
-    }
-    if let controller = BrowserWindowController.main {
-      show(on: controller)
-    } else if !waitingForWindow {
-      waitingForWindow = true
-      BrowserWindowController.whenNextOpens { [weak self] controller in
-        guard let self else { return }
-        waitingForWindow = false
-        show(on: controller)
-      }
-      // Chromium's File › New Window, which opens a window with no other one
-      // open.
-      let newWindow = NSMenuItem()
-      newWindow.tag = Self.newWindowCommand
-      NSApp.sendAction(NSSelectorFromString("commandDispatch:"), to: nil, from: newWindow)
-    }
+    shown.open { [weak self] in self?.show(on: $0) }
   }
 
-  /// Chromium's IDC_NEW_WINDOW.
-  static let newWindowCommand = 34000
-
   func show(on controller: BrowserWindowController) {
-    guard dialog?.presenter == nil else { return }
-    let flow = ImportFlow(host: host, environment: environment())
-    let window = controller.window
-    flow.requestAccess = { folder, source, done in
-      ImportDialog.requestAccess(to: folder, of: source, on: window, done: done)
+    shown.show(on: controller) {
+      let flow = ImportFlow(host: host, environment: environment(), applySettings: applySettings)
+      flow.saysSettingsAreReplaced = true
+      let window = controller.window
+      flow.requestAccess = { folder, source, done in
+        ImportDialog.requestAccess(to: folder, of: source, on: window, done: done)
+      }
+      return ImportDialog.show(flow, on: controller.dialogs) { flow in
+        ImportDialog.chooseFile(for: flow, on: window)
+      }
     }
-    dialog = ImportDialog.show(flow, on: controller.dialogs) { flow in
-      ImportDialog.chooseSafariFile(for: flow, on: window)
-    }
-    dialogWindow = window
   }
 }

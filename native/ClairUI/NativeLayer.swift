@@ -78,6 +78,11 @@ final class NativeLayer {
   private(set) var toolbarItem: NSMenuItem?
   /// Clair › Import from Another Browser….
   private(set) var importMenu: ImportMenu?
+  /// Clair › Export Clair Data….
+  private(set) var exportMenu: ExportMenu?
+
+  /// Clair's settings, for an export and an import of them.
+  let settingsStore: ClairSettingsStore
 
   /// Onboarding's window, which the engine asks for on a first run.
   let onboarding: OnboardingWindowController
@@ -92,7 +97,10 @@ final class NativeLayer {
     developerMode = DeveloperModeModel(
       preference: DeveloperModePreference(), siteOf: { host.site(for: $0) }, isLocal: { host.isLocal($0) })
     contentBlocking = ContentBlockingModel(host: host, spaces: spaces)
-    onboarding = OnboardingWindowController(host: host, contentBlocking: contentBlocking)
+    let settingsStore = ClairSettingsStore(host: host, developerMode: developerMode)
+    self.settingsStore = settingsStore
+    onboarding = OnboardingWindowController(
+      host: host, contentBlocking: contentBlocking, applySettings: { settingsStore.apply($0) })
     onboarding.onFinish = { [onboardingMenus] in onboardingMenus.end() }
   }
 
@@ -115,9 +123,15 @@ final class NativeLayer {
     if blankWindowItem == nil {
       NativeLayer.logger.error("The main menu has no New Window; File › Blank Window isn't added")
     }
-    let importMenu = ImportMenu(host: host)
+    let importMenu = ImportMenu(host: host, applySettings: { [settingsStore, settings] imported in
+      settingsStore.apply(imported)
+      settings.refresh()
+    })
     importMenu.install(in: NSApp.mainMenu)
     self.importMenu = importMenu
+    let exportMenu = ExportMenu(host: host) { [settingsStore] in settingsStore.current }
+    exportMenu.install(after: importMenu.item)
+    self.exportMenu = exportMenu
     let extensionsMenu = ExtensionsMenu()
     extensionsMenu.install(in: NSApp.mainMenu)
     self.extensionsMenu = extensionsMenu
@@ -168,6 +182,9 @@ final class NativeLayer {
       var items = Array((helpMenu?.items ?? [:]).values)
       if let importMenu {
         items.append(importMenu.item)
+      }
+      if let exportMenu {
+        items.append(exportMenu.item)
       }
       if let toolbarItem {
         items.append(toolbarItem)

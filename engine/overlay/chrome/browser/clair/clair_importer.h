@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/values.h"
 
 class PrefRegistrySimple;
 
@@ -42,6 +43,10 @@ void RegisterKeptTodayPrefs(PrefRegistrySimple* registry);
 // a tab whose Space or profile has gone is dropped. ClairWindowGroup calls it
 // once a group's members, a restored session's included, are in place.
 void WriteKeptTodayTabs();
+
+// The kept Today tabs of `space`, in order, as an import plan's items, for an
+// export.
+base::ListValue KeptTodayItems(const std::string& space);
 
 }  // namespace clair
 

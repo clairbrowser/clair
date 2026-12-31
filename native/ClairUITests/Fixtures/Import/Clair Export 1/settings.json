@@ -1,0 +1,18 @@
+{
+  "blockLists" : { "chosen" : true, "enabled" : [ "easylist" ] },
+  "closesUnpinnedTabsAfterHours" : 24,
+  "dragsWindowFromPageTop" : false,
+  "locationBar" : "sidebar",
+  "peeksAtOtherSites" : false,
+  "peeksOnShiftClick" : false,
+  "restoresWindows" : true,
+  "showsFullURL" : true,
+  "sites" : {
+    "adBlockingOff" : [ "ads.example" ],
+    "developerModeOff" : [ "localhost" ],
+    "developerModeOn" : [ "dev.example" ],
+    "safariSuggestionOff" : [ "video.example" ]
+  },
+  "spaceShortcut" : "command",
+  "warnsBeforeQuitting" : false
+}

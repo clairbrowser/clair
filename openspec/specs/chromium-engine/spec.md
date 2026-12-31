@@ -283,6 +283,13 @@ Clair's hooks MAY also hand web pages' requests, responses and WebSocket connect
 - **WHEN** no content blocking list is on and a page loads
 - **THEN** the hooks let every request through, and the page makes the same requests and renders as in the same ungoogled-chromium release
 
+### Requirement: The extension name check
+Clair MAY make Chromium's extension installer refuse an extension approved without a prompt when its name isn't the one the approval gives (`browser-import`, "An extension from a Clair export is the one shown"). An approval SHALL give a name only from Clair's files, and without one the installer SHALL behave as Chromium's.
+
+#### Scenario: An install from the Chrome Web Store's page
+- **WHEN** the user adds an extension from the store
+- **THEN** no name is checked, and it installs as in the same ungoogled-chromium release
+
 ### Requirement: Rust crates Clair adds to the engine
 Clair MAY build Rust crates into the engine that Chromium's tree doesn't carry, for `content-blocking` only. Each SHALL be named with its exact version and checksum among the engine's inputs, fetched from crates.io by the engine build and never at run time, and listed with its licence in `chrome://credits`.
 

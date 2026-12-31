@@ -33,7 +33,7 @@ struct ImportStepContent {
   /// every step before the import runs.
   var isCancellable: Bool { proceed != nil }
 
-  /// The flow's current step. `chooseFile` asks for Safari's export with a
+  /// The flow's current step. `chooseFile` asks for the exported file with a
   /// file panel.
   static func current(of flow: ImportFlow, chooseFile: @escaping @MainActor (ImportFlow) -> Void) -> ImportStepContent {
     switch flow.step {
@@ -51,7 +51,7 @@ struct ImportStepContent {
       let isDetails = flow.step == .details
       return ImportStepContent(
         step: flow.step, title: flow.title,
-        message: isDetails ? (flow.needsSafariFile ? nil : ImportFlow.profilesMessage) : ImportFlow.extensionsMessage,
+        message: isDetails ? (flow.needsFile ? nil : ImportFlow.profilesMessage) : ImportFlow.extensionsMessage,
         content: isDetails
           ? AnyView(DetailsView(flow: flow, chooseFile: { chooseFile(flow) })) : AnyView(ExtensionsList(flow: flow)),
         proceed: Proceed(

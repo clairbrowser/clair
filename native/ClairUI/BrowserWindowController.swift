@@ -17,7 +17,7 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   /// Every window's controller, for app-wide menus such as Extensions.
   private static let all = NSHashTable<BrowserWindowController>.weakObjects()
 
-  /// Called once each with the next window's controller, once it's set up.
+  /// Called once each with the next window's controller, once it shows.
   private static var nextOpenWaiters: [(BrowserWindowController) -> Void] = []
 
   /// Calls `block` with the next window to open, as the import dialog waits
@@ -30,6 +30,11 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
   static var main: BrowserWindowController? {
     let open = all.allObjects.filter { $0.browser != nil }
     return open.first { $0.browserWindow === NSApp.mainWindow } ?? open.first { $0.browserWindow.isVisible }
+  }
+
+  /// Whether a window that isn't incognito or guest is open.
+  static var hasRegularWindow: Bool {
+    all.allObjects.contains { $0.browser != nil && $0.model.profileKind == .regular }
   }
 
   /// The controller of the window that has `tabID`'s page.
@@ -217,8 +222,9 @@ final class BrowserWindowController: NSWindowController, ClairWindow, WindowActi
     if !Self.nextOpenWaiters.isEmpty {
       let waiters = Self.nextOpenWaiters
       Self.nextOpenWaiters = []
-      // Once Chromium has finished setting the window up.
-      DispatchQueue.main.async { [weak self] in
+      // Once Chromium has set the window up and shown it: a dialog begun
+      // before then isn't attached to it, and shows in the screen's corner.
+      browserWindow.whenShown { [weak self] in
         guard let self else { return }
         for waiter in waiters { waiter(self) }
       }

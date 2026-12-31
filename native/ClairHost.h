@@ -551,16 +551,71 @@ NS_SWIFT_NAME(ClairHost)
 // ("profiles", "sidebar", "bookmarks", "history", "favicons" or "extensions"),
 // and `completion` once, when everything is done, extension installs included,
 // with the summary's UTF-8 JSON: counts per item kind imported and already in
-// Clair, and what was skipped, with a reason code and the item's name or URL.
+// Clair, and what was skipped, with a reason code, the item's name or URL, its
+// `kind` (an item kind's name, or "icons") and its source `profile`; a skipped
+// profile has no kind, and a skipped import neither.
 // A plan it can't read, or one sent while another import runs, completes at
 // once with a summary skipping it as "importFailed". When the import ends,
 // Chromium removes the plan's `folder`, the import's private folder in the
 // user's temporary directory that holds the copies it names, and at launch any
 // such folder an earlier run left.
+//
+// Besides what another browser has, a plan from a Clair export gives:
+// - a tab's `icon`, its custom emoji, and a split's `name`;
+// - a Space's `position` in the app's order. The Spaces the import creates
+//   follow the existing ones in the order of their positions, whichever
+//   profiles they use, rather than in the plan's;
+// - `favicons` as {"iconFiles": folder}: a folder with `icons.json` and
+//   `icons/`, as -makeExportSnapshotOfProfiles: writes them;
+// - an extension's `checksName`: true to install it only when the store's
+//   extension of that ID has the plan's name, which the user was shown. The
+//   file may come from someone else, and name one extension with another's ID.
 - (void)applyImportPlan:(NSData *)plan
                progress:(void (^)(double fraction, NSString *phase))progress
              completion:(void (^)(NSData *summary))completion
     NS_SWIFT_NAME(applyImportPlan(_:progress:completion:));
+
+// --- Exporting Clair's data ---
+
+// Reads what an export holds of these profiles, by -profileID, for ClairUI to
+// write to the user's file. The window shown keeps its Space and tab. A profile
+// whose tabs haven't come back since the launch gets them back first, which
+// loads the page of its selected tab. It calls `progress` as it goes, with the
+// fraction done (0 to 1) and the phase it is in ("sidebar", "bookmarks",
+// "history" or "favicons"), and `completion` once, with the snapshot's UTF-8
+// JSON:
+//
+//   { "version": 1,
+//     "profiles": [ { "id": "<profileID>", "name": "Work",
+//                     "spaces": [ { "name", "icon", "position",
+//                                   "pinned": [item], "today": [item] } ],
+//                     "favorites": [item],
+//                     "bookmarks": [bookmark],
+//                     "extensions": [extension],
+//                     "history": "<file>", "iconFiles": "<folder>" } ],
+//     "linkRules": [ { "match", "text", "profile": "<profileID>",
+//                      "space": <index in the profile's "spaces"> } ] }
+//
+// Items, bookmarks and extensions have an import plan's shapes, and "position"
+// is the Space's place in the app's order. What can be large is in files in
+// `folder`, which only the user can read: "history", left out unless
+// `includesHistory`, in the form of Safari's `History.json`, and in "iconFiles"
+// `icons.json`, {"icons": [{"file", "url", "pages": ["<page URL>"]}]}, beside
+// `icons/`, which has each file. ClairUI makes `folder`, in the user's
+// temporary directory, and removes it.
+//
+// The snapshot is nil when anything but an icon couldn't be read, when the
+// export got no further for a minute, when no regular window is open, or while
+// another export runs. `problem` then says what it was, when it's known:
+// "profile", "bookmarks" or "history" for what couldn't be read of the profile
+// `profileID`, or "disk" when a file in `folder` couldn't be written.
+- (void)makeExportSnapshotOfProfiles:(NSArray<NSString *> *)profileIDs
+                    includingHistory:(BOOL)includesHistory
+                          intoFolder:(NSURL *)folder
+                            progress:(void (^)(double fraction, NSString *phase))progress
+                          completion:(void (^)(NSData *_Nullable snapshot, NSString *_Nullable problem,
+                                               ClairProfileID _Nullable profileID))completion
+    NS_SWIFT_NAME(makeExportSnapshot(ofProfiles:includingHistory:intoFolder:progress:completion:));
 
 // --- Onboarding ---
 

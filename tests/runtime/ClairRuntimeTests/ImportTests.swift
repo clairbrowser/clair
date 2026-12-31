@@ -63,7 +63,7 @@ extension Browser {
   }
 
   /// The texts with `identifier` on the dialog, one per line.
-  private func lines(_ identifier: String) -> String {
+  func lines(_ identifier: String) -> String {
     dialog.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
       .map { ($0.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? $0.label }.joined(separator: "\n")
   }
@@ -201,7 +201,9 @@ final class ImportTests: NativeWindowTestCase {
     ] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
-    XCTAssertFalse(browser.importElement("clair.importSkipped").exists, "The summary lists what wasn't imported")
+    // The fixture's Dark Reader has too little of a manifest to install with.
+    XCTAssertTrue(counts.contains("– Extensions"), "The extensions, which failed, have no dash: \(counts)")
+    XCTAssertEqual(browser.lines("clair.importFailure"), "Dark Reader", "The summary's failures")
     try await browser.finishImport()
     XCTAssertEqual(leftoverFolders(), [], "The import left its private folder")
 
@@ -448,22 +450,9 @@ final class ImportTests: NativeWindowTestCase {
   /// pinned. It's in both of Chrome's profiles, so it installs in both, and
   /// the summary counts it once (browser-import "Counting extensions").
   func testAStoreExtensionInstallsWithoutAPrompt() async throws {
-    // Dark Reader, with the manifest an installed copy keeps: its store
-    // public key, and the permissions of its 4.9 releases, with a few more so
-    // the store's version asks for no more and the approval holds.
-    let darkReader = "eimadpbcbfnmbkopoojfekhnkhdbieeh"
-    let key =
-      "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqBY2tfTtJYiVMirbII2r3WofqCDaxS2zwPddSsgxUWKRm/MW/ymL2ZaP24MmwnegGIoxHkBVyi4cps4/q76c98ViyijoQvdJjAv3ZtUOwbWlYnZ5pU6gPCeZrScHxoTJdxxJJ30DZpMc6qsc3yJVQJlABG2FQFPrhPEGFLP9sCq/M7pY1xH++KsG+jYLB6cU3ItvZ4zntUXRwG2ZBx+XZelsd6FdkVXbDXj/47TNk2Qq8PAqyiK45GgQ+KJjuISAo89ip1xI4tONLCjSHPinD3nz6HiMikQzwn4L8SsB4Wy7rBhMhPRGIWbwHed+L+W3LXhB05Lhwk0YxuOb7QNWRQIDAQAB"
+    let darkReader = DarkReader.id
     let settings: [String: Any] = [
-      "location": 1, "from_webstore": true, "disable_reasons": [Int](),
-      "manifest": [
-        "key": key, "name": "Dark Reader", "version": "4.9.135", "manifest_version": 3,
-        "background": ["service_worker": "background/index.js"],
-        "permissions": ["alarms", "contextMenus", "fontSettings", "scripting", "storage", "tabs"],
-        "host_permissions": ["<all_urls>"],
-        "optional_permissions": ["contextMenus"],
-        "content_scripts": [["matches": ["<all_urls>"], "js": ["inject/index.js"], "all_frames": true]],
-      ],
+      "location": 1, "from_webstore": true, "disable_reasons": [Int](), "manifest": DarkReader.manifest,
     ]
     try home.addChrome(
       extensions: [darkReader: settings], pinnedExtensions: [darkReader], person2Extensions: [darkReader: settings])
@@ -479,6 +468,20 @@ final class ImportTests: NativeWindowTestCase {
     XCTAssertFalse(browser.dialogButton("clair.dialogCancel").exists, "A prompt showed")
     try await browser.finishImport()
 
+    // An export lists it for each profile, with the manifest that lets it
+    // install elsewhere without a prompt.
+    let exported = home.root.appending(path: "export")
+    try FileManager.default.createDirectory(at: exported, withIntermediateDirectories: true)
+    let export = try Browser.unpack(try await browser.exportData(to: exported))
+    for name in ["Person 1", "Person 2"] {
+      let list = try JSONSerialization.jsonObject(
+        with: Data(contentsOf: export.appending(path: "\(name)/extensions.json"))) as? [String: [[String: Any]]]
+      let entry = list?["extensions"]?.first { $0["id"] as? String == darkReader }
+      XCTAssertEqual(entry?["name"] as? String, "Dark Reader", "\(name)'s export has no Dark Reader: \(list ?? [:])")
+      XCTAssertEqual(entry?["enabled"] as? Bool, true, "\(name)'s export has it turned off")
+      XCTAssertTrue(
+        (entry?["manifest"] as? String ?? "").contains("host_permissions"), "\(name)'s export has no manifest for it")
+    }
     try await browser.quit()
     let profiles = try browser.profileNames()
     let person = try XCTUnwrap(profiles.first { $0.value == "Person 1" }?.key, "Profiles: \(profiles)")

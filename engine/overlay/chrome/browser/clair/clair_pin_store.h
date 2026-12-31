@@ -28,6 +28,7 @@
 #error "clair_pin_store.h keeps NSImage icons; include it from .mm files"
 #endif
 
+@class NSData;
 @class NSImage;
 
 class PrefRegistrySimple;
@@ -267,6 +268,8 @@ class ClairPinStore {
   std::string ProfileOf(const Pin& pin) const;
   // Its page's icon, cached, or nil.
   NSImage* IconOf(std::string_view id) const;
+  // The same as the PNG data its file has, or nil.
+  NSData* IconDataOf(std::string_view id) const;
   // Whether a folder is open on this Mac.
   bool IsOpen(std::string_view folder) const;
   // Whether a window has shown the pin's tab since the outermost closed folder

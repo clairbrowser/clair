@@ -51,6 +51,7 @@ final class OnboardingWindowController {
   private let host: any ClairHost
   private let contentBlocking: ContentBlockingModel
   private let environment: () -> ImportEnvironment
+  private let applySettings: @MainActor (ClairSettings) -> Void
   private(set) var window: OnboardingWindow?
   private(set) var model: OnboardingModel?
   /// The dialogs on the window: the filter lists, and the import's question
@@ -62,9 +63,11 @@ final class OnboardingWindowController {
 
   init(
     host: any ClairHost, contentBlocking: ContentBlockingModel,
-    environment: @escaping () -> ImportEnvironment = { .current }
+    environment: @escaping () -> ImportEnvironment = { .current },
+    applySettings: @escaping @MainActor (ClairSettings) -> Void = { _ in }
   ) {
     self.host = host
+    self.applySettings = applySettings
     self.contentBlocking = contentBlocking
     self.environment = environment
   }
@@ -82,9 +85,10 @@ final class OnboardingWindowController {
     }
     let host = self.host
     let environment = self.environment
+    let applySettings = self.applySettings
     // The import's flow, its access panels on the onboarding window.
     let model = OnboardingModel(host: host, contentBlocking: contentBlocking) { [weak self] in
-      let flow = ImportFlow(host: host, environment: environment())
+      let flow = ImportFlow(host: host, environment: environment(), applySettings: applySettings)
       flow.requestAccess = { folder, source, done in
         ImportDialog.requestAccess(to: folder, of: source, on: self?.window, done: done)
       }
@@ -98,7 +102,7 @@ final class OnboardingWindowController {
     self.model = model
     let view = OnboardingView(
       model: model, icon: NSApplication.shared.applicationIconImage, words: WelcomeWords.current,
-      chooseFile: { [weak self] flow in ImportDialog.chooseSafariFile(for: flow, on: self?.window) })
+      chooseFile: { [weak self] flow in ImportDialog.chooseFile(for: flow, on: self?.window) })
     let hosting = NSHostingView(rootView: view)
     // The window's frame is the view's size; the view doesn't add the title
     // bar's height to it.

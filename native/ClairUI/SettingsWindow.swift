@@ -143,7 +143,7 @@ final class WarnBeforeQuitting {
 /// Whether Clair is the default web browser, and the request to make it so.
 @Observable
 final class DefaultBrowser {
-  static let bundleIdentifier = "com.clairbrowser.clair"
+  nonisolated static let bundleIdentifier = "com.clairbrowser.clair"
 
   private(set) var isClair = false
 
@@ -509,6 +509,12 @@ final class SettingsWindowController: NSObject {
     item.target = self
     item.action = #selector(choose)
     return true
+  }
+
+  /// Reads again what Chromium keeps, after an import changed the settings:
+  /// the preferences' rows follow by themselves.
+  func refresh() {
+    warnBeforeQuitting.refresh()
   }
 
   /// Brings the Settings window to the front, opening it the first time.

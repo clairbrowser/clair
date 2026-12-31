@@ -62,7 +62,7 @@ nonisolated struct ChromiumFamilySource: ImportSource {
 
   var items: [ImportItemKind] {
     switch descriptor.sidebar {
-    case .arc, .dia: ImportItemKind.allCases
+    case .arc, .dia: ImportItemKind.ofAnotherBrowser
     case .session: [.pinnedTabs, .todayTabs, .bookmarks, .history, .extensions]
     }
   }
@@ -176,11 +176,23 @@ nonisolated struct ChromiumFamilySource: ImportSource {
         profile.skipped.append(ImportSkip(reason: .sidebarUnreadable, name: unreadable))
       }
       profile.bookmarks = ChromiumBookmarks.read(profile: directory)
-      if let history = try ImportWorkFolder.copyDatabase(directory.appending(path: "History"), into: copies) {
-        profile.history = .chromiumDB(history.path)
+      if ChromiumBookmarks.isUnreadable(profile: directory) {
+        profile.skipped.append(.unreadable(.bookmarks, profile: source.name))
       }
-      if let favicons = try ImportWorkFolder.copyDatabase(directory.appending(path: "Favicons"), into: copies) {
-        profile.favicons = .chromiumDB(favicons.path)
+      do {
+        if let history = try ImportWorkFolder.copyDatabase(directory.appending(path: "History"), into: copies) {
+          profile.history = .chromiumDB(history.path)
+        }
+      } catch {
+        profile.skipped.append(.unreadable(.history, profile: source.name))
+      }
+      do {
+        if let favicons = try ImportWorkFolder.copyDatabase(directory.appending(path: "Favicons"), into: copies) {
+          profile.favicons = .chromiumDB(favicons.path)
+        }
+      } catch {
+        profile.skipped.append(
+          ImportSkip(reason: .unreadableData, name: "Favicons", kind: ImportSkip.icons, profile: source.name))
       }
       if case .session = descriptor.sidebar,
         let sessions = try ImportWorkFolder.copyFolder(directory.appending(path: "Sessions"), into: copies)
@@ -193,15 +205,18 @@ nonisolated struct ChromiumFamilySource: ImportSource {
       planProfiles.append(profile)
     }
     var plan = ImportPlan(source: id, sourceName: name, folder: context.folder.url.path, profiles: planProfiles)
-    let rules = linkRules(sidebar: sidebar, profiles: sourceProfiles.map(\.key), secret: secret)
-    plan.linkRules = rules.isEmpty ? nil : rules
+    if let rules = linkRules(sidebar: sidebar, profiles: sourceProfiles.map(\.key), secret: secret) {
+      plan.linkRules = rules.isEmpty ? nil : rules
+    } else if !plan.profiles.isEmpty {
+      plan.profiles[0].skipped.append(.unreadable(.linkRules))
+    }
     return plan
   }
 
   /// Arc's routes and Dia's rules whose Space comes over from a ticked
-  /// profile, by that profile's key and the Space's name. The engine leaves
-  /// out a text Clair doesn't accept.
-  private func linkRules(sidebar: ImportSidebar, profiles: [String], secret: Data?) -> [ImportPlan.LinkRule] {
+  /// profile, by that profile's key and the Space's name; nil when they can't
+  /// be read. The engine leaves out a text Clair doesn't accept.
+  private func linkRules(sidebar: ImportSidebar, profiles: [String], secret: Data?) -> [ImportPlan.LinkRule]? {
     var spaces: [String: (profile: String, name: String)] = [:]
     for key in profiles {
       for space in sidebar.profiles[key]?.spaces ?? [] {
@@ -213,11 +228,13 @@ nonisolated struct ChromiumFamilySource: ImportSource {
     let rules: [(ImportPlan.LinkRule.Match, String, String)]
     switch descriptor.sidebar {
     case .arc(_, let routingPath):
-      rules = ArcLinkRoutingReader.read(environment.applicationSupport.appending(path: routingPath)).map {
-        (.contains, $0.text, $0.spaceID)
+      guard let routes = ArcLinkRoutingReader.read(environment.applicationSupport.appending(path: routingPath)) else {
+        return nil
       }
+      rules = routes.map { (.contains, $0.text, $0.spaceID) }
     case .dia:
-      rules = DiaLinkRulesReader.read(userData: userData, secret: secret).map { ($0.match, $0.text, $0.spaceID) }
+      guard let read = DiaLinkRulesReader.read(userData: userData, secret: secret) else { return nil }
+      rules = read.map { ($0.match, $0.text, $0.spaceID) }
     case .session:
       rules = []
     }
@@ -285,13 +302,23 @@ nonisolated struct ChromiumLocalState {
 /// as one list: the bar's contents, then the other bookmarks', then the
 /// mobile ones', as Clair's own bar drain orders them.
 nonisolated enum ChromiumBookmarks {
+  private static let files = ["Bookmarks", "AccountBookmarks"]
+
+  /// Whether the profile has a bookmarks file that doesn't read.
+  static func isUnreadable(profile: URL) -> Bool {
+    files.map { profile.appending(path: $0) }
+      .contains { FileManager.default.fileExists(atPath: $0.path) && roots(of: $0) == nil }
+  }
+
+  private static func roots(of file: URL) -> [String: Any]? {
+    guard let data = try? Data(contentsOf: file),
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { return nil }
+    return json["roots"] as? [String: Any]
+  }
+
   static func read(profile: URL) -> [ImportBookmark]? {
-    let roots = ["Bookmarks", "AccountBookmarks"].compactMap { file -> [String: Any]? in
-      guard let data = try? Data(contentsOf: profile.appending(path: file)),
-        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-      else { return nil }
-      return json["roots"] as? [String: Any]
-    }
+    let roots = files.compactMap { roots(of: profile.appending(path: $0)) }
     var result: [ImportBookmark] = []
     for root in ["bookmark_bar", "other", "synced"] {
       for file in roots {

@@ -265,6 +265,18 @@ struct OnboardingTests {
 
   // MARK: The location bar screen
 
+  /// The import may bring the setting, after the model was made.
+  @Test func theLocationBarScreenShowsAnImportedChoice() {
+    defer { fixture.remove() }
+    let model = model()
+    model.next()
+    ToolbarPreference(defaults: defaults).isOn = false
+    model.skip()
+    model.continueAfterPrivacy()
+    #expect(!model.showsToolbar)
+    #expect(!ToolbarPreference(defaults: defaults).isOn)
+  }
+
   @Test func choosingWritesTheToolbarPreference() {
     defer { fixture.remove() }
     let model = model()
@@ -405,6 +417,7 @@ struct OnboardingHoldsBackTests {
 
   @Test func eachItemIsDisabledWhileOnboardingShowsAndAsBeforeAfter() {
     let importMenu = ImportMenu(host: FakeHost())
+    let exportMenu = ExportMenu(host: FakeHost()) { ClairSettings() }
     let help = HelpMenu(host: FakeHost())
     let helpMenu = NSMenu(title: "Help")
     help.install(in: helpMenu)
@@ -412,13 +425,13 @@ struct OnboardingHoldsBackTests {
     for item in helpItems {
       helpMenu.removeItem(item)
     }
-    let (main, held) = mainMenu(extra: [importMenu.item] + helpItems)
-    let guarded = held + [importMenu.item] + helpItems
+    let (main, held) = mainMenu(extra: [importMenu.item, exportMenu.item] + helpItems)
+    let guarded = held + [importMenu.item, exportMenu.item] + helpItems
     let before = guarded.map { ($0.target, $0.action) }
     #expect(guarded.allSatisfy(isEnabled))
 
     let guardian = OnboardingMenuGuard()
-    guardian.begin(in: main, items: [importMenu.item] + helpItems)
+    guardian.begin(in: main, items: [importMenu.item, exportMenu.item] + helpItems)
     #expect(guarded.allSatisfy { !isEnabled($0) })
     let history = main.items.first { $0.tag == 57324 }!
     let bookmarks = main.items.first { $0.tag == 57333 }!

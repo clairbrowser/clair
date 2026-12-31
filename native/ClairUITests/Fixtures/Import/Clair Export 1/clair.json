@@ -1,0 +1,48 @@
+{
+  "clairVersion" : "0.40.0",
+  "format" : "clair-export",
+  "linkRules" : [
+    { "match" : "domain", "profile" : "Work", "space" : 0, "text" : "work.example" },
+    { "match" : "contains", "profile" : "Personal", "space" : 1, "text" : "travel.example" }
+  ],
+  "profiles" : [
+    {
+      "favorites" : [
+        { "tab" : { "icon" : "📮", "title" : "Mail", "url" : "https://mail.example/" } }
+      ],
+      "folder" : "Personal",
+      "name" : "Personal",
+      "spaces" : [
+        {
+          "icon" : "🏠",
+          "name" : "Home",
+          "pinned" : [
+            { "folder" : { "children" : [
+              { "folder" : { "children" : [
+                { "tab" : { "icon" : "✈️", "name" : "Seats", "title" : "Flights", "url" : "https://flights.example/" } }
+              ], "name" : "Flights" } }
+            ], "name" : "Trip" } },
+            { "split" : { "name" : "Plan", "panes" : [
+              { "title" : "Map", "url" : "https://map.example/" },
+              { "title" : "Notes", "url" : "https://notes.example/" }
+            ], "ratio" : 0.6 } }
+          ],
+          "position" : 0,
+          "today" : [
+            { "tab" : { "icon" : "🍎", "name" : "Recipe", "title" : "Pie", "url" : "https://pie.example/" } }
+          ]
+        },
+        { "name" : "Travel", "pinned" : [], "position" : 2, "today" : [] }
+      ]
+    },
+    {
+      "favorites" : [],
+      "folder" : "Work",
+      "name" : "Work",
+      "spaces" : [
+        { "name" : "Office", "pinned" : [], "position" : 1, "today" : [] }
+      ]
+    }
+  ],
+  "version" : 1
+}

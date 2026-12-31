@@ -85,3 +85,4 @@ clair/cancelled-download-reason.patch
 clair/menu-favicons.patch
 clair/blank-window.patch
 clair/capture-full-page.patch
+clair/extension-name-check.patch

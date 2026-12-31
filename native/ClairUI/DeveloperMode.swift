@@ -91,6 +91,17 @@ final class DeveloperModeModel {
     if !isDefault {
       if isOn { sites.insert(site) } else { offSites.insert(site) }
     }
+    set(sites: sites, offSites: offSites)
+  }
+
+  /// Adds the sites an import brings to the user's, `on` for the ones it's
+  /// turned on for and `off` for the local ones it's turned off for. A site in
+  /// both keeps the import's choice.
+  func add(on: [String], off: [String]) {
+    set(sites: sites.subtracting(off).union(on), offSites: offSites.subtracting(on).union(off))
+  }
+
+  private func set(sites: Set<String>, offSites: Set<String>) {
     if sites != self.sites {
       self.sites = sites
       preference?.sites = sites

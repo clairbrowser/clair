@@ -34,8 +34,8 @@
 +      "clair/clair_content_blocking.mm",
        "clair/clair_data_reset.h",
        "clair/clair_data_reset.mm",
-       "clair/clair_importer.h",
-@@ -4748,6 +4751,7 @@
+       "clair/clair_exporter.h",
+@@ -4752,6 +4755,7 @@
        "//chrome/browser/downgrade",
        "//chrome/browser/importer",
        "//chrome/browser/web_applications",

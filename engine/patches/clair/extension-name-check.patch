@@ -1,0 +1,58 @@
+# Lets an approval name the extension it's for, and refuses to install another.
+#
+# An import from a Clair export installs its extensions from the Chrome Web
+# Store without a prompt, by the ID in the file, once the user has picked them
+# by the name in the file. The file may come from someone else, and give one
+# extension's name with another's ID. Chromium compares only the permissions of
+# the downloaded extension with the approved manifest's, which is the file's
+# too. The name can only be compared once the extension is downloaded and
+# unpacked, and has to be before it's installed, so the check is here. Without a
+# name, as for every install but that import's, nothing changes.
+
+--- a/extensions/browser/crx_installer.cc
++++ b/extensions/browser/crx_installer.cc
+@@ -215,6 +215,7 @@
+           approval->manifest->value()->Clone());
+     }
+     expected_id_ = approval->extension_id;
++    expected_name_ = approval->expected_name;
+   }
+   if (approval->minimum_version.get()) {
+     minimum_version_ = base::Version(*approval->minimum_version);
+@@ -395,6 +396,11 @@
+                       extension->GetType()));
+         }
+       }
++    }
++
++    // Clair: the user approved an extension of this name.
++    if (!expected_name_.empty() && expected_name_ != extension->name()) {
++      valid = false;
+     }
+ 
+     if (!valid) {
+--- a/extensions/browser/crx_installer.h
++++ b/extensions/browser/crx_installer.h
+@@ -456,6 +456,9 @@
+   // the extension to contain.
+   ExtensionId expected_id_;
+ 
++  // Clair: the name the extension must have, or empty for any.
++  std::string expected_name_;
++
+   // An expected hash sum for the .crx file.
+   std::string expected_hash_;
+ 
+--- a/extensions/browser/install_approval.h
++++ b/extensions/browser/install_approval.h
+@@ -61,6 +61,10 @@
+   // The extension id that was approved for installation.
+   ExtensionId extension_id;
+ 
++  // Clair: the name the user approved, which the downloaded extension must have
++  // to install without a prompt. Empty for any.
++  std::string expected_name;
++
+   // The BrowserContext the extension should be installed into.
+   raw_ptr<content::BrowserContext> browser_context = nullptr;
+ 

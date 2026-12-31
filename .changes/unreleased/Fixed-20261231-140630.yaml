@@ -1,0 +1,3 @@
+kind: Fixed
+body: Import from Another Browser… with no window open shows its dialog on the window it opens, not in the corner of the screen.
+time: 2026-12-31T14:06:30.985958-05:00

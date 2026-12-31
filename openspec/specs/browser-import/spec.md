@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Brings a user's Spaces, favorites, pinned and Today tabs, bookmarks, history and extensions from another browser on the same Mac into Clair, through Clair's own import dialog.
+Brings a user's Spaces, favorites, pinned and Today tabs, bookmarks, history and extensions from another browser on the same Mac into Clair, or from a file another copy of Clair exported, through Clair's own import dialog.
 
 ## Requirements
 
@@ -22,22 +22,22 @@ The Clair menu SHALL offer "Import from Another Browser…" after Clear Browsing
 - **THEN** the window with the dialog comes forward, and no second dialog opens
 
 ### Requirement: Choosing a browser
-The first step SHALL be titled "Import from your old browser", with the message "Import everything you need from your old browser to hit the ground running with Clair.", and SHALL show a card for each source on this Mac, two per row, in the order Safari, Arc, Dia, Chrome, each with the app's icon, its name and a radio button. The first card SHALL be selected. Clicking a card SHALL select it. Its buttons SHALL be Cancel and Continue (`dialogs`, stepped dialogs).
+The first step SHALL be titled "Import from your old browser", with the message "Import everything you need from your old browser to hit the ground running with Clair.", and SHALL show a card for each source on this Mac, two per row, in the order Safari, Arc, Dia, Chrome, Clair, each with the app's icon, its name and a radio button. The first card SHALL be selected. Clicking a card SHALL select it. Its buttons SHALL be Cancel and Continue (`dialogs`, stepped dialogs).
 
 #### Scenario: All present
 - **WHEN** Arc, Dia and Chrome are installed and have data on this Mac, and the user opens the dialog
-- **THEN** it shows Safari and Arc in the first row and Dia and Chrome in the second, with Safari selected
+- **THEN** it shows Safari and Arc in the first row, Dia and Chrome in the second and Clair in the third, with Safari selected
 
 #### Scenario: Continue
 - **WHEN** the user selects Arc and presses Return
 - **THEN** the dialog shows Arc's second step
 
 ### Requirement: Which sources show
-Arc, Dia and Chrome SHALL show only while their app is installed, even if an uninstalled one left its data on this Mac. Then Arc SHALL show while its sidebar data is on this Mac, Dia while its profiles are, and Chrome while its user data folder is, whether or not the app is running. Chrome's presence SHALL be found without reading anything inside its folder, which macOS protects ("Access to protected data"). Safari SHALL always show. A source with nothing Clair can read SHALL NOT show.
+Arc, Dia and Chrome SHALL show only while their app is installed, even if an uninstalled one left its data on this Mac. Then Arc SHALL show while its sidebar data is on this Mac, Dia while its profiles are, and Chrome while its user data folder is, whether or not the app is running. Chrome's presence SHALL be found without reading anything inside its folder, which macOS protects ("Access to protected data"). Safari and Clair SHALL always show. A source with nothing Clair can read SHALL NOT show.
 
 #### Scenario: Arc never used
 - **WHEN** Arc is installed but has never been opened, and Dia and Chrome aren't on this Mac
-- **THEN** the first step shows Safari alone
+- **THEN** the first step shows Safari and Clair alone
 
 #### Scenario: Browser uninstalled
 - **WHEN** Chrome's user data folder is still on this Mac but Chrome isn't installed
@@ -63,7 +63,7 @@ For a source whose data macOS protects from other apps, Chrome, Continue on the 
 - **THEN** it shows Chrome's user data folder and says "Select “Allow Access” to let Clair access your Google Chrome data."
 
 ### Requirement: Choosing profiles
-The second step SHALL be titled "Import from <browser>", with the message "Select the profiles you want to import.". Its left column SHALL list what the source brings, each with an icon, with no counts or options. Its right column SHALL list the source's profiles, by their names in the source, each with a checkbox, all ticked, except Arc's own `__ARC_SYSTEM_PROFILE`. Once the step lists profiles, its default button SHALL be disabled while none is ticked.
+The second step SHALL be titled "Import from <browser>", with the message "Select the profiles you want to import.". Its left column SHALL list what the source brings, each with an icon, with no counts, or options but Clair's Settings. Its right column SHALL list the source's profiles, by their names in the source, each with a checkbox, all ticked, except Arc's own `__ARC_SYSTEM_PROFILE`. Once the step lists profiles, its default button SHALL be disabled while none is ticked.
 
 #### Scenario: Before Safari's file
 - **WHEN** Safari's second step shows before a file is chosen
@@ -236,7 +236,7 @@ Safari's second step SHALL first say "Open Safari and follow these steps to impo
 - **THEN** a file panel opens for the .zip or the folder it unpacks to
 
 ### Requirement: Importing and its summary
-Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and of what was already in Clair, with one Done button that Return and Esc choose. The summary SHALL NOT list what wasn't imported: the second step already shows what comes over.
+Import SHALL show the import's progress in the dialog, with no buttons, until everything is done, extension installs included, and then a summary titled "Import Complete" with a count of each item imported and of what was already in Clair, with one Done button that Return and Esc choose. Beneath the counts it SHALL list what failed ("What failed to come over").
 
 #### Scenario: Summary
 - **WHEN** an import from Arc finishes
@@ -244,11 +244,44 @@ Import SHALL show the import's progress in the dialog, with no buttons, until ev
 
 #### Scenario: Unreadable data
 - **WHEN** a source's sidebar data can't be read, for example after the source changed its format
-- **THEN** everything else is imported
+- **THEN** everything else is imported, and the summary lists "Spaces and tabs" as failed
 
 #### Scenario: Unreadable link rules
 - **WHEN** a source's link rules can't be read
-- **THEN** everything else is imported, and the summary counts no link rules
+- **THEN** everything else is imported, and the summary shows a dash for link rules
+
+### Requirement: What failed to come over
+Under "Couldn't be imported", the summary SHALL list, once each, what failed: an extension by its name, a page Clair can't open by its address, a kind of item that couldn't be read or written with its profile ("History from “Work”"), and a profile that failed whole ("Everything from “Work”"). Without a failure, it SHALL show no list. A long list SHALL scroll. "Import Failed" SHALL show no list.
+
+#### Scenario: An extension the store no longer has
+- **WHEN** an import brings Dark Reader and an extension the Chrome Web Store no longer has, "Old Tool"
+- **THEN** the summary counts 1 extension and lists "Old Tool" under "Couldn't be imported"
+
+#### Scenario: One profile's history
+- **WHEN** the history of "Work" can't be read and that of "Personal" comes over
+- **THEN** the summary counts the history entries of "Personal" and lists "History from “Work”"
+
+#### Scenario: Nothing failed
+- **WHEN** everything comes over
+- **THEN** the summary shows no "Couldn't be imported"
+
+### Requirement: A dash for a kind that failed whole
+When something of a kind of item failed, and nothing of that kind came over or was already in Clair, the summary SHALL show a dash in place of its count, as "– History".
+
+#### Scenario: No history
+- **WHEN** an import's history can't be read, and it has no other
+- **THEN** the summary shows "– History" in the history's place, and not "0 history entries"
+
+#### Scenario: A source without any
+- **WHEN** a source has no bookmarks
+- **THEN** the summary shows "0 bookmarks"
+
+### Requirement: What isn't a failure
+The summary SHALL NOT list what no import brings: extensions from outside the Chrome Web Store, themes, apps, and sidebar items Clair has no place for, such as Arc's Easels. An extension the destination already has SHALL NOT be listed either.
+
+#### Scenario: An unpacked extension
+- **WHEN** a source profile has an extension loaded unpacked
+- **THEN** the summary doesn't mention it
 
 ### Requirement: Counting extensions
 The summary SHALL count each extension once, however many Clair profiles it was installed in, as the extensions step lists it once.
@@ -383,6 +416,21 @@ Each Chrome Web Store extension the user ticked ("Choosing extensions") SHALL be
 - **WHEN** a source profile has an extension loaded unpacked
 - **THEN** it isn't offered or installed
 
+### Requirement: An extension from a Clair export is the one shown
+A Clair export may come from someone else. An extension from one SHALL install only when the Chrome Web Store's extension has the name the extensions step showed. Otherwise it SHALL NOT install, not even for a moment, and SHALL be listed as failed ("What failed to come over").
+
+#### Scenario: Another extension's ID
+- **WHEN** a file lists "Dark Reader" with another extension's ID, and the user leaves it ticked and imports
+- **THEN** the other extension isn't installed, and the summary lists "Dark Reader" under "Couldn't be imported"
+
+#### Scenario: Two names for one extension
+- **WHEN** a file gives one extension's ID the name "Dark Reader" in one profile and its real name in another
+- **THEN** the step lists "Dark Reader", and the extension is installed in neither profile
+
+#### Scenario: Renamed since the export
+- **WHEN** an extension's maker renamed it after the export
+- **THEN** it isn't installed, and the summary lists it by the name in the export
+
 ### Requirement: Link rules from an import
 An import from Arc or Dia SHALL bring the source's link rules whose Space comes over from a ticked profile ("Spaces from an import"), each opening links in the Clair Space its source Space imported into. They SHALL follow Clair's existing rules, in the source's order, so Clair's own rules keep winning. A rule whose Space belongs to an unticked profile, or whose text Clair wouldn't accept for its match option (`link-rules`), SHALL NOT come over.
 
@@ -447,7 +495,7 @@ Importing from the same source again SHALL NOT duplicate what came over before. 
 - **THEN** Clair's "Space 1" has one "Parent" holding one "Child" with one tab
 
 ### Requirement: Import privacy
-Before Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, a chosen Safari file to check it, and a protected source's folder only once allowed. It SHALL read only from this Mac, never change a source's files or keychain items, and request nothing but Chrome Web Store downloads and the pages a new profile window's selected Today tab or split shows. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
+Before Import, an import SHALL read only what finding sources and listing their profiles and store extensions needs, a chosen export file, and a protected source's folder only once allowed. It SHALL read only from this Mac, never change a source's files or keychain items, and request nothing but Chrome Web Store downloads and the pages a new profile window's selected Today tab or split shows. Its temporary copies SHALL be readable by the user alone and deleted when it ends.
 
 #### Scenario: Before Import
 - **WHEN** the user opens the dialog, picks Dia and clicks Back
@@ -480,7 +528,7 @@ When an import runs while no browser window is open, as in onboarding (`onboardi
 - **THEN** each Today tab shows once
 
 ### Requirement: Counting Today tabs kept for the first window
-A Today tab or split SHALL be kept for the first window only if it passes the checks an import with a window open makes of it. The summary SHALL count each kept one as imported. One that fails a check SHALL NOT be kept or counted, and the summary SHALL NOT list it, as "Importing and its summary" says of what wasn't imported. When a counted tab shows is for "Kept Today tabs that can't be added yet" to say.
+A Today tab or split SHALL be kept for the first window only if it passes the checks an import with a window open makes of it. The summary SHALL count each kept one as imported. One that fails a check SHALL NOT be kept or counted, and the summary SHALL list it ("What failed to come over"). When a counted tab shows is for "Kept Today tabs that can't be added yet" to say.
 
 #### Scenario: Kept tabs are counted
 - **WHEN** an import in onboarding brings a Space with 20 Today tabs Clair can open, each with its own URL
@@ -488,7 +536,7 @@ A Today tab or split SHALL be kept for the first window only if it passes the ch
 
 #### Scenario: A tab Clair can't open
 - **WHEN** an import in onboarding brings a Today tab whose URL is `javascript:alert(1)` beside 19 others
-- **THEN** the summary counts 19 Today tabs and doesn't mention the other, and the first browser window shows the 19
+- **THEN** the summary counts 19 Today tabs and lists the other as failed, and the first browser window shows the 19
 
 ### Requirement: Kept Today tabs that can't be added yet
 A kept Today tab SHALL stay kept until it is added to its Space or found already showing there, and SHALL NOT be added after that. When the first browser window opens and a profile's kept tabs can't be added, as when the profile fails to load, they SHALL stay kept and SHALL be added the next time a window opens for that profile. A kept tab SHALL be dropped only when its profile or its Space no longer exists.
@@ -511,3 +559,119 @@ Folders that an earlier version of Clair imported flat, named with their path, s
 #### Scenario: Importing again after the update
 - **WHEN** an earlier version of Clair imported "Child" as the folder "Parent / Child", and the user imports the same Arc data again
 - **THEN** "Parent / Child" stays with its tab, and "Parent" now holds "Child" with that tab too
+
+### Requirement: Clair's export file
+Clair's second step SHALL first say how to get the file ("The steps for Clair's file") above an area reading "Choose .zip file or drag it here", and its default button SHALL read "Choose File…". The area and the button SHALL open a file panel for the .zip or the folder it unpacks to. Once a valid file is chosen, the step SHALL show its columns, with the profiles the file holds.
+
+#### Scenario: Dropping the file
+- **WHEN** the user drops an export holding "Personal" and "Work" on the area
+- **THEN** the step lists both profiles, ticked, and what the file brings
+
+#### Scenario: An unpacked export
+- **WHEN** the user chooses the folder an export was unpacked to
+- **THEN** the step lists its profiles, as for the .zip
+
+#### Scenario: Clair is running
+- **WHEN** the user reaches Clair's second step
+- **THEN** it doesn't ask to quit Clair
+
+### Requirement: The steps for Clair's file
+Until a file is chosen, Clair's second step SHALL say "Follow these steps to bring your data from another Mac, or from a file you saved earlier." and number the steps: "On the Mac with your data, open Clair.", "Choose Clair › Export Clair Data… and save the file." and "Move the .zip file to this Mac and add it below.".
+
+#### Scenario: A new Mac
+- **WHEN** a new user chooses Clair in onboarding's import and clicks Continue
+- **THEN** the step shows the three numbered steps above the area that takes the file
+
+### Requirement: What a Clair export's step lists
+Clair's second step SHALL list only the kinds of item the chosen file holds, in the order Spaces, Favorites, Pinned Tabs, Today Tabs, Bookmarks, History, Extensions, Link Rules, Settings.
+
+#### Scenario: An export without history
+- **WHEN** the user chooses an export made with History unticked
+- **THEN** the step doesn't list History
+
+### Requirement: A file that isn't a Clair export
+When the chosen file isn't a Clair export, or is damaged, the area SHALL say "This file isn't a Clair export. Choose the .zip Clair saved, or the folder it unpacks to.", and the step SHALL still ask for a file.
+
+#### Scenario: Safari's file
+- **WHEN** the user chooses a Safari export on Clair's step
+- **THEN** the area says the file isn't a Clair export
+
+### Requirement: An export from a newer Clair
+When the chosen file has a format newer than this Clair reads, the area SHALL say "A newer version of Clair made this file. Update Clair, then try again.", and nothing of the file SHALL be imported.
+
+#### Scenario: A newer format
+- **WHEN** the user chooses an export whose format this Clair doesn't know
+- **THEN** the area says to update Clair, and the step still asks for a file
+
+### Requirement: Settings from a Clair export
+Clair's second step SHALL show Settings with a checkbox, ticked at first, when the file holds settings. In an import from the menu, it SHALL read "Replaces your current settings" beneath. While it's ticked, the import SHALL give each setting the file holds its value there, at once, with no relaunch. While it's unticked, no setting SHALL change.
+
+#### Scenario: Settings ticked
+- **WHEN** the file has the location bar in the sidebar, Clair has it in the toolbar, and the user imports with Settings ticked
+- **THEN** every window shows its address in the sidebar, and Settings › General shows Sidebar chosen
+
+#### Scenario: Settings unticked
+- **WHEN** the user unticks Settings and imports
+- **THEN** the Spaces, tabs and bookmarks come over, and every setting is as it was
+
+#### Scenario: A failed import
+- **WHEN** an import with Settings ticked ends with "Import Failed"
+- **THEN** every setting is as it was
+
+### Requirement: Sites' own choices from a Clair export
+With Settings ticked, the sites the file has a choice for (ad blocking off, developer mode, Suggest Opening in Safari) SHALL be added to the user's. A site only the user has a choice for SHALL keep it, and a site both have one for SHALL take the file's.
+
+#### Scenario: Different sites
+- **WHEN** Clair has ad blocking off for a.example, the file has it off for b.example, and the user imports with Settings ticked
+- **THEN** ad blocking is off for both
+
+### Requirement: Settings in the summary
+The summary of an import that applied settings SHALL list "Settings", with no count, after the other items.
+
+#### Scenario: Summary with settings
+- **WHEN** an import from a Clair export with Settings ticked finishes
+- **THEN** the summary ends its list of imported items with "Settings"
+
+### Requirement: The sidebar from a Clair export
+A Clair export's Spaces, favorites, pinned tabs, folders, splits, Today tabs and link rules SHALL come over as Arc's do ("Spaces from an import", "Favorites from an import", "Today tabs from an import", "Link rules from an import"), each Space with its emoji icon.
+
+#### Scenario: Another Mac
+- **WHEN** the user imports into a new Clair an export with the Spaces "Home" and "Work", each with pinned tabs, a folder and Today tabs
+- **THEN** both Spaces show the same pinned tabs, folder and Today tabs, the folder closed and the tabs unloaded
+
+#### Scenario: Importing twice
+- **WHEN** the user imports the same export twice
+- **THEN** the second import adds nothing, and its summary says those items were already in Clair
+
+### Requirement: The order of Spaces from a Clair export
+The Spaces a Clair export creates SHALL follow the existing ones in the order they had, whichever profiles they use.
+
+#### Scenario: Profiles that alternate
+- **WHEN** the export's Spaces are "Home" using "Personal", "Office" using "Work" and "Travel" using "Personal", in that order, and a new user imports it in onboarding
+- **THEN** Clair's Spaces are "Home", "Office" and "Travel", in that order
+
+#### Scenario: Unticked profile
+- **WHEN** the user imports that export with "Work" unticked
+- **THEN** "Home" is followed by "Travel"
+
+### Requirement: Custom icons and split names from a Clair export
+A tab, pinned tab or favorite from a Clair export SHALL have its custom icon (`tab-icons`), and a split its name (`split-view`), as it has its custom name. An item skipped because Clair already has it SHALL keep Clair's own.
+
+#### Scenario: A pinned tab's icon
+- **WHEN** the export has the pinned tab "Docs" with the icon 📚, and Clair doesn't have it
+- **THEN** the imported pinned tab shows 📚
+
+#### Scenario: A named split
+- **WHEN** the export has a pinned split named "Trip"
+- **THEN** the imported split is named "Trip"
+
+#### Scenario: Already in Clair
+- **WHEN** Clair has the pinned tab "Docs" with the icon 📗 in the same place, and the export has it with 📚
+- **THEN** it still shows 📗
+
+### Requirement: Page icons from a Clair export
+Pinned tabs, favorites, Today tabs and bookmarks from a Clair export SHALL show their page's icon before the page is loaded, when the exporting Clair had it.
+
+#### Scenario: Offline
+- **WHEN** the user imports an export while offline
+- **THEN** its pinned tabs show their sites' icons

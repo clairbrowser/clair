@@ -423,7 +423,7 @@ enum SpacesLogic {
 }
 
 /// An icon the user chooses, a Space's or a tab's, is one emoji.
-enum EmojiIcon {
+nonisolated enum EmojiIcon {
   /// What typing or picking `text` into the icon field does.
   enum Edit: Equatable {
     /// The icon becomes this emoji.
