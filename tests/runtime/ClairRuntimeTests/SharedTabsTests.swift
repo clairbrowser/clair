@@ -27,25 +27,17 @@ struct NativeWindow {
 
   func tabRow(_ title: String) -> XCUIElement? { tabRows.first { $0.label == title } }
 
-  /// The rows' titles, from one snapshot of the window.
-  var tabTitles: [String] {
-    guard let window = try? element.snapshot() else { return [] }
-    var titles: [String] = []
-    func collect(_ element: any XCUIElementSnapshot) {
-      if element.identifier == "clair.tabRow" {
-        titles.append(element.label)
-      }
-      element.children.forEach(collect)
-    }
-    collect(window)
-    return titles
+  /// The window as one snapshot of the app has it, or nil when none has its
+  /// frame. What's only read comes from it: finding `element` asks every
+  /// window for its frame first, each a query of its own.
+  var snapshot: (any XCUIElementSnapshot)? {
+    browser.nativeWindowSnapshots.first { $0.frame == frame }
   }
 
-  var activeRow: String? { tabRows.first(where: \.isSelected)?.label }
-  var spaceName: String {
-    let name = element("clair.spaceName")
-    return name.exists ? name.value as? String ?? "" : ""
-  }
+  /// The rows' titles.
+  var tabTitles: [String] { snapshot?.all("clair.tabRow").map(\.label) ?? [] }
+  var activeRow: String? { snapshot?.all("clair.tabRow").first(where: \.isSelected)?.label }
+  var spaceName: String { snapshot?.all("clair.spaceName").first?.value as? String ?? "" }
   /// The faded still of a tab another window took.
   var still: XCUIElement { element("clair.still") }
 
@@ -80,12 +72,26 @@ struct NativeWindow {
   }
 }
 
+extension XCUIElementSnapshot {
+  /// The elements below this one with `identifier`, in the tree's order.
+  func all(_ identifier: String) -> [any XCUIElementSnapshot] {
+    children.flatMap { ($0.identifier == identifier ? [$0] : []) + $0.all(identifier) }
+  }
+}
+
 extension Browser {
+  /// Every native window, as `nativeWindowQuery` tells them, from one
+  /// snapshot of the app.
+  var nativeWindowSnapshots: [any XCUIElementSnapshot] {
+    guard let app = try? ui.snapshot() else { return [] }
+    return app.children.filter {
+      $0.elementType == .window && (!$0.all("clair.card").isEmpty || !$0.all("clair.pane.0").isEmpty)
+    }
+  }
+
   /// Every native window, in no particular order.
   var nativeWindows: [NativeWindow] {
-    ui.nativeWindowQuery.allElementsBoundByIndex.map {
-      NativeWindow(browser: self, frame: $0.frame)
-    }
+    nativeWindowSnapshots.map { NativeWindow(browser: self, frame: $0.frame) }
   }
 
   /// Waits for `count` native windows and returns them.

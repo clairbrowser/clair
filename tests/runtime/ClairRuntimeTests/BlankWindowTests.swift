@@ -7,26 +7,26 @@ import Foundation
 import XCTest
 
 extension NativeWindow {
-  /// Whether its header says "This Window", as a blank window's does, from one
-  /// snapshot of the window: one found by index can turn into another as a
-  /// query goes on.
-  var isBlank: Bool {
-    guard let window = try? element.snapshot() else { return false }
-    func hasHeader(_ element: any XCUIElementSnapshot) -> Bool {
-      element.identifier == "clair.blankWindowHeader" || element.children.contains(where: hasHeader)
-    }
-    return hasHeader(window)
-  }
+  /// Whether its header says "This Window", as a blank window's does.
+  var isBlank: Bool { snapshot.map(Browser.isBlank) ?? false }
 }
 
 extension Browser {
-  var blankWindows: [NativeWindow] { nativeWindows.filter(\.isBlank) }
-  var regularWindows: [NativeWindow] { nativeWindows.filter { !$0.isBlank } }
+  static func isBlank(_ window: any XCUIElementSnapshot) -> Bool {
+    !window.all("clair.blankWindowHeader").isEmpty
+  }
+
+  var blankWindows: [NativeWindow] {
+    nativeWindowSnapshots.filter(Self.isBlank).map { NativeWindow(browser: self, frame: $0.frame) }
+  }
+  var regularWindows: [NativeWindow] {
+    nativeWindowSnapshots.filter { !Self.isBlank($0) }.map { NativeWindow(browser: self, frame: $0.frame) }
+  }
 
   /// Waits for `regular` windows showing Spaces and `blank` blank ones.
   func waitForWindows(regular: Int, blank: Int, seconds: TimeInterval = 30) async -> Bool {
     await Harness.wait(for: seconds) {
-      let blanks = self.nativeWindows.map(\.isBlank)
+      let blanks = self.nativeWindowSnapshots.map(Self.isBlank)
       return blanks.count == regular + blank && blanks.filter { $0 }.count == blank
     }
   }

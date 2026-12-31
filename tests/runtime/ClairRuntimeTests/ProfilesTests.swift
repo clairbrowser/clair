@@ -145,12 +145,8 @@ final class ProfilesTests: NativeWindowTestCase {
   /// "Work" using it, shown.
   func startWithWorkProfile(arguments: [String] = []) async throws -> (Browser, DevToolsSession) {
     try Harness.setRestoreWindows(false)
-    let (browser, tab) = try await startWithPage("counter.html?home", arguments: arguments)
-    try browser.openProfilesPage()
-    try await browser.addProfile("Work")
-    browser.ui.windows["Profiles"].typeKey("w", modifierFlags: .command)
-    browser.nativeWindow.click()
-    try await browser.createSpace("Work", profile: "Work")
+    let (browser, tab) = try await startWithPage("counter.html?home", arguments: arguments, workProfile: true)
+    try await browser.showSeededWork()
     return (browser, tab)
   }
 
