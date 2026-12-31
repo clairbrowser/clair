@@ -44,8 +44,9 @@ extension Browser {
     for (index, page) in pages.enumerated() {
       if index > 0 { ui.typeKey("t", modifierFlags: .command) }
       let field = window.element("clair.commandBarField")
-      try require(field.waitForExistence(timeout: 10), "The blank window has no command bar for \(page.title)")
-      field.typeText(page.url + "\n")
+      try require(field.takesKeyboard(within: 10), "The blank window has no command bar for \(page.title)")
+      field.paste(page.url)
+      field.typeText("\n")
       let shown = await window.waitForActiveRow(page.title)
       try require(shown, "The blank window didn't open \(page.title): \(window.activeRow ?? "none")")
     }
@@ -87,10 +88,10 @@ extension Browser {
     let window = try await bringForward(blank: true)
     window.element("clair.sidebar").hover()
     let move = window.element("clair.moveAllTabs")
-    try require(move.waitForExistence(timeout: 10), "No Move to… shows under the pointer")
+    try require(move.appears(within: 10), "No Move to… shows under the pointer")
     move.click()
     // Not the Spaces menu's.
-    try await openMenuItem(space).click()
+    try choose(await openMenuItem(space))
     let one = await waitForWindows(regular: 1, blank: 0)
     try require(one, "Moving its tabs didn't close the blank window")
   }

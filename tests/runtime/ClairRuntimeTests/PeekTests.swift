@@ -95,7 +95,7 @@ final class PeekTests: NativeWindowTestCase {
     let other = try await browser.open(url("index.html?other"))
     let links = try await browser.open(url("peek.html"))
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     let listed = await browser.waitForTabs { $0.first == Self.links }
     try require(listed, "The page of links isn't first: \(browser.tabTitles)")
     return (browser, links, other)
@@ -106,7 +106,7 @@ final class PeekTests: NativeWindowTestCase {
     try await page.shiftClick(id)
     let opened = await browser.waitForTarget(suffix)
     try require(opened, "Shift+clicking #\(id) opened nothing")
-    try require(browser.peek.waitForExistence(timeout: 15), "Shift+clicking #\(id) shows no Peek")
+    try require(browser.peek.appears(within: 15), "Shift+clicking #\(id) shows no Peek")
   }
 
   /// A Peek whose page closes itself (window.close()) returns to its tab,
@@ -120,7 +120,7 @@ final class PeekTests: NativeWindowTestCase {
       other.close()
     }
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     let title = "Clair Peek close links"
     let active = await browser.waitForActiveRow(title)
     try require(active, "The page of links isn't active: \(browser.activeRow ?? "none")")
@@ -158,7 +158,7 @@ final class PeekTests: NativeWindowTestCase {
     XCTAssertEqual(windows, 1, "Shift+click opened a window")
     XCTAssertEqual(browser.tabRows.count, rows, "The Peek has a row of its own")
     // The row follows the list's update, a turn after the Peek is listed.
-    XCTAssertTrue(browser.peekBadge.waitForExistence(timeout: 10), "The parent's row shows no badge")
+    XCTAssertTrue(browser.peekBadge.appears(within: 10), "The parent's row shows no badge")
     XCTAssertEqual(browser.tabRow(Self.links)?.isSelected, true, "The parent's row isn't highlighted")
     // The Peek's own toolbar.
     let peekToolbar = browser.element("clair.peekToolbar")
@@ -248,7 +248,7 @@ final class PeekTests: NativeWindowTestCase {
     // Expand with Cmd+O, as in Arc: a row right below the parent, which goes
     // back through the Peek's history. (Unit tests cover the button.)
     browser.tabRow(Self.links)?.click()
-    try require(browser.peek.waitForExistence(timeout: 15), "The parent's row didn't show its Peek")
+    try require(browser.peek.appears(within: 15), "The parent's row didn't show its Peek")
     browser.ui.typeKey("o", modifierFlags: .command)
     let expanded = await browser.waitForTabs { $0.count == rows + 2 }
     XCTAssertTrue(expanded, "Cmd+O didn't expand the Peek into a row")
@@ -268,7 +268,7 @@ final class PeekTests: NativeWindowTestCase {
     let row = try XCTUnwrap(browser.tabRow(Self.links))
     row.hover()
     let close = browser.element("clair.tabClose", in: row)
-    try require(close.waitForExistence(timeout: 10), "Hovering the parent's row shows no close button")
+    try require(close.appears(within: 10), "Hovering the parent's row shows no close button")
     close.click()
     let parentClosed = await browser.waitForTarget("peek.html", open: false)
     let peekClosed = await browser.waitForTarget("?blank", open: false)
@@ -298,7 +298,7 @@ final class PeekTests: NativeWindowTestCase {
     session.close()
     let back = await Harness.wait(for: 15) { try await browser.visibility(of: peek) == "visible" }
     XCTAssertTrue(back, "The parent came back without its Peek")
-    XCTAssertTrue(browser.peek.waitForExistence(timeout: 10), "The card doesn't show the Peek")
+    XCTAssertTrue(browser.peek.appears(within: 10), "The card doesn't show the Peek")
     browser.ui.typeKey(.escape, modifierFlags: [])
     let escaped = await browser.waitForTarget("?plain", open: false)
     XCTAssertTrue(escaped, "Esc didn't close the Peek after its parent came back")
@@ -313,13 +313,13 @@ final class PeekTests: NativeWindowTestCase {
     try await openPeek("plain", in: links, browser: browser, suffix: "?plain")
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     let cancel = browser.ui.buttons["Cancel"]
-    try require(cancel.waitForExistence(timeout: 15), "Closing the window didn't ask about the page")
+    try require(cancel.appears(within: 15), "Closing the window didn't ask about the page")
     cancel.click()
     try await Task.sleep(for: .seconds(1))
     let kept = try await browser.target(endingWith: "?plain") != nil
     XCTAssertTrue(kept, "Staying on the page lost the Peek")
     browser.tabRow(Self.links)?.click()
-    XCTAssertTrue(browser.peek.waitForExistence(timeout: 15), "The parent's row doesn't show its Peek after staying")
+    XCTAssertTrue(browser.peek.appears(within: 15), "The parent's row doesn't show its Peek after staying")
     _ = try await asking.evaluate("window.guard = false; 1")
 
     // With another window open, closing the parent's window keeps the parent
@@ -403,11 +403,11 @@ final class PeekTests: NativeWindowTestCase {
     // With the Links setting off, Shift+click opens a window, as in Chromium.
     browser.ui.typeKey(",", modifierFlags: .command)
     let linksPage = browser.ui.toolbars.buttons["Links"]
-    try require(linksPage.waitForExistence(timeout: 15), "Settings has no Links page")
+    try require(linksPage.appears(within: 15), "Settings has no Links page")
     linksPage.click()
     // A form draws the toggle as a switch, its label beside it.
     let toggle = browser.ui.switches["clair.peekToggle"]
-    try require(toggle.waitForExistence(timeout: 10), "The Links page has no Peek toggle")
+    try require(toggle.appears(within: 10), "The Links page has no Peek toggle")
     XCTAssertEqual(Self.isOn(toggle), true, "The Peek toggle isn't on by default")
     toggle.click()
     try await links.shiftClick("window")

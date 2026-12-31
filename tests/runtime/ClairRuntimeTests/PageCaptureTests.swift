@@ -50,7 +50,7 @@ final class PageCaptureTests: NativeWindowTestCase {
     let tab = try await browser.open(url("capture.html"))
     defer { tab.close() }
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     let listed = await browser.waitForTabs { $0.contains("Clair capture page") }
     try require(listed, "The page's tab isn't listed")
     _ = try await tab.evaluate("window.resizes = 0; addEventListener('resize', () => resizes++); scrollTo(0, 3000); true")
@@ -67,7 +67,7 @@ final class PageCaptureTests: NativeWindowTestCase {
 
     let item = browser.clairMenuItem(titled: "Capture Full Page")
     browser.ui.menuBars.menuBarItems["File"].click()
-    try require(item.waitForExistence(timeout: 5), "The File menu has no Capture Full Page")
+    try require(item.appears(within: 5), "The File menu has no Capture Full Page")
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString("pasted", forType: .string)
     item.click()
@@ -121,7 +121,7 @@ final class PageCaptureTests: NativeWindowTestCase {
     XCTAssertEqual(typed, "", "What was typed and pasted during the capture reached the page")
     // Its window, by the file's name. A virtual Mac's takes about 16 s.
     let window = XCUIApplication(bundleIdentifier: Self.previewID).windows[file.lastPathComponent]
-    XCTAssertTrue(window.waitForExistence(timeout: 45), "Preview didn't open the picture")
+    XCTAssertTrue(window.appears(within: 45), "Preview didn't open the picture")
 
     browser.ui.activate()
     browser.ui.typeKey("y", modifierFlags: [])
@@ -135,7 +135,7 @@ final class PageCaptureTests: NativeWindowTestCase {
     let shown = await browser.waitForTabs { $0.contains("capture.pdf") }
     try require(shown, "The PDF's tab isn't listed: \(browser.tabTitles)")
     browser.ui.menuBars.menuBarItems["File"].click()
-    try require(item.waitForExistence(timeout: 5), "The File menu has no Capture Full Page")
+    try require(item.appears(within: 5), "The File menu has no Capture Full Page")
     XCTAssertFalse(item.isEnabled, "A PDF can be captured")
     browser.ui.typeKey(.escape, modifierFlags: [])
   }

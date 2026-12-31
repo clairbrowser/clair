@@ -24,13 +24,13 @@ extension Browser {
 
   /// Waits for onboarding's window to show.
   func waitForOnboarding(seconds: TimeInterval = 60) throws {
-    try require(onboardingWindow.waitForExistence(timeout: seconds), "Onboarding didn't show")
+    try require(onboardingWindow.appears(within: seconds), "Onboarding didn't show")
   }
 
   /// Clicks the onboarding button with `identifier`.
   func clickOnboarding(_ identifier: String) throws {
     let button = onboardingElement(identifier)
-    try require(button.waitForExistence(timeout: 15), "Onboarding has no \(identifier)")
+    try require(button.appears(within: 15), "Onboarding has no \(identifier)")
     button.click()
   }
 
@@ -111,10 +111,10 @@ final class OnboardingTests: NativeWindowTestCase {
     let noNewWindow = try await browser.opensNoPage()
     XCTAssertTrue(noNewWindow, "Cmd+N opened a window during onboarding")
     let file = browser.ui.menuBars.menuBarItems["File"]
-    if file.waitForExistence(timeout: 10) {
+    if file.appears(within: 10) {
       file.click()
       let newWindow = browser.ui.menuBars.menuItems["New Window"]
-      XCTAssertTrue(newWindow.waitForExistence(timeout: 10), "The File menu has no New Window")
+      XCTAssertTrue(newWindow.appears(within: 10), "The File menu has no New Window")
       XCTAssertFalse(newWindow.isEnabled, "New Window is enabled during onboarding")
       // The engine removes Chromium's item, which shows until a profile loads.
       XCTAssertFalse(
@@ -124,12 +124,12 @@ final class OnboardingTests: NativeWindowTestCase {
 
     // View › Hide Toolbar disabled: onboarding's last screen makes its choice.
     let view = browser.ui.menuBars.menuBarItems["View"]
-    if view.waitForExistence(timeout: 10) {
+    if view.appears(within: 10) {
       view.click()
       let toolbar = browser.ui.menuBars.menuItems.matching(
         NSPredicate(format: "title IN %@", ["Hide Toolbar", "Show Toolbar"])
       ).firstMatch
-      XCTAssertTrue(toolbar.waitForExistence(timeout: 10), "The View menu has no Hide Toolbar")
+      XCTAssertTrue(toolbar.appears(within: 10), "The View menu has no Hide Toolbar")
       XCTAssertFalse(toolbar.isEnabled, "Hide Toolbar is enabled during onboarding")
       browser.ui.typeKey(.escape, modifierFlags: [])
     }
@@ -153,12 +153,12 @@ final class OnboardingTests: NativeWindowTestCase {
   func testGetStartedKeepsTheSidebarAndBlockingChosen() async throws {
     let browser = try await startFirstRun()
     try await browser.finishOnboarding(sidebar: true, blockingCookieBanners: true)
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
+    try require(browser.nativeWindow.appears(within: 30), "Get Started showed no browser window")
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding's window stayed open")
     XCTAssertFalse(browser.element("clair.toolbar").exists, "The window shows a toolbar with Sidebar chosen")
 
     try await relaunch(browser, waitsForPage: true)
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "The relaunch showed no browser window")
+    try require(browser.nativeWindow.appears(within: 30), "The relaunch showed no browser window")
     XCTAssertFalse(browser.onboardingWindow.exists, "Onboarding showed again after Get Started")
     try browser.openPrivacyPage()
     for category in ["ads", "trackers", "cookieBanners"] {
@@ -174,7 +174,7 @@ final class OnboardingTests: NativeWindowTestCase {
   private func importArc(_ browser: Browser) async throws -> String {
     try browser.clickOnboarding("clair.onboarding.next")
     let card = browser.onboardingElement("clair.importSource.arc")
-    try require(card.waitForExistence(timeout: 15), "The import screen has no Arc card")
+    try require(card.appears(within: 15), "The import screen has no Arc card")
     card.click()
     try browser.clickOnboarding("clair.dialogDefault")
     let details = await Harness.wait(for: 15) { browser.onboardingTitle == "Import from Arc" }
@@ -245,7 +245,7 @@ final class OnboardingTests: NativeWindowTestCase {
     try browser.clickOnboarding("clair.onboarding.continue")
     try browser.clickOnboarding("clair.onboarding.privacyContinue")
     try browser.clickOnboarding("clair.onboarding.getStarted")
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Get Started showed no browser window")
+    try require(browser.nativeWindow.appears(within: 30), "Get Started showed no browser window")
     try await expectTodayTabs(browser, "after Get Started")
     let space = browser.spaceName
 

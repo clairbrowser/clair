@@ -9,9 +9,9 @@ extension Browser {
   func openPrivacyPage() throws {
     ui.typeKey(",", modifierFlags: .command)
     let page = ui.toolbars.buttons["Privacy"]
-    try require(page.waitForExistence(timeout: 15), "Settings has no Privacy page")
+    try require(page.appears(within: 15), "Settings has no Privacy page")
     page.click()
-    try require(ui.windows["Privacy"].waitForExistence(timeout: 10), "The Privacy page didn't open")
+    try require(ui.windows["Privacy"].appears(within: 10), "The Privacy page didn't open")
   }
 
   /// The Privacy page's switch for a category.
@@ -365,7 +365,7 @@ final class ContentBlockingTests: NativeWindowTestCase {
     _ = try await tab.evaluate("window.before = true")
     browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
     let toggle = browser.ui.descendants(matching: .any).matching(identifier: "clair.blockAds").firstMatch
-    try require(toggle.waitForExistence(timeout: 10), "The Site Control Center has no Block Ads & Trackers")
+    try require(toggle.appears(within: 10), "The Site Control Center has no Block Ads & Trackers")
     XCTAssertEqual(PeekTests.isOn(toggle), true, "The switch is off on a site that isn't excluded")
     toggle.click()
     let reloaded = await Harness.wait(for: 15) {

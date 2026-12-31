@@ -20,7 +20,7 @@ extension Browser {
     row.rightClick()
     defer { ui.typeKey(.escape, modifierFlags: []) }
     let menu = ui.menus.containing(NSPredicate(format: "title == 'Copy Link'")).firstMatch
-    guard menu.waitForExistence(timeout: 5) else { return [] }
+    guard menu.appears(within: 5) else { return [] }
     var titles = menu.children(matching: .menuItem).allElementsBoundByIndex.map { $0.title.isEmpty ? "|" : $0.title }
     // AppKit appends a section of its own to a context menu, whose items
     // are hidden but whose divider XCUITest lists.
@@ -48,7 +48,7 @@ final class TabSwitcherTests: NativeWindowTestCase {
       for _ in 0..<tabs {
         browser.ui.typeKey(.tab, modifierFlags: .control)
       }
-      result.appeared = browser.tabSwitcher.waitForExistence(timeout: 5)
+      result.appeared = browser.tabSwitcher.appears(within: 5)
       let cards = browser.switcherCards
       result.labels = cards.map(\.label)
       result.selected = cards.firstIndex(where: \.isSelected)

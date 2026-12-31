@@ -26,7 +26,7 @@ final class DialogTests: NativeWindowTestCase {
 
   private func askToInstall(from tab: DevToolsSession, browser: Browser) async throws {
     _ = try await tab.evaluate("location.href = '\(fixture.baseURL)/install-prompt.crx'; 1")
-    try require(browser.dialog.waitForExistence(timeout: 30), "The CRX didn't ask to install")
+    try require(browser.dialog.appears(within: 30), "The CRX didn't ask to install")
   }
 
   /// The install dialog is a sheet that blocks clicks and keys in its own
@@ -80,7 +80,7 @@ final class DialogTests: NativeWindowTestCase {
     otherWindow.click()
     otherWindow.element.typeKey("t", modifierFlags: .command)
     XCTAssertTrue(
-      otherWindow.element("clair.commandBarField").waitForExistence(timeout: 10),
+      otherWindow.element("clair.commandBarField").appears(within: 10),
       "The other window doesn't respond while the dialog shows")
     browser.ui.typeKey(.escape, modifierFlags: [])
     XCTAssertTrue(dialog.exists, "Esc in the other window closed the dialog")
@@ -91,7 +91,7 @@ final class DialogTests: NativeWindowTestCase {
     otherWindow.element.buttons[XCUIIdentifierCloseWindow].click()
     _ = try await browser.waitForNativeWindows(1)
     browser.dialogButton("clair.dialogDefault").click()
-    let installed = browser.element("clair.extensionAction").waitForExistence(timeout: 30)
+    let installed = browser.element("clair.extensionAction").appears(within: 30)
     XCTAssertTrue(installed, "Add Extension didn't install the extension")
     XCTAssertFalse(browser.dialog.exists, "The dialog stayed open")
   }
@@ -124,7 +124,7 @@ final class DialogTests: NativeWindowTestCase {
 
     let asked = try await page.evaluate("askToRemove('\(target)')") as? String
     try require(asked == "asked", "The remover didn't ask: \(asked ?? "nil")")
-    try require(browser.dialog.waitForExistence(timeout: 30), "chrome.management.uninstall didn't show a dialog")
+    try require(browser.dialog.appears(within: 30), "chrome.management.uninstall didn't show a dialog")
     let dialog = browser.dialog
     XCTAssertTrue(dialog.staticTexts["Remove “\(target)” from Clair?"].exists, "The dialog's title is wrong")
     XCTAssertTrue(
@@ -146,7 +146,7 @@ final class DialogTests: NativeWindowTestCase {
 
     // An extension removing itself isn't named.
     _ = try await page.evaluate("askToRemoveSelf()")
-    try require(browser.dialog.waitForExistence(timeout: 30), "chrome.management.uninstallSelf didn't show a dialog")
+    try require(browser.dialog.appears(within: 30), "chrome.management.uninstallSelf didn't show a dialog")
     XCTAssertTrue(
       browser.dialog.staticTexts["Remove “\(requester)” from Clair?"].exists, "The self-removal dialog's title is wrong")
     XCTAssertFalse(

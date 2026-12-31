@@ -11,9 +11,9 @@ extension Browser {
   func openProfilesPage() throws {
     ui.typeKey(",", modifierFlags: .command)
     let page = ui.toolbars.buttons["Profiles"]
-    try require(page.waitForExistence(timeout: 15), "Settings has no Profiles page")
+    try require(page.appears(within: 15), "Settings has no Profiles page")
     page.click()
-    try require(ui.windows["Profiles"].waitForExistence(timeout: 10), "The Profiles page didn't open")
+    try require(ui.windows["Profiles"].appears(within: 10), "The Profiles page didn't open")
   }
 
   /// The Profiles list's rows, in order, as "name" or "name, 2 Spaces".
@@ -61,11 +61,11 @@ extension Browser {
   func choose(_ title: String, from popup: XCUIElement) async throws {
     popup.click()
     if let item = await shownMenuItem(title) {
-      item.click()
+      try choose(item)
       return
     }
     popup.click()
-    try await openMenuItem(title).click()
+    try choose(await openMenuItem(title))
   }
 
   /// Types `name` into the open dialog's field and presses its default
@@ -83,7 +83,7 @@ extension Browser {
   /// Adds a profile from Settings › Profiles, which must be open.
   func addProfile(_ name: String) async throws {
     settingsElement("clair.profilesAdd").click()
-    try require(dialog.waitForExistence(timeout: 10), "Add didn't ask for a name")
+    try require(dialog.appears(within: 10), "Add didn't ask for a name")
     let create = dialogElement("clair.dialogDefault")
     XCTAssertFalse(create.isEnabled, "Create Profile is on before a name is typed")
     try answerDialog(field: "clair.newProfileName", with: name)
@@ -96,7 +96,7 @@ extension Browser {
   func createSpace(_ name: String, profile: String? = nil) async throws {
     try chooseSpacesItem("New Space…")
     let field = element("clair.newSpaceName")
-    try require(field.waitForExistence(timeout: 10), "The New Space form didn't open")
+    try require(field.appears(within: 10), "The New Space form didn't open")
     field.click()
     field.typeText(name)
     if let profile {
@@ -116,7 +116,7 @@ extension Browser {
     element("clair.spaceHeader").rightClick()
     let menu = try await openMenuItem("Set Profile")
     menu.hover()
-    try await openMenuItem(profile).click()
+    try choose(await openMenuItem(profile))
   }
 
   /// Whether `tab`'s page sees the cookie the cookie page sets.
@@ -175,7 +175,7 @@ final class ProfilesTests: NativeWindowTestCase {
     let home = try await browser.open(counter("home"))
     home.close()
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     try await browser.createSpace("Work", profile: "Work")
     // Before anything is downloaded: never to the user's own Downloads.
     let work = try await browser.open("chrome://settings/downloads")
@@ -228,7 +228,7 @@ final class ProfilesTests: NativeWindowTestCase {
 
     // A file the server doesn't have, whose error page is HTML, and one that would
     // be saved over itself, which never gets a file's name.
-    browser.card.hover()
+    browser.cardPoint(0.5, 0.5).hover()
     _ = try await work.evaluate(
       "document.body.insertAdjacentHTML('beforeend', '<a id=missing href=\"/missing.bin\" download>'); "
         + "document.getElementById('missing').click(); 1")
@@ -262,7 +262,7 @@ final class ProfilesTests: NativeWindowTestCase {
       "The newest download isn't last: \(browser.downloadRows[3].label)")
     browser.downloadRows[0].rightClick()
     let remove = browser.ui.menuItems["Remove from List"]
-    try require(remove.waitForExistence(timeout: 5), "The PDF's row has no menu")
+    try require(remove.appears(within: 5), "The PDF's row has no menu")
     remove.click()
     // The older one takes its row, and isn't taken for the file it leaves behind.
     let removed = await Harness.wait(for: 15) { browser.downloadRows.first?.label.hasPrefix("renamed.pdf") == true }
@@ -299,7 +299,7 @@ final class ProfilesTests: NativeWindowTestCase {
 
     // Rename.
     browser.settingsElement("clair.profilesRename").click()
-    try require(browser.dialog.waitForExistence(timeout: 10), "Rename didn't open its dialog")
+    try require(browser.dialog.appears(within: 10), "Rename didn't open its dialog")
     try browser.answerDialog(field: "clair.renameProfileName", with: "Office")
     let renamed = await Harness.wait(for: 15) { browser.profileRow("Office") != nil }
     XCTAssertTrue(renamed, "The profile wasn't renamed")
@@ -308,7 +308,7 @@ final class ProfilesTests: NativeWindowTestCase {
     let folders = try FileManager.default.contentsOfDirectory(atPath: browser.dataDirectory.path)
     browser.profileRow("Office")?.click()
     browser.settingsElement("clair.profilesRemove").click()
-    try require(browser.dialog.waitForExistence(timeout: 10), "Remove didn't ask")
+    try require(browser.dialog.appears(within: 10), "Remove didn't ask")
     let field = browser.dialogElement("clair.deleteProfileName")
     field.click()
     field.typeText("Office")
@@ -405,7 +405,7 @@ final class ProfilesTests: NativeWindowTestCase {
     _ = await browser.waitForActiveRow("Counter staying")
     try await moveRow("Counter home", to: "Work", in: browser)
     let notice = browser.element("clair.tabMoved")
-    XCTAssertTrue(notice.waitForExistence(timeout: 10), "Moving another tab showed no notice")
+    XCTAssertTrue(notice.appears(within: 10), "Moving another tab showed no notice")
     XCTAssertEqual(notice.value as? String, "Tab was moved to Work", "The notice doesn't name Work")
     XCTAssertEqual(browser.spaceName, "Home", "Moving another tab left Home")
 
@@ -466,7 +466,7 @@ final class ProfilesTests: NativeWindowTestCase {
     defer { inWork.close() }
     _ = await browser.waitForActiveRow("Counter work")
     try await browser.setProfileFromHeader(Self.defaultProfile)
-    try require(browser.dialog.waitForExistence(timeout: 10), "A Space with a tab didn't ask")
+    try require(browser.dialog.appears(within: 10), "A Space with a tab didn't ask")
     browser.dialogElement("clair.dialogCancel").click()
     XCTAssertEqual(browser.tabTitles, ["Counter work"], "Cancel changed Work's tabs")
 
@@ -483,7 +483,7 @@ final class ProfilesTests: NativeWindowTestCase {
     asks.close()
     checker.close()
     try await browser.setProfileFromHeader("Work")
-    try require(browser.dialog.waitForExistence(timeout: 10), "A Space with tabs didn't ask")
+    try require(browser.dialog.appears(within: 10), "A Space with tabs didn't ask")
     browser.dialogElement("clair.dialogDefault").click()
     let reopened = await browser.waitForTabs(30) { $0 == before }
     XCTAssertTrue(reopened, "Home doesn't list the same tabs in order: \(browser.tabTitles) vs \(before)")
@@ -538,7 +538,7 @@ final class ProfilesTests: NativeWindowTestCase {
     // The submenu's own item: the Spaces menu has one of the same title.
     let item = move.menuItems[space]
     try require(item.appears(within: 5), "Move to doesn't list \(space)")
-    item.click()
+    try browser.choose(item)
   }
 
   /// Changing the profile of a Space two windows show swaps both, including
@@ -564,7 +564,7 @@ final class ProfilesTests: NativeWindowTestCase {
     try require(still, "The other window doesn't show a still of Counter home")
     let before = taker.tabTitles
     try await browser.setProfileFromHeader("Work")
-    try require(browser.dialog.waitForExistence(timeout: 10), "A Space with tabs didn't ask")
+    try require(browser.dialog.appears(within: 10), "A Space with tabs didn't ask")
     browser.dialogElement("clair.dialogDefault").click()
     // Both windows show Home in Work's profile and list its rows alike: the
     // reopened ones, and no other. The one that showed the still shows no tab,
@@ -583,7 +583,7 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertTrue(empty, "The window that showed the still shows \(other.activeRow ?? "a page")")
     XCTAssertFalse(other.showsStill || taker.showsStill, "A window shows a still")
     XCTAssertTrue(
-      other.element("clair.commandBarField").waitForExistence(timeout: 5), "The still's end opened no command bar")
+      other.element("clair.commandBarField").appears(within: 5), "The still's end opened no command bar")
   }
 
   /// In full screen, Work covers Home's full-screen window. When Home's
@@ -780,7 +780,7 @@ final class ProfilesTests: NativeWindowTestCase {
     windowB.click()
     browser.ui.typeKey("w", modifierFlags: [.command, .shift])
     _ = try await browser.waitForNativeWindows(1)
-    XCTAssertFalse(browser.ui.buttons["Leave"].waitForExistence(timeout: 3), "Closing B asked about a page")
+    XCTAssertFalse(browser.ui.buttons["Leave"].appears(within: 3), "Closing B asked about a page")
     let workKept = await browser.waitForTabs { $0.contains("Counter w") }
     XCTAssertTrue(workKept, "A's Work doesn't list Counter w: \(browser.tabTitles)")
     browser.ui.typeKey("1", modifierFlags: .control)
@@ -845,7 +845,7 @@ final class ProfilesTests: NativeWindowTestCase {
     try JSONSerialization.data(withJSONObject: state).write(to: localState)
 
     try await browser.start()
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
     try browser.openProfilesPage()
     let labels = await Harness.wait(for: 15) {
       browser.profileRows.map(\.label) == ["\(Self.defaultProfile), 2 Spaces", "Work"]
@@ -900,7 +900,7 @@ final class ProfilesTests: NativeWindowTestCase {
     try browser.openProfilesPage()
     browser.profileRow("Work")?.click()
     let popup = browser.settingsElement("clair.downloadLocation")
-    try require(popup.waitForExistence(timeout: 10), "The page has no Download location")
+    try require(popup.appears(within: 10), "The page has no Download location")
     // Profiles save to their download folder without asking by default: Work
     // asks instead, and the default profile goes on saving without asking.
     try await browser.choose("Ask every time", from: popup)
@@ -940,18 +940,18 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertEqual(homeAsks, false, "Work's Ask every time applied to the default profile")
 
     // The Extensions menu acts for the shown Space's profile.
-    func manageExtensions() {
+    func manageExtensions() throws {
       browser.ui.menuBars.menuBarItems["Extensions"].click()
-      browser.ui.menuItems["Manage Extensions…"].click()
+      try browser.choose(browser.ui.menuItems["Manage Extensions…"])
     }
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
-    manageExtensions()
+    try manageExtensions()
     let inWork = await browser.waitForTabs(30) { $0.contains("Extensions") }
     XCTAssertTrue(inWork, "Manage Extensions… didn't open in Work: \(browser.tabTitles)")
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
-    manageExtensions()
+    try manageExtensions()
     let inHome = await browser.waitForTabs(30) { $0.contains("Extensions") }
     XCTAssertTrue(inHome, "Manage Extensions… didn't open in Home: \(browser.tabTitles)")
     // One page per profile: within one profile Chromium would reuse its tab.
@@ -980,7 +980,7 @@ final class ProfilesTests: NativeWindowTestCase {
 
     browser.nativeWindow.buttons[XCUIIdentifierCloseWindow].click()
     let cancel = browser.ui.buttons["Cancel"]
-    try require(cancel.waitForExistence(timeout: 15), "Closing the window didn't ask about Home's page")
+    try require(cancel.appears(within: 15), "Closing the window didn't ask about Home's page")
     XCTAssertEqual(browser.spaceName, "Home", "The page asked without its Space shown")
     cancel.click()
     try await Task.sleep(for: .seconds(2))
@@ -1010,7 +1010,7 @@ final class ProfilesTests: NativeWindowTestCase {
     let backHome = await browser.waitForSpace("Home")
     try require(backHome, "Ctrl+1 didn't show Home: \(browser.spaceName)")
     browser.nativeWindow.buttons[XCUIIdentifierCloseWindow].click()
-    try require(cancel.waitForExistence(timeout: 15), "Closing the window didn't ask about Home's page again")
+    try require(cancel.appears(within: 15), "Closing the window didn't ask about Home's page again")
     cancel.click()
     try await Task.sleep(for: .seconds(2))
     let count = try await workCounter.evaluate("window.counter") as? Double
@@ -1026,7 +1026,7 @@ final class ProfilesTests: NativeWindowTestCase {
     _ = await browser.waitForSpace("Work")
     browser.nativeWindow.buttons[XCUIIdentifierCloseWindow].click()
     let leave = browser.ui.buttons["Leave"]
-    try require(leave.waitForExistence(timeout: 15), "Closing the window again didn't ask about Home's page")
+    try require(leave.appears(within: 15), "Closing the window again didn't ask about Home's page")
     XCTAssertEqual(browser.spaceName, "Home", "The page asked without its Space shown")
     leave.click()
     let closed = await Harness.wait(for: 30) { try await browser.pageTargets().isEmpty }
@@ -1082,7 +1082,7 @@ final class ProfilesTests: NativeWindowTestCase {
     tab.close()
     browser.nativeWindow.click()
     browser.ui.typeKey("q", modifierFlags: .command)
-    try require(browser.dialog.waitForExistence(timeout: 10), "Cmd+Q didn't ask before quitting")
+    try require(browser.dialog.appears(within: 10), "Cmd+Q didn't ask before quitting")
     browser.dialogButton("clair.dialogCancel").click()
     try await Task.sleep(for: .seconds(2))
     XCTAssertNotNil(try browser.runningProcessID(), "Cancel quit Clair")
@@ -1094,7 +1094,7 @@ final class ProfilesTests: NativeWindowTestCase {
     let quitItem = browser.clairMenuItem(titled: "Quit Clair")
     try require(quitItem.appears(within: 10), "The Clair menu has no Quit Clair item")
     quitItem.click()
-    try require(browser.dialog.waitForExistence(timeout: 10), "Quit Clair didn't ask before quitting")
+    try require(browser.dialog.appears(within: 10), "Quit Clair didn't ask before quitting")
     browser.dialogButton("clair.dialogLeading").click()
     let quit = await Harness.wait(for: 30) { try browser.runningProcessID() == nil }
     try require(quit, "Always quit didn't quit")
@@ -1105,7 +1105,7 @@ final class ProfilesTests: NativeWindowTestCase {
     XCTAssertEqual(warns, false, "Always quit didn't turn Warn before quitting off")
 
     try await browser.start()
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
     browser.nativeWindow.click()
     browser.ui.typeKey("q", modifierFlags: .command)
     let quitAtOnce = await Harness.wait(for: 15) { try browser.runningProcessID() == nil }

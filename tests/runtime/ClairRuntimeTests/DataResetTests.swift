@@ -11,14 +11,14 @@ extension Browser {
   func openDataResetDialog() throws {
     ui.typeKey(",", modifierFlags: .command)
     let page = ui.toolbars.buttons["Advanced"]
-    try require(page.waitForExistence(timeout: 15), "Settings has no Advanced page")
+    try require(page.appears(within: 15), "Settings has no Advanced page")
     page.click()
     let window = ui.windows["Advanced"]
-    try require(window.waitForExistence(timeout: 10), "The Advanced page didn't open")
+    try require(window.appears(within: 10), "The Advanced page didn't open")
     let button = window.descendants(matching: .any).matching(identifier: "clair.deleteAllDataButton").firstMatch
-    try require(button.waitForExistence(timeout: 10), "The Advanced page has no Delete All Data & Reset…")
+    try require(button.appears(within: 10), "The Advanced page has no Delete All Data & Reset…")
     button.click()
-    try require(dialog.waitForExistence(timeout: 10), "Delete All Data & Reset… didn't ask")
+    try require(dialog.appears(within: 10), "Delete All Data & Reset… didn't ask")
     XCTAssertTrue(dialog.staticTexts["Delete all data and reset Clair?"].exists, "The dialog isn't the reset's")
   }
 
@@ -132,7 +132,7 @@ final class DataResetTests: NativeWindowTestCase {
     let before = Set(try await browser.pageTargets().map(\.id))
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let window = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
-    try require(window.waitForExistence(timeout: 30), "No incognito window opened")
+    try require(window.appears(within: 30), "No incognito window opened")
     var target: Browser.Target?
     let listed = await Harness.wait(for: 30) {
       target = try await browser.pageTargets().first { !before.contains($0.id) }
@@ -177,7 +177,7 @@ final class DataResetTests: NativeWindowTestCase {
     try Harness.setShowsToolbar(false)
     try await browser.start()
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
 
     let downloads = try await browser.allowDownloads(to: browser.workDirectory.appending(path: "downloads"))
     defer { downloads.close() }
@@ -275,7 +275,7 @@ final class DataResetTests: NativeWindowTestCase {
     let defaultsApp = try addWebApp("Clair Reset Test Default", madeIn: dataFolder.path)
 
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     browser.nativeWindow.buttons[XCUIIdentifierCloseWindow].click()
     let closed = await Harness.wait(for: 30) { try await browser.pageTargets().isEmpty }
     try require(closed, "The window didn't close")

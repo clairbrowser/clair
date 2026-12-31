@@ -23,7 +23,7 @@ final class FindTests: NativeWindowTestCase {
   /// Opens find with Cmd+F, and types `text` where the keyboard is.
   private func find(_ text: String, in browser: Browser) throws {
     browser.ui.typeKey("f", modifierFlags: .command)
-    try require(field(browser).waitForExistence(timeout: 10), "Cmd+F didn't open the find field")
+    try require(field(browser).takesKeyboard(within: 10), "Cmd+F didn't open the find field")
     browser.ui.typeText(text)
   }
 
@@ -119,7 +119,7 @@ final class FindTests: NativeWindowTestCase {
 
     try await selectFirstWord(in: browser, first)
     browser.ui.typeKey("f", modifierFlags: .command)
-    try require(field(browser).waitForExistence(timeout: 10), "Cmd+F didn't open the find field")
+    try require(field(browser).appears(within: 10), "Cmd+F didn't open the find field")
     let shown = await Harness.wait(for: 10) { self.text(browser) == "clair" }
     XCTAssertTrue(shown, "Cmd+F didn't show the page's selection: \(text(browser))")
     let selectionCounted = await waitForResult(browser, "1 of 3")
@@ -148,7 +148,7 @@ final class FindTests: NativeWindowTestCase {
     // or not: Cmd+A, so that typing replaces it.
     _ = try await first.evaluate("document.title = 'Find first'")
     browser.ui.typeKey("f", modifierFlags: .command)
-    try require(field(browser).waitForExistence(timeout: 10), "Cmd+F didn't open the find field in the first tab")
+    try require(field(browser).takesKeyboard(within: 10), "Cmd+F didn't open the find field in the first tab")
     browser.ui.typeKey("a", modifierFlags: .command)
     browser.ui.typeText("clair")
     try require(
@@ -179,7 +179,7 @@ final class FindTests: NativeWindowTestCase {
 
     // Back to the first tab, left with the keyboard in its page.
     try await show("Find first", first)
-    try require(field(browser).waitForExistence(timeout: 10), "The first tab's find field doesn't show")
+    try require(field(browser).appears(within: 10), "The first tab's find field doesn't show")
     let pageKept = await Harness.wait(for: 10) {
       try await first.evaluate("document.hasFocus()") as? Bool == true
     }

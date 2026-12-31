@@ -35,7 +35,7 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     let browser = try await startBrowser(environment: Self.hourSeconds)
     let tab = try await browser.open(url(page))
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     return (browser, tab)
   }
 
@@ -43,7 +43,7 @@ final class TabAutoCloseTests: NativeWindowTestCase {
   func relaunch(_ browser: Browser) async throws {
     try await browser.start(environment: Self.hourSeconds)
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
   }
 
   func isOpen(_ browser: Browser, _ suffix: String) async throws -> Bool {
@@ -153,14 +153,16 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let incognito = await Harness.wait(for: 30) { browser.nativeWindows.count == 2 }
     try require(incognito, "No incognito window opened")
-    browser.ui.typeText(url("index.html?private-a") + "\n")
+    browser.ui.paste(url("index.html?private-a"))
+    browser.ui.typeText("\n")
     let first = await browser.waitForTarget("index.html?private-a")
     try require(first, "The incognito window didn't open its first page")
     browser.ui.typeKey("t", modifierFlags: .command)
     let field = browser.ui.descendants(matching: .any).matching(identifier: "clair.commandBarField").firstMatch
     let ready = await Harness.wait(for: 15) { field.exists && field.isHittable }
     try require(ready, "Cmd+T didn't open the command bar in the incognito window")
-    browser.ui.typeText(url("index.html?private-b") + "\n")
+    browser.ui.paste(url("index.html?private-b"))
+    browser.ui.typeText("\n")
     let second = await browser.waitForTarget("index.html?private-b")
     try require(second, "The incognito window didn't open its second page")
     let privateIdleSince = Date.now
@@ -181,9 +183,9 @@ final class TabAutoCloseTests: NativeWindowTestCase {
     // "Automatically close unpinned tabs row" and "… preference").
     browser.ui.typeKey(",", modifierFlags: .command)
     let general = browser.ui.windows["General"]
-    try require(general.waitForExistence(timeout: 15), "Settings didn't open on General")
+    try require(general.appears(within: 15), "Settings didn't open on General")
     let picker = general.popUpButtons.matching(identifier: "clair.autoCloseTabsPicker").firstMatch
-    try require(picker.waitForExistence(timeout: 10), "General has no Automatically close unpinned tabs menu")
+    try require(picker.appears(within: 10), "General has no Automatically close unpinned tabs menu")
     XCTAssertEqual(picker.value as? String, "Off", "The menu doesn't show the stored Off")
     XCTAssertTrue(
       picker.label == "Automatically close unpinned tabs"
@@ -194,7 +196,7 @@ final class TabAutoCloseTests: NativeWindowTestCase {
 
     // "Shortening the time": 12 hours, chosen while Clair runs.
     picker.click()
-    picker.menuItems["12 hours"].click()
+    try browser.choose(picker.menuItems["12 hours"])
     let chosen = await Harness.wait(for: 5) { try Harness.autoCloseHours() == 12 }
     XCTAssertTrue(chosen, "Choosing 12 hours didn't store 12")
     let closed = await Harness.wait(for: 30) {

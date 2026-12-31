@@ -28,7 +28,7 @@ final class MediaPlayerTests: NativeWindowTestCase {
     XCTAssertFalse(button.exists, "A card shows before anything plays")
 
     _ = try await media.evaluate("media.play().then(() => 1)")
-    try require(button.waitForExistence(timeout: 15), "No card for a background tab that plays")
+    try require(button.appears(within: 15), "No card for a background tab that plays")
     XCTAssertEqual(button.label, "Pause")
     XCTAssertFalse(browser.element("clair.mediaPlayer.next").isEnabled, "Next isn't dimmed for a page without tracks")
 
@@ -75,7 +75,7 @@ final class MediaPlayerTests: NativeWindowTestCase {
     let goneAfterEnd = await Harness.wait(for: 15) { !button.exists }
     try require(goneAfterEnd, "The card stays after its media ended")
     _ = try await media.evaluate("media.loop = true; media.play().then(() => 1)")
-    try require(button.waitForExistence(timeout: 15), "No card once the page plays again")
+    try require(button.appears(within: 15), "No card once the page plays again")
 
     try await media.navigate(to: url("index.html?left"))
     let gone = await Harness.wait(for: 15) { !button.exists }

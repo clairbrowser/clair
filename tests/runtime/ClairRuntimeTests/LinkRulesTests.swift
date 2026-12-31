@@ -11,9 +11,9 @@ extension Browser {
   func openLinksPage() throws {
     ui.typeKey(",", modifierFlags: .command)
     let page = ui.toolbars.buttons["Links"]
-    try require(page.waitForExistence(timeout: 15), "Settings has no Links page")
+    try require(page.appears(within: 15), "Settings has no Links page")
     page.click()
-    try require(ui.windows["Links"].waitForExistence(timeout: 10), "The Links page didn't open")
+    try require(ui.windows["Links"].appears(within: 10), "The Links page didn't open")
   }
 
   /// Chooses "Link Rules…" on the Links page, which must be open, and waits
@@ -24,7 +24,7 @@ extension Browser {
     // The page was waited for when it opened.
     try require(button.appears(within: 10), "The Links page has no Link Rules… button")
     button.click()
-    try require(dialog.waitForExistence(timeout: 10), "Link Rules… didn't open the dialog")
+    try require(dialog.appears(within: 10), "Link Rules… didn't open the dialog")
   }
 
   func closeLinksPage() {
@@ -63,7 +63,7 @@ extension Browser {
     guard let row = linkRuleRows.last else { throw HarnessError("The new row is gone") }
     let field = linkRulePart("clair.linkRuleText", of: row)
     field.click()
-    field.typeText(text)
+    field.paste(text)
     if match != "URLs containing" {
       try await choose(match, from: linkRulePart("clair.linkRuleMatch", of: row))
     }
@@ -296,7 +296,7 @@ final class LinkRulesTests: NativeWindowTestCase {
       clair["link_rules"] = stored
     }
     try await browser.start()
-    try require(browser.nativeWindow.waitForExistence(timeout: 60), "Clair didn't come back")
+    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
     try browser.openLinksPage()
     try browser.openLinkRules()
     try require(
@@ -313,9 +313,9 @@ final class LinkRulesTests: NativeWindowTestCase {
     browser.ui.typeKey("2", modifierFlags: .control)
     _ = await browser.waitForSpace("Work")
     browser.element("clair.spaceHeader").rightClick()
-    browser.ui.menuItems["Rename Space…"].click()
+    try browser.choose(browser.ui.menuItems["Rename Space…"])
     let name = browser.element("clair.spaceNameField")
-    try require(name.waitForExistence(timeout: 5), "Rename Space… didn't show a field")
+    try require(name.takesKeyboard(within: 5), "Rename Space… didn't show a field")
     name.typeKey("a", modifierFlags: .command)
     name.typeText("Office\n")
     let renamed = await browser.waitForSpace("Office")

@@ -85,7 +85,7 @@ final class TabCloseTests: NativeWindowTestCase {
     let empty = await browser.waitForNoTab()
     try require(empty, "Closing the last open favorite didn't leave the window with no tab: \(browser.tabTitles)")
     XCTAssertTrue(
-      browser.element("clair.commandBarField").waitForExistence(timeout: 10), "The command bar didn't open")
+      browser.element("clair.commandBarField").appears(within: 10), "The command bar didn't open")
     browser.ui.typeKey("w", modifierFlags: .command)
     let closed = await Harness.wait(for: 15) { browser.visibleNativeWindowCount == 0 }
     try require(closed, "Cmd+W with no tab didn't close the window")
@@ -100,7 +100,7 @@ final class TabCloseTests: NativeWindowTestCase {
     let reopenedEmpty = await browser.waitForNoTab(seconds: 30)
     XCTAssertTrue(reopenedEmpty, "Work shows or lists a tab: \(browser.tabTitles)")
     XCTAssertTrue(
-      browser.element("clair.commandBarField").waitForExistence(timeout: 10), "The reopened window opened no command bar")
+      browser.element("clair.commandBarField").appears(within: 10), "The reopened window opened no command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
     browser.ui.typeKey("1", modifierFlags: .control)
     _ = await browser.waitForSpace("Home")
@@ -135,7 +135,7 @@ final class TabCloseTests: NativeWindowTestCase {
       XCTAssertEqual(browser.visibleNativeWindowCount, 1, "Closing \(what) closed the window")
       XCTAssertEqual(browser.spaceName, "Work", "Closing \(what) left Work")
       try require(
-        browser.element("clair.commandBarField").waitForExistence(timeout: 10),
+        browser.element("clair.commandBarField").appears(within: 10),
         "Closing \(what) didn't open the command bar")
       browser.ui.typeKey(.escape, modifierFlags: [])
     }
@@ -154,9 +154,10 @@ final class TabCloseTests: NativeWindowTestCase {
     try await openNewTabPage().close()
     browser.ui.typeKey("l", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.waitForExistence(timeout: 10), "Cmd+L didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+L didn't open the command bar")
     field.typeKey("a", modifierFlags: .command)
-    field.typeText("\(fixture.baseURL)/slow-page\n")
+    field.paste("\(fixture.baseURL)/slow-page")
+    field.typeText("\n")
     // The server has the request, which it answers 20 seconds later.
     let hits = try XCTUnwrap(URL(string: "\(fixture.baseURL)/hits?slow-page"))
     let loading = await Harness.wait(for: 10) {
@@ -217,7 +218,7 @@ final class TabCloseTests: NativeWindowTestCase {
     let stillEmpty = await browser.waitForNoTab()
     XCTAssertTrue(stillEmpty, "Switched back to, Work shows or lists a tab: \(browser.tabTitles)")
     try require(
-      browser.element("clair.commandBarField").waitForExistence(timeout: 10),
+      browser.element("clair.commandBarField").appears(within: 10),
       "Switching to Work, which lists no tab, didn't open the command bar")
     browser.ui.typeKey(.escape, modifierFlags: [])
 
@@ -278,7 +279,7 @@ final class TabCloseTests: NativeWindowTestCase {
     let askingPagesBefore = try await browser.newTabPageCount()
     browser.ui.typeKey("w", modifierFlags: .command)
     let cancel = browser.ui.buttons["Cancel"]
-    try require(cancel.waitForExistence(timeout: 15), "Closing the tab didn't ask about the page")
+    try require(cancel.appears(within: 15), "Closing the tab didn't ask about the page")
     cancel.click()
     try await Task.sleep(for: .seconds(1))
     XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
@@ -373,7 +374,7 @@ final class TabCloseTests: NativeWindowTestCase {
     browser.ui.activate()
     _ = try await removeActiveTab()
     let cancel = browser.ui.buttons["Cancel"]
-    try require(cancel.waitForExistence(timeout: 15), "Removing the tab didn't ask about the page")
+    try require(cancel.appears(within: 15), "Removing the tab didn't ask about the page")
     cancel.click()
     try await Task.sleep(for: .seconds(1))
     XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
@@ -383,7 +384,7 @@ final class TabCloseTests: NativeWindowTestCase {
     browser.ui.activate()
     _ = try await removeActiveTab()
     let leave = browser.ui.buttons["Leave"]
-    try require(leave.waitForExistence(timeout: 15), "Removing the tab again didn't ask about the page")
+    try require(leave.appears(within: 15), "Removing the tab again didn't ask about the page")
     leave.click()
     let onNext = await browser.waitForActiveRow("Counter next")
     XCTAssertTrue(onNext, "Leaving the page didn't show the next row: \(browser.activeRow ?? "none")")

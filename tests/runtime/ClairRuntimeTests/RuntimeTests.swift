@@ -80,7 +80,7 @@ final class AppTests: RuntimeTestCase {
     let browser = try await startBrowser(arguments: ["--force-first-run"], waitsForPage: false)
     try await browser.finishOnboarding()
     XCTAssertTrue(
-      browser.ui.menuBars.menuBarItems["View"].waitForExistence(timeout: 30), "Clair shows no menu bar")
+      browser.ui.menuBars.menuBarItems["View"].appears(within: 30), "Clair shows no menu bar")
     // Chromium opens its first run tabs with the first window.
     try await Task.sleep(for: .seconds(2))
     let firstRunTabs = try await browser.pageTargets().filter { $0.url.contains("ungoogled-first-run") }
@@ -93,7 +93,7 @@ final class AppTests: RuntimeTestCase {
     XCTAssertGreaterThan(height as? Double ?? 0, 0, "The test page has no rendered text")
     let shot = try await tab.send("Page.captureScreenshot")
     XCTAssertFalse(shot["data"] as? String ?? "" == "", "The page has no pixels")
-    XCTAssertTrue(browser.ui.windows.firstMatch.waitForExistence(timeout: 30), "Clair shows no window")
+    XCTAssertTrue(browser.ui.windows.firstMatch.appears(within: 30), "Clair shows no window")
 
     let result = try await tab.send("Page.navigate", ["url": "chrome://ungoogled-first-run"])
     XCTAssertNotNil(result["errorText"], "chrome://ungoogled-first-run loaded: \(result)")
@@ -104,7 +104,7 @@ final class AppTests: RuntimeTestCase {
   func testFirstLaunchOpensOnlyItsOwnTabInEnglish() async throws {
     let browser = try await startBrowser()
     XCTAssertTrue(
-      browser.ui.menuBars.menuBarItems["View"].waitForExistence(timeout: 30), "Chromium's menus aren't in English")
+      browser.ui.menuBars.menuBarItems["View"].appears(within: 30), "Chromium's menus aren't in English")
     // Chromium opens its command line's URLs with the first tab.
     try await Task.sleep(for: .seconds(2))
     let pages = try await browser.pageTargets()
@@ -115,23 +115,23 @@ final class AppTests: RuntimeTestCase {
     let browser = try await startBrowser(feed: upToDateFeed)
     browser.ui.activate()
     let clair = browser.ui.menuBars.menuBarItems["Clair"]
-    try require(clair.waitForExistence(timeout: 30), "There's no Clair menu")
+    try require(clair.appears(within: 30), "There's no Clair menu")
     clair.click()
     for title in ["About Clair", "Hide Clair", "Quit Clair", "Check for Updates…"] {
       XCTAssertTrue(
-        browser.clairMenuItem(titled: title).waitForExistence(timeout: 10),
+        browser.clairMenuItem(titled: title).appears(within: 10),
         "The Clair menu has no \(title) item")
     }
 
     // Settings… opens Clair's own window, not a chrome://settings tab.
     let settings = browser.clairMenuItem(titled: "Settings…")
-    try require(settings.waitForExistence(timeout: 10), "The Clair menu has no Settings… item")
+    try require(settings.appears(within: 10), "The Clair menu has no Settings… item")
     let items = browser.ui.menuBars.menuItems
     XCTAssertEqual(items.matching(NSPredicate(format: "title == %@", "Settings…")).count, 1)
     XCTAssertEqual(items.matching(NSPredicate(format: "title BEGINSWITH %@", "Preferences")).count, 0)
     settings.click()
     let window = browser.ui.windows["General"]
-    try require(window.waitForExistence(timeout: 10), "Settings… opened no window titled General")
+    try require(window.appears(within: 10), "Settings… opened no window titled General")
     for page in ["General", "Advanced"] {
       XCTAssertTrue(
         window.toolbars.descendants(matching: .any)[page].exists, "The Settings window has no \(page) page")
@@ -327,7 +327,7 @@ final class UpdateMenuTests: RuntimeTestCase {
     try require(both, "The second window didn't open")
     for window in windows.allElementsBoundByIndex {
       XCTAssertTrue(
-        browser.element("clair.updateBanner", in: window).waitForExistence(timeout: 10),
+        browser.element("clair.updateBanner", in: window).appears(within: 10),
         "A window has no update banner")
     }
 
@@ -340,10 +340,10 @@ final class UpdateMenuTests: RuntimeTestCase {
     try require(one, "The second window didn't close")
     makeKey(windows.firstMatch, of: browser.ui)
     let banner = browser.element("clair.updateBanner")
-    try require(banner.waitForExistence(timeout: 10), "There's no update banner")
+    try require(banner.appears(within: 10), "There's no update banner")
     banner.hover()
     let restart = browser.element("clair.updateBanner.restart")
-    try require(restart.waitForExistence(timeout: 10), "Hovering the banner showed no Restart and Update")
+    try require(restart.appears(within: 10), "Hovering the banner showed no Restart and Update")
     let oldProcess = try browser.runningProcessID()
     restart.click()
     try await waitForRelaunch(of: browser, from: oldProcess, within: 120)
@@ -353,15 +353,15 @@ final class UpdateMenuTests: RuntimeTestCase {
     // doesn't follow.
     let relaunched = XCUIApplication(url: browser.appPath)
     let relaunchedWindow = relaunched.nativeWindowQuery.firstMatch
-    try require(relaunchedWindow.waitForExistence(timeout: 60), "The new version shows no window")
+    try require(relaunchedWindow.appears(within: 60), "The new version shows no window")
     makeKey(relaunchedWindow, of: relaunched)
     let complete = relaunched.descendants(matching: .any).matching(identifier: "clair.updateComplete").firstMatch
-    try require(complete.waitForExistence(timeout: 60), "The new version shows no \"Update Complete!\" card")
+    try require(complete.appears(within: 60), "The new version shows no \"Update Complete!\" card")
 
     // 4. See What's New opens the release page in a tab.
     let whatsNew = relaunched.descendants(matching: .any).matching(identifier: "clair.updateComplete.whatsNew")
       .firstMatch
-    try require(whatsNew.waitForExistence(timeout: 10), "The card has no See What's New")
+    try require(whatsNew.appears(within: 10), "The card has no See What's New")
     whatsNew.click()
     let release = "/releases/tag/v\(fixture.updateVersion)"
     var urls: [String] = []
@@ -372,15 +372,15 @@ final class UpdateMenuTests: RuntimeTestCase {
     XCTAssertTrue(opened, "No tab opened \(release): \(urls)")
 
     // 5. The card is gone.
-    XCTAssertTrue(complete.waitForNonExistence(timeout: 10), "See What's New didn't close the card")
+    XCTAssertTrue(complete.disappears(within: 10), "See What's New didn't close the card")
 
     // 6. It doesn't come back on the next launch.
     try await browser.quit()
     try await browser.start(feed: upToDateFeed)
     browser.ui.activate()
-    try require(browser.sidebar.waitForExistence(timeout: 30), "Clair shows no sidebar after relaunching")
+    try require(browser.sidebar.appears(within: 30), "Clair shows no sidebar after relaunching")
     XCTAssertFalse(
-      browser.element("clair.updateComplete").waitForExistence(timeout: 5),
+      browser.element("clair.updateComplete").appears(within: 5),
       "\"Update Complete!\" came back on the next launch")
   }
 }
@@ -578,7 +578,7 @@ final class IdleInstallTests: RuntimeTestCase {
 
     // An incognito window.
     browser.ui.activate()
-    try require(browser.ui.windows.firstMatch.waitForExistence(timeout: 30), "Clair shows no window")
+    try require(browser.ui.windows.firstMatch.appears(within: 30), "Clair shows no window")
     browser.ui.typeKey("n", modifierFlags: [.command, .shift])
     let opened = await Harness.wait(for: 30) { browser.ui.windows.count >= 2 }
     try require(opened, "No incognito window opened")

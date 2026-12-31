@@ -33,7 +33,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     let tab = try await browser.open(otherURL("link.html"))
     defer { tab.close() }
     browser.ui.activate()
-    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window")
     let balloon = browser.ui.descendants(matching: .any).matching(identifier: "clair.protectedMedia").firstMatch
     func arrive(_ step: String) async throws {
       try await tab.navigate(to: otherURL("link.html"))
@@ -54,7 +54,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     let page = browser.card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
 
     try await arrive("Arriving")
-    XCTAssertTrue(balloon.waitForExistence(timeout: 10), "Arriving at the service shows no balloon")
+    XCTAssertTrue(balloon.appears(within: 10), "Arriving at the service shows no balloon")
 
     browser.ui.typeKey(.escape, modifierFlags: [])
     var closed = await Harness.wait(for: 10) { !balloon.exists }
@@ -68,9 +68,9 @@ final class ProtectedMediaTests: NativeWindowTestCase {
 
     // Again after leaving.
     try await arrive("Coming back")
-    try require(balloon.waitForExistence(timeout: 10), "Coming back to the service shows no balloon")
+    try require(balloon.appears(within: 10), "Coming back to the service shows no balloon")
     browser.ui.descendants(matching: .any).matching(identifier: "clair.copyProtectedMediaLink").firstMatch.click()
-    XCTAssertTrue(browser.element("clair.copiedURL").waitForExistence(timeout: 5), "Copy Link shows no notice")
+    XCTAssertTrue(browser.element("clair.copiedURL").appears(within: 5), "Copy Link shows no notice")
     XCTAssertEqual(NSPasteboard.general.string(forType: .string), url("index.html"), "Copy Link copied something else")
     closed = await Harness.wait(for: 5) { !balloon.exists }
     XCTAssertTrue(closed, "Copy Link left the balloon")
@@ -83,7 +83,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     try require(listed, "The background tab isn't listed: \(browser.tabTitles)")
     XCTAssertFalse(balloon.exists, "A tab in the background shows the balloon")
     try XCTUnwrap(browser.tabRows.first { $0.label == Self.other }).click()
-    XCTAssertTrue(balloon.waitForExistence(timeout: 10), "Selecting the background tab shows no balloon")
+    XCTAssertTrue(balloon.appears(within: 10), "Selecting the background tab shows no balloon")
 
     // Its button's click opens the Site Control Center in its place, whose
     // switch turns the message off for the site.
@@ -91,10 +91,10 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     closed = await Harness.wait(for: 10) { !balloon.exists }
     XCTAssertTrue(closed, "Selecting another tab left the balloon")
     try await arrive("The Site Control Center")
-    try require(balloon.waitForExistence(timeout: 10), "The balloon to click past didn't show")
+    try require(balloon.appears(within: 10), "The balloon to click past didn't show")
     let toggle = browser.ui.descendants(matching: .any).matching(identifier: "clair.suggestSafari").firstMatch
     browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
-    try require(toggle.waitForExistence(timeout: 10), "The Site Control Center has no switch for the site")
+    try require(toggle.appears(within: 10), "The Site Control Center has no switch for the site")
     closed = await Harness.wait(for: 5) { !balloon.exists }
     XCTAssertTrue(closed, "The balloon shows with the Site Control Center")
     toggle.click()
@@ -104,7 +104,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     XCTAssertFalse(balloon.exists, "The message shows where it's turned off")
 
     browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
-    try require(toggle.waitForExistence(timeout: 10), "The Site Control Center lost its switch")
+    try require(toggle.appears(within: 10), "The Site Control Center lost its switch")
     toggle.click()
     browser.ui.typeKey(.escape, modifierFlags: [])
 
@@ -112,7 +112,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     // need the page painted. They come late, as the development Mac sometimes
     // doesn't paint a launch's first pages, with any build.
     try await arrive("Clicking away")
-    XCTAssertTrue(balloon.waitForExistence(timeout: 10), "The balloon to click away didn't show")
+    XCTAssertTrue(balloon.appears(within: 10), "The balloon to click away didn't show")
     await waitForPaint("Clicking away")
     _ = try await tab.evaluate("window.presses = 0; addEventListener('mousedown', () => presses++); true")
     page.click()
@@ -124,7 +124,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     // Esc closes it, and the page, whose view is new since the balloon opened,
     // has the keyboard.
     try await arrive("Typing")
-    XCTAssertTrue(balloon.waitForExistence(timeout: 10), "The balloon to close with Esc didn't show")
+    XCTAssertTrue(balloon.appears(within: 10), "The balloon to close with Esc didn't show")
     await waitForPaint("Typing")
     _ = try await tab.evaluate("window.keys = ''; addEventListener('keydown', (e) => keys += e.key); true")
     browser.ui.typeKey(.escape, modifierFlags: [])
@@ -161,7 +161,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     try await waitOut("performance.now()", "Asking as it loads")
     XCTAssertFalse(balloon.exists, "The message shows on a page that asked as it loaded")
     page.click()
-    XCTAssertTrue(balloon.waitForExistence(timeout: 15), "No balloon on a page that couldn't play")
+    XCTAssertTrue(balloon.appears(within: 15), "No balloon on a page that couldn't play")
     browser.ui.typeKey(.escape, modifierFlags: [])
     closed = await Harness.wait(for: 10) { !balloon.exists }
     XCTAssertTrue(closed, "Esc left the balloon on a page that couldn't play")
@@ -172,7 +172,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     let notice = browser.element("clair.protectedMediaNotice")
     let view = browser.ui.menuBars.menuBarItems["View"]
     view.click()
-    view.menuItems["Hide Toolbar"].click()
+    try browser.choose(view.menuItems["Hide Toolbar"])
     browser.ui.typeKey("s", modifierFlags: .command)
     let hidden = await Harness.wait(for: 10) { !browser.isSidebarInWindow }
     try require(hidden, "Cmd+S left the sidebar")
@@ -185,7 +185,7 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     // With them hidden, a known service has the notice.
     try await tab.navigate(to: otherURL("link.html"))
     try await tab.navigate(to: url("index.html"))
-    XCTAssertTrue(notice.waitForExistence(timeout: 5), "With no button to hang from, no notice shows")
+    XCTAssertTrue(notice.appears(within: 5), "With no button to hang from, no notice shows")
     XCTAssertFalse(balloon.exists, "The balloon shows with no button to hang from")
   }
 }

@@ -2,6 +2,7 @@
 // You can use, redistribute, and/or modify this source code under
 // the terms of the GPL-3.0 license that can be found in the LICENSE file.
 
+import AppKit
 import Foundation
 import XCTest
 
@@ -53,7 +54,7 @@ enum Harness {
     return (process.terminationStatus, String(decoding: data, as: UTF8.self))
   }
 
-  /// Waits for a condition, checking every half second. Returns whether it held.
+  /// Waits for a condition, checking every tenth of a second. Returns whether it held.
   static func wait(
     for seconds: TimeInterval, until condition: () async throws -> Bool
   ) async -> Bool {
@@ -62,7 +63,7 @@ enum Harness {
       if (try? await condition()) == true {
         return true
       }
-      try? await Task.sleep(for: .milliseconds(500))
+      try? await Task.sleep(for: .milliseconds(100))
     }
     return (try? await condition()) == true
   }
@@ -118,36 +119,73 @@ enum Harness {
   /// Autoupdate, Sparkle's state, and Clair's data. run.sh refuses to run
   /// anywhere this could reach someone's real data.
   static func reset() throws {
-    for name in ["Clair", "Autoupdate", "Updater"] {
-      try run("/usr/bin/pkill", ["-9", "-x", name])
+    // Named steps, so a slow set-up or tear-down says in the log what it
+    // waited for.
+    try XCTContext.runActivity(named: "End Clair and its updaters") { _ in
+      for name in ["Clair", "Autoupdate", "Updater"] {
+        try run("/usr/bin/pkill", ["-9", "-x", name])
+      }
     }
-    try run("/usr/bin/defaults", ["delete", bundleID])
-    let home = FileManager.default.homeDirectoryForCurrentUser
-    for path in [
-      "Library/Application Support/Clair",
-      "Library/Caches/Clair",
-      "Library/Caches/\(bundleID)",
-      "Library/HTTPStorages/\(bundleID)",
-      "Library/Preferences/\(bundleID).plist",
-    ] {
-      try? FileManager.default.removeItem(at: home.appending(path: path))
+    try XCTContext.runActivity(named: "Delete Clair's preferences") { _ in
+      _ = try run("/usr/bin/defaults", ["delete", bundleID])
     }
-    try run("/usr/bin/security", ["delete-generic-password", "-s", "Clair Safe Storage"])
+    XCTContext.runActivity(named: "Delete Clair's data") { _ in
+      let home = FileManager.default.homeDirectoryForCurrentUser
+      for path in [
+        "Library/Application Support/Clair",
+        "Library/Caches/Clair",
+        "Library/Caches/\(bundleID)",
+        "Library/HTTPStorages/\(bundleID)",
+        "Library/Preferences/\(bundleID).plist",
+      ] {
+        try? FileManager.default.removeItem(at: home.appending(path: path))
+      }
+    }
+    try XCTContext.runActivity(named: "Delete Clair's keychain item") { _ in
+      _ = try run("/usr/bin/security", ["delete-generic-password", "-s", "Clair Safe Storage"])
+    }
   }
 }
 
 @MainActor
 extension XCUIElement {
-  /// Whether the element exists within `timeout`, as `waitForExistence(timeout:)`
-  /// says, but looked for at once first: XCTest's own wait makes its first
-  /// check a second in, even for an element that's already there. Use it
-  /// only where that second buys nothing: a menu bar item, an item of a menu
-  /// that's open, a control of a dialog or form that was already waited for,
-  /// or a window waited for with a sleep after. A window, sheet, form or
-  /// field that has only just appeared keeps `waitForExistence(timeout:)`'s
-  /// second to settle, and to take the keyboard focus that typing relies on.
+  /// Whether the element exists within `timeout`: looked for at once, and
+  /// then every tenth of a second. XCTest's `waitForExistence(timeout:)` makes
+  /// its first check a second in, even for an element that's already there,
+  /// and later ones a second apart.
   func appears(within timeout: TimeInterval) -> Bool {
-    exists || waitForExistence(timeout: timeout)
+    poll(for: timeout) { exists }
+  }
+
+  /// Whether the element exists and has the keyboard within `timeout`. Wait
+  /// for this before typing into a field that has just appeared: some take the
+  /// keyboard a turn after they're added, and what's typed before then is lost
+  /// or fails the test.
+  func takesKeyboard(within timeout: TimeInterval) -> Bool {
+    poll(for: timeout) { exists && value(forKey: "hasKeyboardFocus") as? Bool == true }
+  }
+
+  /// Whether the element is gone within `timeout`, looked for as `appears` does.
+  func disappears(within timeout: TimeInterval) -> Bool {
+    poll(for: timeout) { !exists }
+  }
+
+  /// Pastes `text`, for a long one such as an address: `typeText` sends a key
+  /// at a time, 2 to 3 s for an address. The element, or what has the keyboard
+  /// in it, must take Cmd+V.
+  func paste(_ text: String) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+    typeKey("v", modifierFlags: .command)
+  }
+
+  private func poll(for timeout: TimeInterval, until condition: () -> Bool) -> Bool {
+    let deadline = Date.now.addingTimeInterval(timeout)
+    while !condition() {
+      guard Date.now < deadline else { return false }
+      RunLoop.current.run(until: Date.now.addingTimeInterval(0.1))
+    }
+    return true
   }
 }
 
@@ -284,7 +322,9 @@ final class Browser {
 
   func cleanUp() {
     // Harness.reset() ends whatever is still running, including after a relaunch.
-    try? FileManager.default.removeItem(at: workDirectory)
+    XCTContext.runActivity(named: "Delete the private copy") { _ in
+      try? FileManager.default.removeItem(at: workDirectory)
+    }
   }
 
   /// The installed package's version, as Sparkle would have left it.
@@ -390,30 +430,43 @@ final class Browser {
     ui.menuBars.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", prefix)).firstMatch
   }
 
+  /// Clicks `item` in a menu that's open, at its place on the screen. Its own
+  /// `click()` hovers over it first and then waits a second for the menu, 1.7 s
+  /// in all, and so does a click by a place in the item. An item that opens a
+  /// submenu takes `hover()`.
+  func choose(_ item: XCUIElement) throws {
+    try require(item.appears(within: 5), "No open menu has the item to choose")
+    let frame = item.frame
+    let menuBar = ui.menuBars.firstMatch
+    let origin = menuBar.frame.origin
+    menuBar.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: frame.midX - origin.x, dy: frame.midY - origin.y)).click()
+  }
+
   func chooseUpdateItem(titled prefix: String) throws {
     ui.activate()
     let clair = ui.menuBars.menuBarItems["Clair"]
-    try require(clair.waitForExistence(timeout: 30), "There's no Clair menu")
+    try require(clair.appears(within: 30), "There's no Clair menu")
     clair.click()
     let item = updateItem(titled: prefix)
-    try require(item.waitForExistence(timeout: 10), "The Clair menu has no \(prefix) item")
+    try require(item.appears(within: 10), "The Clair menu has no \(prefix) item")
     item.click()
   }
 
   /// Whether the update item reads this way, without opening the menu or
   /// causing any input that would restart the idle clock.
   func updateItemExists(titled prefix: String, within seconds: TimeInterval) -> Bool {
-    updateItem(titled: prefix).waitForExistence(timeout: seconds)
+    updateItem(titled: prefix).appears(within: seconds)
   }
 
   /// Requires the update alert with this title to show.
   func requireAlert(titled title: String, within seconds: TimeInterval = 60) throws {
-    try require(ui.staticTexts[title].waitForExistence(timeout: seconds), "No \"\(title)\" alert")
+    try require(ui.staticTexts[title].appears(within: seconds), "No \"\(title)\" alert")
   }
 
   func clickAlertButton(_ title: String) throws {
     let button = ui.buttons[title]
-    try require(button.waitForExistence(timeout: 10), "The alert has no \(title) button")
+    try require(button.appears(within: 10), "The alert has no \(title) button")
     button.click()
   }
 }
