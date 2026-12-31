@@ -11,7 +11,7 @@ The application SHALL store profile data under `~/Library/Application Support/Cl
 
 #### Scenario: A first launch stays out of other browsers' folders
 - **WHEN** Clair launches for the first time on a Mac where other Chromium-based browsers have data or configuration
-- **THEN** it reads and writes none of it. System-wide configuration that Chromium would read from `/Library/Application Support/Chromium`, `/Library/Application Support/Google/Chrome` or `/Library/Google` (initial preferences, external extensions, brand code and cloud management enrollment) comes only from `/Library/Application Support/Clair`, and native messaging hosts are looked for in Google Chrome's folders only once an extension connects to one
+- **THEN** it reads and writes none of it. System-wide configuration that Chromium would read from `/Library/Application Support/Chromium`, `/Library/Application Support/Google/Chrome` or `/Library/Google` (initial preferences, external extensions, brand code and cloud management enrollment) comes only from `/Library/Application Support/Clair`, and Google Chrome's native messaging folders are read only once an extension connects to a host, and never created
 
 #### Scenario: Web app shortcuts
 - **WHEN** a user installs a web app

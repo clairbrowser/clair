@@ -14,5 +14,5 @@ Clair's patches to existing Chromium source files SHALL be limited to macOS buil
 - **THEN** the service is on "Google services Clair turns back on"'s list, and each hunk puts back code that ungoogled-chromium's patches removed for it, routes its requests through that code, or removes data from what it sends, and adds no other behavior
 
 #### Scenario: Reviewing the native messaging folders
-- **WHEN** the patch that adds Google Chrome's native messaging folders is read
-- **THEN** it only adds places to look for a host's registration and leaves Apple Passwords' helper out of them, and Chromium's checks of the registration and of the extension are unchanged
+- **WHEN** the patch that sets the native messaging folders is read
+- **THEN** it only makes them Google Chrome's, stops Chromium creating them and leaves Apple Passwords' helper out, and Chromium's checks of the registration and of the extension are unchanged
