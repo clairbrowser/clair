@@ -7208,7 +7208,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reklam ve Takip Edicileri Engelle"
+            "value" : "Reklam ve Takibi Engelle"
           }
         },
         "uk" : {
@@ -8242,7 +8242,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ambil Screenshot Halaman Penuh"
+            "value" : "Screenshot Halaman Penuh"
           }
         },
         "tr" : {
