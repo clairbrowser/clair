@@ -195,8 +195,8 @@
                     includingHistory:(BOOL)includesHistory
                           intoFolder:(NSURL*)folder
                             progress:(void (^)(double, NSString*))progress
-                          completion:(void (^)(NSData*))completion {
-  completion(nil);
+                          completion:(void (^)(NSData*, NSString*, ClairProfileID))completion {
+  completion(nil, nil, nil);
 }
 - (void)applyImportPlan:(NSData*)plan
                progress:(void (^)(double, NSString*))progress

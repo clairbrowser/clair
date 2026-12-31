@@ -14,6 +14,15 @@
 
 namespace clair {
 
+// Why an export failed.
+struct ExportFailure {
+  // What couldn't be read: "profile", "bookmarks" or "history"; "disk" when a
+  // file couldn't be written; or empty.
+  std::string problem;
+  // The profile it's about, or empty.
+  std::string profile;
+};
+
 // Reads what an export holds of `profiles`, by ClairProfiles' IDs, for ClairUI
 // to write to the user's file: their Spaces, favorites, pinned and Today tabs,
 // bookmarks, store extensions and link rules, as the JSON `done` gets, whose
@@ -26,15 +35,17 @@ namespace clair {
 // them back. Nothing else changes.
 //
 // `progress` gets the fraction done and the phase. `done` runs once, at the
-// end, with nullopt when anything but an icon couldn't be read, so that no
-// export looks complete when it isn't. One export runs at a time: another
-// asked for meanwhile is done at once with nullopt.
+// end, with a failure in place of the snapshot when anything but an icon
+// couldn't be read, so that no export looks complete when it isn't. An export
+// that gets no further for a minute, as when a profile's tabs never come back,
+// fails too. One export runs at a time: another asked for meanwhile fails at
+// once.
 void MakeExportSnapshot(
     std::vector<std::string> profiles,
     bool include_history,
     const base::FilePath& folder,
     base::RepeatingCallback<void(double, const std::string&)> progress,
-    base::OnceCallback<void(std::optional<std::string>)> done);
+    base::OnceCallback<void(std::optional<std::string>, ExportFailure)> done);
 
 }  // namespace clair
 

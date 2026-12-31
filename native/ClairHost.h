@@ -601,13 +601,17 @@ NS_SWIFT_NAME(ClairHost)
 // `icons/`, which has each file. ClairUI makes `folder`, in the user's
 // temporary directory, and removes it.
 //
-// The snapshot is nil when anything but an icon couldn't be read, when no
-// regular window is open, or while another export runs.
+// The snapshot is nil when anything but an icon couldn't be read, when the
+// export got no further for a minute, when no regular window is open, or while
+// another export runs. `problem` then says what it was, when it's known:
+// "profile", "bookmarks" or "history" for what couldn't be read of the profile
+// `profileID`, or "disk" when a file in `folder` couldn't be written.
 - (void)makeExportSnapshotOfProfiles:(NSArray<NSString *> *)profileIDs
                     includingHistory:(BOOL)includesHistory
                           intoFolder:(NSURL *)folder
                             progress:(void (^)(double fraction, NSString *phase))progress
-                          completion:(void (^)(NSData *_Nullable snapshot))completion
+                          completion:(void (^)(NSData *_Nullable snapshot, NSString *_Nullable problem,
+                                               ClairProfileID _Nullable profileID))completion
     NS_SWIFT_NAME(makeExportSnapshot(ofProfiles:includingHistory:intoFolder:progress:completion:));
 
 // --- Onboarding ---

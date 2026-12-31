@@ -106,7 +106,28 @@ struct ExportFlowTests {
     await unwritten.exportTask?.value
     #expect(unwritten.step == .failed)
     #expect(ExportDialog.page(for: unwritten).title == "Export Failed")
+    #expect(unwritten.failure == .disk)
     #expect(leftovers.isEmpty)
+  }
+
+  @Test func theFailureSaysWhatItWasAbout() async {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let work = host.profiles[1].profileID
+    host.exportSnapshot = { _ in nil }
+    let messages: [(String?, ProfileID?, String)] = [
+      ("history", work, "Clair couldn't read the history of “Work”. Export again with it or History unticked."),
+      ("bookmarks", work, "Clair couldn't read the bookmarks of “Work”. Export again with it unticked."),
+      ("profile", work, "Clair couldn't read the profile “Work”. Export again with it unticked."),
+      ("disk", work, "Clair couldn't save the file. Make sure there's enough space, or choose another place."),
+      (nil, nil, "Clair couldn't export your data. Try again."),
+    ]
+    for (problem, profileID, message) in messages {
+      host.exportFailure = (problem, profileID)
+      let flow = flow()
+      flow.export(to: file)
+      await flow.exportTask?.value
+      #expect(ExportDialog.page(for: flow).message == message)
+    }
   }
 
   @Test func theItemFollowsTheImports() {

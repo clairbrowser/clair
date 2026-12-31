@@ -58,7 +58,7 @@ The dialog SHALL show the export's progress, with no buttons, and then "Export C
 - **THEN** the Finder shows the file selected, and the dialog closes
 
 ### Requirement: A failed export
-When an export can't be completed, the dialog SHALL be titled "Export Failed" and say "Clair couldn't export your data. Try again.", with Done. A profile whose data can't be read SHALL fail the export, so that no file looks complete when it isn't. A failed export SHALL leave no partial file, and SHALL leave a file it was to replace as it was.
+When an export can't be completed, the dialog SHALL be titled "Export Failed" and say why ("What a failed export says"), with Done. A profile whose data can't be read SHALL fail the export, so that no file looks complete when it isn't. A failed export SHALL leave no partial file, and SHALL leave a file it was to replace as it was.
 
 #### Scenario: No space left
 - **WHEN** the disk fills up while the file is written over an earlier export
@@ -67,6 +67,24 @@ When an export can't be completed, the dialog SHALL be titled "Export Failed" an
 #### Scenario: A profile that can't be read
 - **WHEN** "Work" is ticked and can't be loaded
 - **THEN** the dialog shows "Export Failed", and no file is written
+
+### Requirement: What a failed export says
+"Export Failed" SHALL name the profile and what couldn't be read of it, the profile itself, its bookmarks or its history, and say to export again with it unticked, or for history with it or History unticked. When the file couldn't be written, it SHALL say "Clair couldn't save the file. Make sure there's enough space, or choose another place.", and otherwise "Clair couldn't export your data. Try again.".
+
+#### Scenario: A damaged history
+- **WHEN** the history of "Work" can't be read and the user exports with History ticked
+- **THEN** the dialog says "Clair couldn't read the history of “Work”. Export again with it or History unticked."
+
+#### Scenario: A place that can't be written to
+- **WHEN** the disk the user chose is full
+- **THEN** the dialog says that Clair couldn't save the file
+
+### Requirement: An export that gets stuck
+An export that gets no further for a minute while Clair reads its data SHALL fail, naming the profile it was reading.
+
+#### Scenario: Tabs that never come back
+- **WHEN** "Work" is ticked and its tabs don't come back after a relaunch
+- **THEN** within about a minute the dialog shows "Export Failed" and names "Work"
 
 ### Requirement: The sidebar in an export
 An export SHALL hold each ticked profile's Spaces with their names, icons and order, its favorites, and each Space's pinned tabs, folders, splits and Today tabs in the sidebar's order. A tab SHALL have its URL, title, custom name and custom icon, a pinned tab or favorite its pinned URL, and a split its panes, ratio and name.

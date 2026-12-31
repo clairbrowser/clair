@@ -173,14 +173,17 @@ final class FakeHost: NSObject, ClairHost {
   /// Makes the snapshot of an export, writing its files in the folder it's
   /// given; nil for one that fails.
   var exportSnapshot: (URL) -> Data? = { _ in nil }
+  /// What a failed one reports.
+  var exportFailure: (problem: String?, profileID: ProfileID?) = (nil, nil)
 
   func makeExportSnapshot(
     ofProfiles profileIDs: [String], includingHistory includesHistory: Bool, intoFolder folder: URL,
-    progress: @escaping (Double, String) -> Void, completion: @escaping (Data?) -> Void
+    progress: @escaping (Double, String) -> Void, completion: @escaping (Data?, String?, ProfileID?) -> Void
   ) {
     exportRequests.append((profileIDs, includesHistory, folder))
     progress(0.5, "bookmarks")
-    completion(exportSnapshot(folder))
+    let snapshot = exportSnapshot(folder)
+    completion(snapshot, snapshot == nil ? exportFailure.problem : nil, snapshot == nil ? exportFailure.profileID : nil)
   }
 
   func applyImportPlan(

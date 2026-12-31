@@ -11506,6 +11506,18 @@
         }
       }
     },
+    "Clair couldn't read the bookmarks of “%@”. Export again with it unticked." : {
+      "comment" : "The export dialog, when a profile's bookmarks couldn't be read. No file was saved. The placeholder is the profile's name. Unticked is about the profile's checkbox in the dialog."
+    },
+    "Clair couldn't read the history of “%@”. Export again with it or History unticked." : {
+      "comment" : "The export dialog, when a profile's history couldn't be read. No file was saved. The placeholder is the profile's name. History is the title of a checkbox in the dialog: use its translation."
+    },
+    "Clair couldn't read the profile “%@”. Export again with it unticked." : {
+      "comment" : "The export dialog, when a profile couldn't be read. No file was saved. The placeholder is the profile's name. Unticked is about its checkbox in the dialog."
+    },
+    "Clair couldn't save the file. Make sure there's enough space, or choose another place." : {
+      "comment" : "The export dialog, when the file couldn't be written."
+    },
     "Clair doesn't have a bookmarks bar" : {
       "comment" : "Title of the notice shown the first time bookmarks are moved out of a bookmarks bar.",
       "localizations" : {

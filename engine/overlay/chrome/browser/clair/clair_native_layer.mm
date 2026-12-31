@@ -856,10 +856,12 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
                     includingHistory:(BOOL)includesHistory
                           intoFolder:(NSURL*)folder
                             progress:(void (^)(double, NSString*))progress
-                          completion:(void (^)(NSData*))completion {
+                          completion:(void (^)(NSData*, NSString*, ClairProfileID))
+                                         completion {
   CHECK([NSThread isMainThread]);
   void (^progressBlock)(double, NSString*) = [progress copy];
-  void (^completionBlock)(NSData*) = [completion copy];
+  void (^completionBlock)(NSData*, NSString*, ClairProfileID) =
+      [completion copy];
   std::vector<std::string> profiles;
   for (NSString* profileID in profileIDs) {
     profiles.push_back(base::SysNSStringToUTF8(profileID));
@@ -876,12 +878,25 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
           },
           progressBlock),
       base::BindOnce(
-          [](void (^completion)(NSData*), std::optional<std::string> snapshot) {
-            if (completion) {
-              completion(snapshot ? [NSData dataWithBytes:snapshot->data()
-                                                   length:snapshot->size()]
-                                  : nil);
+          [](void (^completion)(NSData*, NSString*, ClairProfileID),
+             std::optional<std::string> snapshot,
+             clair::ExportFailure failure) {
+            if (!completion) {
+              return;
             }
+            if (snapshot) {
+              completion([NSData dataWithBytes:snapshot->data()
+                                        length:snapshot->size()],
+                         nil, nil);
+              return;
+            }
+            completion(nil,
+                       failure.problem.empty()
+                           ? nil
+                           : base::SysUTF8ToNSString(failure.problem),
+                       failure.profile.empty()
+                           ? nil
+                           : base::SysUTF8ToNSString(failure.profile));
           },
           completionBlock));
 }

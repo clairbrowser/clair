@@ -19,6 +19,16 @@ final class ExportFlow {
     case failed
   }
 
+  /// What stopped an export, by the name of the profile it was about.
+  enum Failure: Equatable, Error {
+    case profile(String)
+    case bookmarks(String)
+    case history(String)
+    /// The file, or one it's made from, couldn't be written.
+    case disk
+    case unknown
+  }
+
   /// A profile, ticked or not.
   struct Row: Equatable {
     var id: String
@@ -31,6 +41,8 @@ final class ExportFlow {
   var includesHistory = true
   private(set) var progress: Double = 0
   private(set) var phase = ""
+  /// Why the export failed.
+  private(set) var failure: Failure?
   /// The file saved, or being saved.
   private(set) var file: URL?
   /// The export running, for tests to wait on.
@@ -109,43 +121,48 @@ final class ExportFlow {
     let profileIDs = rows.filter(\.isTicked).map(\.id)
     exportTask = Task { [weak self] in
       guard let self else { return }
-      let exported = await write(profileIDs, to: file)
-      step = exported ? .complete : .failed
+      failure = await write(profileIDs, to: file)
+      step = failure == nil ? .complete : .failed
       onEnd?()
     }
   }
 
   /// Reads the profiles into a private folder, which goes at the end, and
-  /// writes the file from it. Returns whether it did.
-  private func write(_ profileIDs: [String], to file: URL) async -> Bool {
-    guard let work = try? ImportWorkFolder.create(in: temporaryDirectory) else { return false }
+  /// writes the file from it. Returns why it couldn't, or nil.
+  private func write(_ profileIDs: [String], to file: URL) async -> Failure? {
+    guard let work = try? ImportWorkFolder.create(in: temporaryDirectory) else { return .disk }
     defer { work.remove() }
-    guard let read = try? work.subfolder("snapshot"), let contents = try? work.subfolder("contents"),
-      let snapshot = await snapshot(of: profileIDs, into: read)
-    else {
+    guard let read = try? work.subfolder("snapshot"), let contents = try? work.subfolder("contents") else {
+      return .disk
+    }
+    let snapshot: Data
+    switch await self.snapshot(of: profileIDs, into: read) {
+    case .success(let data): snapshot = data
+    case .failure(let failure):
       NativeLayer.logger.error("The export couldn't read Clair's data")
-      return false
+      return failure
     }
     phase = Self.writingPhase
     let settings = settings()
     let clairVersion = clairVersion
     let written = await Task.detached {
       Result {
-        try ClairExportWriter.write(
-          JSONDecoder().decode(ExportSnapshot.self, from: snapshot), settings: settings, clairVersion: clairVersion,
-          into: contents)
+        guard let snapshot = try? JSONDecoder().decode(ExportSnapshot.self, from: snapshot) else {
+          throw Failure.unknown
+        }
+        try ClairExportWriter.write(snapshot, settings: settings, clairVersion: clairVersion, into: contents)
         try ClairExportWriter.archive(contents, to: file, in: work.url)
       }
     }.value
     if case .failure(let error) = written {
       NativeLayer.logger.error("The export couldn't be written: \(error.localizedDescription, privacy: .public)")
-      return false
+      return error as? Failure ?? .disk
     }
     progress = 1
-    return true
+    return nil
   }
 
-  private func snapshot(of profileIDs: [String], into folder: URL) async -> Data? {
+  private func snapshot(of profileIDs: [String], into folder: URL) async -> Result<Data, Failure> {
     await withCheckedContinuation { continuation in
       host.makeExportSnapshot(ofProfiles: profileIDs, includingHistory: includesHistory, intoFolder: folder) {
         [weak self] fraction, phase in
@@ -154,9 +171,26 @@ final class ExportFlow {
           self?.progress = fraction * 0.9
           self?.phase = phase
         }
-      } completion: { data in
-        continuation.resume(returning: data)
+      } completion: { [rows] data, problem, profileID in
+        guard let data else {
+          let name = rows.first { $0.id == profileID }?.name
+          continuation.resume(returning: .failure(Self.failure(problem, of: name)))
+          return
+        }
+        continuation.resume(returning: .success(data))
       }
+    }
+  }
+
+  /// The engine's `problem`, as ClairHost.h lists them, of the profile named
+  /// `name`.
+  nonisolated private static func failure(_ problem: String?, of name: String?) -> Failure {
+    switch (problem, name) {
+    case ("profile", let name?): .profile(name)
+    case ("bookmarks", let name?): .bookmarks(name)
+    case ("history", let name?): .history(name)
+    case ("disk", _): .disk
+    default: .unknown
     }
   }
 
@@ -195,7 +229,39 @@ final class ExportFlow {
     case .options: Self.message
     case .exporting: nil
     case .complete: file?.lastPathComponent
-    case .failed:
+    case .failed: failureMessage
+    }
+  }
+
+  private var failureMessage: String {
+    switch failure {
+    case .profile(let name):
+      String(
+        localized: "Clair couldn't read the profile “\(name)”. Export again with it unticked.", bundle: #bundle,
+        comment: """
+          The export dialog, when a profile couldn't be read. No file was saved. The placeholder is the profile's \
+          name. Unticked is about its checkbox in the dialog.
+          """)
+    case .bookmarks(let name):
+      String(
+        localized: "Clair couldn't read the bookmarks of “\(name)”. Export again with it unticked.", bundle: #bundle,
+        comment: """
+          The export dialog, when a profile's bookmarks couldn't be read. No file was saved. The placeholder is the \
+          profile's name. Unticked is about the profile's checkbox in the dialog.
+          """)
+    case .history(let name):
+      String(
+        localized: "Clair couldn't read the history of “\(name)”. Export again with it or History unticked.",
+        bundle: #bundle,
+        comment: """
+          The export dialog, when a profile's history couldn't be read. No file was saved. The placeholder is the \
+          profile's name. History is the title of a checkbox in the dialog: use its translation.
+          """)
+    case .disk:
+      String(
+        localized: "Clair couldn't save the file. Make sure there's enough space, or choose another place.",
+        bundle: #bundle, comment: "The export dialog, when the file couldn't be written.")
+    case .unknown, nil:
       String(
         localized: "Clair couldn't export your data. Try again.", bundle: #bundle,
         comment: "The export dialog, when the data couldn't be exported. No file was saved.")

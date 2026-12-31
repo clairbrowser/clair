@@ -30,6 +30,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/values.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/clair/clair_importer.h"
@@ -76,6 +77,10 @@ namespace {
 
 // Steps per profile: its tabs, bookmarks, history and icons.
 constexpr int kStepsPerProfile = 4;
+// How long an export may get no further before it fails. The dialog has no
+// button meanwhile, and what it waits for, such as a session restore, may
+// never say that it's over.
+constexpr base::TimeDelta kStallLimit = base::Minutes(1);
 // The largest icon an import keeps, in pixels.
 constexpr int kMaxIconSize = ClairPinStore::kMaxIconSize;
 
@@ -298,7 +303,8 @@ class ClairExport {
               bool include_history,
               const base::FilePath& folder,
               base::RepeatingCallback<void(double, const std::string&)> progress,
-              base::OnceCallback<void(std::optional<std::string>)> done)
+              base::OnceCallback<void(std::optional<std::string>,
+                                      ExportFailure)> done)
       : profiles_(std::move(profiles)),
         include_history_(include_history),
         folder_(folder),
@@ -311,7 +317,16 @@ class ClairExport {
   void Start() { NextProfile(); }
 
  private:
+  // It got further: the time it may wait starts again.
+  void Moved() {
+    stall_.Start(FROM_HERE, kStallLimit,
+                 base::BindOnce(&ClairExport::Stalled, base::Unretained(this)));
+  }
+
+  void Stalled() { Fail("it got no further"); }
+
   void Report(const std::string& phase) {
+    Moved();
     progress_.Run(static_cast<double>(steps_done_) /
                       static_cast<double>(profiles_.size() * kStepsPerProfile),
                   phase);
@@ -328,6 +343,7 @@ class ClairExport {
       Finish();
       return;
     }
+    problem_ = "profile";
     Report("sidebar");
     profile_dict_ = base::DictValue();
     pages_.clear();
@@ -489,6 +505,7 @@ class ClairExport {
   // --- Bookmarks ---
 
   void LoadBookmarks() {
+    problem_ = "bookmarks";
     Report("bookmarks");
     bookmarks::BookmarkModel* model =
         BookmarkModelFactory::GetForBrowserContext(profile_);
@@ -527,6 +544,7 @@ class ClairExport {
       NextIcons();
       return;
     }
+    problem_ = "history";
     Report("history");
     history::HistoryService* service = HistoryServiceFactory::GetForProfile(
         profile_, ServiceAccessType::EXPLICIT_ACCESS);
@@ -546,6 +564,8 @@ class ClairExport {
       Fail("a history couldn't be read");
       return;
     }
+    problem_ = "disk";
+    Moved();
     const base::FilePath folder = ProfileFolder();
     const base::FilePath path = folder.Append("History.json");
     profile_dict_.Set("history", path.value());
@@ -574,6 +594,7 @@ class ClairExport {
   // --- Icons ---
 
   void NextIcons() {
+    problem_ = "profile";
     Report("favicons");
     pending_pages_.assign(pages_.begin(), pages_.end());
     NextIcon();
@@ -601,6 +622,7 @@ class ClairExport {
   }
 
   void IconRead(const favicon_base::FaviconRawBitmapResult& result) {
+    Moved();
     const GURL page = pending_pages_.back();
     if (result.is_valid() && (result.pixel_size.width() > kMaxIconSize ||
                               result.pixel_size.height() > kMaxIconSize)) {
@@ -633,6 +655,8 @@ class ClairExport {
   }
 
   void WriteProfileIcons() {
+    problem_ = "disk";
+    Moved();
     std::vector<ExportIcon> icons;
     for (auto& [key, icon] : icons_) {
       icons.push_back(std::move(icon));
@@ -697,24 +721,31 @@ class ClairExport {
   }
 
   void Fail(std::string_view reason) {
-    LOG(ERROR) << "Clair export: " << reason;
-    End(std::nullopt);
+    LOG(ERROR) << "Clair export: " << reason << " (" << problem_ << ")";
+    ExportFailure failure{.problem = problem_};
+    if (index_ < profiles_.size()) {
+      failure.profile = profiles_[index_];
+    }
+    End(std::nullopt, std::move(failure));
   }
 
-  void End(std::optional<std::string> snapshot) {
+  void End(std::optional<std::string> snapshot, ExportFailure failure = {}) {
     auto done = std::move(done_);
     g_export = nullptr;
     delete this;
-    std::move(done).Run(std::move(snapshot));
+    std::move(done).Run(std::move(snapshot), std::move(failure));
   }
 
   const std::vector<std::string> profiles_;
   const bool include_history_;
   const base::FilePath folder_;
   base::RepeatingCallback<void(double, const std::string&)> progress_;
-  base::OnceCallback<void(std::optional<std::string>)> done_;
+  base::OnceCallback<void(std::optional<std::string>, ExportFailure)> done_;
   scoped_refptr<base::SequencedTaskRunner> blocking_;
   int steps_done_ = 0;
+  base::OneShotTimer stall_;
+  // What a failure now would be about, as ExportFailure names it.
+  std::string problem_;
   base::ListValue profile_dicts_;
   // Every exported Space's profile, and its index among that profile's.
   std::map<std::string, std::pair<std::string, int>> spaces_;
@@ -741,11 +772,11 @@ void MakeExportSnapshot(
     bool include_history,
     const base::FilePath& folder,
     base::RepeatingCallback<void(double, const std::string&)> progress,
-    base::OnceCallback<void(std::optional<std::string>)> done) {
+    base::OnceCallback<void(std::optional<std::string>, ExportFailure)> done) {
   if (g_export || profiles.empty() || folder.empty()) {
     LOG(ERROR) << "Clair export: "
                << (g_export ? "another export is running" : "nothing to export");
-    std::move(done).Run(std::nullopt);
+    std::move(done).Run(std::nullopt, ExportFailure());
     return;
   }
   g_export = new ClairExport(std::move(profiles), include_history, folder,
