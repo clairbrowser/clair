@@ -127,8 +127,11 @@ struct ItemsList: View {
   private var settings: some View {
     VStack(alignment: .leading, spacing: 2) {
       Toggle(isOn: $flow.importsSettings) {
+        // In line with the other items' texts, whose symbols are wider than
+        // the checkbox.
         Text(ImportItemKind.settings.title)
           .font(.system(size: 13))
+          .padding(.leading, 4)
       }
       .toggleStyle(.checkbox)
       .accessibilityHint(flow.saysSettingsAreReplaced ? Self.replacesSettings : "")
@@ -138,7 +141,7 @@ struct ItemsList: View {
           .font(.system(size: 11))
           .foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.leading, 20)
+          .padding(.leading, 26)
           .accessibilityHidden(true)
       }
     }

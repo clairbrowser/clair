@@ -105,21 +105,11 @@ struct ExportOptions: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 10) {
-          ForEach(Array(flow.rows.enumerated()), id: \.offset) { index, row in
-            Toggle(isOn: Binding(get: { flow.rows[index].isTicked }, set: { flow.setTicked($0, at: index) })) {
-              Text(verbatim: row.name)
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .toggleStyle(.checkbox)
-            .accessibilityIdentifier("clair.exportProfile.\(index)")
-          }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+      // Scrolls only when it has to: a list that fits would show a scroller
+      // too, on a Mac that always shows them.
+      ViewThatFits(in: .vertical) {
+        profiles
+        ScrollView { profiles }
       }
       .frame(maxHeight: 220)
       .fixedSize(horizontal: false, vertical: true)
@@ -138,6 +128,23 @@ struct ExportOptions: View {
         .accessibilityIdentifier("clair.exportPrivacyNote")
     }
     .padding(.top, 4)
+  }
+
+  private var profiles: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ForEach(Array(flow.rows.enumerated()), id: \.offset) { index, row in
+        Toggle(isOn: Binding(get: { flow.rows[index].isTicked }, set: { flow.setTicked($0, at: index) })) {
+          Text(verbatim: row.name)
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .toggleStyle(.checkbox)
+        .accessibilityIdentifier("clair.exportProfile.\(index)")
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(12)
   }
 }
 
