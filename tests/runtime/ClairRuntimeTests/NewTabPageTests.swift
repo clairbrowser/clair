@@ -38,7 +38,7 @@ final class NewTabPageTests: NativeWindowTestCase {
   func openCommandBar(_ browser: Browser, in root: XCUIElement) throws -> XCUIElement {
     browser.ui.typeKey("l", modifierFlags: .command)
     let field = browser.element("clair.commandBarField", in: root)
-    try require(field.appears(within: 10), "Cmd+L didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+L didn't open the command bar")
     return field
   }
 
@@ -63,61 +63,25 @@ final class NewTabPageTests: NativeWindowTestCase {
     return try await browser.session(onTarget: try XCTUnwrap(target).id)
   }
 
-  /// A page visited many times gets no tile or link on the new tab page,
-  /// which keeps its title.
-  func testNoMostVisitedSites() async throws {
-    let (browser, tab) = try await startWithPage("index.html?visited")
-    defer { tab.close() }
-    for index in 0..<6 {
-      try await tab.navigate(to: url(index.isMultiple(of: 2) ? "index.html?visited" : "counter.html?visited"))
-    }
-    try await browser.open("chrome://newtab/").close()
-    let page = try await newTabPageSession(browser)
-    defer { page.close() }
-    let loaded = await Harness.wait(for: 30) {
-      try await page.evaluate("document.readyState") as? String == "complete"
-    }
-    try require(loaded, "The new tab page didn't finish loading")
-    let host = try XCTUnwrap(URL(string: fixture.baseURL)?.host())
-    let found =
-      try await page.evaluate(
-        """
-        (() => {
-          const html = document.documentElement.outerHTML;
-          return [
-            document.querySelectorAll('cr-most-visited').length,
-            document.querySelectorAll('a').length,
-            html.includes('\(host)') || html.includes('index.html') || html.includes('counter.html'),
-          ];
-        })()
-        """) as? [Any] ?? []
-    XCTAssertEqual(found.first as? Int, 0, "The new tab page has a most-visited element")
-    XCTAssertEqual(found.dropFirst().first as? Int, 0, "The new tab page has a link")
-    XCTAssertEqual(found.last as? Bool, false, "The new tab page names the visited page")
-    let title = try await page.evaluate("document.title") as? String
-    XCTAssertEqual(title, "New Tab")
-    // The card's own colour, in Light or Dark Mode, whatever the theme.
-    let background =
-      try await page.evaluate("getComputedStyle(document.documentElement).backgroundColor") as? String
-    XCTAssertTrue(
-      ["rgb(255, 255, 255)", "rgb(30, 30, 30)"].contains(background ?? ""),
-      "The new tab page's background is \(background ?? "none"), not the card's")
-  }
-
   /// A new window, which has no tab, shows the view, behind the command bar and
   /// with it closed; choosing a page removes it; a tab opened on the new tab
   /// page shows it, until a page loads, and again when the tab goes back; and
   /// an incognito window, opened beside it, shows no tab and the view, its
   /// last tab closing leaves it open so, and its own tab on the new tab page
-  /// shows it too (spaces spec, "A window with no tab").
+  /// shows it too (spaces spec, "A window with no tab"). Chromium's page under
+  /// the view names none of the pages visited.
   /// The rows' labels and keys are
   /// `NewTabPageViewTests.theFourRowsInOrder`'s to check.
   ///
   /// A runtime test for the engine: it says which tab is on a new tab page,
-  /// through a navigation and back, and which window is incognito.
+  /// through a navigation and back, and which window is incognito, and the page
+  /// itself is Chromium's.
   func testANewWindowAndAnIncognitoWindowShowIt() async throws {
-    let (browser, tab) = try await startWithPage()
+    let (browser, tab) = try await startWithPage("index.html?visited")
     defer { tab.close() }
+    for index in 0..<6 {
+      try await tab.navigate(to: url(index.isMultiple(of: 2) ? "index.html?visited" : "counter.html?visited"))
+    }
     let window = try await openWindow(browser)
     let shown = await waitForNewTabPage(true, in: window)
     try require(shown, "The new window shows no new tab page view")
@@ -135,6 +99,7 @@ final class NewTabPageTests: NativeWindowTestCase {
     // back brings it back.
     try await browser.open("chrome://newtab/").close()
     _ = await browser.waitForActiveRow("New Tab")
+    try await checkNoMostVisitedSites(browser)
     let field = try openCommandBar(browser, in: window)
     field.typeKey("a", modifierFlags: .command)
     field.paste(url("index.html?chosen"))
@@ -179,5 +144,40 @@ final class NewTabPageTests: NativeWindowTestCase {
     browser.ui.typeKey("w", modifierFlags: .command)
     let windowClosed = await Harness.wait(for: 15) { self.nativeWindows(browser).count == count - 1 }
     XCTAssertTrue(windowClosed, "Cmd+W with no tab didn't close the incognito window")
+  }
+
+  /// A page visited many times gets no tile or link on the new tab page, the
+  /// only one open, which keeps its title.
+  private func checkNoMostVisitedSites(_ browser: Browser) async throws {
+    let page = try await newTabPageSession(browser)
+    defer { page.close() }
+    let loaded = await Harness.wait(for: 30) {
+      try await page.evaluate("document.readyState") as? String == "complete"
+    }
+    try require(loaded, "The new tab page didn't finish loading")
+    let host = try XCTUnwrap(URL(string: fixture.baseURL)?.host())
+    let found =
+      try await page.evaluate(
+        """
+        (() => {
+          const html = document.documentElement.outerHTML;
+          return [
+            document.querySelectorAll('cr-most-visited').length,
+            document.querySelectorAll('a').length,
+            html.includes('\(host)') || html.includes('index.html') || html.includes('counter.html'),
+          ];
+        })()
+        """) as? [Any] ?? []
+    XCTAssertEqual(found.first as? Int, 0, "The new tab page has a most-visited element")
+    XCTAssertEqual(found.dropFirst().first as? Int, 0, "The new tab page has a link")
+    XCTAssertEqual(found.last as? Bool, false, "The new tab page names the visited page")
+    let title = try await page.evaluate("document.title") as? String
+    XCTAssertEqual(title, "New Tab", "The new tab page's title")
+    // The card's own colour, in Light or Dark Mode, whatever the theme.
+    let background =
+      try await page.evaluate("getComputedStyle(document.documentElement).backgroundColor") as? String
+    XCTAssertTrue(
+      ["rgb(255, 255, 255)", "rgb(30, 30, 30)"].contains(background ?? ""),
+      "The new tab page's background is \(background ?? "none"), not the card's")
   }
 }

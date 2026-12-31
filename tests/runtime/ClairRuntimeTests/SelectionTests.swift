@@ -72,12 +72,19 @@ final class SelectionTests: NativeWindowTestCase {
 
   func titles(_ names: String...) -> [String] { names.map { "Counter \($0)" } }
 
-  /// tab-selection spec, "Dropping a selection between rows" and "A
-  /// selection with a folder": three Today tabs dropped between two others
-  /// land together in the list's order; two dropped above the divider are
-  /// pinned in order; rows selected with a folder, dropped below the divider,
-  /// stay where they are.
-  func testDroppingSeveralRows() async throws {
+  /// tab-selection spec, "Dropping a selection between rows": three Today tabs
+  /// dropped between two others land together in the list's order; two dropped
+  /// above the divider are pinned in order. "New Folder with N Items": New
+  /// Folder with 2 Items makes an open folder with both tabs, in the list's
+  /// order, and its name field. "Closing a selection": Cmd+W closes the
+  /// selected Today tabs and a pinned tab's page, whose pin stays, and the
+  /// active tab alone with none selected. And "Removing a selection with a
+  /// folder": Remove asks once, then removes the folder and the tab, which
+  /// Restore Last Closed Tab brings back one at a time.
+  ///
+  /// The unit tests have Close Tabs in the selection's menu, which does what
+  /// Cmd+W does, and where rows selected with a folder can't be dropped.
+  func testDroppingFilingClosingAndRemovingSeveralRows() async throws {
     executionTimeAllowance = 300
     let (browser, home) = try await startWithPage("counter.html?home")
     defer { home.close() }
@@ -112,44 +119,15 @@ final class SelectionTests: NativeWindowTestCase {
     listed = await browser.waitForCounters(self.titles("d", "b", "a", "home"))
     XCTAssertTrue(listed, "The pinned rows are still Today tabs: \(browser.tabTitles)")
 
-    // A folder, the active pinned tab and a Today tab, below the last tab.
-    try browser.newFolderFromPlusMenu("Trip")
-    let section = ["Counter e", "Counter c", "[Trip]"]
-    let made = await browser.waitForPinnedSection { $0 == section }
-    try require(made, "New Folder made no folder: \(browser.pinnedSection)")
-    browser.pinRow("Counter e").click()
-    browser.commandClick(browser.folderRow("Trip"))
-    browser.commandClick(try row("d", in: browser))
-    browser.drag(try row("d", in: browser), to: try row("home", in: browser), fraction: 0.9)
-    try await Task.sleep(for: .seconds(2))
-    XCTAssertEqual(browser.pinnedSection, section, "Rows selected with a folder moved below the divider")
-    XCTAssertEqual(browser.counterTitles, titles("d", "b", "a", "home"), "Rows selected with a folder moved")
-  }
-
-  /// tab-selection spec, "New Folder with N Items" and "Closing a selection":
-  /// New Folder with 2 Items makes an open folder with both tabs, in the
-  /// list's order, and its name field; Close Tabs closes the Today tabs and a
-  /// pinned tab's page, whose pin stays; Cmd+W closes every selected tab,
-  /// and the active tab alone with none selected. Last, "Removing a selection
-  /// with a folder": Remove asks once, then removes the folder and the tab,
-  /// which Restore Last Closed Tab brings back one at a time.
-  func testTheSelectionsMenuAndCmdW() async throws {
-    executionTimeAllowance = 300
-    let (browser, home) = try await startWithPage("counter.html?home")
-    defer { home.close() }
-    let tabs = try await openCounters(browser, ["a", "b", "c", "wiki"])
-    defer { tabs.forEach { $0.close() } }
-    try await browser.pinWithCmdD("Counter wiki")
-
-    // "c", active, and "b".
-    try row("c", in: browser).click()
-    _ = await browser.waitForActiveRow("Counter c")
+    // "d", active, and "b".
+    try row("d", in: browser).click()
+    _ = await browser.waitForActiveRow("Counter d")
     browser.commandClick(try row("b", in: browser))
-    var selected = await browser.waitForSelection(titles("c", "b"))
+    selected = await browser.waitForSelection(titles("d", "b"))
     try require(selected, "Cmd+click didn't select the row: \(browser.selectedTabTitles)")
     try browser.chooseOnScreen("New Folder with 2 Items", inMenuOf: try row("b", in: browser))
     let filed = await browser.waitForPinnedSection {
-      $0 == ["Counter wiki", "[Untitled]", "  Counter c", "  Counter b"]
+      $0 == ["Counter e", "Counter c", "[Untitled]", "  Counter d", "  Counter b"]
     }
     XCTAssertTrue(filed, "New Folder with 2 Items didn't file both tabs in order: \(browser.pinnedSection)")
     XCTAssertTrue(browser.isFolderOpen("Untitled"), "The new folder isn't open")
@@ -158,38 +136,32 @@ final class SelectionTests: NativeWindowTestCase {
     browser.ui.typeText("Pair\r")
     let named = await browser.waitForPinnedSection { $0.contains("[Pair]") }
     XCTAssertTrue(named, "The name field didn't name the folder: \(browser.pinnedSection)")
-    var listed = await browser.waitForCounters(self.titles("a", "home"))
+    listed = await browser.waitForCounters(self.titles("a", "home"))
     XCTAssertTrue(listed, "The filed tabs are still Today tabs: \(browser.tabTitles)")
 
-    // Close Tabs: "a", active, and the pinned "wiki", whose page is open.
-    try row("a", in: browser).click()
-    _ = await browser.waitForActiveRow("Counter a")
-    browser.commandClick(browser.pinRow("Counter wiki"))
-    try browser.chooseOnScreen("Close Tabs", inMenuOf: try row("a", in: browser))
-    listed = await browser.waitForCounters(self.titles("home"))
-    XCTAssertTrue(listed, "Close Tabs didn't close the Today tab: \(browser.tabTitles)")
-    let closed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "counter.html?wiki") == 0 }
-    XCTAssertTrue(closed, "Close Tabs didn't close the pinned tab's page")
-    XCTAssertTrue(browser.pinTitles.contains("Counter wiki"), "Close Tabs removed the pin: \(browser.pinTitles)")
-
-    // Cmd+W: "z", active, and "y" close together; then the active tab alone.
+    // Cmd+W: "z", active, "y" and the pinned "c", whose page is open, close
+    // together; then the active tab alone.
     let more = try await openCounters(browser, ["x", "y", "z"])
     defer { more.forEach { $0.close() } }
-    listed = await browser.waitForCounters(self.titles("z", "y", "x", "home"))
+    listed = await browser.waitForCounters(self.titles("z", "y", "x", "a", "home"))
     try require(listed, "The tabs aren't listed newest first: \(browser.tabTitles)")
     browser.commandClick(try row("y", in: browser))
     selected = await browser.waitForSelection(titles("z", "y"))
     try require(selected, "Cmd+click didn't select the row: \(browser.selectedTabTitles)")
+    browser.commandClick(browser.pinRow("Counter c"))
     browser.ui.typeKey("w", modifierFlags: .command)
-    listed = await browser.waitForCounters(self.titles("x", "home"))
+    listed = await browser.waitForCounters(self.titles("x", "a", "home"))
     XCTAssertTrue(listed, "Cmd+W didn't close both selected tabs: \(browser.tabTitles)")
+    let closed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "counter.html?c") == 0 }
+    XCTAssertTrue(closed, "Cmd+W didn't close the selected pinned tab's page")
+    XCTAssertTrue(browser.pinTitles.contains("Counter c"), "Cmd+W removed the pin: \(browser.pinTitles)")
     // With nothing selected, Cmd+W is the engine's: the active tab alone.
     // "x" is made active first, since the tab shown after a close may be a
     // pinned one, whose row stays.
     try row("x", in: browser).click()
     _ = await browser.waitForActiveRow("Counter x")
     browser.ui.typeKey("w", modifierFlags: .command)
-    listed = await browser.waitForCounters(titles("home"))
+    listed = await browser.waitForCounters(titles("a", "home"))
     XCTAssertTrue(listed, "Cmd+W with nothing selected didn't close the active tab alone: \(browser.tabTitles)")
 
     // Remove: the folder "Pair", with its two tabs, and "r", active.
@@ -201,9 +173,9 @@ final class SelectionTests: NativeWindowTestCase {
     try browser.chooseOnScreen("Remove", inMenuOf: try row("r", in: browser))
     try require(browser.dialog.appears(within: 10), "Remove with a folder with tabs didn't ask")
     browser.dialogButton("clair.dialogDefault").click()
-    let removed = await browser.waitForPinnedSection { $0 == ["Counter wiki"] }
+    let removed = await browser.waitForPinnedSection { $0 == ["Counter e", "Counter c"] }
     XCTAssertTrue(removed, "Remove left the folder: \(browser.pinnedSection)")
-    listed = await browser.waitForCounters(self.titles("home"))
+    listed = await browser.waitForCounters(self.titles("a", "home"))
     XCTAssertTrue(listed, "Remove didn't close the Today tab: \(browser.tabTitles)")
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])
     browser.ui.typeKey("t", modifierFlags: [.command, .shift])

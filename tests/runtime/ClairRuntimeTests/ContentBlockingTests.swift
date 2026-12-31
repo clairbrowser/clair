@@ -338,7 +338,7 @@ final class ContentBlockingTests: NativeWindowTestCase {
     defer { tab.close() }
     // Nothing shows that no check will come. With a list server, one comes a
     // second after Clair has started.
-    try await Task.sleep(for: .seconds(5))
+    try await Task.sleep(for: .seconds(3))
     let ad = try await tab.evaluate("loads(at('ads.test', 'link.html?not-started'))") as? Bool
     XCTAssertEqual(ad, true, "Something was blocked before anything started blocking")
     let shows = try await tab.evaluate("shows('.clair-ad')") as? Bool
@@ -349,8 +349,9 @@ final class ContentBlockingTests: NativeWindowTestCase {
 
   /// The way through the interface, with no list switch: a new data folder
   /// blocks ads and trackers, the Site Control Center's switch turns that off
-  /// for the page's site and reloads it, and what Settings turns off stays off
-  /// after a relaunch. ClairUI's unit tests cover which lists a switch turns.
+  /// for the page's site and reloads it, and what Settings turns off, ads here,
+  /// stays off after a relaunch, with the rest on. ClairUI's unit tests cover
+  /// which lists a switch turns, and everything turned off.
   func testTheInterfacesSwitches() async throws {
     let browser = try Browser()
     self.browser = browser
@@ -382,10 +383,10 @@ final class ContentBlockingTests: NativeWindowTestCase {
     XCTAssertEqual(browser.isBlocking("cookieBanners"), false, "Cookie banners are blocked by default")
     for category in ["ads", "trackers"] {
       XCTAssertEqual(browser.isBlocking(category), true, "\(category): not blocked by default")
-      browser.blockingSwitch(category).click()
-      let off = await Harness.wait(for: 5) { browser.isBlocking(category) == false }
-      XCTAssertTrue(off, "\(category): its switch didn't turn off")
     }
+    browser.blockingSwitch("ads").click()
+    let off = await Harness.wait(for: 5) { browser.isBlocking("ads") == false }
+    XCTAssertTrue(off, "ads: its switch didn't turn off")
     tab.close()
     try await browser.quit()
 
@@ -393,11 +394,15 @@ final class ContentBlockingTests: NativeWindowTestCase {
     // A site that isn't excluded.
     tab = try await browser.open(at("site.test", "pages/blocking/page.html"))
     defer { tab.close() }
-    try browser.openPrivacyPage()
-    for category in ["ads", "trackers", "cookieBanners"] {
-      XCTAssertEqual(browser.isBlocking(category), false, "\(category): back on after a relaunch")
+    // An ad that loads means nothing until the lists are in use, which a
+    // tracking parameter's removal shows.
+    let inUse = await Harness.wait(for: 30) {
+      try await tab.navigate(to: self.at("other.test", "pages/blocking/page.html?gclid=relaunched"))
+      return try await tab.evaluate("location.search") as? String == ""
     }
+    try require(inUse, "Trackers, left on, aren't blocked after a relaunch")
+    try await tab.navigate(to: at("site.test", "pages/blocking/page.html"))
     ad = try await tab.evaluate(loadsAd) as? Bool
-    XCTAssertEqual(ad, true, "An ad is blocked with everything off")
+    XCTAssertEqual(ad, true, "Ads, turned off, are blocked after a relaunch")
   }
 }

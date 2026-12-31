@@ -27,7 +27,7 @@ final class SiteSearchTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser) throws -> XCUIElement {
     browser.ui.typeKey("t", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.appears(within: 10), "Cmd+T didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+T didn't open the command bar")
     return field
   }
 
@@ -104,7 +104,7 @@ final class SiteSearchTests: NativeWindowTestCase {
     let incognito = browser.ui.windows.containing(.staticText, identifier: "Incognito").firstMatch
     try require(incognito.appears(within: 30), "No incognito window opened")
     let incognitoField = browser.element("clair.commandBarField", in: incognito)
-    try require(incognitoField.appears(within: 10), "The incognito window didn't open the command bar")
+    try require(incognitoField.takesKeyboard(within: 10), "The incognito window didn't open the command bar")
     try await type("you", into: incognitoField, browser, offers: "Search YouTube")
     try await optionReturnSwitchesToAnotherIncognitoWindowsTab(browser)
   }
@@ -188,7 +188,8 @@ final class SiteSearchTests: NativeWindowTestCase {
   }
 
   /// Starts Clair on the test's profile again, has the command bar load its
-  /// search engines, and quits.
+  /// search engines, and quits. One offer does that: what the profile has is
+  /// read from its database.
   private func relaunch(
     _ browser: Browser, arguments: [String] = [], offering offered: [String: String?]
   ) async throws {
@@ -235,7 +236,7 @@ final class SiteSearchTests: NativeWindowTestCase {
       UPDATE keywords SET url = '\(own)' WHERE keyword = 'github.com';
       """)
     let changed = try siteSearches(browser)
-    try await relaunch(browser, offering: ["youtube.com": nil, "reddit.com": nil, "github.com": "Search GitHub"])
+    try await relaunch(browser, offering: ["reddit.com": nil, "github.com": "Search GitHub"])
     XCTAssertEqual(try siteSearches(browser), changed, "A relaunch, in Germany, changed the profile's site searches")
 
     // The profile as an earlier Clair left it: no version of the list, and
@@ -262,7 +263,7 @@ final class SiteSearchTests: NativeWindowTestCase {
       try clairPreferences(browser).clair["site_searches_version"], "Sites that weren't stored count as given")
     try FileManager.default.removeItem(at: database)
     try FileManager.default.moveItem(at: aside, to: database)
-    try await relaunch(browser, offering: ["ama": "Search Amazon", "fig": "Search Figma", "reddit.com": nil])
+    try await relaunch(browser, offering: ["fig": "Search Figma"])
 
     let upgraded = try siteSearches(browser)
     XCTAssertEqual(upgraded.count, 17, "The earlier profile's site searches: \(upgraded.map(\.keyword))")

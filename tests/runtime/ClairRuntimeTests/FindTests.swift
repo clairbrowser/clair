@@ -33,9 +33,20 @@ final class FindTests: NativeWindowTestCase {
   /// replaces it (browser-window spec, "Cmd+F with the field open"). And Esc
   /// closes the field and gives the page the keyboard.
   ///
+  /// Cmd+F with a word selected in the page shows it in the field, all
+  /// selected, with its count, without scrolling the page: with find closed,
+  /// and with it open after the user emptied it (browser-window spec, "Find
+  /// takes text from the page and the system").
+  ///
+  /// Then, with find open in two tabs, a tab left with the keyboard in its
+  /// page gets it back there, and one left with the keyboard in find gets it
+  /// back in find (browser-window spec, "Find keeps the keyboard's place
+  /// across tabs").
+  ///
   /// A runtime test for the keyboard crossing between ClairUI's field and
-  /// the page, and for Chromium's find.
-  func testFindingStepsThroughMatchesAndCloses() async throws {
+  /// the page, for Chromium's find, and for the selection Chromium reads from
+  /// the page's view.
+  func testFindingAndTheKeyboardsPlace() async throws {
     let (browser, tab) = try await startWithPage("find.html")
     defer { tab.close() }
     try find("clair", in: browser)
@@ -71,6 +82,10 @@ final class FindTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Esc didn't close the find field")
     let pageHasKeyboard = await Harness.wait(for: 10) { try await tab.evaluate("document.hasFocus()") as? Bool == true }
     XCTAssertTrue(pageHasKeyboard, "Closing find didn't give the page the keyboard")
+
+    // Find would otherwise open with that last search.
+    try await checkFindTakesThePagesSelection(browser, tab)
+    try await checkTabsKeepTheKeyboardsPlace(browser, tab)
   }
 
   /// Selects the first "clair" in the page with a double-click, as a person
@@ -95,31 +110,11 @@ final class FindTests: NativeWindowTestCase {
     try require(selected, "A double-click didn't select the page's first word")
   }
 
-  /// Cmd+F with a word selected in the page shows it in the field, all
-  /// selected, with its count, without scrolling the page: with find closed,
-  /// and with it open after the user emptied it (browser-window spec, "Find
-  /// takes text from the page and the system").
-  ///
-  /// Then, with find open in two tabs, a tab left with the keyboard in its
-  /// page gets it back there, and one left with the keyboard in find gets it
-  /// back in find (browser-window spec, "Find keeps the keyboard's place
-  /// across tabs").
-  ///
-  /// A runtime test for the keyboard crossing between ClairUI's field and
-  /// the page, and for the selection Chromium reads from the page's view.
-  func testCmdFTakesThePagesSelectionAndTabsKeepTheKeyboardsPlace() async throws {
-    let (browser, first) = try await startWithPage("find.html")
-    defer { first.close() }
-    // A previous search, which find would otherwise open with.
-    try find("three", in: browser)
-    let counted = await waitForResult(browser, "1 of 1")
-    try require(counted, "Typing three didn't count one match: \(result(browser))")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    try require(await Harness.wait(for: 10) { !self.field(browser).exists }, "Esc didn't close the find field")
-
+  /// Starts with find closed.
+  private func checkFindTakesThePagesSelection(_ browser: Browser, _ first: DevToolsSession) async throws {
     try await selectFirstWord(in: browser, first)
     browser.ui.typeKey("f", modifierFlags: .command)
-    try require(field(browser).appears(within: 10), "Cmd+F didn't open the find field")
+    try require(field(browser).takesKeyboard(within: 10), "Cmd+F didn't open the find field")
     let shown = await Harness.wait(for: 10) { self.text(browser) == "clair" }
     XCTAssertTrue(shown, "Cmd+F didn't show the page's selection: \(text(browser))")
     let selectionCounted = await waitForResult(browser, "1 of 3")
@@ -143,7 +138,10 @@ final class FindTests: NativeWindowTestCase {
     browser.ui.typeKey(.escape, modifierFlags: [])
     try require(
       await Harness.wait(for: 10) { !self.field(browser).exists }, "Esc didn't close the find field before the tabs")
+  }
 
+  /// Starts with find closed.
+  private func checkTabsKeepTheKeyboardsPlace(_ browser: Browser, _ first: DevToolsSession) async throws {
     // Find open in two tabs. The first opens on whatever it held, selected
     // or not: Cmd+A, so that typing replaces it.
     _ = try await first.evaluate("document.title = 'Find first'")

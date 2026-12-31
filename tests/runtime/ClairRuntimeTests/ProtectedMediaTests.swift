@@ -10,9 +10,10 @@ import XCTest
 /// `ClairUI`'s popover: the click that closes the balloon has to reach the
 /// page, and the keyboard go back to it. And because only the engine says that
 /// a page asked for Widevine, just after a click, and whether it plays. The
-/// unit tests cover every service, each place the balloon hangs from, what
-/// becomes of a page's attempt, and Open in Safari, which this doesn't press:
-/// it would open Safari on the test machine.
+/// unit tests cover every service, each place the balloon hangs from and the
+/// corner's notice where there's none, what becomes of a page's attempt and of
+/// another after it, a tab in the background, the site's switch, and the
+/// balloon's buttons: Open in Safari would open Safari on the test machine.
 @MainActor
 final class ProtectedMediaTests: NativeWindowTestCase {
   private static let service = "Clair runtime test page"
@@ -25,9 +26,8 @@ final class ProtectedMediaTests: NativeWindowTestCase {
   }
 
   /// One launch walks the message through a tab's life: arriving, moving on
-  /// and coming back, a tab in the background, the switch, a page of no known
-  /// service that asks for Widevine, and a window with no button to hang it
-  /// from.
+  /// and coming back, giving way to the Site Control Center, closing on a click
+  /// and on Esc, and a page of no known service that asks for Widevine.
   func testTheMessageOnAKnownService() async throws {
     let browser = try await startBrowser(environment: ["CLAIR_TEST_PROTECTED_MEDIA_SITES": "localhost"])
     let tab = try await browser.open(otherURL("link.html"))
@@ -69,43 +69,14 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     // Again after leaving.
     try await arrive("Coming back")
     try require(balloon.appears(within: 10), "Coming back to the service shows no balloon")
-    browser.ui.descendants(matching: .any).matching(identifier: "clair.copyProtectedMediaLink").firstMatch.click()
-    XCTAssertTrue(browser.element("clair.copiedURL").appears(within: 5), "Copy Link shows no notice")
-    XCTAssertEqual(NSPasteboard.general.string(forType: .string), url("index.html"), "Copy Link copied something else")
-    closed = await Harness.wait(for: 5) { !balloon.exists }
-    XCTAssertTrue(closed, "Copy Link left the balloon")
 
-    // A tab that arrives in the background, once it's selected.
-    let session = try await browser.browserSession()
-    defer { session.close() }
-    try await session.send("Target.createTarget", ["url": url("link.html"), "background": true])
-    let listed = await browser.waitForTabs { $0.contains(Self.other) && $0.contains(Self.service) }
-    try require(listed, "The background tab isn't listed: \(browser.tabTitles)")
-    XCTAssertFalse(balloon.exists, "A tab in the background shows the balloon")
-    try XCTUnwrap(browser.tabRows.first { $0.label == Self.other }).click()
-    XCTAssertTrue(balloon.appears(within: 10), "Selecting the background tab shows no balloon")
-
-    // Its button's click opens the Site Control Center in its place, whose
-    // switch turns the message off for the site.
-    try XCTUnwrap(browser.tabRows.first { $0.label == Self.service }).click()
-    closed = await Harness.wait(for: 10) { !balloon.exists }
-    XCTAssertTrue(closed, "Selecting another tab left the balloon")
-    try await arrive("The Site Control Center")
-    try require(balloon.appears(within: 10), "The balloon to click past didn't show")
+    // Its button's click opens the Site Control Center in its place, with the
+    // message's switch for the site.
     let toggle = browser.ui.descendants(matching: .any).matching(identifier: "clair.suggestSafari").firstMatch
     browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
     try require(toggle.appears(within: 10), "The Site Control Center has no switch for the site")
     closed = await Harness.wait(for: 5) { !balloon.exists }
     XCTAssertTrue(closed, "The balloon shows with the Site Control Center")
-    toggle.click()
-    XCTAssertEqual(PeekTests.isOn(toggle), false, "The switch didn't turn off")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    try await arrive("Turned off")
-    XCTAssertFalse(balloon.exists, "The message shows where it's turned off")
-
-    browser.element("clair.siteControls", in: browser.element("clair.toolbar")).click()
-    try require(toggle.appears(within: 10), "The Site Control Center lost its switch")
-    toggle.click()
     browser.ui.typeKey(.escape, modifierFlags: [])
 
     // A click on the page closes it, and is the page's too. This and the next
@@ -166,26 +137,8 @@ final class ProtectedMediaTests: NativeWindowTestCase {
     closed = await Harness.wait(for: 10) { !balloon.exists }
     XCTAssertTrue(closed, "Esc left the balloon on a page that couldn't play")
 
-    // Asking again shows nothing, neither the balloon nor, with the toolbar and
-    // the sidebar hidden meanwhile, the corner's notice.
-    page.click()
-    let notice = browser.element("clair.protectedMediaNotice")
-    let view = browser.ui.menuBars.menuBarItems["View"]
-    view.click()
-    try browser.choose(view.menuItems["Hide Toolbar"])
-    browser.ui.typeKey("s", modifierFlags: .command)
-    let hidden = await Harness.wait(for: 10) { !browser.isSidebarInWindow }
-    try require(hidden, "Cmd+S left the sidebar")
-    try await waitOut("performance.now() - asked", "Asking again")
-    XCTAssertFalse(balloon.exists || notice.exists, "Asking again shows the message again")
     let answers = try await tab.evaluate("answers.join()", asUser: false) as? String
     XCTAssertEqual(
-      answers, "NotSupportedError,NotSupportedError,NotSupportedError", "The page got another answer than Chromium's")
-
-    // With them hidden, a known service has the notice.
-    try await tab.navigate(to: otherURL("link.html"))
-    try await tab.navigate(to: url("index.html"))
-    XCTAssertTrue(notice.appears(within: 5), "With no button to hang from, no notice shows")
-    XCTAssertFalse(balloon.exists, "The balloon shows with no button to hang from")
+      answers, "NotSupportedError,NotSupportedError", "The page got another answer than Chromium's")
   }
 }
