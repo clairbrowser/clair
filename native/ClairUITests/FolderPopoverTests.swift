@@ -647,6 +647,23 @@ struct FolderPopoverViewTests {
     expectSoundLayout(of: none, sizes: [NSSize(width: width, height: Metrics.FolderPopover.height(tabCount: 14))])
   }
 
+  /// A regression: the text for no match was one line, cut short in a longer
+  /// language. It wraps, inside the popover of a folder of one tab, which keeps
+  /// its size while the user searches.
+  @Test func aLongTextForNoMatchWraps() {
+    add("Spec")
+    let view = popover()
+    type("zzz", in: view)
+    let label = view.emptyLabel
+    let line = label.frame
+    #expect(view.convert(line, from: label.superview).midY == 71.5)
+    label.stringValue = "Keine Tabs entsprechen dieser langen Suche"
+    view.layoutSubtreeIfNeeded()
+    let wrapped = view.convert(label.frame, from: label.superview)
+    #expect(wrapped.height == 2 * line.height && wrapped.minX >= 10 && wrapped.maxX <= view.bounds.maxX - 10)
+    #expect(wrapped.minY > 48 && wrapped.maxY < view.bounds.maxY, "\(wrapped)")
+  }
+
   /// The view follows the folder's tabs, after a layout pass with nothing
   /// telling it, keeping the text and the highlighted tab.
   @Test func itFollowsTheFoldersTabs() throws {

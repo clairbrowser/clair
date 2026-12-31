@@ -85,8 +85,11 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
   private let list = NSView()
   let scrollView = NSScrollView()
   let table = FolderPopoverTableView()
-  let emptyLabel = NSTextField.label(
-    FolderPopoverView.noMatch, font: .systemFont(ofSize: 13), color: .secondaryLabelColor)
+  /// On two lines in a longer language, which one row's room holds: the popover
+  /// keeps its size while the user searches.
+  let emptyLabel = WrappingLabel.make(
+    FolderPopoverView.noMatch, font: .systemFont(ofSize: 13), maximumLines: 2, alignment: .center,
+    color: .secondaryLabelColor)
   /// The rows shown: the folder's tabs that match the text.
   private(set) var rows: [FolderPopoverRow] = []
   /// How many tabs the folder has, matching or not.
@@ -179,7 +182,6 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
     list.translatesAutoresizingMaskIntoConstraints = false
     list.addSubview(constrained: scrollView)
     list.addSubview(constrained: emptyLabel)
-    emptyLabel.alignment = .center
     emptyLabel.isHidden = true
     NSLayoutConstraint.activate([
       scrollView.leadingAnchor.constraint(equalTo: list.leadingAnchor),
@@ -189,7 +191,8 @@ final class FolderPopoverView: ElementView, NSTextFieldDelegate, NSTableViewData
       emptyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: list.leadingAnchor, constant: 12),
       emptyLabel.trailingAnchor.constraint(lessThanOrEqualTo: list.trailingAnchor, constant: -12),
       emptyLabel.centerXAnchor.constraint(equalTo: list.centerXAnchor),
-      emptyLabel.topAnchor.constraint(equalTo: list.topAnchor, constant: Metrics.Row.pitch / 2 - 8),
+      // Where the first row's middle would be.
+      emptyLabel.centerYAnchor.constraint(equalTo: list.topAnchor, constant: Metrics.Row.pitch / 2),
     ])
   }
 

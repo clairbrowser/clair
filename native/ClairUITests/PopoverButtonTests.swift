@@ -21,6 +21,21 @@ struct PopoverButtonTests {
     expectSoundLayout(of: both, sizes: [both.intrinsicContentSize, NSSize(width: 300, height: 32)])
   }
 
+  /// A regression: in a row narrower than it asks for, a longer language's
+  /// title reached the button's edges, its symbol first. It keeps its padding,
+  /// and the title is cut short.
+  @Test(arguments: [nil, "camera.viewfinder"])
+  func aTitleTooLongKeepsItsPadding(symbol: String?) throws {
+    let title = String(repeating: "Lange Beschriftung ", count: 3)
+    let button = symbol.map { PopoverButton(symbol: $0, title: title) } ?? PopoverButton(title: title)
+    expectSoundLayout(of: button, sizes: [NSSize(width: 216, height: 32)])
+    button.widthAnchor.constraint(equalToConstant: 216).isActive = true
+    button.layoutSubtreeIfNeeded()
+    let content = try #require(button.face.subviews.last)
+    let shown = content.alignmentRect(forFrame: content.frame)
+    #expect(shown.minX == 12 && shown.maxX == 204, "\(shown)")
+  }
+
   /// Under the pointer it lights and grows, a wide one's edges by as many
   /// points as a tile's, and with Reduce Motion it only lights. Without the
   /// pointer itself, whose tooltip is the app's one, which other suites read.

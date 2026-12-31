@@ -48,7 +48,7 @@ final class PopoverButton: IconButton {
   init(title: String) {
     let label = NSTextField.label(
       title, font: Metrics.titleFont, color: PopoverButtonFill.content, isElement: false, takesClicks: false)
-    face = PopoverButtonFace(content: label)
+    face = PopoverButtonFace(content: label, padding: Metrics.titlePadding)
     let width = label.intrinsicContentSize.width.rounded(.up) + 2 * Metrics.titlePadding
     super.init(glyph: .view(face), size: NSSize(width: width, height: Metrics.tile.height))
     help = title
@@ -67,7 +67,7 @@ final class PopoverButton: IconButton {
     content.orientation = .horizontal
     content.alignment = .centerY
     content.spacing = Metrics.symbolGap
-    face = PopoverButtonFace(content: content)
+    face = PopoverButtonFace(content: content, padding: Metrics.titlePadding)
     let width =
       (image.intrinsicContentSize.width + Metrics.symbolGap + label.intrinsicContentSize.width).rounded(.up)
       + 2 * Metrics.titlePadding
@@ -130,7 +130,9 @@ final class PopoverButtonFace: NSView {
   private(set) var isLit = false
   private(set) var isGrown = false
 
-  init(content: NSView) {
+  /// - Parameter padding: the least room on each side of `content`, which a
+  ///   title is cut short for, but a symbol isn't squeezed for.
+  init(content: NSView, padding: CGFloat = 0) {
     super.init(frame: .zero)
     wantsLayer = true
     surface.wantsLayer = true
@@ -146,11 +148,13 @@ final class PopoverButtonFace: NSView {
     for layer in [fill, highlight, outline] { surface.layer?.addSublayer(layer) }
     addSubview(constrained: surface)
     addSubview(constrained: content)
+    let padded = content.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * padding)
+    padded.priority = .defaultHigh
     NSLayoutConstraint.activate([
       surface.leadingAnchor.constraint(equalTo: leadingAnchor), surface.trailingAnchor.constraint(equalTo: trailingAnchor),
       surface.topAnchor.constraint(equalTo: topAnchor), surface.bottomAnchor.constraint(equalTo: bottomAnchor),
       content.centerXAnchor.constraint(equalTo: centerXAnchor), content.centerYAnchor.constraint(equalTo: centerYAnchor),
-      content.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor),
+      content.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor), padded,
     ])
     updateColors()
   }

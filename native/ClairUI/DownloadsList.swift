@@ -361,7 +361,10 @@ final class DownloadRowView: NSView, NSDraggingSource {
   private var isMenuOpen = false {
     didSet { if isMenuOpen != oldValue { fillChanged() } }
   }
-  private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in self?.fillChanged() }
+  private lazy var hover = HoverTracker(self, staysWithoutKey: true) { [weak self] _ in
+    self?.fillChanged()
+    self?.updateTooltip()
+  }
   /// Whether it's drawn for a drag: on the pointer's fill, without its button.
   private var isDrawnForDrag = false
 
@@ -416,7 +419,6 @@ final class DownloadRowView: NSView, NSDraggingSource {
     fileName = file?.lastPathComponent ?? download.fileName
     if name.stringValue != fileName { name.stringValue = fileName }
     control = DownloadsLogic.control(for: download)
-    updateStatus()
     showPicture(of: download, isNewFile: isNewFile)
     let symbol = RowSymbolButton.Symbol(control)
     symbolButton.isHidden = symbol == nil
@@ -424,6 +426,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
     for end in textEnds {
       end.constant = (control == .none ? M.buttonSize + M.buttonInset : 0) - M.textTrailing
     }
+    updateStatus()
   }
 
   /// The status as it reads now: a finished file's says how long ago it came.
@@ -431,6 +434,20 @@ final class DownloadRowView: NSView, NSDraggingSource {
     guard let download else { return }
     let text = DownloadsLogic.status(for: download)
     if status.stringValue != text { status.stringValue = text }
+    if hover.isHovered { updateTooltip() }
+  }
+
+  /// The status in full, when the row has no room for all of it. The room is
+  /// worked out from the button's place, which the status doesn't move: its
+  /// label has a new status's width only once it's laid out.
+  var statusTooltip: Tooltip? {
+    let room = symbolButton.frame.minX + (textEnds.last?.constant ?? 0) - M.textLeading
+    return status.intrinsicContentSize.width > room + 0.5 ? Tooltip(text: status.stringValue) : nil
+  }
+
+  private func updateTooltip() {
+    TooltipCenter.shared.pointer(
+      isOver: hover.isHovered, self, tooltip: hover.isHovered ? statusTooltip : nil)
   }
 
   private func showPicture(of download: any ClairDownload, isNewFile: Bool) {

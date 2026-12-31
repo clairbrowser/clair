@@ -209,6 +209,33 @@ struct SiteControlCenterViewTests {
     #expect(controller.preferredContentSize.height == one.height + 10 * 40)
   }
 
+  /// A regression: a setting's label longer than the column, as in a longer
+  /// language, was cut short. The popover is as wide as the label needs while
+  /// its row shows, with the tiles where they were, and as it was once the row
+  /// goes.
+  @Test func itsWidthFollowsTheLongestLabel() {
+    let row = content.suggestSafari
+    row.label.stringValue = String(repeating: "Lange Beschriftung ", count: 2)
+    let plain = controller.preferredContentSize
+    settle()
+    #expect(plain.width == 244 && controller.preferredContentSize == plain)
+    w.browser.addTab(title: "Netflix", url: "https://www.netflix.com/")
+    settle()
+    let wide = controller.preferredContentSize
+    #expect(wide.width > 244)
+    window.setContentSize(wide)
+    settle()
+    #expect(row.label.alignmentRect(forFrame: row.label.frame).width >= row.label.intrinsicContentSize.width)
+    for view in [content.capture, row] as [NSView] {
+      let frame = content.convert(view.bounds, from: view)
+      #expect(frame.minX == 14 && frame.maxX == wide.width - 14, "\(view)")
+    }
+    #expect(content.convert(tiles[0].bounds, from: tiles[0]).minX == 14)
+    w.browser.addTab(title: "Page", url: "https://a.com/")
+    settle()
+    #expect(controller.preferredContentSize == plain)
+  }
+
   /// Where each piece is: the heading, the grid and the footer
   /// 14 pt in, as the protected media balloon's content is, the line 13 pt
   /// below the grid or the settings and 12 pt above the footer, the settings
