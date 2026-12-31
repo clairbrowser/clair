@@ -55,12 +55,15 @@ final class ChromeCompatibilityTests: NativeWindowTestCase {
     XCTAssertEqual(
       fromOwnFolder, "Specified native messaging host not found.", "A host registered in Clair's folder was used")
 
-    // Clair creates it at launch, but for macOS 27 without Chrome, which lets
-    // no other app create Chrome's data folder.
+    // Clair creates it at launch where Chrome's data folder is. macOS 27 lets
+    // no other app than Chrome create that one.
     let chromeFolder = FileManager.default.homeDirectoryForCurrentUser.appending(
       path: "Library/Application Support/Google/Chrome/NativeMessagingHosts")
     guard FileManager.default.fileExists(atPath: chromeFolder.path) else {
-      throw XCTSkip("macOS didn't let Clair create Chrome's native messaging folder, so no host can be registered there")
+      try require(
+        !FileManager.default.fileExists(atPath: chromeFolder.deletingLastPathComponent().path),
+        "Clair didn't create the native messaging folder in Chrome's data folder")
+      throw XCTSkip("This Mac has no Chrome data folder, so no host can be registered there")
     }
     defer { try? FileManager.default.removeItem(at: chromeFolder.appending(path: "\(host).json")) }
     try register(in: chromeFolder, allowing: id)

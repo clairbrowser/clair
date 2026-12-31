@@ -15,4 +15,4 @@ Clair's patches to existing Chromium source files SHALL be limited to macOS buil
 
 #### Scenario: Reviewing the native messaging folders
 - **WHEN** the patch that sets the native messaging folders is read
-- **THEN** it only makes them Google Chrome's and leaves Apple Passwords' helper out, and Chromium's checks of the registration and of the extension are unchanged
+- **THEN** it only makes them Google Chrome's, creates the user's only where Chrome's data folder is, and leaves Apple Passwords' helper out, and Chromium's checks of the registration and of the extension are unchanged

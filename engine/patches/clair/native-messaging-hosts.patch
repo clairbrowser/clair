@@ -2,10 +2,11 @@
 # then the Mac's, as Brave does: that's where apps register, and few would for
 # Clair. The user's is Chrome's default one, whatever --user-data-dir says.
 #
-# Chromium creates the user's folder at launch when it's missing
-# (chrome_browser_main.cc), so Clair now creates Chrome's. macOS 27 keeps other
-# apps out of ~/Library/Application Support/Google/Chrome but for this folder,
-# and may refuse to create it on a Mac without Chrome. Chromium ignores that.
+# Chromium creates the user's folder at launch when it's missing. Here that's
+# only where Chrome's data folder is: macOS 27 keeps other apps out of
+# ~/Library/Application Support/Google/Chrome but for this folder in it, so
+# without Chrome it would refuse, and tell the user that Clair "tried to access
+# your data from other apps".
 #
 # Apple Passwords' helper is left out: its launch constraint accepts only the
 # browsers Apple lists and those with the entitlement
@@ -53,3 +54,16 @@
    base::FilePath result;
    if (allow_user_level_hosts) {
      result = FindManifestInDir(chrome::DIR_USER_NATIVE_MESSAGING, host_name);
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -1378,7 +1378,9 @@
+   base::FilePath user_native_messaging_dir;
+   CHECK(base::PathService::Get(chrome::DIR_USER_NATIVE_MESSAGING,
+                                &user_native_messaging_dir));
+-  if (!base::PathExists(user_native_messaging_dir)) {
++  // Clair: it's Chrome's, so only where Chrome's data folder is.
++  if (!base::PathExists(user_native_messaging_dir) &&
++      base::DirectoryExists(user_native_messaging_dir.DirName())) {
+     base::CreateDirectory(user_native_messaging_dir);
+   }
+ #endif
