@@ -148,9 +148,16 @@ final class ExportTests: NativeWindowTestCase {
 
     let settingsBefore = try json(source.appending(path: "settings.json"))
     let settingsAfter = try json(again.appending(path: "settings.json"))
-    for key in settingsBefore.keys where key != "blockLists" {
+    for key in settingsBefore.keys where !["blockLists", "sites"].contains(key) {
       XCTAssertEqual(
         settingsBefore[key] as? NSObject, settingsAfter[key] as? NSObject, "The setting \(key) changed")
+    }
+    // Added to the suite's own, which turns developer mode off for the
+    // server's hosts.
+    let sitesAfter = settingsAfter["sites"] as? [String: [String]] ?? [:]
+    for (key, sites) in try XCTUnwrap(settingsBefore["sites"] as? [String: [String]]) {
+      XCTAssertTrue(
+        Set(sites).isSubset(of: sitesAfter[key] ?? []), "The sites \(key) lost some: \(sitesAfter[key] ?? [])")
     }
   }
 
