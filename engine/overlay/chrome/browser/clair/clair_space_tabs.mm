@@ -1402,7 +1402,7 @@ void ClairSpaceTabs::SetName(tabs::TabInterface* tab, const std::string& name) {
 }
 
 void ClairSpaceTabs::SetIcon(tabs::TabInterface* tab, const std::string& icon) {
-  if (!tab || !is_regular() || IsBlankSpace(SpaceOf(tab))) {
+  if (!tab || !is_regular()) {
     return;
   }
   const std::string pin = PinOf(tab);
@@ -1832,12 +1832,11 @@ bool ClairSpaceTabs::Bind(tabs::TabInterface* tab, const std::string& pin) {
   if (IsShownInAWindow(tab)) {
     store->SetShown(pin, true);
   }
-  // The name and the icon move into the record, which keeps its own.
+  // The name moves into the record, which keeps its own. The icon doesn't: a
+  // new pin has it already, and a tab Restore Last Closed Tab brings back may
+  // carry one the user has removed from the pin since.
   if (!tag->look.name.empty() && record->look.name.empty()) {
     store->SetName(pin, tag->look.name);
-  }
-  if (!tag->look.icon.empty() && record->look.icon.empty()) {
-    store->SetCustomIcon(pin, tag->look.icon);
   }
   tag->look = clair::TabLook();
   changed_bound_.insert(tab->GetHandle());
