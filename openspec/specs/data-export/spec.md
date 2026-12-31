@@ -1,10 +1,10 @@
-# Spec Delta
+# data-export Specification
 
 ## Purpose
 
 Saves a user's Clair, its Spaces, tabs, bookmarks, history, extension list and settings, to a file that Clair's import reads back on this Mac or another.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Export menu item
 The Clair menu SHALL offer "Export Clair Data…" directly after "Import from Another Browser…". Choosing it SHALL open the export dialog (`dialogs`) on the frontmost browser window, or on a new window when none is open. While the dialog shows on one window, choosing the item again SHALL bring that window forward rather than open a second dialog.
