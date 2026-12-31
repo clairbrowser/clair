@@ -13,16 +13,16 @@
 ## 3. The engine and the runtime test
 
 - [x] 3.1 Add a test extension with the `nativeMessaging` permission in `tests/runtime/extensions/`, and a test host that answers one message. Add one runtime test that registers the host in Clair's folder, which isn't used, and in Chrome's folder for the user, checks the answers, and reads `navigator.userAgentData` (design D8). It removes the registration even when it fails, and skips the host's steps without Chrome's data folder. Verify that the suite compiles with `build-for-testing`.
-- [ ] 3.2 Push the branch and build its engine: `gh workflow run engine.yml -f ref=<branch>`. Verify that the run publishes `chromium-engine-<key>`.
-- [ ] 3.3 Run the new test locally on that engine, under the screen lock, with `-only-testing:`. Verify that it passes, with the host's steps run, and that its registration is gone from Chrome's folder.
-- [ ] 3.4 Run `verify-app.sh --engine` on the new engine. Verify that it passes.
+- [x] 3.2 Push the branch and build its engine: `gh workflow run engine.yml -f ref=<branch>`. Verify that the run publishes `chromium-engine-<key>`.
+- [x] 3.3 Run the new test locally on that engine, under the screen lock, with `-only-testing:`. Verify that it passes, with the host's steps run, and that its registration is gone from Chrome's folder.
+- [x] 3.4 Run `verify-app.sh --engine` on the new engine. Verify that it passes.
 
 ## 4. Checks on the built app, and the release note
 
 - [x] 4.1 With the iCloud Passwords extension, verify that connecting says the host wasn't found and that `~/Library/Logs/DiagnosticReports` has no new report for its helper.
 - [x] 4.2 In the Chrome Web Store, verify that the button reads "Add to Clair", that an extension installs, and that nothing suggests switching to Chrome.
 - [x] 4.3 On a site with protected media, verify that Clair's message still shows (`protected-media`).
-- [ ] 4.4 On macOS 27, after resetting Clair's privacy permissions, verify that a launch without `~/Library/Application Support/Google/Chrome` creates nothing there and shows no notification, and that a launch with only `NativeMessagingHosts` missing in it creates that folder, also with no notification.
+- [x] 4.4 On macOS 27, after resetting Clair's privacy permissions, verify that a launch without `~/Library/Application Support/Google/Chrome` creates nothing there and shows no notification, and that a launch with only `NativeMessagingHosts` missing in it creates that folder, also with no notification.
 - [x] 4.5 Add Changie fragments: a Fixed one for extensions that need an app registered for Chrome, without promising that every app accepts Clair, and Changed ones for Clair's own folders no longer being used and for the brand. Verify that `changie batch auto --dry-run` shows all three.
 
 ## Workflow follow-up
