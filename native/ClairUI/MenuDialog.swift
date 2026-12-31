@@ -55,3 +55,53 @@ final class MenuDialog {
   /// Chromium's IDC_NEW_WINDOW.
   static let newWindowCommand = 34000
 }
+
+extension NSWindow {
+  /// Calls `block` once the window is on screen, in a later turn of the run
+  /// loop.
+  func whenShown(_ block: @escaping @MainActor () -> Void) {
+    DispatchQueue.main.async { [self] in
+      if isVisible {
+        block()
+      } else {
+        WindowShownWaiter.wait(for: self, block)
+      }
+    }
+  }
+}
+
+/// Waits for a window to come on screen: AppKit says so as it becomes key, or
+/// as its occlusion changes when it doesn't.
+@MainActor
+private final class WindowShownWaiter: NSObject {
+  private static var waiting: Set<WindowShownWaiter> = []
+
+  private weak var window: NSWindow?
+  private let block: @MainActor () -> Void
+
+  static func wait(for window: NSWindow, _ block: @escaping @MainActor () -> Void) {
+    waiting.insert(WindowShownWaiter(window: window, block: block))
+  }
+
+  private init(window: NSWindow, block: @escaping @MainActor () -> Void) {
+    self.window = window
+    self.block = block
+    super.init()
+    let center = NotificationCenter.default
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+      center.addObserver(self, selector: #selector(changed), name: name, object: window)
+    }
+    center.addObserver(self, selector: #selector(closed), name: NSWindow.willCloseNotification, object: window)
+  }
+
+  @objc private func changed() {
+    guard window?.isVisible == true else { return }
+    closed()
+    block()
+  }
+
+  @objc private func closed() {
+    NotificationCenter.default.removeObserver(self)
+    Self.waiting.remove(self)
+  }
+}

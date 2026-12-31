@@ -210,7 +210,12 @@ final class ExportMenu: NSObject {
         if BrowserWindowController.hasRegularWindow {
           ready()
         } else {
-          MenuDialog.openWindow { _ in ready() }
+          MenuDialog.openWindow { _ in
+            // The dialog's window stays in front, for its progress and its
+            // end.
+            window?.makeKeyAndOrderFront(nil)
+            ready()
+          }
         }
       }
       return ExportDialog.show(flow, on: controller.dialogs)

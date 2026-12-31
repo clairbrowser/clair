@@ -117,6 +117,27 @@ struct ExportFlowTests {
     #expect(menu.items.map(\.title) == ["Import from Another Browser…", "Export Clair Data…", ""])
   }
 
+  /// A dialog begun on a new window before it showed was left in the screen's
+  /// corner, away from it.
+  @Test func aNewWindowIsWaitedForUntilItShows() async {
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    var calls = 0
+    window.whenShown { calls += 1 }
+    await turnOfTheRunLoop()
+    #expect(calls == 0)
+    window.showOffScreen()
+    for _ in 0..<2 {
+      NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+    }
+    #expect(calls == 1)
+  }
+
+  private func turnOfTheRunLoop() async {
+    await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+  }
+
   @Test func oneDialogAtATime() {
     let window = PinWindow()
     let exportMenu = ExportMenu(host: window.host) { ClairSettings() }
