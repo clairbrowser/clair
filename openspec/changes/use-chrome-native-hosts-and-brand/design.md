@@ -8,6 +8,7 @@ See `proposal.md` for the motivation.
 - #75 moved every system-wide path to Clair's folder so that no other browser's configuration leaks in. For native messaging, that also cut off every app that registers only for Chrome.
 - `GetUserAgentBrandList` (`user_agent_utils.cc`) adds a browser brand only in builds without Chromium's branding. Clair's engine has Chromium's branding, so it sends "Chromium" and the made-up brand that every Chromium browser adds.
 - `chrome_browser_main.cc` creates the `DIR_USER_NATIVE_MESSAGING` folder at every launch when it's missing.
+- macOS 27 keeps other apps out of `~/Library/Application Support/Google/Chrome`. Its rules, in `/usr/libexec/sandboxd` on macOS 27.3.1, list `NativeMessagingHosts` in it as an exception, so registrations there can be read.
 - `verify-app.sh` fails when the framework contains `Library/Google/Chrome`.
 
 ## Goals / Non-Goals
@@ -32,9 +33,13 @@ The two folders Chromium already looks in become Chrome's: `DIR_USER_NATIVE_MESS
 - **Clair's folders first, then Chrome's, as Helium does:** rejected by the author for simplicity. It needs two more path keys and lookups, and an order to explain. Its gain is only for registrations made by hand for Clair, whose apps are normally registered for Chrome too.
 - **Copying registrations at launch, as Ardia also does for some apps:** rejected. The copies go stale when an app moves or is removed, and need code to keep them in step.
 
-### D2. Clair doesn't create Chrome's folders
+### D2. Clair creates Chrome's folder for the user when it's missing
 
-Chromium creates the user's folder at launch, so that no other program creates it with the wrong owner. With D1 alone, every launch would create `~/Library/Application Support/Google/Chrome` on a Mac without Chrome. The patch drops that step. Brave does create both folders, and this is the one difference from it: `app-identity` has a first launch write nothing in other browsers' folders, and an app that registers for Chrome creates the folder itself.
+Chromium already creates the `DIR_USER_NATIVE_MESSAGING` folder at launch, so that no other program creates it with the wrong owner. With D1 that folder is Chrome's, so this needs no code: a Mac without Chrome gets an empty `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`, as with Brave. The author chose this over leaving the folder alone.
+
+- **The Mac's folder isn't created.** Brave tries, but only an administrator can write in `/Library`, so for an app started normally it comes to the same.
+- **macOS 27 may refuse it.** On a Mac without Chrome, creating `Google/Chrome` itself is refused, according to [a report from Keybase](https://github.com/keybase/client/issues/29864). Chromium ignores that failure, so Clair starts as usual and there are no registrations to miss. What the user sees is checked on the built engine (Risks).
+- **The import isn't affected:** it shows Chrome only while Chrome is installed.
 
 ### D3. Chromium's own checks stay as they are
 
@@ -55,7 +60,7 @@ macOS registers `com.apple.passwordmanager` in `/Library/Google/Chrome/NativeMes
 
 ### D6. One patch for the folders, one for the brand
 
-`engine/patches/clair/native-messaging-hosts.patch` holds D1, D2 and D4, and comes right after `clair/data-paths.patch`, which loses its native messaging hunk and that line of its header. `engine/patches/helium/chrome-ua-brand.patch` goes with the other patches adapted from Helium, and credits it.
+`engine/patches/clair/native-messaging-hosts.patch` holds D1 and D4, and comes right after `clair/data-paths.patch`, which loses its native messaging hunk and that line of its header. `engine/patches/helium/chrome-ua-brand.patch` goes with the other patches adapted from Helium, and credits it.
 
 ### D7. `verify-app.sh` allows one exact path
 
@@ -63,12 +68,13 @@ The check takes every string in the framework that starts with `Library/Google/C
 
 ### D8. One runtime test for both
 
-The behavior is the engine's and involves another process, so it's a runtime test. The test first checks that a launch left Chrome's folder for the user as it was, missing if it was missing. Then a test extension calls a test host, and the same launch reads the brands. The host's registration goes in the real `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`, under a name only this test uses. The test removes it afterwards, with any folder it had to create.
+The behavior is the engine's and involves another process, so it's a runtime test. A test extension calls a test host, and the same launch reads the brands. The host's registration goes in the real `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`, under a name only this test uses. The test removes it afterwards, and leaves the folder. Where macOS lets nobody create the folder, on macOS 27 without Chrome, the test skips the host's steps and says so, and still checks the brands.
 
 ## Risks / Trade-offs
 
 - **An app registered only in Clair's folders stops working.** → The release note says where Clair looks now. Such an app has to be registered for Chrome.
 - **An app may refuse Clair even once it's found,** as JumpCloud's helper refuses Ardia. → The release note doesn't promise that every app works.
+- **On macOS 27 without Chrome, each launch might show a "Data Access Blocked" notification,** as a refused read of Chrome's folder does. → Check it on the built engine. If it shows, stop and ask the author whether to keep creating the folder.
 - **The reported extension may still fail,** since nobody here can test it. → Ask the user to try the release, and to send the native messaging log if it fails. Their symlink in Clair's folder no longer matters.
 - **Sites may offer Clair what only Chrome has,** such as protected media. → Check the protected media message by hand on the new engine.
 - **The Chrome Web Store may show Clair other text.** → Check by hand that the button still says "Add to Clair" and no banner suggests Chrome.

@@ -29,12 +29,16 @@ When an extension connects to a native messaging host, Clair SHALL look for the 
 - **WHEN** an extension connects to a host that neither folder has
 - **THEN** the extension is told that the host wasn't found
 
-### Requirement: Chrome's native messaging folders are only read
-Clair SHALL look in Google Chrome's native messaging folders only when an extension connects to a host, and only for that host's registration. It MUST NOT create, change or delete anything there.
+### Requirement: What Clair does in Chrome's native messaging folders
+Clair SHALL create Google Chrome's native messaging folder for the user at launch when it's missing, unless macOS refuses. It SHALL read there, and in Google Chrome's folder for the whole Mac, only when an extension connects to a host, and only that host's registration. It MUST NOT add, change or delete anything else in either.
 
-#### Scenario: Chrome was never installed
-- **WHEN** a Mac has no Google Chrome folders, Clair launches and an extension connects to a host
-- **THEN** no Google Chrome folder is created
+#### Scenario: No folder yet
+- **WHEN** `~/Library/Application Support/Google/Chrome/NativeMessagingHosts` is missing, macOS allows creating it, and Clair launches
+- **THEN** the folder is there, empty, and only the user can open it
+
+#### Scenario: macOS refuses the folder
+- **WHEN** the folder is missing and macOS doesn't let Clair create it
+- **THEN** Clair launches as usual, and an extension that connects to a host is told that it wasn't found, unless the host is registered for the whole Mac
 
 #### Scenario: Resetting Clair
 - **WHEN** the user resets Clair
