@@ -63,7 +63,7 @@ extension Browser {
   }
 
   /// The texts with `identifier` on the dialog, one per line.
-  private func lines(_ identifier: String) -> String {
+  func lines(_ identifier: String) -> String {
     dialog.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
       .map { ($0.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? $0.label }.joined(separator: "\n")
   }
@@ -201,7 +201,9 @@ final class ImportTests: NativeWindowTestCase {
     ] {
       XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
     }
-    XCTAssertFalse(browser.importElement("clair.importFailure").exists, "The summary lists a failure")
+    // The fixture's Dark Reader has too little of a manifest to install with.
+    XCTAssertTrue(counts.contains("– Extensions"), "The extensions, which failed, have no dash: \(counts)")
+    XCTAssertEqual(browser.lines("clair.importFailure"), "Dark Reader", "The summary's failures")
     try await browser.finishImport()
     XCTAssertEqual(leftoverFolders(), [], "The import left its private folder")
 
