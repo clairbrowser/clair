@@ -1,0 +1,161 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import AppKit
+import Foundation
+import XCTest
+
+/// Exporting Clair's data and importing it back, which needs the engine on
+/// both sides: it reads the stores, the tab strips, the bookmarks, the history
+/// and the icons, and writes them again from the file.
+@MainActor
+final class ExportTests: NativeWindowTestCase {
+  private var folder: URL!
+
+  override func setUp() async throws {
+    executionTimeAllowance = 300
+    try await super.setUp()
+    folder = FileManager.default.temporaryDirectory.appending(path: "ClairExportTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  }
+
+  override func tearDown() async throws {
+    try? FileManager.default.removeItem(at: folder)
+    try await super.tearDown()
+  }
+
+  /// ClairUI's version 1 export, whose Today tab is a page of the suite's
+  /// server, with a visit an hour old, since history drops older ones, a pinned
+  /// tab's icon, and no extension to install.
+  private func export() throws -> URL {
+    let export = folder.appending(path: "export")
+    try FileManager.default.copyItem(at: ImportHome.unitFixtures.appending(path: "Clair Export 1"), to: export)
+    let clair = export.appending(path: "clair.json")
+    try String(contentsOf: clair, encoding: .utf8)
+      .replacingOccurrences(of: "https://pie.example/", with: "\(page)?clair-export-today")
+      .write(to: clair, atomically: true, encoding: .utf8)
+    let personal = export.appending(path: "Personal")
+    let visit = (Date.now.timeIntervalSince1970 - 3600) * 1_000_000
+    try Data(
+      #"{"history":[{"url":"https://visited.example/","title":"Visited","time_usec":\#(visit.rounded()),"visit_count":3}]}"#
+        .utf8
+    ).write(to: personal.appending(path: "History.json"))
+    try Data(
+      #"{"icons":[{"file":"1.png","pages":["https://map.example/"],"url":"https://map.example/icon.png"}]}"#.utf8
+    ).write(to: personal.appending(path: "icons.json"))
+    try FileManager.default.removeItem(at: personal.appending(path: "extensions.json"))
+    return export
+  }
+
+  /// Types a path in the open or save panel on the dialog's window and accepts
+  /// the panel.
+  private func choose(_ path: String, in browser: Browser) async throws {
+    try require(browser.ui.sheets.firstMatch.waitForExistence(timeout: 10), "No file panel opened")
+    browser.ui.typeKey("g", modifierFlags: [.command, .shift])
+    browser.ui.typeText(path + "\n")
+    // The panel says nothing once it has gone to the folder.
+    try await Task.sleep(for: .seconds(1))
+    browser.ui.typeKey(.return, modifierFlags: [])
+  }
+
+  private func json(_ file: URL) throws -> [String: Any] {
+    try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any], file.path)
+  }
+
+  /// `item` without its title, which a page that loads can change.
+  private func untitled(_ item: Any) -> NSObject {
+    if let list = item as? [Any] { return list.map(untitled) as NSArray }
+    if let dictionary = item as? [String: Any] {
+      return dictionary.filter { $0.key != "title" }.mapValues(untitled) as NSDictionary
+    }
+    return item as? NSObject ?? NSNull()
+  }
+
+  /// An export imported, then exported again, holds what it did: both profiles
+  /// with their Spaces in order, a nested folder, a named split, names, icons,
+  /// favorites, bookmarks, history, link rules and settings.
+  func testAnExportComesBackAsItWas() async throws {
+    let source = try export()
+    let browser = try await startBrowser()
+    browser.ui.activate()
+    try require(browser.nativeWindow.waitForExistence(timeout: 30), "Clair shows no native window")
+
+    try browser.openImportDialog()
+    try await browser.chooseImportSource("clair", named: "Clair")
+    browser.dialogButton("clair.dialogDefault").click()
+    try await choose(source.path, in: browser)
+    let accepted = await Harness.wait(for: 10) { browser.dialogButton("clair.dialogDefault").label == "Import" }
+    try require(accepted, "The export wasn't accepted: \(browser.importElement("clair.importFileError").label)")
+    let counts = try await browser.runImport()
+    for count in ["3 Spaces", "1 favorite", "3 pinned tabs", "1 Today tab", "2 bookmarks", "1 history entry", "2 link rules", "Settings"] {
+      XCTAssertTrue(counts.contains(count), "The summary doesn't say \(count): \(counts)")
+    }
+    try await browser.finishImport()
+
+    browser.ui.menuBars.menuBarItems["Clair"].click()
+    let item = browser.clairMenuItem(titled: "Export Clair Data…")
+    try require(item.waitForExistence(timeout: 10), "The Clair menu has no Export Clair Data…")
+    item.click()
+    let opened = await browser.waitForDialogTitle("Export your Clair data")
+    try require(opened, "Export Clair Data… opened no dialog")
+    browser.dialogButton("clair.dialogDefault").click()
+    try await choose(folder.path, in: browser)
+    let saved = await browser.waitForDialogTitle("Export Complete", seconds: 60)
+    try require(saved, "The export didn't finish: \(browser.dialogTitle ?? "no title")")
+    try await browser.finishImport()
+
+    let name = try XCTUnwrap(
+      try FileManager.default.contentsOfDirectory(atPath: folder.path).first { $0.hasSuffix(".zip") }, "No file was saved")
+    XCTAssertTrue(name.wholeMatch(of: /Clair Export \d{4}-\d\d-\d\d\.zip/) != nil, "The file is named \(name)")
+    let zip = folder.appending(path: name)
+    let mode = try FileManager.default.attributesOfItem(atPath: zip.path)[.posixPermissions] as? Int
+    XCTAssertEqual(mode, 0o600, "Others can read the file")
+    let again = folder.appending(path: "again")
+    let unzip = try Process.run(URL(filePath: "/usr/bin/ditto"), arguments: ["-x", "-k", zip.path, again.path])
+    unzip.waitUntilExit()
+
+    let before = try json(source.appending(path: "clair.json")), after = try json(again.appending(path: "clair.json"))
+    let profiles = { (export: [String: Any]) in
+      (export["profiles"] as? [[String: Any]] ?? []).filter { ["Personal", "Work"].contains($0["name"] as? String) }
+    }
+    let spaces = { (profile: [String: Any]) in profile["spaces"] as? [[String: Any]] ?? [] }
+    XCTAssertEqual(profiles(after).count, 2, "Profiles: \(profiles(after).map { $0["name"] ?? "" })")
+    for (was, now) in zip2(profiles(before), profiles(after)) {
+      XCTAssertEqual(untitled(was["favorites"] as Any), untitled(now["favorites"] as Any), "The favorites changed")
+      for (was, now) in zip2(spaces(was), spaces(now)) {
+        for key in ["name", "icon", "pinned", "today"] {
+          XCTAssertEqual(
+            was[key].map(untitled), now[key].map(untitled), "\(was["name"] ?? "")'s \(key) changed")
+        }
+      }
+    }
+    let order = profiles(after).flatMap(spaces).sorted { ($0["position"] as? Int ?? -1) < ($1["position"] as? Int ?? -1) }
+    XCTAssertEqual(order.map { $0["name"] as? String }, ["Home", "Office", "Travel"], "The Spaces' order changed")
+    XCTAssertEqual(
+      untitled(before["linkRules"] as Any), untitled(after["linkRules"] as Any), "The link rules changed")
+
+    let personal = again.appending(path: "Personal")
+    XCTAssertEqual(
+      try String(contentsOf: personal.appending(path: "Bookmarks.html"), encoding: .utf8),
+      try String(contentsOf: source.appending(path: "Personal/Bookmarks.html"), encoding: .utf8), "The bookmarks changed")
+    let history = try json(personal.appending(path: "History.json"))["history"] as? [[String: Any]] ?? []
+    let visited = history.first { $0["url"] as? String == "https://visited.example/" }
+    XCTAssertEqual(visited?["title"] as? String, "Visited", "The history lost its page: \(history)")
+    let icons = try json(personal.appending(path: "icons.json"))["icons"] as? [[String: Any]] ?? []
+    let icon = icons.first { ($0["pages"] as? [String])?.contains("https://map.example/") == true }
+    XCTAssertNotNil(icon, "The pinned tab's icon is gone: \(icons)")
+
+    let settingsBefore = try json(source.appending(path: "settings.json"))
+    let settingsAfter = try json(again.appending(path: "settings.json"))
+    for key in settingsBefore.keys where key != "blockLists" {
+      XCTAssertEqual(
+        settingsBefore[key] as? NSObject, settingsAfter[key] as? NSObject, "The setting \(key) changed")
+    }
+  }
+
+  private func zip2<A, B>(_ a: [A], _ b: [B]) -> [(A, B)] {
+    XCTAssertEqual(a.count, b.count)
+    return Array(zip(a, b))
+  }
+}

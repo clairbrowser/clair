@@ -271,6 +271,18 @@ What the import brings over is in [`openspec/specs/browser-import/spec.md`](../o
 - **Only an open panel counts as consent.** macOS protects some apps' data from other apps: a plain read of Chrome's folder is refused with a "Data Access Blocked" notification, even for a notarized build and with `NSAppDataUsageDescription`. The user's choice in an open panel on that folder is what macOS takes as consent, so nothing in a protected folder is read before the panel. A source's descriptor says whether it is protected.
 - **A repeat import in another language doesn't find the first.** The engine merges a repeat import into the profile and Space of the same name, and the names given to what a source left unnamed ("Imported", "Folder", "Space") are in the language shown.
 
+## Exporting and importing Clair's data
+
+What an export holds is in [`openspec/specs/data-export/spec.md`](../openspec/specs/data-export/spec.md), and why its file is as it is in [ADR 010](adrs/010-clairs-export-has-a-format-of-its-own.md). The engine gathers the data into a snapshot (`clair_exporter.{h,mm}`, `-makeExportSnapshotOfProfiles:…`), and `native/ClairUI/Export/` writes the file. `ClairExportSource` reads it back into an import plan, so the import's writer is the same for every source.
+
+- **`ClairUI` can't read Clair's own files instead,** as it reads Arc's: Chromium holds an exclusive lock on its history and favicon databases while it runs, and Local State and the session files lag behind the screen.
+- **A profile whose tabs haven't come back yet** gets a member in the frontmost window first, and the export waits for its session restore. Otherwise its Today tabs would be missing with nothing to say so. That needs a regular window, so with incognito windows alone the export opens one.
+- **Adding a setting:** give it a field in `ClairSettings`, read and set in `ClairSettingsStore`, or name its key as left out in `ClairSettingsTests`, which fails until one is done. A field is optional, and its name is the file's own.
+- **Adding a kind of item:** an optional field in `ClairExport`, the snapshot and the plan. The engine's half needs an engine build.
+- **Never edit a `Clair Export <version>` fixture.** Users have files like it. A new version of the format gets a new one.
+- **What merges.** An import matches by name and address, so two Spaces of one name in a profile, two profiles of one name, two folders of one name in one place, and an address listed twice in one Space each come back as one.
+- **The file may come from someone else.** `ClairExportFile` reads only the files an export has and follows no link, and what they say goes through every plan's checks.
+
 ## Resetting Clair
 
 What Settings › Advanced › Delete All Data & Reset… deletes and keeps is in [`openspec/specs/data-reset/spec.md`](../openspec/specs/data-reset/spec.md). `ClairUI` asks (`DataResetDialog`) and calls `-[ClairHost deleteAllDataAndQuit]`. The rest is the engine's, in `engine/overlay/chrome/browser/clair/clair_data_reset.{h,mm}`, called from `engine/patches/clair/data-reset.patch`.

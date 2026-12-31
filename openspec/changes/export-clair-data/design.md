@@ -105,7 +105,7 @@ The import plan gains optional fields, and stays at version 1, since `ClairUI` a
 
 New file `engine/overlay/chrome/browser/clair/clair_exporter.{h,mm}`, its profiles one after another:
 
-1. **Profile and Today tabs.** The export loads the profile and makes sure a window group has a member for it (`ClairWindowGroup::EnsureMember`), then waits for that member's session restore. Without this, the Today tabs of a profile whose tabs haven't come back yet would be silently missing. It then reads each Space's list from `ClairSpaceTabs`, skipping Peeks, placeholders and blank windows' lists, and adds the tabs in `clair.kept_today`.
+1. **Profile and Today tabs.** The export loads the profile and makes sure a window group has a member for it (`ClairWindowGroup::EnsureMember`), then waits for that member's session restore. Without this, the Today tabs of a profile whose tabs haven't come back yet would be silently missing. `SessionRestore::IsRestoring` says whether one runs once the member exists, as `ReopenProfiles` relies on, and `RegisterOnSessionRestoredCallback` when it has finished; the export reads in a task after that, since `ClairSpaceTabs` puts the tabs in place in the same callback. It then reads each Space's list from `ClairSpaceTabs`, skipping Peeks and new tab pages, and adds the tabs in `clair.kept_today`.
 2. **Spaces, pins, favorites, folders, splits and link rules** from their stores.
 3. **Bookmarks** from the `BookmarkModel`, once it has loaded.
 4. **History** in a task on the history thread, written to the file in batches: the visible pages, as `ReadChromiumHistory` picks them.
@@ -118,7 +118,7 @@ A profile that fails to load, or a read that fails, ends the export with nil. A 
 
 ### D6. What the import's writer gains
 
-- **Icons and names.** `PlanTab` carries a `TabLook`, passed to the pin store and to a Today tab's restored tag. A split's name goes to `CreateSplit`, and to a Today split's tabs through `SetRestoredSplitName`. The kept Today tabs' entries gain both.
+- **Icons and names.** `PlanTab` carries a `TabLook`, passed to the pin store and to a Today tab's restored tag. A split's name goes to `CreateSplit`, or to `ClairSpaceTabs::SetSplitName` once a Today split is made. The kept Today tabs' entries gain both.
 - **Space order.** Once every profile's Spaces exist, the ones this import created, the first run's among them, are sorted by `position` after the Spaces that were there before. A Space that merged into an existing one doesn't move. Without positions, as from Arc, nothing moves.
 - **Icon files.** `ReadIconFiles` gives the same `FaviconsRead` as `ReadFavicons`, decoding the PNGs off the UI thread and leaving out one that doesn't decode or is over 64 pixels.
 
@@ -128,8 +128,8 @@ A profile that fails to load, or a read that fails, ends the export with nil. A 
 
 - **Generalizing the file step.** `ImportFlow`'s Safari-only state (`safariExport`, `safariError`, `chooseSafariFile`, `needsSafariFile`) becomes the chosen file of whichever source has the `exportFile` requirement, with each source supplying its check, its words and its view above the area. Profiles, items and extensions are read again once the file is chosen, since Clair's come from it. Safari's step must look and behave as it does now.
 - **Destinations.** Clair's profiles go by name, as Arc's do. The rule that sends an export file's one profile into Clair's only profile becomes Safari's alone.
-- **Unpacking.** The check lists the .zip's entries and reads `clair.json`, `settings.json` and each `extensions.json` into memory without unpacking the rest. The full unpacking, into the private folder, waits for Import.
-- **Bookmarks.** The HTML parser is shared, without Safari's special folders: `SafariBookmarks` lifts out a folder named "Favorites" and drops one named "Reading List", which would lose a Clair user's own folder of that name.
+- **Unpacking.** The check lists the .zip's entries and, when `clair.json` is among them, unpacks it to a private folder, off the main thread. `ClairExportFile` owns that folder and removes it once nothing uses the file. Reading single entries without unpacking was the first plan, but `unzip` can't be trusted to match a profile folder's name that isn't ASCII.
+- **Bookmarks.** The HTML parser is shared, without Safari's special folders: for Safari it lifts out a folder named "Favorites" and drops one named "Reading List", which would lose a Clair user's own folder of that name.
 - **The app's icon** comes from the running app, not from Launch Services, which may know another copy.
 
 ### D8. A chosen file isn't trusted
@@ -158,6 +158,7 @@ A user may get one from someone else, so the reader:
 | Developer mode's sites, on and off | `DeveloperModeModel` |
 | Sites where opening in Safari isn't suggested | `ProtectedMediaPreference` |
 
+- **An open Settings window** reads the quit warning again, since Chromium keeps it; the other rows follow their preferences.
 - **When they apply:** after the engine reports the import done, and not when it failed.
 - **Lists the user never chose** are set as defaults (`asDefaults:`), so onboarding still turns on the regional lists of the new Mac's language. Lists they did choose count as chosen.
 - **Left out on purpose:** the sidebar's width and visibility, collapsed sections and tips already shown. They're this Mac's or this window's.

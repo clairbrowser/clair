@@ -13,6 +13,7 @@ What Clair is meant to be, what it leaves out, and where it differs from Arc on 
 - **No protected media.** Clair doesn't download Widevine, so Netflix, Spotify and the like don't play. It says so as a tab arrives at one, or on another page once it has tried and failed, and offers to open the page in Safari, which every Mac has.
 - **Websites take Clair for Chrome.** Client hints name "Google Chrome" beside "Chromium", as Helium's do, since sites and extensions that look for Chrome's brand would turn Clair away. The cost is that a site can't tell Clair apart, in its statistics or when it offers what only Chrome has.
 - **Clair finds native apps where they register for Chrome,** in Chrome's `NativeMessagingHosts` folders and in none of its own, as Brave does. An app can still refuse a browser it doesn't know, and that's for its maker to change.
+- **An export to move or keep, not a backup.** Clair › Export Clair Data… saves a file that any Clair imports. The import adds to what's there, as from any browser, and never puts Clair back as it was.
 - **No sync yet.** iCloud sync of Spaces, favorites, pinned tabs and folders is planned after 1.0.0, and the saved data is already shaped for it ([ADR 008](adrs/008-saved-sidebar-data-is-shaped-for-sync.md)).
 - **Version 1.0.0 is the MVP:** the vertical sidebar with folders, pinned tabs, favorites for each profile, Spaces that share profiles many to one, the command bar on Chromium's `AutocompleteController`, resetting a pinned tab to its URL, a split view of two panes, Peek, and the update banners.
 
@@ -62,4 +63,5 @@ Not built, by decision.
 - **Arc's other products and services:** Little Arc, Easels, Capture of a chosen area and its editor (Capture Full Page is built), Library, Boosts, themes, Cast, Live Folders, and anything that needs an Arc account.
 - **Splits of more than two panes,** stacked splits and Arc's grid.
 - **Customizable shortcuts.**
+- **From the export:** passwords, cookies, sign-ins and autofill; extensions' own data; Chromium's own settings, such as site permissions and search engines; what belongs to one Mac, such as download folders and the sidebar's width; and a password on the file.
 - **From the import:** passwords, cookies, sign-ins, autofill and payment methods; Safari's tabs and extensions; Firefox and other browsers that are neither Chromium nor Safari.
