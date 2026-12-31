@@ -430,6 +430,25 @@ struct NoticePopupViewTests {
     #expect(paths == (reducesMotion ? ["opacity"] : ["transform", "opacity"]))
   }
 
+  /// A notice of something under way has no close button, and neither a drag
+  /// nor a swipe sends it away: only its end does.
+  @Test func aNoticeOfSomethingUnderWayCantBeSentAway() async throws {
+    let view = NoticePopupView(state: state)
+    place(view)
+    let window = window(for: root)
+    defer { window.close() }
+    state.show(Notice(text: "Capturing Page…", isOngoing: true, identifier: "a"))
+    await settle { view.holder != nil }
+    let holder = try #require(view.holder)
+    holder.onDrag?()
+    holder.onSwipe?()
+    #expect(state.isShown)
+    #expect(view.bubble?.closeButton.isHidden == true)
+    state.show(Notice(text: "110%", identifier: "b"))
+    holder.onDrag?()
+    #expect(!state.isShown)
+  }
+
   /// A drag of 16 pt up or towards the edge sends the popup away, whatever it
   /// has; the close button does for a notice that stays.
   @Test func aDragOrTheCloseButtonSendsItAway() async throws {

@@ -25,6 +25,10 @@ struct Notice: Equatable, Identifiable {
   /// Whether it stays until it's answered or closed, with a close button,
   /// rather than go after `NoticeState.duration`.
   var stays = false
+  /// Whether it stays until what it tells of is over, when whoever showed it
+  /// hides it. The user can't: it has no close button, and a swipe or a drag
+  /// leaves it.
+  var isOngoing = false
   var look = Look.card
   var identifier: String
 
@@ -49,7 +53,7 @@ final class NoticeState {
   private(set) var isShown = false
   @ObservationIgnored private var hiding: Task<Void, Never>?
 
-  /// Every notice's time, but for one that `stays`.
+  /// Every notice's time, but for one that `stays` or `isOngoing`.
   static let duration: Duration = .milliseconds(4850)
   /// How long the popup stays in the window after it starts to leave: the
   /// longer way out, the fade of Reduce Motion, and a margin.
@@ -84,7 +88,7 @@ final class NoticeState {
   private func startTime() {
     hiding?.cancel()
     hiding = nil
-    guard let notice, !notice.stays, !(isPointerOver && notice.hasButton) else { return }
+    guard let notice, !notice.stays, !notice.isOngoing, !(isPointerOver && notice.hasButton) else { return }
     let wait = wait
     hiding = Task { [weak self] in
       await wait(Self.duration)
@@ -92,6 +96,9 @@ final class NoticeState {
       self.hide()
     }
   }
+
+  /// Whether a swipe or a drag sends the popup away.
+  var canSendAway: Bool { notice?.isOngoing != true }
 
   /// Sends the popup away, then removes it.
   func hide() {
@@ -194,10 +201,14 @@ final class NoticePopupView: ElementView {
     holder.onShare = { [weak self] url in self?.share?(url) }
     holder.onClose = { [weak self] in self?.state.hide() }
     holder.onSwipe = { [weak self] in
-      self?.takeRestOfSwipe()
-      self?.state.hide()
+      guard let self, self.state.canSendAway else { return }
+      self.takeRestOfSwipe()
+      self.state.hide()
     }
-    holder.onDrag = { [weak self] in self?.state.hide() }
+    holder.onDrag = { [weak self] in
+      guard let self, self.state.canSendAway else { return }
+      self.state.hide()
+    }
     holder.onHover = { [weak self] in self?.state.isPointerOver = $0 }
     addSubview(constrained: holder)
     let margin = Self.margin

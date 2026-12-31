@@ -21,11 +21,13 @@
 #import "chrome/browser/clair/clair_space_tabs.h"
 #import "chrome/browser/clair/window/clair_bookmarks.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
+#include "chrome/browser/clair/window/clair_page_capture.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/input/native_web_keyboard_event.h"
 #import "ui/base/cocoa/cocoa_base_utils.h"
@@ -203,6 +205,15 @@ NSMenuItem* ItemFiredBeforePage(NSMenu* menu, NSEvent* event) {
   return nil;
 }
 
+// Whether `command` would search the active page while it's being captured: a
+// match scrolls the page, which is covered and has to be recorded from its top.
+bool IsFindDuringCapture(ClairBrowserWindow* window, int command) {
+  return (command == IDC_FIND || command == IDC_FIND_NEXT ||
+          command == IDC_FIND_PREVIOUS) &&
+         clair::PageCapture::IsCapturing(
+             window->browser()->tab_strip_model()->GetActiveWebContents());
+}
+
 // Runs `command` for the native window's browser, as BrowserNativeWidgetMac's
 // ExecuteCommand does. In a native window, New Tab opens the command bar
 // instead, Bookmark This Page… opens Clair's bookmark dialog, Manage Bookmarks
@@ -227,7 +238,8 @@ bool ExecuteCommand(ClairBrowserWindow* window,
       return false;
     }
   }
-  if (ActsOnShownTab(command) && window->shows_no_tab()) {
+  if ((ActsOnShownTab(command) && window->shows_no_tab()) ||
+      IsFindDuringCapture(window, command)) {
     return true;
   }
   if (command == IDC_NEW_TAB && window->clair_window()) {
@@ -341,7 +353,8 @@ bool ExecuteCommand(ClairBrowserWindow* window,
     default:
       break;
   }
-  if (ActsOnShownTab(command) && browser_window->shows_no_tab()) {
+  if ((ActsOnShownTab(command) && browser_window->shows_no_tab()) ||
+      IsFindDuringCapture(browser_window, command)) {
     return NO;
   }
   return enable;

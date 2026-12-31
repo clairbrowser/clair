@@ -31,6 +31,8 @@ final class FakeTab: NSObject, ClairTab {
   var isPlayingMedia: Bool { playsSilentVideo || isAudible || mediaPlayback == .playing }
   let mediaActions: MediaActions
   let isCrashed: Bool
+  /// As the engine has it: not the new tab page, a PDF nor a crashed page.
+  var canCaptureFullPage: Bool { !isNewTabPage && !isCrashed && url?.pathExtension != "pdf" }
   let indicators: TabIndicators
   let infobars: [any ClairInfobar]
   let peekParentID: TabID
@@ -1677,6 +1679,17 @@ final class FakeBrowser: NSObject, ClairBrowser {
     record("preview \(tabID)")
     completion(rowTab(tabID) != nil ? host.previews[tabID] : nil)
   }
+  /// The capture that's running: the test covers the page and ends it.
+  private(set) var capture: (tabID: TabID, file: URL, cover: (NSImage?) -> Void, completion: (PageCaptureResult) -> Void)?
+
+  func captureFullPage(
+    of tabID: TabID, to file: URL, cover: @escaping (NSImage?) -> Void,
+    completion: @escaping (PageCaptureResult) -> Void
+  ) {
+    record("capture \(tabID)")
+    capture = (tabID, file, cover, completion)
+  }
+
   func goBack() { record("back") }
   func goForward() { record("forward") }
   func reload() { record("reload") }

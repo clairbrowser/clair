@@ -57,6 +57,21 @@ While the Site Control Center is open, the site-controls button SHALL stay shown
 - **WHEN** the Site Control Center is open and the pointer moves off the sidebar
 - **THEN** the site-controls button stays shown
 
+### Requirement: Capture Full Page button
+The Site Control Center SHALL have a button at its top, above the "Extensions" heading, as wide as its content, with a camera symbol and "Capture Full Page". It SHALL have the raised look of "Open in Safari" in the protected media message. Clicking it SHALL close the Site Control Center and capture the page it's for (`page-capture`). It SHALL be hidden for a page that can't be captured, and disabled while a capture is running.
+
+#### Scenario: Capturing
+- **WHEN** the Site Control Center is open on `https://example.com/` and the user clicks "Capture Full Page"
+- **THEN** the Site Control Center closes, and the page's picture opens in Preview without the popover in it
+
+#### Scenario: New tab page
+- **WHEN** the Site Control Center opens on the new tab page
+- **THEN** it has no capture button, and starts with the "Extensions" heading
+
+#### Scenario: In a Peek
+- **WHEN** the user opens the Site Control Center from the Peek's toolbar and clicks "Capture Full Page"
+- **THEN** the picture is of the Peek's page
+
 ### Requirement: Grid of extensions
 Under the heading "Extensions", the Site Control Center SHALL show every extension with an action as an icon tile, in rows of four. Pinned extensions SHALL come first, in their pinned order, followed by the others in alphabetical order of their names as `chrome://extensions` shows them. A tile's tooltip SHALL be the title the extension gives its action for the active tab, or its name when that title is empty, and the same text SHALL be its VoiceOver label.
 

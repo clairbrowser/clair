@@ -162,6 +162,15 @@ final class BrowserWindowModel {
   /// Whether the card shows a still over the hidden placeholder tab.
   var isShowingStill: Bool { stillTabID != ClairTabIDNone }
 
+  /// The app's capture of a whole page.
+  @ObservationIgnored var pageCaptures = PageCaptures()
+
+  /// Whether Capture Full Page is offered for `tab`: one at a time, of a page
+  /// the engine can capture.
+  func canCaptureFullPage(_ tab: (any ClairTab)?) -> Bool {
+    pageCaptures.running == nil && tab?.canCaptureFullPage == true
+  }
+
   /// Whether the window shows no tab: no row is highlighted, and the card
   /// shows the logo and shortcuts (spaces spec, "A window with no tab").
   var showsNoTab: Bool { activeTabID == ClairTabIDNone && !isShowingStill }

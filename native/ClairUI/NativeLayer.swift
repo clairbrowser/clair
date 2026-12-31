@@ -28,6 +28,8 @@ final class NativeLayer {
 
   /// The websites in developer mode.
   let developerMode: DeveloperModeModel
+  /// The capture of a whole page that's running, in whichever window.
+  let pageCaptures = PageCaptures()
 
   /// Which filter lists are on, and the sites nothing is blocked on.
   let contentBlocking: ContentBlockingModel
@@ -69,6 +71,8 @@ final class NativeLayer {
   let toolbarMenu = ToolbarMenuTarget()
   /// View › Developer › Turn On Developer Mode for This Site's target.
   let developerModeMenu = DeveloperModeMenuTarget()
+  /// File › Capture Full Page's target.
+  let pageCaptureMenu = PageCaptureMenuTarget()
   /// View › Hide Toolbar, which onboarding holds back: its last screen makes
   /// the same choice.
   private(set) var toolbarItem: NSMenuItem?
@@ -134,6 +138,9 @@ final class NativeLayer {
     toolbarItem = MainMenuTitles.addToolbarItem(to: NSApp.mainMenu, target: toolbarMenu)
     if developerModeMenu.install(in: NSApp.mainMenu) == nil {
       NativeLayer.logger.error("The View menu has no Developer menu; its developer mode item isn't added")
+    }
+    if pageCaptureMenu.install(in: NSApp.mainMenu) == nil {
+      NativeLayer.logger.error("The File menu has no Print item; File › Capture Full Page isn't added")
     }
     // In place of Chromium's Tab menu, which the engine deleted, just after
     // Spaces.

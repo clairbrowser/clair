@@ -559,6 +559,18 @@ final class PageCardView: NSView {
     }
   }
 
+  /// Covers `page`, if the card shows it, with `picture` of it, while a
+  /// capture scrolls through it, and uncovers any other. Without a picture the
+  /// cover is clear, but keeps the user's input from the page all the same.
+  func cover(_ page: NSView?, with picture: NSImage?) {
+    for surface in [surface, peek.surface] {
+      if let page, surface.page === page { surface.showCover(picture) } else { surface.removeCover() }
+    }
+  }
+
+  /// Whether a cover has the keyboard.
+  var coverHasKeyboard: Bool { [surface, peek.surface].contains { $0.cover?.hasKeyboard == true } }
+
   /// Shows the active tab's docked DevTools, or none.
   func show(devTools view: NSView?, layout: DevToolsLayout) {
     devToolsView = view
@@ -863,6 +875,7 @@ final class PageSurfaceView: NSView {
   private(set) var infobarView: InfobarsView?
   private(set) var crashedView: CrashedPageView?
   private(set) var newTabPageView: NSView?
+  private(set) var cover: PageCoverView?
   /// The room's top at the surface's, while no infobars show; the
   /// infobars' bottom otherwise.
   private var contentTop: NSLayoutConstraint!
@@ -954,6 +967,31 @@ final class PageSurfaceView: NSView {
       view.topAnchor.constraint(equalTo: pageGuide.topAnchor),
       view.bottomAnchor.constraint(equalTo: pageGuide.bottomAnchor),
     ])
+  }
+
+  /// Covers the page, with `picture` of it or clear, in its place. The page
+  /// keeps its own view and its size.
+  func showCover(_ picture: NSImage?) {
+    guard let page, page.superview === self else { return removeCover() }
+    if let cover {
+      if cover.image !== picture { cover.image = picture }
+      return
+    }
+    let view = PageCoverView(over: page, picture: picture)
+    cover = view
+    view.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(view, positioned: .above, relativeTo: page)
+    NSLayoutConstraint.activate([
+      view.leadingAnchor.constraint(equalTo: pageGuide.leadingAnchor),
+      view.trailingAnchor.constraint(equalTo: pageGuide.trailingAnchor),
+      view.topAnchor.constraint(equalTo: pageGuide.topAnchor),
+      view.bottomAnchor.constraint(equalTo: pageGuide.bottomAnchor),
+    ])
+  }
+
+  func removeCover() {
+    cover?.removeFromSuperview()
+    cover = nil
   }
 
   /// Shows the infobars across the top, under the crashed view, or none.
@@ -1110,6 +1148,102 @@ final class StillView: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? {
     isHidden ? nil : super.hitTest(point)
   }
+}
+
+/// Lies over a page while it's captured: a picture of it as it was, at full
+/// strength and from its top, or clear without one. The page scrolls under it.
+///
+/// It takes the pointer and, while the page has it, the keyboard. The engine
+/// ignores clicks and keys meanwhile, but not what comes another way: Paste, Cut
+/// and Undo, which go to the first responder, and an input method's text.
+final class PageCoverView: NSView {
+  private let imageLayer = CALayer()
+  private weak var page: NSView?
+  private var responderObservation: NSKeyValueObservation?
+
+  var image: NSImage? {
+    didSet { show() }
+  }
+
+  init(over page: NSView, picture: NSImage?) {
+    self.page = page
+    image = picture
+    super.init(frame: .zero)
+    wantsLayer = true
+    clipsToBounds = true
+    layer?.addSublayer(imageLayer)
+    // The page under it is still the one VoiceOver reads.
+    setAccessibilityElement(false)
+    show()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  override var isFlipped: Bool { true }
+
+  private func show() {
+    imageLayer.contents = image
+    updateBackground()
+    needsLayout = true
+  }
+
+  /// Opaque behind a picture: a window made larger meanwhile would show the
+  /// page scrolling beside it.
+  private func updateBackground() {
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      layer?.backgroundColor = image == nil ? nil : NSColor.windowBackgroundColor.cgColor
+    }
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    updateBackground()
+  }
+
+  /// At the size the page had.
+  override func layout() {
+    super.layout()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    imageLayer.frame = CGRect(origin: .zero, size: image?.size ?? .zero)
+    CATransaction.commit()
+  }
+
+  // MARK: The keyboard
+
+  override var acceptsFirstResponder: Bool { true }
+  override var canBecomeKeyView: Bool { false }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    responderObservation = window?.observe(\.firstResponder) { [weak self] _, _ in
+      // Once whoever gives the page the keyboard is done, as the engine does
+      // when its tab is selected.
+      RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { self?.takeKeyboardFromPage() } }
+    }
+    takeKeyboardFromPage()
+  }
+
+  private func takeKeyboardFromPage() {
+    guard let window, let page, let owner = window.firstResponder as? NSView, owner.isDescendant(of: page) else { return }
+    window.makeFirstResponder(self)
+  }
+
+  /// Whether it has the keyboard, which goes to the window as the cover does.
+  /// The controller then has the engine give it to the page: only the engine
+  /// knows its view, which is another's once the page has gone elsewhere.
+  var hasKeyboard: Bool { window?.firstResponder === self }
+
+  override func keyDown(with event: NSEvent) {}
+  override func keyUp(with event: NSEvent) {}
+
+  // MARK: The pointer
+
+  override func mouseDown(with event: NSEvent) {}
+  override func rightMouseDown(with event: NSEvent) {}
+  override func otherMouseDown(with event: NSEvent) {}
+  override func scrollWheel(with event: NSEvent) {}
 }
 
 /// An NSView whose origin is at the top left, as Chromium's and DevTools'

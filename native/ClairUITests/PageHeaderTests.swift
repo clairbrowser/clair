@@ -415,7 +415,7 @@ struct PageHeaderTests {
   /// The developer bar's controls from the leading end, with one extension
   /// pinned, and each group's in its place (`developer-mode`).
   private static let developerControls = [
-    "info", "host", "copy", "console", "network", "inspect", "ext:one", "site", "split",
+    "info", "host", "copy", "capture", "console", "network", "inspect", "ext:one", "site", "split",
   ]
 
   /// "Toolbar on" and "off", "Navigation with the sidebar shown" and "…
@@ -456,6 +456,15 @@ struct PageHeaderTests {
     // A click focuses the pane, and then acts on its tab.
     test.header.console.onClick()
     #expect(browser.commands.suffix(2) == ["activate \(mail.tabID)", "devTools \(DevToolsPanel.console.rawValue)"])
+    browser.activate(tab: docs.tabID)
+    settle()
+    test.header.capture.onClick()
+    #expect(browser.commands.suffix(2) == ["activate \(mail.tabID)", "capture \(mail.tabID)"])
+    settle()
+    #expect(!test.header.capture.isEnabled)
+    browser.capture?.completion(.tabClosed)
+    settle()
+    #expect(test.header.capture.isEnabled)
     browser.activate(tab: docs.tabID)
     model.showsToolbar = false
     test.resize(to: 700)
@@ -576,7 +585,7 @@ struct PageHeaderTests {
 
   /// "The developer bar in little room": the URL is cut first, at its end;
   /// then the extensions go, the farthest from the site controls first, copy
-  /// link, and the DevTools buttons together, all before the host is cut; and
+  /// link, capture, and the DevTools buttons together, all before the host is cut; and
   /// then the rest as in any pane's header. They come back in reverse.
   @Test(arguments: [false, true])
   func aNarrowingDeveloperBarLeavesControlsOutInOrder(inPane: Bool) throws {
@@ -592,7 +601,7 @@ struct PageHeaderTests {
     #expect(first.names.isSuperset(of: Self.developerControls + ["ext:two"]))
     #expect(try #require(first["host"]).width < test.header.host.label.intrinsicContentSize.width)
     let gone = test.order(ofLeaving: narrowing)
-    #expect(Array(gone.prefix(6)) == ["ext:one", "ext:two", "copy", "console", "inspect", "network"])
+    #expect(Array(gone.prefix(7)) == ["ext:one", "ext:two", "copy", "capture", "console", "inspect", "network"])
     let leading = inPane ? ["info", "reload", "forward", "back", "toggle"] : ["info"]
     let trailing = ["site", "split"] + (inPane ? ["close"] : [])
     #expect(gone.filter(leading.contains) == leading && gone.filter(trailing.contains) == trailing)
@@ -602,7 +611,7 @@ struct PageHeaderTests {
     test.expectEachChangesOnce(narrowing)
     test.expectEachChangesOnce(widening)
     let back = test.order(ofReturning: widening)
-    #expect(Array(back.suffix(6)) == ["console", "inspect", "network", "copy", "ext:two", "ext:one"])
+    #expect(Array(back.suffix(7)) == ["console", "inspect", "network", "capture", "copy", "ext:two", "ext:one"])
     #expect(widening.last!.names == first.names)
   }
 
@@ -1480,7 +1489,7 @@ struct HeaderUnderTest {
       ("toggle", header.sidebarToggle), ("back", header.back), ("forward", header.forward),
       ("reload", header.reload), ("notSecure", header.notSecure), ("link", header.link),
       ("hostNotSecure", header.hostNotSecure), ("host", header.host), ("info", header.siteInfo),
-      ("copy", header.developerLink), ("console", header.console), ("network", header.network),
+      ("copy", header.developerLink), ("capture", header.capture), ("console", header.console), ("network", header.network),
       ("inspect", header.inspect),
     ]
     controls += header.indicators.map { ("ind:\($0.1.help.lowercased())", $0.1) }
@@ -1583,7 +1592,7 @@ struct HeaderUnderTest {
     }
     // The margins hold whenever a control shows beside them.
     let leadingNames = ["toggle", "back", "forward", "reload", "notSecure", "link", "hostNotSecure", "info"]
-    let optionalNames = step.names.filter { $0.hasPrefix("ext:") } + ["copy", "console", "network", "inspect"]
+    let optionalNames = step.names.filter { $0.hasPrefix("ext:") } + ["copy", "capture", "console", "network", "inspect"]
     let trailingNames = step.names.filter { $0.hasPrefix("ind:") } + optionalNames + ["site", "split", "close"]
     let margin = Metrics.PageHeader.margin
     if let first = leadingNames.compactMap({ step[$0] }).map(\.minX).min() {

@@ -26,6 +26,7 @@
 #include "chrome/browser/clair/clair_profiles.h"
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
+#include "chrome/browser/clair/window/clair_page_capture.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/clair/window/clair_peek_session.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -392,6 +393,7 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
 @synthesize isPlayingMedia = _isPlayingMedia;
 @synthesize mediaActions = _mediaActions;
 @synthesize isCrashed = _isCrashed;
+@synthesize canCaptureFullPage = _canCaptureFullPage;
 @synthesize indicators = _indicators;
 @synthesize infobars = _infobars;
 @synthesize peekParentID = _peekParentID;
@@ -463,6 +465,8 @@ ClairTabIndicators IndicatorsOf(content::WebContents* contents) {
     _isPlayingMedia = IsPlayingMedia(contents);
     _mediaActions = MediaActionsOf(contents);
     _isCrashed = contents->IsCrashed();
+    _canCaptureFullPage =
+        !_isNewTabPage && clair::PageCapture::CanCapture(contents);
     _indicators = IndicatorsOf(contents);
     NSMutableArray<id<ClairInfobar>>* infobars = [NSMutableArray array];
     if (auto* manager =

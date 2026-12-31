@@ -34,6 +34,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **Chromium's page info, not Arc's.** The Site Control Center's pill opens Chromium's page info, not the certificate, and says "Secure" or "Not Secure" only where Chromium rates the page, else "Site Info", and the pinned extensions always have their own row.
 - **Ad blocking's own page.** The three switches are on Settings › Privacy, as Dia's, with "Customize…" for the lists, where Arc has them on General with "Turn Off All". A category is on while any of its lists is, and a regional list counts as "Block ads". Clair adds uBlock Origin's Quick fixes to Arc's lists, and asks about blocking in onboarding, where the regional lists for the Mac's first language are on already.
 - **An import leaves ad blockers behind.** Extensions that block ads, by Dia's list of them, start unticked beside a warning triangle, and ticking one asks first, since two ad blockers slow pages or break them.
+- **Capture Full Page opens in Preview,** as a document that isn't saved yet, so closing it asks, where Arc has an editor of its own. Clair scrolls through the page first, behind a still picture of it, so that what loads on scroll is in the capture, and takes at most 8 seconds for it. The Site Control Center has one wide button for it, where Arc has a row of four.
 - **More room in the Site Control Center.** Its content is 14 pt from the popover's edges, as the protected media balloon's is, where Arc's is 10 pt.
 - **A Peek's own details.** Its round buttons are 34×33 pt, white or, in Dark Mode, black with 30% of the accent colour; they rise under the pointer and shrink while pressed. Confirm waits half a second after an Esc the page keeps, so it doesn't show on every Esc a page uses, and a second Esc meanwhile closes the Peek. Its close shrinks a picture of its page, and expanding it swells the card.
 - **The system's switch in the Site Control Center.** A setting for the page's site is a row with a standard macOS switch, where Arc draws a control of its own.
@@ -54,7 +55,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 
 Not built, by decision.
 
-- **Arc's other products and services:** Little Arc, Easels, Capture, Library, Boosts, themes, Cast, Live Folders, and anything that needs an Arc account.
+- **Arc's other products and services:** Little Arc, Easels, Capture of a chosen area and its editor (Capture Full Page is built), Library, Boosts, themes, Cast, Live Folders, and anything that needs an Arc account.
 - **Splits of more than two panes,** stacked splits and Arc's grid.
 - **Customizable shortcuts.**
 - **From the import:** passwords, cookies, sign-ins, autofill and payment methods; Safari's tabs and extensions; Firefox and other browsers that are neither Chromium nor Safari.
