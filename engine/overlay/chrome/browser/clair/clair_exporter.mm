@@ -46,6 +46,8 @@
 #include "chrome/browser/clair/window/clair_window_group.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
+#include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/ui/browser.h"
@@ -169,6 +171,13 @@ base::ListValue ExtensionsOf(Profile* profile) {
 
 // --- Files, on a blocking sequence ---
 
+// Makes a profile's folder, unless the export has failed meanwhile and ClairUI
+// has removed the folder it goes in.
+bool MakeProfileFolder(const base::FilePath& folder) {
+  return base::DirectoryExists(folder.DirName()) &&
+         base::CreateDirectory(folder);
+}
+
 // Writes `text` to a new file at `path` that only the user can read, as every
 // file base::File creates is.
 bool WritePrivateFile(const base::FilePath& path,
@@ -230,7 +239,7 @@ struct ExportIcon {
 // in `icons/`, as ReadIconFiles in the importer reads them.
 bool WriteIcons(const base::FilePath& folder, std::vector<ExportIcon> icons) {
   const base::FilePath files = folder.Append("icons");
-  if (!base::CreateDirectory(files)) {
+  if (!MakeProfileFolder(folder) || !base::CreateDirectory(files)) {
     return false;
   }
   base::ListValue list;
@@ -367,6 +376,14 @@ class ClairExport {
       return;
     }
     profile_ = member->browser()->GetProfile();
+    // Chromium unloads a profile with its last window, which the user may close
+    // meanwhile.
+    keep_alive_ = ScopedProfileKeepAlive::TryAcquire(
+        profile_, ProfileKeepAliveOrigin::kSessionRestore);
+    if (!keep_alive_) {
+      Fail("a profile is unloading");
+      return;
+    }
     if (SessionRestore::IsRestoring(profile_)) {
       restored_ = SessionRestore::RegisterOnSessionRestoredCallback(
           base::BindRepeating(&ClairExport::SessionRestored,
@@ -574,7 +591,7 @@ class ClairExport {
         base::BindOnce(
             [](base::FilePath folder, base::FilePath path,
                history::URLRows rows) {
-              return base::CreateDirectory(folder) &&
+              return MakeProfileFolder(folder) &&
                      WriteHistory(path, std::move(rows));
             },
             folder, path, std::move(*rows)),
@@ -676,6 +693,8 @@ class ClairExport {
     }
     ++steps_done_;
     profile_dicts_.Append(std::move(profile_dict_));
+    profile_ = nullptr;
+    keep_alive_.reset();
     ++index_;
     NextProfile();
   }
@@ -722,6 +741,16 @@ class ClairExport {
 
   void Fail(std::string_view reason) {
     LOG(ERROR) << "Clair export: " << reason << " (" << problem_ << ")";
+    // A write may still be running, or waiting to: after it, nothing of it is
+    // left. ClairUI removes the folder above, unless what was being written
+    // kept it from doing so.
+    blocking_->PostTask(FROM_HERE, base::BindOnce(
+                                       [](base::FilePath folder) {
+                                         base::DeletePathRecursively(folder);
+                                         // Only when it's empty.
+                                         base::DeleteFile(folder.DirName());
+                                       },
+                                       folder_));
     ExportFailure failure{.problem = problem_};
     if (index_ < profiles_.size()) {
       failure.profile = profiles_[index_];
@@ -752,6 +781,8 @@ class ClairExport {
 
   // The profile being read.
   size_t index_ = 0;
+  // Before the profile, which it keeps loaded until the next one's turn.
+  std::unique_ptr<ScopedProfileKeepAlive> keep_alive_;
   raw_ptr<Profile> profile_ = nullptr;
   base::DictValue profile_dict_;
   base::CallbackListSubscription restored_;

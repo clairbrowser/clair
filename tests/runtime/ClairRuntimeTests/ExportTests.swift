@@ -163,7 +163,14 @@ final class ExportTests: NativeWindowTestCase {
     XCTAssertEqual(visited?["title"] as? String, "Visited", "The history lost its page: \(history)")
     let icons = try json(personal.appending(path: "icons.json"))["icons"] as? [[String: Any]] ?? []
     let icon = icons.first { ($0["pages"] as? [String])?.contains("https://map.example/") == true }
-    XCTAssertNotNil(icon, "The pinned tab's icon is gone: \(icons)")
+    let picture = try XCTUnwrap(
+      NSBitmapImageRep(
+        data: Data(contentsOf: personal.appending(path: "icons/\(try XCTUnwrap(icon?["file"] as? String, "\(icons)"))"))),
+      "The pinned tab's icon doesn't read")
+    let original = try XCTUnwrap(
+      NSBitmapImageRep(data: Data(contentsOf: source.appending(path: "Personal/icons/1.png"))))
+    XCTAssertEqual(picture.pixelsWide, original.pixelsWide, "The pinned tab's icon has another size")
+    XCTAssertEqual(picture.colorAt(x: 0, y: 0), original.colorAt(x: 0, y: 0), "The pinned tab's icon changed")
 
     let settingsBefore = try json(source.appending(path: "settings.json"))
     let settingsAfter = try json(again.appending(path: "settings.json"))

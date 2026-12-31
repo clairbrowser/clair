@@ -283,6 +283,7 @@ final class ImportFlow {
   func back() {
     switch step {
     case .details:
+      fileTask?.cancel()
       chosen = nil
       step = .choose
     case .extensions: step = .details

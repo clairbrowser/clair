@@ -91,6 +91,8 @@ final class OnboardingModel {
   /// The privacy screen's Continue. Its switches have applied already.
   func continueAfterPrivacy() {
     guard case .privacy = screen else { return }
+    // A Clair export may have brought the setting.
+    showsToolbar = toolbar.isOn
     screen = .locationBar
   }
 

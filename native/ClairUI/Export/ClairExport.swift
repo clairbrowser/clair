@@ -82,12 +82,15 @@ nonisolated struct ClairExport: Codable, Equatable, Sendable {
   /// without what a file's name can't have, and numbered when it would meet
   /// another's, whatever its case, or one of the export's own files.
   static func folderNames(for names: [String]) -> [String] {
-    var taken: Set<String> = [fileName, settingsName, "__macosx"]
+    // Uppercase tells apart no more than a volume that ignores case does:
+    // lowercase would keep "ς" and "Σ" apart, or "ß" and "SS".
+    func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.uppercased() }
+    var taken = Set([fileName, settingsName, "__MACOSX"].map(key))
     return names.map { name in
       let base = folderName(for: name)
       var folder = base
       var number = 2
-      while !taken.insert(folder.precomposedStringWithCanonicalMapping.lowercased()).inserted {
+      while !taken.insert(key(folder)).inserted {
         folder = "\(base) \(number)"
         number += 1
       }

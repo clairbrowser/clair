@@ -28,7 +28,7 @@ final class MenuDialog {
       waitingForWindow = true
       Self.openWindow { [weak self] controller in
         self?.waitingForWindow = false
-        show(controller)
+        if let controller { show(controller) }
       }
     }
   }
@@ -42,9 +42,22 @@ final class MenuDialog {
   }
 
   /// Opens a browser window, as File › New Window does, and calls `opened`
-  /// with it.
-  static func openWindow(_ opened: @escaping @MainActor (BrowserWindowController) -> Void) {
-    BrowserWindowController.whenNextOpens(opened)
+  /// with it once it shows, or with nil when none has in `limit`: Chromium may
+  /// refuse one, or it may close before it shows.
+  static func openWindow(
+    within limit: Duration = .seconds(15), _ opened: @escaping @MainActor (BrowserWindowController?) -> Void
+  ) {
+    var answered = false
+    let answer = { @MainActor (controller: BrowserWindowController?) in
+      guard !answered else { return }
+      answered = true
+      opened(controller)
+    }
+    BrowserWindowController.whenNextOpens { answer($0) }
+    Task { @MainActor in
+      try? await Task.sleep(for: limit)
+      answer(nil)
+    }
     // Chromium's own item's command, which opens a window with no other one
     // open.
     let newWindow = NSMenuItem()

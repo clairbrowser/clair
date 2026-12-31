@@ -24,9 +24,9 @@ enum ExportDialog {
     let step = flow.step
     withObservationTracking {
       _ = (flow.step, flow.canExport)
-    } onChange: { [weak dialog] in
+    } onChange: { [weak dialog, weak flow] in
       Task { @MainActor in
-        guard let dialog, dialog.presenter != nil else { return }
+        guard let dialog, let flow, dialog.presenter != nil else { return }
         dialog.update { $0 = page(for: flow) }
         if flow.step != step {
           // Once SwiftUI has laid out the new buttons.
@@ -208,12 +208,12 @@ final class ExportMenu: NSObject {
         // With incognito or guest windows alone, the engine has no window to
         // bring the profiles' tabs back in.
         if BrowserWindowController.hasRegularWindow {
-          ready()
+          ready(true)
         } else {
           // The new window comes forward, and again once its tabs are back,
           // so the dialog's does when there's something to read on it.
           flow?.onEnd = { window?.makeKeyAndOrderFront(nil) }
-          MenuDialog.openWindow { _ in ready() }
+          MenuDialog.openWindow { ready($0 != nil) }
         }
       }
       return ExportDialog.show(flow, on: controller.dialogs)

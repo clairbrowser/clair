@@ -265,6 +265,18 @@ struct OnboardingTests {
 
   // MARK: The location bar screen
 
+  /// The import may bring the setting, after the model was made.
+  @Test func theLocationBarScreenShowsAnImportedChoice() {
+    defer { fixture.remove() }
+    let model = model()
+    model.next()
+    ToolbarPreference(defaults: defaults).isOn = false
+    model.skip()
+    model.continueAfterPrivacy()
+    #expect(!model.showsToolbar)
+    #expect(!ToolbarPreference(defaults: defaults).isOn)
+  }
+
   @Test func choosingWritesTheToolbarPreference() {
     defer { fixture.remove() }
     let model = model()

@@ -148,6 +148,16 @@ struct ClairExportTests {
     #expect(skipped.map(\.profile) == ["Personal", "Personal", nil])
   }
 
+  @Test func aHistoryThatCantBeCopiedLeavesTheRest() throws {
+    let copy = try changed { _ in }
+    let history = copy.appending(path: "Personal/History.json")
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: history.path)
+    let personal = try plan(source(copy)).profiles[0]
+    #expect(personal.history == nil)
+    #expect(personal.skipped.flatMap(\.kinds) == [.history])
+    #expect(personal.spaces.count == 2 && personal.bookmarks?.isEmpty == false && personal.favicons != nil)
+  }
+
   @Test func aFieldFromLaterIsIgnored() throws {
     #expect(refusal(try changed { $0["later"] = ["a": 1] }) == nil)
   }
@@ -297,6 +307,8 @@ struct ClairExportTests {
     #expect(
       ClairExport.folderNames(for: ["Work", "work", "a/b:c", "..", " ", "clair.json", "Work 2", "仕事"])
         == ["Work", "work 2", "a-b-c", "-.", "Profile", "clair.json 2", "Work 2 2", "仕事"])
+    // One name to a volume that ignores case, though not in lowercase.
+    #expect(ClairExport.folderNames(for: ["Σ", "ς", "ß", "SS"]) == ["Σ", "ς 2", "ß", "SS 2"])
     let long = ClairExport.folderNames(for: [String(repeating: "👨‍👩‍👧‍👦", count: 90)])[0]
     #expect(long.utf8.count <= 200 && !long.isEmpty)
   }
@@ -352,6 +364,9 @@ struct ClairSettingsTests {
     let odd = #"{"locationBar":"bottom","closesUnpinnedTabsAfterHours":5,"spaceShortcut":"option","showsFullURL":"yes"}"#
     store.apply(try JSONDecoder().decode(ClairSettings.self, from: Data(odd.utf8)))
     #expect(store.current == before)
+    let sites = #"{"sites":{"adBlockingOff":["a.example"],"developerModeOn":42}}"#
+    store.apply(try JSONDecoder().decode(ClairSettings.self, from: Data(sites.utf8)))
+    #expect(host.contentBlockingExcludedSites == ["a.example"])
   }
 
   /// So that onboarding still adds the regional lists of the new Mac's

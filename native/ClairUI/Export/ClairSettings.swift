@@ -31,6 +31,26 @@ nonisolated struct ClairSettings: Codable, Equatable, Sendable {
     var developerModeOn: [String]?
     var developerModeOff: [String]?
     var safariSuggestionOff: [String]?
+
+    init(
+      adBlockingOff: [String]? = nil, developerModeOn: [String]? = nil, developerModeOff: [String]? = nil,
+      safariSuggestionOff: [String]? = nil
+    ) {
+      self.adBlockingOff = adBlockingOff
+      self.developerModeOn = developerModeOn
+      self.developerModeOff = developerModeOff
+      self.safariSuggestionOff = safariSuggestionOff
+    }
+
+    /// As the settings': a list that isn't one doesn't cost the others.
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      func read(_ key: CodingKeys) -> [String]? { try? container.decodeIfPresent([String].self, forKey: key) }
+      adBlockingOff = read(.adBlockingOff)
+      developerModeOn = read(.developerModeOn)
+      developerModeOff = read(.developerModeOff)
+      safariSuggestionOff = read(.safariSuggestionOff)
+    }
   }
 
   var locationBar: LocationBar?

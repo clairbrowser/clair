@@ -50,9 +50,10 @@ final class ExportFlow {
 
   /// Asks where to save, proposing a name; answers nil when the user cancels.
   @ObservationIgnored var chooseDestination: (@MainActor (_ name: String, _ done: @escaping @MainActor (URL?) -> Void) -> Void)?
-  /// Runs `ready` once a regular window is open, which the engine reads the
-  /// Today tabs through. Without it, one is taken to be.
-  @ObservationIgnored var prepareWindow: (@MainActor (_ ready: @escaping @MainActor () -> Void) -> Void)?
+  /// Answers whether a regular window is open, which the engine reads the
+  /// Today tabs through, once one had to be opened. Without it, one is taken
+  /// to be.
+  @ObservationIgnored var prepareWindow: (@MainActor (_ ready: @escaping @MainActor (Bool) -> Void) -> Void)?
 
   /// Called as the export ends, whether or not it saved the file.
   @ObservationIgnored var onEnd: (@MainActor () -> Void)?
@@ -114,17 +115,28 @@ final class ExportFlow {
       run(to: file)
       return
     }
-    prepareWindow { [weak self] in self?.run(to: file) }
+    prepareWindow { [weak self] isOpen in
+      guard let self else { return }
+      guard isOpen else {
+        end(with: .unknown)
+        return
+      }
+      run(to: file)
+    }
   }
 
   private func run(to file: URL) {
     let profileIDs = rows.filter(\.isTicked).map(\.id)
     exportTask = Task { [weak self] in
       guard let self else { return }
-      failure = await write(profileIDs, to: file)
-      step = failure == nil ? .complete : .failed
-      onEnd?()
+      end(with: await write(profileIDs, to: file))
     }
+  }
+
+  private func end(with failure: Failure?) {
+    self.failure = failure
+    step = failure == nil ? .complete : .failed
+    onEnd?()
   }
 
   /// Reads the profiles into a private folder, which goes at the end, and

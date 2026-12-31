@@ -110,6 +110,15 @@ struct ExportFlowTests {
     #expect(leftovers.isEmpty)
   }
 
+  /// Chromium may refuse the window an export needs.
+  @Test func noWindowFailsTheExport() {
+    let flow = flow()
+    flow.prepareWindow = { ready in ready(false) }
+    flow.export(to: file)
+    #expect(flow.step == .failed)
+    #expect(host.exportRequests.isEmpty)
+  }
+
   @Test func theFailureSaysWhatItWasAbout() async {
     defer { try? FileManager.default.removeItem(at: folder) }
     let work = host.profiles[1].profileID
@@ -164,6 +173,10 @@ struct ExportFlowTests {
 
   @Test func oneDialogAtATime() {
     let window = PinWindow()
+    defer {
+      window.controller.dialogs.cancelAll()
+      window.controller.window?.close()
+    }
     let exportMenu = ExportMenu(host: window.host) { ClairSettings() }
     exportMenu.show(on: window.controller)
     let first = exportMenu.dialog

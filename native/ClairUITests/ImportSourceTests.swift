@@ -471,6 +471,15 @@ struct ArcLinkRoutingTests {
     #expect(ArcLinkRoutingReader.read(json) == [.init(text: "c.example", spaceID: Self.space1)])
   }
 
+  @Test func aBookmarksFileThatDoesntReadIsReported() throws {
+    for (file, content) in [("Bookmarks", #"{"roots":[]}"#), ("AccountBookmarks", "{")] {
+      let plan = try plan {
+        try Data(content.utf8).write(to: $0.applicationSupport.appending(path: "Arc/User Data/Profile 6/\(file)"))
+      }
+      #expect(plan.profiles.flatMap(\.skipped).filter(\.reason.isFailure).flatMap(\.kinds) == [.bookmarks], "\(file)")
+    }
+  }
+
   @Test func missingOrUnreadableRoutesBringNone() throws {
     let path = "Arc/StorableLinkRouting.json"
     let missing = try plan { try FileManager.default.removeItem(at: $0.applicationSupport.appending(path: path)) }

@@ -360,6 +360,21 @@ struct ImportFlowTests {
     #expect(flow.needsFile)
   }
 
+  /// A file still being checked as the user goes back isn't chosen after all.
+  @Test func backForgetsAFileBeingChecked() async throws {
+    let fixture = try ImportFixture(empty: true)
+    defer { fixture.remove() }
+    let flow = flow(fixture)
+    select("clair", in: flow)
+    flow.continueToDetails()
+    flow.chooseFile(ClairExportTests.version1)
+    let check = flow.fileTask
+    flow.back()
+    flow.continueToDetails()
+    await check?.value
+    #expect(flow.needsFile)
+  }
+
   @Test func clairsSettingsComeOverWhileTicked() async throws {
     let fixture = try ImportFixture(empty: true)
     defer { fixture.remove() }

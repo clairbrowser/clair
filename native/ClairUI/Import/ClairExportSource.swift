@@ -110,18 +110,28 @@ nonisolated struct ClairExportSource: ImportSource {
       }
       planned.favorites = ImportShape.flat(Self.cleaned(profile.favorites))
       planned.bookmarks = contents.bookmarks.isEmpty ? nil : contents.bookmarks
-      if let history = contents.history {
-        planned.history = try ImportWorkFolder.copy(history, into: copies).map { .safariJSON($0.path) }
-      }
-      if let list = contents.iconList, try ImportWorkFolder.copy(list, into: copies) != nil {
-        let icons = try context.folder.subfolder("\(index)/\(ClairExport.iconFolderName)")
-        for icon in contents.icons {
-          try ImportWorkFolder.copy(icon, into: icons)
+      planned.skipped = contents.unreadable.map { .unreadable($0, profile: profile.name) }
+      // What can't be copied is missing by itself, and the rest comes over.
+      do {
+        if let history = contents.history {
+          planned.history = try ImportWorkFolder.copy(history, into: copies).map { .safariJSON($0.path) }
         }
-        planned.favicons = .iconFiles(copies.path)
+      } catch {
+        planned.skipped.append(.unreadable(.history, profile: profile.name))
+      }
+      do {
+        if let list = contents.iconList, try ImportWorkFolder.copy(list, into: copies) != nil {
+          let icons = try context.folder.subfolder("\(index)/\(ClairExport.iconFolderName)")
+          for icon in contents.icons {
+            try ImportWorkFolder.copy(icon, into: icons)
+          }
+          planned.favicons = .iconFiles(copies.path)
+        }
+      } catch {
+        planned.skipped.append(
+          ImportSkip(reason: .unreadableData, name: "Icons", kind: ImportSkip.icons, profile: profile.name))
       }
       planned.extensions = contents.extensions.filter { context.extensions?.contains($0.id) ?? true }
-      planned.skipped = contents.unreadable.map { .unreadable($0, profile: profile.name) }
       profiles.append(planned)
     }
     if file.hasUnreadableSettings, !profiles.isEmpty {

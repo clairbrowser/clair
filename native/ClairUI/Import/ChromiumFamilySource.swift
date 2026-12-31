@@ -302,21 +302,23 @@ nonisolated struct ChromiumLocalState {
 /// as one list: the bar's contents, then the other bookmarks', then the
 /// mobile ones', as Clair's own bar drain orders them.
 nonisolated enum ChromiumBookmarks {
-  /// Whether the profile has a bookmarks file that doesn't parse.
+  private static let files = ["Bookmarks", "AccountBookmarks"]
+
+  /// Whether the profile has a bookmarks file that doesn't read.
   static func isUnreadable(profile: URL) -> Bool {
-    let file = profile.appending(path: "Bookmarks")
-    guard FileManager.default.fileExists(atPath: file.path) else { return false }
-    guard let data = try? Data(contentsOf: file) else { return true }
-    return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["roots"] == nil
+    files.map { profile.appending(path: $0) }
+      .contains { FileManager.default.fileExists(atPath: $0.path) && roots(of: $0) == nil }
+  }
+
+  private static func roots(of file: URL) -> [String: Any]? {
+    guard let data = try? Data(contentsOf: file),
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { return nil }
+    return json["roots"] as? [String: Any]
   }
 
   static func read(profile: URL) -> [ImportBookmark]? {
-    let roots = ["Bookmarks", "AccountBookmarks"].compactMap { file -> [String: Any]? in
-      guard let data = try? Data(contentsOf: profile.appending(path: file)),
-        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-      else { return nil }
-      return json["roots"] as? [String: Any]
-    }
+    let roots = files.compactMap { roots(of: profile.appending(path: $0)) }
     var result: [ImportBookmark] = []
     for root in ["bookmark_bar", "other", "synced"] {
       for file in roots {
