@@ -271,24 +271,24 @@ struct SpacesLogicTests {
 /// The icon field's helper.
 struct SpaceIconTests {
   @Test func keepsTheFirstEmojiOfMixedText() {
-    #expect(SpaceIcon.edit(for: "ab📚cd✈️") == .set("📚"))
-    #expect(SpaceIcon.edit(for: "📚✈️") == .set("📚"))
+    #expect(EmojiIcon.edit(for: "ab📚cd✈️") == .set("📚"))
+    #expect(EmojiIcon.edit(for: "📚✈️") == .set("📚"))
   }
 
   @Test func keepsSkinTonesAndJoinedSequences() {
-    #expect(SpaceIcon.edit(for: "👍🏽") == .set("👍🏽"))
-    #expect(SpaceIcon.edit(for: "x👩‍💻") == .set("👩‍💻"))
-    #expect(SpaceIcon.edit(for: "✈️") == .set("✈️"))
-    #expect(SpaceIcon.edit(for: "🏳️‍🌈!") == .set("🏳️‍🌈"))
+    #expect(EmojiIcon.edit(for: "👍🏽") == .set("👍🏽"))
+    #expect(EmojiIcon.edit(for: "x👩‍💻") == .set("👩‍💻"))
+    #expect(EmojiIcon.edit(for: "✈️") == .set("✈️"))
+    #expect(EmojiIcon.edit(for: "🏳️‍🌈!") == .set("🏳️‍🌈"))
   }
 
   @Test func textWithNoEmojiChangesNothing() {
-    #expect(SpaceIcon.edit(for: "a") == .unchanged)
-    #expect(SpaceIcon.edit(for: "123 #") == .unchanged)
+    #expect(EmojiIcon.edit(for: "a") == .unchanged)
+    #expect(EmojiIcon.edit(for: "123 #") == .unchanged)
   }
 
   @Test func emptyClears() {
-    #expect(SpaceIcon.edit(for: "") == .clear)
+    #expect(EmojiIcon.edit(for: "") == .clear)
   }
 
   /// A command the field editor sends, such as Delete or Return.

@@ -35,6 +35,23 @@ extension Browser {
       .matching(NSPredicate(format: "identifier == 'clair.favoriteTile' AND label == %@", title)).firstMatch
   }
 
+  /// The custom icons of the Today tabs titled `title`, in order, "" for one
+  /// without.
+  func icons(ofTabs title: String) -> [String] {
+    guard let window = try? nativeWindow.snapshot() else { return [] }
+    var icons: [String] = []
+    func icon(in element: any XCUIElementSnapshot) -> String? {
+      if element.identifier == "clair.tabFavicon" { return element.value as? String ?? "" }
+      return element.children.lazy.compactMap(icon).first
+    }
+    func collect(_ element: any XCUIElementSnapshot) {
+      if element.identifier == "clair.tabRow", element.label == title { icons.append(icon(in: element) ?? "") }
+      element.children.forEach(collect)
+    }
+    collect(window)
+    return icons
+  }
+
   func waitForPins(_ seconds: TimeInterval = 15, _ condition: @escaping ([String]) -> Bool) async -> Bool {
     await Harness.wait(for: seconds) { condition(self.pinTitles) }
   }

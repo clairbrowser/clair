@@ -11,17 +11,20 @@ import ClairHost
 @MainActor
 enum TabMenus {
   /// A Today tab's menu (sidebar spec, "Today tab menu"), with Pin Tab,
-  /// Rename… and Move to › only where the window shows pins.
+  /// Change Icon…, Rename… and Move to › only where the window shows pins.
   static func items(
     tab: any ClairTab, canPin: Bool, moveTargets: [any ClairSpace], actions: (any WindowActions)?
   ) -> [MenuBuilder.Entry] {
     let tabID = tab.tabID
-    let menu = PinsLogic.todayMenu(sound: PinsLogic.Sound(of: tab), canPin: canPin)
+    let menu = PinsLogic.todayMenu(
+      sound: PinsLogic.Sound(of: tab), canPin: canPin, hasIcon: tab.customIcon != nil)
     return menu.compactMap { item -> MenuBuilder.Entry? in
       guard let item else { return .separator }
       guard item.isEnabled else { return .disabled(item.title) }
       switch item.command {
       case .copyLink: return .action(item.title) { actions?.copyLink(of: tabID) }
+      case .changeIcon: return .action(item.title) { actions?.beginChangingIcon(of: .tab(tabID)) }
+      case .removeIcon: return .action(item.title) { actions?.setIcon(nil, for: .tab(tabID)) }
       case .rename:
         return .action(item.title) {
           actions?.beginRenaming(RowRename(row: .tab(tabID)))

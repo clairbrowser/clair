@@ -181,16 +181,22 @@ struct PinsLogicTests {
   /// never the pinned page's beside another page's title.
   @Test func aNavigatedPinnedTabShowsItsCurrentIcon() {
     let pinned = NSImage(size: NSSize(width: 16, height: 16)), current = NSImage(size: NSSize(width: 16, height: 16))
-    func icon(_ favicon: NSImage?, atPinnedURL: Bool) -> NSImage? {
+    func icon(_ favicon: NSImage?, atPinnedURL: Bool, custom: String? = nil) -> TabIcon? {
       let tab = FakeTab(id: 1, title: "Guide", favicon: favicon)
       let pin = FakePin(
-        id: "Docs", url: "https://docs.example/", title: "Docs", tab: tab, isAtPinnedURL: atPinnedURL)
+        id: "Docs", url: "https://docs.example/", title: "Docs", tab: tab, isAtPinnedURL: atPinnedURL,
+        customIcon: custom)
       pin.icon = pinned
       return PinsLogic.rowIcon(of: pin, tab: tab)
     }
-    #expect(icon(current, atPinnedURL: false) === current)
+    #expect(icon(current, atPinnedURL: false) == .favicon(current))
     #expect(icon(nil, atPinnedURL: false) == nil)
-    #expect(icon(nil, atPinnedURL: true) === pinned)
+    #expect(icon(nil, atPinnedURL: true) == .favicon(pinned))
+    // tab-icons: a custom icon wins everywhere.
+    #expect(icon(current, atPinnedURL: false, custom: "📚") == .emoji("📚"))
+    #expect(icon(current, atPinnedURL: true, custom: "📚") == .emoji("📚"))
+    // Without a favicon as the page loads too, where a spinner would show.
+    #expect(PageIconView.Icon.row(icon(nil, atPinnedURL: false, custom: "📚"), isLoading: true) == .emoji("📚"))
   }
 
   @Test func aCollapsedSectionKeepsOnlyTheSelectedRow() {
@@ -321,26 +327,35 @@ struct PinsLogicTests {
   @Test func theMenusListTheirGroupsInOrder() {
     #expect(
       titles(PinsLogic.todayMenu(sound: .playing, canPin: true)) == [
-        "Copy Link", "Pin Tab", "|", "Rename…", "Mute", "|", "Split with Tab", "Duplicate", "Move to", "|", "Close Tab",
-        "Close Tabs Below",
+        "Copy Link", "Pin Tab", "|", "Change Icon…", "Rename…", "Mute", "|", "Split with Tab", "Duplicate", "Move to",
+        "|", "Close Tab", "Close Tabs Below",
       ])
     #expect(
       titles(PinsLogic.pinnedMenu(sound: .playing)) == [
-        "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "Move to", "|",
-        "Remove Pin",
+        "Copy Link", "|", "Change Icon…", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate",
+        "Move to", "|", "Remove Pin",
       ])
     #expect(
       titles(PinsLogic.favoriteMenu(sound: .playing)) == [
-        "Copy Link", "|", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate", "|",
-        "Remove Favorite",
+        "Copy Link", "|", "Change Icon…", "Rename…", "Mute", "Edit Pinned Page", "|", "Split with Tab", "Duplicate",
+        "|", "Remove Favorite",
       ])
+    // tab-icons, "Removing a custom icon": only where there's one.
+    for menu in [
+      PinsLogic.todayMenu(sound: .none, canPin: true, hasIcon: true), PinsLogic.pinnedMenu(sound: .none, hasIcon: true),
+      PinsLogic.favoriteMenu(sound: .none, hasIcon: true),
+    ] {
+      let titles = titles(menu), change = titles.firstIndex(of: "Change Icon…") ?? 0
+      #expect(titles.dropFirst(change).prefix(3) == ["Change Icon…", "Remove Icon", "Rename…"])
+    }
   }
 
   /// sidebar, "Mute in menus": the same items in each menu, with Mute disabled
   /// where nothing plays; a muted page can always be unmuted.
   @Test func aMenuWithNothingToMuteOnlyDisablesMute() {
     let menus: [(PinsLogic.Sound) -> [PinsLogic.MenuItem?]] = [
-      { PinsLogic.todayMenu(sound: $0, canPin: true) }, PinsLogic.pinnedMenu(sound:), PinsLogic.favoriteMenu(sound:),
+      { PinsLogic.todayMenu(sound: $0, canPin: true) }, { PinsLogic.pinnedMenu(sound: $0) },
+      { PinsLogic.favoriteMenu(sound: $0) },
       { PinsLogic.splitPageMenu(PinsLogic.SplitMenuPage(title: "Docs", sound: $0)) },
       { PinsLogic.selectionMenu(PinsLogic.SelectionMenuState(count: 2, sound: $0)) },
     ]
@@ -412,9 +427,10 @@ struct PinsLogicTests {
     #expect(titles(PinsLogic.splitPageMenu(PinsLogic.SplitMenuPage(title: "Docs"))) == ["Copy Link", "Duplicate", "Mute"])
   }
 
-  /// sidebar, "Incognito": no pin item, Rename… or Move to.
+  /// sidebar, "Incognito": no pin item, Change Icon…, Rename… or Move to, for a
+  /// tab with an icon either.
   @Test func privateWindowsMenusHaveNoPinItems() {
-    let today = titles(PinsLogic.todayMenu(sound: .muted, canPin: false))
+    let today = titles(PinsLogic.todayMenu(sound: .muted, canPin: false, hasIcon: true))
     #expect(
       today == ["Copy Link", "|", "Unmute", "|", "Split with Tab", "Duplicate", "|", "Close Tab", "Close Tabs Below"])
   }

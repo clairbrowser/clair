@@ -17,11 +17,11 @@ enum MenuBuilder {
     /// A small title over the items below it, which can't be chosen.
     case heading(String)
     case submenu(String, [Entry])
-    /// A submenu of a page's, with its favicon, or the blank square
+    /// A submenu of a page's, with its tab's icon, or the blank square
     /// without one.
-    case pageSubmenu(String, NSImage?, [Entry])
-    /// An action with an icon, as a tab with its favicon.
-    case icon(String, NSImage?, () -> Void)
+    case pageSubmenu(String, TabIcon?, [Entry])
+    /// An action with a tab's icon.
+    case icon(String, TabIcon?, () -> Void)
     /// An action with an SF Symbol, by its name.
     case symbol(String, String, () -> Void)
     case separator
@@ -52,9 +52,9 @@ enum MenuBuilder {
         menu.addItem(item)
       case .disabled(let title):
         menu.addItem(disabledItem(title))
-      case .icon(let title, let image, let action):
+      case .icon(let title, let icon, let action):
         let item = item(title, action: action)
-        item.setFavicon(image)
+        item.setTabIcon(icon)
         menu.addItem(item)
       case .symbol(let title, let symbol, let action):
         let item = item(title, action: action)
@@ -64,9 +64,9 @@ enum MenuBuilder {
         menu.addItem(.sectionHeader(title: title))
       case .submenu(let title, let entries):
         menu.addItem(submenuItem(title, entries))
-      case .pageSubmenu(let title, let favicon, let entries):
+      case .pageSubmenu(let title, let icon, let entries):
         let item = submenuItem(title, entries)
-        item.setFavicon(favicon)
+        item.setTabIcon(icon)
         menu.addItem(item)
       }
     }

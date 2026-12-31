@@ -75,7 +75,7 @@ final class PageDropView: NSView {
   /// does nothing.
   var zone: ((SidebarDragItem, CGPoint) -> SplitLogic.DropZone?)?
   /// The favicon and title of what's dragged.
-  var describe: ((SidebarDragItem) -> (icon: NSImage?, title: String))?
+  var describe: ((SidebarDragItem) -> (icon: TabIcon?, title: String))?
   /// The zone the drag is over, or nil once it leaves or drops.
   var onTarget: ((SplitLogic.DropZone?) -> Void)?
   var onDrop: ((SidebarDragItem, SplitLogic.DropZone) -> Void)?
@@ -239,7 +239,7 @@ enum DraggedPageCard {
 
   /// The card for a page with `icon` and `title`, in `appearance`, as an
   /// image of `SplitLogic.dragCardSize` with `scale` pixels to the point.
-  static func image(icon: NSImage?, title: String, scale: CGFloat, appearance: NSAppearance) -> NSImage {
+  static func image(icon: TabIcon?, title: String, scale: CGFloat, appearance: NSAppearance) -> NSImage {
     let size = SplitLogic.dragCardSize
     let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
     guard
@@ -261,7 +261,7 @@ enum DraggedPageCard {
     return NSImage(cgImage: image, size: size)
   }
 
-  private static func draw(icon: NSImage?, title: String, in card: CGRect, scale: CGFloat, context: CGContext) {
+  private static func draw(icon: TabIcon?, title: String, in card: CGRect, scale: CGFloat, context: CGContext) {
     let isDark = NSAppearance.currentDrawing().isDark
     context.addPath(CGPath(roundedRect: card, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil))
     context.setFillColor((isDark ? NSColor.sRGBGrey(0.2) : .white).cgColor)
@@ -302,7 +302,7 @@ enum DraggedPageCard {
 
   /// The favicon in the middle of `box`, or the blank square of a page
   /// without one.
-  private static func drawIcon(_ icon: NSImage?, in box: CGRect, scale: CGFloat) {
+  private static func drawIcon(_ icon: TabIcon?, in box: CGRect, scale: CGFloat) {
     let pixel = { (value: CGFloat) in (value * scale + 0.5).rounded(.down) / scale }
     let place = CGRect(
       x: pixel(box.midX - iconSize / 2), y: pixel(box.midY - iconSize / 2), width: iconSize, height: iconSize)
@@ -310,7 +310,7 @@ enum DraggedPageCard {
       BlankPageIcon.dragCard.draw(in: place)
       return
     }
-    FaviconDrawing.draw(icon, in: place, onDark: NSAppearance.currentDrawing().isDark)
+    icon.draw(in: place, onDark: NSAppearance.currentDrawing().isDark)
   }
 }
 
@@ -330,8 +330,8 @@ enum SplitRows {
     let panes = TabListLogic.panes(of: tab, in: model.allTabs).map { [$0.leading, $0.trailing] } ?? [tab]
     let pages = panes.map { pane in
       SplitChipPage(
-        title: SplitLogic.title(of: pane), icon: pane.favicon, tab: pane, pin: nil,
-        state: model.rowState(of: pane), describe: { (SplitLogic.title(of: $0), $0.favicon) })
+        title: SplitLogic.title(of: pane), icon: PinsLogic.icon(of: pane), tab: pane, pin: nil,
+        state: model.rowState(of: pane), describe: { (SplitLogic.title(of: $0), PinsLogic.icon(of: $0)) })
     }
     let tabID = tab.tabID
     let renameRow = RowRename.Row.split(tabID)
@@ -449,10 +449,10 @@ enum SplitRows {
     }
   }
 
-  /// A favicon sized for a menu item, or the blank square of a page without
+  /// A tab's icon sized for a menu item, or the blank square of a page without
   /// one, in the same room so titles stay aligned.
-  static func menuIcon(_ image: NSImage?) -> NSImage {
-    HistoryMenuBuilder.icon(image)
+  static func menuIcon(_ icon: TabIcon?) -> NSImage {
+    HistoryMenuBuilder.icon(icon)
   }
 }
 
@@ -460,7 +460,12 @@ extension NSMenuItem {
   /// Shows a page's favicon, or the blank square, beside the title: macOS 27
   /// hides menu item images unless they're asked to show.
   func setFavicon(_ favicon: NSImage?) {
-    image = SplitRows.menuIcon(favicon)
+    setTabIcon(favicon.map { .favicon($0) })
+  }
+
+  /// Shows a tab's icon as `setFavicon` does a page's.
+  func setTabIcon(_ icon: TabIcon?) {
+    image = SplitRows.menuIcon(icon)
     if #available(macOS 27, *) {
       preferredImageVisibility = .visible
     }

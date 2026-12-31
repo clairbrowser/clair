@@ -23,7 +23,7 @@ final class FavoriteTileView: TitledElementView {
   /// One page of the tile: a favorite's, or a pane of a favorited split.
   struct Page {
     let title: String
-    let icon: NSImage?
+    let icon: TabIcon?
     let menu: () -> [MenuBuilder.Entry]
   }
 
@@ -45,6 +45,8 @@ final class FavoriteTileView: TitledElementView {
     /// Whether its page plays on a music site, which shows the notes above
     /// its icon; a favorited split's tile shows none.
     var playsMusic = false
+    /// While the user chooses its icon.
+    var iconEdit: TabIconEdit?
     /// What a drag of it carries.
     let dragItem: SidebarDragItem
     /// VoiceOver's press, which picks no page of a split.
@@ -97,6 +99,8 @@ final class FavoriteTileView: TitledElementView {
   private let ring = RingView()
   private var icons: [PageIconView] = []
   private var dividers: [NSView] = []
+  /// Over the icon, while the user chooses it.
+  private(set) var iconPicker: TabIconPicker?
   private var chips: [ChipElement] = []
   /// Each page's share of the tile, and what places the pages' views in
   /// them, for the number of pages shown.
@@ -174,12 +178,19 @@ final class FavoriteTileView: TitledElementView {
     setAccessibilityIdentifier(content.isSplit ? "clair.favoriteSplitTile" : "clair.favoriteTile")
     setAccessibilityLabel(content.pages.map(\.title).joined(separator: ", "))
     setAccessibilitySelected(content.isSelected)
+    // The tile stands for its icon, whose custom one VoiceOver reads.
+    if case .emoji(let emoji)? = content.pages.first?.icon, !content.isSplit {
+      setAccessibilityValue(emoji)
+    } else {
+      setAccessibilityValue(nil)
+    }
     onAccessibilityPress = content.open
     // A split's two pages each say their own.
     titleTooltip = content.isSplit ? nil : content.pages.first.map { TitleTooltip(title: $0.title) }
     showPages(content)
+    showIconPicker(content.iconEdit)
     ring.colors =
-      content.showsActive ? content.pages.map { PinFill.shownRingColor(tint: IconColor.tint(of: $0.icon)) } : []
+      content.showsActive ? content.pages.map { PinFill.shownRingColor(tint: IconColor.tint(of: $0.icon?.image)) } : []
     ring.isHidden = !content.showsActive
     shownShadow.isHidden = !content.showsActive
     if let peek = content.peek { badge.show(peek) }
@@ -195,13 +206,22 @@ final class FavoriteTileView: TitledElementView {
     updateFill(animated: false)
   }
 
+  private func showIconPicker(_ edit: TabIconEdit?) {
+    iconPicker = TabIconPicker.show(edit, in: iconPicker) { picker in
+      guard let icon = icons.first else { return }
+      addSubview(constrained: picker, positioned: .above, relativeTo: ring)
+      picker.centre(on: icon)
+    }
+  }
+
   private func showPages(_ content: Content) {
     let count = content.pages.count
     let chipCount = content.isSplit ? count : 0
     if count != icons.count || chipCount != chips.count { makePages(count: count, chips: chipCount) }
     for (icon, page) in zip(icons, content.pages) {
       icon.icon =
-        page.icon.map { .favicon($0) } ?? .globe(size: Metrics.FavoriteTile.iconSize * PageIconView.pinGlobeShare)
+        page.icon.map { PageIconView.Icon($0) }
+        ?? .globe(size: Metrics.FavoriteTile.iconSize * PageIconView.pinGlobeShare)
       // The shown tile is light in Dark Mode too.
       icon.isOnLightFill = content.showsActive
     }
@@ -280,7 +300,7 @@ final class FavoriteTileView: TitledElementView {
       return
     }
     let icon = content.pages.indices.contains(content.shownPage) ? content.pages[content.shownPage].icon : nil
-    fill.show(PinFill.shownTileColor(tint: IconColor.tint(of: icon)), animated: animated)
+    fill.show(PinFill.shownTileColor(tint: IconColor.tint(of: icon?.image)), animated: animated)
   }
 
   /// The press's scale about the tile's middle, and the badge drawn at a
@@ -466,7 +486,7 @@ final class FavoriteTileView: TitledElementView {
   /// The tile a dragged row or tile shows over the favorites, `size` large: a
   /// shown tile with each page's icon, lifted by a shadow, with room around
   /// it for the shadow.
-  static func liftedImage(icons: [NSImage?], size: CGSize, scale: CGFloat, appearance: NSAppearance) -> NSImage {
+  static func liftedImage(icons: [TabIcon?], size: CGSize, scale: CGFloat, appearance: NSAppearance) -> NSImage {
     let padding = liftedPadding
     // Whole pixels, so it isn't scaled as it's shown.
     let total = NSSize(
@@ -503,13 +523,13 @@ final class FavoriteTileView: TitledElementView {
   }
 
   /// A page's icon centred in `rect`, or the globe that stands for one.
-  private static func drawIcon(_ icon: NSImage?, in rect: CGRect, scale: CGFloat, context: CGContext) {
+  private static func drawIcon(_ icon: TabIcon?, in rect: CGRect, scale: CGFloat, context: CGContext) {
     let pixel = { (value: CGFloat) in (value * scale).rounded() / scale }
     if let icon {
       let side = Metrics.FavoriteTile.iconSize
       // The lifted tile is light in Dark Mode too.
-      FaviconDrawing.draw(
-        icon, in: CGRect(x: pixel(rect.midX - side / 2), y: pixel(rect.midY - side / 2), width: side, height: side),
+      icon.draw(
+        in: CGRect(x: pixel(rect.midX - side / 2), y: pixel(rect.midY - side / 2), width: side, height: side),
         onDark: false)
       return
     }

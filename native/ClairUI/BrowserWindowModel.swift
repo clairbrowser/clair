@@ -100,12 +100,12 @@ final class BrowserWindowModel {
     return pinTabs[pin.tabID] ?? PinsLogic.tab(of: pin)
   }
 
-  /// The icon of a dragged row or tile: its tab's favicon, or its pin's
+  /// The icon of a dragged row or tile: its tab's, or its pin's
   /// icon.
-  func icon(of item: SidebarDragItem) -> NSImage? {
+  func icon(of item: SidebarDragItem) -> TabIcon? {
     switch item {
     case .tab(let tabID):
-      return tabs.first { $0.tabID == tabID }?.favicon
+      return tabs.first { $0.tabID == tabID }.flatMap { PinsLogic.icon(of: $0) }
     case .pin(let pinID):
       guard let pin = (pins + favorites).first(where: { $0.pinID == pinID }) else { return nil }
       return PinsLogic.icon(of: pin, tab: tab(ofPin: pin))
@@ -118,13 +118,13 @@ final class BrowserWindowModel {
 
   /// The icons of a dragged row or tile: both pages' for a split, in pane
   /// order, as its favorite tile shows them.
-  func icons(of item: SidebarDragItem) -> [NSImage?] {
+  func icons(of item: SidebarDragItem) -> [TabIcon?] {
     switch item {
     case .tab(let tabID):
       if let tab = allTabs.first(where: { $0.tabID == tabID }),
         let (leading, trailing) = TabListLogic.panes(of: tab, in: allTabs)
       {
-        return [leading.favicon, trailing.favicon]
+        return [PinsLogic.icon(of: leading), PinsLogic.icon(of: trailing)]
       }
     case .pin(let pinID):
       if let split = PinsLogic.split(containing: pinID, in: pinnedItems + favoriteItems) {
@@ -403,6 +403,8 @@ final class BrowserWindowModel {
   var spaceHeaderEdit: SpaceHeaderEdit?
   /// The row whose title is a field.
   var renaming: RowRename?
+  /// The tab or pin whose icon the user is choosing.
+  var iconEdit: TabIconTarget?
   /// Whether the shown Space's pinned section is collapsed.
   var isPinnedSectionCollapsed = false
   /// The tab the window opened last, active or in the background, which the
@@ -527,7 +529,7 @@ final class BrowserWindowModel {
   /// anything does.
   var sidebarHold: SidebarHold? {
     if showsNoTab, sidebar.keptInSpace != shownSpaceID { return .noTab }
-    if newSpaceForm != nil || spaceHeaderEdit != nil { return .editing }
+    if newSpaceForm != nil || spaceHeaderEdit != nil || iconEdit != nil { return .editing }
     return isSidebarPopoverOpen ? .popover : nil
   }
   var isWindowKey = true

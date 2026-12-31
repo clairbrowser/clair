@@ -4,7 +4,7 @@
 
 import AppKit
 
-/// A page's icon, centred in its frame: its favicon, a spinner while it loads
+/// A page's icon, centred in its frame: its favicon or custom icon, a spinner while it loads
 /// without one, or a symbol or blank square that stands for it. It draws all
 /// but the spinner in its own bounds and centres the spinner by constraints;
 /// its intrinsic size is what it shows, and its container gives it the room
@@ -12,6 +12,8 @@ import AppKit
 final class PageIconView: ElementView {
   enum Icon: Equatable {
     case favicon(NSImage)
+    /// The emoji the user gave the tab in its place.
+    case emoji(String)
     case spinner
     /// The page has none.
     case globe(size: CGFloat)
@@ -63,6 +65,9 @@ final class PageIconView: ElementView {
 
   private func show() {
     symbol = nil
+    // What VoiceOver reads for it: only a custom icon says something that the
+    // title beside it doesn't.
+    if case .emoji(let emoji) = icon { setAccessibilityValue(emoji) } else { setAccessibilityValue(nil) }
     if icon != .spinner, let spinner {
       spinner.stopAnimation(nil)
       spinner.removeFromSuperview()
@@ -85,7 +90,7 @@ final class PageIconView: ElementView {
       symbol = Self.symbol("globe", size: size).map { ($0, .secondaryLabelColor) }
     case .incognito:
       symbol = Self.symbol("eye.slash", size: Self.symbolSize).map { ($0, .primary(opacity: 0.94)) }
-    case .favicon, .blank, .spinner, nil:
+    case .favicon, .emoji, .blank, .spinner, nil:
       break
     }
     invalidateIntrinsicContentSize()
@@ -100,7 +105,7 @@ final class PageIconView: ElementView {
   /// The size of what it shows.
   override var intrinsicContentSize: NSSize {
     switch icon {
-    case .favicon, .blank: NSSize(width: faviconSize, height: faviconSize)
+    case .favicon, .emoji, .blank: NSSize(width: faviconSize, height: faviconSize)
     case .globe, .incognito: symbol?.image.size ?? .zero
     case .spinner: spinner?.intrinsicContentSize ?? .zero
     case nil: NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
@@ -113,6 +118,8 @@ final class PageIconView: ElementView {
       FaviconDrawing.draw(
         favicon, in: centred(NSSize(width: faviconSize, height: faviconSize)),
         onDark: effectiveAppearance.isDark && !isOnLightFill)
+    case .emoji(let emoji):
+      EmojiDrawing.draw(emoji, in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .blank(let blank):
       blank.draw(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe, .incognito:
@@ -150,7 +157,7 @@ final class PageIconView: ElementView {
     guard let window else { return .zero }
     let drawn: NSRect
     switch icon {
-    case .favicon: drawn = centred(NSSize(width: faviconSize, height: faviconSize))
+    case .favicon, .emoji: drawn = centred(NSSize(width: faviconSize, height: faviconSize))
     case .blank(let blank): drawn = blank.square(in: centred(NSSize(width: faviconSize, height: faviconSize)))
     case .globe: drawn = centred(NSSize(width: Self.symbolSize, height: Self.symbolSize))
     case .incognito: drawn = centred(Self.incognitoSize)

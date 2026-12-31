@@ -25,7 +25,7 @@ struct FolderPopoverRow {
 
   /// A page's icon.
   struct Icon: Equatable {
-    let image: NSImage?
+    let image: TabIcon?
     let isLoading: Bool
   }
 

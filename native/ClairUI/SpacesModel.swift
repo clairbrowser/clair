@@ -278,6 +278,13 @@ final class SpacesModel: NSObject, ClairSpacesObserver {
     host?.setName(name, forPin: pinID)
   }
 
+  func setIcon(_ icon: String?, for target: TabIconTarget) {
+    switch target {
+    case .tab(let tabID): host?.setIcon(icon, forTab: tabID)
+    case .pin(let pinID): host?.setIcon(icon, forPin: pinID)
+    }
+  }
+
   /// Names a Today split by one of its tabs (split-view spec, "Naming a
   /// split"); nil clears the name.
   func setSplitName(_ name: String?, forTab tabID: TabID) {

@@ -51,8 +51,9 @@ struct HistoryMenuTests {
         return true
       }
     }
-    #expect([NSColor.black, .white, .red].map { HistoryMenuBuilder.icon(glyph($0)).isTemplate } == [true, true, false])
-    #expect(!HistoryMenuBuilder.icon(Self.favicon(.black)).isTemplate)
+    let isTemplate = [NSColor.black, .white, .red].map { HistoryMenuBuilder.icon(.favicon(glyph($0))).isTemplate }
+    #expect(isTemplate == [true, true, false])
+    #expect(!HistoryMenuBuilder.icon(.favicon(Self.favicon(.black))).isTemplate)
   }
 
   @Test func lateFaviconUpdatesTheOpenMenuInPlace() throws {

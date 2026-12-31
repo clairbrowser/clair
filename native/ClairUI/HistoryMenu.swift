@@ -52,10 +52,10 @@ final class HistoryMenuBuilder: NSObject, ClairHistoryMenuDelegate, NSMenuDelega
     }
   }
 
-  /// A favicon at a menu item's size, or the placeholder; the split menus
+  /// An icon at a menu item's size, or the placeholder; the split menus
   /// use it too.
-  static func icon(_ favicon: NSImage?) -> NSImage {
-    favicon.map { FaviconDrawing.menuImage($0, size: iconSize) } ?? placeholderIcon
+  static func icon(_ icon: TabIcon?) -> NSImage {
+    icon?.menuImage(size: iconSize) ?? placeholderIcon
   }
 
   // MARK: ClairHistoryMenuDelegate

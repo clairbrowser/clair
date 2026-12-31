@@ -1122,6 +1122,11 @@ final class SplitViewTests: NativeWindowTestCase {
     field.typeText("Reading\r")
     let named = await Harness.wait(for: 10) { browser.namedSplitRows == ["Reading"] }
     XCTAssertTrue(named, "Rename… didn't name the split: \(browser.namedSplitRows)")
+    // Duplicate copies the name with the pages (split-view, "Duplicating a
+    // split").
+    try browser.choose("Duplicate", inMenuOf: browser.element("clair.namedSplitRow"))
+    let nameCopied = await Harness.wait(for: 15) { browser.namedSplitRows == ["Reading", "Reading"] }
+    XCTAssertTrue(nameCopied, "Duplicate lost the split's name: \(browser.namedSplitRows), \(browser.splitRows)")
 
     // Close Split View on the other closes both its pages.
     let before = try await browser.pageCount(endingWith: "split.html")

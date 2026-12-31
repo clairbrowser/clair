@@ -49,7 +49,7 @@ struct MenuBuilderTests {
       return true
     }
     let menu = MenuBuilder.menu([
-      .icon("Page", image, { [log] in log.ran.append("page") }), .icon("No icon", nil, {}),
+      .icon("Page", .favicon(image), { [log] in log.ran.append("page") }), .icon("No icon", nil, {}),
     ])
     #expect(menu.items.map(\.image?.size) == [HistoryMenuBuilder.iconSize, HistoryMenuBuilder.iconSize])
     try run(menu.items[0])

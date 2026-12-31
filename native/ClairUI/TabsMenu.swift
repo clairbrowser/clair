@@ -215,7 +215,7 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     guard controller.model.shownSplit == nil else { return }
     let entries = SplitLogic.splitWithTabSubmenu(for: controller.shownRowTabID, today: controller.model.tabs)
     let favicons = Dictionary(
-      controller.model.allTabs.map { ($0.tabID, $0.favicon) }, uniquingKeysWith: { first, _ in first })
+      controller.model.allTabs.map { ($0.tabID, PinsLogic.icon(of: $0)) }, uniquingKeysWith: { first, _ in first })
     for entry in entries {
       switch entry {
       case .separator:
@@ -224,7 +224,7 @@ final class TabsMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         let item = NSMenuItem(title: title, action: #selector(chooseTab(_:)), keyEquivalent: "")
         item.target = self
         item.tag = Int(truncatingIfNeeded: other)
-        item.setFavicon(favicons[other] ?? nil)
+        item.setTabIcon(favicons[other] ?? nil)
         submenu.addItem(item)
       case .newTab:
         let item = NSMenuItem(title: entry.title, action: #selector(chooseNewTab(_:)), keyEquivalent: "")

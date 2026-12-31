@@ -67,6 +67,12 @@ extension Browser {
   /// kCommandAddTabExtraData, appended to the session while Clair is quit,
   /// which a restore reads after the commands before it.
   func bindSavedTab(endingWith suffix: String, toPin pin: String) throws {
+    try tagSavedTab(endingWith: suffix, "clair_pin", pin)
+  }
+
+  /// Gives the saved tab whose URL ends with `suffix` the tag `key`, as the
+  /// engine writes one.
+  func tagSavedTab(endingWith suffix: String, _ key: String, _ value: String) throws {
     let file = try sessionFile()
     let data = try Data(contentsOf: file)
     guard let tab = SessionCommands.tabs(in: data).last(where: { $0.url.hasSuffix(suffix) })?.id else {
@@ -74,8 +80,8 @@ extension Browser {
     }
     var payload = Pickle()
     payload.int32(tab)
-    payload.string("clair_pin")
-    payload.string(pin)
+    payload.string(key)
+    payload.string(value)
     let body = payload.data()
     var command = Data()
     withUnsafeBytes(of: UInt16(body.count + 1).littleEndian) { command.append(contentsOf: $0) }
@@ -171,6 +177,12 @@ final class RestoreTests: NativeWindowTestCase {
   /// page open with its favorite. The session is this version's, its tab
   /// marked as the favorite's while Clair is quit, as an earlier version
   /// wrote it.
+  ///
+  /// A custom icon comes back too, a Today tab's from the session and a
+  /// favorite's from Local State, both written meanwhile, since no test can
+  /// choose from macOS's emoji picker; and Duplicate gives a copy the name and
+  /// the icon, the favorite's page open or not (tab-icons and tab-names specs).
+  /// The engine keeps and copies both.
   func testASavedSplitWithAFavoritesPageComesBackSeparated() async throws {
     executionTimeAllowance = 300
     try Harness.setRestoreWindows(true)
@@ -202,7 +214,13 @@ final class RestoreTests: NativeWindowTestCase {
 
     try await browser.relaunch {
       let favorite = try browser.pinRecords().first { ($0.value["url"] as? String)?.hasSuffix("pins.html") == true }
-      try browser.bindSavedTab(endingWith: "counter.html?b", toPin: try XCTUnwrap(favorite?.key))
+      let favoriteID = try XCTUnwrap(favorite?.key)
+      try browser.bindSavedTab(endingWith: "counter.html?b", toPin: favoriteID)
+      try browser.tagSavedTab(endingWith: "counter.html?a", "clair_icon", "🍎")
+      try browser.editPin(favoriteID) {
+        $0["name"] = "Board"
+        $0["icon"] = "📌"
+      }
     }
     let separated = await Harness.wait(for: 30) {
       browser.todayRows.firstIndex(of: "Counter a") == place && browser.splitRows.isEmpty
@@ -211,6 +229,31 @@ final class RestoreTests: NativeWindowTestCase {
     XCTAssertFalse(browser.tabTitles.contains("Counter b"), "The favorite's page came back as a Today tab")
     let open = try await browser.target(endingWith: "counter.html?b")
     XCTAssertNotNil(open, "The favorite's page didn't come back open")
+
+    XCTAssertEqual(browser.icons(ofTabs: "Counter a"), ["🍎"], "The Today tab's icon didn't come back")
+    let board = browser.favoriteTile("Board")
+    try require(board.waitForExistence(timeout: 5), "The favorite's name didn't come back: \(browser.favoriteTitles)")
+    XCTAssertEqual(board.value as? String, "📌", "The favorite's icon didn't come back")
+
+    // Duplicate, on the Today tab, and on the favorite with its page open and
+    // then closed.
+    try browser.choose("Duplicate", inMenuOf: try XCTUnwrap(browser.tabRow("Counter a")))
+    let copied = await Harness.wait(for: 15) { browser.icons(ofTabs: "Counter a") == ["🍎", "🍎"] }
+    XCTAssertTrue(copied, "The Today tab's copy hasn't its icon: \(browser.icons(ofTabs: "Counter a"))")
+    try browser.choose("Duplicate", inMenuOf: board)
+    let openCopied = await Harness.wait(for: 15) { browser.icons(ofTabs: "Board") == ["📌"] }
+    XCTAssertTrue(openCopied, "The open favorite's copy hasn't its name and icon: \(browser.tabTitles)")
+    board.click()
+    let selected = await Harness.wait(for: 15) { board.isSelected }
+    try require(selected, "A click didn't show the favorite")
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let pageClosed = await Harness.wait(for: 15) { try await browser.pageCount(endingWith: "counter.html?b") == 1 }
+    try require(pageClosed, "Cmd+W didn't close the favorite's page")
+    try browser.choose("Duplicate", inMenuOf: board)
+    let closedCopied = await Harness.wait(for: 15) { browser.icons(ofTabs: "Board") == ["📌", "📌"] }
+    XCTAssertTrue(closedCopied, "The closed favorite's copy hasn't its name and icon: \(browser.tabTitles)")
+    let opened = try await browser.pageCount(endingWith: "pins.html")
+    XCTAssertEqual(opened, 1, "Duplicate opened the closed favorite itself, or no copy")
   }
 
   func testRestoringOnKeepsSpacesAndClosedTabs() async throws {

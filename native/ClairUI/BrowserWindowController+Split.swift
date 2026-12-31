@@ -52,10 +52,10 @@ extension BrowserWindowController: SplitActions {
     drop.describe = { [weak self] item in
       guard let self else { return (nil, "") }
       if let tab = self.tab(of: item) {
-        return (tab.favicon, SplitLogic.title(of: tab))
+        return (PinsLogic.icon(of: tab), SplitLogic.title(of: tab))
       }
       if case .pin(let pinID) = item, let pin = self.model.spaces.pin(pinID) {
-        return (pin.icon, PinsLogic.title(of: pin, tab: nil))
+        return (PinsLogic.icon(of: pin, tab: nil), PinsLogic.title(of: pin, tab: nil))
       }
       return (nil, "")
     }
@@ -225,7 +225,8 @@ extension BrowserWindowController: SplitActions {
 
   func splitWithTabItems(tab tabID: TabID?, pin pinID: PinID?) -> [MenuBuilder.Entry] {
     let ownTab = tabID ?? pinID.flatMap { model.spaces.pin($0) }?.tabID ?? ClairTabIDNone
-    let favicons = Dictionary(model.allTabs.map { ($0.tabID, $0.favicon) }, uniquingKeysWith: { first, _ in first })
+    let icons = Dictionary(
+      model.allTabs.map { ($0.tabID, PinsLogic.icon(of: $0)) }, uniquingKeysWith: { first, _ in first })
     // Runs `action` on the menu's tab, or on a copy of a pin's page, which
     // stays with its pin, open or not, listed where the other tab is.
     let onOwnTab: (TabID?, @escaping (TabID) -> Void) -> Void = { [weak self] other, action in
@@ -239,7 +240,7 @@ extension BrowserWindowController: SplitActions {
     return SplitLogic.splitWithTabSubmenu(for: ownTab, today: model.tabs).compactMap { entry in
       switch entry {
       case .tab(let other, let title):
-        return .icon(title, favicons[other] ?? nil) { [weak self] in
+        return .icon(title, icons[other] ?? nil) { [weak self] in
           onOwnTab(other) { self?.split(tab: $0, with: other, side: .trailing) }
         }
       case .newTab:

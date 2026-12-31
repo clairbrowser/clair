@@ -414,6 +414,7 @@ final class FakeHost: NSObject, ClairHost {
     /// split's place.
     var splitID: PinnedSplitID? = nil
     var splitIndex = 0
+    var customIcon: String? = nil
   }
 
   /// A pinned or favorited split as the engine's store keeps it.
@@ -646,7 +647,8 @@ final class FakeHost: NSObject, ClairHost {
     return FakePin(
       id: record.id, isFavorite: record.spaceID == nil, spaceID: record.spaceID, profileID: record.profileID,
       url: record.url, title: record.title, name: record.name, tab: tab, isAtPinnedURL: atPinnedURL,
-      isListed: isListed(record.id), folderID: record.folderID, pinnedSplitID: record.splitID)
+      isListed: isListed(record.id), folderID: record.folderID, pinnedSplitID: record.splitID,
+      customIcon: record.customIcon)
   }
 
   private func snapshot(_ split: SplitRecord) -> FakePinnedSplit {
@@ -702,7 +704,8 @@ final class FakeHost: NSObject, ClairHost {
 
   /// Binds `tab` to the pin, as the engine does when it opens or restores it.
   func bind(_ pinID: PinID, to tab: FakeTab) {
-    bound[pinID] = tab.with(spaceID: records[pinID]?.spaceID ?? "", pinID: .some(pinID), name: .some(nil))
+    bound[pinID] = tab.with(
+      spaceID: records[pinID]?.spaceID ?? "", pinID: .some(pinID), name: .some(nil), customIcon: .some(nil))
     if isShown(pinID) { setShown(pinID) }
     pinsChanged(of: pinID)
   }
@@ -731,10 +734,11 @@ final class FakeHost: NSObject, ClairHost {
       let pins = pinRecords(ofSplit: splitID)
       let closed = pins.map { bound[$0.id] == nil }
       let tabs = pins.map { pin in
-        bound[pin.id]?.with(spaceID: spaceID, pinID: .some(nil), name: .some(pin.name))
+        bound[pin.id]?.with(
+          spaceID: spaceID, pinID: .some(nil), name: .some(pin.name), customIcon: .some(pin.customIcon))
           ?? FakeTab(
             id: newTabID(), title: pin.title, url: pin.url, spaceID: spaceID, browserID: browser.browserID,
-            name: pin.name)
+            name: pin.name, customIcon: pin.customIcon)
       }
       for tab in tabs where pageViews[tab.tabID] == nil {
         pageViews[tab.tabID] = NSView()
@@ -761,10 +765,11 @@ final class FakeHost: NSObject, ClairHost {
     let spaceID = record.spaceID ?? browser.shownSpaceID
     let isNew = bound[pinID] == nil
     let tab =
-      bound[pinID]?.with(spaceID: spaceID, pinID: .some(nil), name: .some(record.name))
+      bound[pinID]?.with(
+        spaceID: spaceID, pinID: .some(nil), name: .some(record.name), customIcon: .some(record.customIcon))
       ?? FakeTab(
         id: newTabID(), title: record.title, url: record.url, spaceID: spaceID, browserID: browser.browserID,
-        name: record.name)
+        name: record.name, customIcon: record.customIcon)
     if pageViews[tab.tabID] == nil {
       pageViews[tab.tabID] = NSView()
     }
@@ -991,7 +996,8 @@ final class FakeHost: NSObject, ClairHost {
     records[pinID] = kept
     records[addedID] = PinRecord(
       id: addedID, spaceID: spaceID, profileID: kept.profileID, url: tab.url?.absoluteString ?? tab.urlText,
-      title: tab.title, name: tab.name, folderID: kept.folderID, splitID: splitID, splitIndex: leading ? 0 : 1)
+      title: tab.title, name: tab.name, folderID: kept.folderID, splitID: splitID, splitIndex: leading ? 0 : 1,
+      customIcon: tab.customIcon)
     withOrder(spaceID: spaceID, profileID: kept.profileID, folderID: kept.folderID) { order in
       order = order.map { $0 == pinID ? splitID : $0 }
     }
@@ -1110,7 +1116,8 @@ final class FakeHost: NSObject, ClairHost {
     nextPin += 1
     let record = PinRecord(
       id: pinID, spaceID: favorite ? nil : tab.spaceID, profileID: profileID,
-      url: tab.url?.absoluteString ?? tab.urlText, title: tab.title, name: tab.name, folderID: folderID)
+      url: tab.url?.absoluteString ?? tab.urlText, title: tab.title, name: tab.name, folderID: folderID,
+      customIcon: tab.customIcon)
     insertRecord(record, at: index)
     setList(list(tab.spaceID).filter { $0.tabID != tabID && $0.peekParentID != tabID }, inSpace: tab.spaceID)
     bind(pinID, to: tab)
@@ -1374,7 +1381,8 @@ final class FakeHost: NSObject, ClairHost {
       for record in pinRecords(ofItem: id) {
         let pin = PinRecord(
           id: "pin-\(nextPin)", spaceID: record.spaceID, profileID: record.profileID, url: record.url,
-          title: record.title, name: record.name, folderID: copyID, splitID: splitID, splitIndex: record.splitIndex)
+          title: record.title, name: record.name, folderID: copyID, splitID: splitID, splitIndex: record.splitIndex,
+          customIcon: record.customIcon)
         nextPin += 1
         records[pin.id] = pin
         copies.append(pin.id)
@@ -1500,6 +1508,24 @@ final class FakeHost: NSObject, ClairHost {
     commands.append("namePin \(pinID) \(name ?? "-")")
     guard var record = records[pinID] else { return }
     record.name = name?.isEmpty == true ? nil : name
+    records[pinID] = record
+    pinsChanged(of: pinID)
+  }
+
+  func setIcon(_ icon: String?, forTab tabID: TabID) {
+    commands.append("iconTab \(tabID) \(icon ?? "-")")
+    guard let tab = tab(tabID) else { return }
+    if let pinID = tab.pinID, bound[pinID]?.tabID == tabID {
+      setIcon(icon, forPin: pinID)
+      return
+    }
+    replace(tab.with(customIcon: .some(icon)))
+  }
+
+  func setIcon(_ icon: String?, forPin pinID: PinID) {
+    commands.append("iconPin \(pinID) \(icon ?? "-")")
+    guard var record = records[pinID] else { return }
+    record.customIcon = icon
     records[pinID] = record
     pinsChanged(of: pinID)
   }

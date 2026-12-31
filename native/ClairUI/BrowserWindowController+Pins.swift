@@ -16,7 +16,19 @@ extension BrowserWindowController {
     if let rename = model.renaming, !isListed(rename.row) {
       model.renaming = nil
     }
+    endIconEditOfUnlisted()
     beginNamingNewFolder()
+  }
+
+  /// The choosing of an icon ends with its row or tile.
+  func endIconEditOfUnlisted() {
+    guard let target = model.iconEdit else { return }
+    let isListed =
+      switch target {
+      case .tab(let tabID): model.tabs.contains { $0.tabID == tabID }
+      case .pin(let pinID): (model.pins + model.favorites).contains { $0.pinID == pinID }
+      }
+    if !isListed { model.iconEdit = nil }
   }
 
   /// A folder New Folder added gets its name field once it's listed, which
@@ -24,6 +36,7 @@ extension BrowserWindowController {
   private func beginNamingNewFolder() {
     guard let folderID = pendingNewFolder, isListed(.folder(folderID)) else { return }
     pendingNewFolder = nil
+    model.iconEdit = nil
     model.renaming = RowRename(row: .folder(folderID))
   }
 
@@ -193,8 +206,9 @@ extension BrowserWindowController {
     if pin.tabID != ClairTabIDNone {
       browser?.duplicate(tab: pin.tabID)
     } else {
-      // pinned-tabs spec: the same URL as a new Today tab at the top.
-      browser?.open(pin.url, disposition: .newForegroundTab)
+      // pinned-tabs spec: the same URL as a new Today tab at the top. The
+      // engine makes it, with the pin's name and icon, in the background.
+      if let copy = copy(ofPin: pinID) { activate(tab: copy) }
     }
   }
 
@@ -217,7 +231,27 @@ extension BrowserWindowController {
   func beginRenaming(_ rename: RowRename) {
     guard model.showsPins else { return }
     // Double-click selects the row too, as its first click did.
+    model.iconEdit = nil
     model.renaming = rename
+  }
+
+  func beginChangingIcon(of target: TabIconTarget) {
+    guard model.showsPins else { return }
+    revealSidebarForEditing()
+    model.renaming = nil
+    model.spaceHeaderEdit = nil
+    model.newSpaceForm = nil
+    model.iconEdit = target
+  }
+
+  func setIcon(_ icon: String?, for target: TabIconTarget) {
+    model.spaces.setIcon(icon, for: target)
+  }
+
+  func endChangingIcon(of target: TabIconTarget) {
+    // Another's may have begun, which ended this one.
+    if model.iconEdit == target { model.iconEdit = nil }
+    returnKeyboardToPage()
   }
 
   func endRenaming(_ row: RowRename.Row, change: PinsLogic.NameChange) {

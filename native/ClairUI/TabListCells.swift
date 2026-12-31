@@ -477,6 +477,19 @@ class TabListTitleCell: TabListCell {
     box.setAccessibilityFocused(field != nil)
   }
 
+  /// Over the row's icon, while the user chooses it.
+  private(set) var iconPicker: TabIconPicker?
+
+  /// Opens the emoji picker at the row's icon while `edit` is the row's, or
+  /// puts it away.
+  final func showIconPicker(_ edit: TabIconEdit?) {
+    iconPicker = TabIconPicker.show(edit, in: iconPicker) { picker in
+      guard let leadingView else { return }
+      box.addSubview(constrained: picker, positioned: .above, relativeTo: leadingView)
+      picker.centre(on: leadingView)
+    }
+  }
+
   /// Sets the title's text, when it changes, and the row's tooltip.
   final func showTitle(_ title: String, hint: TitleTooltip.Hint = .none, hasTooltip: Bool = true) {
     if titleLabel.stringValue != title { titleLabel.stringValue = title }
@@ -562,6 +575,8 @@ final class TabCell: TabListTitleCell {
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any (tab-names spec).
     var rename: RowRename?
+    /// While the user chooses its icon.
+    var iconEdit: TabIconEdit?
     weak var actions: (any WindowActions)?
     /// The tab and its Peek as they change, which the row reads as it lays
     /// out; without them, `tab` and `peek` as given.
@@ -596,7 +611,7 @@ final class TabCell: TabListTitleCell {
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.tabRow")
     box.elementOrder = { [unowned self] in
-      [sharedRing, recordingDot, icon, speakerView, field, titleLabel, line, button, peekBadgeView]
+      [sharedRing, recordingDot, icon, iconPicker?.picker, speakerView, field, titleLabel, line, button, peekBadgeView]
     }
     button.show(
       "xmark",
@@ -637,6 +652,7 @@ final class TabCell: TabListTitleCell {
     } else {
       showRename(nil)
     }
+    showIconPicker(content.iconEdit)
     // The speaker comes and goes with the sound, the title making room.
     // Animated only for the same row in a window that shows: a cell given
     // another row's content shows it as it is. A field takes the room of the
@@ -667,7 +683,7 @@ final class TabCell: TabListTitleCell {
         // Chromium gives the incognito new tab its goggles as a favicon.
         .incognito
       } else {
-        .row(tab.favicon, isLoading: tab.isLoading)
+        .row(PinsLogic.icon(of: tab), isLoading: tab.isLoading)
       }
     showRecording(tab.indicators)
     let title = Content.shownTitle(of: tab)
@@ -901,6 +917,8 @@ final class PinCell: TabListTitleCell {
     var moveTargets: [any ClairSpace] = []
     /// The rename in progress on this row, if any.
     var rename: RowRename?
+    /// While the user chooses its icon.
+    var iconEdit: TabIconEdit?
     weak var actions: (any WindowActions)?
     /// The pin's tab and its Peek as they change, which the row reads as it
     /// lays out.
@@ -974,7 +992,10 @@ final class PinCell: TabListTitleCell {
     titleLabel.setAccessibilityIdentifier("clair.tabTitle")
     box.setAccessibilityIdentifier("clair.pinRow")
     box.elementOrder = { [unowned self] in
-      [sharedRing, recordingDot, icon, slash, speakerView, field, titleLabel, line, backButton, button, peekBadge]
+      [
+        sharedRing, recordingDot, icon, iconPicker?.picker, slash, speakerView, field, titleLabel, line, backButton,
+        button, peekBadge,
+      ]
     }
     peekBadge.isHidden = true
     slash.isHidden = true
@@ -1004,6 +1025,7 @@ final class PinCell: TabListTitleCell {
     } else {
       showRename(nil)
     }
+    showIconPicker(content.iconEdit)
     let navigated = PinsLogic.isNavigatedAway(pin)
     backButton.setHidden(!navigated)
     // The title, or the speaker, after the "/", or the gap from the icon.
@@ -1089,7 +1111,7 @@ final class PinCell: TabListTitleCell {
     let pin = content.pin, tab = content.currentTab
     icon.icon =
       isBackHovered
-      ? .row(pin.icon, isLoading: false)
+      ? .row(PinsLogic.icon(of: pin, tab: nil), isLoading: false)
       : .row(PinsLogic.rowIcon(of: pin, tab: tab), isLoading: tab?.isLoading == true)
   }
 
@@ -1175,11 +1197,18 @@ final class PinCell: TabListTitleCell {
 }
 
 extension PageIconView.Icon {
-  /// A page's icon in a row: its favicon, a spinner while it loads without
-  /// one, or the faint square.
-  static func row(_ favicon: NSImage?, isLoading: Bool) -> Self {
-    if let favicon { return .favicon(favicon) }
+  /// A page's icon in a row: its favicon or custom icon, a spinner while it
+  /// loads without one, or the faint square.
+  static func row(_ icon: TabIcon?, isLoading: Bool) -> Self {
+    if let icon { return Self(icon) }
     return isLoading ? .spinner : .blank(.row)
+  }
+
+  init(_ icon: TabIcon) {
+    switch icon {
+    case .favicon(let favicon): self = .favicon(favicon)
+    case .emoji(let emoji): self = .emoji(emoji)
+    }
   }
 }
 

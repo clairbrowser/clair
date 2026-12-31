@@ -454,8 +454,9 @@ struct SidebarPaneTests {
     #expect(await !staysRevealed(controller), "It stayed out with a tab")
   }
 
-  /// What edits a Space from the menu bar with the sidebar hidden.
-  enum SpaceEdit: CaseIterable { case newSpace, name, icon }
+  /// What edits a Space from the menu bar with the sidebar hidden, or a
+  /// tab's icon from its menu.
+  enum SpaceEdit: CaseIterable { case newSpace, name, icon, tabIcon }
 
   /// `spaces`, "Editing a Space with the sidebar hidden": each brings a
   /// hidden sidebar out over the page, where it stays while it's up, and
@@ -469,6 +470,7 @@ struct SidebarPaneTests {
     case .newSpace: controller.beginNewSpace()
     case .name: controller.beginRenamingSpace()
     case .icon: controller.beginChangingSpaceIcon()
+    case .tabIcon: controller.beginChangingIcon(of: .tab(controller.model.activeTabID))
     }
     settle(controller)
     #expect(await staysRevealed(controller))
@@ -480,7 +482,11 @@ struct SidebarPaneTests {
     }
     let field = try #require((browser.window.firstResponder as? NSTextView)?.delegate as? NSView)
     #expect(field.isDescendant(of: controller.sidebar.view))
-    if edit == .newSpace { controller.cancelNewSpace() } else { controller.endEditingSpaceHeader() }
+    switch edit {
+    case .newSpace: controller.cancelNewSpace()
+    case .name, .icon: controller.endEditingSpaceHeader()
+    case .tabIcon: controller.endChangingIcon(of: .tab(controller.model.activeTabID))
+    }
     settle(controller)
     #expect(await !staysRevealed(controller), "It stayed out with nothing holding it")
   }
