@@ -278,6 +278,7 @@ A runtime test says in its comment which row of the table above makes it one; wi
 ## Keeping a test cheap
 
 - **Extend a launch before adding a runtime test.** A test with the same arguments, preferences, profiles and pages takes the new steps. A relaunch costs about 3 s and its own waits: check everything it can show after one. Keep a scenario under about 60 s, with a message on each assertion that names its step.
+- **Build state before the launch, not by clicking.** A Space or a profile added through the UI costs 6 to 20 s: where it's only the setting for the test, write it to the data folder first (`startWithPage(workProfile: true)`). One test of each still goes through the UI.
 - **Wait on a condition, never for a time.** In a runtime test, wait for an element with `appears(within:)` and `disappears(within:)`: XCTest's `waitForExistence(timeout:)` takes a second even when the element is there. No sleep is needed before a quit: quitting saves the session and the preferences. To show that nothing happens, check once after a later step, or make the wait a closure the test replaces.
 - **Test the decision, not the view.** Put it in a function that needs no view. The window suites are a seventh of the unit tests and three quarters of their time.
 - **No real network.** Pages come from `tests/runtime/pages`. A request for another host is sent to the suite's server in that host's name, with `--host-resolver-rules` and `--ignore-certificate-errors-spki-list`, as `SearchTests` does.

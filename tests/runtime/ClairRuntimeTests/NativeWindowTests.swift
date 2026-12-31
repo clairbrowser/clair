@@ -34,12 +34,17 @@ class NativeWindowTestCase: RuntimeTestCase {
     return CGFloat(count) >= 36 * scale * scale
   }
 
-  /// Starts Clair with one tab showing `page`, and returns that tab.
+  /// Starts Clair with one tab showing `page`, and returns that tab. With
+  /// `workProfile`, it starts with a second Space, "Work", on a second profile
+  /// of that name (`seedWorkProfile()`), and still shows Home.
   func startWithPage(
     _ page: String = "index.html", arguments: [String] = [], searchSuggestions: Bool = false,
-    developerMode: Bool = false
+    developerMode: Bool = false, workProfile: Bool = false
   ) async throws -> (Browser, DevToolsSession) {
-    let browser = try await startBrowser(
+    let browser = try Browser()
+    self.browser = browser
+    if workProfile { try browser.seedWorkProfile() }
+    try await browser.start(
       arguments: arguments, searchSuggestions: searchSuggestions, developerMode: developerMode)
     let tab = try await browser.open(url(page))
     browser.ui.activate()
@@ -258,6 +263,39 @@ extension Browser {
     }
     let localState = ["profile": ["info_cache": ["Profile 1": ["name": profile]]]]
     try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
+  }
+
+  /// Has a new data folder start with two Spaces, "Home" on the default
+  /// profile and "Work" on a second profile named "Work", as Settings ›
+  /// Profiles and the New Space form would leave it, in Local State. Called
+  /// before the first launch. The default profile is listed too: a Space falls
+  /// back to the first listed profile when its own isn't.
+  func seedWorkProfile() throws {
+    let home = "11111111-1111-4111-8111-111111111111"
+    let work = "22222222-2222-4222-8222-222222222222"
+    let localState: [String: Any] = [
+      "profile": ["info_cache": ["Default": ["name": "Your Clair"], "Profile 1": ["name": "Work"]]],
+      "clair": [
+        "profiles": [home: "Default", work: "Profile 1"],
+        "spaces": [
+          "version": 1,
+          "spaces": [
+            "33333333-3333-4333-8333-333333333333": ["name": "Home", "profile": home, "order": "a0"],
+            "44444444-4444-4444-8444-444444444444": ["name": "Work", "profile": work, "order": "a1"],
+          ],
+        ],
+      ],
+    ]
+    try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+    try JSONSerialization.data(withJSONObject: localState).write(to: dataDirectory.appending(path: "Local State"))
+  }
+
+  /// Shows Work, empty so far, with Ctrl+2, and closes the command bar.
+  func showSeededWork() async throws {
+    ui.typeKey("2", modifierFlags: .control)
+    let shown = await waitForSpace("Work", seconds: 30)
+    try require(shown, "Ctrl+2 doesn't show the seeded Work: \(spaceName)")
+    ui.typeKey(.escape, modifierFlags: [])
   }
 
   /// The rows of the downloads list that's open, the newest last.

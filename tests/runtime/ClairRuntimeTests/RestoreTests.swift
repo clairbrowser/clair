@@ -130,16 +130,6 @@ enum SessionCommands {
 final class RestoreTests: NativeWindowTestCase {
   func counter(_ name: String) -> String { url("counter.html?\(name)") }
 
-  /// Adds a "Work" profile from Settings and a Space "Work" using it, and
-  /// shows that Space.
-  func addWorkSpace(_ browser: Browser) async throws {
-    try browser.openProfilesPage()
-    try await browser.addProfile("Work")
-    browser.ui.windows["Profiles"].typeKey("w", modifierFlags: .command)
-    browser.nativeWindow.click()
-    try await browser.createSpace("Work", profile: "Work")
-  }
-
   /// Moves and sizes the window that shows `tab`.
   func setBounds(of tab: DevToolsSession, in browser: Browser, _ bounds: [String: Int]) async throws {
     let session = try await browser.browserSession()
@@ -428,9 +418,9 @@ final class RestoreTests: NativeWindowTestCase {
   /// Tab, chosen in Home, brings back a tab Work closed.
   func testRestoringOnKeepsAWindowOfTwoProfiles() async throws {
     try Harness.setRestoreWindows(true)
-    let (browser, h1) = try await startWithPage("counter.html?h1")
+    let (browser, h1) = try await startWithPage("counter.html?h1", workProfile: true)
     let h2 = try await browser.open(counter("h2"))
-    try await addWorkSpace(browser)
+    try await browser.showSeededWork()
     var work: [DevToolsSession] = []
     for name in ["w1", "w2", "w3"] {
       work.append(try await browser.open(counter(name)))
@@ -483,8 +473,8 @@ final class RestoreTests: NativeWindowTestCase {
   /// profile, both come back on their tabs.
   func testRestoringOnKeepsTwoWindowsOfAnotherProfile() async throws {
     try Harness.setRestoreWindows(true)
-    let (browser, home) = try await startWithPage("counter.html?home")
-    try await addWorkSpace(browser)
+    let (browser, home) = try await startWithPage("counter.html?home", workProfile: true)
+    try await browser.showSeededWork()
     let work = try await browser.open(counter("work"))
     browser.tabRow("Counter work")?.click()
     _ = await browser.waitForActiveRow("Counter work")
@@ -510,7 +500,7 @@ final class RestoreTests: NativeWindowTestCase {
   func testRelaunchWithRestoringOff() async throws {
     try Harness.setRestoreWindows(false)
     let pinsTitle = "Clair pins page"
-    let (browser, tab) = try await startWithPage("pins.html")
+    let (browser, tab) = try await startWithPage("pins.html", workProfile: true)
     _ = await browser.waitForActiveRow(pinsTitle)
     browser.ui.typeKey("d", modifierFlags: .command)
     let pinned = await browser.waitForPins { $0 == [pinsTitle] }
@@ -560,7 +550,7 @@ final class RestoreTests: NativeWindowTestCase {
 
     // Work, of another profile, holds a tab; a second window opens on Work
     // and, last active, shows Home.
-    try await addWorkSpace(browser)
+    try await browser.showSeededWork()
     let work = try await browser.open(counter("work"))
     let other = try await browser.open(counter("other"), newWindow: true)
     _ = await Harness.wait(for: 30) { browser.visibleNativeWindowCount == 2 }
@@ -768,8 +758,8 @@ final class RestoreTests: NativeWindowTestCase {
   func testRelaunchOntoAnotherProfilesSpace() async throws {
     executionTimeAllowance = 300
     try Harness.setRestoreWindows(false)
-    let (browser, home) = try await startWithPage("counter.html?home")
-    try await addWorkSpace(browser)
+    let (browser, home) = try await startWithPage("counter.html?home", workProfile: true)
+    try await browser.showSeededWork()
     let work = try await browser.open(counter("work"))
     _ = await browser.waitForActiveRow("Counter work")
     let workRows = await browser.waitForTabs { $0 == ["Counter work"] }
