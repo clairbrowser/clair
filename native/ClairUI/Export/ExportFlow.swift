@@ -115,8 +115,9 @@ final class ExportFlow {
       run(to: file)
       return
     }
-    prepareWindow { [weak self] isOpen in
-      guard let self else { return }
+    // Strongly, as the export's task holds it: its dialog may close meanwhile,
+    // and the export the user asked for still runs.
+    prepareWindow { [self] isOpen in
       guard isOpen else {
         end(with: .unknown)
         return

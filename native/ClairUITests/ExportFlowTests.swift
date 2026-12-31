@@ -110,6 +110,27 @@ struct ExportFlowTests {
     #expect(leftovers.isEmpty)
   }
 
+  /// The dialog's window may close while the one the export needs opens.
+  @Test func anExportOutlivesItsDialogWhileAWindowOpens() async throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var ready: (@MainActor (Bool) -> Void)?
+    var ended: CheckedContinuation<Void, Never>?
+    do {
+      // The dialog alone holds the flow.
+      let flow = flow()
+      flow.prepareWindow = { ready = $0 }
+      flow.onEnd = { ended?.resume() }
+      flow.export(to: file)
+    }
+    let answer = try #require(ready)
+    ready = nil
+    await withCheckedContinuation { continuation in
+      ended = continuation
+      answer(true)
+    }
+    #expect(SafariExport.zipEntries(file).contains("clair.json"))
+  }
+
   /// Chromium may refuse the window an export needs.
   @Test func noWindowFailsTheExport() {
     let flow = flow()
