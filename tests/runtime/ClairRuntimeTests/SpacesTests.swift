@@ -184,54 +184,10 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertEqual(browser.nativeWindow.frame, frame, "Switching Spaces changed the window's frame")
   }
 
-  /// Delete Space on a Space with a page and a pinned tab asks, then closes
-  /// both, and the pin doesn't come back after a relaunch. With one Space
-  /// left, Delete Space is off.
-  func testDeletingASpaceClosesItsTabsAndPins() async throws {
-    let (browser, tab) = try await startWithPage("counter.html?a")
-    defer { tab.close() }
-    try await createSpace("Work", in: browser)
-    // A pinned tab without a page still counts.
-    let pinned = try await browser.open(url("pins.html?work"))
-    defer { pinned.close() }
-    _ = await browser.waitForActiveRow("Clair pins page")
-    browser.ui.typeKey("d", modifierFlags: .command)
-    let pin = await browser.waitForPins { $0 == ["Clair pins page"] }
-    try require(pin, "Cmd+D didn't pin the tab: \(browser.pinTitles)")
-    browser.ui.typeKey("w", modifierFlags: .command)
-    _ = await browser.waitForTarget("?work", open: false)
-    let doomed = try await browser.open(counter("doomed"))
-    defer { doomed.close() }
-
-    browser.element("clair.spaceHeader").rightClick()
-    let delete = browser.ui.menuItems["Delete Space"]
-    try require(delete.appears(within: 5), "The header's menu has no Delete Space")
-    delete.click()
-    try require(browser.dialog.appears(within: 10), "Deleting a Space with tabs didn't ask")
-    browser.dialogButton("clair.dialogDefault").click()
-    let home = await browser.waitForSpace("Home")
-    try require(home, "The window didn't show the Space before the deleted one")
-    let closed = await browser.waitForTarget("?doomed", open: false)
-    XCTAssertTrue(closed, "The deleted Space's tabs didn't close")
-    XCTAssertTrue(browser.switcherItems.isEmpty, "The deleted Space is still in the switcher")
-    XCTAssertTrue(browser.pinTitles.isEmpty, "Home shows Work's pinned tab")
-
-    // With one Space, Delete Space is off.
-    browser.element("clair.spaceHeader").rightClick()
-    XCTAssertFalse(browser.ui.menuItems["Delete Space"].isEnabled, "The only Space can be deleted")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    try require(
-      browser.ui.menuItems["Delete Space"].disappears(within: 10), "Esc didn't close the header's menu")
-
-    try await browser.quit()
-    try await browser.start()
-    try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
-    try await Task.sleep(for: .seconds(3))
-    XCTAssertTrue(browser.pinTitles.isEmpty, "The deleted Space's pin came back")
-  }
-
   /// Arc's close sequences (docs/reference/arc-spaces-and-profiles.md): the
-  /// tab the user came from, then the row above, then the row below.
+  /// tab the user came from, then the row above, then the row below. Then a page
+  /// that asks before it closes: Chromium's confirmation makes its tab active
+  /// again, so the tab shown after the close is chosen once the page agrees.
   func testTheTabShownAfterAClose() async throws {
     let (browser, tab) = try await startWithPage("counter.html?I")
     defer { tab.close() }
@@ -258,22 +214,46 @@ final class SpacesTests: NativeWindowTestCase {
     await close(expecting: "Counter E", "Closing D didn't show the row above")
     await close(expecting: "Counter I", "Closing the top row didn't show the row below")
 
-    // Closing a Space's last page keeps the window on it, with no tab.
-    try await createSpace("Work", in: browser)
-    let page = try await browser.open(counter("page"))
-    defer { page.close() }
-    _ = await browser.waitForActiveRow("Counter page")
+    // The page that asks, between F and G, selected from I.
+    let page = "Clair leave page"
+    sessions.append(try await browser.open(counter("F")))
+    let asking = try await browser.open(url("beforeunload.html"))
+    defer { asking.close() }
+    sessions.append(try await browser.open(counter("G")))
+    let asks = await browser.waitForTabs { $0 == ["Counter G", page, "Counter F", "Counter I"] }
+    try require(asks, "The rows aren't G, the page that asks, F, I: \(browser.tabTitles)")
+    browser.tabRow("Counter I")?.click()
+    browser.tabRow(page)?.click()
+    let selected = await browser.waitForActiveRow(page)
+    try require(selected, "The page that asks isn't active: \(browser.activeRow ?? "none")")
+    // The page asks only after a click.
+    _ = try await asking.evaluate("document.body.id = 'body'; 1")
+    try await asking.click("body")
+
     browser.ui.typeKey("w", modifierFlags: .command)
-    let stays = await browser.waitForNoTab()
-    XCTAssertTrue(stays, "Closing Work's only tab didn't leave the window with no tab: \(browser.tabTitles)")
-    XCTAssertEqual(browser.spaceName, "Work", "Closing Work's only tab left Work")
+    let cancel = browser.ui.buttons["Cancel"]
+    try require(cancel.appears(within: 15), "Closing the tab didn't ask about the page")
+    cancel.click()
+    try await Task.sleep(for: .seconds(1))
+    XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
+
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let leave = browser.ui.buttons["Leave"]
+    try require(leave.appears(within: 15), "Closing the tab again didn't ask about the page")
+    leave.click()
+    let back = await browser.waitForActiveRow("Counter I")
+    XCTAssertTrue(back, "Leaving the page didn't go back to I, where it was selected from: \(browser.activeRow ?? "none")")
+    let closed = await browser.waitForTabs { $0 == ["Counter G", "Counter F", "Counter I"] }
+    XCTAssertTrue(closed, "The page that asked didn't close: \(browser.tabTitles)")
+    XCTAssertEqual(browser.spaceName, "Home", "The close left the Space")
   }
 
   /// A new window beside another (spaces spec, "A window with no tab"): it
   /// shows no tab, with the command bar open, and neither window lists a new
-  /// one; closed unused, it leaves none; a page typed in its command bar opens
-  /// at the top of the Space, from which Back has nowhere to go; and a row
-  /// selected in one shows, with nothing left behind.
+  /// one; closed unused, it leaves none; and a page typed in its command bar
+  /// opens at the top of the Space, from which Back has nowhere to go. A row
+  /// selected in a window with no tab is testCommandsWithNoTab's, by its
+  /// number, and SharedTabsTests', by a click.
   ///
   /// A runtime test for the engine: Chromium opens the window on a new tab page
   /// of its own, which Clair hides.
@@ -290,7 +270,7 @@ final class SpacesTests: NativeWindowTestCase {
       let windows = try await browser.waitForNativeWindows(2)
       let window = try XCTUnwrap(windows.first { $0.frame != first.frame }, "Can't tell the new window \(when)")
       XCTAssertTrue(
-        window.element("clair.commandBarField").appears(within: 10),
+        window.element("clair.commandBarField").takesKeyboard(within: 10),
         "The new window didn't open the command bar \(when)")
       XCTAssertTrue(browser.showsNoTab(in: window.element), "The new window shows a tab \(when)")
       XCTAssertEqual(window.tabTitles, rows, "The new window's list changed \(when)")
@@ -319,16 +299,6 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertFalse(window.element("clair.back").isEnabled, "The new tab goes back somewhere")
     let none = await Harness.wait(for: 10) { try await browser.newTabPageCount() == 0 }
     XCTAssertTrue(none, "The hidden page stayed open once a tab showed")
-    browser.ui.typeKey("w", modifierFlags: [.command, .shift])
-    _ = try await browser.waitForNativeWindows(1)
-
-    // A row selected.
-    window = try await newWindow("the third time")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    window.tabRow("Counter typed")?.click()
-    let selected = await window.waitForActiveRow("Counter typed")
-    XCTAssertTrue(selected, "Selecting a row didn't show it: \(window.activeRow ?? "none")")
-    XCTAssertEqual(window.tabTitles, ["Counter typed", "Counter docs"], "Selecting a row changed the list")
   }
 
   /// Two Spaces with no tab, switched between with the command bar open: each
@@ -340,10 +310,9 @@ final class SpacesTests: NativeWindowTestCase {
   /// A runtime test for the engine: Chromium's own commands would act on the
   /// page Clair hides.
   func testCommandsWithNoTab() async throws {
-    let (browser, docs) = try await startWithPage("counter.html?docs")
+    let (browser, docs) = try await startWithPage("counter.html?docs", spaces: ["Work", "Travel"])
     defer { docs.close() }
-    try await createSpace("Work", in: browser)
-    try await createSpace("Travel", in: browser)
+    try await browser.showSeededSpace("Travel", 3)
     let commandBar = browser.element("clair.commandBarField")
     browser.ui.typeKey("t", modifierFlags: .command)
     try require(commandBar.appears(within: 10), "Cmd+T didn't open the command bar")
@@ -404,6 +373,7 @@ final class SpacesTests: NativeWindowTestCase {
     browser.ui.typeKey("1", modifierFlags: .command)
     let shown = await second.waitForActiveRow("Counter docs")
     XCTAssertTrue(shown, "Cmd+1 with no tab didn't show the first row")
+    XCTAssertEqual(second.tabTitles, ["Counter docs"], "Cmd+1 with no tab changed the list")
 
     // Cmd+W on the Space's only tab, and again on none.
     browser.ui.typeKey("w", modifierFlags: .command)
@@ -417,66 +387,47 @@ final class SpacesTests: NativeWindowTestCase {
     XCTAssertTrue(closed, "Cmd+W with no tab didn't close the window")
   }
 
-  /// A page that asks before it closes: Chromium's confirmation makes its
-  /// tab active again, so the tab shown after the close is chosen once the
-  /// page agrees.
-  func testClosingATabThatAsks() async throws {
-    let (browser, tab) = try await startWithPage("counter.html?I")
-    defer { tab.close() }
-    let a = try await browser.open(counter("A"))
-    let asking = try await browser.open(url("beforeunload.html"))
-    let b = try await browser.open(counter("B"))
-    defer {
-      a.close()
-      asking.close()
-      b.close()
-    }
-    let page = "Clair leave page"
-    let listed = await browser.waitForTabs { $0.starts(with: ["Counter B", page, "Counter A", "Counter I"]) }
-    try require(listed, "The rows aren't B, the page that asks, A, I: \(browser.tabTitles)")
-    browser.tabRow("Counter I")?.click()
-    browser.tabRow(page)?.click()
-    let selected = await browser.waitForActiveRow(page)
-    try require(selected, "The page that asks isn't active: \(browser.activeRow ?? "none")")
-    // The page asks only after a click.
-    _ = try await asking.evaluate("document.body.id = 'body'; 1")
-    try await asking.click("body")
-
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let cancel = browser.ui.buttons["Cancel"]
-    try require(cancel.appears(within: 15), "Closing the tab didn't ask about the page")
-    cancel.click()
-    try await Task.sleep(for: .seconds(1))
-    XCTAssertEqual(browser.activeRow, page, "Staying on the page showed another tab")
-
-    browser.ui.typeKey("w", modifierFlags: .command)
-    let leave = browser.ui.buttons["Leave"]
-    try require(leave.appears(within: 15), "Closing the tab again didn't ask about the page")
-    leave.click()
-    let back = await browser.waitForActiveRow("Counter I")
-    XCTAssertTrue(back, "Leaving the page didn't go back to I, where it was selected from: \(browser.activeRow ?? "none")")
-    let closed = await browser.waitForTabs { $0.starts(with: ["Counter B", "Counter A", "Counter I"]) }
-    XCTAssertTrue(closed, "The page that asked didn't close: \(browser.tabTitles)")
-    XCTAssertEqual(browser.spaceName, "Home", "The close left the Space")
-  }
-
   /// Closing the window, whose tabs close one by one as their unload
   /// listeners answer, shows no other Space while it closes, and leaves the
   /// Space it showed as the one a relaunch opens on: the middle of three, not
-  /// the one whose tab closed last.
+  /// the one whose tab closed last. Before that, Delete Space on a fourth,
+  /// with a page and a pinned tab, asks, then closes both, and the pin doesn't
+  /// come back after the relaunch (spaces spec, "Deleting a Space").
   func testClosingTheWindowKeepsTheSpaceLastShown() async throws {
     try Harness.setRestoreWindows(false)
-    let (browser, home) = try await startWithPage("unload.html?home")
+    let (browser, home) = try await startWithPage("unload.html?home", spaces: ["Work", "Travel", "Old"])
     home.close()
-    for name in ["Work", "Travel"] {
-      try await createSpace(name, in: browser)
+    for (number, name) in [(2, "Work"), (3, "Travel")] {
+      try await browser.showSeededSpace(name, number)
       try await browser.open(url("unload.html?\(name.lowercased())")).close()
     }
+
+    try await browser.showSeededSpace("Old", 4)
+    // A pinned tab without a page still counts.
+    try await browser.open(url("pins.html?old")).close()
+    _ = await browser.waitForActiveRow("Clair pins page")
+    browser.ui.typeKey("d", modifierFlags: .command)
+    let pin = await browser.waitForPins { $0 == ["Clair pins page"] }
+    try require(pin, "Cmd+D didn't pin the tab: \(browser.pinTitles)")
+    browser.ui.typeKey("w", modifierFlags: .command)
+    let pinClosed = await browser.waitForTarget("?old", open: false)
+    try require(pinClosed, "Cmd+W didn't close the pinned tab's page")
+    try await browser.open(counter("doomed")).close()
+    browser.element("clair.spaceHeader").rightClick()
+    try browser.choose(browser.ui.menuItems["Delete Space"])
+    try require(browser.dialog.appears(within: 10), "Deleting a Space with tabs didn't ask")
+    browser.dialogButton("clair.dialogDefault").click()
+    let before = await browser.waitForSpace("Travel")
+    try require(before, "The window didn't show the Space before the deleted one: \(browser.spaceName)")
+    let doomedClosed = await browser.waitForTarget("?doomed", open: false)
+    XCTAssertTrue(doomedClosed, "The deleted Space's tabs didn't close")
+    XCTAssertEqual(
+      browser.switcherItems.map(\.label), ["Home", "Work", "Travel"], "The deleted Space is still in the switcher")
+    XCTAssertTrue(browser.pinTitles.isEmpty, "Travel shows the deleted Space's pinned tab")
+
     browser.ui.typeKey("2", modifierFlags: .control)
     let onWork = await browser.waitForSpace("Work")
     try require(onWork, "Ctrl+2 didn't show Work: \(browser.spaceName)")
-    // Let session restore write the tabs.
-    try await Task.sleep(for: .seconds(3))
 
     // The Space shown before the close: a close faster than the first poll
     // samples none.
@@ -492,8 +443,8 @@ final class SpacesTests: NativeWindowTestCase {
     try require(closed, "Shift+Cmd+W didn't close the window")
     XCTAssertEqual(shown, ["Work"], "The sidebar showed other Spaces while the window closed")
 
-    try await Task.sleep(for: .seconds(2))
     try await browser.quit()
+    XCTAssertTrue(try browser.pinRecords().isEmpty, "The deleted Space's pin is still saved")
     try await browser.start()
     try require(browser.nativeWindow.appears(within: 60), "Clair didn't come back")
     let back = await browser.waitForSpace("Work", seconds: 60)
@@ -502,5 +453,10 @@ final class SpacesTests: NativeWindowTestCase {
       let kept = await browser.waitForTarget("?\(name)", seconds: 30)
       XCTAssertTrue(kept, "Unload \(name) didn't come back")
     }
+    // Nor does it show in the first Space.
+    browser.ui.typeKey("1", modifierFlags: .control)
+    let onHome = await browser.waitForSpace("Home")
+    XCTAssertTrue(onHome, "Ctrl+1 didn't show Home: \(browser.spaceName)")
+    XCTAssertTrue(browser.pinTitles.isEmpty, "The deleted Space's pin came back")
   }
 }

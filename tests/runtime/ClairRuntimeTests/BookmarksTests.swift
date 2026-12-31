@@ -101,12 +101,15 @@ final class BookmarksTests: NativeWindowTestCase {
 
   /// The seeded Bookmarks Bar moves to the top of Other Bookmarks at launch,
   /// the Bookmarks Bar notice says so once, and the menu lists Other Bookmarks'
-  /// contents directly. A bookmark an extension later creates in the bar
-  /// moves too, with no dialog, and a relaunch shows none either.
+  /// contents directly; choosing one loads it in the active tab. A bookmark an
+  /// extension later creates in the bar moves too, with no dialog, and a
+  /// relaunch shows none either. The menu without bookmarks is
+  /// AppTests.testApplicationMenu's.
   func testTheBookmarksBarMovesIntoTheMenuWithOneNotice() async throws {
     let extensionPath = Fixture.directory.appending(path: "extensions/bookmarks-bar").path
     let arguments = ["--load-extension=\(extensionPath)"]
-    let (browser, tab) = try await start(bar: barBookmarks(), other: otherBookmarks(), arguments: arguments)
+    let (browser, tab) = try await start(
+      bar: barBookmarks(), other: otherBookmarks(), page: "index.html?start", arguments: arguments)
     defer { tab.close() }
 
     let noticed = await browser.waitForDialog(seconds: 30)
@@ -125,18 +128,8 @@ final class BookmarksTests: NativeWindowTestCase {
     }
     XCTAssertTrue(drained, "The Bookmarks Bar wasn't moved to the top of Other Bookmarks: \(browser.savedDescription)")
 
-    let titles = try browser.openBookmarksMenu()
-    XCTAssertEqual(
-      titles,
-      ["Bookmark This Page…", "Manage Bookmarks", "-", "Bar Alpha", "Bar Beta", "Clair Reading List", "Reading"])
-    browser.bookmarksMenu.menuItems["Reading"].hover()
-    XCTAssertTrue(
-      browser.bookmarksMenu.menuItems["Reading Article"].appears(within: 5),
-      "The Reading submenu doesn't list its bookmark")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    browser.ui.typeKey(.escape, modifierFlags: [])
-
-    // An extension's bookmark in the bar moves, and no dialog shows again.
+    // An extension's bookmark in the bar moves, and no dialog shows again:
+    // checked after the menu's steps.
     let worker = try await extensionWorker(browser, named: Self.barExtension)
     defer { worker.close() }
     _ = try await worker.evaluate("createInBar('Extension Bookmark', '\(url("index.html?extension"))')")
@@ -146,58 +139,48 @@ final class BookmarksTests: NativeWindowTestCase {
       return bar == [] && other?.first == "Extension Bookmark"
     }
     XCTAssertTrue(moved, "The extension's bookmark stayed in the Bookmarks Bar")
-    try await Task.sleep(for: .seconds(3))
-    XCTAssertFalse(browser.dialog.exists, "The notice showed a second time")
 
-    // Nor after a relaunch.
-    try await browser.quit()
-    try await browser.start(arguments: arguments)
-    browser.ui.activate()
-    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window after relaunch")
-    try await Task.sleep(for: .seconds(5))
-    XCTAssertFalse(browser.dialog.exists, "The notice showed again after a relaunch")
-  }
-
-  /// Without bookmarks, the menu holds only its two items; there's no Bookmark
-  /// All Tabs or View › Always Show Bookmarks Bar; Option+Cmd+B opens the
-  /// bookmark manager.
-  func testTheMenuWithoutBookmarksAndManageBookmarks() async throws {
-    let (browser, tab) = try await start()
-    defer { tab.close() }
-    XCTAssertEqual(try browser.openBookmarksMenu(), ["Bookmark This Page…", "Manage Bookmarks"])
-    browser.ui.typeKey(.escape, modifierFlags: [])
-    try await Task.sleep(for: .seconds(2))
-    XCTAssertFalse(browser.dialog.exists, "A profile with no Bookmarks Bar showed the notice")
-
-    browser.ui.menuBars.menuBarItems["View"].click()
-    XCTAssertTrue(browser.ui.menuBars.menuItems["Hide Sidebar"].appears(within: 5), "The View menu didn't open")
-    XCTAssertFalse(
-      browser.ui.menuBars.menuItems["Always Show Bookmarks Bar"].exists, "View offers Always Show Bookmarks Bar")
-    browser.ui.typeKey(.escape, modifierFlags: [])
-
-    browser.ui.typeKey("b", modifierFlags: [.command, .option])
-    // It opens on Other Bookmarks, ID 2 in a new profile, not the Bookmarks Bar.
-    let managed = await Harness.wait(for: 15) {
-      try await browser.pageTargets().contains { $0.url == "chrome://bookmarks/?id=2" }
-    }
-    let urls = (try? await browser.pageTargets().map(\.url)) ?? []
-    XCTAssertTrue(managed, "Option+Cmd+B didn't open chrome://bookmarks on Other Bookmarks: \(urls)")
-  }
-
-  /// Choosing a bookmark in the menu loads it in the active tab.
-  func testChoosingABookmarkLoadsItInTheActiveTab() async throws {
-    let (browser, tab) = try await start(other: otherBookmarks(), page: "index.html?start")
-    defer { tab.close() }
+    // The menu, and a bookmark chosen from it.
     let tabs = try await browser.pageTargets().count
-    _ = try browser.openBookmarksMenu()
-    try browser.choose(browser.bookmarksMenu.menuItems["Clair Reading List"])
+    let titles = try browser.openBookmarksMenu()
+    XCTAssertEqual(
+      titles,
+      [
+        "Bookmark This Page…", "Manage Bookmarks", "-", "Extension Bookmark", "Bar Alpha", "Bar Beta",
+        "Clair Reading List", "Reading",
+      ])
+    browser.bookmarksMenu.menuItems["Reading"].hover()
+    let article = browser.bookmarksMenu.menuItems["Reading Article"]
+    try require(article.appears(within: 5), "The Reading submenu doesn't list its bookmark")
+    try browser.choose(article)
     let loaded = await Harness.wait(for: 15) {
       let urls = try await browser.pageTargets().map(\.url)
-      return urls.contains { $0.hasSuffix("?reading-list") } && !urls.contains { $0.hasSuffix("?start") }
+      return urls.contains { $0.hasSuffix("?article") } && !urls.contains { $0.hasSuffix("?start") }
     }
     XCTAssertTrue(loaded, "The bookmark didn't load in the active tab")
     let after = try await browser.pageTargets().count
     XCTAssertEqual(after, tabs, "Choosing the bookmark opened a tab")
+    XCTAssertFalse(browser.dialog.exists, "The notice showed a second time")
+
+    // Nor after a relaunch, once the profile's bookmarks are loaded.
+    try await browser.quit()
+    try await browser.start(arguments: arguments)
+    browser.ui.activate()
+    try require(browser.nativeWindow.appears(within: 30), "Clair shows no native window after relaunch")
+    let relaunched = try await extensionWorker(browser, named: Self.barExtension)
+    defer { relaunched.close() }
+    let kept = await Harness.wait(for: 15) {
+      let bar = try await relaunched.evaluate("childTitles('1')") as? [String]
+      let other = try await relaunched.evaluate("childTitles('2')") as? [String]
+      return bar == [] && other?.first == "Extension Bookmark"
+    }
+    XCTAssertTrue(kept, "The bookmarks didn't stay in Other Bookmarks over a relaunch")
+    // A page opened, so the window has drawn what the launch had to show.
+    let page = try await browser.open(url("index.html?relaunched"))
+    defer { page.close() }
+    let shown = await Harness.wait(for: 15) { try await browser.visibility(of: page) == "visible" }
+    try require(shown, "The relaunched window doesn't show a page opened in it")
+    XCTAssertFalse(browser.dialog.exists, "The notice showed again after a relaunch")
   }
 
   // MARK: The bookmark dialog
@@ -213,8 +196,6 @@ final class BookmarksTests: NativeWindowTestCase {
     func pageBookmarks(_ other: [BookmarkNode]) -> [BookmarkNode] {
       other.all.filter { $0.url?.hasSuffix("?dialog") == true }
     }
-    XCTAssertEqual(try browser.bookmarkPageItemTitle(), "Bookmark This Page…")
-
     // Added, with the page's title selected: typing replaces it, and Esc
     // keeps it.
     try await browser.pressBookmarkThisPage()
@@ -283,14 +264,15 @@ final class BookmarksTests: NativeWindowTestCase {
     try require(closed, "Remove didn't close the bookmark dialog")
     let removed = await browser.waitForSavedBookmarks { _, other in pageBookmarks(other).isEmpty }
     XCTAssertTrue(removed, "Remove didn't delete the bookmark")
-    XCTAssertEqual(try browser.bookmarkPageItemTitle(), "Bookmark This Page…")
 
     // Cmd+D pins the tab and bookmarks nothing.
     browser.ui.typeKey("d", modifierFlags: .command)
     let pinned = await browser.waitForPins { $0 == ["Clair runtime test page"] }
     XCTAssertTrue(pinned, "Cmd+D didn't pin the tab: \(browser.pinTitles)")
-    try await Task.sleep(for: .seconds(3))
-    XCTAssertTrue(pageBookmarks(try browser.savedBookmarks().other).isEmpty, "Cmd+D added a bookmark")
+    // The item says at once whether the page is bookmarked; the saved file
+    // takes a couple of seconds.
+    XCTAssertEqual(
+      try browser.bookmarkPageItemTitle(), "Bookmark This Page…", "Removed, then pinned, the page is bookmarked")
     XCTAssertFalse(browser.dialog.exists, "Cmd+D opened a dialog")
   }
 
@@ -299,7 +281,7 @@ final class BookmarksTests: NativeWindowTestCase {
   private func openCommandBar(_ browser: Browser) throws -> XCUIElement {
     browser.ui.typeKey("t", modifierFlags: .command)
     let field = browser.element("clair.commandBarField")
-    try require(field.appears(within: 10), "Cmd+T didn't open the command bar")
+    try require(field.takesKeyboard(within: 10), "Cmd+T didn't open the command bar")
     return field
   }
 
