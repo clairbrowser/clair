@@ -835,6 +835,10 @@ NSImage* ClairPinStore::IconOf(std::string_view id) const {
   return found == icons_.end() ? nil : found->second;
 }
 
+NSData* ClairPinStore::IconDataOf(std::string_view id) const {
+  return PNGOf(IconOf(id));
+}
+
 bool ClairPinStore::IsOpen(std::string_view folder) const {
   return !closed_.contains(std::string(folder));
 }

@@ -16,10 +16,10 @@
        "clair/clair_bookmark_bar_drain.mm",
 +      "clair/clair_data_reset.h",
 +      "clair/clair_data_reset.mm",
+       "clair/clair_exporter.h",
+       "clair/clair_exporter.mm",
        "clair/clair_importer.h",
-       "clair/clair_importer.mm",
-       "clair/clair_link_rule_store.h",
-@@ -4735,11 +4737,18 @@
+@@ -4739,11 +4741,18 @@
      public_deps = [ ":core" ]
  
      # The import writes through

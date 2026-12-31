@@ -168,6 +168,21 @@ final class FakeHost: NSObject, ClairHost {
   var importsAtOnce = true
   private var pendingImport: (() -> Void)?
 
+  /// The exports asked for, in order.
+  private(set) var exportRequests: [(profileIDs: [String], includesHistory: Bool, folder: URL)] = []
+  /// Makes the snapshot of an export, writing its files in the folder it's
+  /// given; nil for one that fails.
+  var exportSnapshot: (URL) -> Data? = { _ in nil }
+
+  func makeExportSnapshot(
+    ofProfiles profileIDs: [String], includingHistory includesHistory: Bool, intoFolder folder: URL,
+    progress: @escaping (Double, String) -> Void, completion: @escaping (Data?) -> Void
+  ) {
+    exportRequests.append((profileIDs, includesHistory, folder))
+    progress(0.5, "bookmarks")
+    completion(exportSnapshot(folder))
+  }
+
   func applyImportPlan(
     _ plan: Data, progress: @escaping (Double, String) -> Void, completion: @escaping (Data) -> Void
   ) {

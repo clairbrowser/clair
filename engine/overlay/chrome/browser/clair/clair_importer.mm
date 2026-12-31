@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -93,7 +94,9 @@
 #include "sql/database.h"
 #include "sql/statement.h"
 #include "third_party/blink/public/common/page_state/page_state.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "url/gurl.h"
 
 namespace clair {
@@ -112,7 +115,8 @@ constexpr int kMaxPinIconSize = 64;
 struct PlanTab {
   GURL url;
   std::string title;
-  std::string name;
+  // Its custom name and icon.
+  TabLook look;
 };
 
 struct PlanItem {
@@ -122,7 +126,7 @@ struct PlanItem {
   // A split's panes, leading first, and the leading pane's share.
   std::vector<PlanTab> panes;
   double ratio = 0.5;
-  // A folder's name and items.
+  // A folder's or a split's name, and a folder's items.
   std::string name;
   std::vector<PlanItem> children;
 };
@@ -139,6 +143,9 @@ struct PlanSpace {
   std::string icon;
   std::vector<PlanItem> pinned;
   std::vector<PlanItem> today;
+  // Its place among the source's Spaces, whichever profiles they use, or
+  // nullopt when the plan's order is all there is.
+  std::optional<int> position;
 };
 
 struct PlanExtension {
@@ -163,6 +170,8 @@ struct PlanProfile {
   base::FilePath history_db;
   base::FilePath safari_history;
   base::FilePath favicons_db;
+  // The folder holding a Clair export's `icons.json` and its files.
+  base::FilePath icon_files;
   base::FilePath sessions;
   std::string session_space;
   std::vector<PlanExtension> extensions;
@@ -192,7 +201,8 @@ std::string StringOf(const base::DictValue& dict, std::string_view key) {
 
 PlanTab ParseTab(const base::DictValue& dict) {
   return {GURL(StringOf(dict, "url")), StringOf(dict, "title"),
-          StringOf(dict, "name")};
+          {.name = StringOf(dict, "name"),
+           .icon = ClairSpaceStore::CleanIcon(StringOf(dict, "icon"))}};
 }
 
 std::vector<PlanItem> ParseItems(const base::ListValue* list) {
@@ -211,6 +221,7 @@ std::vector<PlanItem> ParseItems(const base::ListValue* list) {
       item.tab = ParseTab(*tab);
     } else if (const base::DictValue* split = dict->FindDict("split")) {
       item.kind = PlanItem::Kind::kSplit;
+      item.name = StringOf(*split, "name");
       if (const base::ListValue* panes = split->FindList("panes")) {
         for (const base::Value& pane : *panes) {
           if (pane.is_dict()) {
@@ -301,7 +312,8 @@ std::optional<Plan> ParsePlan(const std::string& json) {
         profile.spaces.push_back({StringOf(*space, "name"),
                                   StringOf(*space, "icon"),
                                   ParseItems(space->FindList("pinned")),
-                                  ParseItems(space->FindList("today"))});
+                                  ParseItems(space->FindList("today")),
+                                  space->FindInt("position")});
       }
     }
     profile.favorites = ParseItems(dict->FindList("favorites"));
@@ -311,7 +323,9 @@ std::optional<Plan> ParsePlan(const std::string& json) {
     const base::DictValue* history = dict->FindDict("history");
     profile.history_db = PathOf(history, "chromiumDB");
     profile.safari_history = PathOf(history, "safariJSON");
-    profile.favicons_db = PathOf(dict->FindDict("favicons"), "chromiumDB");
+    const base::DictValue* favicons = dict->FindDict("favicons");
+    profile.favicons_db = PathOf(favicons, "chromiumDB");
+    profile.icon_files = PathOf(favicons, "iconFiles");
     if (const base::DictValue* session = dict->FindDict("session")) {
       profile.sessions = PathOf(session, "chromiumSessions");
       profile.session_space = StringOf(*session, "space");
@@ -581,6 +595,70 @@ FaviconsRead ReadFavicons(const base::FilePath& path, std::set<GURL> pages) {
   return result;
 }
 
+// The icons of `pages` in a Clair export's `folder`, as WriteIcons in
+// clair_exporter.mm writes them: `icons.json` lists each file in `icons/`, with
+// its pages and, but for one only a pin kept, its address. The file comes from
+// the user, so one that isn't a PNG of the size an export writes is left out.
+FaviconsRead ReadIconFiles(const base::FilePath& folder,
+                           std::set<GURL> pages) {
+  FaviconsRead result;
+  std::string text;
+  if (!base::ReadFileToString(folder.Append("icons.json"), &text)) {
+    return result;
+  }
+  std::optional<base::DictValue> root =
+      base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC);
+  const base::ListValue* icons = root ? root->FindList("icons") : nullptr;
+  if (!icons) {
+    return result;
+  }
+  for (const base::Value& value : *icons) {
+    const base::DictValue* icon = value.GetIfDict();
+    const base::ListValue* listed = icon ? icon->FindList("pages") : nullptr;
+    if (!listed) {
+      continue;
+    }
+    std::set<GURL> wanted;
+    for (const base::Value& page : *listed) {
+      GURL url(page.is_string() ? page.GetString() : std::string());
+      if (pages.contains(url)) {
+        wanted.insert(std::move(url));
+      }
+    }
+    const base::FilePath name(StringOf(*icon, "file"));
+    if (wanted.empty() || name.empty() || name != name.BaseName() ||
+        name.ReferencesParent()) {
+      continue;
+    }
+    const base::FilePath file = folder.Append("icons").Append(name);
+    if (base::IsLink(file)) {
+      continue;
+    }
+    std::optional<std::vector<uint8_t>> png = base::ReadFileToBytes(file);
+    if (!png) {
+      continue;
+    }
+    const SkBitmap bitmap = gfx::PNGCodec::Decode(*png);
+    if (bitmap.drawsNothing() || bitmap.width() > kMaxPinIconSize ||
+        bitmap.height() > kMaxPinIconSize) {
+      continue;
+    }
+    for (const GURL& page : wanted) {
+      result.page_icons[page] = *png;
+    }
+    GURL url(StringOf(*icon, "url"));
+    if (url.is_valid()) {
+      favicon_base::FaviconUsageData data;
+      data.favicon_url = std::move(url);
+      data.png_data = std::move(*png);
+      data.urls = std::move(wanted);
+      result.favicons.push_back(std::move(data));
+    }
+  }
+  result.ok = true;
+  return result;
+}
+
 struct SessionRead {
   bool ok = false;
   std::vector<PlanItem> pinned;
@@ -626,7 +704,7 @@ SessionRead ReadChromeSession(
       }
       const sessions::SerializedNavigationEntry& entry =
           tab->navigations[tab->normalized_navigation_index()];
-      PlanTab page{entry.virtual_url(), base::UTF16ToUTF8(entry.title()), ""};
+      PlanTab page{entry.virtual_url(), base::UTF16ToUTF8(entry.title()), {}};
       std::vector<PlanItem>& list = tab->pinned ? result.pinned : result.today;
       if (tab->split_id) {
         auto partner = waiting.find(*tab->split_id);
@@ -782,12 +860,11 @@ tabs::TabInterface* AddUnloadedTab(ClairBrowserWindow* member,
       content::WebContents::CreateParams::kNoRendererProcess;
   std::unique_ptr<content::WebContents> contents =
       content::WebContents::Create(params);
-  // Its Space, place and name before it joins the strip, as a restored
+  // Its Space, place, name and icon before it joins the strip, as a restored
   // tab's.
   ClairSpaceTabs::SetRestoredTag(contents.get(), space, rank);
-  if (!tab.name.empty()) {
-    ClairSpaceTabs::SetRestoredPinTag(contents.get(), std::string(),
-                                      {.name = tab.name});
+  if (tab.look != TabLook()) {
+    ClairSpaceTabs::SetRestoredPinTag(contents.get(), std::string(), tab.look);
   }
   std::unique_ptr<content::NavigationEntry> entry =
       content::NavigationController::CreateNavigationEntry(
@@ -901,6 +978,10 @@ class TodayWriter {
     if (leading && trailing && member_->splits()) {
       member_->splits()->Make(leading, trailing, /*other_leading=*/false,
                               item.ratio, /*focus=*/nullptr);
+      if (!item.name.empty()) {
+        ClairSpaceTabs::ForProfile(member_->browser()->GetProfile())
+            ->SetSplitName(leading, item.name);
+      }
     }
     urls_.insert(lead.url);
     urls_.insert(trail.url);
@@ -939,7 +1020,8 @@ base::DictValue KeptEntryOf(const KeptToday& kept) {
     return base::DictValue()
         .Set("url", tab.url.spec())
         .Set("title", tab.title)
-        .Set("name", tab.name);
+        .Set("name", tab.look.name)
+        .Set("icon", tab.look.icon);
   };
   if (kept.item.kind == PlanItem::Kind::kTab) {
     panes.Append(pane(kept.item.tab));
@@ -952,7 +1034,8 @@ base::DictValue KeptEntryOf(const KeptToday& kept) {
       .Set("profile", kept.profile)
       .Set("kind", kept.item.kind == PlanItem::Kind::kTab ? "tab" : "split")
       .Set("panes", std::move(panes))
-      .Set("ratio", kept.item.ratio);
+      .Set("ratio", kept.item.ratio)
+      .Set("splitName", kept.item.name);
 }
 
 // The entry, or nullopt for one that doesn't read.
@@ -983,6 +1066,7 @@ std::optional<KeptToday> KeptItemOf(const base::Value& value) {
     item.kind = PlanItem::Kind::kSplit;
     item.panes = std::move(tabs);
     item.ratio = dict->FindDouble("ratio").value_or(0.5);
+    item.name = StringOf(*dict, "splitName");
   } else {
     return std::nullopt;
   }
@@ -1246,11 +1330,11 @@ class ClairImport {
     }
     if (!read.pinned.empty() || !read.today.empty() ||
         planned.spaces.empty()) {
-      planned.spaces.push_back({planned.session_space.empty()
-                                    ? planned.source_name
-                                    : planned.session_space,
-                                "", std::move(read.pinned),
-                                std::move(read.today)});
+      planned.spaces.push_back({.name = planned.session_space.empty()
+                                            ? planned.source_name
+                                            : planned.session_space,
+                                .pinned = std::move(read.pinned),
+                                .today = std::move(read.today)});
     }
     WriteSidebar();
   }
@@ -1265,7 +1349,7 @@ class ClairImport {
     if (planned.spaces.empty() && created_ &&
         (ClairSpaceStore::Get()->SpaceCountOf(profile_id_) == 0 ||
          !first_run_space_.empty())) {
-      planned.spaces.push_back({ProfileName(), "", {}, {}});
+      planned.spaces.push_back({.name = ProfileName()});
     }
     space_ids_.clear();
     for (const PlanSpace& space : planned.spaces) {
@@ -1307,6 +1391,7 @@ class ClairImport {
       store->Rename(id, name);
       store->SetIcon(id, space.icon);
       ++summary_.imported.spaces;
+      created_spaces_.emplace_back(space.position, id);
       return id;
     }
     for (const Space& existing : store->spaces()) {
@@ -1318,8 +1403,29 @@ class ClairImport {
     const std::string id = store->Create(name, space.icon, profile_id_);
     if (!id.empty()) {
       ++summary_.imported.spaces;
+      created_spaces_.emplace_back(space.position, id);
     }
     return id;
+  }
+
+  // Once every profile's Spaces exist: the ones the import made follow those
+  // that were there, in the order they had in the source, which profile by
+  // profile isn't the one they were made in. Without positions, as from another
+  // browser, they stay as they were made. One without, made for a profile that
+  // had no Space, goes last.
+  void OrderSpaces() {
+    if (std::ranges::none_of(created_spaces_, [](const auto& space) {
+          return space.first.has_value();
+        })) {
+      return;
+    }
+    std::ranges::stable_sort(created_spaces_, {}, [](const auto& space) {
+      return space.first.value_or(std::numeric_limits<int>::max());
+    });
+    ClairSpaceStore* store = ClairSpaceStore::Get();
+    for (const auto& [position, id] : created_spaces_) {
+      store->Move(id, static_cast<int>(store->spaces().size()) - 1);
+    }
   }
 
   // The URLs a container already holds, its splits' included.
@@ -1368,8 +1474,7 @@ class ClairImport {
           continue;
         }
         const std::string id = store->Create(container, end, item.tab.url,
-                                             item.tab.title,
-                                             {.name = item.tab.name});
+                                             item.tab.title, item.tab.look);
         if (!id.empty()) {
           urls.insert(item.tab.url);
           pin_urls_.emplace_back(id, item.tab.url);
@@ -1389,8 +1494,8 @@ class ClairImport {
         }
         const std::string split = store->CreateSplit(
             container, end, item.ratio,
-            {lead.url, lead.title, {.name = lead.name}},
-            {trail.url, trail.title, {.name = trail.name}}, std::string_view());
+            {lead.url, lead.title, lead.look},
+            {trail.url, trail.title, trail.look}, item.name);
         if (split.empty()) {
           continue;
         }
@@ -1721,14 +1826,16 @@ class ClairImport {
         }
       }
     }
-    if (planned.favicons_db.empty() || icon_pages_.empty()) {
+    const bool files = !planned.icon_files.empty();
+    if ((planned.favicons_db.empty() && !files) || icon_pages_.empty()) {
       FaviconsDone();
       return;
     }
     Report("favicons");
     blocking_->PostTaskAndReplyWithResult(
         FROM_HERE,
-        base::BindOnce(&ReadFavicons, planned.favicons_db, icon_pages_),
+        files ? base::BindOnce(&ReadIconFiles, planned.icon_files, icon_pages_)
+              : base::BindOnce(&ReadFavicons, planned.favicons_db, icon_pages_),
         base::BindOnce(&ClairImport::OnFaviconsRead,
                        weak_factory_.GetWeakPtr()));
   }
@@ -1897,6 +2004,7 @@ class ClairImport {
   // --- The end ---
 
   void Finish() {
+    OrderSpaces();
     WriteLinkRules();
     progress_.Run(1, "extensions");
     RemoveFolder(plan_.folder);
@@ -1959,6 +2067,9 @@ class ClairImport {
   std::vector<std::string> space_ids_;
   // Every profile's Spaces by (source key, planned name), for link rules.
   std::map<std::pair<std::string, std::string>, std::string> imported_spaces_;
+  // The Spaces made, or taken over from the first run, with their places in the
+  // source.
+  std::vector<std::pair<std::optional<int>, std::string>> created_spaces_;
   // The pins written, with their URLs, for their icons.
   std::vector<std::pair<std::string, GURL>> pin_urls_;
   // The pages whose icons come over.
@@ -2052,6 +2163,48 @@ void WriteKeptTodayTabs() {
     KeptInFlight().insert(profile);
     group->EnsureMember(profile, base::BindOnce(&WriteKeptTodayIn, profile));
   }
+}
+
+base::ListValue KeptTodayItems(const std::string& space) {
+  base::ListValue items;
+  PrefService* state = KeptTodayState();
+  if (!state) {
+    return items;
+  }
+  auto tab_dict = [](const PlanTab& tab) {
+    base::DictValue dict = base::DictValue()
+                               .Set("url", tab.url.spec())
+                               .Set("title", tab.title);
+    if (!tab.look.name.empty()) {
+      dict.Set("name", tab.look.name);
+    }
+    if (!tab.look.icon.empty()) {
+      dict.Set("icon", tab.look.icon);
+    }
+    return dict;
+  };
+  for (const base::Value& entry : state->GetList(kKeptTodayPref)) {
+    std::optional<KeptToday> kept = KeptItemOf(entry);
+    if (!kept || kept->space != space) {
+      continue;
+    }
+    if (kept->item.kind == PlanItem::Kind::kTab) {
+      items.Append(base::DictValue().Set("tab", tab_dict(kept->item.tab)));
+      continue;
+    }
+    base::ListValue panes;
+    for (const PlanTab& pane : kept->item.panes) {
+      panes.Append(tab_dict(pane));
+    }
+    base::DictValue split = base::DictValue()
+                                .Set("panes", std::move(panes))
+                                .Set("ratio", kept->item.ratio);
+    if (!kept->item.name.empty()) {
+      split.Set("name", kept->item.name);
+    }
+    items.Append(base::DictValue().Set("split", std::move(split)));
+  }
+  return items;
 }
 
 void RemoveLeftoverImportFolders() {

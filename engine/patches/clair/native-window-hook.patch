@@ -467,7 +467,7 @@
        ":global_keyboard_shortcuts_mac",
        "//chrome/browser/apps/app_shim",
        "//chrome/browser/mac",
-@@ -4663,6 +4664,92 @@
+@@ -4663,6 +4664,94 @@
    sources = []
  }
  
@@ -485,6 +485,8 @@
 +    sources = [
 +      "clair/clair_bookmark_bar_drain.h",
 +      "clair/clair_bookmark_bar_drain.mm",
++      "clair/clair_exporter.h",
++      "clair/clair_exporter.mm",
 +      "clair/clair_importer.h",
 +      "clair/clair_importer.mm",
 +      "clair/clair_link_rule_store.h",
