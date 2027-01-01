@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for why, and `specs/icloud-sync/spec.md` for the behavior.
+See proposal.md for why, and `specs/icloud-sync/spec.md` and `specs/sidebar-backup/spec.md` for the behavior.
 
 **What is there already.**
 
@@ -10,7 +10,8 @@ See proposal.md for why, and `specs/icloud-sync/spec.md` for the behavior.
 - **Today tabs have no record.** Each is a Chromium tab. Its Space, rank, name and last use ride in session tags (`ClairSpaceTabs::SessionTags`), and it has no ID that outlives the launch.
 - **Tabs without a page.** The importer adds unloaded tabs (`TodayWriter` in `clair_importer.mm`), and keeps those of a profile with no window in `clair.kept_today` until one opens.
 - **Loading drops what it can't place.** A pin whose Space or profile is missing is dropped as the store loads, and a Space whose profile is missing takes the fallback's.
-- **The export** (`-makeExportSnapshotOfProfiles:…`, `ClairExportWriter`) already writes everything a copy of a sidebar needs. It needs a regular window open.
+- **The export** (`-makeExportSnapshotOfProfiles:…`, `ClairExportWriter`) gathers the sidebar with bookmarks and extensions, needs a regular window open, and brings back the tabs of a profile that isn't loaded, which loads a page. Its import adds to the sidebar and never replaces it.
+- **Arc's menu** has Help › Restore Data and Help › Troubleshooting › (`docs/reference/arc-menus.md`). Arc's backups themselves weren't seen: only third parties describe dated copies of its sidebar file.
 - **Signing.** `package.sh` signs with Developer ID and no provisioning profile. iCloud and push are restricted entitlements: without a profile that allows them macOS won't launch the app, and CloudKit stops a process that uses it without them.
 
 **Prior art, read on 2026-12-31.** Cra and wBlock, neither of which uses `CKSyncEngine`, and the failures their trackers describe: a title that animates uploading without end, lost pins once the merge base was gone, one Mac's automatic archiving closing what the other had restored, and an older version resetting a newer one's data. Each has an answer below.
@@ -52,10 +53,11 @@ It schedules, batches, retries, keeps change tokens, and registers for and handl
 |        |  v                | JSON|   SyncTransport (protocol)           |
 | clair_sync: read, apply,   |<--->|     CloudKitTransport: CKSyncEngine  |
 | removals, tab IDs          |     |     FolderTransport: tests           |
+|                            |<--->| SidebarBackup: files, restoring      |
 +----------------------------+     +--------------------------------------+
 ```
 
-`ClairHost.h` gains: every sync record as JSON, a call that applies a batch of changes, the removals not yet sent and a call that forgets them, and an observer call saying records changed, coalesced as the others are. JSON, as the import plan and the export snapshot have, so a new field needs no change to the contract. CloudKit stays in `ClairUI`, where a change needs no engine build.
+`ClairHost.h` gains: every record of the sidebar as JSON, each saying whether it stays on this Mac, a call that applies a batch of changes, one that puts a whole sidebar in place, the removals not yet sent and a call that forgets them, and an observer call saying records changed, coalesced as the others are. JSON, as the import plan and the export snapshot have, so a new field needs no change to the contract. CloudKit stays in `ClairUI`, where a change needs no engine build.
 
 ### D3. `SyncTransport` is a protocol
 
@@ -77,7 +79,7 @@ The zone `Index` holds one record, `current`: the name of the zone with the side
 
 - "Is there a sidebar in iCloud?" is one fetch.
 - A replacement takes effect in one save, so an interrupted one changes nothing for other Macs.
-- Another Mac sees `current` change, saves its copy, and takes the new zone whole. Sees `current` gone: iCloud's copy was deleted, and sync turns off.
+- Another Mac sees `current` change, backs up its sidebar, and takes the new zone whole. Sees `current` gone: iCloud's copy was deleted, and sync turns off.
 - Two Macs that upload at once both save `current`; CloudKit refuses the second, which then asks which sidebar to use.
 - **Deleting and refilling one zone** would look to other Macs like a deletion first.
 
@@ -88,6 +90,8 @@ Only the zone `current` names is applied. When iCloud reports that the user rese
 A synced Today tab carries a UUID in a session tag of its own, given when it's first listed in a user's Space and kept across relaunches, moves between windows and Restore Last Closed Tab. Its record has its Space, sort key, address, title, name, icon, split and last use.
 
 The engine keeps an ordered list of handles for each Space, not sort keys. A tab gets a key between its neighbours' when it joins or moves, in a second tag, and lists are still written by rank in the session. A key is the record's; the rank is the list's.
+
+A profile whose tabs haven't come back since the launch has none to read. Before a first upload, a replacement or a restore they're brought back, as for an export. At any other time `SyncBase`, or the backup before, stands for them.
 
 A tab pinned here keeps its ID as the pin's, so the other Mac sees one item change kind and keeps its page open, and so does unpinning. A Today split is a `split` record the two tabs name, as a pinned one is.
 
@@ -136,9 +140,20 @@ If the file is lost, everything in iCloud is taken, and what only this Mac has i
 
 Matching happens once, when a Mac takes iCloud's sidebar: by name, then the two default profiles if neither has a match, then a new profile. This Mac's `clair.profiles` then maps iCloud's ID to the local directory, so later changes go by ID. Only a profile that a Space uses or that has favorites has a record, so an unused one doesn't appear on other Macs. Removing a profile removes its record, and another Mac that hears it only drops the favorites.
 
-### D13. The copy
+### D13. Backups
 
-The copy is an ordinary Clair export of every profile without history, in `Sidebar Copies` in Clair's data folder, so the import, its tests and its format are what they are. Being in the data folder, a reset deletes it. The export needs a regular window: turning sync on from Settings with none open opens one first, and a replacement from another Mac waits for one.
+One JSON file for each backup, in `Sidebar Backups` in Clair's data folder: the same records as sync sends, icons included, with the format's version, the time and the reason. One format means one reader, one way to put a sidebar in place, and a backup that is exact where an import adds.
+
+- **A daily one** is made once the session is restored and the app is idle, and again when the date has changed. It's compared with the latest without last use, which changes all the time. It reads what is in memory and writes off the main thread.
+- **Restoring** gives the engine the whole set. Items are matched by ID, so what is in both keeps its page, and the rest is added and removed as a batch is (D9), without waiting for tabs in use. Removals go to Restore Last Closed Tab.
+- **With sync on,** a restore then replaces iCloud's sidebar (D5) rather than sending a change for each item: the other Macs take it whole, after a backup of their own, and nothing they changed meanwhile mixes with it.
+- **A replacement from another Mac** waits for a regular window, which bringing tabs back needs. Restoring, and turning sync on from Settings, open one first if there is none.
+
+Rejected:
+
+- **A Clair export,** as first planned: it needs a window each day, holds bookmarks and extensions nobody asked to have back, and its import only adds.
+- **Copies of Local State and the session files:** exact, but Chromium's own settings come along, and one could only be restored by quitting.
+- **Backups in iCloud:** they would help with a lost disk, but that is what Time Machine is for, and the user's storage is limited.
 
 ### D14. Signing
 
@@ -158,8 +173,10 @@ The copy is an ordinary Clair export of every profile without history, in `Sideb
 - **[Closing a tab on one Mac closes it on another that wanted it]** → It's Arc's behavior and the author's choice. Tabs in use stay, and Restore Last Closed Tab brings the rest back.
 - **[Giving the app an application identifier changes how the keychain or macOS sees it, and an updated Clair asks for a password or loses permissions]** → "Clair Safe Storage" is in the login keychain, whose access goes by the designated requirement, which doesn't change. Checked on a copy updated from the last release before the first release with sync.
 - **[The first release that embeds a profile doesn't launch]** → The credentials check, `verify-app.sh`, and a dry run opened on a clean account before publishing. Sparkle can't roll back.
-- **[This VM can't sign in to iCloud]** → Apple supports it only for a VM created on macOS 15 or later. If it can't, groups 1 and 8 need one of the author's Macs.
+- **[This VM can't sign in to iCloud]** → Apple supports it only for a VM created on macOS 15 or later. If it can't, groups 1 and 9 need one of the author's Macs.
 - **[Many changes at once, as Clear on a hundred tabs]** → `CKSyncEngine` sends at most 250 records in a batch, and a batch applies in one turn.
+- **[A backup keeps the address of a tab closed days ago, also after the user clears history]** → Seven changed days at most, in a folder only the user can read, and a reset deletes it. `docs/product.md` says so.
+- **[A damaged sidebar is backed up each day until no good one is left]** → That takes seven days with changes, and the ones from before a replacement are counted apart.
 - **[iCloud storage is the user's]** → A thousand items with icons are a few megabytes. A full account shows in the status line and loses nothing.
 - **[Encrypted isn't end-to-end for everyone]** → Apple holds the keys unless the user has Advanced Data Protection on. Clair's text must not claim more.
 
@@ -169,7 +186,7 @@ The copy is an ordinary Clair export of every profile without history, in `Sideb
 2. A dry-run release with the profile, installed over the last release and on a clean account.
 3. Release. Sync is off for everyone until they turn it on, and nothing saved is converted.
 
-**Rolling back:** ship a build with the card hidden and the controller not started. Each Mac keeps its sidebar, and iCloud's copy stays for a later version.
+**Rolling back:** ship a build with the card hidden and the controller not started. Each Mac keeps its sidebar, and iCloud's copy stays for a later version. Backups don't depend on sync and stay.
 
 ## Open Questions
 

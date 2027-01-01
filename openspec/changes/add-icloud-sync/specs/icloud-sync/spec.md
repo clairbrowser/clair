@@ -89,7 +89,7 @@ When the user turns sync on and iCloud has no sidebar of Clair's, Clair SHALL up
 - **THEN** no question shows, the sidebar stays as it is, and the status becomes "Up to date" once it's uploaded
 
 ### Requirement: Turning it on with a sidebar in iCloud
-When iCloud already has a sidebar of Clair's, turning sync on SHALL show a dialog titled "Which sidebar do you want to use?" with "Use iCloud's", "Replace with This Mac's" and Cancel. It SHALL say that the sidebar not chosen is replaced, and that Clair saves a copy on each Mac whose sidebar is. Clair SHALL NOT combine the two.
+When iCloud already has a sidebar of Clair's, turning sync on SHALL show a dialog titled "Which sidebar do you want to use?" with "Use iCloud's", "Replace with This Mac's" and Cancel. It SHALL say that the sidebar not chosen is replaced, and that Clair backs up the sidebar of each Mac where that happens. Clair SHALL NOT combine the two.
 
 #### Scenario: Using iCloud's
 - **WHEN** this Mac has the Space "Home", iCloud has "Work" and "Travel", and the user chooses "Use iCloud's"
@@ -114,27 +114,31 @@ Until this Mac's sidebar has been uploaded whole, iCloud's earlier one SHALL sta
 - **WHEN** the user chooses "Replace with This Mac's" and the connection drops halfway
 - **THEN** the other Macs keep the earlier sidebar, and this Mac finishes the upload once it's online
 
-### Requirement: A copy before a sidebar is replaced
-Before replacing a Mac's sidebar, when the user chooses "Use iCloud's" or when another Mac replaced iCloud's, Clair SHALL save an export of the Mac's own (`data-export`), without history, and SHALL keep the five latest. When the copy can't be saved, the sidebar SHALL stay as it is, and the status SHALL say so.
+### Requirement: A backup before a sidebar is replaced
+Before replacing a Mac's sidebar, when the user chooses "Use iCloud's" or when another Mac replaced iCloud's, Clair SHALL back up the Mac's own (`sidebar-backup`). When it can't, the sidebar SHALL stay as it is, and the status SHALL say so.
 
 #### Scenario: Getting the sidebar back
-- **WHEN** the user chose "Use iCloud's" and then imports the saved copy
-- **THEN** the Spaces, tabs, pinned tabs and favorites this Mac had are added to what's there
+- **WHEN** the user chose "Use iCloud's", turns sync off and restores the backup made before it
+- **THEN** this Mac's sidebar is as it was before, and iCloud's stays
 
 #### Scenario: Another Mac replaced it
 - **WHEN** the user chooses "Replace with This Mac's" on one Mac
-- **THEN** the other Mac saves a copy of its sidebar, then shows the new one
+- **THEN** the other Mac backs up its sidebar, then shows the new one
 
-#### Scenario: No room for the copy
+#### Scenario: No room for the backup
 - **WHEN** the disk is full and the user chooses "Use iCloud's"
-- **THEN** this Mac's sidebar doesn't change, sync stays off, and the status says the copy couldn't be saved
+- **THEN** this Mac's sidebar doesn't change, sync stays off, and the status says the sidebar couldn't be backed up
 
-### Requirement: Finding the copy
-After a Mac's sidebar was replaced, the "Sync with iCloud" card SHALL show "Your earlier sidebar was saved." with a "Show in Finder" button that selects the latest copy, for as long as the copy exists.
+### Requirement: Pointing to the backup
+For seven days after sync replaced a Mac's sidebar, while that backup exists, the "Sync with iCloud" card SHALL show "Your earlier sidebar was backed up." with a "Restore…" button that opens the Restore Sidebar dialog (`sidebar-backup`) with that backup selected.
 
-#### Scenario: Show in Finder
-- **WHEN** this Mac's sidebar was replaced and the user clicks "Show in Finder"
-- **THEN** a Finder window opens with the saved copy selected
+#### Scenario: Restore
+- **WHEN** sync replaced this Mac's sidebar yesterday and the user clicks "Restore…"
+- **THEN** the Restore Sidebar dialog shows with the backup from before the replacement selected
+
+#### Scenario: A week later
+- **WHEN** eight days have passed
+- **THEN** the card doesn't show the line, and Restore Sidebar… still lists the backup
 
 ### Requirement: Changes arrive by themselves
 While Clair runs with sync on, and the Mac is online, a change on one Mac SHALL reach the others without the user doing anything. Clair SHALL also ask iCloud for changes at launch, when the Mac wakes, and when Clair becomes the active app.
