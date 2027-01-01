@@ -62,7 +62,7 @@ Comes before sync, so that there is a way back while sync is built.
 
 ## 8. Settings and wording
 
-- [ ] 8.1 The "Sync with iCloud" card, with every status, the line about the backup with "Restore…", and "Delete from iCloud…". Verify with a unit test of the status texts, and by looking at each state in light and dark
+- [ ] 8.1 The "Sync with iCloud" card, with every status and "Delete from iCloud…". Verify with a unit test of the status texts, and by looking at each state in light and dark
 - [ ] 8.2 The dialogs "Which sidebar do you want to use?" and the one that confirms deleting. Verify their keys with unit tests: Esc cancels, and only a click deletes
 - [ ] 8.3 Remove the note from the New Profile dialog, with its string. Verify by opening the dialog
 - [ ] 8.4 Leave the sync switch out of the export by name. Verify the export's test of preferences keys passes

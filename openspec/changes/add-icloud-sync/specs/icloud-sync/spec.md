@@ -129,17 +129,6 @@ Before replacing a Mac's sidebar, when the user chooses "Use iCloud's" or when a
 - **WHEN** the disk is full and the user chooses "Use iCloud's"
 - **THEN** this Mac's sidebar doesn't change, sync stays off, and the status says the sidebar couldn't be backed up
 
-### Requirement: Pointing to the backup
-For seven days after sync replaced a Mac's sidebar, while that backup exists, the "Sync with iCloud" card SHALL show "Your earlier sidebar was backed up." with a "Restore…" button that opens the Restore Sidebar dialog (`sidebar-backup`) with that backup selected.
-
-#### Scenario: Restore
-- **WHEN** sync replaced this Mac's sidebar yesterday and the user clicks "Restore…"
-- **THEN** the Restore Sidebar dialog shows with the backup from before the replacement selected
-
-#### Scenario: A week later
-- **WHEN** eight days have passed
-- **THEN** the card doesn't show the line, and Restore Sidebar… still lists the backup
-
 ### Requirement: Changes arrive by themselves
 While Clair runs with sync on, and the Mac is online, a change on one Mac SHALL reach the others without the user doing anything. Clair SHALL also ask iCloud for changes at launch, when the Mac wakes, and when Clair becomes the active app.
 
