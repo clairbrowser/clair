@@ -179,6 +179,7 @@ final class SyncController: NSObject {
     state = SyncState()
     state.account = account
     state.zone = index.zone
+    state.isRecovering = true
     state.look(at: snapshot, now: now())
   }
 

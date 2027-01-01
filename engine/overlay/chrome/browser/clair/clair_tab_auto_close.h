@@ -8,6 +8,8 @@
 #include <optional>
 #include <set>
 
+#include "base/time/time.h"
+
 namespace content {
 class WebContents;
 }  // namespace content

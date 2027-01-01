@@ -62,7 +62,7 @@ final class CloudKitTransport: SyncTransport {
   /// Zones this Mac made or replaced that may still be in iCloud, unused. Only
   /// these are deleted: one this Mac doesn't know may be another's, filled and
   /// about to be used.
-  private static let leftoversKey = "ClairSyncLeftoverZones"
+  static let leftoversKey = "ClairSyncLeftoverZones"
   private var leftovers: [String] {
     get { UserDefaults.standard.stringArray(forKey: Self.leftoversKey) ?? [] }
     set { UserDefaults.standard.set(newValue.isEmpty ? nil : newValue, forKey: Self.leftoversKey) }

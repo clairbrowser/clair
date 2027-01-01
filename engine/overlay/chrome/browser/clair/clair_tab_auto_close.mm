@@ -91,10 +91,7 @@ base::Time IdleSince(tabs::TabInterface* row) {
 
 // Null for no limit. Compared as a sweep decides, so that none runs on what was
 // true before the Mac slept.
-std::optional<base::Time>& SyncedTabsLimit() {
-  static base::NoDestructor<std::optional<base::Time>> limit;
-  return *limit;
-}
+std::optional<base::Time> g_synced_tabs_limit;
 
 class TabAutoClose {
  public:
@@ -142,7 +139,7 @@ class TabAutoClose {
     }
     const base::Time now = base::Time::Now();
     const base::TimeDelta limit = clock_.hour * *hours;
-    const bool holds_synced = SyncedTabsLimit() && now > *SyncedTabsLimit();
+    const bool holds_synced = g_synced_tabs_limit && now > *g_synced_tabs_limit;
     // The idle rows, a split's panes together, collected before any closes.
     std::vector<std::vector<tabs::TabHandle>> closing;
     for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
@@ -224,11 +221,11 @@ std::set<content::WebContents*> ShownPages() {
 }
 
 void CloseSyncedTabsUntil(std::optional<base::Time> until) {
-  SyncedTabsLimit() = until;
+  g_synced_tabs_limit = until;
 }
 
 std::optional<base::Time> SyncedTabsCloseUntil() {
-  return SyncedTabsLimit();
+  return g_synced_tabs_limit;
 }
 
 std::optional<int> AutoCloseHoursFor(std::optional<int> stored) {

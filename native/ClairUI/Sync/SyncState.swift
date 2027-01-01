@@ -102,6 +102,9 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   /// nothing is compared: what a restored backup hasn't would come back.
   var replacement: Replacement?
   var replacesCloud: Bool { replacement != nil }
+  /// This was lost and is made anew: until everything in iCloud has come, what
+  /// differs here is older, and no change of the user's.
+  var isRecovering = false
   var items: [String: Item] = [:]
   /// Items the engine has to be given, and those it has to remove.
   private(set) var incoming: Set<String> = []
@@ -115,12 +118,12 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   private var addressSent: [String: Date] = [:]
 
   private enum CodingKeys: String, CodingKey {
-    case account, zone, engine, replacement, items, incoming, removing, removedSpaces
+    case account, zone, engine, replacement, isRecovering, items, incoming, removing, removedSpaces
   }
 
   static func == (a: SyncState, b: SyncState) -> Bool {
     a.account == b.account && a.zone == b.zone && a.engine == b.engine && a.items == b.items
-      && a.replacement == b.replacement
+      && a.replacement == b.replacement && a.isRecovering == b.isRecovering
       && a.incoming == b.incoming && a.removing == b.removing && a.removedSpaces == b.removedSpaces
   }
 
@@ -270,6 +273,7 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
       return
     }
     item.isLeaving = false
+    if isRecovering, base == nil { item.wanted = nil }
     if let wanted = item.wanted {
       // What this Mac changed gets to iCloud after what the other did.
       let mine = base.map { wanted.differences(from: $0) } ?? wanted.differences(from: record)
@@ -332,6 +336,7 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   /// Every change there was has arrived. What still names something that isn't
   /// there goes where every Mac puts it: to the first Space.
   mutating func finishReceiving() {
+    isRecovering = false
     let profiles = live(.profile)
     let fallback = profiles.filter { $0["default"] == .bool(true) }.min { $0.id < $1.id } ?? profiles.min { $0.id < $1.id }
     for space in live(.space) where !profiles.contains(where: { $0.id == space.profile }) {
