@@ -25,7 +25,7 @@ Needs from the author: the container `iCloud.com.clairbrowser.clair` assigned to
 - [x] 3.3 Record removals in `clair.sidebar_removals` from every way of closing, removing and deleting, and from automatic closing, and from none of the ways a tab goes without being closed (D7). Verify the same way
 - [x] 3.4 Read every record, marking what stays on its Mac (`icloud-sync`, "Tabs that stay on their Mac"). Verify the same way
 - [x] 3.5 Apply a batch: order, unloaded tabs, tabs in use, the last Space, matching profiles by ID (D9, D12). Put a whole sidebar in place, keeping the pages of what stays (D13). Verify the same way
-- [ ] 3.6 Have automatic closing use the record's last use and wait for iCloud (D11). Verify with the runtime test of automatic closing, extended with both cases
+- [x] 3.6 Have automatic closing use the record's last use and wait for iCloud (D11). Verify with the runtime test of automatic closing, extended with both cases
 - [x] 3.7 Push the branch, run `engine.yml` on it, and verify the patch check and the engine pass
 
 ## 4. Backups
@@ -70,7 +70,7 @@ Comes before sync, so that there is a way back while sync is built.
 ## 9. The whole of it
 
 - [x] 9.1 A runtime test with `FolderTransport`: a sidebar arrives from the folder, a tab closed in it closes here, one closed here is removed there, and both survive a relaunch. Verify it passes locally
-- [ ] 9.2 Measure applying 500 records in a batch and the time added to a launch with sync on. Verify no visible stall, and note the figures in the pull request
+- [x] 9.2 Measure applying 500 records in a batch and the time added to a launch with sync on. Verify no visible stall, and note the figures in the pull request
 - [ ] 9.3 By hand, two Macs or two accounts' worth of data on signed builds: each requirement of `icloud-sync` that needs iCloud, including offline, signed out, another account and deleting. Verify with a checklist in the pull request saying what ran where
 - [x] 9.4 Write ADR 011, "Sync through CloudKit" (D1, D4, D5, D7 and what they rejected), and add it to the index. Update `docs/product.md`: "No sync yet", syncing favorites and profiles where Arc didn't, the New Profile dialog, and backups beside the export's line, with what they keep after history is cleared. Add sync and backups to `docs/native-window.md`, with its traps. Verify the links resolve
 - [x] 9.5 Add two Changie fragments, for sync and for backups. Verify `changie batch auto --dry-run` shows them
