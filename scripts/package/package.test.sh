@@ -501,8 +501,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/fake-profile.sh"
 # No Developer ID here: stand-ins accept the identity and sign ad hoc instead.
 identity_bin="$workdir/identity-bin"
 mkdir "$identity_bin"
-fake_security "$identity_bin/security" "echo '  1) $fake_certificate_sha1 \"Test Identity\"'" \
-  "echo '  2) $fake_certificate_sha1 \"Apple Development: Test\"'" '[[ -z "${LOOKUP_FAILS-}" ]] || exit 1'
+cat >"$identity_bin/security" <<EOF
+#!/bin/bash
+echo '  1) $fake_certificate_sha1 "Test Identity"'
+echo '  2) $fake_certificate_sha1 "Apple Development: Test"'
+[[ -z "\${LOOKUP_FAILS-}" ]] || exit 1
+EOF
 cat >"$identity_bin/codesign" <<'EOF'
 #!/bin/bash
 args=()

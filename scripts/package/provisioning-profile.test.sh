@@ -12,9 +12,10 @@ source "$script_dir/fake-profile.sh"
 failures=0
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
-mkdir "$workdir/stubs"
-fake_security "$workdir/stubs/security"
-export PATH="$workdir/stubs:$PATH"
+# An account with no default keychain, like the release runner's, where some of
+# `security`'s commands fail.
+mkdir "$workdir/home"
+export HOME="$workdir/home"
 profile="$workdir/Clair.provisionprofile"
 
 # expect <description> pass|fail <message> <certificate> [<PlistBuddy command>]...

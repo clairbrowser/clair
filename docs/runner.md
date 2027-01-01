@@ -5,7 +5,7 @@ Clair's engine builds and releases run on a self-hosted Mac runner with the labe
 The runner runs as its own standard account, `clair-runner`, started at boot by a LaunchDaemon. "Your account" below is the admin account you use on that Mac.
 
 - **No access to your files.** The account isn't an admin and isn't in `staff`, so it can't read your home folder, keychain, SSH keys or `gh` token.
-- **No login session.** Nobody signs in to `clair-runner`. Under the daemon there is no window server, so Chromium crashes when it closes a window: that is why the engine's smoke test runs on a hosted Mac. The release jobs sign with a keychain they create themselves.
+- **No login session.** Nobody signs in to `clair-runner`. Under the daemon there is no window server, so Chromium crashes when it closes a window: that is why the engine's smoke test runs on a hosted Mac. The release jobs sign with a keychain they create themselves. The account has no default keychain either, so a `security` command that needs one fails: `security cms -D` can't read a provisioning profile here.
 - **You can read the engine workspace,** as a member of the `clair-runner` group, to write patches against it ([Editing patches](building.md#editing-patches)), but not change it.
 
 | | |
