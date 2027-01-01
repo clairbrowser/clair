@@ -431,6 +431,8 @@ final class SyncController: NSObject {
     change.put = put.filter(\.isInSidebar).map { .init(record: $0, icon: incomingIcons.removeValue(forKey: $0.id)) }
     change.remove = remove
     let result = change.isEmpty ? SidebarChange.Result() : host.apply(change)
+    NativeLayer.logger.info(
+      "iCloud sync: put \(put.count) items and removed \(remove.count); \(result.kept.count) are in use and \(result.waiting.count) wait")
     guard let snapshot = read() else { return }
     let done = put.filter { $0.kind != .profile || snapshot.records[$0.id]?.name == $0.name }
     state.applied(put: done.map(\.id), removed: remove, result: result, snapshot: snapshot)

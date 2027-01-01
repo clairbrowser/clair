@@ -170,9 +170,9 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   private mutating func look(at record: SidebarRecord, iconKey: String?, now: Date) -> Date? {
     let id = record.id
     guard var item = items[id] else {
-      var item = Item(seen: record, wanted: record)
-      item.titleSentFor = record.name(of: "title").isEmpty ? nil : record.name(of: "url")
-      items[id] = item
+      // With the title it has so far, which its page may not have set yet.
+      items[id] = Item(seen: record, wanted: record)
+      settling[id] = (record.name(of: "url"), now)
       return nil
     }
     var changed = record.differences(from: item.seen)
@@ -192,21 +192,25 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
     }
     var next: Date?
     let address = record.name(of: "url")
+    if settling[id]?.address != address { settling[id] = (address, now) }
+    let settled = settling[id]!.since + Self.settleTime
     if record.kind == .tab, changed.contains("url") {
-      if settling[id]?.address != address { settling[id] = (address, now) }
-      let due = max(
-        settling[id]!.since + Self.settleTime, (addressSent[id] ?? .distantPast) + Self.addressInterval)
+      let due = max(settled, (addressSent[id] ?? .distantPast) + Self.addressInterval)
       if due > now {
         changed.subtract(["url", "title"])
         next = due
       } else {
         addressSent[id] = now
       }
-    } else {
-      settling[id] = nil
     }
-    if changed.contains("title"), !changed.contains("url"), item.titleSentFor == address {
-      changed.remove("title")
+    if changed.contains("title") {
+      if !changed.contains("url"), item.titleSentFor == address {
+        changed.remove("title")
+      } else if settled > now {
+        // The page may still be setting it.
+        changed.remove("title")
+        next = settled
+      }
     }
     if changed.contains("title") || changed.contains("url") {
       item.titleSentFor = record.name(of: "title").isEmpty ? nil : address

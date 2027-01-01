@@ -39,6 +39,7 @@ final class FolderTransport: SyncTransport {
   private var seen = 0
   private var saves: [String] = []
   private var removes: [String] = []
+  private var sending: Task<Void, Never>?
 
   init(folder: URL) { file = folder.appending(path: "cloud.json") }
 
@@ -91,6 +92,13 @@ final class FolderTransport: SyncTransport {
 
   func enqueue(save: [String], remove: [String]) {
     (saves, removes) = (save, remove)
+    guard !save.isEmpty || !remove.isEmpty else { return }
+    // Sent by itself a moment later, as CKSyncEngine does.
+    sending?.cancel()
+    sending = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(300))
+      if !Task.isCancelled { await self?.syncNow() }
+    }
   }
 
   func syncNow() async {

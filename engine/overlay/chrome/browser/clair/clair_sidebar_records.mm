@@ -205,6 +205,14 @@ void CloseQuietly(tabs::TabHandle handle) {
   holder->CloseTabsAutomatically({handle});
 }
 
+// The title the page gave itself, or empty while it has none: a tab without one
+// shows its address, which is no title to send elsewhere.
+std::u16string PageTitleOf(content::WebContents* contents) {
+  content::NavigationEntry* entry =
+      contents->GetController().GetLastCommittedEntry();
+  return entry ? entry->GetTitle() : std::u16string();
+}
+
 // Gives an unloaded tab's page its icon until it loads.
 void SetPageIcon(content::WebContents* contents, const std::string& png) {
   content::NavigationEntry* entry =
@@ -889,7 +897,7 @@ base::DictValue ClairSidebarRecords::Read() {
               .Set(kSpace, space.id)
               .Set(kOrder, row.order)
               .Set(kURL, url.spec())
-              .Set(kTitle, base::UTF16ToUTF8(contents->GetTitle()))
+              .Set(kTitle, base::UTF16ToUTF8(PageTitleOf(contents)))
               .Set(kUsed, static_cast<double>(
                               ClairSpaceTabs::LastUsed(contents)
                                   .InMillisecondsSinceUnixEpoch()));

@@ -347,6 +347,11 @@ final class SyncControllerTests {
   @Test func aPageThatChangesByItselfIsntSentEachTime() async {
     await connect()
     await meet()
+    // The title a page has set once its address has settled is sent, once.
+    a.edit("news", "title", "News today")
+    a.edit("mail", "title", "Inbox")
+    await a.meet()
+    #expect(cloud.current["news"]?["title"]?.string == "News today" && cloud.current["mail"]?["title"]?.string == "Inbox")
     let count = cloud.saves.count
     for number in 1...20 {
       a.edit("news", "title", "(\(number)) News")
