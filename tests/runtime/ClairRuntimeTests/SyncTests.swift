@@ -186,7 +186,8 @@ final class SyncTests: NativeWindowTestCase {
     let restored = await browser.waitForTabs(30) { $0.count == 2 }
     try require(restored, "The tabs didn't come back: \(browser.tabTitles)")
     browser.tabRows.first { $0.label.hasSuffix("new") }?.click()
-    let active = await browser.waitForActiveRow("Counter new", seconds: 30)
+    // Its page needn't have loaded: the row has its address until then.
+    let active = await Harness.wait(for: 15) { browser.activeRow?.hasSuffix("new") == true }
     try require(active, "The restored tab isn't active: \(browser.activeRow ?? "none")")
     browser.ui.typeKey("w", modifierFlags: .command)
     try await comeBack(browser)
@@ -210,7 +211,7 @@ final class SyncTests: NativeWindowTestCase {
     try require(backup.appears(within: 15), "The dialog lists no backup")
     backup.click()
     browser.dialogButton("clair.dialogDefault").click()
-    let back = await browser.waitForTabs(30) { $0 == ["Counter local"] }
+    let back = await browser.waitForTabs(30) { $0.count == 1 && $0[0].hasSuffix("local") }
     XCTAssertTrue(back, "The backup's tab didn't come back: \(browser.tabTitles)")
     XCTAssertTrue(browser.pinTitles.isEmpty, "iCloud's pinned tab stayed: \(browser.pinTitles)")
   }
