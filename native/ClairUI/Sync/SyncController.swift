@@ -72,6 +72,9 @@ final class SyncController: NSObject {
   @ObservationIgnored private var timer: Task<Void, Never>?
   /// Runs one after another: taking a sidebar whole, which waits in between.
   @ObservationIgnored private var replacing: Task<Void, Never>?
+  /// Set while a whole sidebar takes another's place, here or in iCloud: what is
+  /// missing meanwhile isn't to come back.
+  @ObservationIgnored private var isReplacing = false
   @ObservationIgnored private var lastHeard: Date?
   /// Whether everything in iCloud has come at least once since the launch.
   @ObservationIgnored private var hasHeard = false
@@ -91,6 +94,7 @@ final class SyncController: NSObject {
     super.init()
     transport.delegate = self
     backups.isSyncing = { [weak self] in self?.isOn ?? false }
+    backups.willRestore = { [weak self] in self?.pauseForRestore() }
     backups.onRestore = { [weak self] in self?.replaceCloudAfterRestore() }
   }
 
@@ -111,7 +115,8 @@ final class SyncController: NSObject {
     state = saved
     isOn = true
     status = .syncing
-    run(zone: zone)
+    // With a restored sidebar still to go up, the zone isn't this one's.
+    run(zone: zone, listens: !saved.replacesCloud)
     await checkAccount()
   }
 
@@ -136,11 +141,13 @@ final class SyncController: NSObject {
     }
   }
 
-  private func run(zone: String) {
+  private func run(zone: String, listens: Bool = true) {
     host.keepsSidebarRemovals = true
     hasHeard = false
-    transport.start(zone: zone, state: state.engine)
-    transport.enqueue(save: state.unsaved, remove: state.unremoved)
+    if listens {
+      transport.start(zone: zone, state: state.engine)
+      transport.enqueue(save: state.unsaved, remove: state.unremoved)
+    }
     observeTheMac()
     timer?.cancel()
     timer = Task { [weak self] in
@@ -167,7 +174,11 @@ final class SyncController: NSObject {
 
   /// Asks iCloud for what is new, and sends what waits.
   func syncNow() async {
-    guard isOn else { return }
+    guard isOn, !isReplacing else { return }
+    if state.replacesCloud {
+      replaceCloudAfterRestore()
+      return
+    }
     if let nextIndex, hasWindow() {
       self.nextIndex = nil
       indexDidChange(nextIndex)
@@ -314,20 +325,31 @@ final class SyncController: NSObject {
     status = .syncing
     defaults.set(true, forKey: Self.preferenceKey)
     heard()
+    isReplacing = false
     run(zone: new.zone!)
   }
 
-  /// A backup was restored here, so it's every Mac's sidebar now.
+  /// A backup is about to take the sidebar's place.
+  private func pauseForRestore() {
+    guard isOn else { return }
+    lookTask?.cancel()
+    transport.stop()
+    state.replacesCloud = true
+    store.save(state)
+  }
+
+  /// A backup was restored here, so it's every Mac's sidebar now: once iCloud
+  /// can be reached, after a relaunch too.
   private func replaceCloudAfterRestore() {
     guard isOn, let account = state.account else { return }
     queue { [self] in
+      guard isOn, state.replacesCloud else { return }
+      isReplacing = true
+      defer { isReplacing = false }
       do {
         try await upload(replacing: try await transport.index(), account: account)
       } catch {
-        // Its changes go one by one, once they can: nothing is lost, and the
-        // other Macs get there too.
         meet(error)
-        scheduleLook()
       }
     }
   }
@@ -395,7 +417,7 @@ final class SyncController: NSObject {
 
   /// Takes in what changed here, and gives the engine what changed elsewhere.
   func look() {
-    guard isOn, status != .turningOn, let snapshot = read() else { return }
+    guard isOn, !isReplacing, !state.replacesCloud, status != .turningOn, let snapshot = read() else { return }
     let removals = host.sidebarRemovals
     let before = state
     let next = state.look(at: snapshot, removals: removals, now: now())
@@ -541,6 +563,7 @@ extension SyncController: SyncTransportDelegate {
   }
 
   func didFetch(changed: [SyncRecord], removed: [String]) {
+    guard isOn, !isReplacing, !state.replacesCloud else { return }
     // First what the user did meanwhile, so that it's merged and not lost.
     if let snapshot = read() { state.look(at: snapshot, removals: host.sidebarRemovals, now: now()) }
     for record in changed {
@@ -553,13 +576,14 @@ extension SyncController: SyncTransportDelegate {
   }
 
   func didFinishFetching() {
+    guard isOn, !isReplacing, !state.replacesCloud else { return }
     heard()
     state.finishReceiving()
     look()
   }
 
   func indexDidChange(_ index: SyncIndex?) {
-    guard isOn, index?.zone != state.zone else { return }
+    guard isOn, !isReplacing, !state.replacesCloud, index?.zone != state.zone else { return }
     guard let index else {
       turnOff(.deletedElsewhere)
       return
@@ -578,6 +602,8 @@ extension SyncController: SyncTransportDelegate {
     }
     queue { [self] in
       guard isOn, index.zone != state.zone else { return }
+      isReplacing = true
+      defer { isReplacing = false }
       do {
         try await takeCloud(index, account: account)
       } catch {
@@ -589,18 +615,14 @@ extension SyncController: SyncTransportDelegate {
   }
 
   func encryptedDataWasReset() {
-    guard isOn, let account = state.account else { return }
-    queue { [self] in
-      do {
-        try await upload(replacing: try await transport.index(), account: account)
-      } catch {
-        meet(error)
-      }
-    }
+    // As after a restore: what is here is the one sidebar that can be read.
+    guard isOn, !isReplacing else { return }
+    pauseForRestore()
+    replaceCloudAfterRestore()
   }
 
   func stateDidChange(_ engine: Data) {
-    guard isOn else { return }
+    guard isOn, !isReplacing, !state.replacesCloud else { return }
     state.engine = engine
     store.save(state)
   }

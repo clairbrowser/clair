@@ -32,6 +32,8 @@ final class SidebarBackups {
   /// Puts a whole sidebar in place on every Mac once it's in place here, while
   /// sync is on.
   var onRestore: (() -> Void)?
+  /// Called just before the sidebar is replaced.
+  var willRestore: (() -> Void)?
   /// Whether sync is on, which the dialog says.
   var isSyncing: () -> Bool = { false }
 
@@ -132,6 +134,7 @@ final class SidebarBackups {
       throw RestoreError.unreadable
     }
     try await backUp(because: .beforeRestore)
+    willRestore?()
     await put(backup)
     onRestore?()
   }

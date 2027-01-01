@@ -42,6 +42,7 @@ final class CloudKitTransport: SyncTransport {
   private var engine: CKSyncEngine?
   private var bridge: Bridge?
   private var zone: CKRecordZone.ID?
+  private var hasCheckedIndex = false
 
   // MARK: Once
 
@@ -155,6 +156,7 @@ final class CloudKitTransport: SyncTransport {
   func start(zone: String, state: Data?) {
     stop()
     self.zone = CKRecordZone.ID(zoneName: zone)
+    hasCheckedIndex = false
     let bridge = Bridge(self)
     self.bridge = bridge
     let saved = state.flatMap { try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0) }
@@ -178,12 +180,32 @@ final class CloudKitTransport: SyncTransport {
 
   func syncNow() async {
     guard let engine else { return }
+    let waiting = engine.state.pendingRecordZoneChanges.count
+    NativeLayer.logger.info("iCloud sync: asking, with \(waiting) changes waiting")
+    // Once for each launch.
+    if !hasCheckedIndex { await checkIndex() }
+    guard engine === self.engine else { return }
     do {
       try await engine.fetchChanges()
       guard engine === self.engine else { return }
       delegate?.didFinishFetching()
       try await engine.sendChanges()
       if engine === self.engine { delegate?.didMeet(nil) }
+    } catch {
+      if engine === self.engine { await meet(error) }
+    }
+  }
+
+  /// Tells whether another sidebar is in use now, or none. A change to the index
+  /// comes as any other does, but one that came while this Mac didn't listen, or
+  /// with its zone gone, may not.
+  private func checkIndex() async {
+    let engine = engine
+    do {
+      let index = try await index()
+      guard engine === self.engine else { return }
+      hasCheckedIndex = true
+      delegate?.indexDidChange(index)
     } catch {
       if engine === self.engine { await meet(error) }
     }
@@ -199,6 +221,7 @@ final class CloudKitTransport: SyncTransport {
   // MARK: CKSyncEngine's events
 
   fileprivate func handle(_ event: CKSyncEngine.Event) async {
+    log(event)
     switch event {
     case .stateUpdate(let update):
       if let state = try? JSONEncoder().encode(update.stateSerialization) { delegate?.stateDidChange(state) }
@@ -234,6 +257,22 @@ final class CloudKitTransport: SyncTransport {
     }
   }
 
+  /// What goes and comes, by number: names and addresses are the user's own.
+  private func log(_ event: CKSyncEngine.Event) {
+    let text: String
+    switch event {
+    case .fetchedDatabaseChanges(let changes):
+      text = "fetched \(changes.modifications.count) zones, \(changes.deletions.count) deleted"
+    case .fetchedRecordZoneChanges(let changes):
+      text = "fetched \(changes.modifications.count) records, \(changes.deletions.count) deleted"
+    case .sentRecordZoneChanges(let sent):
+      let errors = sent.failedRecordSaves.map(\.error.code.rawValue) + sent.failedRecordDeletes.values.map(\.code.rawValue)
+      text = "sent \(sent.savedRecords.count) records, \(sent.deletedRecordIDs.count) deletions, errors \(errors)"
+    default: return
+    }
+    NativeLayer.logger.info("iCloud sync: \(text, privacy: .public)")
+  }
+
   private func handle(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) async {
     let saved = sent.savedRecords.compactMap(Self.item(from:))
     if !saved.isEmpty { delegate?.didSave(saved) }
@@ -249,9 +288,7 @@ final class CloudKitTransport: SyncTransport {
         gone.append(failure.record.recordID.recordName)
       case .zoneNotFound, .userDeletedZone:
         // Replaced or deleted, which the index tells apart.
-        if let index = try? await indexRecord() {
-          delegate?.indexDidChange(Self.index(from: index))
-        }
+        await checkIndex()
         return
       default:
         delegate?.didMeet(Self.problem(failure.error))

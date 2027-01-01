@@ -90,6 +90,10 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   var zone: String?
   /// CKSyncEngine's own state.
   var engine: Data?
+  /// A backup was restored here, and its sidebar has still to take the place of
+  /// iCloud's. Until it has, nothing is compared: what the backup hasn't would
+  /// come back from iCloud.
+  var replacesCloud = false
   var items: [String: Item] = [:]
   /// Items the engine has to be given, and those it has to remove.
   private(set) var incoming: Set<String> = []
@@ -103,11 +107,12 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   private var addressSent: [String: Date] = [:]
 
   private enum CodingKeys: String, CodingKey {
-    case account, zone, engine, items, incoming, removing, removedSpaces
+    case account, zone, engine, replacesCloud, items, incoming, removing, removedSpaces
   }
 
   static func == (a: SyncState, b: SyncState) -> Bool {
     a.account == b.account && a.zone == b.zone && a.engine == b.engine && a.items == b.items
+      && a.replacesCloud == b.replacesCloud
       && a.incoming == b.incoming && a.removing == b.removing && a.removedSpaces == b.removedSpaces
   }
 

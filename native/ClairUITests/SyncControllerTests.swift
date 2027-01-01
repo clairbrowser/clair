@@ -515,6 +515,34 @@ final class SyncControllerTests {
     #expect(b.backups.store.latest()?.reason == .beforeSync)
   }
 
+  /// "Offline": restored here at once, and nothing of it is undone by what iCloud
+  /// still has, also after a relaunch. A restored sidebar uploads in its own time,
+  /// while the engine goes on reporting changes.
+  @Test func aBackupRestoredOfflineReachesICloudLater() async throws {
+    await connect()
+    await a.backups.backUpForToday()
+    a.host.put(tab("later", space: "home", order: "a5"))
+    a.host.remove("mail")
+    await meet()
+    #expect(b.ids.contains("later") && !b.ids.contains("mail"))
+    a.transport.problem = .offline
+    let file = try #require(a.backups.store.summaries().first { $0.reason == .daily }).file
+    try await a.backups.restore(file)
+    a.sync.look()
+    await a.meet()
+    #expect(a.ids.contains("mail") && !a.ids.contains("later") && a.sync.status == .problem(.offline))
+    a.store.flush()
+    a.makeController()
+    await a.sync.start()
+    a.sync.look()
+    await a.meet()
+    #expect(!a.ids.contains("later"))
+    a.transport.problem = nil
+    await meet()
+    #expect(a.sync.isOn && a.ids.contains("mail") && !a.ids.contains("later"))
+    #expect(b.ids == a.ids && a.sync.status == .upToDate)
+  }
+
   @Test func aCopyThatCantUseICloudSaysSo() async {
     let sync = SyncController(
       host: a.host, transport: a.transport, backups: a.backups, isSupported: false, defaults: a.defaults,
