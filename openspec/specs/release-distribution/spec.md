@@ -106,7 +106,7 @@ The notes SHALL be one list with a `- <Kind>: <text>` line per fragment and no k
 - **THEN** the GitHub Release and the appcast entry both show the notes from `.changes/<version>.md`
 
 ### Requirement: Credentials checked before packaging
-The release process SHALL check its signing and notarization credentials before packaging. It SHALL stop when the Developer ID identity is missing, the certificate has expired, or Apple rejects the App Store Connect API key, and it SHALL warn when the certificate has fewer than 30 days left.
+The release process SHALL check its signing and notarization credentials before packaging. It SHALL stop when the Developer ID identity is missing, the certificate has expired, Apple rejects the App Store Connect API key, or the provisioning profile is missing, has expired, is for another app, doesn't allow Clair's iCloud container and push notifications, or doesn't list the signing certificate. It SHALL warn when the certificate has fewer than 30 days left.
 
 #### Scenario: Expired certificate
 - **WHEN** a release reaches packaging with an expired Developer ID certificate
@@ -119,6 +119,14 @@ The release process SHALL check its signing and notarization credentials before 
 #### Scenario: Rejected API key
 - **WHEN** a release reaches packaging with an App Store Connect API key that Apple rejects
 - **THEN** it stops before packaging, with an error naming the API key secrets
+
+#### Scenario: A renewed certificate with the old profile
+- **WHEN** the certificate's secret was updated and the profile still lists only the earlier certificate
+- **THEN** the release stops before packaging, with an error saying to make a profile with the new certificate and which secret to update
+
+#### Scenario: A profile for another app
+- **WHEN** the profile's App ID isn't `com.clairbrowser.clair`
+- **THEN** the release stops before packaging, with an error naming both IDs
 
 ### Requirement: Build-only dry run
 The release process SHALL offer a dry-run mode that packages, signs and notarizes the app but creates no tag, GitHub Release or appcast change.
@@ -181,3 +189,14 @@ The window layout SHALL change only how the DMG looks. Dragging `Clair.app` to `
 #### Scenario: The DMG stays notarized
 - **WHEN** `spctl --assess -vv --type open --context context:primary-signature` and `xcrun stapler validate` are run on the release DMG
 - **THEN** the assessment passes as a notarized Developer ID and names Clair's team, and the stapled ticket validates
+
+### Requirement: Releases can use iCloud
+Each release's `Clair.app` SHALL be signed for Clair's iCloud container and for push notifications, with the provisioning profile that allows both embedded. A package built without the profile, as every local and test one is, SHALL carry none of those entitlements and SHALL launch.
+
+#### Scenario: A release
+- **WHEN** a released Clair is installed on a Mac signed in to iCloud
+- **THEN** it launches, and "Sync with iCloud" can be turned on
+
+#### Scenario: An ad hoc package
+- **WHEN** Clair is packaged without a signing identity
+- **THEN** it launches, and its signature has no iCloud or push entitlement

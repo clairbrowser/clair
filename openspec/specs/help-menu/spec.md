@@ -2,16 +2,16 @@
 
 ## Purpose
 
-The menu bar's Help menu points people to Clair's website and to where they can help Clair: translating it in Crowdin and sending feedback on GitHub, in place of Chromium's help page.
+The menu bar's Help menu points people to Clair's website and to where they can help Clair: translating it in Crowdin and sending feedback on GitHub, in place of Chromium's help page. Its Troubleshooting submenu puts an earlier sidebar back.
 
 ## Requirements
 
 ### Requirement: Help menu items
-The menu bar's Help menu SHALL offer Visit Website, then Improve Translation, then Send Feedback, beside the search field macOS adds to it. It SHALL offer nothing else.
+The menu bar's Help menu SHALL offer Visit Website, then Improve Translation, then Send Feedback, then, after a divider, Troubleshooting ›, beside the search field macOS adds to it. It SHALL offer nothing else.
 
 #### Scenario: The items
 - **WHEN** the user opens the Help menu
-- **THEN** it offers Visit Website, Improve Translation and Send Feedback, in that order
+- **THEN** it offers Visit Website, Improve Translation, Send Feedback and, below a divider, Troubleshooting ›, in that order
 
 ### Requirement: Chromium's help item is gone
 The Help menu SHALL have no Clair Help item, Chromium's link to its help page, and its shortcut, Shift+Cmd+/, SHALL NOT open that page.
@@ -56,3 +56,14 @@ Help › Send Feedback SHALL open `https://github.com/clairbrowser/clair/issues/
 #### Scenario: Without a window
 - **WHEN** no browser window is open and the user chooses Help › Send Feedback
 - **THEN** a new browser window opens on `https://github.com/clairbrowser/clair/issues/new/choose`
+
+### Requirement: Troubleshooting submenu
+Help › Troubleshooting SHALL be a submenu holding Restore Sidebar…, which opens the Restore Sidebar dialog (`sidebar-backup`). It SHALL be enabled whether or not a browser window is open.
+
+#### Scenario: Restore Sidebar
+- **WHEN** the user chooses Help › Troubleshooting › Restore Sidebar…
+- **THEN** the Restore Sidebar dialog shows
+
+#### Scenario: Without a window
+- **WHEN** no browser window is open and the user chooses it
+- **THEN** a browser window opens with the dialog on it

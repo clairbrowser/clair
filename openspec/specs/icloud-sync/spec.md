@@ -1,10 +1,10 @@
-# Spec Delta
+# icloud-sync Specification
 
 ## Purpose
 
 Keeps one sidebar on every Mac signed in to the same iCloud account: what syncs and what stays on each Mac, turning it on and off, how another Mac's changes apply, and what happens when iCloud can't be used.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Sync is off until turned on
 Clair SHALL sync nothing, and SHALL make no request to iCloud, until the user turns on "Sync with iCloud" (`settings-window`) on that Mac. The choice SHALL be each Mac's own.

@@ -188,7 +188,7 @@ The list SHALL be headed "Your Profiles" and show each profile's name and how ma
 - **THEN** the row for "Work" shows "2 Spaces"
 
 ### Requirement: Adding a profile
-Add, and "New Profile…" wherever profiles are listed, SHALL ask for the new profile's name in a dialog, as in Arc, with "Create Profile" disabled until a name is typed. Creating SHALL add a profile with that name and no Spaces, and select it where it was asked for.
+Add, and "New Profile…" wherever profiles are listed, SHALL ask for the new profile's name in a dialog, as in Arc, with "Create Profile" disabled until a name is typed. The dialog SHALL say nothing about syncing, where Arc's says that profiles aren't synced. Creating SHALL add a profile with that name and no Spaces, and select it where it was asked for.
 
 #### Scenario: Adding from Settings
 - **WHEN** the user clicks Add, types "Client" and presses Return
@@ -197,6 +197,10 @@ Add, and "New Profile…" wherever profiles are listed, SHALL ask for the new pr
 #### Scenario: Cancelling
 - **WHEN** the user clicks Add and presses Esc
 - **THEN** no profile is created
+
+#### Scenario: Under the name field
+- **WHEN** the dialog shows, whether sync is on or off
+- **THEN** no note shows under the name field
 
 ### Requirement: Renaming a profile
 Rename SHALL ask for the selected profile's new name in a dialog that says the names of its Spaces won't change. Saving a non-empty name SHALL rename the profile everywhere it is listed, at once, including while windows show its Spaces.

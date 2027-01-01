@@ -1,10 +1,10 @@
-# Spec Delta
+# sidebar-backup Specification
 
 ## Purpose
 
 Keeps recent copies of the sidebar on the Mac, so that one lost to a mistake, a fault or another Mac's change can be put back as it was.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A backup each day
 On each day that Clair runs, it SHALL back up the sidebar once, unless it's the same as in the latest backup. It SHALL do so by itself, whether or not sync is on, and with nothing shown.
