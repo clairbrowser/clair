@@ -4,10 +4,10 @@
 
 Needs from the author: the container `iCloud.com.clairbrowser.clair` assigned to the App ID, and a Mac App Development profile for it that includes the test Mac.
 
-- [ ] 1.1 Sign a local Clair with the development profile and iCloud entitlements. Verify it launches, and that `codesign -d --entitlements -` lists them
-- [ ] 1.2 In a throwaway branch, run `CKSyncEngine` from `ClairUI` in that Clair. Verify a record saved on one Mac is fetched on another, or after a relaunch on the same one
+- [x] 1.1 Sign a local Clair with the development profile and iCloud entitlements. Verify it launches, and that `codesign -d --entitlements -` lists them
+- [x] 1.2 In a throwaway branch, run `CKSyncEngine` from `ClairUI` in that Clair. Verify a record saved on one Mac is fetched on another, or after a relaunch on the same one
 - [ ] 1.3 Verify whether a push arrives with no patch while Clair is in the background. Record the answer under D1 and in Open Questions in design.md, and delete the throwaway code
-- [ ] 1.4 Verify whether this VM can sign in to iCloud, and write in `docs/testing.md` which Mac the iCloud checks need
+- [x] 1.4 Verify whether this VM can sign in to iCloud, and write in `docs/testing.md` which Mac the iCloud checks need
 
 ## 2. Sign for iCloud
 
