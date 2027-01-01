@@ -104,7 +104,7 @@ Restoring SHALL put the sidebar back as it was in the backup: what isn't in the 
 
 #### Scenario: Only a part comes back
 - **WHEN** some of the backup can't be put back, as when a profile's tabs don't come back in time
-- **THEN** the dialog says so and names the backup made just before, and with sync on, no other Mac's sidebar is replaced
+- **THEN** the dialog says so and names the backup made just before, and with sync on, nothing changes on another Mac and this one shows iCloud's sidebar again
  profiles' data alone
 Restoring SHALL NOT change or bring back a profile's history, logins, bookmarks or extensions. A Space or favorite in the backup whose profile no longer exists SHALL use the profile of the same name, or else a new, empty one with that name.
 

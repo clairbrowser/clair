@@ -688,23 +688,40 @@ final class SyncControllerTests {
     #expect(!a.sync.isOn && a.sync.notice == .accountChanged && cloud.index == index)
   }
 
-  /// A backup that comes back in part isn't put in the place of iCloud's, and sync
-  /// goes on.
-  @Test func aRestoreInPartReplacesNothingElsewhere() async throws {
+  /// Nothing of a backup that comes back in part is sent, and this Mac has the
+  /// sidebar again that the others have: after a failure, and after a quit.
+  @Test func aRestoreInPartChangesNothingElsewhere() async throws {
     await connect()
     await a.backups.backUpForToday()
     a.host.put(tab("later", space: "home", order: "a5"))
     a.host.remove("mail")
+    a.edit("home", "name", "House")
     await meet()
-    let index = cloud.index
+    let (index, before) = (cloud.index, cloud.current)
     a.host.itemsThatWait = ["mail"]
     let file = try #require(a.backups.store.summaries().first { $0.reason == .daily }).file
     await #expect(throws: SidebarBackups.RestoreError.incomplete) { try await self.a.backups.restore(file) }
     await a.sync.settle()
     a.host.itemsThatWait = []
     await meet()
-    #expect(cloud.index == index && a.sync.status == .upToDate)
-    #expect(a.ids.contains("later") && b.ids.contains("later"))
+    #expect(cloud.index == index && cloud.current == before && a.sync.status == .upToDate)
+    #expect(a.ids.contains("later") && !a.ids.contains("mail") && a.text("home") == "House")
+
+    a.backups.willRestore?()
+    a.host.sidebar["later"] = nil
+    a.host.put(pin("mail", space: "home", order: "a1"))
+    await a.relaunch()
+    await a.sync.settle()
+    await meet()
+    #expect(cloud.index == index && cloud.current == before)
+    #expect(a.ids.contains("later") && !a.ids.contains("mail"))
+  }
+
+  /// A replacement under way keeps its zone while another one's cleanup runs, as
+  /// after turning sync off and on again at once.
+  @Test func cleaningUpLeavesZonesInUse() {
+    let unused = CloudKitTransport.unused(["old", "first", "second"], current: "first", staging: ["second"])
+    #expect(unused == ["old"])
   }
 
   /// "Another Mac replaced it", with no room for the backup: the card says so

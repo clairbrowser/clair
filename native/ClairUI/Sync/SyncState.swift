@@ -102,6 +102,10 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   /// nothing is compared: what a restored backup hasn't would come back.
   var replacement: Replacement?
   var replacesCloud: Bool { replacement != nil }
+  /// A backup is taking the sidebar's place here. Left set by a restore that
+  /// failed or a quit, it means that what is here is neither sidebar, and none of
+  /// it is a change of the user's.
+  var isHalfRestored = false
   /// This was lost and is made anew: until everything in iCloud has come, what
   /// differs here is older, and no change of the user's.
   var isRecovering = false
@@ -118,12 +122,12 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   private var addressSent: [String: Date] = [:]
 
   private enum CodingKeys: String, CodingKey {
-    case account, zone, engine, replacement, isRecovering, items, incoming, removing, removedSpaces
+    case account, zone, engine, replacement, isHalfRestored, isRecovering, items, incoming, removing, removedSpaces
   }
 
   static func == (a: SyncState, b: SyncState) -> Bool {
     a.account == b.account && a.zone == b.zone && a.engine == b.engine && a.items == b.items
-      && a.replacement == b.replacement && a.isRecovering == b.isRecovering
+      && a.replacement == b.replacement && a.isHalfRestored == b.isHalfRestored && a.isRecovering == b.isRecovering
       && a.incoming == b.incoming && a.removing == b.removing && a.removedSpaces == b.removedSpaces
   }
 

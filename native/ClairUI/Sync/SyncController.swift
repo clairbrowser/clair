@@ -116,7 +116,9 @@ final class SyncController: NSObject {
   }
 
   /// Nothing is compared or applied meanwhile.
-  private var isPaused: Bool { isReplacing || isRestoring || state.replacesCloud || state.zone == nil }
+  private var isPaused: Bool {
+    isReplacing || isRestoring || state.replacesCloud || state.isHalfRestored || state.zone == nil
+  }
 
   private func check(_ operation: Int) throws {
     guard operation == self.operation else { throw CancellationError() }
@@ -216,8 +218,8 @@ final class SyncController: NSObject {
   /// Asks iCloud for what is new, and sends what waits.
   func syncNow() async {
     guard isOn, !isReplacing, !isRestoring else { return }
-    if state.replacesCloud {
-      replaceCloud()
+    if state.replacesCloud || state.isHalfRestored {
+      settleSidebar()
       return
     }
     look()
@@ -424,29 +426,38 @@ final class SyncController: NSObject {
     lookTask?.cancel()
     transport.stop()
     isReady = false
+    // Before anything changes, in case Clair quits halfway.
+    state.isHalfRestored = true
+    store.save(state)
   }
 
   /// A whole backup is every Mac's sidebar now: once iCloud can be reached, after
-  /// a relaunch too. One that came only in part isn't sent in place of anything:
-  /// sync goes on from where it was, and what went here comes back.
+  /// a relaunch too. Nothing of one that came only in part is sent: this Mac takes
+  /// iCloud's sidebar again.
   private func goOnAfterRestore(isWhole: Bool) {
     isRestoring = false
     guard isOn else { return }
     if timer == nil { run() }
-    guard isWhole else {
-      Task { await syncNow() }
-      return
+    if isWhole {
+      state.isHalfRestored = false
+      state.replacement = .any
+      store.save(state)
     }
-    state.replacement = .any
-    store.save(state)
-    replaceCloud()
+    settleSidebar()
   }
 
-  /// Uploads this Mac's sidebar in place of iCloud's, which was decided before.
-  private func replaceCloud() {
+  /// Makes this Mac's sidebar and iCloud's one again: uploads this Mac's, where
+  /// that was decided before, or takes iCloud's after half a restore.
+  private func settleSidebar() {
     queue { [self] in
       // Bringing tabs back needs a window.
-      guard isOn, !isRestoring, let replacement = state.replacement, hasWindow() else { return }
+      guard isOn, !isRestoring, state.replacesCloud || state.isHalfRestored, hasWindow() else { return }
+      let replacement = state.replacement
+      if replacement != nil, state.isHalfRestored {
+        // What was to go up isn't here any more, and iCloud's wasn't wanted.
+        turnOff(.problem(.failed))
+        return
+      }
       isReplacing = true
       defer { isReplacing = false }
       let operation = operation
@@ -461,6 +472,14 @@ final class SyncController: NSObject {
         }
         let index = try await transport.index()
         try check(operation)
+        guard let replacement else {
+          if let index {
+            try await takeCloud(index, account: account, operation: operation)
+          } else {
+            turnOff(.deletedElsewhere)
+          }
+          return
+        }
         if case .approved(let approved) = replacement, approved != index {
           turnOff(.replacedElsewhere)
           return
@@ -736,7 +755,7 @@ extension SyncController: SyncTransportDelegate {
     transport.stop()
     state.replacement = .any
     store.save(state)
-    replaceCloud()
+    settleSidebar()
   }
 
   func stateDidChange(_ engine: Data) {
