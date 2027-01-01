@@ -5,6 +5,10 @@ packages:
 # Share Vite+'s core with Cloudflare's plugin, so only one copy of Vite runs.
 overrides:
   vite: "npm:@voidzero-dev/vite-plus-core@8.4.5000"
+  # Cloudflare's packages pin ws to 8.23.1, which has two denial-of-service
+  # advisories (GHSA-w7p6-25gg-jppr, GHSA-25qv-j4h4-x525). Remove this once they
+  # ask for 8.23.4 or later.
+  "ws@>=8.0.0 <8.23.4": "8.23.4"
 
 # The build script the dependencies need: Cloudflare's runtime, for the build.
 allowBuilds:
