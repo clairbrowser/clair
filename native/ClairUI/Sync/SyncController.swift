@@ -43,8 +43,8 @@ final class SyncController: NSObject {
   static let preferenceKey = "ClairSyncsWithICloud"
   /// How often iCloud is asked for changes while Clair is the active app, and
   /// while it isn't.
-  static let activeInterval: Duration = .seconds(60)
-  static let backgroundInterval: Duration = .seconds(300)
+  static let activeInterval: TimeInterval = 60
+  static let backgroundInterval: TimeInterval = 300
   /// How long the sidebar is left to change before it's read.
   static let pause: Duration = .seconds(1)
   /// How soon it's looked at whether a tab another Mac closed is still in use.
@@ -91,6 +91,7 @@ final class SyncController: NSObject {
   /// Counts what ends whatever is under way, such as turning sync off: what
   /// waited for iCloud meanwhile compares it, and stops.
   @ObservationIgnored private var operation = 0
+  @ObservationIgnored private var lastAsked: Date?
   @ObservationIgnored private var lastHeard: Date?
   /// Whether everything in iCloud has come at least once since the launch.
   @ObservationIgnored private var hasHeard = false
@@ -199,12 +200,20 @@ final class SyncController: NSObject {
     timer?.cancel()
     timer = Task { [weak self] in
       while true {
-        try? await Task.sleep(for: NSApp?.isActive == true ? Self.activeInterval : Self.backgroundInterval)
-        guard !Task.isCancelled else { return }
-        await self?.syncNow()
+        try? await Task.sleep(for: .seconds(Self.activeInterval))
+        guard !Task.isCancelled, let self else { return }
+        if asks(isActive: NSApp?.isActive == true) { await syncNow() }
       }
     }
     scheduleLook()
+  }
+
+  /// Whether it's time to ask iCloud again. Looked at each minute, also in the
+  /// background: a wait chosen there would go on after the user comes back.
+  func asks(isActive: Bool) -> Bool {
+    guard !isActive, let lastAsked else { return true }
+    // The minute's tick comes a moment early or late.
+    return now().timeIntervalSince(lastAsked) > Self.backgroundInterval - Self.activeInterval / 2
   }
 
   private func observeTheMac() {
@@ -223,6 +232,7 @@ final class SyncController: NSObject {
   /// Asks iCloud for what is new, and sends what waits.
   func syncNow() async {
     guard isOn, !isReplacing, !isRestoring else { return }
+    lastAsked = now()
     if state.replacesCloud || state.isHalfRestored {
       settleSidebar()
       return

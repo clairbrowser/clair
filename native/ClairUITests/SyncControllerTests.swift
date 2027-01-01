@@ -271,6 +271,19 @@ final class SyncControllerTests {
     #expect(a.sync.status == .upToDate && b.sync.status == .upToDate)
   }
 
+  /// "Changes arrive by themselves": each minute in front, whatever was so when it
+  /// last asked, and every five minutes behind other apps.
+  @Test func iCloudIsAskedMoreOftenInFront() async {
+    await a.sync.turnOn()
+    await a.sync.syncNow()
+    a.date += 60
+    #expect(a.sync.asks(isActive: true) && !a.sync.asks(isActive: false))
+    a.date += 180
+    #expect(!a.sync.asks(isActive: false))
+    a.date += 59
+    #expect(a.sync.asks(isActive: false))
+  }
+
   /// Nothing goes back and forth once both agree.
   @Test func twoMacsThatAgreeSendNothing() async {
     await connect()
