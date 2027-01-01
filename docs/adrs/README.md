@@ -20,6 +20,7 @@ Clair's architecture decisions. Each file is one ADR, in the [MADR](https://adr.
 | [8](008-saved-sidebar-data-is-shaped-for-sync.md)                    | Saved sidebar data is shaped for sync                    | 2026-11-25 | Accepted |
 | [9](009-content-blocking-with-adblock-rust.md)                        | Content blocking with adblock-rust, in the engine        | 2026-12-29 | Accepted |
 | [10](010-clairs-export-has-a-format-of-its-own.md)                   | Clair's export has a format of its own                   | 2026-12-31 | Accepted |
+| [11](011-sync-through-cloudkit.md)                                   | Sync through CloudKit, one record for each item          | 2027-01-01 | Accepted |
 
 ## Adding or updating an ADR
 

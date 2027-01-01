@@ -102,7 +102,7 @@ A tab pinned here keeps its ID as the pin's, so the other Mac sees one item chan
 
 ### D7. Removals are recorded, never inferred
 
-The engine writes the ID of each thing the user closes, removes or deletes, and of each tab automatic closing closes, to `clair.sidebar_removals` in Local State, in the same write as the removal where the store is in Local State. `ClairUI` has it forgotten once iCloud confirms. Something in `SyncBase` that is missing here without such a record comes back from iCloud.
+The engine writes the ID of each thing the user closes, removes or deletes, and of each tab automatic closing closes, to `clair.sidebar_removals` in Local State, in the same write as the removal where the store is in Local State. `ClairUI` has it forgotten once its own saved state has it, and removes it from there once iCloud confirms. Something in `SyncBase` that is missing here without such a record comes back from iCloud.
 
 - **Comparing with the last known state** is less code, and turns a lost file into a deletion on every Mac.
 - While sync is off nothing is recorded. Turning it on starts from one side whole (D5), so nothing is missed.
@@ -152,7 +152,7 @@ One JSON file for each backup, in `Sidebar Backups` in Clair's data folder: the 
 
 - **A daily one** is made once the session is restored and the app is idle, and again when the date has changed. It's compared with the latest without last use, which changes all the time. It reads what is in memory and writes off the main thread.
 - **Restoring** gives the engine the whole set. Items are matched by ID, so what is in both keeps its page, and the rest is added and removed as a batch is (D9), without waiting for tabs in use. Removals go to Restore Last Closed Tab.
-- **With sync on,** a restore then replaces iCloud's sidebar (D5) rather than sending a change for each item: the other Macs take it whole, after a backup of their own, and nothing they changed meanwhile mixes with it.
+- **With sync on,** nothing is compared from just before a restore until the restored sidebar has taken iCloud's place, after a relaunch too: what the backup hasn't is missing here without the user having removed it, and would come back. The restore replaces iCloud's sidebar (D5) rather than sending a change for each item: the other Macs take it whole, after a backup of their own, and nothing they changed meanwhile mixes with it.
 - **A replacement from another Mac** waits for a regular window, which bringing tabs back needs. Restoring, and turning sync on from Settings, open one first if there is none.
 
 Rejected:

@@ -6,9 +6,11 @@ import CloudKit
 import Foundation
 import Security
 
-/// The user's private iCloud database, through CKSyncEngine, which schedules,
-/// batches and retries, and hears iCloud's pushes by itself. Pushes come late
-/// or not at all, so `SyncController` asks too.
+/// The user's private iCloud database. CKSyncEngine schedules, batches and
+/// retries what Clair sends, and hears iCloud's pushes. Those come late or not at
+/// all, so `SyncController` asks too, and then this fetches with a change token of
+/// its own: in a trial, an engine that had sent something before it first fetched
+/// never told of another Clair's changes again, however often it was asked.
 ///
 /// The zone "Index" has one record, which names the zone with the sidebar in
 /// use. Each of that zone's records is one item: what it is, its properties as
@@ -43,6 +45,17 @@ final class CloudKitTransport: SyncTransport {
   private var bridge: Bridge?
   private var zone: CKRecordZone.ID?
   private var hasCheckedIndex = false
+  /// When iCloud took each item this launch saved. A fetch that began before
+  /// may still bring the one it replaced.
+  private var savedAt: [String: Date] = [:]
+  /// What is kept between launches.
+  private var saved = Saved()
+
+  private struct Saved: Codable {
+    var engine: CKSyncEngine.State.Serialization?
+    /// How far into the zone's changes this Mac is, archived.
+    var token: Data?
+  }
 
   // MARK: Once
 
@@ -159,8 +172,8 @@ final class CloudKitTransport: SyncTransport {
     hasCheckedIndex = false
     let bridge = Bridge(self)
     self.bridge = bridge
-    let saved = state.flatMap { try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0) }
-    engine = CKSyncEngine(.init(database: database, stateSerialization: saved, delegate: bridge))
+    saved = state.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+    engine = CKSyncEngine(.init(database: database, stateSerialization: saved.engine, delegate: bridge))
   }
 
   func stop() {
@@ -186,13 +199,55 @@ final class CloudKitTransport: SyncTransport {
     if !hasCheckedIndex { await checkIndex() }
     guard engine === self.engine else { return }
     do {
-      try await engine.fetchChanges()
+      try await fetchZone()
       guard engine === self.engine else { return }
       delegate?.didFinishFetching()
       try await engine.sendChanges()
       if engine === self.engine { delegate?.didMeet(nil) }
     } catch {
       if engine === self.engine { await meet(error) }
+    }
+  }
+
+  private func isCurrent(_ record: CKRecord) -> Bool {
+    (record.modificationDate ?? .distantFuture) >= savedAt[record.recordID.recordName] ?? .distantPast
+  }
+
+  private func saveState() {
+    if let state = try? JSONEncoder().encode(saved) { delegate?.stateDidChange(state) }
+  }
+
+  /// Everything in the zone since the last time.
+  private func fetchZone() async throws {
+    guard let zone else { return }
+    var token = saved.token.flatMap {
+      try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0)
+    }
+    while true {
+      let page: (
+        modificationResultsByID: [CKRecord.ID: Result<CKDatabase.RecordZoneChange.Modification, any Error>],
+        deletions: [CKDatabase.RecordZoneChange.Deletion], changeToken: CKServerChangeToken, moreComing: Bool
+      )
+      do {
+        page = try await database.recordZoneChanges(inZoneWith: zone, since: token)
+      } catch let error as CKError where error.code == .changeTokenExpired && token != nil {
+        token = nil
+        continue
+      } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
+        await checkIndex()
+        return
+      }
+      guard zone == self.zone else { return }
+      let changed = page.modificationResultsByID.values.compactMap { try? $0.get().record }.filter(isCurrent)
+        .compactMap(Self.item(from:))
+      let removed = page.deletions.map(\.recordID.recordName)
+      NativeLayer.logger.info("iCloud sync: found \(changed.count) records, \(removed.count) deleted")
+      if !changed.isEmpty || !removed.isEmpty { delegate?.didFetch(changed: changed, removed: removed) }
+      token = page.changeToken
+      // Only once the delegate has them.
+      saved.token = try? NSKeyedArchiver.archivedData(withRootObject: page.changeToken, requiringSecureCoding: true)
+      saveState()
+      if !page.moreComing { return }
     }
   }
 
@@ -224,7 +279,8 @@ final class CloudKitTransport: SyncTransport {
     log(event)
     switch event {
     case .stateUpdate(let update):
-      if let state = try? JSONEncoder().encode(update.stateSerialization) { delegate?.stateDidChange(state) }
+      saved.engine = update.stateSerialization
+      saveState()
     case .accountChange(let change):
       if case .signIn = change.changeType { return }
       delegate?.accountDidChange()
@@ -240,7 +296,7 @@ final class CloudKitTransport: SyncTransport {
       let index = changes.modifications.map(\.record).first { $0.recordID == Self.indexID }
       if let index = index.flatMap(Self.index(from:)) { delegate?.indexDidChange(index) }
       if changes.deletions.contains(where: { $0.recordID == Self.indexID }) { delegate?.indexDidChange(nil) }
-      let changed = changes.modifications.map(\.record).filter { $0.recordID.zoneID == zone }
+      let changed = changes.modifications.map(\.record).filter { $0.recordID.zoneID == zone && isCurrent($0) }
       let removed = changes.deletions.map(\.recordID).filter { $0.zoneID == zone }.map(\.recordName)
       if !changed.isEmpty || !removed.isEmpty {
         delegate?.didFetch(changed: changed.compactMap(Self.item(from:)), removed: removed)
@@ -274,6 +330,7 @@ final class CloudKitTransport: SyncTransport {
   }
 
   private func handle(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) async {
+    for record in sent.savedRecords { savedAt[record.recordID.recordName] = record.modificationDate }
     let saved = sent.savedRecords.compactMap(Self.item(from:))
     if !saved.isEmpty { delegate?.didSave(saved) }
     let removed = sent.deletedRecordIDs.map(\.recordName)

@@ -14,7 +14,8 @@ What Clair is meant to be, what it leaves out, and where it differs from Arc on 
 - **Websites take Clair for Chrome.** Client hints name "Google Chrome" beside "Chromium", as Helium's do, since sites and extensions that look for Chrome's brand would turn Clair away. The cost is that a site can't tell Clair apart, in its statistics or when it offers what only Chrome has.
 - **Clair finds native apps where they register for Chrome,** in Chrome's `NativeMessagingHosts` folders and in none of its own, as Brave does. An app can still refuse a browser it doesn't know, and that's for its maker to change.
 - **An export to move or keep, not a backup.** Clair › Export Clair Data… saves a file that any Clair imports. The import adds to what's there, as from any browser, and never puts Clair back as it was.
-- **No sync yet.** iCloud sync of Spaces, favorites, pinned tabs and folders is planned after 1.0.0, and the saved data is already shaped for it ([ADR 008](adrs/008-saved-sidebar-data-is-shaped-for-sync.md)).
+- **Sync is the user's own iCloud, and it's off until they turn it on.** It keeps one sidebar on every Mac, Today tabs included, so a tab closed on one closes on the others, as in Arc. When two sidebars meet, the user picks one; they are never combined. Nothing else syncs but the time for automatic closing ([ADR 011](adrs/011-sync-through-cloudkit.md)).
+- **A backup of the sidebar each day,** on each Mac, for when something goes wrong: Help › Troubleshooting › Restore Sidebar…. Clearing the history leaves the backups, so a closed tab's address stays in them until newer ones take their place. A reset deletes them.
 - **Version 1.0.0 is the MVP:** the vertical sidebar with folders, pinned tabs, favorites for each profile, Spaces that share profiles many to one, the command bar on Chromium's `AutocompleteController`, resetting a pinned tab to its URL, a split view of two panes, Peek, and the update banners.
 
 ## Where Clair differs from Arc on purpose
@@ -27,6 +28,7 @@ Each of these was decided by the author. A pass that matches Clair to Arc must l
 - **One weight for the tab switcher's titles.** Every card's title is medium, where Arc's selected one is semibold, so no text shifts as Ctrl+Tab moves the selection.
 - **A double-click selects the name.** Renaming a tab by double-clicking its row selects the whole name, as Rename… does, where Arc puts the caret where you clicked.
 - **Emoji for a tab's icon.** Change Icon… on a tab, a pinned tab or a favorite opens macOS's emoji picker, as a Space's does, where Arc's own picker also has 56 glyphs. A folder and a split as a whole take no icon, where Arc's do: a folder's shows whether it's open, and a split shows its pages'.
+- **Favorites and profile names sync,** where Arc's sync left them out. So the New Profile dialog has no line saying that profiles aren't synced.
 - **Duplicate keeps what the user chose.** A copy of a tab, a pinned tab, a favorite or a split has its custom name and icon, so it can be told apart from the site's other tabs as the first one is.
 - **A blank window's tabs are its own.** They come back after a quit only with "When opening Clair, restore windows from previous session" on, though every Space's tabs always do: they're in no Space, so with the setting off there is no window for them to be in. An update brings them back whatever the setting, since the user didn't choose to quit.
 - **Restore Last Closed Tab brings back a blank window,** and with no regular window open it brings back whichever window or tab closed last, a blank one's included, where the Dock icon and New Window bring back only the regular window.
@@ -64,4 +66,5 @@ Not built, by decision.
 - **Splits of more than two panes,** stacked splits and Arc's grid.
 - **Customizable shortcuts.**
 - **From the export:** passwords, cookies, sign-ins and autofill; extensions' own data; Chromium's own settings, such as site permissions and search engines; what belongs to one Mac, such as download folders and the sidebar's width; and a password on the file.
+- **From sync:** history, bookmarks, logins, extensions, link rules and every setting but the time for automatic closing.
 - **From the import:** passwords, cookies, sign-ins, autofill and payment methods; Safari's tabs and extensions; Firefox and other browsers that are neither Chromium nor Safari.
