@@ -45,6 +45,11 @@ case "\$1" in
     ;;
   set-keychain-settings) ;;
   find-identity)
+    if [[ -n "\${UNTRUSTED-}" ]]; then
+      # Without -v it lists the identities macOS rejects too, each with its reason.
+      [[ "\$2" == -v ]] || echo '  1) ABC "Developer ID Application: Joshua Park (TCQ6328PP6)" (CSSMERR_TP_NOT_TRUSTED)'
+      exit 0
+    fi
     [[ -n "\${NO_IDENTITY-}" ]] || echo '  1) ABC "Developer ID Application: Joshua Park (TCQ6328PP6)"'
     [[ -z "\${LOOKUP_FAILS-}" ]] || exit 1
     ;;
@@ -131,6 +136,16 @@ if run delete "$keychain" "$saved"; then
   check "delete is safe to run again" pass
 else
   check "delete is safe to run again" fail
+fi
+
+start_list
+if UNTRUSTED=1 run create "$keychain" "$saved"; then
+  check "fails when macOS doesn't trust the certificate" fail
+elif [[ "$output" == *'"Developer ID Application: Joshua Park (TCQ6328PP6)" (CSSMERR_TP_NOT_TRUSTED)'* && "$output" != *"DEVELOPER_ID_CERT"* ]]; then
+  check "says macOS rejects the certificate, and doesn't blame the secrets" pass
+else
+  check "says macOS rejects the certificate, and doesn't blame the secrets" fail
+  echo "$output" | sed 's/^/         /'
 fi
 
 # After a failed create, as a cancelled job leaves things.
