@@ -450,7 +450,12 @@ final class SyncControllerTests {
     a.host.remove("news")
     await meet()
     #expect(b.ids.contains("news") && !a.ids.contains("news"))
+    // Looked at less and less often while nothing changes, and soon after a change.
+    for _ in 0..<5 { b.sync.look() }
+    #expect(b.sync.leavingDelay == SyncController.leavingDelays.upperBound)
     b.edit("news", "title", "Another title")
+    b.sync.sidebarRecordsDidChange()
+    #expect(b.sync.leavingDelay == SyncController.leavingDelays.lowerBound)
     await meet()
     #expect(!a.ids.contains("news"))
     b.host.itemsInUse = []

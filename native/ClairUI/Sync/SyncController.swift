@@ -47,6 +47,10 @@ final class SyncController: NSObject {
   static let backgroundInterval: Duration = .seconds(300)
   /// How long the sidebar is left to change before it's read.
   static let pause: Duration = .seconds(1)
+  /// How soon it's looked at whether a tab another Mac closed is still in use.
+  /// Each look reads the whole sidebar, and a user may stay on the tab for hours,
+  /// so each takes twice as long to come as the last while nothing changes here.
+  static let leavingDelays: ClosedRange<TimeInterval> = 2...10
   /// How lately iCloud must have been heard for idle tabs to close.
   static let freshness: TimeInterval = 3600
 
@@ -72,6 +76,7 @@ final class SyncController: NSObject {
   @ObservationIgnored private var nextIndex: SyncIndex?
 
   @ObservationIgnored private var lookTask: Task<Void, Never>?
+  @ObservationIgnored private(set) var leavingDelay = SyncController.leavingDelays.lowerBound
   @ObservationIgnored private var timer: Task<Void, Never>?
   /// Runs one after another: taking a sidebar whole, which waits in between.
   @ObservationIgnored private var replacing: Task<Void, Never>?
@@ -584,7 +589,8 @@ final class SyncController: NSObject {
     if !removals.isEmpty { host.forgetSidebarRemovals(removals) }
     if state.items.values.contains(where: \.isLeaving) {
       // Until the user is done with it.
-      scheduleLook(after: .seconds(2))
+      scheduleLook(after: .seconds(leavingDelay))
+      leavingDelay = min(leavingDelay * 2, Self.leavingDelays.upperBound)
     } else if let next {
       scheduleLook(after: .seconds(max(next.timeIntervalSince(now()), 0.1)))
     }
@@ -607,8 +613,11 @@ final class SyncController: NSObject {
     change.put = put.filter(\.isInSidebar).map { .init(record: $0, icon: incomingIcons[$0.id]) }
     change.remove = remove
     let result = change.isEmpty ? SidebarChange.Result() : host.apply(change)
-    NativeLayer.logger.info(
-      "iCloud sync: put \(put.count) items and removed \(remove.count); \(result.kept.count) are in use and \(result.waiting.count) wait")
+    // Nothing new while all that is to go is still in use.
+    if !put.isEmpty || result.kept.count < remove.count {
+      NativeLayer.logger.info(
+        "iCloud sync: put \(put.count) items and removed \(remove.count); \(result.kept.count) are in use and \(result.waiting.count) wait")
+    }
     // One that waits needs its icon the next time.
     for item in change.put where !result.waiting.contains(item.record.id) { incomingIcons[item.record.id] = nil }
     guard let snapshot = read() else { return }
@@ -666,6 +675,7 @@ extension SidebarRecord {
 
 extension SyncController: ClairSpacesObserver {
   func sidebarRecordsDidChange() {
+    leavingDelay = Self.leavingDelays.lowerBound
     if isOn { scheduleLook() }
   }
 
