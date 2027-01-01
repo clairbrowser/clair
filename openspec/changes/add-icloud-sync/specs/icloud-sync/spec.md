@@ -130,11 +130,15 @@ Before replacing a Mac's sidebar, when the user chooses "Use iCloud's" or when a
 - **THEN** this Mac's sidebar doesn't change, sync stays off, and the status says the sidebar couldn't be backed up
 
 ### Requirement: Changes arrive by themselves
-While Clair runs with sync on, and the Mac is online, a change on one Mac SHALL reach the others without the user doing anything. Clair SHALL also ask iCloud for changes at launch, when the Mac wakes, and when Clair becomes the active app.
+While Clair runs with sync on, and the Mac is online, a change on one Mac SHALL reach the others without the user doing anything: within about a minute where Clair is the active app, and within about five minutes where it isn't. Clair SHALL also ask iCloud for changes at launch, when the Mac wakes, and when Clair becomes the active app.
 
 #### Scenario: Both Macs open
 - **WHEN** Clair runs on two Macs that are online and the user pins a tab on one
-- **THEN** the pinned tab shows on the other, usually within a minute, with no relaunch
+- **THEN** the pinned tab shows on the other within about five minutes, often much sooner, with no relaunch
+
+#### Scenario: Turning to the other Mac
+- **WHEN** the user pins a tab on one Mac, then goes to the other and clicks Clair, which was in the background
+- **THEN** the pinned tab shows there within seconds
 
 #### Scenario: Waking a Mac
 - **WHEN** a Mac slept while the user changed the sidebar on another, and the user wakes it

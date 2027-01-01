@@ -40,7 +40,12 @@ It schedules, batches, retries, keeps change tokens, and registers for and handl
 - **Files in iCloud Drive,** Cra's default: one file for everything means whole-file conflicts, a user or an organization can turn iCloud Drive off separately, and Orion's users report duplicated and returning tabs with it.
 - **`NSUbiquitousKeyValueStore`:** 1 MB for everything and no conflict handling.
 
-**Tried on 2026-12-31,** since no source shows `CKSyncEngine` inside a Chromium process. In a Clair signed with a development profile, `ClairUI` saved a record with an encrypted field, a second launch with no saved state fetched it, and a save over a record it hadn't fetched was refused as a conflict. macOS reported the app as registered for remote notifications with no patch, although Chromium's `AppController` is its delegate and handles none. A change saved from a second Clair on the same Mac brought no push to the first within 25 seconds, which says little, as CloudKit may not notify the device a change came from. Task 1.3 tries it from elsewhere. If pushes don't arrive, a small patch to `app_controller_mac.mm` passes them on.
+**Tried on 2026-12-31,** since no source shows `CKSyncEngine` inside a Chromium process, with a Clair signed with a development profile:
+
+- **Syncing works.** `ClairUI` saved a record with an encrypted field, a second launch with no saved state fetched it, and a save over a record it hadn't fetched was refused as a conflict.
+- **Pushes come now and then, to any app.** A record was saved on one Mac every 15 seconds while another listened in the background. A plain AppKit app heard 2 pushes in 100 seconds. Clair with remote notification methods added to Chromium's `AppController` heard one burst in 3 minutes. Clair as it is heard nothing in its first 100 seconds, and in a later 3 minutes fetched one record half a second after it was saved. Each fetch brought everything missed until then.
+- **So no patch.** Nothing showed that the methods help, and no app can count on pushes. Clair also asks by itself (D10), and a push only makes it sooner.
+- **No push arrived in a virtual machine,** not even for the plain app, though its records synced.
 
 ### D2. Where each part lives
 
@@ -125,12 +130,13 @@ If the file is lost, everything in iCloud is taken, and what only this Mac has i
 - **The last Space** is never removed: the Mac that would be left with none sends it again. If both Spaces are gone, the one with the lower ID stays, so every Mac picks the same.
 - Applying marks what it writes, so it isn't reported back as a change made here. Comparing with `SyncBase` catches anything left.
 
-### D10. When something is sent
+### D10. When something is sent and asked for
 
 - **Changes the user makes** are reported at the end of the run-loop turn and given to `CKSyncEngine`, which batches them.
 - **A Today tab's address** is sent 10 seconds after the page settled, for a navigation with a user gesture or one the user typed.
 - **A title or page icon** is sent with the address, and otherwise once for each address. A page that keeps changing its title sends one.
 - **Last use** is sent at most once an hour for each tab, and only as its own property, so it never competes with another.
+- **Changes are asked for** at launch, on waking, on activation, every minute while Clair is the active app, and every 5 minutes otherwise, besides after a push. With nothing new, each is one small request. None is made while the Mac sleeps or is offline.
 
 ### D11. Automatic closing
 
@@ -169,7 +175,7 @@ Rejected:
 
 ## Risks / Trade-offs
 
-- **[Pushes don't arrive in Chromium's process]** → Task 1.3 finds out before the engine is built. Fetching at launch, on waking and on activation works without pushes, which Apple doesn't guarantee anyway.
+- **[Pushes arrive late or not at all]** → They did in the trial, for any app (D1). Clair asks every minute or five minutes too, and at launch, on waking and on activation.
 - **[Closing a tab on one Mac closes it on another that wanted it]** → It's Arc's behavior and the author's choice. Tabs in use stay, and Restore Last Closed Tab brings the rest back.
 - **[Giving the app an application identifier changes how the keychain or macOS sees it, and an updated Clair asks for a password or loses permissions]** → "Clair Safe Storage" is in the login keychain, whose access goes by the designated requirement, which doesn't change. Checked on a copy updated from the last release before the first release with sync.
 - **[The first release that embeds a profile doesn't launch]** → The credentials check, `verify-app.sh`, and a dry run opened on a clean account before publishing. Sparkle can't roll back.
@@ -186,7 +192,3 @@ Rejected:
 3. Release. Sync is off for everyone until they turn it on, and nothing saved is converted.
 
 **Rolling back:** ship a build with the card hidden and the controller not started. Each Mac keeps its sidebar, and iCloud's copy stays for a later version. Backups don't depend on sync and stay.
-
-## Open Questions
-
-- Whether a patch to `app_controller_mac.mm` is needed for pushes. Task 1.3 answers it, and task 3.6 is there for it.

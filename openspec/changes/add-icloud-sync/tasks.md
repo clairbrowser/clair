@@ -6,7 +6,7 @@ Needs from the author: the container `iCloud.com.clairbrowser.clair` assigned to
 
 - [x] 1.1 Sign a local Clair with the development profile and iCloud entitlements. Verify it launches, and that `codesign -d --entitlements -` lists them
 - [x] 1.2 In a throwaway branch, run `CKSyncEngine` from `ClairUI` in that Clair. Verify a record saved on one Mac is fetched on another, or after a relaunch on the same one
-- [ ] 1.3 Verify whether a push arrives with no patch while Clair is in the background. Record the answer under D1 and in Open Questions in design.md, and delete the throwaway code
+- [x] 1.3 Verify whether a push arrives with no patch while Clair is in the background. Record the answer under D1 in design.md, and delete the throwaway code
 - [x] 1.4 Verify whether this VM can sign in to iCloud, and write in `docs/testing.md` which Mac the iCloud checks need
 
 ## 2. Sign for iCloud
@@ -25,9 +25,8 @@ Needs from the author: the container `iCloud.com.clairbrowser.clair` assigned to
 - [ ] 3.3 Record removals in `clair.sync_removed` from every way of closing, removing and deleting, and from automatic closing, and from none of the ways a tab goes without being closed (D7). Verify the same way
 - [ ] 3.4 Read every record, marking what stays on its Mac (`icloud-sync`, "Tabs that stay on their Mac"). Verify the same way
 - [ ] 3.5 Apply a batch: order, unloaded tabs, tabs in use, the last Space, matching profiles by ID (D9, D12). Put a whole sidebar in place, keeping the pages of what stays (D13). Verify the same way
-- [ ] 3.6 If 1.3 found it's needed, patch `app_controller_mac.mm` to pass remote notifications on. Verify a push arrives in the background
-- [ ] 3.7 Have automatic closing use the record's last use and wait for iCloud (D11). Verify with the runtime test of automatic closing, extended with both cases
-- [ ] 3.8 Push the branch, run `engine.yml` on it, and verify the patch check and the engine pass
+- [ ] 3.6 Have automatic closing use the record's last use and wait for iCloud (D11). Verify with the runtime test of automatic closing, extended with both cases
+- [ ] 3.7 Push the branch, run `engine.yml` on it, and verify the patch check and the engine pass
 
 ## 4. Backups
 
@@ -55,7 +54,7 @@ Comes before sync, so that there is a way back while sync is built.
 
 ## 7. Turning it on and off
 
-- [ ] 7.1 `SyncController`: turning on, both choices, off, deleting iCloud's copy, other accounts, launch, waking and activation. Verify with unit tests over the in-memory transport for each scenario of those requirements
+- [ ] 7.1 `SyncController`: turning on, both choices, off, deleting iCloud's copy, other accounts, and asking for changes at launch, on waking, on activation and on a timer (D10). Verify with unit tests over the in-memory transport for each scenario of those requirements
 - [ ] 7.2 Back up before replacing, stop if that fails, and have a restore with sync on replace iCloud's sidebar (D13). Verify with unit tests for the failure, and for a restore seen by a second Mac over the in-memory transport
 - [ ] 7.3 The automatic closing time as a record. Verify with a unit test
 - [ ] 7.4 Turn sync off at the start of a data reset, and add the sentence to its dialog. Verify with a unit test of the dialog's text with sync on and off
