@@ -10,9 +10,17 @@
 #include "base/functional/callback.h"
 #include "base/values.h"
 
+class ClairBrowserWindow;
+class GURL;
 class PrefRegistrySimple;
 
+namespace tabs {
+class TabInterface;
+}  // namespace tabs
+
 namespace clair {
+
+struct TabLook;
 
 // Writes an import plan that ClairUI read from another browser. `plan` is the
 // plan's JSON, version 1. It creates the plan's new profiles and Spaces, writes
@@ -43,6 +51,16 @@ void RegisterKeptTodayPrefs(PrefRegistrySimple* registry);
 // a tab whose Space or profile has gone is dropped. ClairWindowGroup calls it
 // once a group's members, a restored session's included, are in place.
 void WriteKeptTodayTabs();
+
+// Adds a Today tab to `space` in `member`'s strip, at the end of its list, its
+// page not loaded until it's selected. Null for an address an import wouldn't
+// take, unless `any_page`, for a tab that was open on this Mac before.
+tabs::TabInterface* AddUnloadedTodayTab(ClairBrowserWindow* member,
+                                        const GURL& url,
+                                        const std::string& title,
+                                        const TabLook& look,
+                                        const std::string& space,
+                                        bool any_page);
 
 // The kept Today tabs of `space`, in order, as an import plan's items, for an
 // export.

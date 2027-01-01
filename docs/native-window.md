@@ -285,6 +285,28 @@ What an export holds is in [`openspec/specs/data-export/spec.md`](../openspec/sp
 - **What merges.** An import matches by name and address, so two Spaces of one name in a profile, two profiles of one name, two folders of one name in one place, and an address listed twice in one Space each come back as one.
 - **The file may come from someone else.** `ClairExportFile` reads only the files an export has and follows no link, and what they say goes through every plan's checks.
 
+## The sidebar's records
+
+Backups and sync both read the sidebar as one record for each item, and write it back the same way: a Space, a folder, a split, a pinned tab or favorite, a Today tab, a profile's name. `-[ClairHost sidebarRecords]` in `ClairHost.h` has their form, and `clair_sidebar_records.{h,mm}` makes and applies them.
+
+- **A Today tab's ID and sort key are session tags,** since it has no record of its own. They're given when the records are first read. A tab keeps its ID as it's pinned, unpinned, moved to another profile or brought back, so other Macs see one item change and not two.
+- **A removal is noted where it happens.** The stores compare what they save with what they saved last, and a Today tab's is noted as its tab closes, unless its window closes with it or Clair quits. Code that takes an item away for another reason has to go through `-applySidebarChanges:`, or it's removed on every Mac.
+- **"unread" isn't "empty".** A profile's Today tabs are known only while it has a window and its session is restored. Code that reads the records has to leave those Spaces' tabs as it knew them.
+
+### Backups
+
+What a backup holds and when it's made is in [`openspec/specs/sidebar-backup/spec.md`](../openspec/specs/sidebar-backup/spec.md). `native/ClairUI/Backup/` has it all. The files are in `Sidebar Backups` in the data folder, as JSON.
+
+### iCloud sync
+
+What syncs is in [`openspec/specs/icloud-sync/spec.md`](../openspec/specs/icloud-sync/spec.md), and why it works as it does in [ADR 011](adrs/011-sync-through-cloudkit.md). In `native/ClairUI/Sync/`, `SyncState` decides what each change means, `SyncController` runs it, and `CloudKitTransport` is the only file that knows CloudKit.
+
+- **CloudKit ends a process that uses it without the entitlement.** `CloudKitTransport.isSupported` comes before anything else of it, and a package without a provisioning profile has the switch turned off.
+- **Test a change to `CloudKitTransport` with the real iCloud** ([Local checks](testing.md#local-checks)). `FakeCloud` and `FolderTransport` are kinder than it is: they answer at once, and say when a zone is gone.
+- **What is missing comes back,** so while a whole sidebar takes another's place, nothing may compare the two (`SyncController.isPaused`).
+- **Anything can change while iCloud is waited for:** the user turns sync off, restores a backup or signs in with another account. After each `await` that leads to a change, compare `operation`.
+- **Adding something that syncs:** a property of a record needs the engine's two halves and nothing in iCloud. A new kind of record also needs its place in `SyncState.finishReceiving` and `change(isComplete:)`. Raise `SidebarRecord.version` only for what an older Clair would damage: it stops syncing until it's updated.
+
 ## Resetting Clair
 
 What Settings › Advanced › Delete All Data & Reset… deletes and keeps is in [`openspec/specs/data-reset/spec.md`](../openspec/specs/data-reset/spec.md). `ClairUI` asks (`DataResetDialog`) and calls `-[ClairHost deleteAllDataAndQuit]`. The rest is the engine's, in `engine/overlay/chrome/browser/clair/clair_data_reset.{h,mm}`, called from `engine/patches/clair/data-reset.patch`.

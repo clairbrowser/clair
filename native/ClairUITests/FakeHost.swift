@@ -156,6 +156,121 @@ final class FakeHost: NSObject, ClairHost {
     finishOnboardingCount += 1
   }
 
+  // MARK: ClairHost: The sidebar's records
+
+  /// The sidebar's records, by ID, apart from this host's Spaces and pins: what
+  /// backups and sync read and write.
+  var sidebar: [String: [String: Any]] = [:]
+  /// The Spaces whose Today tabs haven't come back.
+  var unreadSpaces: Set<String> = []
+  /// The items whose page is in use, which only a forced change removes.
+  var itemsInUse: Set<String> = []
+  /// Whether `bringBackTabs` can, and how often it was asked.
+  var canBringBackTabs = true
+  private(set) var bringBackTabsCount = 0
+  /// Every change applied, in order.
+  private(set) var appliedChanges: [[String: Any]] = []
+  var pageIcons: [String: Data] = [:]
+  /// The items whose page is loaded, which keep the address and title it has.
+  var loadedItems: Set<String> = []
+  /// The items that can't be put yet, whatever is tried.
+  var itemsThatWait: Set<String> = []
+  /// Whether a profile can be made.
+  var canCreateProfiles = true
+  var closesSyncedTabsUntil: Date?
+  private(set) var sidebarRemovals: [String] = []
+  var keepsSidebarRemovals = false {
+    didSet { if keepsSidebarRemovals != oldValue { sidebarRemovals = [] } }
+  }
+
+  var sidebarRecords: Data {
+    let records = sidebar.values.filter { record in
+      record["kind"] as? String != "tab" || !unreadSpaces.contains(record["space"] as? String ?? "")
+    }
+    return json(["records": Array(records), "unread": Array(unreadSpaces)])
+  }
+
+  /// The user adds or changes an item.
+  func put(_ record: [String: Any]) {
+    sidebar[record["id"] as! String] = record
+    sidebarChanged()
+  }
+
+  /// The user closes or removes an item.
+  func remove(_ id: String) {
+    sidebar[id] = nil
+    if keepsSidebarRemovals { sidebarRemovals.append(id) }
+    sidebarChanged()
+  }
+
+  func pageIcon(ofSidebarItem itemID: String) -> Data? { pageIcons[itemID] }
+
+  func applySidebarChanges(_ changes: Data) -> Data {
+    let change = (try? JSONSerialization.jsonObject(with: changes)) as? [String: Any] ?? [:]
+    appliedChanges.append(change)
+    var waiting: [String] = []
+    for var record in change["put"] as? [[String: Any]] ?? [] {
+      let id = record["id"] as! String
+      if itemsThatWait.contains(id)
+        || record["kind"] as? String == "tab" && unreadSpaces.contains(record["space"] as? String ?? "")
+      {
+        waiting.append(id)
+        continue
+      }
+      if let icon = record.removeValue(forKey: "iconData") as? String {
+        pageIcons[id] = Data(base64Encoded: icon)
+      }
+      if loadedItems.contains(id), let page = sidebar[id] {
+        for key in ["url", "title"] { record[key] = page[key] }
+      }
+      sidebar[id] = record
+    }
+    var kept: [String] = []
+    for id in change["remove"] as? [String] ?? [] where sidebar[id] != nil {
+      if itemsInUse.contains(id), change["force"] as? Bool != true {
+        kept.append(id)
+      } else {
+        sidebar[id] = nil
+      }
+    }
+    sidebarChanged()
+    return json(["kept": kept, "waiting": waiting])
+  }
+
+  func bringBackTabs(completion: @escaping (Bool) -> Void) {
+    bringBackTabsCount += 1
+    if canBringBackTabs { unreadSpaces = [] }
+    completion(canBringBackTabs)
+  }
+
+  func setRecordID(_ recordID: String, forProfile profileID: ProfileID) -> Bool {
+    guard var record = sidebar.values.first(where: { $0["directory"] as? String == profileID }) else { return false }
+    let old = record["id"] as! String
+    if old == recordID { return true }
+    guard sidebar[recordID] == nil else { return false }
+    sidebar[old] = nil
+    record["id"] = recordID
+    sidebar[recordID] = record
+    for (id, var item) in sidebar where item["profile"] as? String == old {
+      item["profile"] = recordID
+      sidebar[id] = item
+    }
+    sidebarChanged()
+    return true
+  }
+
+  func forgetSidebarRemovals(_ itemIDs: [String]) {
+    sidebarRemovals.removeAll(where: itemIDs.contains)
+  }
+
+  private func sidebarChanged() {
+    for observer in allObservers { observer.sidebarRecordsDidChange?() }
+  }
+
+  private func json(_ object: [String: Any]) -> Data {
+    try! JSONSerialization.data(withJSONObject: object)
+  }
+
   // MARK: ClairHost: Import
 
   /// Every plan ClairUI sent, decoded, in order.
@@ -1820,7 +1935,7 @@ final class FakeHost: NSObject, ClairHost {
   func createProfile(named name: String, completion: @escaping (ProfileID?) -> Void) {
     commands.append("createProfile \(name)")
     let name = SpacesLogic.cleanName(name)
-    guard !name.isEmpty else {
+    guard !name.isEmpty, canCreateProfiles else {
       completion(nil)
       return
     }
@@ -1828,6 +1943,7 @@ final class FakeHost: NSObject, ClairHost {
       guard let self else { return }
       let profileID = "Profile \(nextProfile)"
       nextProfile += 1
+      put(["id": "new \(profileID)", "kind": "profile", "name": name, "directory": profileID])
       profiles.append(FakeProfile(id: profileID, name: name))
       profilesChanged()
       completion(profileID)
@@ -1840,6 +1956,11 @@ final class FakeHost: NSObject, ClairHost {
   }
 
   func renameProfile(_ profileID: ProfileID, to name: String) {
+    for (id, var record) in sidebar where record["directory"] as? String == profileID {
+      record["name"] = name
+      sidebar[id] = record
+      sidebarChanged()
+    }
     commands.append("renameProfile \(profileID) \(name)")
     let name = SpacesLogic.cleanName(name)
     guard !name.isEmpty, let index = profiles.firstIndex(where: { $0.profileID == profileID }) else { return }

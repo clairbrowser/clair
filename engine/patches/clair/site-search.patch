@@ -10,10 +10,10 @@
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -4694,6 +4694,10 @@
-       "clair/clair_pin_store.mm",
-       "clair/clair_profiles.h",
+@@ -4696,6 +4696,10 @@
        "clair/clair_profiles.mm",
+       "clair/clair_sidebar_records.h",
+       "clair/clair_sidebar_records.mm",
 +      "clair/clair_site_search.h",
 +      "clair/clair_site_search.mm",
 +      "clair/clair_site_search_list.h",

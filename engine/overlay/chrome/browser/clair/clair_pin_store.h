@@ -268,6 +268,9 @@ class ClairPinStore {
   std::string ProfileOf(const Pin& pin) const;
   // Its page's icon, cached, or nil.
   NSImage* IconOf(std::string_view id) const;
+  // Tells one page's icon from another, or empty without one. Cheap, so it can
+  // be asked for every pin.
+  std::string IconKeyOf(std::string_view id) const;
   // The same as the PNG data its file has, or nil.
   NSData* IconDataOf(std::string_view id) const;
   // Whether a folder is open on this Mac.
@@ -281,12 +284,14 @@ class ClairPinStore {
   bool SetShown(std::string_view pin, bool shown);
 
   // Adds a pin at `index` in `container`, and returns its ID, or an empty
-  // string for an invalid URL or an unknown container.
+  // string for an invalid URL or an unknown container. Its ID is `pin_id`, that
+  // of the tab it's made from, when it's one no other item has.
   std::string Create(const PinContainer& container,
                      size_t index,
                      const GURL& url,
                      std::string_view title,
-                     const TabLook& look);
+                     const TabLook& look,
+                     std::string_view pin_id = std::string_view());
   // Moves a pin or a split to `index` in `container`, which may be another,
   // or a folder to `index` in a Space's section or in a folder, with
   // everything in it. A pin of a split moves its split. Refuses a folder
@@ -299,11 +304,26 @@ class ClairPinStore {
   // recently closed list is the newer.
   void Remove(std::string_view id, bool remember);
 
+  // Every pin, in no particular order.
+  std::vector<const Pin*> All() const;
+  // Adds each record, or puts it in place of the one with its ID, as another
+  // Mac or a backup has them, keeping their keys. A record naming a folder that
+  // doesn't exist goes to its Space's top level, as on load; one naming a Space
+  // or profile that doesn't is left out. The tabs bound to them are the
+  // caller's (ApplyPinRecords in clair_space_tabs.h).
+  void ApplyRecords(std::vector<Folder> folders,
+                    std::vector<PinnedSplit> splits,
+                    std::vector<Pin> pins);
+  // Saves again, as after a profile's stored ID changed.
+  void SaveAgain() { Save(); }
+
   // --- Splits ---
   struct NewPin {
     GURL url;
     std::string title;
     TabLook look;
+    // The ID the tab it's made from has in the sidebar's records, or empty.
+    std::string id;
   };
   // Adds a split of two new pins, leading pane first, named `name`, at
   // `index` in `container`, and returns its ID, or an empty string for an
@@ -422,6 +442,8 @@ class ClairPinStore {
   int DepthOf(const PinContainer& container) const;
   // How many folders deep a folder is, counting itself: 1 without folders.
   int HeightOf(std::string_view folder) const;
+  // `id` when it's an ID no item has, or a new one.
+  std::string NewID(std::string_view id) const;
   void AddPinsUnder(const PinContainer& container,
                     std::vector<const Pin*>& pins) const;
   // A key for `index` among `container`'s children without `moving`,
@@ -454,6 +476,9 @@ class ClairPinStore {
   std::map<std::string, uint64_t> shown_at_;
   std::map<std::string, uint64_t> closed_at_;
   std::map<std::string, NSImage* __strong> icons_;
+  std::map<std::string, std::string> icon_keys_;
+  // The items as last saved, to tell which a change removed.
+  std::set<std::string> saved_ids_;
   std::deque<Removal> removals_;
   base::FilePath icon_dir_;
   scoped_refptr<base::SequencedTaskRunner> file_runner_;

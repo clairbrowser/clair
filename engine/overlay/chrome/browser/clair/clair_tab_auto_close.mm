@@ -19,6 +19,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/clair/clair_sidebar_records.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
@@ -88,26 +89,9 @@ base::Time IdleSince(tabs::TabInterface* row) {
   return since;
 }
 
-// The pages each window shows: its active tab and the pages shown with it, and
-// the tab it shows a still of. A window its group ordered out counts too, as
-// its tab comes back with it.
-std::set<content::WebContents*> ShownPages() {
-  std::set<content::WebContents*> shown;
-  for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
-    Browser* browser = window->browser();
-    if (!browser) {
-      continue;
-    }
-    if (content::WebContents* active =
-            browser->tab_strip_model()->GetActiveWebContents()) {
-      shown.merge(window->PagesShownWith(active));
-    }
-    if (tabs::TabInterface* still = window->still_tab().Get()) {
-      shown.insert(still->GetContents());
-    }
-  }
-  return shown;
-}
+// Null for no limit. Compared as a sweep decides, so that none runs on what was
+// true before the Mac slept.
+std::optional<base::Time> g_synced_tabs_limit;
 
 class TabAutoClose {
  public:
@@ -155,6 +139,7 @@ class TabAutoClose {
     }
     const base::Time now = base::Time::Now();
     const base::TimeDelta limit = clock_.hour * *hours;
+    const bool holds_synced = g_synced_tabs_limit && now > *g_synced_tabs_limit;
     // The idle rows, a split's panes together, collected before any closes.
     std::vector<std::vector<tabs::TabHandle>> closing;
     for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
@@ -183,7 +168,9 @@ class TabAutoClose {
           for (tabs::TabInterface* pane : unit) {
             seen.insert(pane);
             idle = idle && lists->PinOf(pane).empty() &&
-                   now - IdleSince(pane) >= limit;
+                   now - IdleSince(pane) >= limit &&
+                   !(holds_synced &&
+                     IsSyncedURL(RecordURLOf(pane->GetContents())));
           }
           if (!idle) {
             continue;
@@ -213,6 +200,33 @@ class TabAutoClose {
 };
 
 }  // namespace
+
+// A window its group ordered out counts too, as its tab comes back with it.
+std::set<content::WebContents*> ShownPages() {
+  std::set<content::WebContents*> shown;
+  for (ClairBrowserWindow* window : ClairBrowserWindow::All()) {
+    Browser* browser = window->browser();
+    if (!browser) {
+      continue;
+    }
+    if (content::WebContents* active =
+            browser->tab_strip_model()->GetActiveWebContents()) {
+      shown.merge(window->PagesShownWith(active));
+    }
+    if (tabs::TabInterface* still = window->still_tab().Get()) {
+      shown.insert(still->GetContents());
+    }
+  }
+  return shown;
+}
+
+void CloseSyncedTabsUntil(std::optional<base::Time> until) {
+  g_synced_tabs_limit = until;
+}
+
+std::optional<base::Time> SyncedTabsCloseUntil() {
+  return g_synced_tabs_limit;
+}
 
 std::optional<int> AutoCloseHoursFor(std::optional<int> stored) {
   const int hours =

@@ -19,6 +19,7 @@
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #import "chrome/browser/clair/clair_pin_store.h"
+#include "chrome/browser/clair/clair_sidebar_records.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/window/clair_window_group.h"
@@ -125,6 +126,33 @@ std::string ClairProfiles::StoredIDOf(std::string_view directory) {
   std::string id = base::Uuid::GenerateRandomV4().AsLowercaseString();
   ScopedDictPrefUpdate(prefs, kProfilesPref)->Set(id, std::string(directory));
   return id;
+}
+
+bool ClairProfiles::SetStoredID(std::string_view directory,
+                                std::string_view stored_id) {
+  PrefService* prefs = LocalState();
+  if (!prefs || !Exists(directory) ||
+      !base::Uuid::ParseLowercase(stored_id).is_valid()) {
+    return false;
+  }
+  const std::string old = StoredIDOf(directory);
+  if (old == stored_id) {
+    return true;
+  }
+  // One that another profile here has stays that one's.
+  if (!DirectoryOf(stored_id).empty()) {
+    return false;
+  }
+  {
+    ScopedDictPrefUpdate update(prefs, kProfilesPref);
+    update->Remove(old);
+    update->Set(stored_id, std::string(directory));
+  }
+  // The stores keep directories in memory and write the ID.
+  ClairSpaceStore::Get()->SaveAgain();
+  ClairPinStore::Get()->SaveAgain();
+  ClairSidebarRecords::Get()->Changed();
+  return true;
 }
 
 std::string ClairProfiles::DirectoryOf(std::string_view stored_id) const {
@@ -298,6 +326,7 @@ void ClairProfiles::Delete(std::string_view id) {
 }
 
 void ClairProfiles::Changed() {
+  ClairSidebarRecords::Get()->Changed();
   NotifyProfiles(ProfileSnapshots());
 }
 
@@ -329,6 +358,7 @@ void ClairProfiles::OnProfileWasRemoved(const base::FilePath& profile_path,
     if (!ids.empty()) {
       ScopedDictPrefUpdate update(prefs, kProfilesPref);
       for (const std::string& id : ids) {
+        ClairSidebarRecords::Get()->Removed(id);
         update->Remove(id);
       }
     }

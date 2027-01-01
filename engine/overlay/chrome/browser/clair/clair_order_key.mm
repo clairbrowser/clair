@@ -4,6 +4,7 @@
 
 #include "chrome/browser/clair/clair_order_key.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -216,6 +217,57 @@ std::string OrderKeyBetween(std::string_view before, std::string_view after) {
     return *next;
   }
   return std::string(integer_before) + Midpoint(fraction_before, std::nullopt);
+}
+
+std::vector<std::string> AscendingOrderKeys(std::vector<std::string> keys) {
+  const size_t count = keys.size();
+  // The longest run of valid keys that ascends: for each length, the index of
+  // the smallest key such a run can end with, and each key's predecessor.
+  std::vector<size_t> ends;
+  std::vector<std::optional<size_t>> previous(count);
+  for (size_t i = 0; i < count; ++i) {
+    if (!IsValidOrderKey(keys[i])) {
+      continue;
+    }
+    auto end = std::ranges::lower_bound(ends, keys[i], {},
+                                        [&](size_t at) { return keys[at]; });
+    if (end != ends.begin()) {
+      previous[i] = *(end - 1);
+    }
+    if (end == ends.end()) {
+      ends.push_back(i);
+    } else {
+      *end = i;
+    }
+  }
+  std::vector<bool> kept(count, false);
+  for (std::optional<size_t> at =
+           ends.empty() ? std::nullopt : std::optional<size_t>(ends.back());
+       at; at = previous[*at]) {
+    kept[*at] = true;
+  }
+  std::string before;
+  for (size_t i = 0; i < count; ++i) {
+    if (!kept[i]) {
+      size_t next = i + 1;
+      while (next < count && !kept[next]) {
+        ++next;
+      }
+      keys[i] = OrderKeyBetween(before, next < count ? keys[next]
+                                                     : std::string());
+      if (keys[i].empty()) {
+        // No room there: every item gets a new key.
+        std::string last;
+        for (std::string& key : keys) {
+          key = OrderKeyBetween(last, std::string());
+          last = key;
+        }
+        return keys;
+      }
+    }
+    before = keys[i];
+  }
+  return keys;
 }
 
 }  // namespace clair

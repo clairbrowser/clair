@@ -617,6 +617,80 @@ NS_SWIFT_NAME(ClairHost)
                                                ClairProfileID _Nullable profileID))completion
     NS_SWIFT_NAME(makeExportSnapshot(ofProfiles:includingHistory:intoFolder:progress:completion:));
 
+// --- The sidebar's records ---
+// The sidebar as one record for each item, which ClairUI backs up and syncs with
+// the user's other Macs. A change to any of them reaches every observer that has
+// -[ClairSpacesObserver sidebarRecordsDidChange].
+
+// Every record, as UTF-8 JSON:
+//
+//   { "records": [record], "unread": ["<Space ID>"] }
+//
+// "unread" are the Spaces whose Today tabs haven't come back since the launch,
+// so that none is listed: it doesn't mean they have none. Every record has an
+// "id", a UUID that is the same on every Mac, and a "kind":
+//
+//   "profile"  "name", and of this Mac alone "directory", its ClairProfileID,
+//              and "default": true for the default profile
+//   "space"    "name", "icon", "profile", "order"
+//   "folder"   a place, "name"
+//   "split"    a place, "ratio", "name": a pinned or favorited split
+//   "pin"      a place, or "split" and "pane" in a split; "url", "title",
+//              "name", "icon"
+//   "tab"      a Today tab: "space", "order", "url", "title", "name", "icon",
+//              "used", when it was last in use, in milliseconds since 1970, and
+//              for the leading pane of a split "split": {"with": "<the other
+//              tab's ID>", "ratio", "name"}
+//
+// A place is "order" with "space", and "folder" in one, or with "profile" among
+// its favorites; "profile" is a profile record's ID. "order" is a sort key,
+// compared as bytes, then by ID. An empty "name", "icon" or "folder" is left
+// out. A pin and a tab also have "iconKey", which changes with the page's icon,
+// and "stays": true where their address means nothing on another Mac. An item
+// keeps its ID as it's pinned or unpinned, and changes its kind.
+@property(nonatomic, readonly, copy) NSData *sidebarRecords;
+// The page's icon of a pin or a Today tab, as PNG data, or nil.
+- (nullable NSData *)pageIconOfSidebarItem:(NSString *)itemID NS_SWIFT_NAME(pageIcon(ofSidebarItem:));
+// Applies UTF-8 JSON of records as another Mac or a backup has them:
+//
+//   { "put": [record], "remove": ["<ID>"], "force": bool }
+//
+// Each record in "put" is added, or takes the place of the one with its ID; it
+// may bring its page's icon, as "iconData", a PNG in base64. New tabs join
+// without loading, and a tab whose page is loaded keeps its page whatever its
+// "url". What is removed closes without asking, and comes back with Restore Last
+// Closed Tab. Without "force", a tab in use stays: one a window shows, that
+// plays or records, or whose page would ask before it's left. What a removed
+// Space or folder still holds moves to the first Space, or to where the folder
+// was. The only Space stays. Returns UTF-8 JSON:
+//
+//   { "kept": ["<ID>"], "waiting": ["<ID>"] }
+//
+// what wasn't removed, and what couldn't be put yet, since its Space or profile
+// isn't here or its profile's tabs haven't come back. Either can be sent again.
+- (NSData *)applySidebarChanges:(NSData *)changes NS_SWIFT_NAME(applySidebarChanges(_:));
+// Brings back the Today tabs of every profile a Space uses, which may load the
+// page of each one's selected tab, and calls `completion` with whether all came.
+// It needs a regular window, whose Space and tab stay as they are.
+- (void)bringBackTabsWithCompletion:(void (^)(BOOL all))completion NS_SWIFT_NAME(bringBackTabs(completion:));
+// Makes `recordID`, a UUID, the ID of a profile's record, as another Mac has it
+// for the profile it's matched with. Returns NO for an unknown profile and for an
+// ID another profile here has.
+- (BOOL)setRecordID:(NSString *)recordID forProfile:(ClairProfileID)profileID
+    NS_SWIFT_NAME(setRecordID(_:forProfile:));
+// Whether Chromium writes down what the user removes from the sidebar, for
+// ClairUI to remove on other Macs. Kept across launches; turning it on or off
+// starts with none.
+@property(nonatomic) BOOL keepsSidebarRemovals;
+// The IDs of what the user closed, removed or deleted, until ClairUI has them
+// forgotten. One that's in the records again was brought back.
+@property(nonatomic, readonly, copy) NSArray<NSString *> *sidebarRemovals;
+- (void)forgetSidebarRemovals:(NSArray<NSString *> *)itemIDs NS_SWIFT_NAME(forgetSidebarRemovals(_:));
+// Until when Today tabs without "stays" may close by themselves: after it,
+// ClairUI hasn't heard lately enough whether another Mac used them. Chromium
+// compares it each time it looks for idle tabs. Nil, as at launch, for no limit.
+@property(nonatomic, copy, nullable) NSDate *closesSyncedTabsUntil;
+
 // --- Onboarding ---
 
 // Tells Chromium the user clicked Get Started: onboarding is finished. Chromium
@@ -1215,6 +1289,10 @@ NS_SWIFT_NAME(ClairSpacesObserver)
 // returns them.
 - (void)favoritesDidChange:(NSArray<id<ClairPinnedItem>> *)favorites ofProfile:(ClairProfileID)profileID
     NS_SWIFT_NAME(favoritesDidChange(_:ofProfile:));
+@optional
+// A record of the sidebar may have changed (-[ClairHost sidebarRecords]), once
+// for each run-loop turn. Many come while pages load, so read them after a pause.
+- (void)sidebarRecordsDidChange;
 @end
 
 // A suggestion in the command bar. Chromium implements it as a snapshot of an

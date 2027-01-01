@@ -410,6 +410,10 @@ struct ClairSettingsTests {
       SidebarPreferences.widthKey, SidebarPreferences.hiddenKey, PinsPreferences.collapsedKey,
       // What was already shown to the user of this Mac.
       PinsPreferences.favoritesHintKey, DownloadsTipPreference.key, "ClairLastRunVersion",
+      // Whether this Mac syncs. Another turns it on by itself.
+      SyncController.preferenceKey,
+      // What this Mac has still to delete from iCloud.
+      CloudKitTransport.leftoversKey,
       // Info.plist's, not a preference.
       UpdateConfiguration.nonOfficialPackageKey,
     ]

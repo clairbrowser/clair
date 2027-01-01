@@ -18,10 +18,14 @@
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/process/process.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "chrome/app/chrome_command_ids.h"
 #import "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
@@ -35,6 +39,7 @@
 #include "chrome/browser/clair/clair_link_rule_store.h"
 #include "chrome/browser/clair/clair_onboarding.h"
 #include "chrome/browser/clair/clair_profiles.h"
+#include "chrome/browser/clair/clair_sidebar_records.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
 #include "chrome/browser/clair/clair_tab_auto_close.h"
@@ -72,6 +77,11 @@ namespace {
 // Set in the user defaults by a relaunch from the background, for the process
 // that replaces it.
 NSString* const kRelaunchedInBackgroundKey = @"ClairRelaunchedInBackground";
+
+NSData* DataOfJSON(const base::DictValue& dict) {
+  const std::string json = base::WriteJson(dict).value_or("{}");
+  return [NSData dataWithBytes:json.data() length:json.size()];
+}
 
 // Opens `url` in a new foreground tab of `profile`'s most recently active
 // tabbed window that isn't blank, or of the profile of the window that shows
@@ -848,6 +858,87 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
 - (void)deleteAllDataAndQuit {
   CHECK([NSThread isMainThread]);
   clair::DeleteAllDataAndQuit();
+}
+
+// --- The sidebar's records ---
+
+- (NSData*)sidebarRecords {
+  CHECK([NSThread isMainThread]);
+  return DataOfJSON(clair::ClairSidebarRecords::Get()->Read());
+}
+
+- (NSData*)pageIconOfSidebarItem:(NSString*)itemID {
+  CHECK([NSThread isMainThread]);
+  return clair::ClairSidebarRecords::Get()->IconOf(
+      base::SysNSStringToUTF8(itemID));
+}
+
+- (NSData*)applySidebarChanges:(NSData*)changes {
+  CHECK([NSThread isMainThread]);
+  std::optional<base::DictValue> parsed = base::JSONReader::ReadDict(
+      base::as_string_view(base::apple::NSDataToSpan(changes)),
+      base::JSON_PARSE_RFC);
+  return DataOfJSON(parsed
+                        ? clair::ClairSidebarRecords::Get()->Apply(*parsed)
+                        : base::DictValue());
+}
+
+- (void)bringBackTabsWithCompletion:(void (^)(BOOL))completion {
+  CHECK([NSThread isMainThread]);
+  void (^block)(BOOL) = [completion copy];
+  clair::ClairSidebarRecords::Get()->BringTabsBack(base::BindOnce(
+      [](void (^block)(BOOL), bool all) {
+        if (block) {
+          block(all);
+        }
+      },
+      block));
+}
+
+- (BOOL)setRecordID:(NSString*)recordID forProfile:(ClairProfileID)profileID {
+  CHECK([NSThread isMainThread]);
+  return clair::ClairProfiles::Get()->SetStoredID(
+      base::SysNSStringToUTF8(profileID), base::SysNSStringToUTF8(recordID));
+}
+
+- (BOOL)keepsSidebarRemovals {
+  CHECK([NSThread isMainThread]);
+  return clair::ClairSidebarRecords::Get()->keeps_removals();
+}
+
+- (void)setKeepsSidebarRemovals:(BOOL)keeps {
+  CHECK([NSThread isMainThread]);
+  clair::ClairSidebarRecords::Get()->SetKeepsRemovals(keeps);
+}
+
+- (NSArray<NSString*>*)sidebarRemovals {
+  CHECK([NSThread isMainThread]);
+  NSMutableArray<NSString*>* ids = [NSMutableArray array];
+  for (const std::string& item : clair::ClairSidebarRecords::Get()->Removals()) {
+    [ids addObject:base::SysUTF8ToNSString(item)];
+  }
+  return ids;
+}
+
+- (void)forgetSidebarRemovals:(NSArray<NSString*>*)itemIDs {
+  CHECK([NSThread isMainThread]);
+  std::set<std::string> ids;
+  for (NSString* item in itemIDs) {
+    ids.insert(base::SysNSStringToUTF8(item));
+  }
+  clair::ClairSidebarRecords::Get()->ForgetRemovals(ids);
+}
+
+- (NSDate*)closesSyncedTabsUntil {
+  CHECK([NSThread isMainThread]);
+  const std::optional<base::Time> until = clair::SyncedTabsCloseUntil();
+  return until ? until->ToNSDate() : nil;
+}
+
+- (void)setClosesSyncedTabsUntil:(NSDate*)until {
+  CHECK([NSThread isMainThread]);
+  clair::CloseSyncedTabsUntil(
+      until ? std::optional(base::Time::FromNSDate(until)) : std::nullopt);
 }
 
 // --- Importing from another browser ---

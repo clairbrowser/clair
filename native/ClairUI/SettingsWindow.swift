@@ -172,6 +172,10 @@ final class DefaultBrowser {
 
 struct GeneralSettingsView: View {
   let defaultBrowser: DefaultBrowser
+  /// Sync with iCloud, and what asks before its data there is deleted. Nil
+  /// leaves its card out.
+  var sync: SyncController?
+  var deleteFromCloud: () -> Void = {}
   /// Where the browser controls show.
   @AppStorage(ToolbarPreference.key) private var showsToolbar = true
   /// When idle Today tabs close (tab-auto-close spec, "When tabs close").
@@ -257,7 +261,6 @@ struct GeneralSettingsView: View {
         .pickerStyle(.menu)
         .accessibilityIdentifier("clair.spaceShortcutPicker")
       }
-      // The page's last card.
       Section {
         Picker(
           TabAutoClosePreference.label,
@@ -271,6 +274,10 @@ struct GeneralSettingsView: View {
         }
         .pickerStyle(.menu)
         .accessibilityIdentifier("clair.autoCloseTabsPicker")
+      }
+      // The page's last card.
+      if let sync {
+        SyncCard(sync: sync, deleteFromCloud: deleteFromCloud)
       }
     }
     .formStyle(.grouped)
@@ -474,6 +481,7 @@ final class SettingsWindowController: NSObject {
   let profiles: ProfilesPageState
   private let warnBeforeQuitting: WarnBeforeQuitting
   let contentBlocking: ContentBlockingModel
+  let sync: SyncController?
   /// The window's dialogs: the filter lists, the profile dialogs, Link Rules and
   /// the data reset.
   private(set) var dialogs: ClairDialogPresenter?
@@ -486,14 +494,20 @@ final class SettingsWindowController: NSObject {
   /// of what's blocked, new ones over `host` when nil.
   init(
     host: any ClairHost, spaces: SpacesModel? = nil, contentBlocking: ContentBlockingModel? = nil,
-    defaults: UserDefaults = .standard
+    sync: SyncController? = nil, defaults: UserDefaults = .standard
   ) {
     self.host = host
+    self.sync = sync
     self.defaults = defaults
     let spaces = spaces ?? SpacesModel(host: host)
     profiles = ProfilesPageState(spaces: spaces, host: host)
     self.contentBlocking = contentBlocking ?? ContentBlockingModel(host: host, spaces: spaces)
     warnBeforeQuitting = WarnBeforeQuitting(host: host)
+    super.init()
+    sync?.ask = { [weak self] in
+      guard let dialogs = self?.dialogs else { return .cancel }
+      return await SyncDialogs.choose(on: dialogs)
+    }
   }
 
   /// Points Chromium's Settings item in the application menu at this window
@@ -572,16 +586,35 @@ final class SettingsWindowController: NSObject {
   @discardableResult
   func showDataReset() -> ClairDialog? {
     guard let dialogs else { return nil }
-    return DataResetDialog.show(on: dialogs) { [weak self] in
+    return DataResetDialog.show(on: dialogs, isSyncing: sync?.isOn == true) { [weak self] in
       self?.window?.close()
+      // Before anything is deleted, so that nothing of it reaches iCloud.
+      self?.sync?.turnOff()
       self?.host.deleteAllDataAndQuit()
     }
+  }
+
+  /// "Delete from iCloud…": asks in a dialog on the Settings window. Ignored
+  /// while it's already open.
+  @discardableResult
+  func showDeleteFromCloud() -> ClairDialog? {
+    guard let dialogs, let sync, !dialogs.contains(where: { $0.page.title == SyncDialogs.deleteTitle }) else {
+      return nil
+    }
+    let dialog = ClairDialog(SyncDialogs.deletePage())
+    dialogs.show(dialog) { answer in
+      if answer == .accepted { Task { await sync.deleteFromCloud() } }
+    }
+    return dialog
   }
 
   private func page(_ page: SettingsPage) -> NSViewController {
     let view: AnyView =
       switch page {
-      case .general: AnyView(GeneralSettingsView(defaultBrowser: defaultBrowser))
+      case .general: 
+        AnyView(
+          GeneralSettingsView(
+            defaultBrowser: defaultBrowser, sync: sync, deleteFromCloud: { [weak self] in self?.showDeleteFromCloud() }))
       case .profiles: AnyView(ProfilesSettingsView(state: profiles, actions: self))
       case .privacy:
         AnyView(PrivacySettingsView(model: contentBlocking) { [weak self] in self?.showBlockLists() })

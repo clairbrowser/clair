@@ -7,6 +7,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace clair {
 
@@ -27,6 +28,12 @@ bool IsValidOrderKey(std::string_view key);
 // neighbour isn't a valid key, when `before` doesn't sort before `after`, or
 // when the scheme has no key left at that end.
 std::string OrderKeyBetween(std::string_view before, std::string_view after);
+
+// The keys of a list in the user's order, whose items may have none yet or have
+// moved since they got theirs: as many as can keep their key while the keys
+// ascend, and each other one gets a key between its neighbours. So a move
+// changes the key of what moved.
+std::vector<std::string> AscendingOrderKeys(std::vector<std::string> keys);
 
 }  // namespace clair
 

@@ -108,6 +108,7 @@ gh release download chromium-engine-<key> --repo clairbrowser/engine -p '*.zip'
 It builds `ClairUI`, embeds it with Sparkle, writes the version (`version.txt`), the build number (`git rev-list --count HEAD`) and Sparkle's keys into `Info.plist`, signs every nested bundle inside out, and writes `Clair-<version>-arm64.dmg`. `./package.sh -h` lists the options.
 
 - **Ad hoc.** Without `--identity`, it signs ad hoc and without the hardened runtime: an ad hoc signature has no Team ID, so library validation would refuse every framework. Ad hoc packages are for testing on your own Mac. Remove the quarantine flag before opening one you downloaded.
+- **For iCloud.** With `--profile`, it embeds a provisioning profile and claims iCloud and push notifications for the app. Without one, Clair can't sync ([Apple's developer account](setup.md#apples-developer-account)).
 - **Notarized.** With `--identity` and an App Store Connect API key (`--notary-key`, `--notary-key-id`, `--notary-issuer`), it also notarizes and staples the app, then the DMG.
 - **The DMG** is built with [`dmgbuild`](https://github.com/dmgbuild/dmgbuild), which writes the Finder window's layout itself, so packaging runs headless. `package.sh` installs it from hash-pinned wheels into `build/dmgbuild/`, which needs `python3` 3.11 or later on `PATH` (or `DMGBUILD_PYTHON`). The layout and its sources are in `resources/dmg/` (see its `README.md`). `--no-dmg` stops after the app.
 

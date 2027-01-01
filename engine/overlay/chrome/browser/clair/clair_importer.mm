@@ -2270,4 +2270,26 @@ void RemoveLeftoverImportFolders() {
       }));
 }
 
+tabs::TabInterface* AddUnloadedTodayTab(ClairBrowserWindow* member,
+                                        const GURL& url,
+                                        const std::string& title,
+                                        const TabLook& look,
+                                        const std::string& space,
+                                        bool any_page) {
+  ClairSpaceTabs* lists =
+      member ? ClairSpaceTabs::ForProfile(member->browser()->GetProfile())
+             : nullptr;
+  const bool allowed = any_page ? url.is_valid() && !url.SchemeIs("javascript")
+                                : IsOpenableURL(url);
+  if (!lists || !allowed) {
+    return nullptr;
+  }
+  PlanTab tab;
+  tab.url = url;
+  tab.title = title;
+  tab.look = look;
+  return AddUnloadedTab(member, tab, space,
+                        static_cast<int>(lists->TabsIn(space).size()));
+}
+
 }  // namespace clair

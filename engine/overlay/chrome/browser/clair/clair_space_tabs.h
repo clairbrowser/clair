@@ -94,6 +94,16 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   static void SetRestoredPinTag(content::WebContents* contents,
                                 const std::string& pin,
                                 const clair::TabLook& look);
+  // The tab's ID and sort key in the sidebar's records, from the session, from
+  // another Mac or a backup, or from the tab it's reopened from.
+  static void SetRecordTag(content::WebContents* contents,
+                           const std::string& id,
+                           const std::string& order);
+  static std::string RecordIDOf(content::WebContents* contents);
+  // `to` stands for `from` from now on, as one reopened from it in another
+  // profile: it takes its ID and key.
+  static void MoveRecordTag(content::WebContents* from,
+                            content::WebContents* to);
   static void SetPendingPin(content::WebContents* contents,
                             const std::string& pin);
   // The name of the split a restored tab was a pane of, read from the session
@@ -171,6 +181,26 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // Whether `tab` has a row or follows one: a Today tab, a bound tab, or the
   // Peek of either.
   bool IsListed(const tabs::TabInterface* tab) const;
+
+  // --- The sidebar's records (clair_sidebar_records.h) ---
+  struct RecordRow {
+    tabs::TabHandle tab;
+    std::string id;
+    std::string order;
+  };
+  // The Today tabs of `space` that have a record, in order: neither Peeks nor
+  // unused new tab pages. Each gets an ID the first time, and a sort key where
+  // the one it has no longer fits its place. `seen` holds the IDs taken so far,
+  // so that a tab brought back twice isn't one item twice.
+  std::vector<RecordRow> RecordRows(const std::string& space,
+                                    std::set<std::string>& seen);
+  // Puts the tabs of `space` in the order of their records' keys, each with its
+  // Peek. One without a record keeps its place after the one before it.
+  void SortByRecords(const std::string& space);
+  // Binds the Today tab `tab` to `pin`, a pin of this profile without a tab.
+  bool BindToPin(tabs::TabInterface* tab, const std::string& pin) {
+    return Bind(tab, pin);
+  }
 
   // --- Pins ---
   // The pin `tab` is bound to, or empty.
@@ -298,6 +328,8 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // use just now: records the time in its tag and, for a regular profile, in
   // its session.
   void MarkInUse(content::WebContents* contents);
+  // The same with the time another Mac used it.
+  void SetLastUsed(content::WebContents* contents, base::Time time);
 
   // What to push at the end of this run-loop turn.
   void ListChanged(const std::string& space);
@@ -465,6 +497,8 @@ void NotifyTab(id<ClairTab> tab);
 // media, with the tab's snapshot. Does nothing for one that isn't a tab
 // ClairUI knows.
 void NotifyProtectedMediaRequest(content::WebContents* contents);
+// Tells the observers that a record of the sidebar may have changed.
+void NotifySidebarRecords();
 // Pushes the profiles to the observers.
 void NotifyProfiles(NSArray<id<ClairProfile>>* profiles);
 // Tells the observers that the filter lists or the excluded sites changed.
@@ -480,6 +514,11 @@ void MoveTabToSpace(tabs::TabInterface* tab, const std::string& space);
 void ReopenAllTabs(ClairBrowserWindow* window,
                    const std::string& space,
                    base::WeakPtr<ClairWindowGroup> group);
+// Removes `space`, as another Mac did. What is left in it, pinned or not, moves
+// to the first other Space, and each window showing it shows the Space before
+// it. It goes once those do, which may take a profile's loading. Does nothing
+// for the only Space.
+void RemoveSpaceKeepingItems(const std::string& space);
 // Makes `space` use `profile` and reopens its tabs there.
 void SetSpaceProfile(const std::string& space, const std::string& profile);
 // When the last-used profile has no Space, the profile of clair.last_space
@@ -510,6 +549,11 @@ void JoinPinnedSplit(const std::string& pin);
 // a split of their open tabs ends.
 void SeparatePinnedSplit(const std::string& split);
 void MovePin(const std::string& pin, const PinContainer& to, size_t index);
+// Writes the records through ClairPinStore::ApplyRecords, and has the tabs bound
+// to them follow. A Today tab with a new pin's ID binds to it.
+void ApplyPinRecords(std::vector<Folder> folders,
+                     std::vector<PinnedSplit> splits,
+                     std::vector<Pin> pins);
 // The host's folder calls that reach tabs.
 void SetFolderOpen(const std::string& folder, bool open);
 void MoveFolder(const std::string& folder,

@@ -22,6 +22,7 @@
 #include "chrome/browser/clair/clair_onboarding.h"
 #import "chrome/browser/clair/clair_pin_store.h"
 #include "chrome/browser/clair/clair_profiles.h"
+#include "chrome/browser/clair/clair_sidebar_records.h"
 #include "chrome/browser/clair/clair_site_search.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #import "chrome/browser/clair/clair_space_tabs.h"
@@ -456,6 +457,8 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   ClairSpaceStore::RegisterPrefs(registry);
   // The pins, beside the Spaces.
   ClairPinStore::RegisterPrefs(registry);
+  // What the user removed from the sidebar since iCloud last heard.
+  ClairSidebarRecords::RegisterPrefs(registry);
   // The link rules, beside them.
   ClairLinkRuleStore::RegisterPrefs(registry);
   // Whether the Bookmarks Bar notice has shown, once for the whole app.

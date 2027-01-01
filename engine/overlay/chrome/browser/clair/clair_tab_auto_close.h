@@ -6,6 +6,13 @@
 #define CHROME_BROWSER_CLAIR_CLAIR_TAB_AUTO_CLOSE_H_
 
 #include <optional>
+#include <set>
+
+#include "base/time/time.h"
+
+namespace content {
+class WebContents;
+}  // namespace content
 
 namespace clair {
 
@@ -25,6 +32,16 @@ std::optional<int> AutoCloseHoursFor(std::optional<int> stored);
 // minutes and once each profile's session is restored. Called once, in the
 // native layer's start-up; later calls do nothing.
 void StartTabAutoClose();
+
+// Until when the Today tabs that sync with other Macs may close by themselves:
+// after it, ClairUI hasn't heard from iCloud lately enough whether one was used
+// elsewhere. Nullopt for no limit, as while sync is off.
+void CloseSyncedTabsUntil(std::optional<base::Time> until);
+std::optional<base::Time> SyncedTabsCloseUntil();
+
+// The pages each window shows: its active tab and the pages shown with it, and
+// the tab it shows a still of.
+std::set<content::WebContents*> ShownPages();
 
 }  // namespace clair
 

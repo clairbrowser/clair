@@ -66,6 +66,17 @@ Each belongs to the organization, has its webhook off, and is installed on one r
 
 An App's key doesn't expire. To replace one, generate a new key on the App's page, update the secret and delete the old key there.
 
+## Apple's developer account
+
+- **The App ID** `com.clairbrowser.clair` has iCloud with CloudKit, and Push Notifications, turned on.
+- **The iCloud container** `iCloud.com.clairbrowser.clair` is assigned to it. A container can't be renamed or deleted. Its schema is in the repository ([CloudKit's schema](releasing.md#cloudkits-schema)).
+- **The Developer ID profile,** `Clair Developer ID <year>`, signs releases ([Renewing the certificate](releasing.md#renewing-the-certificate)).
+- **A development profile,** of the type macOS App Development, lets a local Clair use iCloud, in CloudKit's Development environment. It lists the Macs that may run it, by the "Provisioning UDID" that `system_profiler SPHardwareDataType` prints, and your Apple Development certificate. Keep it outside the repository, since it names those Macs, and package with it:
+
+  ```sh
+  ./package.sh --no-dmg --identity "Apple Development: <name> (<ID>)" --profile <profile> <engine> <folder>
+  ```
+
 ## Release secrets
 
 [Secrets](releasing.md#secrets) lists them. A dry run (`gh workflow run release.yml -f release-type=auto -f dry-run=true`) uses every one but the deploy key, so it shows whether the others work.

@@ -467,7 +467,7 @@
        ":global_keyboard_shortcuts_mac",
        "//chrome/browser/apps/app_shim",
        "//chrome/browser/mac",
-@@ -4663,6 +4664,94 @@
+@@ -4663,6 +4664,96 @@
    sources = []
  }
  
@@ -499,6 +499,8 @@
 +      "clair/clair_pin_store.mm",
 +      "clair/clair_profiles.h",
 +      "clair/clair_profiles.mm",
++      "clair/clair_sidebar_records.h",
++      "clair/clair_sidebar_records.mm",
 +      "clair/clair_space_store.h",
 +      "clair/clair_space_store.mm",
 +      "clair/clair_space_tabs.h",

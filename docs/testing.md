@@ -250,6 +250,7 @@ A pull request's own run builds nothing on a Mac, so a Swift error or a failing 
 - **A view:** `tests/probe/resize-walk.sh` and `tests/probe/compare.sh`, with the states and modes it touches.
 - **A script:** its `*.test.sh`, and `shellcheck -S warning`.
 - **A runtime test:** build the suite, and leave running it to the night: `xcodebuild -project tests/runtime/ClairRuntimeTests.xcodeproj -scheme ClairRuntimeTests -destination "platform=macOS,arch=arm64" build-for-testing`.
+- **iCloud:** by hand, on a Mac signed in to iCloud and listed in Clair's development provisioning profile, with a Clair packaged with that profile ([Apple's developer account](setup.md#apples-developer-account)). An ad hoc build can't use iCloud. A virtual machine works if it was created on macOS 15 or later. An ad hoc build syncs through a folder instead, which two copies can share: launch each with `CLAIR_TEST_SYNC_FOLDER=<folder>`. What one Mac hears from another needs a second device, and push notifications need two physical Macs, since none arrives in a virtual machine.
 
 ## When to add a test
 

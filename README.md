@@ -86,7 +86,7 @@ A change to a patch, to `engine/overlay/` or to `native/ClairHost.h` needs a new
 | infra              | services outside GitHub that the project runs, as code: the nightly checks' clock      |
 | native             | the native interface, ClairUI, and its contract with Chromium                          |
 | openspec           | specs and change proposals that plan the work                                          |
-| resources          | icon and logos, disk image layout and signing entitlements                             |
+| resources          | icon and logos, disk image layout, signing entitlements and CloudKit's schema          |
 | scripts            | engine, packaging, release and development tooling, with tests                         |
 | tests              | the runtime suite, and tooling for driving Clair and Dia side by side                  |
 | ungoogled-chromium | the ungoogled-chromium release the engine is built from, as a submodule                |

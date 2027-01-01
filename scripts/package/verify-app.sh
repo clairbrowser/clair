@@ -12,8 +12,8 @@
 # - Version and updates: the short version, an integer build number, the feed URL
 #   and a public EdDSA key; and AppKit's observation tracking turned on.
 # - Signing: strict signatures, Clair's team, the hardened runtime, Gatekeeper's
-#   notarized verdict, a stapled ticket, Clair's own EdDSA key, and no non-official
-#   mark.
+#   notarized verdict, a stapled ticket, Clair's own EdDSA key, no non-official
+#   mark, and the iCloud and push entitlements with the profile that allows them.
 #
 # Options:
 #   --version <x.y.z>  the version to expect (default: version.txt). A release
@@ -31,6 +31,7 @@ bundle_id="com.clairbrowser.clair"
 min_system_version="15.6"
 feed_url="https://github.com/clairbrowser/clair/raw/main/.sparkle/appcast.xml"
 team_id="TCQ6328PP6"
+container="iCloud.com.clairbrowser.clair"
 
 usage() {
   sed -n '/^#   verify-app.sh/,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -275,6 +276,32 @@ if $signing; then
     pass "not marked as a non-official package"
   else
     fail "marked ClairNonOfficialPackage, which turns on ClairUI's test overrides"
+  fi
+
+  # Without the profile, macOS wouldn't launch an app with these entitlements;
+  # without the entitlements, Clair couldn't sync.
+  claimed="$(codesign -d --entitlements - --xml "$app" 2>/dev/null)"
+  entitlement() {
+    plutil -extract "${1//./\\.}" "$2" -o - - <<<"$claimed" 2>/dev/null
+  }
+  if [[ "$(entitlement com.apple.application-identifier raw)" == "$team_id.$bundle_id" \
+      && "$(entitlement com.apple.developer.icloud-container-identifiers json)" == "[\"$container\"]" \
+      && "$(entitlement com.apple.developer.icloud-services json)" == '["CloudKit"]' \
+      && "$(entitlement com.apple.developer.icloud-container-environment raw)" == Production \
+      && "$(entitlement com.apple.developer.aps-environment raw)" == production ]]; then
+    pass "signed for iCloud and push notifications, in Production"
+  else
+    fail "not signed for $container and push notifications in Production"
+  fi
+  # Its extraction writes codesign0, the signing certificate, beside the prefix.
+  certificates="$(mktemp -d "${TMPDIR:-/tmp}/clair-verify.XXXXXX")"
+  codesign -d --extract-certificates="$certificates/codesign" "$app" 2>/dev/null
+  certificate="$(shasum -a 1 "$certificates/codesign0" 2>/dev/null | cut -d ' ' -f 1)"
+  rm -rf "$certificates"
+  if problem="$("$root/scripts/package/provisioning-profile.sh" check "$app/Contents/embedded.provisionprofile" "$certificate" 2>&1)"; then
+    pass "the embedded provisioning profile allows it, and lists the signing certificate"
+  else
+    fail "the embedded provisioning profile: ${problem#provisioning-profile: }"
   fi
 
   if [[ -n "$dmg" ]]; then

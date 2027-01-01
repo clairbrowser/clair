@@ -200,6 +200,7 @@ jobs:
             echo "KEYCHAIN=$RUNNER_TEMP/clair-signing.keychain-db"
             echo "SEARCH_LIST=$RUNNER_TEMP/keychain-search-list"
             echo "AC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8"
+            echo "PROFILE_PATH=$RUNNER_TEMP/Clair.provisionprofile"
             echo "ENGINE_DIR=$RUNNER_TEMP/engine"
             echo "PACKAGE_DIR=$RUNNER_TEMP/package"
             echo "DIST=$RUNNER_TEMP/dist"
@@ -218,6 +219,15 @@ jobs:
           (umask 077 && printf '%s' "$AC_API_KEY_P8_BASE64" | base64 -D >"$AC_KEY_PATH")
           [[ -s "$AC_KEY_PATH" ]] || { echo "::error::AC_API_KEY_P8_BASE64 decoded to an empty file"; exit 1; }
 
+      # Lets the release use iCloud and push notifications. Not confidential:
+      # every copy of Clair has it.
+      - name: Prepare the provisioning profile
+        env:
+          DEVELOPER_ID_PROFILE_BASE64: ${{ secrets.DEVELOPER_ID_PROFILE_BASE64 }}
+        run: |
+          printf '%s' "$DEVELOPER_ID_PROFILE_BASE64" | base64 -D >"$PROFILE_PATH"
+          [[ -s "$PROFILE_PATH" ]] || { echo "::error::DEVELOPER_ID_PROFILE_BASE64 is missing or decoded to an empty file"; exit 1; }
+
       - name: Check the credentials
         id: credentials
         env:
@@ -225,7 +235,7 @@ jobs:
           AC_API_ISSUER_ID: ${{ secrets.AC_API_ISSUER_ID }}
         run: |
           ./scripts/release/check-release-credentials.sh --keychain "$KEYCHAIN" --key "$AC_KEY_PATH" \
-            --key-id "$AC_API_KEY_ID" --issuer "$AC_API_ISSUER_ID" >> "$GITHUB_OUTPUT"
+            --key-id "$AC_API_KEY_ID" --issuer "$AC_API_ISSUER_ID" --profile "$PROFILE_PATH" >> "$GITHUB_OUTPUT"
 
       - name: Download the engine
         env:
@@ -245,7 +255,7 @@ jobs:
           AC_API_ISSUER_ID: ${{ secrets.AC_API_ISSUER_ID }}
         run: |
           ./package.sh --version "$VERSION" --build "$BUILD" \
-            --identity "$IDENTITY" --keychain "$KEYCHAIN" \
+            --identity "$IDENTITY" --keychain "$KEYCHAIN" --profile "$PROFILE_PATH" \
             --notary-key "$AC_KEY_PATH" --notary-key-id "$AC_API_KEY_ID" --notary-issuer "$AC_API_ISSUER_ID" \
             "$ENGINE_DIR/Clair-Chromium-Engine-$KEY-arm64.zip" "$PACKAGE_DIR"
 
@@ -279,7 +289,7 @@ jobs:
         run: |
           status=0
           ./scripts/release/release-keychain.sh delete "$KEYCHAIN" "$SEARCH_LIST" || status=$?
-          rm -rf "$AC_KEY_PATH" "$ENGINE_DIR" "$PACKAGE_DIR" "$DIST"
+          rm -rf "$AC_KEY_PATH" "$PROFILE_PATH" "$ENGINE_DIR" "$PACKAGE_DIR" "$DIST"
           exit "$status"
 
   publish:

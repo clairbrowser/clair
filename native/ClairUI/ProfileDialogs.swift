@@ -47,9 +47,6 @@ enum ProfileDialogs {
   static let newPlaceholder = String(
     localized: "Personal", bundle: #bundle,
     comment: "New Profile dialog: the example name shown in the empty name field.")
-  static let newFootnote = String(
-    localized: "Clair doesn't sync Profiles between computers.", bundle: #bundle,
-    comment: "New Profile dialog: the note under the name field.")
   static let newButton = String(
     localized: "Create Profile", bundle: #bundle,
     comment: "New Profile dialog: the button that creates the profile with the name typed.")
@@ -104,7 +101,7 @@ enum ProfileDialogs {
       title: newTitle, message: newMessage,
       content: AnyView(
         ProfileNameField(
-          state: state, question: newQuestion, placeholder: newPlaceholder, footnote: newFootnote,
+          state: state, question: newQuestion, placeholder: newPlaceholder,
           identifier: "clair.newProfileName")),
       buttons: [
         ClairDialogButton(
@@ -257,7 +254,6 @@ struct ProfileNameField: View {
   @Bindable var state: ProfileNameState
   var question: String?
   let placeholder: String
-  var footnote: String?
   let identifier: String
 
   var body: some View {
@@ -270,11 +266,6 @@ struct ProfileNameField: View {
         .font(.system(size: 14))
         .onSubmit { state.onSubmit?() }
         .accessibilityIdentifier(identifier)
-      if let footnote {
-        Text(footnote)
-          .font(.system(size: 12))
-          .foregroundStyle(Color(nsColor: ClairDialogView.secondaryTextColor))
-      }
     }
   }
 }
