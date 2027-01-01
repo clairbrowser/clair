@@ -929,14 +929,16 @@ NSArray<NSString*>* StringArrayOf(const std::vector<std::string>& strings) {
   clair::ClairSidebarRecords::Get()->ForgetRemovals(ids);
 }
 
-- (BOOL)holdsAutomaticClosing {
+- (NSDate*)closesSyncedTabsUntil {
   CHECK([NSThread isMainThread]);
-  return clair::HoldsSyncedTabs();
+  const std::optional<base::Time> until = clair::SyncedTabsCloseUntil();
+  return until ? until->ToNSDate() : nil;
 }
 
-- (void)setHoldsAutomaticClosing:(BOOL)holds {
+- (void)setClosesSyncedTabsUntil:(NSDate*)until {
   CHECK([NSThread isMainThread]);
-  clair::HoldSyncedTabs(holds);
+  clair::CloseSyncedTabsUntil(
+      until ? std::optional(base::Time::FromNSDate(until)) : std::nullopt);
 }
 
 // --- Importing from another browser ---

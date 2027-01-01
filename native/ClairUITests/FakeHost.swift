@@ -171,7 +171,13 @@ final class FakeHost: NSObject, ClairHost {
   /// Every change applied, in order.
   private(set) var appliedChanges: [[String: Any]] = []
   var pageIcons: [String: Data] = [:]
-  var holdsAutomaticClosing = false
+  /// The items whose page is loaded, which keep the address and title it has.
+  var loadedItems: Set<String> = []
+  /// The items that can't be put yet, whatever is tried.
+  var itemsThatWait: Set<String> = []
+  /// Whether a profile can be made.
+  var canCreateProfiles = true
+  var closesSyncedTabsUntil: Date?
   private(set) var sidebarRemovals: [String] = []
   var keepsSidebarRemovals = false {
     didSet { if keepsSidebarRemovals != oldValue { sidebarRemovals = [] } }
@@ -205,12 +211,17 @@ final class FakeHost: NSObject, ClairHost {
     var waiting: [String] = []
     for var record in change["put"] as? [[String: Any]] ?? [] {
       let id = record["id"] as! String
-      if record["kind"] as? String == "tab", unreadSpaces.contains(record["space"] as? String ?? "") {
+      if itemsThatWait.contains(id)
+        || record["kind"] as? String == "tab" && unreadSpaces.contains(record["space"] as? String ?? "")
+      {
         waiting.append(id)
         continue
       }
       if let icon = record.removeValue(forKey: "iconData") as? String {
         pageIcons[id] = Data(base64Encoded: icon)
+      }
+      if loadedItems.contains(id), let page = sidebar[id] {
+        for key in ["url", "title"] { record[key] = page[key] }
       }
       sidebar[id] = record
     }
@@ -233,10 +244,10 @@ final class FakeHost: NSObject, ClairHost {
   }
 
   func setRecordID(_ recordID: String, forProfile profileID: ProfileID) -> Bool {
-    guard sidebar[recordID] == nil,
-      var record = sidebar.values.first(where: { $0["directory"] as? String == profileID })
-    else { return false }
+    guard var record = sidebar.values.first(where: { $0["directory"] as? String == profileID }) else { return false }
     let old = record["id"] as! String
+    if old == recordID { return true }
+    guard sidebar[recordID] == nil else { return false }
     sidebar[old] = nil
     record["id"] = recordID
     sidebar[recordID] = record
@@ -1924,7 +1935,7 @@ final class FakeHost: NSObject, ClairHost {
   func createProfile(named name: String, completion: @escaping (ProfileID?) -> Void) {
     commands.append("createProfile \(name)")
     let name = SpacesLogic.cleanName(name)
-    guard !name.isEmpty else {
+    guard !name.isEmpty, canCreateProfiles else {
       completion(nil)
       return
     }
@@ -1932,6 +1943,7 @@ final class FakeHost: NSObject, ClairHost {
       guard let self else { return }
       let profileID = "Profile \(nextProfile)"
       nextProfile += 1
+      put(["id": "new \(profileID)", "kind": "profile", "name": name, "directory": profileID])
       profiles.append(FakeProfile(id: profileID, name: name))
       profilesChanged()
       completion(profileID)

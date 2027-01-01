@@ -91,6 +91,15 @@ final class SidebarBackupTests {
     #expect(store.summaries().count == 1)
   }
 
+  /// A full disk, say, which has room again later that day.
+  @Test func aBackupThatFailedIsTriedAgainTheSameDay() async throws {
+    try Data().write(to: folder)
+    await backups.backUpForToday()
+    try FileManager.default.removeItem(at: folder)
+    await backups.backUpForToday()
+    #expect(store.summaries().count == 1)
+  }
+
   // MARK: The files
 
   @Test func sevenDailyBackupsAndFiveOthersAreKept() throws {
@@ -154,6 +163,30 @@ final class SidebarBackupTests {
     host.sidebar["r"] = ["id": "r", "kind": "profile", "name": "Personal", "directory": "Profile 2"]
     try await restoreNewest()
     #expect(host.sidebar["home"]?["profile"] as? String == "r")
+
+    host.sidebar["r"] = nil
+    host.canCreateProfiles = false
+    let applied = host.appliedChanges.count
+    await #expect(throws: SidebarBackups.RestoreError.noProfile) { try await self.restoreNewest() }
+    #expect(host.appliedChanges.count == applied)
+    host.canCreateProfiles = true
+    try await restoreNewest()
+    let made = try #require(host.sidebar.values.first { $0["kind"] as? String == "profile" })
+    #expect(made["name"] as? String == "Personal" && host.sidebar["home"]?["profile"] as? String == made["id"] as? String)
+  }
+
+  /// Waiting for a profile's window in vain isn't a restored sidebar.
+  @Test func aRestoreInPartSaysSo() async throws {
+    await backups.backUpForToday()
+    host.sidebar["news"] = nil
+    host.itemsThatWait = ["news"]
+    var whole: Bool?
+    backups.didRestore = { whole = $0 }
+    await #expect(throws: SidebarBackups.RestoreError.incomplete) { try await self.restoreNewest() }
+    #expect(whole == false)
+    host.itemsThatWait = []
+    try await restoreNewest()
+    #expect(whole == true && host.sidebar["news"] != nil)
   }
 
   @Test func nothingChangesWithoutABackupFirst() async throws {

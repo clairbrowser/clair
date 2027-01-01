@@ -240,23 +240,27 @@ void Unsplit(tabs::TabInterface* tab) {
 }
 
 // Makes `lead` and `trail` a split of two Today tabs, or changes the one they
-// are.
-void MakeSplit(tabs::TabInterface* lead,
+// are. Returns false when that has to wait: a window shows one of them, and the
+// other's page would load beside it. With `force` it doesn't wait.
+bool MakeSplit(tabs::TabInterface* lead,
                tabs::TabInterface* trail,
                double ratio,
-               const std::string& name) {
+               const std::string& name,
+               bool force) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(lead);
   if (!holder || !holder->splits() ||
-      holder != ClairBrowserWindow::HolderOf(trail) ||
-      holder->IsActiveRow(trail)) {
-    return;
+      holder != ClairBrowserWindow::HolderOf(trail)) {
+    return true;
   }
   if (ClairSplits::PartnerOf(lead) != trail) {
+    if (!force && (holder->IsActiveRow(lead) || holder->IsActiveRow(trail))) {
+      return false;
+    }
     Unsplit(lead);
     Unsplit(trail);
     if (!holder->splits()->Make(lead, trail, /*other_leading=*/false, ratio,
                                 /*focus=*/nullptr)) {
-      return;
+      return true;
     }
   } else {
     if (!ClairSplits::IsLeading(lead)) {
@@ -265,6 +269,7 @@ void MakeSplit(tabs::TabInterface* lead,
     holder->splits()->SetRatio(lead, ratio);
   }
   holder->space_tabs()->SetSplitName(lead, name);
+  return true;
 }
 
 // Puts an unloaded tab at `url` in the place of `tab`, whose page isn't loaded
@@ -279,7 +284,8 @@ tabs::TabInterface* ReplaceUnloaded(tabs::TabInterface* tab,
     return tab;
   }
   tabs::TabInterface* replacement =
-      AddUnloadedTodayTab(holder, url, title, lists->LookOf(tab), space);
+      AddUnloadedTodayTab(holder, url, title, lists->LookOf(tab), space,
+                          /*any_page=*/false);
   if (!replacement) {
     return tab;
   }
@@ -299,7 +305,7 @@ tabs::TabInterface* ReplaceUnloaded(tabs::TabInterface* tab,
   }
   if (partner) {
     MakeSplit(leading ? replacement : partner, leading ? partner : replacement,
-              ratio, name);
+              ratio, name, /*force=*/true);
   }
   return replacement;
 }
@@ -475,7 +481,9 @@ class Change {
     }
     ClairSpaceTabs* lists = member->space_tabs();
     if (!tab) {
-      tab = AddUnloadedTodayTab(member, url, title, LookIn(record), space);
+      // A backup also has this Mac's own pages, such as an extension's.
+      tab = AddUnloadedTodayTab(member, url, title, LookIn(record), space,
+                                /*any_page=*/force_);
       if (!tab) {
         return;
       }
@@ -515,7 +523,7 @@ class Change {
     const base::Time used = base::Time::FromMillisecondsSinceUnixEpoch(
         record.FindDouble(kUsed).value_or(0));
     if (used > ClairSpaceTabs::LastUsed(contents)) {
-      ClairSpaceTabs::SetRestoredLastUsed(contents, used);
+      lists->SetLastUsed(contents, used);
     }
     lists->TabChanged(contents);
     lists->ListChanged(space);
@@ -536,8 +544,10 @@ class Change {
       return;
     }
     if (tabs::TabInterface* other = TabWithRecordID(StringOf(*split, kWith))) {
-      MakeSplit(tab, other, split->FindDouble(kRatio).value_or(0.5),
-                StringOf(*split, kName));
+      if (!MakeSplit(tab, other, split->FindDouble(kRatio).value_or(0.5),
+                     StringOf(*split, kName), force_)) {
+        waiting_.Append(StringOf(record, kID));
+      }
     }
   }
 
@@ -752,10 +762,11 @@ tabs::TabInterface* TabWithRecordID(const std::string& id) {
     return nullptr;
   }
   for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
-    if (!lists->is_regular()) {
-      continue;
-    }
     for (const std::string& space : lists->SpacesWithTabs()) {
+      // One an extension moved to a blank window left the sidebar.
+      if (!lists->IsUserSpace(space)) {
+        continue;
+      }
       for (tabs::TabInterface* tab : lists->TabsIn(space)) {
         if (ClairSpaceTabs::RecordIDOf(tab->GetContents()) == id) {
           return tab;

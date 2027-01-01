@@ -44,7 +44,6 @@ final class CloudKitTransport: SyncTransport {
   private var engine: CKSyncEngine?
   private var bridge: Bridge?
   private var zone: CKRecordZone.ID?
-  private var hasCheckedIndex = false
   /// When iCloud took each item this launch saved. A fetch that began before
   /// may still bring the one it replaced.
   private var savedAt: [String: Date] = [:]
@@ -55,6 +54,18 @@ final class CloudKitTransport: SyncTransport {
     var engine: CKSyncEngine.State.Serialization?
     /// How far into the zone's changes this Mac is, archived.
     var token: Data?
+    /// Items whose change came with an error, to ask for again: the token is
+    /// past them.
+    var failed: Set<String>?
+  }
+
+  /// Zones this Mac made or replaced that may still be in iCloud, unused. Only
+  /// these are deleted: one this Mac doesn't know may be another's, filled and
+  /// about to be used.
+  private static let leftoversKey = "ClairSyncLeftoverZones"
+  private var leftovers: [String] {
+    get { UserDefaults.standard.stringArray(forKey: Self.leftoversKey) ?? [] }
+    set { UserDefaults.standard.set(newValue.isEmpty ? nil : newValue, forKey: Self.leftoversKey) }
   }
 
   // MARK: Once
@@ -110,6 +121,7 @@ final class CloudKitTransport: SyncTransport {
   func replace(_ old: SyncIndex?, with records: [SyncRecord]) async throws -> (SyncIndex, [SyncRecord]) {
     let index = SyncIndex(zone: Self.zonePrefix + UUID().uuidString)
     let zone = CKRecordZone.ID(zoneName: index.zone)
+    leftovers += [index.zone]
     do {
       _ = try await database.modifyRecordZones(
         saving: [CKRecordZone(zoneID: Self.indexZone), CKRecordZone(zoneID: zone)], deleting: [])
@@ -134,10 +146,11 @@ final class CloudKitTransport: SyncTransport {
       } catch let error as CKError where error.code == .serverRecordChanged {
         throw SyncIndexChanged()
       }
-      try? await deleteZones { $0 != Self.indexZone && $0 != zone }
+      if let old { leftovers += [old.zone] }
+      await deleteLeftovers()
       return (index, saved)
     } catch {
-      try? await deleteZones { $0 == zone }
+      await deleteLeftovers()
       throw error is SyncIndexChanged ? error : Self.problem(error)
     }
   }
@@ -150,6 +163,20 @@ final class CloudKitTransport: SyncTransport {
       try await deleteZones { _ in true }
     } catch {
       throw Self.problem(error)
+    }
+  }
+
+  /// Deletes the leftovers, except the zone in use: an answer that got lost may
+  /// have been that a replacement took effect. What can't be deleted now is
+  /// tried again with the next replacement.
+  private func deleteLeftovers() async {
+    do {
+      let current = try await index()?.zone
+      let unused = Set(leftovers).subtracting([current].compactMap { $0 })
+      if !unused.isEmpty { try await deleteZones { unused.contains($0.zoneName) } }
+      leftovers = []
+    } catch {
+      NativeLayer.logger.error("iCloud sync: an unused zone wasn't deleted: \(error, privacy: .public)")
     }
   }
 
@@ -169,7 +196,6 @@ final class CloudKitTransport: SyncTransport {
   func start(zone: String, state: Data?) {
     stop()
     self.zone = CKRecordZone.ID(zoneName: zone)
-    hasCheckedIndex = false
     let bridge = Bridge(self)
     self.bridge = bridge
     saved = state.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
@@ -195,10 +221,11 @@ final class CloudKitTransport: SyncTransport {
     guard let engine else { return }
     let waiting = engine.state.pendingRecordZoneChanges.count
     NativeLayer.logger.info("iCloud sync: asking, with \(waiting) changes waiting")
-    // Once for each launch.
-    if !hasCheckedIndex { await checkIndex() }
-    guard engine === self.engine else { return }
     do {
+      // Each time: another Mac may have replaced the sidebar and not been able to
+      // delete this zone, which then looks as if nothing changed.
+      try await checkIndex()
+      guard engine === self.engine else { return }
       try await fetchZone()
       guard engine === self.engine else { return }
       delegate?.didFinishFetching()
@@ -234,36 +261,69 @@ final class CloudKitTransport: SyncTransport {
         token = nil
         continue
       } catch let error as CKError where [.zoneNotFound, .userDeletedZone].contains(error.code) {
-        await checkIndex()
+        try await checkIndex()
+        // Still the one in use: nothing was fetched.
+        if zone == self.zone { throw error }
         return
       }
       guard zone == self.zone else { return }
-      let changed = page.modificationResultsByID.values.compactMap { try? $0.get().record }.filter(isCurrent)
-        .compactMap(Self.item(from:))
+      var failed = saved.failed ?? []
+      var records: [CKRecord] = []
+      for (id, result) in page.modificationResultsByID {
+        switch result {
+        case .success(let modification):
+          records.append(modification.record)
+          failed.remove(id.recordName)
+        case .failure: failed.insert(id.recordName)
+        }
+      }
+      failed.subtract(page.deletions.map(\.recordID.recordName))
+      let changed = records.filter(isCurrent).compactMap(Self.item(from:))
       let removed = page.deletions.map(\.recordID.recordName)
       NativeLayer.logger.info("iCloud sync: found \(changed.count) records, \(removed.count) deleted")
       if !changed.isEmpty || !removed.isEmpty { delegate?.didFetch(changed: changed, removed: removed) }
       token = page.changeToken
       // Only once the delegate has them.
       saved.token = try? NSKeyedArchiver.archivedData(withRootObject: page.changeToken, requiringSecureCoding: true)
+      saved.failed = failed.isEmpty ? nil : failed
       saveState()
-      if !page.moreComing { return }
+      if !page.moreComing { break }
     }
+    try await fetchFailed(in: zone)
+  }
+
+  /// Asks again for what came with an error before. One that goes on failing
+  /// holds up nothing else.
+  private func fetchFailed(in zone: CKRecordZone.ID) async throws {
+    guard let failed = saved.failed else { return }
+    let ids = failed.prefix(Self.batchSize).map { CKRecord.ID(recordName: $0, zoneID: zone) }
+    let results = try await database.records(for: ids)
+    guard zone == self.zone else { return }
+    var left = failed
+    var records: [CKRecord] = []
+    for (id, result) in results {
+      switch result {
+      case .success(let record):
+        records.append(record)
+        left.remove(id.recordName)
+      case .failure(let error as CKError) where error.code == .unknownItem: left.remove(id.recordName)
+      case .failure(let error):
+        NativeLayer.logger.error("iCloud sync: an item can't be fetched: \(error, privacy: .public)")
+      }
+    }
+    let changed = records.filter(isCurrent).compactMap(Self.item(from:))
+    if !changed.isEmpty { delegate?.didFetch(changed: changed, removed: []) }
+    saved.failed = left.isEmpty ? nil : left
+    saveState()
   }
 
   /// Tells whether another sidebar is in use now, or none. A change to the index
   /// comes as any other does, but one that came while this Mac didn't listen, or
   /// with its zone gone, may not.
-  private func checkIndex() async {
+  private func checkIndex() async throws {
     let engine = engine
-    do {
-      let index = try await index()
-      guard engine === self.engine else { return }
-      hasCheckedIndex = true
-      delegate?.indexDidChange(index)
-    } catch {
-      if engine === self.engine { await meet(error) }
-    }
+    let index = try await index()
+    if engine === self.engine { delegate?.indexDidChange(index) }
   }
 
   /// Says what is wrong, unless it's only some of the records, whose errors
@@ -345,7 +405,7 @@ final class CloudKitTransport: SyncTransport {
         gone.append(failure.record.recordID.recordName)
       case .zoneNotFound, .userDeletedZone:
         // Replaced or deleted, which the index tells apart.
-        await checkIndex()
+        do { try await checkIndex() } catch { await meet(error) }
         return
       default:
         delegate?.didMeet(Self.problem(failure.error))

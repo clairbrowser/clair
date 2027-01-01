@@ -71,6 +71,8 @@ struct SyncCard: View {
     _ status: SyncController.Status, notice: SyncController.Notice?, isSupported: Bool
   ) -> String? {
     guard isSupported else { return text(.unsupported) }
+    // Another Mac's sidebar waits, whatever else goes on.
+    if notice == .noBackup, status != .turningOn { return noBackup }
     switch status {
     case .turningOn:
       return String(
@@ -99,13 +101,22 @@ struct SyncCard: View {
           localized: "Sync was turned off because the sidebar was deleted from iCloud. This Mac keeps its own.",
           bundle: #bundle,
           comment: "Settings › General, under Sync with iCloud, after another Mac deleted what was in iCloud.")
-      case .noBackup:
+      case .replacedElsewhere:
         return String(
-          localized: "This Mac's sidebar couldn't be backed up, so nothing was changed.", bundle: #bundle,
-          comment: "Settings › General, under Sync with iCloud, when the sidebar couldn't be saved before replacing it.")
+          localized: "iCloud's sidebar changed before this Mac's could replace it. Turn sync on again to choose.",
+          bundle: #bundle,
+          comment: """
+            Settings › General, under Sync with iCloud, when sync turned itself off: the user chose to replace the \
+            sidebar in iCloud while offline, and another Mac put a different one there first.
+            """)
+      case .noBackup: return noBackup
       }
     }
   }
+
+  private static let noBackup = String(
+    localized: "This Mac's sidebar couldn't be backed up, so nothing was changed.", bundle: #bundle,
+    comment: "Settings › General, under Sync with iCloud, when the sidebar couldn't be saved before replacing it.")
 
   static func text(_ problem: SyncProblem, isOn: Bool = false) -> String {
     switch problem {
@@ -138,9 +149,13 @@ struct SyncCard: View {
         localized: "Update Clair to sync. Another Mac uses a newer version.", bundle: #bundle,
         comment: "Settings › General, under Sync with iCloud, when a newer Clair wrote what is in iCloud.")
     case .failed:
-      String(
-        localized: "Something went wrong with iCloud. Clair will try again.", bundle: #bundle,
-        comment: "Settings › General, under Sync with iCloud, after an error with no explanation the user could use.")
+      isOn
+        ? String(
+          localized: "Something went wrong with iCloud. Clair will try again.", bundle: #bundle,
+          comment: "Settings › General, under Sync with iCloud, after an error with no explanation the user could use.")
+        : String(
+          localized: "Something went wrong with iCloud. Try again later.", bundle: #bundle,
+          comment: "Settings › General, under Sync with iCloud, when turning sync on failed with no explanation.")
     }
   }
 }

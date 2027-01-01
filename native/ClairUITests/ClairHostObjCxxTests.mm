@@ -52,10 +52,10 @@
 }
 - (void)forgetSidebarRemovals:(NSArray<NSString*>*)itemIDs {
 }
-- (BOOL)holdsAutomaticClosing {
-  return NO;
+- (NSDate*)closesSyncedTabsUntil {
+  return nil;
 }
-- (void)setHoldsAutomaticClosing:(BOOL)holds {
+- (void)setClosesSyncedTabsUntil:(NSDate*)until {
 }
 - (void)updateWillInstallOnQuit {
 }

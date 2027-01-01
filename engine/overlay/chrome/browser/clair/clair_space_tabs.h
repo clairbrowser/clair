@@ -328,6 +328,8 @@ class ClairSpaceTabs : public base::SupportsUserData::Data,
   // use just now: records the time in its tag and, for a regular profile, in
   // its session.
   void MarkInUse(content::WebContents* contents);
+  // The same with the time another Mac used it.
+  void SetLastUsed(content::WebContents* contents, base::Time time);
 
   // What to push at the end of this run-loop turn.
   void ListChanged(const std::string& space);

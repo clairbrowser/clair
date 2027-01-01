@@ -890,8 +890,13 @@ void ClairSpaceTabs::MarkInUse(content::WebContents* contents) {
   if (!contents || IsPlaceholder(contents)) {
     return;
   }
+  SetLastUsed(contents, base::Time::Now());
+}
+
+void ClairSpaceTabs::SetLastUsed(content::WebContents* contents,
+                                 base::Time time) {
   SpaceTag* tag = EnsureTag(contents);
-  tag->last_used = base::Time::Now();
+  tag->last_used = time;
   tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(contents);
   BrowserWindowInterface* browser =
       tab ? tab->GetBrowserWindowInterface() : nullptr;
@@ -1640,6 +1645,13 @@ std::vector<ClairSpaceTabs::RecordRow> ClairSpaceTabs::RecordRows(
       continue;
     }
     SpaceTag* tag = EnsureTag(contents);
+    // Another Mac pinned it in another profile, where it's about to reopen as
+    // the pin's page.
+    if (const clair::Pin* pin = pins->Find(tag->record_id);
+        pin && !clair::BoundTabOf(pin->id) &&
+        pins->ProfileOf(*pin) != clair::ClairProfiles::IDOf(profile_)) {
+      continue;
+    }
     if (tag->record_id.empty() || pins->Find(tag->record_id) ||
         !seen.insert(tag->record_id).second) {
       tag->record_id = base::Uuid::GenerateRandomV4().AsLowercaseString();
@@ -3447,8 +3459,14 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
               // and icon.
               ClairSpaceTabs* lists =
                   ClairSpaceTabs::ForWebContents(row->GetContents());
-              const std::string pin =
-                  lists ? lists->PinOf(row) : std::string();
+              std::string pin = lists ? lists->PinOf(row) : std::string();
+              // A Today tab another Mac pinned here binds to that pin.
+              if (const Pin* record = ClairPinStore::Get()->Find(
+                      ClairSpaceTabs::RecordIDOf(row->GetContents()));
+                  pin.empty() && record && !BoundTabOf(record->id) &&
+                  ClairPinStore::Get()->ProfileOf(*record) == profile) {
+                pin = record->id;
+              }
               const TabLook look =
                   lists && pin.empty() ? lists->LookOf(row) : TabLook();
               // The profile is loaded, so the member comes at once.
@@ -3473,7 +3491,8 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                             row && !pin.empty()) {
                           if (ClairSpaceTabs* lists =
                                   ClairSpaceTabs::ForWebContents(
-                                      row->GetContents())) {
+                                      row->GetContents());
+                              lists && !lists->PinOf(row).empty()) {
                             lists->UnbindForReopen(row);
                           }
                         }
@@ -3986,10 +4005,29 @@ void BoundTabMoved(tabs::TabHandle handle, const Pin* record) {
   }
 }
 
-// The bound tabs of `pins`, which moved together from `old_profile` to `space`,
-// or to the favorites when it's empty, follow them. In another profile they
-// reopen there, bound to their pins, all at once, so a split's are a split
-// again.
+// Closes the page of an item that is another profile's favorite now. A page
+// can't change profile, and a favorite has no Space for a window to follow it
+// to: the favorite opens it again there.
+void ClosePageOfFavorite(tabs::TabHandle handle) {
+  tabs::TabInterface* tab = handle.Get();
+  ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
+  ClairSpaceTabs* lists =
+      tab ? ClairSpaceTabs::ForWebContents(tab->GetContents()) : nullptr;
+  if (!holder || !lists) {
+    return;
+  }
+  if (!lists->PinOf(tab).empty()) {
+    lists->UnbindForReopen(tab);
+  }
+  if (holder->IsActiveRow(tab)) {
+    holder->ShowNoTab(/*command_bar=*/false);
+  }
+  CloseReopened(handle);
+}
+
+// The tabs of `pins`, which moved together from `old_profile` to `space`, or to
+// the favorites when it's empty, follow them. In another profile they reopen
+// there, bound to their pins, all at once, so a split's are a split again.
 void BoundTabsMoved(
     const std::vector<std::pair<std::string, tabs::TabHandle>>& pins,
     const std::string& space,
@@ -3999,7 +4037,9 @@ void BoundTabsMoved(
   for (const auto& [pin, handle] : pins) {
     const Pin* record = store->Find(pin);
     if (record && store->ProfileOf(*record) != old_profile) {
-      if (handle.Get()) {
+      if (space.empty()) {
+        ClosePageOfFavorite(handle);
+      } else if (handle.Get()) {
         reopening.push_back(handle);
       }
       continue;
@@ -4093,23 +4133,25 @@ void ApplyPinRecords(std::vector<Folder> folders,
                                                                   each.tab);
     }
   }
-  for (const auto& [places, tabs] : moved) {
-    BoundTabsMoved(tabs, places.first, places.second);
-  }
-  // A Today tab another Mac pinned stays open, as the pin's.
+  // A Today tab another Mac pinned stays open, as the pin's, or moves with it
+  // to the pin's profile.
   for (const std::string& pin : added) {
     const Pin* record = store->Find(pin);
-    Profile* profile =
-        record ? ClairProfiles::Get()->LoadedProfile(store->ProfileOf(*record))
-               : nullptr;
-    if (!profile) {
+    tabs::TabInterface* tab = TabWithRecordID(pin);
+    if (!record || !tab) {
       continue;
     }
-    ClairSpaceTabs* lists = ClairSpaceTabs::ForProfile(profile);
-    if (tabs::TabInterface* tab = TabWithRecordID(pin);
-        tab && ClairSpaceTabs::ForWebContents(tab->GetContents()) == lists) {
+    ClairSpaceTabs* lists = ClairSpaceTabs::ForWebContents(tab->GetContents());
+    const std::string profile = ClairProfiles::IDOf(lists->profile());
+    if (store->ProfileOf(*record) == profile) {
       lists->BindToPin(tab, pin);
+    } else {
+      moved[{record->container.space, profile}].emplace_back(pin,
+                                                             tab->GetHandle());
     }
+  }
+  for (const auto& [places, tabs] : moved) {
+    BoundTabsMoved(tabs, places.first, places.second);
   }
 }
 
@@ -4460,6 +4502,11 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
       } else {
         tab = OpenTabInSpace(home, pins[i]->url, space, at, std::string(),
                              pins[i]->look, last_active[i]);
+        // Unpinned, it's the same item in the sidebar's records, as in Unbind.
+        if (tab) {
+          ClairSpaceTabs::SetRecordTag(tab->GetContents(), pins[i]->id,
+                                       std::string());
+        }
         lists->TabOpened(tab);
       }
       if (tab) {
@@ -4500,8 +4547,12 @@ void Unpin(ClairBrowserWindow* window, const std::string& pin, int index) {
   const GURL url = record->url;
   const TabLook look = record->look;
   store->Remove(pin, /*remember=*/false);
-  lists->TabOpened(
-      OpenTabInSpace(window, url, space, index, std::string(), look));
+  tabs::TabInterface* opened =
+      OpenTabInSpace(window, url, space, index, std::string(), look);
+  if (opened) {
+    ClairSpaceTabs::SetRecordTag(opened->GetContents(), pin, std::string());
+  }
+  lists->TabOpened(opened);
 }
 
 bool SplitPinWithTab(ClairBrowserWindow* window,

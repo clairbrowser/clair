@@ -56,7 +56,7 @@ final class SyncControllerTests {
     deinit {
       // Whatever the state's file was still to be written with.
       store.flush()
-      UserDefaults.standard.removePersistentDomain(forName: suite)
+      UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
       try? FileManager.default.removeItem(at: folder)
     }
 
@@ -68,6 +68,15 @@ final class SyncControllerTests {
 
     func text(_ id: String, _ key: String = "name") -> String? { host.sidebar[id]?[key] as? String }
     var ids: Set<String> { Set(host.sidebar.keys) }
+    /// Whether an idle tab may close by itself now.
+    var closesTabs: Bool { host.closesSyncedTabsUntil.map { date <= $0 } ?? true }
+
+    /// Quits and launches again.
+    func relaunch() async {
+      store.flush()
+      makeController()
+      await sync.start()
+    }
   }
 
   let cloud = FakeCloud()
@@ -154,17 +163,61 @@ final class SyncControllerTests {
     #expect(a.backups.store.latest()?.reason == .beforeSync)
   }
 
-  /// "The connection drops".
-  @Test func aReplacementThatStopsHalfwayChangesNothing() async {
+  /// "The connection drops": nothing changes elsewhere, and it's finished later,
+  /// after a relaunch too.
+  @Test func aReplacementThatStopsHalfwayIsFinishedLater() async {
     await a.sync.turnOn()
     let before = cloud.current
     b.answer = .replaceCloud
     b.transport.dropsReplacement = true
     await b.sync.turnOn()
-    #expect(!b.sync.isOn && b.sync.notice == .problem(.offline))
-    #expect(cloud.current == before)
+    #expect(b.sync.isOn && b.sync.status == .problem(.offline))
     await a.meet()
-    #expect(a.ids.contains("home"))
+    #expect(cloud.current == before && a.ids.contains("home"))
+    await b.relaunch()
+    await b.sync.settle()
+    #expect(cloud.current == before)
+    b.transport.dropsReplacement = false
+    await b.meet()
+    #expect(b.questions == 1 && Set(cloud.current.keys) == ["q", "mine", "own", "settings"])
+    await meet()
+    #expect(a.ids.isSuperset(of: ["mine", "own"]) && b.sync.status == .upToDate)
+  }
+
+  /// The user chose to replace the sidebar they were asked about, and no other.
+  @Test func anotherSidebarIsntReplacedWithoutAsking() async {
+    await a.sync.turnOn()
+    b.answer = .replaceCloud
+    b.transport.dropsReplacement = true
+    await b.sync.turnOn()
+    b.transport.dropsReplacement = false
+    await a.sync.deleteFromCloud()
+    await a.sync.turnOn()
+    await b.meet()
+    #expect(!b.sync.isOn && b.sync.notice == .replacedElsewhere && cloud.current["home"] != nil)
+  }
+
+  /// Turning it off ends an upload under way, which would turn it on again.
+  @Test func turningItOffDuringAnUploadKeepsItOff() async {
+    a.transport.whileReplacing = { [a] in a.sync.turnOff() }
+    await a.sync.turnOn()
+    await a.meet()
+    #expect(!a.sync.isOn && a.sync.status == .off && !a.transport.isRunning && !a.host.keepsSidebarRemovals)
+    #expect(!a.defaults.bool(forKey: SyncController.preferenceKey))
+  }
+
+  /// A Space can't come without its profile, and what is here mustn't go for it.
+  @Test func withoutAProfileICloudsIsntUsed() async {
+    a.host.sidebar["c"] = ["id": "c", "kind": "profile", "name": "Client", "directory": "Profile 1"]
+    a.edit("work", "profile", "c")
+    await a.sync.turnOn()
+    b.answer = .useCloud
+    b.host.canCreateProfiles = false
+    await b.sync.turnOn()
+    #expect(!b.sync.isOn && b.sync.notice == .problem(.failed) && b.ids.isSuperset(of: ["mine", "own"]))
+    b.host.canCreateProfiles = true
+    await b.sync.turnOn()
+    #expect(b.sync.isOn && b.text("work", "profile") == "c" && b.text("c") == "Client")
   }
 
   @Test func cancellingChangesNothing() async {
@@ -286,6 +339,84 @@ final class SyncControllerTests {
     #expect(a.ids.isSuperset(of: ["mail", "star"]) && b.ids.isSuperset(of: ["mail", "star"]))
   }
 
+  /// The file with the state is lost, and the Mac is offline at launch.
+  @Test func withoutItsStateAMacTakesUpSyncOnceOnline() async {
+    await connect()
+    a.edit("mail", "name", "Post")
+    await a.meet()
+    b.store.delete()
+    b.transport.problem = .offline
+    await b.relaunch()
+    #expect(b.sync.isOn && b.sync.status == .problem(.offline) && !b.closesTabs)
+    b.transport.problem = nil
+    await b.meet()
+    #expect(b.text("mail") == "Post" && b.sync.status == .upToDate && b.closesTabs)
+    // "A format too new", with nothing to compare it with.
+    b.store.delete()
+    cloud.index?.version = SidebarRecord.version + 1
+    let applied = b.host.appliedChanges.count
+    await b.relaunch()
+    #expect(b.sync.status == .problem(.needsUpdate) && b.host.appliedChanges.count == applied)
+  }
+
+  /// A tab closed while it's first being sent: iCloud takes it after the user has
+  /// closed it, and it mustn't come back.
+  @Test func aTabClosedAsItIsFirstSentStaysClosed() async {
+    await connect()
+    a.host.put(tab("brief", space: "home", order: "a3"))
+    a.transport.whileSending = { [a] in
+      if a.ids.contains("brief") { a.host.remove("brief") }
+      a.sync.look()
+    }
+    await meet()
+    await meet()
+    #expect(!a.ids.contains("brief") && !b.ids.contains("brief") && cloud.current["brief"] == nil)
+  }
+
+  /// What comes in parts: an item before its folder, and half of a swap.
+  @Test func whatComesInPartsEndsInItsPlace() {
+    var state = SyncState()
+    let space = SidebarRecord(id: "s", kind: .space, fields: ["profile": .string("p"), "order": .string("a0")])
+    let pin = SidebarRecord(
+      id: "x", kind: .pin, fields: ["space": .string("s"), "folder": .string("f"), "order": .string("a0")])
+    for record in [SidebarRecord(id: "p", kind: .profile), space, pin] { state.receive(record, tag: nil) }
+    #expect(!state.change(isComplete: false).put.contains { $0.id == "x" })
+    // The other Mac sends the folder later: until then, the pin is at the top.
+    #expect(state.change(isComplete: true).put.contains { $0.id == "x" })
+    var placed = pin
+    placed["folder"] = nil
+    state.applied(
+      put: ["p", "s", "x"], removed: [], result: .init(), snapshot: SidebarSnapshot(records: ["x": placed]))
+    state.receive(SidebarRecord(id: "f", kind: .folder, fields: ["space": .string("s")]), tag: nil)
+    state.placeAgain(after: ["f"])
+    #expect(state.change(isComplete: false).put.map(\.id) == ["f", "x"])
+
+    let pane = { (id: String, number: Double) in
+      SidebarRecord(id: id, kind: .pin, fields: ["split": .string("two"), "pane": .number(number)])
+    }
+    for record in [SidebarRecord(id: "two", kind: .split, fields: ["space": .string("s")]), pane("l", 0), pane("r", 1)] {
+      state.receive(record, tag: nil)
+    }
+    #expect(Set(state.change(isComplete: false).put.map(\.id)).isSuperset(of: ["two", "l", "r"]))
+    state.receive(pane("l", 1), tag: nil)
+    #expect(Set(state.change(isComplete: false).put.map(\.id)).isDisjoint(with: ["two", "l", "r"]))
+    state.receive(pane("r", 0), tag: nil)
+    #expect(Set(state.change(isComplete: false).put.map(\.id)).isSuperset(of: ["two", "l", "r"]))
+  }
+
+  /// A tab that waits for its profile's window still gets its page's icon.
+  @Test func anItemThatWaitsKeepsItsIcon() async {
+    await connect()
+    a.host.put(tab("fresh", space: "work", order: "a0"))
+    a.host.pageIcons["fresh"] = Data("png".utf8)
+    b.host.itemsThatWait = ["fresh"]
+    await meet()
+    #expect(!b.ids.contains("fresh"))
+    b.host.itemsThatWait = []
+    await b.meet()
+    #expect(b.ids.contains("fresh") && b.host.pageIcons["fresh"] == Data("png".utf8))
+  }
+
   /// Tabs that haven't come back since the launch aren't missing.
   @Test func unreadTabsAreLeftAlone() async {
     await connect()
@@ -328,18 +459,16 @@ final class SyncControllerTests {
 
   // MARK: Addresses and titles
 
-  /// "A tab loaded here": the engine keeps its page, and doesn't send it back.
+  /// "A tab loaded here": its page stays, and its address isn't sent back.
   @Test func aLoadedPageKeepsItsAddress() async {
     await connect()
+    b.host.loadedItems = ["news"]
     a.edit("news", "url", "https://news.example/story")
-    await a.meet()
-    await b.meet()
-    b.edit("news", "url", "https://news.example/")
-    // As the engine does for a loaded page: what it was told isn't what it has.
     await meet()
-    #expect(cloud.current["news"]?["url"] != nil)
     let count = cloud.saves.count
     for _ in 0..<3 { await meet() }
+    #expect(b.text("news", "url") == "https://news.example/")
+    #expect(cloud.current["news"]?["url"]?.string == "https://news.example/story")
     #expect(cloud.saves.count == count)
   }
 
@@ -437,19 +566,20 @@ final class SyncControllerTests {
   @Test func idleTabsWaitForICloud() async {
     await connect()
     await a.meet()
-    #expect(!a.host.holdsAutomaticClosing)
-    a.transport.problem = .offline
+    #expect(a.closesTabs)
+    // With nothing that looks at the time meanwhile, as after the Mac slept.
     a.date += 2 * 3600
+    #expect(!a.closesTabs)
+    a.transport.problem = .offline
     await a.meet()
-    #expect(a.host.holdsAutomaticClosing)
+    #expect(!a.closesTabs)
     a.transport.problem = nil
     await a.meet()
-    #expect(!a.host.holdsAutomaticClosing)
-    a.transport.problem = .offline
-    a.store.flush()
+    #expect(a.closesTabs)
+    // From the launch on, before anything is read.
+    a.host.closesSyncedTabsUntil = nil
     a.makeController()
-    await a.sync.start()
-    #expect(a.host.holdsAutomaticClosing)
+    #expect(!a.closesTabs)
   }
 
   // MARK: Turning it off
@@ -461,7 +591,7 @@ final class SyncControllerTests {
     b.host.remove("news")
     await meet()
     #expect(a.ids.contains("news") && cloud.current == before && !b.ids.contains("news"))
-    #expect(!b.host.keepsSidebarRemovals && !b.host.holdsAutomaticClosing)
+    #expect(!b.host.keepsSidebarRemovals && b.closesTabs)
     await b.sync.turnOn()
     #expect(b.questions == 2)
   }
@@ -543,6 +673,65 @@ final class SyncControllerTests {
     #expect(b.ids == a.ids && a.sync.status == .upToDate)
   }
 
+  /// A restored sidebar never goes to another account than the one it was for.
+  @Test func aPendingRestoreIsntSentToAnotherAccount() async throws {
+    await connect()
+    await a.backups.backUpForToday()
+    a.transport.problem = .offline
+    try await a.backups.restore(try #require(a.backups.store.summaries().first { $0.reason == .daily }).file)
+    await a.sync.settle()
+    a.transport.problem = nil
+    cloud.account = "another"
+    let index = cloud.index
+    await a.relaunch()
+    await a.sync.settle()
+    #expect(!a.sync.isOn && a.sync.notice == .accountChanged && cloud.index == index)
+  }
+
+  /// A backup that comes back in part isn't put in the place of iCloud's, and sync
+  /// goes on.
+  @Test func aRestoreInPartReplacesNothingElsewhere() async throws {
+    await connect()
+    await a.backups.backUpForToday()
+    a.host.put(tab("later", space: "home", order: "a5"))
+    a.host.remove("mail")
+    await meet()
+    let index = cloud.index
+    a.host.itemsThatWait = ["mail"]
+    let file = try #require(a.backups.store.summaries().first { $0.reason == .daily }).file
+    await #expect(throws: SidebarBackups.RestoreError.incomplete) { try await self.a.backups.restore(file) }
+    await a.sync.settle()
+    a.host.itemsThatWait = []
+    await meet()
+    #expect(cloud.index == index && a.sync.status == .upToDate)
+    #expect(a.ids.contains("later") && b.ids.contains("later"))
+  }
+
+  /// "Another Mac replaced it", with no room for the backup: the card says so
+  /// while sync is on.
+  @Test func aReplacementWithoutABackupWaitsAndSaysSo() async {
+    await connect()
+    b.sync.turnOff()
+    b.answer = .replaceCloud
+    b.host.put(tab("extra", space: "home", order: "a9"))
+    await b.sync.turnOn()
+    a.host.canBringBackTabs = false
+    await a.meet()
+    #expect(a.sync.isOn && !a.ids.contains("extra"))
+    #expect(
+      SyncCard.statusText(a.sync.status, notice: a.sync.notice, isSupported: true)
+        == SyncCard.statusText(.off, notice: .noBackup, isSupported: true))
+    a.host.canBringBackTabs = true
+    await a.meet()
+    #expect(a.ids.contains("extra") && a.sync.notice == nil)
+  }
+
+  /// `data-reset`, "A reset leaves iCloud's sidebar".
+  @Test func aResetSpeaksOfICloudOnlyWhileSyncing() {
+    #expect(DataResetDialog.page().message?.contains("iCloud") == false)
+    #expect(DataResetDialog.page(isSyncing: true).message?.contains("iCloud") == true)
+  }
+
   @Test func aCopyThatCantUseICloudSaysSo() async {
     let sync = SyncController(
       host: a.host, transport: a.transport, backups: a.backups, isSupported: false, defaults: a.defaults,
@@ -560,9 +749,11 @@ final class SyncControllerTests {
     #expect(text(.upToDate, nil) == "Up to date")
     #expect(SyncCard.statusText(.off, notice: nil, isSupported: false) == "This copy of Clair can't use iCloud.")
     let problems: [SyncProblem] = [.signedOut, .restricted, .offline, .storageFull, .needsUpdate, .failed]
-    let notices: [SyncController.Notice] = [.accountChanged, .deletedElsewhere, .noBackup]
+    let notices: [SyncController.Notice] = [.accountChanged, .deletedElsewhere, .replacedElsewhere, .noBackup]
     let texts = problems.map { text(.problem($0), nil) } + notices.map { text(.off, $0) }
     #expect(Set(texts.compactMap { $0 }).count == problems.count + notices.count)
+    // Nothing tries again by itself while sync is off.
+    #expect(text(.off, .problem(.failed)) != text(.problem(.failed), nil))
   }
 
   /// `icloud-sync`: Esc cancels, Return uses iCloud's, and only a click replaces

@@ -94,6 +94,18 @@ enum RestoreSidebarDialog {
       String(
         localized: "This backup can't be read. Nothing was changed.", bundle: #bundle,
         comment: "Message of the Restore Sidebar dialog when the chosen backup's file is damaged or gone.")
+    case .noProfile:
+      String(
+        localized: "A profile this backup uses couldn't be created, so nothing was changed.", bundle: #bundle,
+        comment: "Message of the Restore Sidebar dialog when restoring stopped before it changed anything.")
+    case .incomplete:
+      String(
+        localized: """
+          Some of this backup couldn't be put back. Try again, or restore the backup Clair just made of the sidebar \
+          you had.
+          """,
+        bundle: #bundle,
+        comment: "Message of the Restore Sidebar dialog when only a part of the chosen backup is in the sidebar now.")
     }
   }
 

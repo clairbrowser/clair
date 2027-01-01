@@ -53,12 +53,14 @@ void RegisterKeptTodayPrefs(PrefRegistrySimple* registry);
 void WriteKeptTodayTabs();
 
 // Adds a Today tab to `space` in `member`'s strip, at the end of its list, its
-// page not loaded until it's selected.
+// page not loaded until it's selected. Null for an address an import wouldn't
+// take, unless `any_page`, for a tab that was open on this Mac before.
 tabs::TabInterface* AddUnloadedTodayTab(ClairBrowserWindow* member,
                                         const GURL& url,
                                         const std::string& title,
                                         const TabLook& look,
-                                        const std::string& space);
+                                        const std::string& space,
+                                        bool any_page);
 
 // The kept Today tabs of `space`, in order, as an import plan's items, for an
 // export.

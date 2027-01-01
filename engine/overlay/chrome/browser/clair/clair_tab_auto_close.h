@@ -31,10 +31,11 @@ std::optional<int> AutoCloseHoursFor(std::optional<int> stored);
 // native layer's start-up; later calls do nothing.
 void StartTabAutoClose();
 
-// Keeps the Today tabs that sync with other Macs from closing by themselves, as
-// while ClairUI hasn't heard from iCloud whether one was used elsewhere.
-void HoldSyncedTabs(bool hold);
-bool HoldsSyncedTabs();
+// Until when the Today tabs that sync with other Macs may close by themselves:
+// after it, ClairUI hasn't heard from iCloud lately enough whether one was used
+// elsewhere. Nullopt for no limit, as while sync is off.
+void CloseSyncedTabsUntil(std::optional<base::Time> until);
+std::optional<base::Time> SyncedTabsCloseUntil();
 
 // The pages each window shows: its active tab and the pages shown with it, and
 // the tab it shows a still of.

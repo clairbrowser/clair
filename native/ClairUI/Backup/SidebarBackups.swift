@@ -15,6 +15,10 @@ final class SidebarBackups {
     case noBackup
     /// The file can't be read any more.
     case unreadable
+    /// A profile the backup needs couldn't be made. Nothing was changed.
+    case noProfile
+    /// Some of it couldn't be put back.
+    case incomplete
   }
 
   /// How long after the launch the day's backup is made, and how often it's
@@ -29,11 +33,11 @@ final class SidebarBackups {
   private var daily: Task<Void, Never>?
   /// The day the sidebar was last looked at for a daily backup.
   private var lookedAt: Date?
-  /// Puts a whole sidebar in place on every Mac once it's in place here, while
-  /// sync is on.
-  var onRestore: (() -> Void)?
   /// Called just before the sidebar is replaced.
   var willRestore: (() -> Void)?
+  /// Called after, with whether all of the backup is in place. While sync is on,
+  /// it's every Mac's then.
+  var didRestore: ((_ isWhole: Bool) -> Void)?
   /// Whether sync is on, which the dialog says.
   var isSyncing: () -> Bool = { false }
 
@@ -69,10 +73,9 @@ final class SidebarBackups {
     guard let snapshot = host.sidebarSnapshot else { return }
     // No profile's tabs are back: no window has opened yet.
     guard snapshot.unread.count < max(snapshot.all(.space).count, 1) else { return }
-    lookedAt = date
     let backup = backup(of: snapshot, because: .daily, at: date)
     let (store, calendar, unread) = (store, calendar, snapshot.unread)
-    await Task.detached(priority: .utility) { [backup] in
+    let isDone = await Task.detached(priority: .utility) { [backup] in
       var backup = backup
       let latest = store.latest()
       if let latest, !unread.isEmpty {
@@ -84,13 +87,17 @@ final class SidebarBackups {
       let hasToday = store.summaries().contains {
         $0.reason == .daily && calendar.isDate($0.date, inSameDayAs: date)
       }
-      if hasToday || latest?.isSame(as: backup) == true { return }
+      if hasToday || latest?.isSame(as: backup) == true { return true }
       do {
         try store.write(backup)
+        return true
       } catch {
         await NativeLayer.logger.error("The sidebar wasn't backed up: \(error, privacy: .public)")
+        return false
       }
     }.value
+    // Otherwise it's tried again, as once there is room.
+    if isDone { lookedAt = date }
   }
 
   /// Backs up the whole sidebar before something replaces it, every profile's
@@ -134,15 +141,21 @@ final class SidebarBackups {
       throw RestoreError.unreadable
     }
     try await backUp(because: .beforeRestore)
+    let profiles = try await profileIDs(for: backup)
     willRestore?()
-    await put(backup)
-    onRestore?()
+    do {
+      try await put(backup, profiles: profiles)
+    } catch {
+      didRestore?(false)
+      throw error
+    }
+    didRestore?(true)
   }
 
-  /// Replaces the sidebar with a backup's.
-  private func put(_ backup: SidebarBackup) async {
-    let profiles = await profileIDs(for: backup)
-    guard let snapshot = host.sidebarSnapshot else { return }
+  /// Replaces the sidebar with a backup's. `profiles` has the record ID here of
+  /// each profile in it.
+  private func put(_ backup: SidebarBackup, profiles: [String: String]) async throws {
+    guard let snapshot = host.sidebarSnapshot else { throw RestoreError.incomplete }
     var change = SidebarChange(force: true)
     for item in backup.items where item.record.kind != .profile {
       var record = item.record
@@ -156,21 +169,28 @@ final class SidebarBackups {
     change.remove = snapshot.records.values
       .filter { $0.kind != .profile && !restored.contains($0.id) }
       .map(\.id).sorted()
-    await applyAll(change)
+    try await applyAll(change)
   }
 
   /// Applies `change`, and again what had to wait for a profile's window.
-  private func applyAll(_ change: SidebarChange) async {
-    let waiting = Set(host.apply(change).waiting)
-    guard !waiting.isEmpty, await host.bringBackTabs() else { return }
-    var rest = SidebarChange(force: change.force)
-    rest.put = change.put.filter { waiting.contains($0.record.id) }
-    host.apply(rest)
+  private func applyAll(_ change: SidebarChange) async throws {
+    var waiting = Set(host.apply(change).waiting)
+    for _ in 0..<3 where !waiting.isEmpty {
+      guard await host.bringBackTabs() else { break }
+      var rest = SidebarChange(force: change.force)
+      rest.put = change.put.filter { waiting.contains($0.record.id) }
+      waiting = Set(host.apply(rest).waiting)
+    }
+    guard waiting.isEmpty else {
+      NativeLayer.logger.error("\(waiting.count) items of a backup couldn't be put back")
+      throw RestoreError.incomplete
+    }
   }
 
   /// The record ID here of each profile the backup's items use: the same
-  /// profile, or the one of its name, or else a new one.
-  private func profileIDs(for backup: SidebarBackup) async -> [String: String] {
+  /// profile, or the one of its name, or else a new one. Throws without one of
+  /// them, whose Spaces and favorites would be left out.
+  private func profileIDs(for backup: SidebarBackup) async throws -> [String: String] {
     var ids: [String: String] = [:]
     for item in backup.items where item.record.kind == .profile {
       let profiles = host.sidebarSnapshot?.all(.profile) ?? []
@@ -182,6 +202,7 @@ final class SidebarBackups {
         let snapshot = host.sidebarSnapshot
         ids[item.record.id] = snapshot?.local.first { $0.value.directory == directory }?.key
       }
+      guard ids[item.record.id] != nil else { throw RestoreError.noProfile }
     }
     return ids
   }

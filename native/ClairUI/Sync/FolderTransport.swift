@@ -50,6 +50,16 @@ final class FolderTransport: SyncTransport {
     return contents
   }
 
+  /// Keeps the other copy of Clair from reading and writing the file meanwhile, or
+  /// one's change would undo the other's.
+  private func locked<Value>(_ body: () throws -> Value) throws -> Value {
+    let lock = open(file.deletingLastPathComponent().appending(path: "cloud.lock").path, O_CREAT | O_RDWR, 0o600)
+    guard lock >= 0 else { throw SyncProblem.offline }
+    defer { close(lock) }
+    guard flock(lock, LOCK_EX) == 0 else { throw SyncProblem.offline }
+    return try body()
+  }
+
   private func write(_ contents: Contents) throws { try JSONEncoder().encode(contents).write(to: file, options: .atomic) }
 
   private func tag(_ version: Int) -> Data { Data("\(version)".utf8) }
@@ -68,6 +78,10 @@ final class FolderTransport: SyncTransport {
   }
 
   func replace(_ old: SyncIndex?, with records: [SyncRecord]) async throws -> (SyncIndex, [SyncRecord]) {
+    try locked { try replaceNow(old, with: records) }
+  }
+
+  private func replaceNow(_ old: SyncIndex?, with records: [SyncRecord]) throws -> (SyncIndex, [SyncRecord]) {
     var contents = try read()
     guard contents.index == old else { throw SyncIndexChanged() }
     let index = SyncIndex(zone: CloudKitTransport.zonePrefix + UUID().uuidString)
@@ -84,7 +98,7 @@ final class FolderTransport: SyncTransport {
     return (index, contents.zones[index.zone, default: [:]].values.map(item))
   }
 
-  func deleteEverything() async throws { try write(Contents()) }
+  func deleteEverything() async throws { try locked { try write(Contents()) } }
 
   func start(zone: String, state: Data?) {
     self.zone = zone
@@ -105,6 +119,10 @@ final class FolderTransport: SyncTransport {
   }
 
   func syncNow() async {
+    do { try locked(syncLocked) } catch { delegate?.didMeet(.offline) }
+  }
+
+  private func syncLocked() {
     guard let zone else { return }
     guard var contents = try? read() else {
       delegate?.didMeet(.offline)

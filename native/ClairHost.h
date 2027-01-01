@@ -686,9 +686,10 @@ NS_SWIFT_NAME(ClairHost)
 // forgotten. One that's in the records again was brought back.
 @property(nonatomic, readonly, copy) NSArray<NSString *> *sidebarRemovals;
 - (void)forgetSidebarRemovals:(NSArray<NSString *> *)itemIDs NS_SWIFT_NAME(forgetSidebarRemovals(_:));
-// Keeps Today tabs without "stays" from closing by themselves, as while ClairUI
-// hasn't heard whether another Mac used them. NO at launch.
-@property(nonatomic) BOOL holdsAutomaticClosing;
+// Until when Today tabs without "stays" may close by themselves: after it,
+// ClairUI hasn't heard lately enough whether another Mac used them. Chromium
+// compares it each time it looks for idle tabs. Nil, as at launch, for no limit.
+@property(nonatomic, copy, nullable) NSDate *closesSyncedTabsUntil;
 
 // --- Onboarding ---
 

@@ -303,7 +303,8 @@ What syncs is in [`openspec/specs/icloud-sync/spec.md`](../openspec/specs/icloud
 
 - **CloudKit ends a process that uses it without the entitlement.** `CloudKitTransport.isSupported` comes before anything else of it, and a package without a provisioning profile has the switch turned off.
 - **Test a change to `CloudKitTransport` with the real iCloud** ([Local checks](testing.md#local-checks)). `FakeCloud` and `FolderTransport` are kinder than it is: they answer at once, and say when a zone is gone.
-- **What is missing comes back,** so while a whole sidebar takes another's place, nothing may compare the two (`isReplacing`, `SyncState.replacesCloud`).
+- **What is missing comes back,** so while a whole sidebar takes another's place, nothing may compare the two (`SyncController.isPaused`).
+- **Anything can change while iCloud is waited for:** the user turns sync off, restores a backup or signs in with another account. After each `await` that leads to a change, compare `operation`.
 - **Adding something that syncs:** a property of a record needs the engine's two halves and nothing in iCloud. A new kind of record also needs its place in `SyncState.finishReceiving` and `change(isComplete:)`. Raise `SidebarRecord.version` only for what an older Clair would damage: it stops syncing until it's updated.
 
 ## Resetting Clair

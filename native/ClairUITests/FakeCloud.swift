@@ -44,6 +44,10 @@ final class FakeTransport: SyncTransport {
   var problem: SyncProblem?
   /// Fails a replacement once its items are uploaded, before it takes effect.
   var dropsReplacement = false
+  /// What happens on this Mac while a replacement uploads, and while changes are
+  /// on their way.
+  var whileReplacing: () -> Void = {}
+  var whileSending: () -> Void = {}
   private(set) var zone: String?
   private var seen = 0
   private var saves: Set<String> = []
@@ -80,6 +84,7 @@ final class FakeTransport: SyncTransport {
       cloud.zones[index.zone, default: [:]][record.record.id] = .init(record: record, version: version)
       return record
     }
+    whileReplacing()
     if dropsReplacement { throw SyncProblem.offline }
     guard cloud.index == old else { throw SyncIndexChanged() }
     if let old { cloud.zones[old.zone] = nil }
@@ -150,6 +155,7 @@ final class FakeTransport: SyncTransport {
       saved.append(record)
     }
     saves = []
+    whileSending()
     for id in removes {
       cloud.zones[zone]?[id] = nil
       cloud.deletions[zone, default: [:]][id] = cloud.tick()

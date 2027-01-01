@@ -75,6 +75,14 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
     var target: SidebarRecord? { wanted ?? server }
   }
 
+  /// What this Mac's sidebar has still to take the place of in iCloud.
+  enum Replacement: Codable, Equatable, Sendable {
+    /// Whatever is there, as after restoring a backup.
+    case any
+    /// What the user chose to replace when they turned sync on, or nothing.
+    case approved(SyncIndex?)
+  }
+
   /// The ID of the one record of Clair's own settings.
   static let settingsID = "settings"
   /// How long an address stays the same before it's sent, and how long after
@@ -90,10 +98,10 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   var zone: String?
   /// CKSyncEngine's own state.
   var engine: Data?
-  /// A backup was restored here, and its sidebar has still to take the place of
-  /// iCloud's. Until it has, nothing is compared: what the backup hasn't would
-  /// come back from iCloud.
-  var replacesCloud = false
+  /// This Mac's sidebar has still to take the place of iCloud's. Until it has,
+  /// nothing is compared: what a restored backup hasn't would come back.
+  var replacement: Replacement?
+  var replacesCloud: Bool { replacement != nil }
   var items: [String: Item] = [:]
   /// Items the engine has to be given, and those it has to remove.
   private(set) var incoming: Set<String> = []
@@ -107,12 +115,12 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   private var addressSent: [String: Date] = [:]
 
   private enum CodingKeys: String, CodingKey {
-    case account, zone, engine, replacesCloud, items, incoming, removing, removedSpaces
+    case account, zone, engine, replacement, items, incoming, removing, removedSpaces
   }
 
   static func == (a: SyncState, b: SyncState) -> Bool {
     a.account == b.account && a.zone == b.zone && a.engine == b.engine && a.items == b.items
-      && a.replacesCloud == b.replacesCloud
+      && a.replacement == b.replacement
       && a.incoming == b.incoming && a.removing == b.removing && a.removedSpaces == b.removedSpaces
   }
 
@@ -149,9 +157,11 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
     }
     for id in removals where snapshot.records[id] == nil {
       guard var item = items[id] else { continue }
-      if item.server == nil {
+      if item.server == nil, item.wanted == nil {
+        // Another Mac removed it before.
         items[id] = nil
       } else {
+        // Also one iCloud hasn't confirmed: it may be on its way there.
         if let space = item.target, space.kind == .space {
           removedSpaces = Array(([space] + removedSpaces.filter { $0.id != id }).prefix(10))
         }
@@ -271,6 +281,22 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
     incoming.insert(record.id)
   }
 
+  /// `arrived` have been received: what was put before one of them came, and
+  /// names it, gets its place now.
+  mutating func placeAgain(after arrived: Set<String>) {
+    for (id, item) in items {
+      guard let seen = item.seen, let target = item.target else { continue }
+      let missing = Set(Self.optionalNames(target)).subtracting(Self.optionalNames(seen))
+      if !missing.isDisjoint(with: arrived) { incoming.insert(id) }
+    }
+  }
+
+  /// What a record names that it can do without for now: its folder, and the
+  /// other pane of a Today split.
+  private static func optionalNames(_ record: SidebarRecord) -> [String] {
+    [record["folder"]?.string, record["split"]?.object?["with"]?.string].compactMap { $0 }
+  }
+
   /// Another Mac removed an item.
   mutating func receiveRemoval(of id: String) {
     guard var item = items[id] else { return }
@@ -364,21 +390,24 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   // MARK: The engine
 
   /// What to give the engine now. Until every change has arrived, an item whose
-  /// folder, split or Space hasn't waits for it.
+  /// folder, split or Space hasn't waits for it, and so does a pinned split whose
+  /// pages have the same pane, as when half of a swap has come.
   func change(isComplete: Bool) -> (put: [SidebarRecord], remove: [String]) {
     let there = { (id: String?, kind: SidebarRecord.Kind) in
       guard let id else { return true }
       return isLive(id) && items[id]?.target?.kind == kind
     }
-    let panes = Dictionary(grouping: live(.pin).compactMap { $0["split"]?.string }, by: { $0 }).mapValues(\.count)
+    let panes = Dictionary(grouping: live(.pin).filter { $0["split"] != nil }, by: { $0["split"]?.string ?? "" })
+      .mapValues { $0.map { $0["pane"]?.number ?? 0 }.sorted() }
+    let isWhole = { (split: String) in panes[split] == [0, 1] || isComplete && panes[split]?.count == 2 }
     let put = incoming.compactMap { id -> SidebarRecord? in
       guard isLive(id), let record = items[id]?.target else { return nil }
-      if record.kind == .split, panes[id] != 2 { return nil }
+      if record.kind == .split, !isWhole(id) { return nil }
       if record.kind == .pin, let split = record["split"]?.string {
-        return there(split, .split) && panes[split] == 2 ? record : nil
+        return there(split, .split) && isWhole(split) ? record : nil
       }
       guard there(record.space, .space), there(record.profile, .profile) else { return nil }
-      if !isComplete, !there(record["folder"]?.string, .folder) { return nil }
+      if !isComplete, !Self.optionalNames(record).allSatisfy(isLive) { return nil }
       return record
     }
     let leaving = items.filter(\.value.isLeaving).map(\.key)
