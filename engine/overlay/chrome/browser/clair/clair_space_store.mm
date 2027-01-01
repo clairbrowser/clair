@@ -19,6 +19,7 @@
 #include "chrome/browser/clair/clair_native_layer.h"
 #include "chrome/browser/clair/clair_order_key.h"
 #include "chrome/browser/clair/clair_profiles.h"
+#include "chrome/browser/clair/clair_sidebar_records.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -120,6 +121,9 @@ void ClairSpaceStore::Load() {
       spaces_.push_back(std::move(space));
     }
     Sort();
+    for (const Space& space : spaces_) {
+      saved_ids_.insert(space.id);
+    }
   }
   // There are no existing users to migrate: anything else starts over with one
   // Space.
@@ -146,6 +150,12 @@ void ClairSpaceStore::Save() {
     entry.Set(kOrderKey, space.order);
     entries.Set(space.id, std::move(entry));
   }
+  std::set<std::string> ids;
+  for (const Space& space : spaces_) {
+    ids.insert(space.id);
+  }
+  ClairSidebarRecords::Get()->SavedItems(saved_ids_, ids);
+  saved_ids_ = std::move(ids);
   base::DictValue stored;
   stored.Set(kVersionKey, kVersion);
   stored.Set(kSpacesKey, std::move(entries));
@@ -268,6 +278,34 @@ bool ClairSpaceStore::Remove(std::string_view id) {
   spaces_.erase(spaces_.begin() + *index);
   Changed();
   return true;
+}
+
+void ClairSpaceStore::ApplyRecords(std::vector<Space> spaces) {
+  bool changed = false;
+  for (Space& space : spaces) {
+    space.name = Clean(space.name, kMaxNameLength);
+    space.icon = CleanIcon(space.icon);
+    if (space.name.empty() || !IsValidOrderKey(space.order) ||
+        !base::Uuid::ParseLowercase(space.id).is_valid() ||
+        !ClairProfiles::Get()->Exists(space.profile)) {
+      continue;
+    }
+    auto it = std::ranges::find(spaces_, space.id, &Space::id);
+    if (it == spaces_.end()) {
+      spaces_.push_back(std::move(space));
+      changed = true;
+    } else if (it->name != space.name || it->icon != space.icon ||
+               it->order != space.order) {
+      it->name = std::move(space.name);
+      it->icon = std::move(space.icon);
+      it->order = std::move(space.order);
+      changed = true;
+    }
+  }
+  if (changed) {
+    Sort();
+    Changed();
+  }
 }
 
 bool ClairSpaceStore::SetProfile(std::string_view id, std::string_view profile) {

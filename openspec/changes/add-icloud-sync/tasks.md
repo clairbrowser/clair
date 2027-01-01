@@ -22,7 +22,7 @@ Needs from the author: the container `iCloud.com.clairbrowser.clair` assigned to
 
 - [ ] 3.1 Add to `ClairHost.h` the sidebar's records, applying a batch, putting a whole sidebar in place, the removals and the observer call (design D2). Verify `ClairHostObjCxxTests` and a build of `ClairUI` pass with `FakeHost` updated
 - [ ] 3.2 Give Today tabs an ID and a sort key in session tags, kept through pinning, unpinning, moving and Restore Last Closed Tab (D6). Verify with the runtime test of task 9.1 across a relaunch
-- [ ] 3.3 Record removals in `clair.sync_removed` from every way of closing, removing and deleting, and from automatic closing, and from none of the ways a tab goes without being closed (D7). Verify the same way
+- [ ] 3.3 Record removals in `clair.sidebar_removals` from every way of closing, removing and deleting, and from automatic closing, and from none of the ways a tab goes without being closed (D7). Verify the same way
 - [ ] 3.4 Read every record, marking what stays on its Mac (`icloud-sync`, "Tabs that stay on their Mac"). Verify the same way
 - [ ] 3.5 Apply a batch: order, unloaded tabs, tabs in use, the last Space, matching profiles by ID (D9, D12). Put a whole sidebar in place, keeping the pages of what stays (D13). Verify the same way
 - [ ] 3.6 Have automatic closing use the record's last use and wait for iCloud (D11). Verify with the runtime test of automatic closing, extended with both cases

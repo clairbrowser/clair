@@ -81,6 +81,28 @@ int main() {
     return std::uniform_int_distribution<size_t>(0, size)(random);
   });
 
+  // A list's keys once its items have moved.
+  using Keys = std::vector<std::string>;
+  using clair::AscendingOrderKeys;
+  check("keys in order stay", AscendingOrderKeys({"a0", "a1", "a2"}) == Keys({"a0", "a1", "a2"}));
+  check("an item moved to the top changes alone", AscendingOrderKeys({"a2", "a0", "a1"}) == Keys({"Zz", "a0", "a1"}));
+  check("an item moved down changes alone", AscendingOrderKeys({"a1", "a2", "a0", "a3"}) == Keys({"a1", "a2", "a2V", "a3"}));
+  check("items without a key get one", AscendingOrderKeys({"", "a0", "", ""}) == Keys({"Zz", "a0", "a1", "a2"}));
+  check("two with one key get two", AscendingOrderKeys({"a0", "a0"}).front() != AscendingOrderKeys({"a0", "a0"}).back());
+  check("no items have no keys", AscendingOrderKeys({}).empty());
+  bool ascending = true;
+  for (int round = 0; round < 500; ++round) {
+    Keys keys;
+    for (int i = 0; i < 40; ++i) {
+      keys.push_back(i % 5 == 0 ? "" : "a" + std::string(1, static_cast<char>('0' + random() % 10)));
+    }
+    keys = AscendingOrderKeys(keys);
+    for (size_t i = 0; i < keys.size(); ++i) {
+      ascending = ascending && IsValidOrderKey(keys[i]) && (i == 0 || keys[i - 1] < keys[i]);
+    }
+  }
+  check("any list's keys end in order", ascending);
+
   if (failures > 0) {
     std::printf("%d failed\n", failures);
     return 1;

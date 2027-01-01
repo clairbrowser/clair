@@ -79,6 +79,15 @@ void ReadSpaceExtraData(content::WebContents* contents,
       }
     }
   }
+  // Its ID and key in the sidebar's records.
+  if (auto found = extra_data.find(kRecordSessionKey);
+      contents && found != extra_data.end() &&
+      base::Uuid::ParseLowercase(found->second).is_valid()) {
+    auto order = extra_data.find(kRecordOrderSessionKey);
+    ClairSpaceTabs::SetRecordTag(
+        contents, found->second,
+        order == extra_data.end() ? std::string() : order->second);
+  }
   // When it was last in use, if it's a time.
   if (auto found = extra_data.find(kLastUsedSessionKey);
       contents && found != extra_data.end()) {

@@ -122,6 +122,14 @@ class ClairSpaceStore {
   // whether it did. Closing its tabs is the caller's.
   bool Remove(std::string_view id);
 
+  // Adds each of `spaces`, or gives the one with its ID its name, icon and sort
+  // key, as another Mac or a backup has them. A new one uses its profile; one
+  // that exists keeps the profile it has (SetSpaceProfile changes that, with its
+  // tabs).
+  void ApplyRecords(std::vector<Space> spaces);
+  // Saves again, as after a profile's stored ID changed.
+  void SaveAgain() { Save(); }
+
   // The Space last shown in a key window, if it still exists; otherwise the
   // first.
   std::string last_space() const;
@@ -166,6 +174,8 @@ class ClairSpaceStore {
 
   const raw_ptr<PrefService> prefs_;
   std::vector<Space> spaces_;
+  // The Spaces as last saved, to tell which a change removed.
+  std::set<std::string> saved_ids_;
   base::ObserverList<Observer> observers_;
 };
 

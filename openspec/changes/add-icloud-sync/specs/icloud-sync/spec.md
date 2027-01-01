@@ -149,7 +149,7 @@ While Clair runs with sync on, and the Mac is online, a change on one Mac SHALL 
 - **THEN** the two tabs close on the other Mac
 
 ### Requirement: Another Mac's changes don't disturb a window
-Applying another Mac's changes SHALL NOT load a page, show a dialog, take the focus, open or bring forward a window, or change the tab or Space a window shows, except where the Space it shows is gone ("A Space removed on another Mac") or its whole sidebar is replaced.
+Applying another Mac's changes SHALL NOT load a page, show a dialog, take the focus, open or bring forward a window, or change the tab or Space a window shows, except where the Space it shows is gone ("A Space removed on another Mac"), where the tab it shows moved to another Space, which it then shows, or where its whole sidebar is replaced.
 
 #### Scenario: A new tab from another Mac
 - **WHEN** another Mac opens a tab

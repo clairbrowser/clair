@@ -56,8 +56,8 @@ It schedules, batches, retries, keeps change tokens, and registers for and handl
 | SpaceTabs, Profiles        |     |   SyncMerge: pure functions          |
 |        ^  |                |     |   SyncBase: what iCloud last had     |
 |        |  v                | JSON|   SyncTransport (protocol)           |
-| clair_sync: read, apply,   |<--->|     CloudKitTransport: CKSyncEngine  |
-| removals, tab IDs          |     |     FolderTransport: tests           |
+| sidebar_records: read,     |<--->|     CloudKitTransport: CKSyncEngine  |
+| apply, removals, tab IDs   |     |     FolderTransport: tests           |
 |                            |<--->| SidebarBackup: files, restoring      |
 +----------------------------+     +--------------------------------------+
 ```
@@ -102,7 +102,7 @@ A tab pinned here keeps its ID as the pin's, so the other Mac sees one item chan
 
 ### D7. Removals are recorded, never inferred
 
-The engine writes the ID of each thing the user closes, removes or deletes, and of each tab automatic closing closes, to `clair.sync_removed` in Local State, in the same write as the removal where the store is in Local State. `ClairUI` has it forgotten once iCloud confirms. Something in `SyncBase` that is missing here without such a record comes back from iCloud.
+The engine writes the ID of each thing the user closes, removes or deletes, and of each tab automatic closing closes, to `clair.sidebar_removals` in Local State, in the same write as the removal where the store is in Local State. `ClairUI` has it forgotten once iCloud confirms. Something in `SyncBase` that is missing here without such a record comes back from iCloud.
 
 - **Comparing with the last known state** is less code, and turns a lost file into a deletion on every Mac.
 - While sync is off nothing is recorded. Turning it on starts from one side whole (D5), so nothing is missed.
@@ -122,18 +122,18 @@ If the file is lost, everything in iCloud is taken, and what only this Mac has i
 
 ### D9. Applying a batch
 
-`clair_sync` applies profiles, Spaces, folders, splits, pins and tabs, in that order, then removals, and tells the observers once. What names a Space, folder or profile that hasn't arrived is held in `SyncBase`, never given to the stores, so their loading rules stay. Once a fetch is complete, whatever still names a missing Space goes to the first one, the same on every Mac.
+`clair_sidebar_records` applies Spaces, folders, splits, pins and tabs, in that order, then removals, and tells the observers once. What names a Space, folder or profile that hasn't arrived is held in `SyncBase`, never given to the stores, so their loading rules stay. Once a fetch is complete, whatever still names a missing Space goes to the first one, the same on every Mac.
 
 - **New tabs** join through the importer's `TodayWriter`, unloaded, and `clair.kept_today` when the profile has no window. Neither loads a page.
 - **Removed tabs** close through `close-skipping-unload.patch`'s path, after they're recorded for Restore Last Closed Tab.
-- **Tabs in use** use the test automatic closing has (shown, a still, sound, capture) and Chromium's `beforeunload` state, which the updater's relaunch blockers read. One is marked as leaving, in memory and in its tag, and closes at the next sweep after it's free. A change to it here sends it again as new.
+- **Tabs in use** use the test automatic closing has (shown, a still, sound, capture) and Chromium's `beforeunload` state, which the updater's relaunch blockers read. The engine says which it kept, and `ClairUI` asks again until they're gone. A change to one here meanwhile sends it again as new.
 - **The last Space** is never removed: the Mac that would be left with none sends it again. If both Spaces are gone, the one with the lower ID stays, so every Mac picks the same.
 - Applying marks what it writes, so it isn't reported back as a change made here. Comparing with `SyncBase` catches anything left.
 
 ### D10. When something is sent and asked for
 
 - **Changes the user makes** are reported at the end of the run-loop turn and given to `CKSyncEngine`, which batches them.
-- **A Today tab's address** is sent 10 seconds after the page settled, for a navigation with a user gesture or one the user typed.
+- **A Today tab's address** is sent once it has stayed the same for 10 seconds, and at most once a minute for each tab. Whether the user or the page made the navigation isn't asked: a sign-in that ends in a redirect has no gesture of its own.
 - **A title or page icon** is sent with the address, and otherwise once for each address. A page that keeps changing its title sends one.
 - **Last use** is sent at most once an hour for each tab, and only as its own property, so it never competes with another.
 - **Changes are asked for** at launch, on waking, on activation, every minute while Clair is the active app, and every 5 minutes otherwise, besides after a push. With nothing new, each is one small request. None is made while the Mac sleeps or is offline.

@@ -47,6 +47,10 @@ inline constexpr char kIconSessionKey[] = "clair_icon";
 inline constexpr char kSplitNameSessionKey[] = "clair_split_name";
 // When the tab was last in use, in microseconds since the Windows epoch.
 inline constexpr char kLastUsedSessionKey[] = "clair_last_used";
+// The tab's ID in the sidebar's records (clair_sidebar_records.h), a UUID, and
+// its sort key there. Its index in its list is kOrderSessionKey's.
+inline constexpr char kRecordSessionKey[] = "clair_record";
+inline constexpr char kRecordOrderSessionKey[] = "clair_record_order";
 // "1" on a tab bound to a pin or favorite once the last window's close is
 // committed, which session restore then leaves out (DropTabsNotRestored); "0"
 // when the close is taken back. A tag and not a Local State flag: the two

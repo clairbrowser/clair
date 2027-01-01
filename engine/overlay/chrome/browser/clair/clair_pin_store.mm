@@ -12,12 +12,16 @@
 #include <set>
 #include <utility>
 
+#include "base/apple/foundation_util.h"
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/hash/hash.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -27,6 +31,7 @@
 #import "chrome/browser/clair/ClairHost.h"
 #include "chrome/browser/clair/clair_order_key.h"
 #include "chrome/browser/clair/clair_profiles.h"
+#include "chrome/browser/clair/clair_sidebar_records.h"
 #include "chrome/browser/clair/clair_space_store.h"
 #include "chrome/common/chrome_paths.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -184,6 +189,27 @@ void WriteIcon(base::FilePath dir,
     return;
   }
   base::WriteFile(path, bytes);
+}
+
+std::string KeyOfIcon(base::span<const uint8_t> png) {
+  return base::NumberToString(base::PersistentHash(png));
+}
+
+std::set<std::string> ItemIDs(
+    const std::map<std::string, Pin>& pins,
+    const std::map<std::string, Folder>& folders,
+    const std::map<std::string, PinnedSplit>& splits) {
+  std::set<std::string> ids;
+  for (const auto& [id, pin] : pins) {
+    ids.insert(id);
+  }
+  for (const auto& [id, folder] : folders) {
+    ids.insert(id);
+  }
+  for (const auto& [id, split] : splits) {
+    ids.insert(id);
+  }
+  return ids;
 }
 
 // A duplicated pin's icon is a copy of the file.
@@ -431,6 +457,7 @@ void ClairPinStore::Load() {
   }
   RepairSplits();
   Index();
+  saved_ids_ = ItemIDs(pins_, folders_, splits_);
 }
 
 void ClairPinStore::PlaceFolders(std::map<std::string, std::string> outer) {
@@ -561,6 +588,9 @@ void ClairPinStore::Save() {
     }
     items.Set(id, std::move(item));
   }
+  std::set<std::string> ids = ItemIDs(pins_, folders_, splits_);
+  ClairSidebarRecords::Get()->SavedItems(saved_ids_, ids);
+  saved_ids_ = std::move(ids);
   base::DictValue stored;
   stored.Set(kVersionKey, kVersion);
   stored.Set(kItemsKey, std::move(items));
@@ -835,6 +865,11 @@ NSImage* ClairPinStore::IconOf(std::string_view id) const {
   return found == icons_.end() ? nil : found->second;
 }
 
+std::string ClairPinStore::IconKeyOf(std::string_view id) const {
+  auto found = icon_keys_.find(std::string(id));
+  return found == icon_keys_.end() ? std::string() : found->second;
+}
+
 NSData* ClairPinStore::IconDataOf(std::string_view id) const {
   return PNGOf(IconOf(id));
 }
@@ -920,16 +955,133 @@ std::string ClairPinStore::KeyAt(const PinContainer& container,
                          std::string());
 }
 
+std::string ClairPinStore::NewID(std::string_view id) const {
+  return IsPinID(id) && !Find(id) && !FindFolder(id) && !FindSplit(id)
+             ? std::string(id)
+             : base::Uuid::GenerateRandomV4().AsLowercaseString();
+}
+
+std::vector<const Pin*> ClairPinStore::All() const {
+  std::vector<const Pin*> all;
+  for (const auto& [id, pin] : pins_) {
+    all.push_back(&pin);
+  }
+  return all;
+}
+
+void ClairPinStore::ApplyRecords(std::vector<Folder> folders,
+                                 std::vector<PinnedSplit> splits,
+                                 std::vector<Pin> pins) {
+  ClairSpaceStore* spaces = ClairSpaceStore::Get();
+  auto exists = [&](const PinContainer& container) {
+    return container.is_favorites()
+               ? ClairProfiles::Get()->Exists(container.profile)
+               : spaces->Contains(container.space);
+  };
+  // What changes, before and after.
+  std::set<PinContainer> sections;
+  for (Folder& folder : folders) {
+    folder.name = CleanFolderName(folder.name);
+    if (!IsPinID(folder.id) || folder.name.empty() ||
+        folder.container.is_favorites() || !exists(folder.container) ||
+        !IsValidOrderKey(folder.order)) {
+      continue;
+    }
+    if (const Folder* old = FindFolder(folder.id)) {
+      sections.insert(old->container.Section());
+    }
+    std::string id = folder.id;
+    folders_[id] = std::move(folder);
+  }
+  // Every folder finds its place again, as on load: two Macs may each have put
+  // one of two folders in the other.
+  std::map<std::string, std::string> outer;
+  for (auto& [id, folder] : folders_) {
+    if (folder.container.is_folder()) {
+      outer[id] = folder.container.folder;
+    }
+    folder.container = PinContainer::OfSpace(folder.container.space);
+  }
+  PlaceFolders(std::move(outer));
+  for (PinnedSplit& split : splits) {
+    if (!IsPinID(split.id) || !exists(split.container) ||
+        !IsValidOrderKey(split.order)) {
+      continue;
+    }
+    if (const PinnedSplit* old = FindSplit(split.id)) {
+      sections.insert(old->container.Section());
+      // The pane focused last is this Mac's.
+      split.focused_pane = old->focused_pane;
+    }
+    split.ratio = ClampRatio(split.ratio);
+    split.name = Clean(split.name, kMaxNameLength);
+    std::string id = split.id;
+    splits_[id] = std::move(split);
+  }
+  for (Pin& pin : pins) {
+    if (!IsPinID(pin.id) || !IsPinnableURL(pin.url)) {
+      continue;
+    }
+    if (!pin.split.empty()) {
+      const PinnedSplit* split = FindSplit(pin.split);
+      if (!split || pin.split_index < 0 || pin.split_index > 1) {
+        continue;
+      }
+      pin.container = split->container;
+      pin.order.clear();
+    } else if (!exists(pin.container) || !IsValidOrderKey(pin.order)) {
+      continue;
+    }
+    if (const Pin* old = Find(pin.id)) {
+      sections.insert(old->container.Section());
+    }
+    pin.title = Clean(pin.title, kMaxTitleLength);
+    pin.look = CleanLook(pin.look);
+    std::string id = pin.id;
+    pins_[id] = std::move(pin);
+  }
+  // What's in a folder is in the folder's Space, or at its own Space's top
+  // level without the folder.
+  auto place = [&](PinContainer& container) {
+    if (container.is_folder()) {
+      const Folder* folder = FindFolder(container.folder);
+      container = folder ? folder->Contents() : container.Section();
+    }
+  };
+  for (auto& [id, split] : splits_) {
+    place(split.container);
+    PlaceSplitPins(split);
+  }
+  for (auto& [id, pin] : pins_) {
+    if (pin.split.empty()) {
+      place(pin.container);
+    }
+  }
+  RepairSplits();
+  for (const auto& [id, folder] : folders_) {
+    sections.insert(folder.container.Section());
+  }
+  for (const auto& [id, pin] : pins_) {
+    sections.insert(pin.container.Section());
+  }
+  Index();
+  Save();
+  for (const PinContainer& section : sections) {
+    Notify(section);
+  }
+}
+
 std::string ClairPinStore::Create(const PinContainer& container,
                                   size_t index,
                                   const GURL& url,
                                   std::string_view title,
-                                  const TabLook& look) {
+                                  const TabLook& look,
+                                  std::string_view pin_id) {
   if (!IsPinnableURL(url) || !IsValid(container)) {
     return std::string();
   }
   Pin pin;
-  pin.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  pin.id = NewID(pin_id);
   pin.container = container;
   pin.order = KeyAt(container, index, std::string());
   pin.url = url;
@@ -1129,7 +1281,7 @@ std::string ClairPinStore::CreateSplit(const PinContainer& container,
   int pane = 0;
   for (const NewPin* source : {&leading, &trailing}) {
     Pin pin;
-    pin.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
+    pin.id = NewID(source->id);
     pin.container = container;
     pin.url = source->url;
     pin.title = Clean(source->title, kMaxTitleLength);
@@ -1164,7 +1316,7 @@ std::string ClairPinStore::AddToNewSplit(std::string_view id,
   kept.split_index = added_leading ? 1 : 0;
   kept.order.clear();
   Pin pin;
-  pin.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  pin.id = NewID(added.id);
   pin.container = container;
   pin.url = added.url;
   pin.title = Clean(added.title, kMaxTitleLength);
@@ -1343,6 +1495,7 @@ void ClairPinStore::SetIcon(std::string_view id, NSImage* icon) {
     return;
   }
   icons_[found->first] = scaled;
+  icon_keys_[found->first] = KeyOfIcon(base::apple::NSDataToSpan(data));
   if (!icon_dir_.empty()) {
     const uint8_t* bytes = static_cast<const uint8_t*>(data.bytes);
     file_runner_->PostTask(
@@ -1458,6 +1611,7 @@ std::string ClairPinStore::DuplicateFolder(std::string_view id) {
     }
     if (NSImage* icon = IconOf(pin->id)) {
       icons_[duplicate.id] = icon;
+      icon_keys_[duplicate.id] = IconKeyOf(pin->id);
       if (!icon_dir_.empty()) {
         file_runner_->PostTask(
             FROM_HERE, base::BindOnce(&CopyIcon, IconPath(pin->id),
@@ -1790,6 +1944,7 @@ base::FilePath ClairPinStore::IconPath(std::string_view id) const {
 
 void ClairPinStore::DeleteIcon(std::string_view id) {
   icons_.erase(std::string(id));
+  icon_keys_.erase(std::string(id));
   if (icon_dir_.empty() || !IsPinID(id)) {
     return;
   }
@@ -1814,6 +1969,7 @@ void ClairPinStore::IconsLoaded(
       continue;
     }
     icons_[id] = icon;
+    icon_keys_[id] = KeyOfIcon(bytes);
     changed.insert(pin->container.Section());
   }
   for (const PinContainer& container : changed) {

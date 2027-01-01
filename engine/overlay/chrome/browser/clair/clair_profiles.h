@@ -82,6 +82,9 @@ class ClairProfiles : public ProfileAttributesStorageObserver {
   // The ID the stores save for the profile in `directory`, given now if it has
   // none yet. Empty for a profile that doesn't exist.
   std::string StoredIDOf(std::string_view directory);
+  // Makes `stored_id` the ID the stores save for the profile in `directory`, as
+  // when it's matched with another Mac's. Returns whether it did.
+  bool SetStoredID(std::string_view directory, std::string_view stored_id);
   // The directory of the profile saved as `stored_id`, or empty when this Mac
   // has no such profile.
   std::string DirectoryOf(std::string_view stored_id) const;

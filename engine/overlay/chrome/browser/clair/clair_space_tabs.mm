@@ -8,6 +8,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <tuple>
 #include <utility>
 
 #include "base/barrier_closure.h"
@@ -23,7 +24,9 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #import "chrome/browser/clair/clair_pin_store.h"
+#include "chrome/browser/clair/clair_order_key.h"
 #include "chrome/browser/clair/clair_profiles.h"
+#include "chrome/browser/clair/clair_sidebar_records.h"
 #include "chrome/browser/clair/window/clair_splits.h"
 #include "chrome/browser/clair/window/clair_browser_window.h"
 #include "chrome/browser/clair/window/clair_page_capture.h"
@@ -31,6 +34,7 @@
 #include "chrome/browser/clair/window/clair_peek_session.h"
 #include "chrome/browser/clair/window/clair_peeks.h"
 #include "chrome/browser/clair/window/clair_space_session.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/profiles/profile.h"
@@ -136,6 +140,12 @@ struct SpaceTag : public base::SupportsUserData::Data {
   // partner keeps it, unshown.
   std::string split_name;
   std::optional<std::string> written_split_name;
+  // Its ID and sort key in the sidebar's records, empty until they're first
+  // read, and what the session holds for them.
+  std::string record_id;
+  std::string record_order;
+  std::string written_record_id;
+  std::string written_record_order;
   // When the tab was first listed, by a count; a split's row keeps the place of
   // the pane listed first.
   uint64_t listed = 0;
@@ -935,6 +945,34 @@ void ClairSpaceTabs::SetRestoredSplitName(content::WebContents* contents,
 }
 
 // static
+void ClairSpaceTabs::SetRecordTag(content::WebContents* contents,
+                                  const std::string& id,
+                                  const std::string& order) {
+  if (contents) {
+    SpaceTag* tag = EnsureTag(contents);
+    tag->record_id = id;
+    tag->record_order = order;
+  }
+}
+
+// static
+std::string ClairSpaceTabs::RecordIDOf(content::WebContents* contents) {
+  SpaceTag* tag = GetTag(contents);
+  return tag ? tag->record_id : std::string();
+}
+
+// static
+void ClairSpaceTabs::MoveRecordTag(content::WebContents* from,
+                                   content::WebContents* to) {
+  SpaceTag* tag = GetTag(from);
+  if (!tag || !to) {
+    return;
+  }
+  SetRecordTag(to, std::exchange(tag->record_id, std::string()),
+               std::exchange(tag->record_order, std::string()));
+}
+
+// static
 void ClairSpaceTabs::SetPendingPin(content::WebContents* contents,
                                    const std::string& pin) {
   if (!contents) {
@@ -995,6 +1033,10 @@ std::map<std::string, std::string> ClairSpaceTabs::SessionTags(
   // (split-view spec, "Naming a split")
   if (!tag->split_name.empty()) {
     tags[clair::kSplitNameSessionKey] = tag->split_name;
+  }
+  if (!tag->record_id.empty()) {
+    tags[clair::kRecordSessionKey] = tag->record_id;
+    tags[clair::kRecordOrderSessionKey] = tag->record_order;
   }
   if (!tag->last_used.is_null()) {
     tags[clair::kLastUsedSessionKey] = base::NumberToString(
@@ -1577,6 +1619,82 @@ std::vector<tabs::TabInterface*> ClairSpaceTabs::TabsIn(
   return result;
 }
 
+std::vector<ClairSpaceTabs::RecordRow> ClairSpaceTabs::RecordRows(
+    const std::string& space,
+    std::set<std::string>& seen) {
+  std::vector<RecordRow> rows;
+  auto list = lists_.find(space);
+  if (!IsUserSpace(space) || list == lists_.end()) {
+    return rows;
+  }
+  clair::ClairPinStore* pins = clair::ClairPinStore::Get();
+  std::vector<std::string> keys;
+  for (const tabs::TabHandle& handle : list->second) {
+    tabs::TabInterface* tab = handle.Get();
+    content::WebContents* contents = tab ? tab->GetContents() : nullptr;
+    if (!contents || PeekParentOf(tab) || clair::IsPeekTab(contents)) {
+      continue;
+    }
+    const GURL url = clair::RecordURLOf(contents);
+    if (!url.is_valid() || clair::IsNewTabPageURL(url)) {
+      continue;
+    }
+    SpaceTag* tag = EnsureTag(contents);
+    if (tag->record_id.empty() || pins->Find(tag->record_id) ||
+        !seen.insert(tag->record_id).second) {
+      tag->record_id = base::Uuid::GenerateRandomV4().AsLowercaseString();
+      tag->record_order.clear();
+      seen.insert(tag->record_id);
+    }
+    rows.push_back({handle, tag->record_id, std::string()});
+    keys.push_back(tag->record_order);
+  }
+  keys = clair::AscendingOrderKeys(std::move(keys));
+  for (size_t i = 0; i < rows.size(); ++i) {
+    rows[i].order = keys[i];
+    EnsureTag(rows[i].tab.Get()->GetContents())->record_order = keys[i];
+  }
+  WriteSessionTags(space);
+  return rows;
+}
+
+void ClairSpaceTabs::SortByRecords(const std::string& space) {
+  auto found = lists_.find(space);
+  if (found == lists_.end()) {
+    return;
+  }
+  struct Unit {
+    std::string order;
+    std::string id;
+    std::vector<tabs::TabHandle> tabs;
+  };
+  std::vector<Unit> units;
+  for (const tabs::TabHandle& handle : found->second) {
+    tabs::TabInterface* tab = handle.Get();
+    SpaceTag* tag = tab ? GetTag(tab->GetContents()) : nullptr;
+    const bool follows = !tag || tag->record_order.empty() || PeekParentOf(tab);
+    if (follows && !units.empty()) {
+      units.back().tabs.push_back(handle);
+    } else {
+      // One without a key at the top stays there.
+      units.push_back({follows ? std::string() : tag->record_order,
+                       follows ? std::string() : tag->record_id,
+                       {handle}});
+    }
+  }
+  std::ranges::stable_sort(units, [](const Unit& a, const Unit& b) {
+    return std::tie(a.order, a.id) < std::tie(b.order, b.id);
+  });
+  std::vector<tabs::TabHandle> sorted;
+  for (const Unit& unit : units) {
+    sorted.insert(sorted.end(), unit.tabs.begin(), unit.tabs.end());
+  }
+  if (sorted != found->second) {
+    found->second = std::move(sorted);
+    ListChanged(space);
+  }
+}
+
 std::vector<std::string> ClairSpaceTabs::SpacesWithTabs() const {
   std::vector<std::string> spaces;
   for (const auto& [space, list] : lists_) {
@@ -1859,6 +1977,11 @@ void ClairSpaceTabs::Unbind(const tabs::TabInterface* tab, bool keep_tag) {
   }
   bound_.erase(pin);
   playing_.erase(pin);
+  // Unpinned, it's the same item in the sidebar's records.
+  if (SpaceTag* tag = EnsureTag(tab->GetContents()); tag->record_id != pin) {
+    tag->record_id = pin;
+    tag->record_order.clear();
+  }
   clair::ClairPinStore::Get()->SetShown(pin, false);
   changed_bound_.erase(tab->GetHandle());
   if (!keep_tag) {
@@ -1929,6 +2052,7 @@ clair::ClairPinStore::NewPin NewPinFrom(tabs::TabInterface* tab,
                                               : contents->GetVisibleURL();
   pin.title = base::UTF16ToUTF8(contents->GetTitle());
   pin.look = look;
+  pin.id = ClairSpaceTabs::RecordIDOf(contents);
   return pin;
 }
 
@@ -1998,7 +2122,7 @@ std::string ClairSpaceTabs::PinTab(tabs::TabInterface* tab,
   clair::ClairPinStore* store = clair::ClairPinStore::Get();
   const std::string pin =
       store->Create(container, index, url, base::UTF16ToUTF8(contents->GetTitle()),
-                    tag->look);
+                    tag->look, tag->record_id);
   if (pin.empty()) {
     return pin;
   }
@@ -2537,6 +2661,9 @@ void ClairSpaceTabs::Flush() {
   changed_spaces_.clear();
   std::set<int32_t> changed = std::move(changed_tabs_);
   changed_tabs_.clear();
+  if (is_regular() && !(spaces.empty() && changed.empty())) {
+    clair::ClairSidebarRecords::Get()->Changed();
+  }
   for (const std::string& space : spaces) {
     // Handles of tabs that went without a removal, as at shutdown.
     if (auto list = lists_.find(space); list != lists_.end()) {
@@ -2697,7 +2824,9 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
       (tag->written_space == space && tag->written_rank == rank &&
        tag->written_window == group && tag->written_pin == pin &&
        tag->written_look == look &&
-       tag->written_split_name == tag->split_name)) {
+       tag->written_split_name == tag->split_name &&
+       tag->written_record_id == tag->record_id &&
+       tag->written_record_order == tag->record_order)) {
     return;
   }
   const SessionID window_id = browser->GetSessionID();
@@ -2726,6 +2855,12 @@ void ClairSpaceTabs::WriteTabTags(tabs::TabInterface* tab,
   // (split-view spec, "Naming a split")
   service->AddTabExtraData(window_id, tab_id, clair::kSplitNameSessionKey,
                            tag->split_name);
+  service->AddTabExtraData(window_id, tab_id, clair::kRecordSessionKey,
+                           tag->record_id);
+  service->AddTabExtraData(window_id, tab_id, clair::kRecordOrderSessionKey,
+                           tag->record_order);
+  tag->written_record_id = tag->record_id;
+  tag->written_record_order = tag->record_order;
   tag->written_space = space;
   tag->written_rank = rank;
   tag->written_window = group;
@@ -2758,7 +2893,16 @@ void ClairSpaceTabs::OnTabStripModelChanged(
           continue;
         }
         Unwatch(removed.contents);
-        Remove(removed.tab);
+        const std::string space = Remove(removed.tab);
+        // A Today tab that closes is gone from the sidebar, unless its window
+        // closes with it or Clair quits, which keep their tabs.
+        if (removed.remove_reason == TabRemovedReason::kDeleted &&
+            IsUserSpace(space) && !model->closing_all() &&
+            !browser_shutdown::IsTryingToQuit() &&
+            !browser_shutdown::HasShutdownStarted()) {
+          clair::ClairSidebarRecords::Get()->Removed(
+              RecordIDOf(removed.contents));
+        }
         // A window showing a still of the tab shows no tab.
         if (removed.remove_reason == TabRemovedReason::kDeleted &&
             removed.tab) {
@@ -2783,6 +2927,8 @@ void ClairSpaceTabs::OnTabStripModelChanged(
         new_tag->pin = old_tag->pin;
         new_tag->look = old_tag->look;
         new_tag->split_name = old_tag->split_name;
+        new_tag->record_id = old_tag->record_id;
+        new_tag->record_order = old_tag->record_order;
       }
       ListChanged(SpaceOf(replace->tab));
       BoundChanged(replace->tab);
@@ -2995,6 +3141,14 @@ void AddSpacesObserver(id<ClairSpacesObserver> observer) {
   PinPusher::Get();
   ClairProfiles::Get()->Start();
   [Observers() addObject:observer];
+}
+
+void NotifySidebarRecords() {
+  for (id<ClairSpacesObserver> observer in Observers().allObjects) {
+    if ([observer respondsToSelector:@selector(sidebarRecordsDidChange)]) {
+      [observer sidebarRecordsDidChange];
+    }
+  }
 }
 
 void NotifyProfiles(NSArray<id<ClairProfile>>* profiles) {
@@ -3327,6 +3481,10 @@ void ReopenInProfile(std::vector<tabs::TabHandle> rows,
                             member, url, space, rank, pin, look, last_active);
                         if (reopened) {
                           reopened_of->data[handle] = reopened->GetHandle();
+                          if (tabs::TabInterface* row = handle.Get()) {
+                            ClairSpaceTabs::MoveRecordTag(
+                                row->GetContents(), reopened->GetContents());
+                          }
                         }
                         if (shown && reopened) {
                           ClairWindowGroup* group =
@@ -3415,6 +3573,86 @@ void DeleteSpace(const std::string& space) {
   base::RepeatingClosure barrier = base::BarrierClosure(
       showing.size(),
       base::BindOnce(&CloseTabsOfDeletedSpace, space, neighbour));
+  for (ClairWindowGroup* group : showing) {
+    group->ShowSpace(neighbour,
+                     base::BindOnce(
+                         [](base::RepeatingClosure barrier, ClairBrowserWindow*) {
+                           barrier.Run();
+                         },
+                         barrier));
+  }
+}
+
+namespace {
+
+// Once no window shows `space`: what is left in it moves to `rest`, and it goes.
+void FinishRemovingSpace(const std::string& space,
+                         const std::string& rest,
+                         const std::string& neighbour) {
+  ClairSpaceStore* store = ClairSpaceStore::Get();
+  ClairPinStore* pins = ClairPinStore::Get();
+  if (!store->Contains(space) || !store->Contains(rest) ||
+      !store->Contains(neighbour)) {
+    return;
+  }
+  const PinContainer end = PinContainer::OfSpace(rest);
+  for (const std::string& child :
+       pins->ChildrenOf(PinContainer::OfSpace(space))) {
+    if (pins->FindFolder(child)) {
+      MoveFolder(child, end, std::numeric_limits<size_t>::max());
+      continue;
+    }
+    const std::vector<const Pin*> panes = pins->PinsOfSplit(child);
+    MovePin(panes.empty() ? child : panes[0]->id, end,
+            std::numeric_limits<size_t>::max());
+  }
+  std::vector<tabs::TabHandle> rows;
+  for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
+    if (!lists->is_regular()) {
+      continue;
+    }
+    for (tabs::TabInterface* tab : lists->TabsIn(space)) {
+      rows.push_back(tab->GetHandle());
+    }
+  }
+  // From the last, as each goes to the top. A Peek and a split's other pane
+  // have moved with theirs by then.
+  for (auto row = rows.rbegin(); row != rows.rend(); ++row) {
+    if (tabs::TabInterface* tab = row->Get()) {
+      MoveTabToSpace(tab, rest);
+    }
+  }
+  if (store->last_space() == space) {
+    store->SetLastSpace(neighbour);
+  }
+  if (store->Remove(space)) {
+    for (ClairSpaceTabs* lists : ClairSpaceTabs::All()) {
+      lists->SpaceRemoved(space, rest);
+    }
+    pins->RemoveContainer(PinContainer::OfSpace(space));
+  }
+}
+
+}  // namespace
+
+void RemoveSpaceKeepingItems(const std::string& space) {
+  ClairSpaceStore* store = ClairSpaceStore::Get();
+  std::optional<size_t> index = store->IndexOf(space);
+  if (!index || store->spaces().size() <= 1) {
+    return;
+  }
+  const std::string neighbour =
+      store->spaces()[*index > 0 ? *index - 1 : 1].id;
+  const std::string rest = store->spaces()[*index > 0 ? 0 : 1].id;
+  std::vector<ClairWindowGroup*> showing;
+  for (ClairWindowGroup* group : ClairWindowGroup::RegularByActivation()) {
+    if (group->shown_space() == space) {
+      showing.push_back(group);
+    }
+  }
+  base::RepeatingClosure barrier = base::BarrierClosure(
+      showing.size(),
+      base::BindOnce(&FinishRemovingSpace, space, rest, neighbour));
   for (ClairWindowGroup* group : showing) {
     group->ShowSpace(neighbour,
                      base::BindOnce(
@@ -3817,6 +4055,62 @@ void MovePin(const std::string& pin, const PinContainer& to, size_t index) {
   }
   KeepShownUnder(ids, old_closed, to);
   BoundTabsMoved(moved, to.space, old_profile);
+}
+
+void ApplyPinRecords(std::vector<Folder> folders,
+                     std::vector<PinnedSplit> splits,
+                     std::vector<Pin> pins) {
+  ClairPinStore* store = ClairPinStore::Get();
+  struct Bound {
+    std::string pin;
+    tabs::TabHandle tab;
+    std::string profile;
+    PinContainer container;
+  };
+  std::vector<Bound> bound;
+  for (const Pin* pin : store->All()) {
+    if (tabs::TabInterface* tab = BoundTabOf(pin->id)) {
+      bound.push_back({pin->id, tab->GetHandle(), store->ProfileOf(*pin),
+                       pin->container});
+    }
+  }
+  std::vector<std::string> added;
+  for (const Pin& pin : pins) {
+    if (!store->Find(pin.id)) {
+      added.push_back(pin.id);
+    }
+  }
+  store->ApplyRecords(std::move(folders), std::move(splits), std::move(pins));
+  // Those that went to another profile reopen there, by where they went and
+  // came from, so that a split's two are a split again.
+  std::map<std::pair<std::string, std::string>,
+           std::vector<std::pair<std::string, tabs::TabHandle>>>
+      moved;
+  for (const Bound& each : bound) {
+    const Pin* record = store->Find(each.pin);
+    if (record && record->container != each.container) {
+      moved[{record->container.space, each.profile}].emplace_back(each.pin,
+                                                                  each.tab);
+    }
+  }
+  for (const auto& [places, tabs] : moved) {
+    BoundTabsMoved(tabs, places.first, places.second);
+  }
+  // A Today tab another Mac pinned stays open, as the pin's.
+  for (const std::string& pin : added) {
+    const Pin* record = store->Find(pin);
+    Profile* profile =
+        record ? ClairProfiles::Get()->LoadedProfile(store->ProfileOf(*record))
+               : nullptr;
+    if (!profile) {
+      continue;
+    }
+    ClairSpaceTabs* lists = ClairSpaceTabs::ForProfile(profile);
+    if (tabs::TabInterface* tab = TabWithRecordID(pin);
+        tab && ClairSpaceTabs::ForWebContents(tab->GetContents()) == lists) {
+      lists->BindToPin(tab, pin);
+    }
+  }
 }
 
 // --- Folders ---
