@@ -65,6 +65,8 @@ final class NativeLayer {
   private(set) var troubleshootingMenu: TroubleshootingMenu?
   /// The sidebar's backups.
   let backups: SidebarBackups
+  /// Sync with iCloud, once the layer is running inside Clair.app.
+  private(set) var sync: SyncController?
   /// File › Blank Window's target.
   let blankWindowMenu: BlankWindowMenuTarget
   /// File › Blank Window, which onboarding holds back.
@@ -119,7 +121,23 @@ final class NativeLayer {
     let about = AboutWindowController(host: host, info: AboutInfo(bundle: .main, host: host))
     about.install(in: NSApp.mainMenu)
     self.about = about
-    let settings = SettingsWindowController(host: host, spaces: spaces, contentBlocking: contentBlocking)
+    let testFolder = FolderTransport.folder(
+      environment: ProcessInfo.processInfo.environment,
+      isNonOfficial: Bundle.main.object(forInfoDictionaryKey: UpdateConfiguration.nonOfficialPackageKey) as? Bool == true)
+    let sync = SyncController(
+      host: host, transport: testFolder.map { FolderTransport(folder: $0) } ?? CloudKitTransport(), backups: backups,
+      isSupported: testFolder != nil || CloudKitTransport.isSupported)
+    sync.hasWindow = { BrowserWindowController.hasRegularWindow }
+    sync.openWindow = {
+      if BrowserWindowController.hasRegularWindow { return true }
+      return await withCheckedContinuation { continuation in
+        MenuDialog.openWindow { continuation.resume(returning: $0 != nil) }
+      }
+    }
+    self.sync = sync
+    Task { await sync.start() }
+    let settings = SettingsWindowController(
+      host: host, spaces: spaces, contentBlocking: contentBlocking, sync: sync)
     settings.install(in: NSApp.mainMenu)
     self.settings = settings
     MainMenuTitles.apply(to: NSApp.mainMenu)

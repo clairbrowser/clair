@@ -23,6 +23,16 @@ enum DataResetDialog {
       Message of the dialog that confirms Settings › Advanced › Delete All Data & Reset…. Spaces are Clair's groups \
       of tabs.
       """)
+  static let syncMessage = String(
+    localized: """
+      This permanently deletes every profile, with its Spaces, tabs, bookmarks, history, logins, and extensions, \
+      and all of Clair's settings. You can't undo this. The sidebar in iCloud and on your other Macs stays.
+      """,
+    bundle: #bundle,
+    comment: """
+      Message of the dialog that confirms Settings › Advanced › Delete All Data & Reset…, while iCloud sync is on. \
+      Spaces are Clair's groups of tabs.
+      """)
   static let deleteButton = String(
     localized: "Delete and Quit", bundle: #bundle,
     comment: """
@@ -30,9 +40,9 @@ enum DataResetDialog {
       quits Clair.
       """)
 
-  static func page() -> ClairDialogPage {
+  static func page(isSyncing: Bool = false) -> ClairDialogPage {
     ClairDialogPage(
-      title: title, message: message,
+      title: title, message: isSyncing ? syncMessage : message,
       buttons: [
         ClairDialogButton(
           title: String(localized: "Cancel", bundle: #bundle, comment: "Button that closes a dialog without acting."),
@@ -44,9 +54,11 @@ enum DataResetDialog {
   /// Shows the dialog on `dialogs`, unless it already shows or waits there.
   /// `reset` runs for "Delete and Quit", once the dialog has closed.
   @discardableResult
-  static func show(on dialogs: ClairDialogPresenter, reset: @escaping @MainActor () -> Void) -> ClairDialog? {
+  static func show(
+    on dialogs: ClairDialogPresenter, isSyncing: Bool = false, reset: @escaping @MainActor () -> Void
+  ) -> ClairDialog? {
     guard !dialogs.contains(where: { $0.page.title == title }) else { return nil }
-    let dialog = ClairDialog(page())
+    let dialog = ClairDialog(page(isSyncing: isSyncing))
     dialogs.show(dialog) { answer in
       if answer == .accepted {
         reset()

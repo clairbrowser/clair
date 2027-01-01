@@ -64,6 +64,9 @@ final class SyncController: NSObject {
   @ObservationIgnored var ask: () async -> Choice = { .cancel }
   /// Makes sure a regular window is open, which bringing tabs back needs.
   @ObservationIgnored var openWindow: () async -> Bool = { true }
+  @ObservationIgnored var hasWindow: () -> Bool = { true }
+  /// Another sidebar is in use in iCloud, and waits for a window here.
+  @ObservationIgnored private var nextIndex: SyncIndex?
 
   @ObservationIgnored private var lookTask: Task<Void, Never>?
   @ObservationIgnored private var timer: Task<Void, Never>?
@@ -165,6 +168,11 @@ final class SyncController: NSObject {
   /// Asks iCloud for what is new, and sends what waits.
   func syncNow() async {
     guard isOn else { return }
+    if let nextIndex, hasWindow() {
+      self.nextIndex = nil
+      indexDidChange(nextIndex)
+      return
+    }
     updateHold()
     look()
     await transport.syncNow()
@@ -223,6 +231,7 @@ final class SyncController: NSObject {
       NSWorkspace.shared.notificationCenter.removeObserver(observer)
     }
     observers = []
+    nextIndex = nil
     transport.stop()
     host.keepsSidebarRemovals = false
     host.holdsAutomaticClosing = false
@@ -559,12 +568,29 @@ extension SyncController: SyncTransportDelegate {
       return
     }
     guard let account = state.account else { return }
+    // Its zone is gone, or goes soon.
+    transport.stop()
+    guard hasWindow() else {
+      nextIndex = index
+      return
+    }
     queue { [self] in
       guard isOn, index.zone != state.zone else { return }
-      guard await openWindow() else { return }
       do {
-        transport.stop()
         try await takeCloud(index, account: account)
+      } catch {
+        meet(error)
+        // Tried again with the next look at iCloud.
+        nextIndex = index
+      }
+    }
+  }
+
+  func encryptedDataWasReset() {
+    guard isOn, let account = state.account else { return }
+    queue { [self] in
+      do {
+        try await upload(replacing: try await transport.index(), account: account)
       } catch {
         meet(error)
       }

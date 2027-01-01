@@ -16,7 +16,7 @@ final class SidebarBackupTests {
   let folder = FileManager.default.temporaryDirectory.appending(path: "SidebarBackupTests-\(UUID().uuidString)")
   var date = Date(timeIntervalSince1970: 1_798_700_000)
   lazy var store = SidebarBackupStore(folder: folder)
-  lazy var backups = SidebarBackups(host: host, store: store, now: { [unowned self] in date })
+  lazy var backups = SidebarBackups(host: host, store: store, now: { [weak self] in self?.date ?? Date() })
 
   init() {
     host.sidebar = [

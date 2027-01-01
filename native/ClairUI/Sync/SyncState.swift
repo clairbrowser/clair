@@ -237,6 +237,11 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   mutating func receive(_ record: SidebarRecord, tag: Data?) {
     var item = items[record.id] ?? Item()
     let base = item.server
+    if base == record, item.seen != nil, !item.isRemoved, !item.isLeaving, !removing.contains(record.id) {
+      // Nothing new, as when everything is fetched again.
+      items[record.id]?.tag = tag
+      return
+    }
     item.server = record
     item.tag = tag
     removing.remove(record.id)

@@ -37,8 +37,9 @@ final class SyncControllerTests {
     func makeController() {
       sync = SyncController(
         host: host, transport: transport, backups: backups, defaults: defaults, store: store,
-        now: { [unowned self] in date })
-      sync.ask = { [unowned self] in
+        now: { [weak self] in self?.date ?? Date() })
+      sync.ask = { [weak self] in
+        guard let self else { return .cancel }
         questions += 1
         return answer
       }
@@ -52,10 +53,10 @@ final class SyncControllerTests {
       await sync.syncNow()
     }
 
-    func clean() {
-      sync.turnOff()
+    deinit {
+      // Whatever the state's file was still to be written with.
       store.flush()
-      defaults.removePersistentDomain(forName: suite)
+      UserDefaults.standard.removePersistentDomain(forName: suite)
       try? FileManager.default.removeItem(at: folder)
     }
 
@@ -90,13 +91,6 @@ final class SyncControllerTests {
       "mine": ["id": "mine", "kind": "space", "name": "Mine", "profile": "q", "order": "a0"],
       "own": tab("own", space: "mine", order: "a0"),
     ]
-  }
-
-  deinit {
-    MainActor.assumeIsolated {
-      a.clean()
-      b.clean()
-    }
   }
 
   private func pin(_ id: String, space: String, order: String) -> [String: Any] {
@@ -522,5 +516,29 @@ final class SyncControllerTests {
       store: a.store)
     await sync.turnOn()
     #expect(!sync.isOn && sync.notice == .problem(.unsupported))
+  }
+
+  // MARK: The card
+
+  /// `settings-window`, "Sync with iCloud card": each state has words of its own.
+  @Test func everyStateHasItsText() {
+    let text = { SyncCard.statusText($0, notice: $1, isSupported: true) }
+    #expect(text(.off, nil) == nil)
+    #expect(text(.upToDate, nil) == "Up to date")
+    #expect(SyncCard.statusText(.off, notice: nil, isSupported: false) == "This copy of Clair can't use iCloud.")
+    let problems: [SyncProblem] = [.signedOut, .restricted, .offline, .storageFull, .needsUpdate, .failed]
+    let notices: [SyncController.Notice] = [.accountChanged, .deletedElsewhere, .noBackup]
+    let texts = problems.map { text(.problem($0), nil) } + notices.map { text(.off, $0) }
+    #expect(Set(texts.compactMap { $0 }).count == problems.count + notices.count)
+  }
+
+  /// `icloud-sync`: Esc cancels, Return uses iCloud's, and only a click replaces
+  /// it or deletes it.
+  @Test func theDialogsKeys() {
+    let choose = SyncDialogs.choosePage { _, _ in }
+    #expect(choose.buttons.map(\.role) == [.cancel, .default])
+    #expect(choose.leadingButton?.title == "Replace with This Mac's")
+    #expect(choose.leadingButton?.shortcut(isLeading: true) == nil)
+    #expect(SyncDialogs.deletePage().buttons.map(\.role) == [.cancel, .destructiveClickOnly])
   }
 }

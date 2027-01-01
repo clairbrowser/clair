@@ -55,6 +55,9 @@ protocol SyncTransportDelegate: AnyObject {
   /// The transport's own state, to give it at the next start.
   func stateDidChange(_ state: Data)
   func accountDidChange()
+  /// The user reset the keys of what they have encrypted in iCloud, which can't
+  /// be read any more.
+  func encryptedDataWasReset()
   /// Nil once it goes on.
   func didMeet(_ problem: SyncProblem?)
 }

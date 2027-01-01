@@ -1,0 +1,133 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import Foundation
+
+/// A file that stands for iCloud in a package for tests, which can't be signed
+/// for it. Two copies of Clair given the same folder sync through it, and a
+/// test can read and write it (`docs/testing.md`, "Local checks").
+@MainActor
+final class FolderTransport: SyncTransport {
+  /// Names the folder. Only a package marked `ClairNonOfficialPackage` reads
+  /// it.
+  nonisolated static let variable = "CLAIR_TEST_SYNC_FOLDER"
+
+  nonisolated struct Contents: Codable {
+    struct Entry: Codable {
+      var record: SidebarRecord
+      var icon: Data?
+      var version: Int
+    }
+
+    var index: SyncIndex?
+    var zones: [String: [String: Entry]] = [:]
+    /// What was removed, with when.
+    var removed: [String: [String: Int]] = [:]
+    /// Counts every change.
+    var clock = 0
+  }
+
+  static func folder(environment: [String: String], isNonOfficial: Bool) -> URL? {
+    guard isNonOfficial, let path = environment[variable], !path.isEmpty else { return nil }
+    return URL(filePath: path, directoryHint: .isDirectory)
+  }
+
+  weak var delegate: (any SyncTransportDelegate)?
+  private let file: URL
+  private var zone: String?
+  private var seen = 0
+  private var saves: [String] = []
+  private var removes: [String] = []
+
+  init(folder: URL) { file = folder.appending(path: "cloud.json") }
+
+  private func read() -> Contents {
+    (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Contents.self, from: $0) } ?? Contents()
+  }
+
+  private func write(_ contents: Contents) throws { try JSONEncoder().encode(contents).write(to: file, options: .atomic) }
+
+  private func tag(_ version: Int) -> Data { Data("\(version)".utf8) }
+
+  private func item(_ entry: Contents.Entry) -> SyncRecord {
+    SyncRecord(record: entry.record, icon: entry.icon, tag: tag(entry.version))
+  }
+
+  func account() async throws -> String { "test" }
+  func index() async throws -> SyncIndex? { read().index }
+
+  func records(in zone: String) async throws -> [SyncRecord] {
+    let contents = read()
+    seen = contents.clock
+    return contents.zones[zone, default: [:]].values.map(item)
+  }
+
+  func replace(_ old: SyncIndex?, with records: [SyncRecord]) async throws -> (SyncIndex, [SyncRecord]) {
+    var contents = read()
+    guard contents.index == old else { throw SyncIndexChanged() }
+    let index = SyncIndex(zone: CloudKitTransport.zonePrefix + UUID().uuidString)
+    contents.zones = [index.zone: [:]]
+    contents.removed = [:]
+    for record in records {
+      contents.clock += 1
+      contents.zones[index.zone]?[record.record.id] = .init(
+        record: record.record, icon: record.icon, version: contents.clock)
+    }
+    contents.index = index
+    try write(contents)
+    seen = contents.clock
+    return (index, contents.zones[index.zone, default: [:]].values.map(item))
+  }
+
+  func deleteEverything() async throws { try write(Contents()) }
+
+  func start(zone: String, state: Data?) {
+    self.zone = zone
+    if let state { seen = Int(String(decoding: state, as: UTF8.self)) ?? 0 }
+  }
+
+  func stop() { zone = nil }
+
+  func enqueue(save: [String], remove: [String]) {
+    (saves, removes) = (save, remove)
+  }
+
+  func syncNow() async {
+    guard let zone else { return }
+    var contents = read()
+    guard contents.index?.zone == zone else {
+      delegate?.indexDidChange(contents.index)
+      return
+    }
+    let changed = contents.zones[zone, default: [:]].values.filter { $0.version > seen }.map(item)
+    let removed = contents.removed[zone, default: [:]].filter { $0.value > seen }.map(\.key)
+    seen = contents.clock
+    if !changed.isEmpty || !removed.isEmpty { delegate?.didFetch(changed: changed, removed: removed) }
+    delegate?.didFinishFetching()
+    var saved: [SyncRecord] = []
+    for id in saves {
+      guard let record = delegate?.recordToSave(id) else { continue }
+      contents.clock += 1
+      let entry = Contents.Entry(
+        record: record.record, icon: record.icon ?? contents.zones[zone]?[id]?.icon, version: contents.clock)
+      contents.zones[zone, default: [:]][id] = entry
+      contents.removed[zone]?[id] = nil
+      saved.append(item(entry))
+    }
+    for id in removes {
+      contents.clock += 1
+      contents.zones[zone]?[id] = nil
+      contents.removed[zone, default: [:]][id] = contents.clock
+    }
+    let gone = removes
+    (saves, removes) = ([], [])
+    if !saved.isEmpty || !gone.isEmpty {
+      do { try write(contents) } catch { return }
+      seen = contents.clock
+      delegate?.didSave(saved)
+      delegate?.didRemove(gone)
+    }
+    delegate?.stateDidChange(tag(seen))
+  }
+}

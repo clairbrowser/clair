@@ -3601,6 +3601,29 @@
         }
       }
     },
+    "%lld tabs" : {
+      "comment" : "How many tabs a backup of the sidebar has.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tabs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld%%" : {
       "comment" : "Brief notice after zooming the page in or out. The placeholder is the zoom level, such as 110.",
       "localizations" : {
@@ -6646,6 +6669,9 @@
         }
       }
     },
+    "All your Macs stop syncing. Each one keeps the sidebar it has now." : {
+      "comment" : "Message of the dialog that confirms deleting what Clair synced from iCloud."
+    },
     "Allow Access" : {
       "comment" : "Import: the button of the folder panel that lets Clair read another browser's data. The panel's message names this button.",
       "localizations" : {
@@ -7655,6 +7681,12 @@
           }
         }
       }
+    },
+    "Before another backup was restored" : {
+      "comment" : "Restore Sidebar dialog: under a backup's date, when it was made as another backup was restored."
+    },
+    "Before the sidebar from iCloud replaced it" : {
+      "comment" : "Restore Sidebar dialog: under a backup's date, when it was made as iCloud sync replaced the sidebar."
     },
     "Blank Window" : {
       "comment" : "File menu item, after New Window. Opens a window whose tabs are in no Space.",
@@ -10083,6 +10115,12 @@
         }
       }
     },
+    "Choose a backup to put your Spaces, tabs and favorites back as they were, on this Mac and on all your Macs that sync with iCloud. Each Mac's current sidebar is backed up first. Tabs that aren't in the backup close." : {
+      "comment" : "Message of the Restore Sidebar dialog, above the list of backups, while iCloud sync is on. Spaces are Clair's groups of tabs."
+    },
+    "Choose a backup to put your Spaces, tabs and favorites back as they were. Your current sidebar is backed up first. Tabs that aren't in the backup close." : {
+      "comment" : "Message of the Restore Sidebar dialog, above the list of backups. Spaces are Clair's groups of tabs."
+    },
     "Choose Allow when your Mac asks to let Clair use “Dia Safe Storage” from your keychain." : {
       "comment" : "Note in the import dialog when importing from Dia. “Dia Safe Storage” is the keychain item's name and Allow the button macOS shows: keep them as macOS shows them.",
       "localizations" : {
@@ -11301,6 +11339,12 @@
         }
       }
     },
+    "Clair can't reach iCloud. Try again once you're online." : {
+      "comment" : "Settings › General, under Sync with iCloud, when turning sync on failed without a connection."
+    },
+    "Clair can't reach iCloud. Your changes will sync once it can." : {
+      "comment" : "Settings › General, under Sync with iCloud, while the Mac is offline and sync is on."
+    },
     "Clair couldn't check for updates" : {
       "comment" : "Title of the alert Check for Updates… shows when the check failed, above the updater's reason.",
       "localizations" : {
@@ -11615,107 +11659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clair 沒有書籤列"
-          }
-        }
-      }
-    },
-    "Clair doesn't sync Profiles between computers." : {
-      "comment" : "New Profile dialog: the note under the name field.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair synchronisiert Profile nicht zwischen Computern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair no sincroniza los perfiles entre ordenadores."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair ne synchronise pas les profils entre ordinateurs."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair tidak menyinkronkan profil antarkomputer."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair non sincronizza i profili tra computer."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair はコンピュータ間でプロフィールを同期しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair는 컴퓨터 간에 프로필을 동기화하지 않습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair synchroniseert profielen niet tussen computers."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair nie synchronizuje profili między komputerami."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Clair não sincroniza perfis entre computadores."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair не синхронизирует профили между компьютерами."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair, profilleri bilgisayarlar arasında senkronize etmez."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair не синхронізує профілі між комп’ютерами."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair không đồng bộ hoá hồ sơ giữa các máy tính."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair 不会在计算机之间同步个人资料。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clair 不會在不同電腦之間同步設定檔。"
           }
         }
       }
@@ -18095,6 +18038,9 @@
         }
       }
     },
+    "Delete Clair's data from iCloud?" : {
+      "comment" : "Title of the dialog that confirms deleting what Clair synced from iCloud."
+    },
     "Delete everything and start over" : {
       "comment" : "Settings › Advanced: the label of the row whose button deletes all of Clair's data, after asking.",
       "localizations" : {
@@ -18296,6 +18242,12 @@
           }
         }
       }
+    },
+    "Delete from iCloud" : {
+      "comment" : "Button that deletes what Clair synced from iCloud and turns sync off on every Mac."
+    },
+    "Delete from iCloud…" : {
+      "comment" : "Settings › General: the button that deletes Clair's data from the user's iCloud, after asking."
     },
     "Delete Space" : {
       "comment" : "Button in the dialog that confirms deleting a Space. Deletes it and closes its tabs.\nMenu item of the Space's name above the sidebar, and the confirming dialog's button. Deletes the Space.",
@@ -25127,6 +25079,12 @@
         }
       }
     },
+    "iCloud already has a sidebar from another Mac. The one you don't choose is replaced, on every Mac that syncs. Each Mac backs up its sidebar first." : {
+      "comment" : "Message of the dialog shown when iCloud sync is turned on and iCloud already has a sidebar."
+    },
+    "iCloud isn't allowed for Clair on this Mac." : {
+      "comment" : "Settings › General, under Sync with iCloud, when the user or an organization turned iCloud off."
+    },
     "Icon" : {
       "comment" : "Manage Spaces, the label above the selected Space's icon button.",
       "localizations" : {
@@ -27147,6 +27105,9 @@
         }
       }
     },
+    "Keep your Spaces, tabs and favorites the same on all your Macs." : {
+      "comment" : "Settings › General: under Sync with iCloud. Spaces are Clair's groups of tabs."
+    },
     "Later" : {
       "comment" : "Button in the alert that offers to restart into a downloaded update. Closes the alert.",
       "localizations" : {
@@ -27961,6 +27922,9 @@
           }
         }
       }
+    },
+    "Looking in iCloud…" : {
+      "comment" : "Settings › General, under Sync with iCloud: while Clair looks for an earlier sidebar in iCloud."
     },
     "Make Default" : {
       "comment" : "Settings › General: the button that asks macOS to make Clair the default browser.",
@@ -40624,6 +40588,9 @@
         }
       }
     },
+    "Replace with This Mac's" : {
+      "comment" : "Button: replace the sidebar in iCloud, and on the other Macs, with this Mac's."
+    },
     "Replaces your current settings" : {
       "comment" : "The import dialog, importing a file Clair exported: under the Settings checkbox, what ticking it does. No full stop."
     },
@@ -40828,6 +40795,15 @@
           }
         }
       }
+    },
+    "Restore" : {
+      "comment" : "Button of the Restore Sidebar dialog. Replaces the sidebar with the chosen backup."
+    },
+    "Restore Sidebar" : {
+      "comment" : "Title of the dialog that puts an earlier state of the sidebar back."
+    },
+    "Restore Sidebar…" : {
+      "comment" : "Help › Troubleshooting menu item. Opens the dialog that puts an earlier state of the sidebar back."
     },
     "Retry" : {
       "comment" : "Tooltip of the button on a failed download, in the sidebar's downloads list. Resumes it.",
@@ -44067,6 +44043,9 @@
         }
       }
     },
+    "Sign in to iCloud in System Settings to sync." : {
+      "comment" : "Settings › General, under Sync with iCloud, while the Mac isn't signed in to iCloud."
+    },
     "Site Control Center" : {
       "comment" : "Tooltip of the button at the end of the URL field that opens the site's permissions.\nTooltip of the toolbar button that opens the Site Control Center, the page's extensions and site settings.",
       "localizations" : {
@@ -44571,6 +44550,9 @@
           }
         }
       }
+    },
+    "Something went wrong with iCloud. Clair will try again." : {
+      "comment" : "Settings › General, under Sync with iCloud, after an error with no explanation the user could use."
     },
     "Space" : {
       "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu of Spaces, Clair's groups of tabs.\nThe name an import from Arc or Dia gives a Space that had none there. It's kept as the Space's name.",
@@ -45989,6 +45971,18 @@
         }
       }
     },
+    "Sync was turned off because the sidebar was deleted from iCloud. This Mac keeps its own." : {
+      "comment" : "Settings › General, under Sync with iCloud, after another Mac deleted what was in iCloud."
+    },
+    "Sync was turned off because this Mac uses another iCloud account now." : {
+      "comment" : "Settings › General, under Sync with iCloud, after the Mac's iCloud account changed."
+    },
+    "Sync with iCloud" : {
+      "comment" : "Settings › General: the switch that keeps the sidebar the same on all the user's Macs."
+    },
+    "Syncing…" : {
+      "comment" : "Settings › General, under Sync with iCloud: while changes are on their way."
+    },
     "Tab Icon" : {
       "comment" : "What VoiceOver reads for the field that takes a tab's emoji icon."
     },
@@ -46399,6 +46393,9 @@
         }
       }
     },
+    "There are no backups yet. Clair makes one each day." : {
+      "comment" : "Message of the Restore Sidebar dialog when there is no backup to choose. Clair is the app's name."
+    },
     "These extensions contain malware, so Clair turned them off for your safety." : {
       "comment" : "Alert shown when several extensions were turned off as malware. Their names are listed under it.",
       "localizations" : {
@@ -46499,6 +46496,12 @@
           }
         }
       }
+    },
+    "This backup can't be read. Nothing was changed." : {
+      "comment" : "Message of the Restore Sidebar dialog when the chosen backup's file is damaged or gone."
+    },
+    "This copy of Clair can't use iCloud." : {
+      "comment" : "Settings › General, under Sync with iCloud, in a copy of Clair that isn't signed for iCloud."
     },
     "This doesn’t affect the names of the Spaces that use this Profile." : {
       "comment" : "Message of the dialog that renames a profile. Spaces are Clair's groups of tabs.",
@@ -46806,6 +46809,9 @@
         }
       }
     },
+    "This Mac's sidebar couldn't be backed up, so nothing was changed." : {
+      "comment" : "Settings › General, under Sync with iCloud, when the sidebar couldn't be saved before replacing it."
+    },
     "This page crashed" : {
       "comment" : "Title shown in place of a page that crashed.",
       "localizations" : {
@@ -47007,6 +47013,9 @@
           }
         }
       }
+    },
+    "This permanently deletes every profile, with its Spaces, tabs, bookmarks, history, logins, and extensions, and all of Clair's settings. You can't undo this. The sidebar in iCloud and on your other Macs stays." : {
+      "comment" : "Message of the dialog that confirms Settings › Advanced › Delete All Data & Reset…, while iCloud sync is on. Spaces are Clair's groups of tabs."
     },
     "This tab is being shared" : {
       "comment" : "Tooltip of the pulsing red dot on a tab in the sidebar while another page, such as a video call, shares what the tab shows, and what VoiceOver reads for it there and, after the tab's title, on the tab's card in the switcher that Ctrl+Tab shows.",
@@ -47714,6 +47723,9 @@
           }
         }
       }
+    },
+    "Troubleshooting" : {
+      "comment" : "Help menu: the submenu with what helps when something has gone wrong."
     },
     "Turn Off Developer Mode for This Site" : {
       "comment" : "View › Developer menu item, and item of the developer bar's context menu, while developer mode is on for the page's website. Turns it off.",
@@ -48725,6 +48737,9 @@
         }
       }
     },
+    "Up to date" : {
+      "comment" : "Settings › General, under Sync with iCloud: everything has synced."
+    },
     "Update Available…" : {
       "comment" : "Application menu item, in place of Check for Updates…, while a downloaded update waits for a restart.",
       "localizations" : {
@@ -48825,6 +48840,9 @@
           }
         }
       }
+    },
+    "Update Clair to sync. Another Mac uses a newer version." : {
+      "comment" : "Settings › General, under Sync with iCloud, when a newer Clair wrote what is in iCloud."
     },
     "Update Complete!" : {
       "comment" : "Sidebar update banner: the card shown after Clair restarted into an update.",
@@ -49027,6 +49045,9 @@
           }
         }
       }
+    },
+    "Use iCloud's" : {
+      "comment" : "Button: replace this Mac's sidebar with the one in iCloud."
     },
     "Use this Profile in a Space to change these settings." : {
       "comment" : "Settings › Profiles: under the settings rows, which are off while no Space uses the selected profile.",
@@ -50147,6 +50168,9 @@
           }
         }
       }
+    },
+    "Which sidebar do you want to use?" : {
+      "comment" : "Title of the dialog shown when iCloud sync is turned on and iCloud already has a sidebar."
     },
     "You can change this later in Settings." : {
       "comment" : "Onboarding, privacy and location bar screens: the message under the title.",
@@ -51460,6 +51484,12 @@
           }
         }
       }
+    },
+    "Your current sidebar couldn't be backed up, so nothing was changed." : {
+      "comment" : "Message of the Restore Sidebar dialog when restoring stopped before it changed anything."
+    },
+    "Your iCloud storage is full. Your changes will sync once there's room." : {
+      "comment" : "Settings › General, under Sync with iCloud, when the user's iCloud storage is full."
     },
     "– %@" : {
       "comment" : "The import dialog's summary: a kind of item that failed to come over, with a dash where the others have their count, such as “– History”. The placeholder is the kind."

@@ -33,6 +33,12 @@ struct DataResetTests {
     #expect(page.buttons.map(\.role) == [.cancel, .destructiveClickOnly])
   }
 
+  /// "A reset leaves iCloud's sidebar".
+  @Test func itSpeaksOfICloudOnlyWhileSyncing() {
+    #expect(DataResetDialog.page().message?.contains("iCloud") == false)
+    #expect(DataResetDialog.page(isSyncing: true).message?.contains("iCloud") == true)
+  }
+
   @Test func cancelDeletesNothing() throws {
     let window = try #require(settings.window)
     defer { window.close() }
