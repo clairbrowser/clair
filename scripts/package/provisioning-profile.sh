@@ -34,7 +34,10 @@ action="${1-}" profile="${2-}"
 work="$(mktemp -d "${TMPDIR:-/tmp}/clair-profile.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 plist="$work/profile.plist"
-security cms -D -i "$profile" -o "$plist" 2>/dev/null && plutil -extract Entitlements xml1 -o /dev/null "$plist" >/dev/null 2>&1 ||
+# Not `security cms -D`, which fails in an account with no default keychain, like
+# the release runner's. Nothing here checks who signed the profile: macOS does.
+/usr/bin/openssl smime -verify -noverify -inform der -in "$profile" -out "$plist" 2>/dev/null &&
+  plutil -extract Entitlements xml1 -o /dev/null "$plist" >/dev/null 2>&1 ||
   die "$(basename "$profile") isn't a provisioning profile"
 
 # A value of the profile, or nothing when it has none.

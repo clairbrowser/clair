@@ -245,7 +245,6 @@ case "$1" in
   *) exit 64 ;;
 esac
 EOF
-fake_security "$stubs/security"
 cat >"$stubs/spctl" <<'EOF'
 #!/bin/bash
 echo "$*" >>"${SPCTL_LOG:?}"

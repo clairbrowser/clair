@@ -27,9 +27,14 @@ check() {
 }
 
 mkdir "$workdir/stubs"
-fake_security "$workdir/stubs/security" 'case "$1" in' \
-  '  find-identity) [[ -n "${NO_IDENTITY-}" ]] || echo "  1) ${CERTIFICATE:?} \"Developer ID Application: Joshua Park (TCQ6328PP6)\"" ;;' \
-  '  find-certificate) echo "PEM" ;;' '  *) exit 64 ;;' 'esac'
+cat >"$workdir/stubs/security" <<'EOF'
+#!/bin/bash
+case "$1" in
+  find-identity) [[ -n "${NO_IDENTITY-}" ]] || echo "  1) ${CERTIFICATE:?} \"Developer ID Application: Joshua Park (TCQ6328PP6)\"" ;;
+  find-certificate) echo "PEM" ;;
+  *) exit 64 ;;
+esac
+EOF
 export CERTIFICATE="$fake_certificate_sha1"
 fake_profile "$workdir/Clair.provisionprofile"
 cat >"$workdir/stubs/openssl" <<'EOF'

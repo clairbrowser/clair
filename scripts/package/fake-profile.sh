@@ -1,17 +1,16 @@
 # shellcheck shell=bash
-# For tests: stands in for Apple's provisioning profiles. Source it, then put
-# the folder fake_security fills first on PATH.
+# For tests: stands in for Apple's provisioning profiles. Source it.
 
 # What the fake certificate holds; any bytes do, since only its hash is compared.
 fake_certificate="a signing certificate"
 # shellcheck disable=SC2034 # The tests that source this use it.
 fake_certificate_sha1="$(printf '%s' "$fake_certificate" | shasum -a 1 | cut -d ' ' -f 1 | tr '[:lower:]' '[:upper:]')"
 
-# fake_profile <file> [<PlistBuddy command>]...: a good Developer ID profile, as
-# the plist a real one decodes to, with the commands applied. FAKE_EXPIRY is when
-# it expires, in place of 2044.
+# fake_profile <file> [<PlistBuddy command>]...: a good Developer ID profile, with
+# the commands applied to its plist. It's signed as a real one is, but with a
+# throwaway key. FAKE_EXPIRY is when it expires, in place of 2044.
 fake_profile() {
-  local file="$1" entitlements=":Entitlements:com.apple"
+  local profile="$1" file="$1.plist" key="$1.key" signer="$1.crt" entitlements=":Entitlements:com.apple"
   shift
   rm -f "$file"
   /usr/libexec/PlistBuddy \
@@ -31,17 +30,7 @@ fake_profile() {
   for command in "$@"; do
     /usr/libexec/PlistBuddy -c "$command" "$file" >/dev/null
   done
-}
-
-# fake_security <file> [<line>]...: a `security` that decodes a fake profile,
-# and answers anything else with the lines.
-fake_security() {
-  local file="$1"
-  shift
-  {
-    echo '#!/bin/bash'
-    echo 'if [[ "$1" == cms ]]; then cp "$4" "$6"; exit; fi'
-    printf '%s\n' "$@"
-  } >"$file"
-  chmod +x "$file"
+  /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -subj "/CN=Fake profile" -keyout "$key" -out "$signer" 2>/dev/null
+  /usr/bin/openssl smime -sign -binary -nodetach -outform der -signer "$signer" -inkey "$key" -in "$file" -out "$profile"
+  rm -f "$file" "$key" "$signer"
 }

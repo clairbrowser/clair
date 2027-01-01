@@ -78,10 +78,17 @@ create() {
   done < <(saved_paths)
   security list-keychains -d user -s "${paths[@]}"
 
-  local identities
-  identities="$(security find-identity -v -p codesigning "$keychain")" &&
-    grep -q '"Developer ID Application' <<<"$identities" ||
-    die "no Developer ID Application identity in the keychain. Check DEVELOPER_ID_CERT_P12_BASE64 and DEVELOPER_ID_CERT_PASSWORD."
+  local identities rejected
+  if identities="$(security find-identity -v -p codesigning "$keychain")" &&
+    grep -q '"Developer ID Application' <<<"$identities"; then
+    return
+  fi
+  # Without -v, it also lists the identities macOS rejects, each with its reason.
+  if identities="$(security find-identity -p codesigning "$keychain")" &&
+    rejected="$(grep -m 1 -o '"Developer ID Application.*(CSSMERR_.*' <<<"$identities")"; then
+    die "the certificate was imported with its private key, but macOS rejects it: $rejected. If the reason is CSSMERR_TP_NOT_TRUSTED, the System keychain probably lacks the Apple intermediate certificate that issued it (https://www.apple.com/certificateauthority/)."
+  fi
+  die "no Developer ID Application identity in the keychain. Check DEVELOPER_ID_CERT_P12_BASE64 and DEVELOPER_ID_CERT_PASSWORD."
 }
 
 delete() {
