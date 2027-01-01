@@ -6,7 +6,8 @@ import Foundation
 
 /// A file that stands for iCloud in a package for tests, which can't be signed
 /// for it. Two copies of Clair given the same folder sync through it, and a
-/// test can read and write it (`docs/testing.md`, "Local checks").
+/// test can read and write it (`docs/testing.md`, "Local checks"). A file that
+/// isn't what it should be stands for an iCloud that can't be reached.
 @MainActor
 final class FolderTransport: SyncTransport {
   /// Names the folder. Only a package marked `ClairNonOfficialPackage` reads
@@ -43,8 +44,10 @@ final class FolderTransport: SyncTransport {
 
   init(folder: URL) { file = folder.appending(path: "cloud.json") }
 
-  private func read() -> Contents {
-    (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Contents.self, from: $0) } ?? Contents()
+  private func read() throws -> Contents {
+    guard let data = try? Data(contentsOf: file) else { return Contents() }
+    guard let contents = try? JSONDecoder().decode(Contents.self, from: data) else { throw SyncProblem.offline }
+    return contents
   }
 
   private func write(_ contents: Contents) throws { try JSONEncoder().encode(contents).write(to: file, options: .atomic) }
@@ -56,16 +59,16 @@ final class FolderTransport: SyncTransport {
   }
 
   func account() async throws -> String { "test" }
-  func index() async throws -> SyncIndex? { read().index }
+  func index() async throws -> SyncIndex? { try read().index }
 
   func records(in zone: String) async throws -> [SyncRecord] {
-    let contents = read()
+    let contents = try read()
     seen = contents.clock
     return contents.zones[zone, default: [:]].values.map(item)
   }
 
   func replace(_ old: SyncIndex?, with records: [SyncRecord]) async throws -> (SyncIndex, [SyncRecord]) {
-    var contents = read()
+    var contents = try read()
     guard contents.index == old else { throw SyncIndexChanged() }
     let index = SyncIndex(zone: CloudKitTransport.zonePrefix + UUID().uuidString)
     contents.zones = [index.zone: [:]]
@@ -103,7 +106,11 @@ final class FolderTransport: SyncTransport {
 
   func syncNow() async {
     guard let zone else { return }
-    var contents = read()
+    guard var contents = try? read() else {
+      delegate?.didMeet(.offline)
+      return
+    }
+    delegate?.didMeet(nil)
     guard contents.index?.zone == zone else {
       delegate?.indexDidChange(contents.index)
       return

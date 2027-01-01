@@ -186,7 +186,7 @@ final class CloudKitTransport: SyncTransport {
   }
 
   func enqueue(save: [String], remove: [String]) {
-    guard let engine, let zone else { return }
+    guard let engine, let zone, !(save.isEmpty && remove.isEmpty) else { return }
     let id = { CKRecord.ID(recordName: $0, zoneID: zone) }
     engine.state.add(pendingRecordZoneChanges: save.map { .saveRecord(id($0)) } + remove.map { .deleteRecord(id($0)) })
   }
@@ -373,6 +373,7 @@ final class CloudKitTransport: SyncTransport {
     }
     // Sent already, or another zone's.
     engine.state.remove(pendingRecordZoneChanges: stale)
+    NativeLayer.logger.info("iCloud sync: sending \(records.count) of \(pending.count) changes, \(stale.count) are stale")
     let changes = pending.prefix(Self.batchSize).filter { !stale.contains($0) }
     return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: Array(changes)) { [records] in records[$0] }
   }

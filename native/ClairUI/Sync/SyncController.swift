@@ -186,6 +186,8 @@ final class SyncController: NSObject {
     }
     updateHold()
     look()
+    // All of it again, whatever became of what was handed over before.
+    transport.enqueue(save: state.unsaved, remove: state.unremoved)
     await transport.syncNow()
   }
 

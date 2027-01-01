@@ -45,6 +45,7 @@ It schedules, batches, retries, keeps change tokens, and registers for and handl
 - **Syncing works.** `ClairUI` saved a record with an encrypted field, a second launch with no saved state fetched it, and a save over a record it hadn't fetched was refused as a conflict.
 - **Pushes come now and then, to any app.** A record was saved on one Mac every 15 seconds while another listened in the background. A plain AppKit app heard 2 pushes in 100 seconds. Clair with remote notification methods added to Chromium's `AppController` heard one burst in 3 minutes. Clair as it is heard nothing in its first 100 seconds, and in a later 3 minutes fetched one record half a second after it was saved. Each fetch brought everything missed until then.
 - **So no patch.** Nothing showed that the methods help, and no app can count on pushes. Clair also asks by itself (D10), and a push only makes it sooner.
+- **Its own fetching can't be relied on.** With two Clairs on one Mac, an engine that had sent a record before its first fetch never told of the other's changes again, in 3 runs of 5. So Clair fetches the zone with a change token of its own, and takes what the engine tells it as well. The engine still sends, retries and listens for pushes.
 - **No push arrived in a virtual machine,** not even for the plain app, though its records synced.
 
 ### D2. Where each part lives

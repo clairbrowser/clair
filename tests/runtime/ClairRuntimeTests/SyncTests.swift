@@ -37,6 +37,13 @@ struct TestCloud {
     ])
   }
 
+  /// iCloud can't be reached until the returned closure runs.
+  func disconnect() throws -> () throws -> Void {
+    let contents = try Data(contentsOf: file)
+    try Data("offline".utf8).write(to: file)
+    return { try contents.write(to: file) }
+  }
+
   /// The items there are, by ID.
   func records() throws -> [String: [String: Any]] {
     let zones = try read()["zones"] as? [String: [String: [String: Any]]] ?? [:]
@@ -101,6 +108,71 @@ final class SyncTests: NativeWindowTestCase {
     try require(browser.nativeWindow.appears(within: 15), "Clair didn't come forward")
   }
 
+  /// Turns sync on in Settings, and takes iCloud's sidebar.
+  private func takeCloud(_ browser: Browser) async throws {
+    browser.ui.typeKey(",", modifierFlags: .command)
+    let general = browser.ui.windows["General"]
+    try require(general.appears(within: 15), "Settings didn't open on General")
+    let toggle = general.descendants(matching: .any).matching(identifier: "clair.syncToggle").firstMatch
+    try require(toggle.appears(within: 10), "General has no Sync with iCloud")
+    toggle.click()
+    let asked = await browser.waitForDialogTitle("Which sidebar do you want to use?")
+    try require(asked, "Turning sync on didn't ask which sidebar to use: \(browser.dialogTitle ?? "no dialog")")
+    browser.dialogButton("clair.dialogDefault").click()
+    let status = general.descendants(matching: .any).matching(identifier: "clair.syncStatus").firstMatch
+    let synced = await Harness.wait(for: 30) { status.exists && (status.value as? String ?? status.label) == "Up to date" }
+    XCTAssertTrue(synced, "The card doesn't say Up to date")
+    browser.ui.typeKey("w", modifierFlags: .command)
+  }
+
+  /// tab-auto-close, "Use on another Mac counts" and "Nothing closes before
+  /// iCloud is heard", with one hour of the setting made one second: a tab idle
+  /// on both Macs closes, and there too; one another Mac used stays; and with
+  /// iCloud out of reach at a launch, an idle tab stays until it's heard.
+  func testIdleTabsCountTheOtherMac() async throws {
+    let now = Date.now.timeIntervalSince1970 * 1000
+    var idle = tab(first, "tab", "counter.html?idle", title: "Idle", order: "a1")
+    idle["used"] = now - 3_600_000
+    var elsewhere = tab(second, "tab", "counter.html?elsewhere", title: "Elsewhere", order: "a2")
+    elsewhere["used"] = now + 3_600_000
+    var shown = tab(inFolder, "tab", "counter.html?shown", title: "Shown", order: "a3")
+    shown["used"] = now + 3_600_000
+    try cloud.upload([
+      ["id": profile, "kind": "profile", "name": "Synced", "default": true],
+      ["id": home, "kind": "space", "name": "Synced Home", "profile": profile, "order": "a0"],
+      ["id": "settings", "kind": "settings", "closesUnpinnedTabsAfterHours": 12],
+      idle, elsewhere, shown,
+    ])
+    let environment = ["CLAIR_TEST_SYNC_FOLDER": cloud.folder.path, TabAutoCloseTests.hourVariable: "1"]
+    let browser = try await startBrowser(environment: environment)
+    browser.ui.activate()
+    try await takeCloud(browser)
+    XCTAssertEqual(try Harness.autoCloseHours(), 12, "The time for automatic closing didn't come from iCloud")
+    _ = try await browser.open(url("counter.html?mine"))
+    let closed = await Harness.wait(for: 30) { try self.cloud.records()[self.first] == nil }
+    XCTAssertTrue(closed, "The tab idle on both Macs didn't close, or stayed in iCloud: \(browser.tabTitles)")
+    XCTAssertTrue(
+      browser.tabTitles.contains { $0.lowercased().hasSuffix("elsewhere") },
+      "The tab another Mac uses closed: \(browser.tabTitles)")
+
+    _ = try await browser.open(url("counter.html?last"))
+    let last = await Harness.wait(for: 15) { browser.activeRow?.hasSuffix("last") == true }
+    try require(last, "The last tab isn't active: \(browser.activeRow ?? "none")")
+    try await browser.quit()
+    let connect = try cloud.disconnect()
+    try await browser.start(environment: environment)
+    browser.ui.activate()
+    let restored = await browser.waitForTabs(30) { $0.contains { $0.hasSuffix("mine") } }
+    try require(restored, "The idle tab didn't come back: \(browser.tabTitles)")
+    try await Task.sleep(for: .seconds(15))  // Only time passing shows a tab staying.
+    XCTAssertTrue(
+      browser.tabTitles.contains { $0.hasSuffix("mine") }, "An idle tab closed before iCloud was heard: \(browser.tabTitles)")
+    try connect()
+    try await comeBack(browser)
+    let gone = await browser.waitForTabs(30) { !$0.contains { $0.hasSuffix("mine") } }
+    XCTAssertTrue(gone, "The idle tab stayed once iCloud was heard: \(browser.tabTitles)")
+  }
+
   /// A sidebar from iCloud takes this Mac's place without loading its tabs;
   /// what another Mac changes and removes arrives, and what is closed here goes
   /// there; the tabs are the same items after a relaunch; and the sidebar there
@@ -126,19 +198,7 @@ final class SyncTests: NativeWindowTestCase {
     try require(local, "This Mac's tab isn't active: \(browser.activeRow ?? "none")")
 
     // icloud-sync, "Using iCloud's".
-    browser.ui.typeKey(",", modifierFlags: .command)
-    let general = browser.ui.windows["General"]
-    try require(general.appears(within: 15), "Settings didn't open on General")
-    let toggle = general.descendants(matching: .any).matching(identifier: "clair.syncToggle").firstMatch
-    try require(toggle.appears(within: 10), "General has no Sync with iCloud")
-    toggle.click()
-    let asked = await browser.waitForDialogTitle("Which sidebar do you want to use?")
-    try require(asked, "Turning sync on didn't ask which sidebar to use: \(browser.dialogTitle ?? "no dialog")")
-    browser.dialogButton("clair.dialogDefault").click()
-    let status = general.descendants(matching: .any).matching(identifier: "clair.syncStatus").firstMatch
-    let synced = await Harness.wait(for: 30) { status.exists && (status.value as? String ?? status.label) == "Up to date" }
-    XCTAssertTrue(synced, "The card doesn't say Up to date")
-    browser.ui.typeKey("w", modifierFlags: .command)
+    try await takeCloud(browser)
     // The window shows one of them, which loads. The other has the title it came
     // with.
     let replaced = await browser.waitForTabs { $0 == ["Synced first", "Counter second"] }

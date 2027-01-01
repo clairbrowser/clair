@@ -42,7 +42,7 @@ Chosen options: "CloudKit's private database, through `CKSyncEngine`" and "One r
 2. **A removal is written down as the user makes it.** What is missing without one comes back from iCloud.
 3. **Changes merge by property, against what iCloud last had.** An item's place is one property. Where both changed the same one, the last to reach iCloud wins. No clock is compared.
 4. **What the engine has is compared with what it had, never with iCloud's.** The engine may keep an item otherwise than it was told, as a loaded page its address, and that is no change of the user's.
-5. **Clair asks iCloud by itself,** at launch, on waking, on activation and on a timer. In a trial on two Macs, pushes came late or not at all for any app.
+5. **Clair asks iCloud by itself,** at launch, on waking, on activation and on a timer. In a trial on two Macs, pushes came late or not at all for any app. It fetches with a change token of its own: `CKSyncEngine`'s fetching missed another Clair's changes once it had sent something first.
 6. **The user chooses one sidebar when two meet,** and the other is backed up. They are never combined.
 
 ### Consequences
