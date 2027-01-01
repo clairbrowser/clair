@@ -108,7 +108,7 @@ final class SyncController: NSObject {
     super.init()
     transport.delegate = self
     backups.isSyncing = { [weak self] in self?.isOn ?? false }
-    backups.willRestore = { [weak self] in self?.pauseForRestore() }
+    backups.willRestore = { [weak self] in try await self?.pauseForRestore() }
     backups.didRestore = { [weak self] in self?.goOnAfterRestore(isWhole: $0) }
     // Now, before the engine looks for idle tabs for the first time: another Mac
     // may have used them.
@@ -377,8 +377,9 @@ final class SyncController: NSObject {
     for record in records { taken.receive(record.record, tag: record.tag) }
     taken.finishReceiving()
     // Without one of them, its Spaces couldn't come, and what is here would go.
-    guard await prepareProfiles(taken.live(.profile)) else { throw SyncProblem.failed }
+    let isPrepared = await prepareProfiles(taken.live(.profile))
     try check(operation)
+    guard isPrepared else { throw SyncProblem.failed }
     guard let before = read() else { throw SyncProblem.failed }
     let (put, _) = taken.change(isComplete: true)
     let icons = Dictionary(records.map { ($0.record.id, $0.icon) }, uniquingKeysWith: { $1 })
@@ -418,17 +419,25 @@ final class SyncController: NSObject {
   }
 
   /// A backup is about to take the sidebar's place. What was under way for a
-  /// whole sidebar gives way to it.
-  private func pauseForRestore() {
+  /// whole sidebar gives way to it. Throws when a quit halfway couldn't be told
+  /// from changes of the user's.
+  private func pauseForRestore() async throws {
     operation += 1
     isRestoring = true
     guard isOn else { return }
     lookTask?.cancel()
     transport.stop()
     isReady = false
-    // Before anything changes, in case Clair quits halfway.
     state.isHalfRestored = true
-    store.save(state)
+    do {
+      // On the disk before anything changes, in case Clair quits halfway.
+      try await store.saveNow(state)
+    } catch {
+      isRestoring = false
+      state.isHalfRestored = false
+      Task { await syncNow() }
+      throw error
+    }
   }
 
   /// A whole backup is every Mac's sidebar now: once iCloud can be reached, after
@@ -506,14 +515,18 @@ final class SyncController: NSObject {
   // MARK: Profiles and settings
 
   /// Gives each profile in iCloud one here, with its ID and its name. Returns
-  /// whether every one has.
+  /// whether every one has. It stops where it is when what it's for has ended.
   private func prepareProfiles(_ records: [SidebarRecord]) async -> Bool {
+    let operation = operation
     guard let snapshot = read() else { return false }
     let locals = SyncProfiles.locals(in: snapshot)
     let matches = SyncProfiles.match(records, to: locals)
     for record in records {
       var directory = matches[record.id]
-      if directory == nil { directory = await host.createProfile(named: record.name) }
+      if directory == nil {
+        directory = await host.createProfile(named: record.name)
+        guard operation == self.operation else { return false }
+      }
       guard let directory else { continue }
       _ = host.setRecordID(record.id, forProfile: directory)
       if locals.first(where: { $0.directory == directory })?.name != record.name {
@@ -804,14 +817,24 @@ nonisolated final class SyncStateStore: Sendable {
     }
   }
 
+  /// Returns once it's written, and throws when it can't be.
+  func saveNow(_ state: SyncState) async throws {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+      queue.async { [file] in continuation.resume(with: Result { try Self.write(state, to: file) }) }
+    }
+  }
+
+  private static func write(_ state: SyncState, to file: URL) throws {
+    let data = try JSONEncoder().encode(state)
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try data.write(to: file, options: .atomic)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+  }
+
   func save(_ state: SyncState) {
     queue.async { [file] in
       do {
-        let data = try JSONEncoder().encode(state)
-        try FileManager.default.createDirectory(
-          at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: file, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try Self.write(state, to: file)
       } catch {
         Task { @MainActor in
           NativeLayer.logger.error("iCloud sync's state wasn't saved: \(error, privacy: .public)")

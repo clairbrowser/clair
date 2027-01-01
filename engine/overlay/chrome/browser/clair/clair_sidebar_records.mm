@@ -20,6 +20,7 @@
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted_memory.h"
@@ -370,7 +371,70 @@ class Change {
     }
   }
 
+  // The pins to put later, and the splits they are in, whose page is open in
+  // another profile than the one they go to. A page can't change profile. Among
+  // another profile's favorites it closes, so it waits until it isn't in use. In
+  // a Space it reopens, which needs the Space's profile.
+  std::set<std::string> PinsToPutLater(const base::ListValue& put) {
+    std::map<std::string, const base::DictValue*> splits;
+    for (const base::Value& value : put) {
+      if (const base::DictValue* record = value.GetIfDict();
+          record && StringOf(*record, kKind) == kSplitKind) {
+        splits[StringOf(*record, kID)] = record;
+      }
+    }
+    std::set<std::string> later;
+    for (const base::Value& value : put) {
+      const base::DictValue* record = value.GetIfDict();
+      if (!record || StringOf(*record, kKind) != kPinKind) {
+        continue;
+      }
+      const std::string id = StringOf(*record, kID);
+      const std::string split = StringOf(*record, kSplit);
+      std::optional<PinContainer> place;
+      if (split.empty()) {
+        place = PlaceIn(*record);
+      } else if (auto found = splits.find(split); found != splits.end()) {
+        place = PlaceIn(*found->second);
+      } else if (const PinnedSplit* known =
+                     ClairPinStore::Get()->FindSplit(split)) {
+        place = known->container;
+      }
+      tabs::TabInterface* tab = BoundTabOf(id);
+      if (!tab) {
+        tab = TabWithRecordID(id);
+      }
+      if (!place || !tab) {
+        continue;
+      }
+      ClairSpaceTabs* lists =
+          ClairSpaceTabs::ForWebContents(tab->GetContents());
+      const std::string profile =
+          place->is_favorites()
+              ? place->profile
+              : ClairSpaceStore::Get()->ProfileOf(place->space);
+      if (!lists || ClairProfiles::IDOf(lists->profile()) == profile) {
+        continue;
+      }
+      if (place->is_favorites()) {
+        if (force_ || !IsInUse(tab, shown_)) {
+          continue;
+        }
+      } else if (ClairProfiles::Get()->LoadedProfile(profile)) {
+        continue;
+      } else {
+        ClairProfiles::Get()->Load(profile, base::DoNothing());
+      }
+      later.insert(id);
+      if (!split.empty()) {
+        later.insert(split);
+      }
+    }
+    return later;
+  }
+
   void PutPins(const base::ListValue& put) {
+    const std::set<std::string> later = PinsToPutLater(put);
     std::vector<Folder> folders;
     std::vector<PinnedSplit> splits;
     std::vector<Pin> pins;
@@ -386,6 +450,10 @@ class Change {
         continue;
       }
       const std::string split = StringOf(*record, kSplit);
+      if (later.contains(id) || later.contains(split)) {
+        waiting_.Append(id);
+        continue;
+      }
       const std::optional<PinContainer> place =
           split.empty() ? PlaceIn(*record) : std::optional(PinContainer());
       if (!place) {

@@ -707,7 +707,10 @@ final class SyncControllerTests {
     #expect(cloud.index == index && cloud.current == before && a.sync.status == .upToDate)
     #expect(a.ids.contains("later") && !a.ids.contains("mail") && a.text("home") == "House")
 
-    a.backups.willRestore?()
+    try await a.backups.willRestore?()
+    // Written already, not on its way: Clair may quit at the next step.
+    let written = try JSONDecoder().decode(SyncState.self, from: Data(contentsOf: a.store.file))
+    #expect(written.isHalfRestored)
     a.host.sidebar["later"] = nil
     a.host.put(pin("mail", space: "home", order: "a1"))
     await a.relaunch()
@@ -715,6 +718,39 @@ final class SyncControllerTests {
     await meet()
     #expect(cloud.index == index && cloud.current == before)
     #expect(a.ids.contains("later") && !a.ids.contains("mail"))
+  }
+
+  /// Without that on the disk, a quit halfway would send the half: nothing is
+  /// restored then, and sync goes on.
+  @Test func aRestoreThatCantBeNotedDoesntStart() async throws {
+    await connect()
+    await a.backups.backUpForToday()
+    let file = try #require(a.backups.store.summaries().first { $0.reason == .daily }).file
+    a.edit("home", "name", "House")
+    a.store.flush()
+    let applied = a.host.appliedChanges.count
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: a.folder.path)
+    await #expect(throws: SidebarBackups.RestoreError.noBackup) { try await self.a.backups.restore(file) }
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: a.folder.path)
+    #expect(a.host.appliedChanges.count == applied)
+    await meet()
+    #expect(a.text("home") == "House" && b.text("home") == "House" && a.sync.status == .upToDate)
+  }
+
+  /// Turning it off while a profile is being made leaves this Mac's profiles as
+  /// they are.
+  @Test func turningItOffWhileAProfileIsMadeChangesNoOther() async {
+    a.host.sidebar["c"] = ["id": "c", "kind": "profile", "name": "Client", "directory": "Profile 1"]
+    a.edit("work", "profile", "c")
+    await a.sync.turnOn()
+    b.answer = .useCloud
+    b.host.createsProfilesAtOnce = false
+    let turningOn = Task { await b.sync.turnOn() }
+    while !b.host.commands.contains("createProfile Client") { await Task.yield() }
+    b.sync.turnOff()
+    b.host.finishCreatingProfiles()
+    await turningOn.value
+    #expect(!b.sync.isOn && b.ids.isSuperset(of: ["mine", "own"]) && !b.ids.contains("c"))
   }
 
   /// A replacement under way keeps its zone while another one's cleanup runs, as

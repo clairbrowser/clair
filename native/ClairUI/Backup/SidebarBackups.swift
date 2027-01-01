@@ -33,8 +33,9 @@ final class SidebarBackups {
   private var daily: Task<Void, Never>?
   /// The day the sidebar was last looked at for a daily backup.
   private var lookedAt: Date?
-  /// Called just before the sidebar is replaced.
-  var willRestore: (() -> Void)?
+  /// Called just before the sidebar is replaced, which doesn't happen when it
+  /// throws.
+  var willRestore: (() async throws -> Void)?
   /// Called after, with whether all of the backup is in place. While sync is on,
   /// it's every Mac's then.
   var didRestore: ((_ isWhole: Bool) -> Void)?
@@ -142,7 +143,12 @@ final class SidebarBackups {
     }
     try await backUp(because: .beforeRestore)
     let profiles = try await profileIDs(for: backup)
-    willRestore?()
+    do {
+      try await willRestore?()
+    } catch {
+      NativeLayer.logger.error("A backup can't be restored: \(error, privacy: .public)")
+      throw RestoreError.noBackup
+    }
     do {
       try await put(backup, profiles: profiles)
     } catch {
