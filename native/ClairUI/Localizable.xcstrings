@@ -44554,6 +44554,9 @@
     "Something went wrong with iCloud. Clair will try again." : {
       "comment" : "Settings › General, under Sync with iCloud, after an error with no explanation the user could use."
     },
+    "Something went wrong with iCloud. Try again later." : {
+      "comment" : "Settings › General, under Sync with iCloud, when turning sync on failed with no explanation."
+    },
     "Space" : {
       "comment" : "Link Rules dialog: what VoiceOver reads for a rule's menu of Spaces, Clair's groups of tabs.\nThe name an import from Arc or Dia gives a Space that had none there. It's kept as the Space's name.",
       "localizations" : {
@@ -46811,6 +46814,15 @@
     },
     "This Mac's sidebar couldn't be backed up, so nothing was changed." : {
       "comment" : "Settings › General, under Sync with iCloud, when the sidebar couldn't be saved before replacing it."
+    },
+    "iCloud's sidebar changed before this Mac's could replace it. Turn sync on again to choose." : {
+      "comment" : "Settings › General, under Sync with iCloud, when sync turned itself off: the user chose to replace the sidebar in iCloud while offline, and another Mac put a different one there first."
+    },
+    "A profile this backup uses couldn't be created, so nothing was changed." : {
+      "comment" : "Message of the Restore Sidebar dialog when restoring stopped before it changed anything."
+    },
+    "Some of this backup couldn't be put back. Try again, or restore the backup Clair just made of the sidebar you had." : {
+      "comment" : "Message of the Restore Sidebar dialog when only a part of the chosen backup is in the sidebar now."
     },
     "This page crashed" : {
       "comment" : "Title shown in place of a page that crashed.",

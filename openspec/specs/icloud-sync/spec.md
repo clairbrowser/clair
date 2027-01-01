@@ -114,6 +114,10 @@ Until this Mac's sidebar has been uploaded whole, iCloud's earlier one SHALL sta
 - **WHEN** the user chooses "Replace with This Mac's" and the connection drops halfway
 - **THEN** the other Macs keep the earlier sidebar, and this Mac finishes the upload once it's online
 
+#### Scenario: Another sidebar meanwhile
+- **WHEN** the connection drops as above, and iCloud's sidebar is another one by the time this Mac is online
+- **THEN** it isn't replaced, sync turns off here, and the card says to turn it on again to choose
+
 ### Requirement: A backup before a sidebar is replaced
 Before replacing a Mac's sidebar, when the user chooses "Use iCloud's" or when another Mac replaced iCloud's, Clair SHALL back up the Mac's own (`sidebar-backup`). When it can't, the sidebar SHALL stay as it is, and the status SHALL say so.
 

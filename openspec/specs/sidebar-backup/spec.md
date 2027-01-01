@@ -102,12 +102,19 @@ Restoring SHALL put the sidebar back as it was in the backup: what isn't in the 
 - **WHEN** an incognito and a blank window are open as the user restores
 - **THEN** both keep their tabs
 
-### Requirement: Restoring leaves profiles' data alone
+#### Scenario: Only a part comes back
+- **WHEN** some of the backup can't be put back, as when a profile's tabs don't come back in time
+- **THEN** the dialog says so and names the backup made just before, and with sync on, no other Mac's sidebar is replaced
+ profiles' data alone
 Restoring SHALL NOT change or bring back a profile's history, logins, bookmarks or extensions. A Space or favorite in the backup whose profile no longer exists SHALL use the profile of the same name, or else a new, empty one with that name.
 
 #### Scenario: A profile removed since
 - **WHEN** the backup has a Space using "Client", which the user has removed since, and they restore it
 - **THEN** the Space uses a new profile "Client" with no history or logins
+
+#### Scenario: The profile can't be created
+- **WHEN** the new profile can't be created
+- **THEN** nothing changes, and the dialog says so
 
 ### Requirement: Restoring with sync on
 While sync is on, restoring SHALL replace iCloud's sidebar and that of every other Mac that syncs, each of which backs up its own first. The dialog SHALL say so before the user restores.

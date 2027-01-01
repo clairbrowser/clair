@@ -130,9 +130,9 @@ final class SyncController: NSObject {
     guard isSupported, defaults.bool(forKey: Self.preferenceKey) else { return }
     isOn = true
     status = .syncing
-    let operation = operation
     let saved = await store.load()
-    guard operation == self.operation else { return }
+    // Turned off already, or a backup was restored, which goes on from there.
+    guard isOn, state == SyncState() else { return }
     if let saved, saved.zone != nil || saved.replacesCloud { state = saved }
     run()
     await syncNow()
@@ -170,6 +170,8 @@ final class SyncController: NSObject {
     let operation = operation
     let index = try await transport.index()
     try check(operation)
+    // Two looks at iCloud can come here at once.
+    guard state.zone == nil else { return }
     guard let index else {
       turnOff(.deletedElsewhere)
       return
@@ -430,6 +432,7 @@ final class SyncController: NSObject {
   private func goOnAfterRestore(isWhole: Bool) {
     isRestoring = false
     guard isOn else { return }
+    if timer == nil { run() }
     guard isWhole else {
       Task { await syncNow() }
       return
