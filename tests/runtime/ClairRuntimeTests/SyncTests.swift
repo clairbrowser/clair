@@ -260,6 +260,20 @@ final class SyncTests: NativeWindowTestCase {
 
     // sidebar-backup, "Another Mac replaced it" and "Restoring with sync on":
     // the sidebar from before iCloud's.
+    try await restoreNewestBackup(browser)
+    let back = await browser.waitForTabs(30) { $0.count == 1 && $0[0].hasSuffix("local") }
+    XCTAssertTrue(back, "The backup's tab didn't come back: \(browser.tabTitles)")
+    XCTAssertTrue(browser.pinTitles.isEmpty, "iCloud's pinned tab stayed: \(browser.pinTitles)")
+
+    // A page that isn't from the web comes back too, in the place of the same
+    // tab's other page while that isn't loaded.
+    try keepOnlyBackup(of: browser, withTab: "counter.html?local", movedTo: "data:text/html,kept", title: "Kept page")
+    try await restoreNewestBackup(browser)
+    let kept = await browser.waitForTabs(30) { $0 == ["Kept page"] }
+    XCTAssertTrue(kept, "The backup's data: page didn't take the tab's place: \(browser.tabTitles)")
+  }
+
+  private func restoreNewestBackup(_ browser: Browser) async throws {
     browser.ui.menuBars.menuBarItems["Help"].click()
     let troubleshooting = browser.ui.menuBars.menuItems["Troubleshooting"]
     try require(troubleshooting.appears(within: 10), "The Help menu has no Troubleshooting")
@@ -271,8 +285,27 @@ final class SyncTests: NativeWindowTestCase {
     try require(backup.appears(within: 15), "The dialog lists no backup")
     backup.click()
     browser.dialogButton("clair.dialogDefault").click()
-    let back = await browser.waitForTabs(30) { $0.count == 1 && $0[0].hasSuffix("local") }
-    XCTAssertTrue(back, "The backup's tab didn't come back: \(browser.tabTitles)")
-    XCTAssertTrue(browser.pinTitles.isEmpty, "iCloud's pinned tab stayed: \(browser.pinTitles)")
+  }
+
+  /// Leaves one backup, the one that has a tab at `page`, and gives the tab
+  /// another address and title there.
+  private func keepOnlyBackup(of browser: Browser, withTab page: String, movedTo address: String, title: String) throws {
+    let folder = browser.dataDirectory.appending(path: "Sidebar Backups")
+    var found = false
+    for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+      var backup = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] ?? [:]
+      var items = backup["items"] as? [[String: Any]] ?? []
+      let index = items.firstIndex { (($0["record"] as? [String: Any])?["url"] as? String)?.hasSuffix(page) == true }
+      guard let index, !found, var record = items[index]["record"] as? [String: Any] else {
+        try FileManager.default.removeItem(at: file)
+        continue
+      }
+      found = true
+      (record["url"], record["title"]) = (address, title)
+      items[index]["record"] = record
+      backup["items"] = items
+      try JSONSerialization.data(withJSONObject: backup).write(to: file, options: .atomic)
+    }
+    try require(found, "No backup has the tab at \(page)")
   }
 }
