@@ -6,7 +6,8 @@ A release runs from `main` through `.github/workflows/release.yml`, mostly on th
 
 - **Notes:** `.changes/unreleased/` needs at least one Changie fragment. User-facing pull requests add their own; see [`.changes/README.md`](../.changes/README.md).
 - **Runner:** the self-hosted Mac must be online and awake. Its runner starts at boot.
-- **Certificate:** the Developer ID certificate expires on 2027-02-01. The release warns in the last 30 days and stops once it has expired.
+- **Certificate:** the Developer ID certificate expires on 2028-01-30. The release warns in the last 30 days and stops once it has expired. Replacing it takes a new provisioning profile too ([Renewing the certificate](#renewing-the-certificate)).
+- **CloudKit's schema:** a change to `resources/cloudkit/schema.ckdb` is deployed to Production before the release that needs it ([CloudKit's schema](#cloudkits-schema)).
 - **Quality checks:** the release ships only a commit that a run of `quality.yml` passed on, that exact commit. Merging doesn't run them. They run every night on `main` (see [Quality checks](building.md#quality-checks)), at a time when GitHub's hosted Macs are more likely to be free, so the morning after, `main` is covered unless something merged after the night's run. Check with `gh run list --workflow quality.yml --branch main --limit 3`: the newest run should be a success on `main`'s commit. If it isn't, the release's `quality` job runs the suite itself before anything is packaged, about half an hour when hosted Macs are free, and fails if none is. If the `quality-failure` issue is open, fix it first: the release would run the suite and stop at the same failure. To release without them, as when no hosted Mac can be had, add `-f skip-quality=true`: the release then looks for no run and runs no suite, and its run carries a warning saying so. Go through the [manual release checklist](#manual-release-checklist) on a dry run first.
 - **`main`:** merge nothing between the dry run you test and the release being published. The release ships `main` as it is when you start it, and stops if `main` moves before the Release is created.
 
@@ -109,6 +110,7 @@ The `release` environment is limited to `main`, and only the `package` and `publ
 |---|---|---|
 | `DEVELOPER_ID_CERT_P12_BASE64` | The Developer ID Application certificate and private key, as a base64 `.p12` | 1Password |
 | `DEVELOPER_ID_CERT_PASSWORD` | The `.p12`'s password | 1Password |
+| `DEVELOPER_ID_PROFILE_BASE64` | The Developer ID provisioning profile that lets Clair use iCloud and push notifications, as base64. Not confidential: every copy of Clair has it, as `Contents/embedded.provisionprofile` | 1Password, or Apple's developer site |
 | `AC_API_KEY_P8_BASE64` | The App Store Connect API key's `.p8`, as base64. Apple only lets you download it once | 1Password |
 | `AC_API_KEY_ID`, `AC_API_ISSUER_ID` | The API key's IDs | 1Password |
 | `SPARKLE_ED_PRIVATE_KEY` | The EdDSA key that signs updates. See [Keys](updates.md#keys) | 1Password |
@@ -128,6 +130,36 @@ The deploy key works only with two settings in place, which moving the repositor
 GitHub secrets can't be read back, so 1Password is the only way to restore them. Losing the certificate only means creating a new one under the same team, but losing the EdDSA key strands every installed copy.
 
 The signing keychain isn't backed up, because each job creates its own with a random password and deletes it when it ends.
+
+### Renewing the certificate
+
+A provisioning profile lists the certificates that may sign the app, and macOS doesn't launch a Clair signed with any other. So a new Developer ID certificate needs a new profile, and a profile also has to be made again when the App ID's capabilities change. The release checks both before it packages anything.
+
+1. Create the certificate at [developer.apple.com](https://developer.apple.com/account/resources/certificates/list), export it with its private key as a `.p12`, and keep both in 1Password.
+2. Under Profiles, click +, choose Developer ID, the App ID `com.clairbrowser.clair` and the new certificate, and name the profile `Clair Developer ID <year>`, the year the certificate expires.
+3. Check that the profile lists the new certificate. This prints when the one it lists expires:
+
+   ```sh
+   security cms -D -i <profile> | plutil -extract DeveloperCertificates.0 raw -o - - | base64 -D | openssl x509 -inform DER -noout -enddate
+   ```
+
+4. Update the three secrets, and the date in [Before you start](#before-you-start):
+
+   ```sh
+   base64 -i <certificate>.p12 | gh secret set DEVELOPER_ID_CERT_P12_BASE64 --env release
+   gh secret set DEVELOPER_ID_CERT_PASSWORD --env release
+   base64 -i <profile> | gh secret set DEVELOPER_ID_PROFILE_BASE64 --env release
+   ```
+
+5. Run a dry run. Copies already installed keep working: what they were signed with is in them.
+
+## CloudKit's schema
+
+`resources/cloudkit/schema.ckdb` is what Clair's records in iCloud look like. A release uses the container's Production environment, which refuses a record type or field that was never deployed to it, and never forgets one that was. Most changes to what syncs need no change here, since an item's properties are inside `payload` ([iCloud sync](native-window.md#icloud-sync)).
+
+1. In [CloudKit Console](https://icloud.developer.apple.com), choose `iCloud.com.clairbrowser.clair` and Development. Choose Reset Environment… if tests left record types of their own there: it deletes Development's data and sets its schema back to Production's.
+2. Choose Import Schema… and the file.
+3. Choose Deploy Schema Changes…, and read the list before confirming. Nothing deployed can be removed.
 
 ## Rolling back
 

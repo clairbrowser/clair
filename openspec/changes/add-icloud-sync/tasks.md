@@ -11,11 +11,11 @@ Needs from the author: the container `iCloud.com.clairbrowser.clair` assigned to
 
 ## 2. Sign for iCloud
 
-- [ ] 2.1 Add `--profile` to `package.sh` (design D14). Verify that a package without it has the same entitlements as before and launches, and that one with the development profile carries the iCloud ones on the main app only
-- [ ] 2.2 Have `check-release-credentials.sh` check the profile: decodes, not expired, App ID, container, push, and the signing certificate's fingerprint. Verify with cases in `check-release-credentials.test.sh` for each failure and the message each gives
-- [ ] 2.3 Have `verify-app.sh` check the embedded profile and entitlements of a release. Verify with its test
-- [ ] 2.4 Add the steps to `release.yml`: write `DEVELOPER_ID_PROFILE_BASE64` to a file, pass it to the check and to `package.sh`, and remove it in "Remove the credentials". Verify with the workflow's linter; a dry run from `main` proves it after the merge
-- [ ] 2.5 Document it in `docs/releasing.md` (the secret, that it isn't confidential, the certificate's new expiry of 2028-01-30, and that renewing the certificate means a new profile, step by step, named `Clair Developer ID <year>`) and in `docs/setup.md` (the App ID, the container and the profiles). Verify each command in them runs as written
+- [x] 2.1 Add `--profile` to `package.sh` (design D14). Verify that a package without it has the same entitlements as before and launches, and that one with the development profile carries the iCloud ones on the main app only
+- [x] 2.2 Have `check-release-credentials.sh` check the profile: decodes, not expired, App ID, container, push, and the signing certificate's fingerprint. Verify with cases in `check-release-credentials.test.sh` for each failure and the message each gives
+- [x] 2.3 Have `verify-app.sh` check the embedded profile and entitlements of a release. Verify with its test
+- [x] 2.4 Add the steps to `release.yml`: write `DEVELOPER_ID_PROFILE_BASE64` to a file, pass it to the check and to `package.sh`, and remove it in "Remove the credentials". Verify with the workflow's linter; a dry run from `main` proves it after the merge
+- [x] 2.5 Document it in `docs/releasing.md` (the secret, that it isn't confidential, the certificate's new expiry of 2028-01-30, and that renewing the certificate means a new profile, step by step, named `Clair Developer ID <year>`) and in `docs/setup.md` (the App ID, the container and the profiles). Verify each command in them runs as written
 - [ ] 2.6 Add `resources/cloudkit/schema.ckdb`, and to `docs/releasing.md` how to import and deploy it. Verify with `xcrun cktool validate-schema`, or by importing it into Development
 
 ## 3. The engine

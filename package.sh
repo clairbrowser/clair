@@ -26,7 +26,12 @@
 #   --identity <name>    the Developer ID Application identity to sign with,
 #                        from the keychain search list. Without it, the app is
 #                        signed ad hoc and marked non-official (ClairUI's test
-#                        overrides work only there).
+#                        overrides work only there). An Apple Development
+#                        identity signs a package for iCloud tests, which is
+#                        non-official too.
+#   --profile <file>     the provisioning profile to embed, which lets Clair use
+#                        iCloud and push notifications. Needs --identity. A
+#                        package without one can't sync.
 #   --keychain <file>    look for the identity only in this keychain. A release
 #                        needs this, since the same certificate is in the owner's
 #                        login keychain and codesign refuses an ambiguous name.
@@ -53,7 +58,7 @@ usage() {
 }
 
 clairui="" sparkle="" dmgbuild="" version="" build="" public_key_file="$root/.sparkle/public-ed-key.txt"
-identity="" keychain="" dmg=true notary_key="" notary_key_id="" notary_issuer=""
+identity="" keychain="" profile="" dmg=true notary_key="" notary_key_id="" notary_issuer=""
 args=()
 while (( $# > 0 )); do
   case "$1" in
@@ -65,6 +70,7 @@ while (( $# > 0 )); do
     --public-key) public_key_file="${2-}"; shift 2 || usage ;;
     --identity) identity="${2-}"; shift 2 || usage ;;
     --keychain) keychain="${2-}"; shift 2 || usage ;;
+    --profile) profile="${2-}"; shift 2 || usage ;;
     --notary-key) notary_key="${2-}"; shift 2 || usage ;;
     --notary-key-id) notary_key_id="${2-}"; shift 2 || usage ;;
     --notary-issuer) notary_issuer="${2-}"; shift 2 || usage ;;
@@ -108,6 +114,16 @@ if [[ -n "$identity" ]]; then
   identities="$(security find-identity -v -p codesigning ${keychain:+"$keychain"})" &&
     grep -qF "\"$identity\"" <<<"$identities" ||
     die "no valid signing identity named \"$identity\" in ${keychain:-the keychain search list}"
+fi
+# What users get, and not a package for tests.
+official=false
+[[ -z "$identity" || "$identity" == "Apple Development: "* ]] || official=true
+if [[ -n "$profile" ]]; then
+  [[ -n "$identity" ]] || die "--profile needs --identity: macOS launches no ad hoc app that claims iCloud"
+  # A renewed certificate has the name of the one before, so any of that name
+  # may be the one codesign takes; the keychain of a release has only one.
+  certificate="$(grep -F "\"$identity\"" <<<"$identities" | head -n 1 | grep -oE '[0-9A-Fa-f]{40}' || true)"
+  "$root/scripts/package/provisioning-profile.sh" check "$profile" "$certificate" || die "can't use $profile"
 fi
 
 notarizing=false
@@ -227,7 +243,7 @@ fi
 # Only ClairUI's test overrides read this, so an ad hoc package can use a local
 # appcast. A release package doesn't have the key, and its signature keeps it
 # from being added.
-if [[ -z "$identity" ]]; then
+if ! $official; then
   plist_set ClairNonOfficialPackage bool true
 fi
 # What macOS's "would like to access data from other apps" prompt says when it
@@ -279,6 +295,13 @@ sign() {
 }
 
 entitlements="$root/resources/entitlements"
+app_entitlements="$entitlements/app-entitlements.plist"
+if [[ -n "$profile" ]]; then
+  # The app alone claims iCloud, and its helpers and frameworks don't.
+  cp "$profile" "$app/Contents/embedded.provisionprofile"
+  app_entitlements="$work/app-entitlements.plist"
+  "$root/scripts/package/provisioning-profile.sh" entitlements "$profile" "$entitlements/app-entitlements.plist" "$app_entitlements"
+fi
 helpers="$chromium_framework/Helpers"
 libraries="$chromium_framework/Libraries"
 hardened=(--options "restrict,library,runtime,kill")
@@ -314,12 +337,12 @@ sign --options runtime "$sparkle_framework"
 
 sign --options runtime "$frameworks/ClairUI.framework"
 
-if [[ -n "$identity" ]]; then
-  sign --identifier "$bundle_id" "${hardened[@]}" --entitlements "$entitlements/app-entitlements.plist" \
+if $official; then
+  sign --identifier "$bundle_id" "${hardened[@]}" --entitlements "$app_entitlements" \
     --requirements "=designated => identifier \"$bundle_id\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */" \
     "$app"
 else
-  sign --identifier "$bundle_id" "${hardened[@]}" --entitlements "$entitlements/app-entitlements.plist" "$app"
+  sign --identifier "$bundle_id" "${hardened[@]}" --entitlements "$app_entitlements" "$app"
 fi
 
 # --- verification -----------------------------------------------------------------

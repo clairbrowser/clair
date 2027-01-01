@@ -9,6 +9,9 @@ set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 verify="$script_dir/verify-app.sh"
 
+# shellcheck source=scripts/package/fake-profile.sh
+source "$script_dir/fake-profile.sh"
+
 failures=0
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
@@ -143,6 +146,7 @@ make_package() {
     -c "Add :SUFeedURL string $feed" \
     -c "Add :SUPublicEDKey string $real_key" \
     -c "Add :NSObservationTrackingEnabled bool true" "$app/Contents/Info.plist" >/dev/null
+  fake_profile "$app/Contents/embedded.provisionprofile"
   echo "$app"
 }
 
@@ -232,9 +236,16 @@ case "$1" in
       echo "TeamIdentifier=${CODESIGN_TEAM-TCQ6328PP6}"
     } >&2
     ;;
+  -d)
+    case "$2" in
+      --entitlements) cat "${ENTITLEMENTS:?}" ;;
+      --extract-certificates=*) printf '%s' "${CERTIFICATE:?}" >"${2#*=}0" ;;
+    esac
+    ;;
   *) exit 64 ;;
 esac
 EOF
+fake_security "$stubs/security"
 cat >"$stubs/spctl" <<'EOF'
 #!/bin/bash
 echo "$*" >>"${SPCTL_LOG:?}"
@@ -255,6 +266,10 @@ fi
 EOF
 chmod +x "$stubs/codesign" "$stubs/spctl" "$stubs/xcrun"
 export SPCTL_LOG="$workdir/spctl.log"
+export CERTIFICATE="$fake_certificate" ENTITLEMENTS="$workdir/entitlements.plist"
+fake_profile "$workdir/Clair.provisionprofile"
+PATH="$stubs:$PATH" "$script_dir/provisioning-profile.sh" entitlements "$workdir/Clair.provisionprofile" \
+  "$script_dir/../../resources/entitlements/app-entitlements.plist" "$ENTITLEMENTS"
 dmg_file="$workdir/Clair-1.dmg"
 echo "fake" >"$dmg_file"
 
@@ -281,6 +296,10 @@ SPCTL_TEAM=0000000000 signed "Gatekeeper naming another team fails" fail "Gateke
 STAPLER_UNSTAPLED=Clair.app signed "an unstapled app fails" fail "Clair.app has no valid stapled ticket" "$app"
 STAPLER_UNSTAPLED=Clair-1.dmg signed "an unstapled DMG fails" fail "Clair-1.dmg has no valid stapled ticket" --dmg "$dmg_file" "$app"
 CODESIGN_INVALID=1 signed "a broken DMG signature fails" fail "codesign --verify --strict" --dmg "$dmg_file" "$app"
+
+ENTITLEMENTS="$script_dir/../../resources/entitlements/app-entitlements.plist" \
+  signed "a package that doesn't claim iCloud fails" fail "not signed for iCloud.com.clairbrowser.clair" "$app"
+CERTIFICATE="another" signed "a profile that doesn't list the certificate fails" fail "the embedded provisioning profile: the provisioning profile doesn't list" "$app"
 
 set_key "$app" SUPublicEDKey "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 signed "a package with the test key fails" fail "isn't the key in .sparkle/public-ed-key.txt" "$app"

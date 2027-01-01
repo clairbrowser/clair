@@ -9,6 +9,8 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="$script_dir/check-release-credentials.sh"
+# shellcheck source=scripts/package/fake-profile.sh
+source "$script_dir/../package/fake-profile.sh"
 
 failures=0
 workdir="$(mktemp -d)"
@@ -25,14 +27,11 @@ check() {
 }
 
 mkdir "$workdir/stubs"
-cat >"$workdir/stubs/security" <<'EOF'
-#!/bin/bash
-case "$1" in
-  find-identity) [[ -n "${NO_IDENTITY-}" ]] || echo '  1) ABC "Developer ID Application: Joshua Park (TCQ6328PP6)"' ;;
-  find-certificate) echo "PEM" ;;
-  *) exit 64 ;;
-esac
-EOF
+fake_security "$workdir/stubs/security" 'case "$1" in' \
+  '  find-identity) [[ -n "${NO_IDENTITY-}" ]] || echo "  1) ${CERTIFICATE:?} \"Developer ID Application: Joshua Park (TCQ6328PP6)\"" ;;' \
+  '  find-certificate) echo "PEM" ;;' '  *) exit 64 ;;' 'esac'
+export CERTIFICATE="$fake_certificate_sha1"
+fake_profile "$workdir/Clair.provisionprofile"
 cat >"$workdir/stubs/openssl" <<'EOF'
 #!/bin/bash
 cat >/dev/null
@@ -52,7 +51,8 @@ in_days() {
 
 run() {
   output="$(PATH="$workdir/stubs:$PATH" EXPIRY="${EXPIRY-$(in_days +400)}" "$script" \
-    --keychain "$workdir/k" --key "$workdir/AuthKey.p8" --key-id ABCDE12345 --issuer some-issuer 2>&1)"
+    --keychain "$workdir/k" --key "$workdir/AuthKey.p8" --key-id ABCDE12345 --issuer some-issuer \
+    --profile "${PROFILE-$workdir/Clair.provisionprofile}" 2>&1)"
 }
 
 expect() {
@@ -79,6 +79,10 @@ EXPIRY="$(in_days +20)" expect "under 30 days still succeeds" pass "identity=Dev
 EXPIRY="$(in_days +45)" expect "over 30 days says when" pass "Certificate expires in"
 EXPIRY="Feb  1 22:12:15 2027 GMT" expect "reads openssl's space-padded day" pass "identity=Developer ID Application"
 UNREADABLE=1 expect "an unreadable expiry warns" pass "::warning::Could not read"
+expect "says the profile is fine" pass "Provisioning profile accepted"
+CERTIFICATE="$(printf '%040d' 1)" expect "a renewed certificate with the old profile stops it" fail \
+  "a renewed certificate needs a new profile. Then update DEVELOPER_ID_PROFILE_BASE64"
+PROFILE="$workdir/none" expect "a missing profile stops it" fail "::error::no provisioning profile"
 KEY_REJECTED=1 expect "a rejected API key stops it" fail "Apple rejected the App Store Connect API key"
 if PATH="$workdir/stubs:$PATH" "$script" --keychain "$workdir/k" >/dev/null 2>&1; then
   check "requires its arguments" fail

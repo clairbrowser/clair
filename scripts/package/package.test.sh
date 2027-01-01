@@ -496,14 +496,13 @@ expect_refusal "refuses a missing dmgbuild" "no dmgbuild at" \
   --version 0.1.0 --build 7 --dmgbuild "$workdir/no-dmgbuild" "$engine/Clair.app" "$workdir/out3"
 
 # --- signing with an identity -----------------------------------------------------
+# shellcheck source=scripts/package/fake-profile.sh
+source "$(dirname "${BASH_SOURCE[0]}")/fake-profile.sh"
 # No Developer ID here: stand-ins accept the identity and sign ad hoc instead.
 identity_bin="$workdir/identity-bin"
 mkdir "$identity_bin"
-cat >"$identity_bin/security" <<'EOF'
-#!/bin/bash
-echo '  1) 0000000000000000000000000000000000000000 "Test Identity"'
-[[ -z "${LOOKUP_FAILS-}" ]] || exit 1
-EOF
+fake_security "$identity_bin/security" "echo '  1) $fake_certificate_sha1 \"Test Identity\"'" \
+  "echo '  2) $fake_certificate_sha1 \"Apple Development: Test\"'" '[[ -z "${LOOKUP_FAILS-}" ]] || exit 1'
 cat >"$identity_bin/codesign" <<'EOF'
 #!/bin/bash
 args=()
@@ -527,6 +526,37 @@ else
   check "leaves the non-official mark off a package signed with an identity" fail
   echo "$output" | tail -5 | sed 's/^/         /'
 fi
+
+# The app alone claims iCloud, with the profile that allows it.
+fake_profile "$workdir/Clair.provisionprofile"
+out="$workdir/out-profile"
+icloud_claims() {
+  codesign -d --entitlements - --xml "$1" 2>/dev/null | grep -c "iCloud.com.clairbrowser.clair"
+}
+if PATH="$identity_bin:$PATH" run_package --version 0.1.0 --build 7 --no-dmg --identity "Apple Development: Test" --profile "$workdir/Clair.provisionprofile" "$engine/Clair.app" "$out" \
+    && cmp -s "$workdir/Clair.provisionprofile" "$out/Clair.app/Contents/embedded.provisionprofile" \
+    && [[ "$(icloud_claims "$out/Clair.app")" == 1 ]] \
+    && [[ "$(icloud_claims "$out/Clair.app/Contents/Frameworks/Clair Framework.framework/Helpers/Clair Helper.app")" == 0 ]]; then
+  check "embeds a profile and claims iCloud for the app alone" pass
+else
+  check "embeds a profile and claims iCloud for the app alone" fail
+  echo "$output" | tail -5 | sed 's/^/         /'
+fi
+if [[ "$(plist_value "$out/Clair.app/Contents/Info.plist" ClairNonOfficialPackage)" == true ]]; then
+  check "marks a package signed for development as non-official" pass
+else
+  check "marks a package signed for development as non-official" fail
+fi
+if [[ "$(icloud_claims "$workdir/out-identity/Clair.app")" == 0 && ! -e "$workdir/out-identity/Clair.app/Contents/embedded.provisionprofile" ]]; then
+  check "claims no iCloud without a profile" pass
+else
+  check "claims no iCloud without a profile" fail
+fi
+expect_refusal "refuses a profile without an identity" "--profile needs --identity" \
+  --version 0.1.0 --build 7 --profile "$workdir/Clair.provisionprofile" "$engine/Clair.app" "$workdir/out3"
+fake_profile "$workdir/other.provisionprofile" "Set :Entitlements:com.apple.application-identifier TCQ6328PP6.com.example"
+PATH="$identity_bin:$PATH" expect_refusal "refuses another app's profile" "not for com.clairbrowser.clair" \
+  --version 0.1.0 --build 7 --identity "Test Identity" --profile "$workdir/other.provisionprofile" "$engine/Clair.app" "$workdir/out3"
 
 # A keychain limits both the identity check and every signature to it.
 signing_keychain="$workdir/signing.keychain-db"
