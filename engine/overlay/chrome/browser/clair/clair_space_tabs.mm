@@ -4114,11 +4114,9 @@ void ApplyPinRecords(std::vector<Folder> folders,
                        pin->container});
     }
   }
-  std::vector<std::string> added;
+  std::vector<std::string> put;
   for (const Pin& pin : pins) {
-    if (!store->Find(pin.id)) {
-      added.push_back(pin.id);
-    }
+    put.push_back(pin.id);
   }
   store->ApplyRecords(std::move(folders), std::move(splits), std::move(pins));
   // Those that went to another profile reopen there, by where they went and
@@ -4135,9 +4133,9 @@ void ApplyPinRecords(std::vector<Folder> folders,
   }
   // A Today tab another Mac pinned stays open, as the pin's, or moves with it
   // to the pin's profile.
-  for (const std::string& pin : added) {
+  for (const std::string& pin : put) {
     const Pin* record = store->Find(pin);
-    tabs::TabInterface* tab = TabWithRecordID(pin);
+    tabs::TabInterface* tab = BoundTabOf(pin) ? nullptr : TabWithRecordID(pin);
     if (!record || !tab) {
       continue;
     }

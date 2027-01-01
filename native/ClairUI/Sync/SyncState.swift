@@ -120,6 +120,11 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   /// saved: a launch starts them again.
   private var settling: [String: (address: String, since: Date)] = [:]
   private var addressSent: [String: Date] = [:]
+  /// How many fetches in a row have ended with each pinned split in parts.
+  private var fetchesInParts: [String: Int] = [:]
+  /// After how many it's taken to stay so, and repaired. Another Mac may send the
+  /// two pages of a swap one after the other, with a fetch here between.
+  static let partsLimit = 3
 
   private enum CodingKeys: String, CodingKey {
     case account, zone, engine, replacement, isHalfRestored, isRecovering, items, incoming, removing, removedSpaces
@@ -376,11 +381,51 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
         change(record.id) { $0["space"] = .string(first.id) }
       }
     }
+    repairSplits()
+  }
+
+  /// Two Macs that changed a pinned split at once can leave it with one page, or
+  /// with two in the same pane. Every Mac repairs it alike.
+  private mutating func repairSplits() {
+    let pins = Dictionary(grouping: live(.pin).filter { $0["split"] != nil }, by: { $0["split"]?.string ?? "" })
+    var inParts: [String: Int] = [:]
+    for split in live(.split) {
+      let panes = (pins[split.id] ?? []).sorted {
+        ($0["pane"]?.number ?? 0, $0.id) < ($1["pane"]?.number ?? 0, $1.id)
+      }
+      guard panes.map({ $0["pane"]?.number ?? 0 }) != [0, 1] else { continue }
+      let count = (fetchesInParts[split.id] ?? 0) + 1
+      guard count >= Self.partsLimit else {
+        inParts[split.id] = count
+        continue
+      }
+      // The first two are its panes. Any other takes its place in the list.
+      let isSplit = panes.count >= 2
+      for (index, pane) in panes.enumerated() {
+        change(pane.id) { record in
+          if isSplit, index < 2 {
+            record["pane"] = .number(Double(index))
+          } else {
+            record["split"] = nil
+            record["pane"] = nil
+            for key in ["space", "profile", "folder", "order"] { record[key] = split[key] }
+          }
+        }
+      }
+      if !isSplit {
+        items[split.id]?.wanted = nil
+        items[split.id]?.isRemoved = true
+        incoming.remove(split.id)
+        removing.insert(split.id)
+      }
+    }
+    fetchesInParts = inParts
   }
 
   private mutating func change(_ id: String, _ edit: (inout SidebarRecord) -> Void) {
     guard var record = items[id]?.target else { return }
     edit(&record)
+    guard record != items[id]?.target else { return }
     items[id]?.wanted = record
     incoming.insert(id)
   }
@@ -399,8 +444,8 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
   // MARK: The engine
 
   /// What to give the engine now. Until every change has arrived, an item whose
-  /// folder, split or Space hasn't waits for it, and so does a pinned split whose
-  /// pages have the same pane, as when half of a swap has come.
+  /// folder, split or Space hasn't waits for it. A pinned split always waits for
+  /// its two pages and their panes, as when half of a swap has come.
   func change(isComplete: Bool) -> (put: [SidebarRecord], remove: [String]) {
     let there = { (id: String?, kind: SidebarRecord.Kind) in
       guard let id else { return true }
@@ -408,7 +453,7 @@ nonisolated struct SyncState: Codable, Equatable, Sendable {
     }
     let panes = Dictionary(grouping: live(.pin).filter { $0["split"] != nil }, by: { $0["split"]?.string ?? "" })
       .mapValues { $0.map { $0["pane"]?.number ?? 0 }.sorted() }
-    let isWhole = { (split: String) in panes[split] == [0, 1] || isComplete && panes[split]?.count == 2 }
+    let isWhole = { (split: String) in panes[split] == [0, 1] }
     let put = incoming.compactMap { id -> SidebarRecord? in
       guard isLive(id), let record = items[id]?.target else { return nil }
       if record.kind == .split, !isWhole(id) { return nil }

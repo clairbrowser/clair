@@ -274,11 +274,13 @@ bool MakeSplit(tabs::TabInterface* lead,
 }
 
 // Puts an unloaded tab at `url` in the place of `tab`, whose page isn't loaded
-// either. What the tab was split with stays split with it.
+// either. What the tab was split with stays split with it. Returns null, and
+// leaves the tab, for an address it can't open (AddUnloadedTodayTab).
 tabs::TabInterface* ReplaceUnloaded(tabs::TabInterface* tab,
                                     const GURL& url,
                                     const std::string& title,
-                                    const std::string& space) {
+                                    const std::string& space,
+                                    bool any_page) {
   ClairBrowserWindow* holder = ClairBrowserWindow::HolderOf(tab);
   ClairSpaceTabs* lists = ClairSpaceTabs::ForWebContents(tab->GetContents());
   if (!holder || !lists) {
@@ -286,9 +288,9 @@ tabs::TabInterface* ReplaceUnloaded(tabs::TabInterface* tab,
   }
   tabs::TabInterface* replacement =
       AddUnloadedTodayTab(holder, url, title, lists->LookOf(tab), space,
-                          /*any_page=*/false);
+                          any_page);
   if (!replacement) {
-    return tab;
+    return nullptr;
   }
   tabs::TabInterface* partner = ClairSplits::PartnerOf(tab);
   const bool leading = ClairSplits::IsLeading(tab);
@@ -490,7 +492,18 @@ class Change {
     if (folders.empty() && splits.empty() && pins.empty()) {
       return;
     }
+    std::vector<std::string> ids;
+    for (const Pin& pin : pins) {
+      ids.push_back(pin.id);
+    }
     ApplyPinRecords(std::move(folders), std::move(splits), std::move(pins));
+    // One whose Today tab couldn't reopen in its profile, as while its window
+    // closes, is tried again.
+    for (const std::string& id : ids) {
+      if (TabWithRecordID(id) && !BoundTabOf(id)) {
+        waiting_.Append(id);
+      }
+    }
     for (const auto& [id, png] : icons) {
       ClairPinStore::Get()->SetIcon(
           id, [[NSImage alloc]
@@ -553,6 +566,10 @@ class Change {
       tab = AddUnloadedTodayTab(member, url, title, LookIn(record), space,
                                 /*any_page=*/force_);
       if (!tab) {
+        // Sync never sends such an address. A backup's page would be missing.
+        if (force_) {
+          waiting_.Append(id);
+        }
         return;
       }
     } else {
@@ -569,7 +586,12 @@ class Change {
           tab->GetContents()->GetController().NeedsReload() &&
           !shown_.contains(tab->GetContents());
       if (unloaded && RecordURLOf(tab->GetContents()) != url) {
-        tab = ReplaceUnloaded(tab, url, title, space);
+        if (tabs::TabInterface* replacement =
+                ReplaceUnloaded(tab, url, title, space, /*any_page=*/force_)) {
+          tab = replacement;
+        } else if (force_) {
+          waiting_.Append(id);
+        }
       } else if (unloaded && !title.empty()) {
         content::WebContents* contents = tab->GetContents();
         contents->UpdateTitleForEntry(

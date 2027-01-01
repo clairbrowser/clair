@@ -399,9 +399,23 @@ final class SyncControllerTests {
     }
     #expect(Set(state.change(isComplete: false).put.map(\.id)).isSuperset(of: ["two", "l", "r"]))
     state.receive(pane("l", 1), tag: nil)
-    #expect(Set(state.change(isComplete: false).put.map(\.id)).isDisjoint(with: ["two", "l", "r"]))
+    // A fetch may end between the two.
+    state.finishReceiving()
+    #expect(Set(state.change(isComplete: true).put.map(\.id)).isDisjoint(with: ["two", "l", "r"]))
     state.receive(pane("r", 0), tag: nil)
-    #expect(Set(state.change(isComplete: false).put.map(\.id)).isSuperset(of: ["two", "l", "r"]))
+    state.finishReceiving()
+    #expect(Set(state.change(isComplete: true).put.map(\.id)).isSuperset(of: ["two", "l", "r"]))
+    #expect(!state.hasUnsent)
+
+    // One that stays in parts is repaired, and sent: two in one pane, then one alone.
+    state.receive(pane("l", 0), tag: nil)
+    for _ in 0..<SyncState.partsLimit { state.finishReceiving() }
+    #expect(state.items["l"]?.target?["pane"] == .number(0) && state.items["r"]?.target?["pane"] == .number(1))
+    #expect(state.unsaved == ["r"])
+    state.receiveRemoval(of: "r")
+    for _ in 0..<SyncState.partsLimit { state.finishReceiving() }
+    #expect(state.items["l"]?.target?["split"] == nil && state.items["l"]?.target?.space == "s")
+    #expect(state.unremoved == ["two"] && state.change(isComplete: true).remove.contains("two"))
   }
 
   /// A tab that waits for its profile's window still gets its page's icon.
