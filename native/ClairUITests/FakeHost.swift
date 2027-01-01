@@ -1944,6 +1944,11 @@ final class FakeHost: NSObject, ClairHost {
   }
 
   func renameProfile(_ profileID: ProfileID, to name: String) {
+    for (id, var record) in sidebar where record["directory"] as? String == profileID {
+      record["name"] = name
+      sidebar[id] = record
+      sidebarChanged()
+    }
     commands.append("renameProfile \(profileID) \(name)")
     let name = SpacesLogic.cleanName(name)
     guard !name.isEmpty, let index = profiles.firstIndex(where: { $0.profileID == profileID }) else { return }

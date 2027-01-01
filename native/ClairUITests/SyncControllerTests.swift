@@ -1,0 +1,526 @@
+// Copyright 2026 The Clair Authors
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+import ClairHost
+import Foundation
+import Testing
+
+@testable import ClairUI
+
+/// Two Macs and one iCloud (`icloud-sync`).
+@MainActor
+final class SyncControllerTests {
+  /// One Mac: an engine, its settings and its way to iCloud.
+  @MainActor
+  final class Mac {
+    let host = FakeHost()
+    let transport: FakeTransport
+    let backups: SidebarBackups
+    let defaults: UserDefaults
+    let suite = "SyncControllerTests-\(UUID().uuidString)"
+    let folder = FileManager.default.temporaryDirectory.appending(path: "SyncControllerTests-\(UUID().uuidString)")
+    let store: SyncStateStore
+    var date = Date(timeIntervalSince1970: 1_798_700_000)
+    private(set) var sync: SyncController!
+    var answer = SyncController.Choice.cancel
+    private(set) var questions = 0
+
+    init(_ cloud: FakeCloud) {
+      transport = FakeTransport(cloud)
+      backups = SidebarBackups(host: host, store: SidebarBackupStore(folder: folder.appending(path: "Backups")))
+      defaults = UserDefaults(suiteName: suite)!
+      store = SyncStateStore(file: folder.appending(path: "Sync.json"))
+      makeController()
+    }
+
+    func makeController() {
+      sync = SyncController(
+        host: host, transport: transport, backups: backups, defaults: defaults, store: store,
+        now: { [unowned self] in date })
+      sync.ask = { [unowned self] in
+        questions += 1
+        return answer
+      }
+    }
+
+    /// Lets the page settle, and what changed go to iCloud and come from it.
+    func meet() async {
+      date += 61
+      await sync.syncNow()
+      await sync.settle()
+      await sync.syncNow()
+    }
+
+    func clean() {
+      sync.turnOff()
+      store.flush()
+      defaults.removePersistentDomain(forName: suite)
+      try? FileManager.default.removeItem(at: folder)
+    }
+
+    func edit(_ id: String, _ key: String, _ value: Any?) {
+      var record = host.sidebar[id]!
+      record[key] = value
+      host.put(record)
+    }
+
+    func text(_ id: String, _ key: String = "name") -> String? { host.sidebar[id]?[key] as? String }
+    var ids: Set<String> { Set(host.sidebar.keys) }
+  }
+
+  let cloud = FakeCloud()
+  lazy var a = Mac(cloud)
+  lazy var b = Mac(cloud)
+
+  init() {
+    a.host.sidebar = [
+      "p": ["id": "p", "kind": "profile", "name": "Personal", "default": true, "directory": "Default"],
+      "home": ["id": "home", "kind": "space", "name": "Home", "profile": "p", "order": "a0"],
+      "work": ["id": "work", "kind": "space", "name": "Work", "profile": "p", "order": "a1"],
+      "trip": ["id": "trip", "kind": "folder", "space": "home", "order": "a0", "name": "Trip"],
+      "mail": pin("mail", space: "home", order: "a1"),
+      "news": tab("news", space: "home", order: "a0"),
+      "star": [
+        "id": "star", "kind": "pin", "profile": "p", "order": "a0", "url": "https://star.example/", "title": "Star",
+      ],
+    ]
+    b.host.sidebar = [
+      "q": ["id": "q", "kind": "profile", "name": "Default", "default": true, "directory": "Default"],
+      "mine": ["id": "mine", "kind": "space", "name": "Mine", "profile": "q", "order": "a0"],
+      "own": tab("own", space: "mine", order: "a0"),
+    ]
+  }
+
+  deinit {
+    MainActor.assumeIsolated {
+      a.clean()
+      b.clean()
+    }
+  }
+
+  private func pin(_ id: String, space: String, order: String) -> [String: Any] {
+    ["id": id, "kind": "pin", "space": space, "order": order, "url": "https://\(id).example/", "title": id]
+  }
+
+  private func tab(_ id: String, space: String, order: String) -> [String: Any] {
+    ["id": id, "kind": "tab", "space": space, "order": order, "url": "https://\(id).example/", "title": id, "used": 0]
+  }
+
+  /// Both Macs on, with A's sidebar.
+  private func connect() async {
+    await a.sync.turnOn()
+    b.answer = .useCloud
+    await b.sync.turnOn()
+  }
+
+  private func meet() async {
+    await a.meet()
+    await b.meet()
+    await a.meet()
+    await b.meet()
+  }
+
+  // MARK: Turning it on
+
+  /// "The first Mac": nothing in iCloud, so no question.
+  @Test func theFirstMacUploadsWithoutAsking() async {
+    let before = a.host.sidebar
+    await a.sync.turnOn()
+    #expect(a.questions == 0 && a.sync.isOn)
+    #expect(NSDictionary(dictionary: a.host.sidebar) == NSDictionary(dictionary: before))
+    #expect(Set(cloud.current.keys) == ["p", "home", "work", "trip", "mail", "news", "star", "settings"])
+    await a.meet()
+    #expect(a.sync.status == .upToDate)
+  }
+
+  /// "Using iCloud's", and "Default profiles with different names".
+  @Test func usingICloudsReplacesTheSidebarAfterABackup() async throws {
+    a.defaults.set(168, forKey: TabAutoClosePreference.key)
+    a.host.pageIcons["mail"] = Data("png".utf8)
+    await connect()
+    #expect(b.questions == 1 && b.sync.isOn)
+    #expect(b.ids == a.ids)
+    #expect(b.text("home", "profile") == "p")
+    #expect(b.text("p", "directory") == "Default")
+    #expect(b.host.pageIcons["mail"] == Data("png".utf8))
+    #expect(TabAutoClosePreference.hours(in: b.defaults) == 168)
+    let backup = try #require(b.backups.store.latest())
+    #expect(backup.reason == .beforeSync && backup.items.contains { $0.record.id == "own" })
+  }
+
+  /// "Replacing iCloud's" and "Another Mac replaced it".
+  @Test func replacingICloudsReachesTheOtherMac() async throws {
+    await a.sync.turnOn()
+    b.answer = .replaceCloud
+    await b.sync.turnOn()
+    #expect(Set(cloud.current.keys) == ["q", "mine", "own", "settings"])
+    await a.meet()
+    #expect(a.ids.subtracting(["p"]) == ["q", "mine", "own"])
+    #expect(a.backups.store.latest()?.reason == .beforeSync)
+  }
+
+  /// "The connection drops".
+  @Test func aReplacementThatStopsHalfwayChangesNothing() async {
+    await a.sync.turnOn()
+    let before = cloud.current
+    b.answer = .replaceCloud
+    b.transport.dropsReplacement = true
+    await b.sync.turnOn()
+    #expect(!b.sync.isOn && b.sync.notice == .problem(.offline))
+    #expect(cloud.current == before)
+    await a.meet()
+    #expect(a.ids.contains("home"))
+  }
+
+  @Test func cancellingChangesNothing() async {
+    await a.sync.turnOn()
+    await b.sync.turnOn()
+    #expect(!b.sync.isOn && b.sync.status == .off && b.sync.notice == nil)
+    #expect(b.ids == ["q", "mine", "own"])
+    #expect(!b.host.keepsSidebarRemovals)
+  }
+
+  /// "No room for the backup".
+  @Test func withoutABackupICloudsIsntUsed() async {
+    await a.sync.turnOn()
+    b.answer = .useCloud
+    b.host.canBringBackTabs = false
+    await b.sync.turnOn()
+    #expect(!b.sync.isOn && b.sync.notice == .noBackup)
+    #expect(b.ids == ["q", "mine", "own"])
+  }
+
+  @Test(arguments: [SyncProblem.signedOut, .offline, .restricted])
+  func whatICloudCantDoIsSaid(_ problem: SyncProblem) async {
+    a.transport.problem = problem
+    await a.sync.turnOn()
+    #expect(!a.sync.isOn && a.sync.notice == .problem(problem))
+  }
+
+  /// "A format too new".
+  @Test func aNewerFormatAsksForAnUpdate() async {
+    cloud.index = SyncIndex(zone: "z", version: SidebarRecord.version + 1)
+    await a.sync.turnOn()
+    #expect(a.sync.notice == .problem(.needsUpdate) && a.questions == 0)
+    #expect(cloud.index?.zone == "z")
+  }
+
+  // MARK: Changes
+
+  @Test func whatOneMacDoesTheOtherShows() async {
+    await connect()
+    a.edit("mail", "folder", "trip")
+    a.edit("mail", "name", "Post")
+    a.edit("home", "order", "a2")
+    a.edit("p", "name", "Private")
+    a.host.put(tab("fresh", space: "work", order: "a0"))
+    a.host.put(pin("gift", space: "work", order: "a0"))
+    await meet()
+    #expect(b.text("mail", "folder") == "trip" && b.text("mail") == "Post")
+    #expect(b.text("home", "order") == "a2")
+    #expect(b.text("p") == "Private")
+    #expect(b.ids == a.ids)
+    #expect(a.sync.status == .upToDate && b.sync.status == .upToDate)
+  }
+
+  /// Nothing goes back and forth once both agree.
+  @Test func twoMacsThatAgreeSendNothing() async {
+    await connect()
+    await meet()
+    let count = cloud.saves.count
+    for _ in 0..<5 { await meet() }
+    #expect(cloud.saves.count == count)
+  }
+
+  /// "Changes made offline": kept through a relaunch.
+  @Test func changesMadeOfflineArriveAfterARelaunch() async {
+    await connect()
+    a.transport.problem = .offline
+    a.host.remove("news")
+    a.edit("mail", "name", "Post")
+    a.host.remove("star")
+    await a.meet()
+    #expect(a.sync.status == .problem(.offline))
+    a.store.flush()
+    a.makeController()
+    await a.sync.start()
+    a.transport.problem = nil
+    await meet()
+    #expect(!b.ids.contains("news") && !b.ids.contains("star") && b.text("mail") == "Post")
+  }
+
+  /// "Renamed here, moved there" and "Two different tabs".
+  @Test func differentChangesBothSurvive() async {
+    await connect()
+    a.edit("mail", "name", "Post")
+    b.edit("mail", "folder", "trip")
+    a.host.put(pin("one", space: "home", order: "a5"))
+    b.host.put(pin("two", space: "home", order: "a5"))
+    await meet()
+    for mac in [a, b] {
+      #expect(mac.text("mail") == "Post" && mac.text("mail", "folder") == "trip")
+      #expect(mac.ids.isSuperset(of: ["one", "two"]))
+    }
+  }
+
+  /// "Renamed twice": the one that reached iCloud last.
+  @Test func theLastChangeToReachICloudWins() async {
+    await connect()
+    a.edit("mail", "name", "From A")
+    b.edit("mail", "name", "From B")
+    await meet()
+    #expect(a.text("mail") == "From B" && b.text("mail") == "From B")
+  }
+
+  /// "Removed and renamed".
+  @Test func aRemovedItemStaysRemoved() async {
+    await connect()
+    a.host.remove("star")
+    b.edit("star", "name", "Shine")
+    await meet()
+    #expect(!a.ids.contains("star") && !b.ids.contains("star"))
+    #expect(cloud.current["star"] == nil)
+  }
+
+  /// "A lost file".
+  @Test func whatIsMissingWithoutARemovalComesBack() async {
+    await connect()
+    a.host.sidebar["mail"] = nil
+    a.host.sidebar["star"] = nil
+    await meet()
+    #expect(a.ids.isSuperset(of: ["mail", "star"]) && b.ids.isSuperset(of: ["mail", "star"]))
+  }
+
+  /// Tabs that haven't come back since the launch aren't missing.
+  @Test func unreadTabsAreLeftAlone() async {
+    await connect()
+    a.host.unreadSpaces = ["home"]
+    a.host.sidebar["news"] = nil
+    let applied = a.host.appliedChanges.count
+    await meet()
+    #expect(a.host.appliedChanges.count == applied && b.ids.contains("news"))
+  }
+
+  // MARK: Tabs in use
+
+  /// "Reading the page".
+  @Test func aTabInUseStaysUntilItIsLeft() async {
+    await connect()
+    b.host.itemsInUse = ["news"]
+    a.host.remove("news")
+    await meet()
+    #expect(b.ids.contains("news") && !a.ids.contains("news"))
+    b.edit("news", "title", "Another title")
+    await meet()
+    #expect(!a.ids.contains("news"))
+    b.host.itemsInUse = []
+    await meet()
+    #expect(!b.ids.contains("news"))
+  }
+
+  /// "Pinning it meanwhile".
+  @Test func changingATabInUseKeepsItEverywhere() async {
+    await connect()
+    b.host.itemsInUse = ["news"]
+    a.host.remove("news")
+    await meet()
+    b.host.put(pin("news", space: "home", order: "a7"))
+    await meet()
+    b.host.itemsInUse = []
+    await meet()
+    #expect(b.text("news", "kind") == "pin" && a.text("news", "kind") == "pin")
+  }
+
+  // MARK: Addresses and titles
+
+  /// "A tab loaded here": the engine keeps its page, and doesn't send it back.
+  @Test func aLoadedPageKeepsItsAddress() async {
+    await connect()
+    a.edit("news", "url", "https://news.example/story")
+    await a.meet()
+    await b.meet()
+    b.edit("news", "url", "https://news.example/")
+    // As the engine does for a loaded page: what it was told isn't what it has.
+    await meet()
+    #expect(cloud.current["news"]?["url"] != nil)
+    let count = cloud.saves.count
+    for _ in 0..<3 { await meet() }
+    #expect(cloud.saves.count == count)
+  }
+
+  /// "A title that counts", and an address that keeps changing.
+  @Test func aPageThatChangesByItselfIsntSentEachTime() async {
+    await connect()
+    await meet()
+    let count = cloud.saves.count
+    for number in 1...20 {
+      a.edit("news", "title", "(\(number)) News")
+      a.edit("mail", "title", "(\(number)) Mail")
+      a.date += 1
+      a.sync.look()
+      await a.sync.syncNow()
+    }
+    #expect(cloud.saves.count == count)
+    for number in 1...120 {
+      a.edit("news", "url", "https://news.example/#\(number)")
+      a.date += 1
+      await a.sync.syncNow()
+    }
+    #expect(cloud.saves.count == count)
+  }
+
+  // MARK: Spaces
+
+  /// "A tab added offline".
+  @Test func whatIsPutInADeletedSpaceGoesToTheFirst() async {
+    await connect()
+    b.host.put(pin("gift", space: "work", order: "a0"))
+    a.host.remove("work")
+    await meet()
+    #expect(!a.ids.contains("work") && !b.ids.contains("work"))
+    #expect(a.text("gift", "space") == "home" && b.text("gift", "space") == "home")
+  }
+
+  /// "Two Spaces deleted at once".
+  @Test func twoMacsNeverEndWithoutASpace() async {
+    await connect()
+    a.host.remove("home")
+    b.host.remove("work")
+    for id in ["trip", "mail", "news"] { a.host.remove(id) }
+    await meet()
+    await meet()
+    #expect(a.ids.intersection(["home", "work"]) == ["home"])
+    #expect(b.ids.intersection(["home", "work"]) == ["home"])
+  }
+
+  // MARK: What stays here
+
+  @Test func aFileStaysOnItsMac() async {
+    await connect()
+    var file = pin("file", space: "home", order: "a8")
+    file["url"] = "file:///Users/me/a.pdf"
+    file["stays"] = true
+    a.host.put(file)
+    a.edit("news", "url", "file:///Users/me/b.pdf")
+    a.edit("news", "stays", true)
+    a.edit("news", "name", "Notes")
+    await meet()
+    #expect(!b.ids.contains("file") && a.ids.contains("file"))
+    #expect(b.text("news", "url") == "https://news.example/" && b.text("news") == "Notes")
+  }
+
+  /// "Removing a profile stays on its Mac".
+  @Test func aRemovedProfileKeepsItsDataElsewhere() async {
+    a.host.sidebar["c"] = ["id": "c", "kind": "profile", "name": "Client", "directory": "Profile 1"]
+    a.host.sidebar["fav"] = [
+      "id": "fav", "kind": "pin", "profile": "c", "order": "a0", "url": "https://fav.example/", "title": "",
+    ]
+    b.host.sidebar["d"] = ["id": "d", "kind": "profile", "name": "Client", "directory": "Profile 4"]
+    await connect()
+    #expect(b.text("c", "directory") == "Profile 4" && b.ids.contains("fav"))
+    a.host.remove("fav")
+    a.host.remove("c")
+    await meet()
+    #expect(b.ids.contains("c") && !b.ids.contains("fav"))
+  }
+
+  // MARK: Settings
+
+  @Test func theAutomaticClosingTimeSyncs() async {
+    await connect()
+    a.defaults.set(0, forKey: TabAutoClosePreference.key)
+    await meet()
+    #expect(TabAutoClosePreference.hours(in: b.defaults) == 0)
+  }
+
+  /// `tab-auto-close`, "Nothing closes before iCloud is heard".
+  @Test func idleTabsWaitForICloud() async {
+    await connect()
+    await a.meet()
+    #expect(!a.host.holdsAutomaticClosing)
+    a.transport.problem = .offline
+    a.date += 2 * 3600
+    await a.meet()
+    #expect(a.host.holdsAutomaticClosing)
+    a.transport.problem = nil
+    await a.meet()
+    #expect(!a.host.holdsAutomaticClosing)
+    a.transport.problem = .offline
+    a.store.flush()
+    a.makeController()
+    await a.sync.start()
+    #expect(a.host.holdsAutomaticClosing)
+  }
+
+  // MARK: Turning it off
+
+  @Test func turningItOffLeavesEverything() async {
+    await connect()
+    let before = cloud.current
+    b.sync.turnOff()
+    b.host.remove("news")
+    await meet()
+    #expect(a.ids.contains("news") && cloud.current == before && !b.ids.contains("news"))
+    #expect(!b.host.keepsSidebarRemovals && !b.host.holdsAutomaticClosing)
+    await b.sync.turnOn()
+    #expect(b.questions == 2)
+  }
+
+  /// "Deleting" and "The other Mac".
+  @Test func deletingFromICloudTurnsEveryMacOff() async {
+    await connect()
+    a.transport.problem = .offline
+    await a.sync.deleteFromCloud()
+    #expect(a.sync.isOn && a.sync.status == .problem(.offline) && !cloud.current.isEmpty)
+    a.transport.problem = nil
+    let (mine, theirs) = (a.ids, b.ids)
+    await a.sync.deleteFromCloud()
+    await b.meet()
+    #expect(!a.sync.isOn && !b.sync.isOn && cloud.zones.isEmpty)
+    #expect(b.sync.notice == .deletedElsewhere && a.sync.notice == nil)
+    #expect(a.ids == mine && b.ids == theirs)
+  }
+
+  /// "Another account" and "The same account".
+  @Test func anotherAccountTurnsItOff() async {
+    await a.sync.turnOn()
+    a.sync.accountDidChange()
+    a.transport.problem = .signedOut
+    await a.meet()
+    #expect(a.sync.isOn && a.sync.status == .problem(.signedOut))
+    a.transport.problem = nil
+    await a.meet()
+    #expect(a.sync.isOn && a.sync.status == .upToDate)
+    cloud.account = "another"
+    a.store.flush()
+    a.makeController()
+    await a.sync.start()
+    #expect(!a.sync.isOn && a.sync.notice == .accountChanged && a.ids.contains("home"))
+  }
+
+  // MARK: Backups
+
+  /// `sidebar-backup`, "Restoring with sync on".
+  @Test func aRestoredBackupReachesEveryMac() async throws {
+    await connect()
+    await a.backups.backUpForToday()
+    for id in ["mail", "star"] { a.host.remove(id) }
+    await meet()
+    #expect(!b.ids.contains("mail"))
+    let file = try #require(a.backups.store.summaries().first { $0.reason == .daily }).file
+    try await a.backups.restore(file)
+    await a.sync.settle()
+    await meet()
+    #expect(a.ids.isSuperset(of: ["mail", "star"]) && b.ids == a.ids)
+    #expect(b.backups.store.latest()?.reason == .beforeSync)
+  }
+
+  @Test func aCopyThatCantUseICloudSaysSo() async {
+    let sync = SyncController(
+      host: a.host, transport: a.transport, backups: a.backups, isSupported: false, defaults: a.defaults,
+      store: a.store)
+    await sync.turnOn()
+    #expect(!sync.isOn && sync.notice == .problem(.unsupported))
+  }
+}

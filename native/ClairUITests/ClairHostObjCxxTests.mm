@@ -28,6 +28,35 @@
 }
 - (void)relaunch {
 }
+- (NSData*)sidebarRecords {
+  return [NSData data];
+}
+- (nullable NSData*)pageIconOfSidebarItem:(NSString*)itemID {
+  return nil;
+}
+- (NSData*)applySidebarChanges:(NSData*)changes {
+  return [NSData data];
+}
+- (void)bringBackTabsWithCompletion:(void (^)(BOOL))completion {
+}
+- (BOOL)setRecordID:(NSString*)recordID forProfile:(ClairProfileID)profileID {
+  return NO;
+}
+- (BOOL)keepsSidebarRemovals {
+  return NO;
+}
+- (void)setKeepsSidebarRemovals:(BOOL)keeps {
+}
+- (NSArray<NSString*>*)sidebarRemovals {
+  return @[];
+}
+- (void)forgetSidebarRemovals:(NSArray<NSString*>*)itemIDs {
+}
+- (BOOL)holdsAutomaticClosing {
+  return NO;
+}
+- (void)setHoldsAutomaticClosing:(BOOL)holds {
+}
 - (void)updateWillInstallOnQuit {
 }
 - (void)openURL:(NSURL*)url {

@@ -61,6 +61,10 @@ final class NativeLayer {
   private(set) var tabsMenu: TabsMenu?
   /// The Help menu's links.
   private(set) var helpMenu: HelpMenu?
+  /// Help › Troubleshooting.
+  private(set) var troubleshootingMenu: TroubleshootingMenu?
+  /// The sidebar's backups.
+  let backups: SidebarBackups
   /// File › Blank Window's target.
   let blankWindowMenu: BlankWindowMenuTarget
   /// File › Blank Window, which onboarding holds back.
@@ -91,6 +95,7 @@ final class NativeLayer {
     self.host = host
     blankWindowMenu = BlankWindowMenuTarget(host: host)
     spaces = SpacesModel(host: host)
+    backups = SidebarBackups(host: host)
     protectedMedia = ProtectedMediaModel(
       sites: ProtectedMediaSites(environment: ProcessInfo.processInfo.environment),
       preference: ProtectedMediaPreference(), siteOf: { host.site(for: $0) })
@@ -166,6 +171,10 @@ final class NativeLayer {
       NativeLayer.logger.error("The main menu has no Help menu; its links aren't added")
     }
     self.helpMenu = helpMenu
+    let troubleshootingMenu = TroubleshootingMenu(backups: backups)
+    troubleshootingMenu.install(in: NSApp.helpMenu)
+    self.troubleshootingMenu = troubleshootingMenu
+    backups.start()
 
     let updates = UpdateController(host: host, configuration: .current)
     updates.holdsSilentRelaunch = { [onboarding] in onboarding.isShowing }
@@ -180,6 +189,9 @@ final class NativeLayer {
   func showOnboarding() {
     if !onboarding.isShowing {
       var items = Array((helpMenu?.items ?? [:]).values)
+      if let troubleshootingMenu {
+        items.append(troubleshootingMenu.restoreItem)
+      }
       if let importMenu {
         items.append(importMenu.item)
       }
