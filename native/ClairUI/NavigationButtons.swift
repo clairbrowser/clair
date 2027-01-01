@@ -133,8 +133,9 @@ final class ReloadButtonView: IconButton {
 
   private let glyphs: ReloadGlyphs
 
-  init(glyphSize: CGFloat, size: NSSize) {
-    glyphs = ReloadGlyphs(size: glyphSize)
+  /// `stopSize` is stop's, when it isn't the arrow's `glyphSize`.
+  init(glyphSize: CGFloat, stopSize: CGFloat? = nil, size: NSSize) {
+    glyphs = ReloadGlyphs(size: glyphSize, stopSize: stopSize ?? glyphSize)
     super.init(glyph: .view(glyphs), size: size)
   }
 
@@ -162,7 +163,7 @@ final class ReloadButtonView: IconButton {
       }
     }
 
-    init(size: CGFloat) {
+    init(size: CGFloat, stopSize: CGFloat) {
       reload = PressedGlyphView(
         symbol: "arrow.clockwise", size: size, spring: ReloadButtonView.turnSpring, tieBreak: -0.1
       ) {
@@ -171,7 +172,7 @@ final class ReloadButtonView: IconButton {
         let middle = CGPoint(x: symbol.midX - circle.x * size, y: symbol.maxY - circle.y * size)
         return layer.turning(ReloadButtonView.turn * press, about: middle)
       }
-      stop = .symbol("xmark", size: size, weight: .medium)
+      stop = .symbol("xmark", size: stopSize, weight: .medium)
       super.init(frame: .zero)
       wantsLayer = true
       stop.alphaValue = 0

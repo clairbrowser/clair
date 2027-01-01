@@ -827,8 +827,9 @@ final class SpaceSwitcherItemView: NSView {
       greyIconOpacity: showsIcon && !isFull ? Self.otherOpacity : 0, colourIconOpacity: showsIcon && isFull ? 1 : 0,
       dotOpacity: showsIcon ? 0 : 1, dotDiameter: isCompact ? SpaceSwitcherView.compactDotSize : SpaceSwitcherView.dotSize,
       dotInk: dotInk,
-      // A compact strip shows the item under the pointer by widening it.
-      showsFill: isPressed || isHovered && !isInCompactStrip)
+      // A compact strip shows the item under the pointer by widening it. A press
+      // adds no fill in either.
+      showsFill: isHovered && !isInCompactStrip)
   }
 
   /// Shows the press: all of the item shrinks about its middle as the icon

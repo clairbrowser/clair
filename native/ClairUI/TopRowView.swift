@@ -75,7 +75,7 @@ final class TopRowView: TitleBarAreaView {
     .forward, glyphSize: Metrics.IconButton.glyphSize,
     size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
   private let reload = ReloadButtonView(
-    glyphSize: Metrics.IconButton.glyphSize,
+    glyphSize: Metrics.IconButton.reloadGlyphSize, stopSize: Metrics.IconButton.glyphSize,
     size: NSSize(width: Metrics.IconButton.regular, height: Metrics.IconButton.regular))
   private let more = IconButton(
     glyph: .symbol("ellipsis", size: Metrics.IconButton.glyphSize, weight: .medium),

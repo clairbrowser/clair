@@ -46,15 +46,8 @@ final class DownloadsListHover {
   var isOverButton = false {
     didSet {
       guard isOverButton != oldValue else { return }
-      if isOverButton {
-        // Looks at once, and again as the button's marks change under a pointer that
-        // rests there.
-        marks.start()
-      } else {
-        marks.stop()
-        isDismissed = false
-        pointerMoved()
-      }
+      if !isOverButton { isDismissed = false }
+      pointerMoved()
     }
   }
   var isOverFooter = false {
@@ -74,15 +67,6 @@ final class DownloadsListHover {
   /// the button.
   private var isDismissed = false
   private var pending: Task<Void, Never>?
-  /// Follows what the button shows while the pointer is on it.
-  private lazy var marks = ModelEffect(starts: false) { [weak self] in
-    guard let self else { return }
-    _ = (self.isMarked, self.model.downloads.isEmpty)
-    ModelEffect.untracked { [weak self] in self?.pointerMoved() }
-  }
-  /// The pointer asked for the list, but the file of every download is gone: there's
-  /// none left for the button to mark.
-  var onNothingLeft: () -> Void = {}
   /// Waits out a delay; tests replace it so they don't depend on the clock.
   var wait: (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
 
@@ -109,19 +93,14 @@ final class DownloadsListHover {
   }
 
   private func set(_ isOpen: Bool, after delay: TimeInterval) {
-    guard delay > 0 else { return show(isOpen) }
+    guard delay > 0 else { return model.showDownloadsList(isOpen) }
     let wait = wait
     pending = Task { [weak self] in
       await wait(delay)
       guard !Task.isCancelled, let self else { return }
       self.pending = nil
-      self.show(isOpen)
+      self.model.showDownloadsList(isOpen)
     }
-  }
-
-  private func show(_ isOpen: Bool) {
-    model.showDownloadsList(isOpen)
-    if isOpen, !model.isDownloadsListOpen, model.hasUnseenDownloads { onNothingLeft() }
   }
 
   /// A click on the button does something else, and puts the list away until the
@@ -138,6 +117,6 @@ final class DownloadsListHover {
   func toggle() {
     pending?.cancel()
     pending = nil
-    show(!model.isDownloadsListOpen)
+    model.showDownloadsList(!model.isDownloadsListOpen)
   }
 }

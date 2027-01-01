@@ -91,7 +91,7 @@ final class ProtectedMediaView: ElementView {
     super.init(.group, identifier: "clair.protectedMedia")
     let titleLabel = WrappingLabel.make(Self.title, font: .systemFont(ofSize: 13.5, weight: .bold), maximumLines: 2)
     let textLabel = WrappingLabel.make(
-      Self.text, font: .systemFont(ofSize: NSFont.systemFontSize), maximumLines: 0, color: .secondaryLabelColor)
+      Self.text, font: .systemFont(ofSize: NSFont.systemFontSize), maximumLines: 0)
     open.onClick = { [weak self] in self?.onOpen() }
     open.setAccessibilityIdentifier("clair.openInSafari")
     copy.onClick = { [weak self] in self?.onCopy() }

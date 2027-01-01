@@ -27173,6 +27173,9 @@
         }
       }
     },
+    "No recent downloads" : {
+      "comment" : "Shown in place of the sidebar's downloads list, as the pointer rests on the downloads button with none to list."
+    },
     "No tabs matching that search" : {
       "comment" : "A sidebar folder's popover, in place of its tabs, when none matches what was typed in its search field.",
       "localizations" : {

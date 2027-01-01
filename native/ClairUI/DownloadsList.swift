@@ -7,11 +7,12 @@ import ClairHost
 
 /// The newest downloads, over the bottom of the tab list while the pointer is on
 /// the downloads button or on them: rows alone, with no panel behind them, the
-/// newest at the bottom, nearest the button. The sidebar's root places it, says
-/// how much room it has, and hides what's behind it.
+/// newest at the bottom, nearest the button, or a message with none to show. The
+/// sidebar's root places it, says how much room it has, and hides what's behind it.
 ///
 /// It reaches down to the button, below its rows, so that a pointer on its way
-/// between the two stays over it; it takes no clicks there.
+/// between the two stays over it, and `topReach` above them, so that one that
+/// overshoots does too; it takes no clicks there.
 ///
 /// It reads the model's downloads as it updates its constraints, keeping each row
 /// by its download. Opening and closing, and saying that they were seen, follow the
@@ -29,6 +30,13 @@ final class DownloadsListView: NSView {
   private let stack = NSStackView()
   /// The rows, the newest last.
   private(set) var rows: [DownloadRowView] = []
+  /// Stands in the lowest row's place while there are none.
+  let message = NSTextField.label(
+    String(
+      localized: "No recent downloads", bundle: #bundle,
+      comment: "Shown in place of the sidebar's downloads list, as the pointer rests on the downloads button with none to list."),
+    font: .systemFont(ofSize: M.nameFontSize), color: DownloadsInk.statusColor)
+  private let messageRow = NSView()
   /// How many rows there's room for, which the root says as it's laid out.
   var room = DownloadsLogic.maximumRows {
     didSet { if room != oldValue { needsUpdateConstraints = true } }
@@ -62,13 +70,21 @@ final class DownloadsListView: NSView {
     stack.distribution = .fill
     stack.spacing = M.spacing
     addSubview(constrained: stack)
+    messageRow.wantsLayer = true
+    messageRow.addSubview(constrained: message)
+    stack.addArrangedSubview(messageRow)
     // Gives way in a sidebar with no width, as while it's hidden.
     let trailing = stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.inset)
     trailing.priority = .sidebarWidth - 10
     NSLayoutConstraint.activate([
       stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.inset), trailing,
-      stack.topAnchor.constraint(equalTo: topAnchor),
+      stack.topAnchor.constraint(equalTo: topAnchor, constant: M.topReach),
       stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.reach),
+      messageRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+      messageRow.heightAnchor.constraint(equalToConstant: M.rowHeight),
+      message.centerXAnchor.constraint(equalTo: messageRow.centerXAnchor),
+      message.centerYAnchor.constraint(equalTo: messageRow.centerYAnchor),
+      message.widthAnchor.constraint(lessThanOrEqualTo: messageRow.widthAnchor),
     ])
   }
 
@@ -169,7 +185,11 @@ final class DownloadsListView: NSView {
       stack.orderSubviews(shown)
     }
     rows = shown
+    if messageRow.isHidden == rows.isEmpty { messageRow.isHidden = !rows.isEmpty }
   }
+
+  /// What comes and goes with the list, the lowest last: its rows, or the message.
+  private var moving: [NSView] { rows.isEmpty ? [messageRow] : rows }
 
   private func makeRow(_ downloadID: String) -> DownloadRowView {
     let row = DownloadRowView(downloadID: downloadID)
@@ -200,7 +220,9 @@ final class DownloadsListView: NSView {
     // the pointer come from the button.
     hover.update()
     for row in rows { row.followPointer() }
-    for (index, row) in rows.reversed().enumerated() {
+    // Clear since it last closed, even if it's rows that show now.
+    messageRow.alphaValue = 1
+    for (index, row) in moving.reversed().enumerated() {
       row.alphaValue = 1
       guard let layer = row.layer, !reducesMotion() else { continue }
       // Turned back as it closes, a row goes on from where it is.
@@ -219,11 +241,11 @@ final class DownloadsListView: NSView {
 
   private func close() {
     for row in rows { row.isListOpen = false }
-    guard !reducesMotion(), window != nil, !rows.isEmpty else {
+    guard !reducesMotion(), window != nil else {
       endClosing()
       return
     }
-    for (index, row) in rows.reversed().enumerated() {
+    for (index, row) in moving.reversed().enumerated() {
       guard let layer = row.layer else { continue }
       let shown = Shown(of: layer)
       row.alphaValue = 0
@@ -242,7 +264,7 @@ final class DownloadsListView: NSView {
     }
     // By the clock, not by the animation, which a window out of sight may never
     // finish.
-    let timer = Timer(timeInterval: M.closeDuration + M.closeStagger * Double(rows.count - 1), repeats: false) {
+    let timer = Timer(timeInterval: M.closeDuration + M.closeStagger * Double(moving.count - 1), repeats: false) {
       [weak self] _ in MainActor.assumeIsolated { self?.endClosing() }
     }
     RunLoop.main.add(timer, forMode: .common)
@@ -254,7 +276,7 @@ final class DownloadsListView: NSView {
     closing?.invalidate()
     closing = nil
     isHidden = true
-    for row in rows { row.layer?.removeAnimation(forKey: Self.animationKey) }
+    for row in rows + [messageRow] { row.layer?.removeAnimation(forKey: Self.animationKey) }
   }
 
   /// Where a row that moves is drawn now.
@@ -307,10 +329,10 @@ final class DownloadsListView: NSView {
   // MARK: The mouse
 
   /// The rows take the clicks, and the room between them keeps them from the tabs
-  /// behind. A list that's closing, and the room under the rows, take none.
+  /// behind. A list that's closing, and the room over and under the rows, take none.
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard model.isDownloadsListOpen, let superview,
-      convert(point, from: superview).y < bounds.maxY - Self.reach
+      (M.topReach..<bounds.maxY - Self.reach).contains(convert(point, from: superview).y)
     else { return nil }
     return super.hitTest(point)
   }

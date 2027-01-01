@@ -490,14 +490,15 @@ final class SidebarRootView: NSView {
   }
 
   /// The list has the room from the Space's header down, and what's behind it
-  /// clears from its top. The tab list and the downloads list say when either was
+  /// clears from its top row. The tab list and the downloads list say when either was
   /// laid out.
   private func placeDownloadsList() {
     guard let downloadsList, let pager, let footer else { return }
     downloadsList.room = DownloadsLogic.rows(
       fitting: footer.convert(footer.bounds, to: self).minY - Metrics.DownloadsList.bottomInset
         - pager.convert(pager.bounds, to: self).minY)
-    downloadsShade?.place(listTop: pager.convert(downloadsList.bounds, from: downloadsList).minY + 1)
+    downloadsShade?.place(
+      listTop: pager.convert(downloadsList.bounds, from: downloadsList).minY + Metrics.DownloadsList.topReach + 1)
   }
 
   // MARK: Hover

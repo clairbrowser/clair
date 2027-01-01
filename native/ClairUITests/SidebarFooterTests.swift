@@ -557,15 +557,15 @@ struct SidebarFooterTests {
   }
 
   /// "Press" and "A drag" (sidebar spec, "A pressed switcher item"): all of
-  /// the item shrinks, its fill and its icon as under the pointer, and goes
-  /// back as the press becomes a drag.
+  /// the item shrinks, its icon as under the pointer, and goes back as the press
+  /// becomes a drag. The press adds no fill.
   @Test func aPressShrinksTheItem() throws {
     _ = w.host.createSpace(named: "2", icon: "💼")
     settle()
     let view = itemViews[1]
     view.mouseDown(with: try mouse(.leftMouseDown, view))
     #expect(view.layer?.sublayerTransform.m11 == IconButton.pressedScale)
-    #expect(view.fill.opacity == 1)
+    #expect(view.fill.opacity == 0)
     #expect(view.colourIcon.opacity == 1 && view.greyIcon.opacity == 0)
     view.mouseDragged(with: try mouse(.leftMouseDragged, view, dx: 5))
     #expect(view.layer?.sublayerTransform.m11 == 1)
@@ -882,7 +882,6 @@ struct SidebarFooterTests {
   /// pointer, opens and closes the list with an action.
   @Test func theDownloadsButtonOpensTheList() throws {
     let button = try #require(view("clair.downloads") as? IconButton)
-    #expect(button.accessibilityCustomActions() == nil)
     w.browser.setDownloads([FakeDownload(id: "a", fileName: "a.txt", state: .complete)])
     settle()
     #expect(button.accessibilityLabel() == "Downloads")
