@@ -101,8 +101,8 @@ struct LayoutThumbnail: View {
     .shadow(color: .black.opacity(0.2), radius: 4, y: 1)
   }
 
-  /// The window's own tint: the sidebar's material, light grey, or Arc's
-  /// near-black in Dark Mode.
+  /// The window's own tint: the sidebar's material, light grey, or
+  /// the dark sidebar's in Dark Mode.
   static let windowTint = NSColor(name: nil) { appearance in
     appearance.isDark ? SidebarTint.dark : NSColor(white: 0.84, alpha: 1)
   }

@@ -250,7 +250,7 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
   private let chip = KeywordChipView()
   let field = OverlayTextField()
   private let hint = KeywordHintView()
-  private let divider = DynamicFillView(color: .primary(opacity: 0.08))
+  private let divider = DynamicFillView(color: CommandBarPaint.divider)
   /// The line's room, as wide as the panel.
   private let dividerRow = NSView()
   private let rowsColumn: SuggestionRowsView
@@ -595,17 +595,24 @@ final class CommandBarPanelView: ElementView, NSTextFieldDelegate {
 }
 
 /// The fill and the edge of the command bar's panel, and of the one over the
-/// developer bar. In Dark Mode, Arc's darker fill, about (30, 32, 32) as
-/// measured, and its border: in Light Mode a hairline of solid mid-grey; in
-/// Dark Mode a point of grey, its inner half lighter. Each value is set to
-/// measure as Arc's, as the window draws greys a little lighter.
+/// developer bar: macOS's window background, which the dark sidebar has too. Its
+/// border is a hairline of solid mid-grey in Light Mode, and in Dark Mode a
+/// point of grey, its inner half lighter. Dark Mode's greys are all macOS's own.
 enum CommandBarPaint {
+  /// The line between the field and the rows.
+  static let divider = NSColor(name: nil) { $0.isDark ? .separatorColor : .labelColor.faded(0.08, in: $0) }
+  /// The Tab key's cap.
+  static let keyColor = NSColor(name: nil) { $0.isDark ? .secondarySystemFill : .labelColor.faded(0.04, in: $0) }
+  /// The tile behind a row's symbol, on a row that isn't selected.
+  static let tileColor = NSColor(name: nil) { $0.isDark ? .tertiarySystemFill : .labelColor.faded(0.05, in: $0) }
+  /// A suggestion's × under the pointer.
+  static let deleteHoverColor = NSColor(name: nil) { $0.isDark ? .secondarySystemFill : .labelColor.faded(0.06, in: $0) }
+
   /// Colours the layers, for the current drawing appearance.
   static func apply(fill: CALayer, border: CALayer, innerBorder: CALayer, isDark: Bool) {
-    fill.backgroundColor =
-      (isDark ? NSColor(srgbRed: 0.085, green: 0.093, blue: 0.093, alpha: 1) : OverlayStyle.backgroundColor).cgColor
-    border.borderColor = NSColor.sRGBGrey(isDark ? 0.235 : 0.65).cgColor
-    innerBorder.borderColor = NSColor.sRGBGrey(0.3).cgColor
+    fill.backgroundColor = OverlayStyle.backgroundColor.cgColor
+    border.borderColor = (isDark ? NSColor.separatorColor : .sRGBGrey(0.65)).cgColor
+    innerBorder.borderColor = NSColor.tertiaryLabelColor.cgColor
     innerBorder.isHidden = !isDark
   }
 }
@@ -821,7 +828,7 @@ private final class KeywordHintView: ElementView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      key.layer?.backgroundColor = NSColor.primary(opacity: isDark ? 0.07 : 0.04).cgColor
+      key.layer?.backgroundColor = CommandBarPaint.keyColor.cgColor
       CATransaction.commit()
     }
   }
@@ -1282,7 +1289,7 @@ private final class ArrowTileView: NSView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      layer?.backgroundColor = (isSelected ? NSColor.white : .primary(opacity: 0.05)).cgColor
+      layer?.backgroundColor = (isSelected ? NSColor.white : CommandBarPaint.tileColor).cgColor
       CATransaction.commit()
     }
   }
@@ -1293,8 +1300,6 @@ private final class ArrowTileView: NSView {
 /// 6% in Light Mode and lightens it by about 7% in Dark Mode. It dims while
 /// pressed. VoiceOver finds the row's action instead.
 final class SuggestionDeleteButton: IconButton {
-  private static let hoverColor = NSColor(name: nil) { .labelColor.faded($0.isDark ? 0.07 : 0.06, in: $0) }
-
   /// The press that may click, as it begins.
   var willPress: () -> Void = {}
   var isOnSelectedRow = false {
@@ -1305,7 +1310,7 @@ final class SuggestionDeleteButton: IconButton {
     let side = SuggestionRowView.Metrics.tileSize
     super.init(glyph: .symbol("xmark", size: 12, weight: .regular), size: NSSize(width: side, height: side))
     foreground = OverlayStyle.secondaryColor
-    hoverColor = Self.hoverColor
+    hoverColor = CommandBarPaint.deleteHoverColor
     fadesHoverBackground = false
     showsPress = false
     help = SuggestionDisplay.deleteSuggestion
