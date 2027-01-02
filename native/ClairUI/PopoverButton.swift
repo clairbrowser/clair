@@ -64,7 +64,7 @@ final class PopoverButton: IconButton {
   /// its middle, as wide as they need, or as its row is.
   init(symbol: String, title: String) {
     let image = NSImageView.symbol(
-      symbol, size: Metrics.titledSymbolSize, weight: .regular, color: PopoverButtonFill.content)
+      symbol, size: Metrics.titledSymbolSize, weight: .medium, color: PopoverButtonFill.content)
     let label = NSTextField.label(
       title, font: Metrics.titleFont, color: PopoverButtonFill.content, isElement: false, takesClicks: false)
     let content = NSStackView(views: [image, label])
