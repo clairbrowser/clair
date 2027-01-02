@@ -421,8 +421,8 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
 
   /// The menu bar, which is the app's whatever window is open (tabs-menu, "Its
   /// place in the menu bar": Tabs right after Spaces; help-menu: Clair's three
-  /// links, in order, without Chromium's Clair Help, and Send Feedback opens
-  /// the issue chooser in a new tab).
+  /// links, then Troubleshooting, in order, without Chromium's Clair Help, and
+  /// Send Feedback opens the issue chooser in a new tab).
   private func checkTheMenuBar(_ browser: Browser) async throws {
     let menus = browser.ui.menuBars.menuBarItems.allElementsBoundByIndex.map(\.title)
     let spaces = try XCTUnwrap(menus.firstIndex(of: "Spaces"), "The menu bar has no Spaces menu: \(menus)")
@@ -433,8 +433,8 @@ final class NativeWindowStructureTests: NativeWindowTestCase {
     help.click()
     let items = help.menus.firstMatch.children(matching: .menuItem).allElementsBoundByIndex.map(\.title)
     XCTAssertEqual(
-      items.filter { !$0.isEmpty }, ["Visit Website", "Improve Translation", "Send Feedback"],
-      "The Help menu doesn't offer Clair's links alone")
+      items.filter { !$0.isEmpty }, ["Visit Website", "Improve Translation", "Send Feedback", "Troubleshooting"],
+      "The Help menu doesn't offer Clair's links and Troubleshooting alone")
     try browser.choose(help.menus.firstMatch.menuItems["Send Feedback"])
     let opened = await browser.waitForTarget("github.com/clairbrowser/clair/issues/new/choose")
     XCTAssertTrue(opened, "Help › Send Feedback didn't open the issue chooser")
