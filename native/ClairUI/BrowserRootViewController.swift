@@ -722,10 +722,10 @@ final class DynamicFillView: NSView {
 
 /// The fills over the sidebar's materials.
 enum SidebarTint {
-  /// The dark sidebar, lighter than Arc's, which measures (16, 19, 25) in a
+  /// The dark sidebar, a neutral grey lighter than Arc's, which measures (16, 19, 25) in a
   /// window capture. Opaque: any translucency lets the desktop behind the
   /// window lighten it.
-  static let dark = NSColor(srgbRed: 28 / 255, green: 29 / 255, blue: 35 / 255, alpha: 1)
+  static let dark = NSColor(srgbRed: 30 / 255, green: 30 / 255, blue: 30 / 255, alpha: 1)
 
   /// Over the window's material: nothing in Light Mode, `dark` in Dark
   /// Mode, including incognito windows.

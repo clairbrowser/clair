@@ -42,9 +42,6 @@ struct DownloadsTip: Tip {
 /// would be a folder beside Clair's data that a reset leaves behind; so TipKit isn't
 /// configured, and only draws the tip and says when its close button is clicked.
 final class DownloadsTipPresenter: NSObject, NSPopoverDelegate {
-  /// The symbol's, smaller than TipKit's own.
-  private static let imageSize = CGSize(width: 26, height: 26)
-
   private let preference: DownloadsTipPreference
   private(set) var popover: NSPopover?
   /// Follows the tip until its close button is clicked.
@@ -68,7 +65,8 @@ final class DownloadsTipPresenter: NSObject, NSPopoverDelegate {
     guard !model.isDownloadsListOpen else { return }
     let tip = DownloadsTip()
     let popover = TipNSPopover(tip)
-    popover.imageSize = Self.imageSize
+    // Grey, where TipKit's own is the accent colour.
+    popover.imageStyle = .secondary
     // A click outside doesn't close it, as a page being used would at once.
     popover.behavior = .applicationDefined
     popover.appearance = button.window?.effectiveAppearance
