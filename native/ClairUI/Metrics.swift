@@ -25,7 +25,7 @@ enum Metrics {
     /// The least room from the icon to the pill's trailing end.
     static let iconTrailing: CGFloat = 2
     static let speakerLeading: CGFloat = 4.5
-    static let speakerTrailing: CGFloat = 5.5
+    static let speakerTrailing: CGFloat = 4.5
     static let titleGap: CGFloat = 8
     /// Where the title ends: before the pill's end, or before the row's
     /// button while that shows.
@@ -307,6 +307,18 @@ enum Metrics {
     static let buttonGap: CGFloat = 2
   }
 
+  /// A Peek's favicon on its favorite's tile, as in Arc: a white tile with a
+  /// shadow, over the corner.
+  enum FavoritePeekBadge {
+    static let size: CGFloat = 20
+    static let cornerRadius: CGFloat = 5
+    static let faviconSize: CGFloat = 16
+    /// Its centre, in from the favorite's trailing edge and top.
+    static let trailing: CGFloat = 5
+    static let top: CGFloat = 6
+    static let shadowRadius: CGFloat = 3
+  }
+
   /// The line between the pinned tabs and "New Tab".
   enum Divider {
     static let height: CGFloat = 17
@@ -381,7 +393,8 @@ enum Metrics {
     static let pictureSize: CGFloat = 40
     static let pictureInset: CGFloat = 4
     static let pictureCornerRadius: CGFloat = 6
-    static let textLeading: CGFloat = 57
+    /// As far after the picture as a tab's title is after its icon.
+    static let textLeading = pictureInset + pictureSize + Row.titleGap
     /// The least room between the text and the row's end, or its controls.
     static let textTrailing: CGFloat = 8
     /// The middles of the name's and the status's lines, from the row's: the

@@ -333,7 +333,7 @@ While the downloads list is open, the 24 points above its top row SHALL count as
 - **THEN** the list stays open, and it closes once the pointer goes 30 points above the row
 
 ### Requirement: Rows of the downloads list
-A finished download's row SHALL show a picture of its file, its name and how long ago it finished, kept up to date while the list is open. A click on it SHALL open the file, a drag SHALL take the file out of the window, and its button SHALL show the file in Finder. The row under the pointer SHALL have a fill.
+A finished download's row SHALL show a picture of its file, its name and how long ago it finished, kept up to date while the list is open. A click on it SHALL open the file, a drag SHALL take the file out of the window, and its button SHALL show the file in Finder. The row under the pointer SHALL have a fill, and its button one of its own only while the pointer is on the button.
 
 #### Scenario: Opening a finished download
 - **WHEN** the user clicks a finished download in the list
@@ -526,6 +526,13 @@ Below the pinned section, the sidebar SHALL show a "New Tab" row and then every 
 #### Scenario: A tab opened in another window
 - **WHEN** two windows show "Home" and a tab is opened in the first
 - **THEN** the second window's list shows it too
+
+### Requirement: The speaker's change
+As a tab's speaker changes between muted and not, the old glyph SHALL shrink and fade out while the new one grows and fades in, in 0.15 seconds. With Reduce Motion on, it SHALL change at once.
+
+#### Scenario: Muting a tab
+- **WHEN** a tab plays sound and the user clicks its speaker
+- **THEN** the speaker with waves shrinks and fades out as the crossed-out one grows in its place
 
 ### Requirement: "New Tab" while a new tab opens
 While the command bar is open for a new tab, the "New Tab" row SHALL be drawn as the active tab's: its fill, its shadow in Light Mode, and its plus and label in the titles' colour. The active tab's row, pinned or in Today, a split's included, or the open favorite's tile, SHALL then be drawn as one that isn't active, so that only "New Tab" is lit. VoiceOver SHALL still read it as selected.

@@ -528,7 +528,6 @@ final class DownloadRowView: NSView, NSDraggingSource {
 
   private func fillChanged() {
     needsDisplay = true
-    symbolButton.holdsFill = showsHover
   }
 
   override func draw(_ dirtyRect: NSRect) {
@@ -726,7 +725,7 @@ final class DownloadRowView: NSView, NSDraggingSource {
 }
 
 /// A row's Cancel, Retry or Show in Finder: its glyph alone, in a box that takes a
-/// fill while the pointer is over the row. It remembers which of them it was when a
+/// fill under the pointer. It remembers which of them it was when a
 /// press began, which its row compares with what it is at the click.
 final class RowSymbolButton: IconButton {
   enum Symbol: Equatable {

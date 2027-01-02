@@ -58,8 +58,8 @@ class TabListTitleCell: TabListCell {
   /// How long the speaker takes to come or go, the title making room.
   static let speakerDuration: TimeInterval = 0.25
   /// The room from the icon to the title, with the speaker between them and
-  /// without: the speaker keeps the same visible gap from the icon and from
-  /// the title as the title has from the icon without it.
+  /// without: the speaker's button is as far from the icon's frame as from the
+  /// title.
   static let roomWithSpeaker = Metrics.Row.speakerLeading + Metrics.Row.closeSize + Metrics.Row.speakerTrailing
   static let roomWithoutSpeaker = Metrics.Row.titleGap
   /// The row's leading view, its icon.
@@ -787,22 +787,19 @@ class FadingIconButton: IconButton {
 
 /// The tab's speaker, as in Arc: the outline speaker with three waves, or
 /// crossed out while muted, 17.5 pt wide in mid-grey on a 26 pt button with a
-/// hover background. SF Symbols animates the change.
+/// hover background. As it changes, one glyph shrinks and fades out while the
+/// other grows and fades in over it.
 final class SpeakerButtonView: FadingIconButton {
-  private final class Symbol: NSImageView, TintedGlyph {
-    var tint: NSColor {
-      get { contentTintColor ?? .labelColor }
-      set { contentTintColor = newValue }
-    }
-  }
+  /// How long the glyphs take to change, and the size the one that isn't
+  /// shown goes to and comes from.
+  static let swapDuration: CFTimeInterval = 0.15
+  static let swapScale: CGFloat = 0.7
 
-  private let symbolView = Symbol()
+  private let glyphs = Glyphs()
   private var isMuted: Bool?
 
   init() {
-    super.init(glyph: .view(symbolView), size: NSSize(width: Metrics.Row.closeSize, height: Metrics.Row.closeSize))
-    symbolView.imageScaling = .scaleNone
-    symbolView.imageAlignment = .alignCenter
+    super.init(glyph: .view(glyphs), size: NSSize(width: Metrics.Row.closeSize, height: Metrics.Row.closeSize))
     // Arc's grey, which measures about 125 on the light pill.
     foreground = .primary(opacity: 0.68)
     dimsWhenInactive = false
@@ -831,29 +828,102 @@ final class SpeakerButtonView: FadingIconButton {
     let isFirst = isMuted == nil
     isMuted = muted
     help = Self.help(muted: muted)
-    let symbol = NSImage(systemSymbolName: muted ? "speaker.slash" : "speaker.wave.3", accessibilityDescription: nil)?
-      .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13.5, weight: .medium))
-    guard let symbol else { return }
-    if animated && !isFirst {
-      symbolView.setSymbolImage(symbol, contentTransition: .replace.magic(fallback: .replace), options: .speed(1.5))
-    } else {
-      symbolView.image = symbol
+    glyphs.show(muted: muted, animated: animated && !isFirst && animatesPress)
+  }
+
+  /// The two glyphs, one on top of the other, in the middle of the button.
+  private final class Glyphs: NSView, TintedGlyph {
+    private static let swapKey = "clair.swap"
+    private let waves = Glyphs.symbol("speaker.wave.3")
+    private let slash = Glyphs.symbol("speaker.slash")
+
+    var tint = NSColor.labelColor {
+      didSet { for glyph in [waves, slash] { glyph.contentTintColor = tint } }
+    }
+
+    private static func symbol(_ name: String) -> NSImageView {
+      let view = NSImageView()
+      view.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13.5, weight: .medium))
+      view.imageScaling = .scaleNone
+      view.imageAlignment = .alignCenter
+      view.wantsLayer = true
+      return view
+    }
+
+    init() {
+      super.init(frame: .zero)
+      wantsLayer = true
+      for glyph in [waves, slash] {
+        addSubview(constrained: glyph)
+        NSLayoutConstraint.activate(PageCardView.pin(glyph, to: self))
+      }
+      slash.alphaValue = 0
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(muted: Bool, animated: Bool) {
+      swap(slash, isShown: muted, animated: animated)
+      swap(waves, isShown: !muted, animated: animated)
+    }
+
+    /// Brings `glyph` in or takes it out, from where it is when that turns
+    /// back a change under way.
+    private func swap(_ glyph: NSImageView, isShown: Bool, animated: Bool) {
+      let shown = glyph.layer.flatMap { $0.animation(forKey: Self.swapKey) == nil ? nil : $0.presentation() }
+      glyph.alphaValue = isShown ? 1 : 0
+      guard let layer = glyph.layer else { return }
+      guard animated else {
+        layer.removeAnimation(forKey: Self.swapKey)
+        return
+      }
+      let small = layer.scaling(
+        SpeakerButtonView.swapScale, about: CGPoint(x: layer.bounds.midX, y: layer.bounds.midY))
+      let fade = CABasicAnimation(keyPath: "opacity")
+      fade.fromValue = shown?.opacity ?? (isShown ? 0 : 1)
+      fade.toValue = isShown ? 1 : 0
+      let scale = CABasicAnimation(keyPath: "transform")
+      scale.fromValue = NSValue(caTransform3D: shown?.transform ?? (isShown ? small : CATransform3DIdentity))
+      scale.toValue = NSValue(caTransform3D: isShown ? CATransform3DIdentity : small)
+      let group = CAAnimationGroup()
+      group.animations = [fade, scale]
+      group.duration = SpeakerButtonView.swapDuration
+      group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      layer.add(group, forKey: Self.swapKey)
     }
   }
 }
 
-/// The favicon of a tab's Peek, at the trailing end of the tab's row: the
-/// page's favicon on a small rounded tile.
+/// The favicon of a tab's Peek on a small rounded tile: a faint one at the
+/// trailing end of the tab's row, or a white one with a shadow over the corner
+/// of a favorite's tile, in Dark Mode too.
 final class PeekBadgeView: ElementView {
+  enum Place { case row, favorite }
+
   private let tile = PillView()
   private let icon = PageIconView()
+  private let size: CGFloat
 
-  /// As large as a row's own icon, unless told otherwise.
-  init(faviconSize: CGFloat = Metrics.PeekBadge.faviconSize) {
+  init(_ place: Place = .row) {
+    size = place == .row ? Metrics.PeekBadge.size : Metrics.FavoritePeekBadge.size
     super.init(identifier: "clair.peekBadge")
-    tile.cornerRadius = 7
-    tile.fill = SidebarFill.badgeColor
-    icon.faviconSize = faviconSize
+    switch place {
+    case .row:
+      tile.cornerRadius = 7
+      tile.fill = SidebarFill.badgeColor
+      icon.faviconSize = Metrics.PeekBadge.faviconSize
+    case .favorite:
+      tile.cornerRadius = Metrics.FavoritePeekBadge.cornerRadius
+      tile.fill = .white
+      tile.shadow(color: PinFill.peekBadgeShadowColor, radius: Metrics.FavoritePeekBadge.shadowRadius, y: 1)
+      icon.faviconSize = Metrics.FavoritePeekBadge.faviconSize
+      // The favicon, or the square that stands for one, is drawn for white.
+      appearance = NSAppearance(named: .aqua)
+    }
     for view in [tile, icon] {
       addSubview(constrained: view)
       NSLayoutConstraint.activate([
@@ -867,15 +937,9 @@ final class PeekBadgeView: ElementView {
     }
   }
 
-  override var intrinsicContentSize: NSSize { NSSize(width: Metrics.PeekBadge.size, height: Metrics.PeekBadge.size) }
+  override var intrinsicContentSize: NSSize { NSSize(width: size, height: size) }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  /// Whether what's behind the badge is light in Dark Mode too.
-  var isOnLightFill: Bool {
-    get { icon.isOnLightFill }
-    set { icon.isOnLightFill = newValue }
-  }
 
   /// The title the label was last worded from.
   private var labelTitle: String?

@@ -7,8 +7,8 @@ import AppKit
 /// A raised button for a popover, as the four at the top of Arc's Site
 /// Control Center: a rounded face lighter at its top, with a hairline round
 /// it, and a symbol or a title in its middle. Under the pointer it lightens
-/// and grows a little; a press changes nothing. On `IconButton`, drawing its
-/// own face.
+/// and grows a little, and pressed it sinks: it darkens, shaded along its top,
+/// and shrinks a little. On `IconButton`, drawing its own face.
 ///
 /// One with a symbol is a 48 × 32 pt tile, four of which fill the Site
 /// Control Center's width, and shows its name as a tooltip. One with a title
@@ -22,13 +22,16 @@ final class PopoverButton: IconButton {
     static let gap: CGFloat = 8
     static let cornerRadius: CGFloat = 7
     static let symbolSize: CGFloat = 15
+    /// A symbol's before a title.
+    static let titledSymbolSize: CGFloat = 14
     static let titleFont = NSFont.systemFont(ofSize: 13)
     static let titlePadding: CGFloat = 12
     /// Between a symbol and the title after it.
-    static let symbolGap: CGFloat = 6
-    /// How much larger a tile is under the pointer, and how fast it grows.
+    static let symbolGap: CGFloat = 4
+    /// A tile's size under the pointer and pressed, and how fast it changes.
     static let hoverScale: CGFloat = 1.02
-    static let hoverDuration: TimeInterval = 0.1
+    static let pressedScale: CGFloat = 0.97
+    static let changeDuration: TimeInterval = 0.1
   }
 
   let face: PopoverButtonFace
@@ -60,7 +63,8 @@ final class PopoverButton: IconButton {
   /// A button with the symbol `symbol` before `title`, the two together in
   /// its middle, as wide as they need, or as its row is.
   init(symbol: String, title: String) {
-    let image = NSImageView.symbol(symbol, size: Metrics.symbolSize, weight: .regular, color: PopoverButtonFill.content)
+    let image = NSImageView.symbol(
+      symbol, size: Metrics.titledSymbolSize, weight: .medium, color: PopoverButtonFill.content)
     let label = NSTextField.label(
       title, font: Metrics.titleFont, color: PopoverButtonFill.content, isElement: false, takesClicks: false)
     let content = NSStackView(views: [image, label])
@@ -88,13 +92,15 @@ final class PopoverButton: IconButton {
 
   override func hoverChanged(_ isHovered: Bool) {
     super.hoverChanged(isHovered)
-    showHover(isHovered)
+    updateFace(isHovered: isHovered)
   }
 
-  /// Lights and grows the face under the pointer, or puts it back.
-  func showHover(_ isHovered: Bool) {
-    let isLit = isHovered && isEnabled
-    face.show(lit: isLit, grown: isLit && !reducesMotion(), animated: window != nil && !reducesMotion())
+  override func pressChanged() { updateFace(isHovered: hover.isHovered) }
+
+  /// Shows the face pressed, under the pointer or at rest.
+  func updateFace(isHovered: Bool) {
+    let look: PopoverButtonFace.Look = !isEnabled ? .rest : isPressed ? .pressed : isHovered ? .hovered : .rest
+    face.show(look, scales: !reducesMotion(), animated: window != nil && !reducesMotion())
   }
 }
 
@@ -105,9 +111,13 @@ enum PopoverButtonFill {
   }
   /// The face, from its top to its bottom.
   static let face = [grey(0x36, 0xFD), grey(0x21, 0xED)]
-  static let litFace = [grey(0x3C, 0xFF), grey(0x27, 0xF2)]
-  /// The light along the inside of its top edge, gone by the middle.
+  static let hoveredFace = [grey(0x3C, 0xFF), grey(0x27, 0xF2)]
+  /// Darker at its top, as a face pushed in under its edge.
+  static let pressedFace = [grey(0x1A, 0xD6), grey(0x20, 0xE0)]
+  /// The light along the inside of its top edge, gone by the middle, and the
+  /// shade there while it's pressed.
   static let highlight = grey(0x69, 0xFF)
+  static let pressedShade = NSColor(name: nil) { .sRGBGrey(0, alpha: $0.isDark ? 0.5 : 0.16) }
   static let outline = NSColor(name: nil) {
     $0.isDark ? NSColor(srgbRed: 0x14 / 255, green: 0x11 / 255, blue: 0x15 / 255, alpha: 1) : .sRGBGrey(0, alpha: 0.31)
   }
@@ -121,14 +131,17 @@ enum PopoverButtonFill {
 final class PopoverButtonFace: NSView {
   private typealias Metrics = PopoverButton.Metrics
 
+  enum Look { case rest, hovered, pressed }
+
   /// The face's layers, in a view of their own under the content.
   private let surface = NSView()
   private let fill = CAGradientLayer()
   private let highlight = CAGradientLayer()
   private let highlightMask = CAShapeLayer()
   private let outline = CAShapeLayer()
-  private(set) var isLit = false
-  private(set) var isGrown = false
+  private(set) var look = Look.rest
+  /// How large it's drawn, by its look, or 1 with Reduce Motion.
+  private(set) var scale: CGFloat = 1
 
   /// - Parameter padding: the least room on each side of `content`, which a
   ///   title is cut short for, but a symbol isn't squeezed for.
@@ -164,16 +177,25 @@ final class PopoverButtonFace: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-  /// Shows the face `lit` and `grown`, as under the pointer, or at rest.
-  func show(lit: Bool, grown: Bool, animated: Bool) {
-    if lit != isLit {
-      isLit = lit
-      let from = fill.presentation()?.colors ?? fill.colors
+  /// Shows the face as `look` has it, at its size too if it `scales`.
+  func show(_ look: Look, scales: Bool, animated: Bool) {
+    if look != self.look {
+      self.look = look
+      let layers = [fill, highlight]
+      let from = layers.map { $0.presentation()?.colors ?? $0.colors }
       updateColors()
-      if animated { ease(fill, "colors", from: from, to: fill.colors) }
+      if animated {
+        for (layer, from) in zip(layers, from) { ease(layer, "colors", from: from, to: layer.colors) }
+      }
     }
-    guard grown != isGrown, let layer else { return }
-    isGrown = grown
+    let scale: CGFloat =
+      switch look {
+      case .hovered where scales: Metrics.hoverScale
+      case .pressed where scales: Metrics.pressedScale
+      default: 1
+      }
+    guard scale != self.scale, let layer else { return }
+    self.scale = scale
     let from = layer.presentation()?.sublayerTransform ?? layer.sublayerTransform
     updateScale()
     if animated {
@@ -187,7 +209,7 @@ final class PopoverButtonFace: NSView {
     let animation = CABasicAnimation(keyPath: key)
     animation.fromValue = from
     animation.toValue = to
-    animation.duration = Metrics.hoverDuration
+    animation.duration = Metrics.changeDuration
     animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
     layer.add(animation, forKey: key)
   }
@@ -201,8 +223,14 @@ final class PopoverButtonFace: NSView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      fill.colors = (isLit ? PopoverButtonFill.litFace : PopoverButtonFill.face).map(\.cgColor)
-      let light = PopoverButtonFill.highlight
+      let face =
+        switch look {
+        case .rest: PopoverButtonFill.face
+        case .hovered: PopoverButtonFill.hoveredFace
+        case .pressed: PopoverButtonFill.pressedFace
+        }
+      fill.colors = face.map(\.cgColor)
+      let light = look == .pressed ? PopoverButtonFill.pressedShade : PopoverButtonFill.highlight
       highlight.colors = [light.cgColor, light.withAlphaComponent(0).cgColor]
       outline.strokeColor = PopoverButtonFill.outline.cgColor
       CATransaction.commit()
@@ -213,7 +241,6 @@ final class PopoverButtonFace: NSView {
   /// out as far as a tile's, rather than in proportion.
   private func updateScale() {
     guard let layer else { return }
-    let scale = isGrown ? Metrics.hoverScale : 1
     let across = 1 + (scale - 1) * Metrics.tile.width / max(bounds.width, Metrics.tile.width)
     // From the layer's anchor point, which AppKit keeps.
     let middle = CGPoint(

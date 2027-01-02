@@ -221,11 +221,11 @@ While a favorite's page has a Peek open, its tile SHALL show the Peek page's fav
 - **THEN** the badge is gone at once
 
 ### Requirement: The favicon in a favorite's Peek badge
-The favicon in the badge of a favorite's Peek SHALL be drawn as the tile's own ("A favicon on a favorite's tile"), for the tile it lies on.
+The badge of a favorite's Peek SHALL be a white rounded tile with a shadow, in Light and Dark Mode and whether or not the window shows the favorite. Its favicon SHALL be drawn as a favorite's own on a light tile ("A favicon on a favorite's tile").
 
-#### Scenario: On the shown favorite in Dark Mode
-- **WHEN** the system is in Dark Mode and the window shows a favorite with a Peek open on a page whose favicon is a white glyph
-- **THEN** the badge, on the light tile, shows the glyph in black, and in white once another tab is selected
+#### Scenario: A white favicon in Dark Mode
+- **WHEN** the system is in Dark Mode and a favorite has a Peek open on a page whose favicon is a white glyph
+- **THEN** the badge shows the glyph in black on white, and still does once another tab is selected
 
 ### Requirement: No favorites yet
 While a profile has no favorites, the grid's place SHALL show a dashed box with a star, "Drag to add Favorites", "Favorites keep your most used sites and apps close" and an × that hides it. Once the user has dismissed it or added a favorite to the profile, it SHALL never show again for that profile, even after the last favorite is removed.

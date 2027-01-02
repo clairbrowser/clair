@@ -81,6 +81,16 @@ Measured on 2026-12-13, with the sidebar dragged from 164 to 500 points, in Spac
 - Arc's divider doesn't settle at every width: drags to 225 and 227 points ended at 228, to 229 at 232, and to 176 at 180.
 - With pinned extensions, the favorites start lower: see [the Site Control Center](arc-page.md#the-site-control-center).
 
+## A favorite's Peek badge
+
+Measured in [peek.jpg](pictures/peek.jpg), at one pixel a point, in Light Mode on the selected favorite. While the favorite has a Peek open, the Peek page's favicon lies over the tile's top-trailing corner on a tile of its own:
+
+- **The badge:** opaque white, 20 × 20 pt with corners of about 5 pt. Its centre is 5 pt in from the favorite's trailing edge and 6 pt down from its top, so it overhangs both.
+- **The favicon:** 16 pt, in the middle.
+- **Its shadow:** black at about 26%, a 3 pt radius, 1 pt down.
+
+Not observed: the badge in Dark Mode, or on a favorite that isn't selected.
+
 ## The favorites' drop zone
 
 From the owner's recordings of 2026-11-23, in Light Mode, of a sidebar about 229 pt wide whose profile had no favorites and whose "Drag to add Favorites" box had been dismissed. Measurements are accurate to about ±1 pt. Dark Mode wasn't recorded.
