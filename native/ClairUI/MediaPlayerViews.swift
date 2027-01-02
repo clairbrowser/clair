@@ -330,9 +330,9 @@ final class MediaPlayerCardView: ElementView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      // White, or in Dark Mode as a favorite's tile, with a light edge.
+      // White, or in Dark Mode the sidebar's own grey, with a light edge.
       let isDark = effectiveAppearance.isDark
-      background.backgroundColor = (isDark ? SidebarFill.darkCardColor : NSColor.white).cgColor
+      background.backgroundColor = (isDark ? SidebarTint.dark : NSColor.white).cgColor
       background.borderColor = NSColor.primary(opacity: isDark ? 0.12 : 0).cgColor
       background.shadowColor = NSColor.black.cgColor
       background.shadowOpacity = isDark ? 0.3 : 0.06
