@@ -21692,7 +21692,81 @@
       }
     },
     "Hover for recent downloads. Click to reveal the latest file in Finder." : {
-      "comment" : "Text of the tip on the sidebar's downloads button, which shows once, as the first download starts."
+      "comment" : "Text of the tip on the sidebar's downloads button, which shows once, as the first download starts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege den Mauszeiger darauf, um die neuesten Downloads zu sehen. Klicke, um die letzte Datei im Finder anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coloca el cursor encima para ver las descargas recientes. Haz clic para mostrar el último archivo en Finder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passez le curseur dessus pour voir les téléchargements récents. Cliquez pour afficher le dernier fichier dans le Finder."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa il cursore sopra per vedere i download recenti. Fai clic per mostrare l’ultimo file nel Finder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カーソルを合わせると、最近のダウンロードが表示されます。クリックすると、最新のファイルが Finder で表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마우스를 가져가면 최근 다운로드를 볼 수 있습니다. 클릭하면 최신 파일이 Finder에 표시됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaats de cursor erop om recente downloads te zien. Klik om het nieuwste bestand te tonen in Finder."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najedź kursorem, aby zobaczyć ostatnio pobrane pliki. Kliknij, aby pokazać najnowszy plik w Finderze."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passe o cursor para ver os downloads recentes. Clique para mostrar o arquivo mais recente no Finder."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Наведите курсор, чтобы увидеть недавно скачанные файлы. Нажмите, чтобы показать последний файл в Finder."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将光标移到此处，即可查看最近的下载内容。点击即可在 Finder 中显示最新的文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將游標移到這裡，即可查看最近的下載內容。按一下即可在 Finder 中顯示最新的檔案。"
+          }
+        }
+      }
     },
     "iCloud already has a sidebar from another Mac. The one you don't choose is replaced, on every Mac that syncs. Each Mac backs up its sidebar first." : {
       "comment" : "Message of the dialog shown when iCloud sync is turned on and iCloud already has a sidebar.",
