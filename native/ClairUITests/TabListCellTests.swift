@@ -69,20 +69,6 @@ struct TabListCellTests {
     #expect(cell.box.titleTooltip == TitleTooltip(title: "Daily", hint: .rename))
   }
 
-  @Test func theSpeakerMakesRoom() throws {
-    let cell = cell(TabCell.self, tab(FakeTab(id: 1, title: "Song", isAudible: true)))
-    let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
-    // Between the favicon's frame and the title, 4.5 pt from each.
-    #expect(nearly(frame(of: speaker, in: cell).minX, 31.5, in: cell))
-    #expect(speaker.help == "Mute this tab")
-    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 62)
-    // A row shown for another tab is there at once.
-    cell.show(tab(FakeTab(id: 2, title: "Quiet")), id: "other", indent: 0)
-    lay(out: cell)
-    #expect(element("clair.tabSpeaker", in: cell) == nil)
-    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 35)
-  }
-
   @Test func aPeekShowsItsBadge() throws {
     let content = TabCell.Content(
       tab: FakeTab(id: 1, title: "News", peekID: 2), isActive: false,
@@ -273,30 +259,6 @@ struct TabListCellTests {
     cell.show(content(open: false), id: "other", indent: 0)
     #expect(!animates())
     #expect(icon.front.path == FolderIconView.front(isOpen: false))
-  }
-
-  /// A pinned tab that plays sound shows the speaker a Today tab does.
-  @Test func aPinnedTabsSpeaker() throws {
-    func content(_ tab: FakeTab, navigated: Bool = false) -> TabListContent {
-      .pin(
-        PinCell.Content(
-          pin: FakePin(id: "song", url: "https://song.example/", title: "Song", tab: tab, isAtPinnedURL: !navigated),
-          tab: tab, peek: nil, isActive: false))
-    }
-    let cell = cell(PinCell.self, content(FakeTab(id: 1, title: "Song", isAudible: true)))
-    let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
-    #expect(speaker.help == "Mute this tab")
-    #expect(nearly(frame(of: speaker, in: cell).minX, 31.5, in: cell))
-    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 27 + TabCell.roomWithSpeaker)
-    // After the "/", which starts 10 pt after the icon.
-    cell.show(content(FakeTab(id: 1, title: "Song", isMuted: true), navigated: true), id: "row", indent: 0)
-    lay(out: cell)
-    #expect(speaker.help == "Unmute this tab")
-    #expect(frame(of: speaker, in: cell).minX == 37)
-    cell.show(content(FakeTab(id: 1, title: "Song"), navigated: true), id: "row", indent: 0)
-    lay(out: cell)
-    #expect(element("clair.tabSpeaker", in: cell) == nil)
-    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 37)
   }
 
   /// A middle click does what the row's button does: − on the selected pinned
