@@ -1,3 +1,0 @@
-kind: Changed
-body: Esc pressed a second time leaves full screen for as long as the notice asking for it shows. An Esc that a page uses doesn't count.
-time: 2026-12-27T23:06:59.257701-05:00

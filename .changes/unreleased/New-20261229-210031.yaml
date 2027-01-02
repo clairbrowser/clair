@@ -1,3 +1,0 @@
-kind: New
-body: 'Developer mode, on by default for local pages such as localhost and off for other websites: a striped bar shows the page''s full address, which you can edit there, copy link, and buttons for the Console, the Network panel and Inspect Element, whether or not the toolbar is on, and each tab''s row shows its host and port. Turn it on or off for a website in the Site Control Center, or with Ctrl+D.'
-time: 2026-12-29T21:00:31.541069-05:00

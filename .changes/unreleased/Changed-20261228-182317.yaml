@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Making the window narrower no longer squeezes one page of a split view: each keeps a usable width, or both are equal when there''s no room.'
-time: 2026-12-28T18:23:17.728345-05:00

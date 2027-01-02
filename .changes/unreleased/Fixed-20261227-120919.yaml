@@ -1,3 +1,0 @@
-kind: Fixed
-body: Esc closes the Site Control Center when keyboard navigation is off, as it is by default in macOS.
-time: 2026-12-27T12:09:19.000000-05:00

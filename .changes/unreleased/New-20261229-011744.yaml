@@ -1,3 +1,0 @@
-kind: New
-body: A download that fails stays in the list with its name and why, such as “Disk full” or “File not available”, and marks the downloads button.
-time: 2026-12-29T01:17:44.532421-05:00

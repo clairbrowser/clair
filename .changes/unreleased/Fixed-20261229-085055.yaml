@@ -1,3 +1,0 @@
-kind: Fixed
-body: Clicking a pinned tab right below an open folder no longer moves it into the folder if the pointer moves a little before you let go.
-time: 2026-12-29T08:50:55.097027-05:00

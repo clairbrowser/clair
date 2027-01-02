@@ -8,6 +8,178 @@
     <item>
       <title>New Version Available</title>
       <link>https://github.com/clairbrowser/clair</link>
+      <sparkle:version>629</sparkle:version>
+      <sparkle:shortVersionString>0.13.0 (629)</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clairbrowser/clair/releases/tag/v0.13.0</sparkle:fullReleaseNotesLink>
+      <pubDate>Sat, 02 Jan 2027 07:06:55 +0000</pubDate>
+      <enclosure
+        url="https://github.com/clairbrowser/clair/releases/download/v0.13.0/Clair-0.13.0-arm64.dmg"
+        sparkle:edSignature="ba4VuGEuAkftP/dA86EulEvjASUK77226ieTzk/Q2abnvH8ASy37trtwLKyptQnWEFxRql0Q56pPLb6e21hJBg=="
+        length="183624590"
+        type="application/octet-stream" />
+      <sparkle:deltas>
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.13.0/Clair-554-629.delta"
+          sparkle:deltaFrom="554"
+          sparkle:edSignature="UOIsV4oIK6xj4HK03lKw0UdIXWSUOJHvqRrVv+YQyca100SQ4MAJXqE2rVG9Y0q7ALkPMM4GCjVjL/szPRG7Cw=="
+          length="16844586"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.13.0/Clair-513-629.delta"
+          sparkle:deltaFrom="513"
+          sparkle:edSignature="/p17aQmq3KIRe/myEh/InfngevFUxkEN+l0B3THDYNEmzKSwKy2F/Y3Q0qbFPYdX7nMrhYBYVaFBaG6UBka+Dw=="
+          length="17147950"
+          type="application/octet-stream" />
+        <enclosure
+          url="https://github.com/clairbrowser/clair/releases/download/v0.13.0/Clair-500-629.delta"
+          sparkle:deltaFrom="500"
+          sparkle:edSignature="X91XTUM1OSly2UDxpaqTG8EOz/gydgdkL7TtWK0uXRkjqKjnqeekMAtDj/FPZSCAJrytPWs4mGa61+Kj2ogpBQ=="
+          length="22391346"
+          type="application/octet-stream" />
+      </sparkle:deltas>
+      <description><![CDATA[
+      <ul>
+      <li>New: On a site whose video or audio Clair can't play, such as Netflix or Spotify, Clair says so and offers to open the page in Safari. A switch in the Site Control Center turns this off for a site.</li>
+      <li>New: On any other site, Clair says that it can't play protected video or audio once you press play and nothing starts, and offers to open the page in Safari. The notice stays until you answer it or close it.</li>
+      <li>New: The toolbar can show the page's full URL, not only its host. Turn it on in Settings › Advanced, or with Show Full URL in the toolbar's right-click menu.</li>
+      <li>New: While Ctrl+Tab's switcher shows, point at a tab to select it, move with the arrow keys or `, press Return to open the selected tab, or press W to close it.</li>
+      <li>New: In the command bar, Command+Return opens a result in a background tab and keeps the bar open for the next one, and Option+Return opens it in a split beside the page. Clicking a result with the same keys held does the same.</li>
+      <li>New: A site search in the command bar takes on the site's color, and Esc leaves the search before it closes the bar.</li>
+      <li>New: Option+clicking a link in a Peek closes the Peek and opens the link in Split View with the tab under it.</li>
+      <li>New: Press and hold back or forward to see the tab's history, or Cmd+click one to open its page in a new background tab. Add Shift to open it in front.</li>
+      <li>New: Rest the pointer on the address in the toolbar to see the page's full URL.</li>
+      <li>New: Cmd+click a favorite to leave its page in a new tab, in the background, and Option+click it to open it in Split View beside the open tab.</li>
+      <li>New: Double-click a folder's name to rename it. Two slower clicks still open and close it.</li>
+      <li>New: Middle-click a pinned tab to close its page, or to remove the pin when it isn't the tab you're on.</li>
+      <li>New: The sidebar's list scrolls to the tab that becomes active, to a tab opened in the background and to a new folder you're naming, when they're out of view.</li>
+      <li>New: Hold a tab over the middle of a pinned tab's row and drop it to make a pinned split view of the two, in the pinned tab's place.</li>
+      <li>New: Drop a tab on the middle of any folder's row, open or closed, to put it first in the folder.</li>
+      <li>New: Dragging a tab over the page now says where it will go: &quot;Add Left Split&quot; or &quot;Add Right Split&quot;.</li>
+      <li>New: Notices, such as &quot;Copied Current URL&quot;, can be sent away with a swipe or a drag to the right or up, and one with a button stays while the pointer is over it.</li>
+      <li>New: ↑ and ↓ in the find field step through the matches.</li>
+      <li>New: Point at the sidebar's downloads button to see your latest downloads over the tab list, each with its picture and how long ago it came or how long it has left. Drag one out to use its file elsewhere.</li>
+      <li>New: Click the sidebar's downloads button to show your latest download in Finder, skipping files you deleted.</li>
+      <li>New: Clair keeps track of a downloaded file that you move or rename, and leaves one you deleted out of your latest downloads.</li>
+      <li>New: Click the title on a media player card to go back to its tab.</li>
+      <li>New: Right-click a download in the sidebar's list to open it, copy it, show it in Finder, take it off the list or move it to the Trash.</li>
+      <li>New: A download that fails stays in the list with its name and why, such as “Disk full” or “File not available”, and marks the downloads button.</li>
+      <li>New: Clair blocks ads and trackers by itself, and cookie banners if you like. Choose what in Settings › Privacy, or turn it off for one site in the Site Control Center.</li>
+      <li>New: The cabbit on the new tab page wears sunglasses in incognito windows.</li>
+      <li>New: Developer mode, on by default for local pages such as localhost and off for other websites: a striped bar shows the page's full address, which you can edit there, copy link, and buttons for the Console, the Network panel and Inspect Element, whether or not the toolbar is on, and each tab's row shows its host and port. Turn it on or off for a website in the Site Control Center, or with Ctrl+D.</li>
+      <li>New: Onboarding turns on the ad blocking list for your Mac's language, and so does Block ads in Settings › Privacy. Change it under Customize….</li>
+      <li>New: Swipe left or right with two fingers over the sidebar to switch Spaces, which follow your fingers.</li>
+      <li>New: File › Blank Window (Ctrl+Cmd+N) opens a window whose tabs are in no Space. &quot;Move to…&quot;, in its header, moves them all to a Space.</li>
+      <li>New: Capture Full Page takes a picture of the whole page, from top to bottom, and opens it in Preview to copy or save: choose it in the File menu, the Site Control Center or the developer bar.</li>
+      <li>New: Change the icon of a tab, a pinned tab or a favorite, as in Arc: right-click it and choose Change Icon… to pick an emoji, and Remove Icon to bring back the website's own.</li>
+      <li>New: Export your Spaces, tabs, bookmarks, history and settings to a file, with Clair › Export Clair Data…, and import it into Clair on another Mac.</li>
+      <li>New: Sync your Spaces, folders, pinned tabs, favorites and tabs between your Macs through iCloud. Turn it on in Settings › General.</li>
+      <li>New: Get your sidebar back as it was on an earlier day, with Help › Troubleshooting › Restore Sidebar…. Clair backs it up each day.</li>
+      <li>New: Pointing at the sidebar's downloads button with no recent downloads says so.</li>
+      <li>Changed: The Site Control Center has a little more room around its content.</li>
+      <li>Changed: Ctrl+Tab's switcher also shows when there's only one recent tab, and a click outside it closes it.</li>
+      <li>Changed: In Light Mode, the sidebar's active and hovered rows have lighter fills. The active tab's row looks the same when its window is in the background.</li>
+      <li>Changed: A pressed icon button shrinks its highlight and darkens its icon instead of fading.</li>
+      <li>Changed: A button's tooltip waits slightly longer before it shows.</li>
+      <li>Changed: In full screen with the sidebar hidden, the page fills the whole screen, and moving the pointer to the top of the screen shows the window's close, minimize and zoom buttons.</li>
+      <li>Changed: Esc pressed a second time leaves full screen for as long as the notice asking for it shows. An Esc that a page uses doesn't count.</li>
+      <li>Changed: With no tab open, a hidden sidebar comes out by itself and stays until you open one. Making a Space or changing its icon with the sidebar hidden no longer pins the sidebar in place.</li>
+      <li>Changed: The sidebar keeps its width when you make the window narrow, and its edge is easier to grab.</li>
+      <li>Changed: You can drag the window from the top of either page in a split view. Under the toolbar, a smaller strip of the page moves the window.</li>
+      <li>Changed: Clair's first window opens at a comfortable size in the middle of the screen.</li>
+      <li>Changed: The command bar's rows show the page's full address, and the pointer selects the row it moves over. The arrow keys go round the list, and the field shows the address of the row they're on.</li>
+      <li>Changed: In a pinned tab or favorite, a link that would open a new tab opens in a Peek. Settings › Links turns this off, with Peeks for links to other sites.</li>
+      <li>Changed: A closing Peek shrinks away with its page on it, and one you expand settles into place.</li>
+      <li>Changed: A Peek's buttons rise under the pointer and shrink while pressed.</li>
+      <li>Changed: When a page in a Peek uses Esc itself, Confirm appears after half a second, and pressing Esc twice quickly closes the Peek.</li>
+      <li>Changed: The arrows of back, forward and reload move as you press them, and the link button shows a checkmark once it has copied the page's address.</li>
+      <li>Changed: The sidebar's URL field fades out a long address instead of ending it with &quot;…&quot;, and slides its text when you switch between a page and an empty tab.</li>
+      <li>Changed: The URL field's copy and site controls buttons show the whole time a hidden sidebar is out.</li>
+      <li>Changed: Double-clicking a page in a favorited split's tile takes that page back to its pinned URL.</li>
+      <li>Changed: Dragging a favorite to another place no longer adds a row or column on the way: its tile makes way for the empty place.</li>
+      <li>Changed: The open favorite's tile has a softer ring in its icon's color, or a grey one for a grey icon, and a faint shadow. Favorites spring when pressed, and so does the icon of their Peek as it opens.</li>
+      <li>Changed: Mute is disabled in a tab's or favorite's menu while its page makes no sound.</li>
+      <li>Changed: While the command bar is open for a new tab, New Tab is the only thing highlighted in the sidebar.</li>
+      <li>Changed: A line shows at the top or bottom of the tab list only while tabs are hidden past it, and it fades in and out.</li>
+      <li>Changed: A pinned tab that has left its page shows the icon of the page it's on, and its own under the pointer. In a pinned split view and a closed folder's popover it shows the page's icon too.</li>
+      <li>Changed: A tab that a call is sharing has a yellow ring around its row, or its part of a split's, instead of the red dot.</li>
+      <li>Changed: Rows in the sidebar spring as you press them.</li>
+      <li>Changed: Folders have a smaller, shaded icon, grey in Dark Mode, and a lighter name.</li>
+      <li>Changed: A closed folder's popover shows a split as one row, and stays open once you type in it or use the arrow keys.</li>
+      <li>Changed: The sidebar slides more gently from one Space to the next, and the New Space form slides in, and out when you cancel it.</li>
+      <li>Changed: Renaming a Space keeps the new name when you click elsewhere or press Tab, and shows a hidden sidebar over the page instead of docking it.</li>
+      <li>Changed: The Space switcher's items shrink a little when pressed, stop at the ends of the row when dragged, and fade more smoothly under the pointer.</li>
+      <li>Changed: The + at the bottom of the sidebar springs into a × and stays highlighted while its menu is open, and Up and Down work in the menu with nothing highlighted.</li>
+      <li>Changed: The New Space form fits a narrow sidebar: the profile menu gets a line of its own, with more room for its name.</li>
+      <li>Changed: The Site Control Center's Site Info button now says when Chromium rates a page as secure, beside a lock, or as not secure, beside the red crossed-out one.</li>
+      <li>Changed: The Site Control Center shows all your extensions at once, without scrolling, each with its badge.</li>
+      <li>Changed: Clicking a setting's name in the Site Control Center turns its switch on or off.</li>
+      <li>Changed: Dragging a tab over another in the sidebar makes a split view only once you hold it there for a moment. Until then it reorders.</li>
+      <li>Changed: Tabs come and go in the sidebar more smoothly, and the preview of a split view slides.</li>
+      <li>Changed: A row you drag in the sidebar no longer shows its close button, and its place in the list fades.</li>
+      <li>Changed: Dropping a pinned tab anywhere on New Tab unpins it to the top of the list.</li>
+      <li>Changed: The toolbar takes the page's own color, in a split and a Peek too, with light or dark buttons to suit it, whatever the Mac's appearance.</li>
+      <li>Changed: Dragging a tab over a split view moves the ring to the page it would replace, instead of covering that page.</li>
+      <li>Changed: Swapping the pages of a split view slides them to their new places.</li>
+      <li>Changed: Making the window narrower no longer squeezes one page of a split view: each keeps a usable width, or both are equal when there's no room.</li>
+      <li>Changed: The divider of a split view snaps to the middle only when it's closer to it, and glides there without a bounce when you double-click it.</li>
+      <li>Changed: Dragging a tab just past the sidebar's edge no longer moves the page aside to make a split view.</li>
+      <li>Changed: &quot;Copied Link&quot; and &quot;Cannot Add New Pane&quot; show at the top right of the page, where the other notices do.</li>
+      <li>Changed: Notices come and go more quickly, and only fade with Reduce Motion on.</li>
+      <li>Changed: Resting on a link with a long address shows all of it after a second, and the words around the address while you hold Option or Shift are dimmer.</li>
+      <li>Changed: Long tooltips wrap over up to three lines instead of running across the screen.</li>
+      <li>Changed: The downloads button shows progress for downloads of unknown size too.</li>
+      <li>Changed: With the sidebar hidden, a button comes in at the page's corner for a new download to land on. Click it to show the file in Finder.</li>
+      <li>Changed: The sidebar's media player shows no card for a tab you left with its music or video paused, and its cards stay in the same order when one resumes.</li>
+      <li>Changed: When a track ends, its card in the sidebar stays a moment for the next one instead of going at once.</li>
+      <li>Changed: The media player's cards fade in and out and open faster, and up to two more show behind the front one.</li>
+      <li>Changed: Clicking a tab in the sidebar opens it as you let go of the button, so you can drag a tab from the list onto the page, or onto either page of a split view, while the page stays as it is.</li>
+      <li>Changed: Rest the pointer on any title in the sidebar, a split view's pages', a folder's and a favorite's too, to see it in full.</li>
+      <li>Changed: The split view button opens its menu as you press it, so you can move to an item and let go. In the menu of the + at the bottom of the sidebar, too, letting go chooses the item under the pointer.</li>
+      <li>Changed: A button in the sidebar or toolbar stays highlighted while its menu or popover is open.</li>
+      <li>Changed: Files that come over plain HTTP download like any other. Clair no longer asks you to keep them, or cancels one without a word.</li>
+      <li>Changed: A split view always opens with the keyboard in the page you used last, even a pinned or favorited one that isn't open, or in its left page if you haven't used it yet.</li>
+      <li>Changed: Website icons have rounded corners everywhere Clair shows them.</li>
+      <li>Changed: Importing from another browser leaves its ad blockers out unless you choose to bring them, since Clair blocks ads by itself.</li>
+      <li>Changed: Extensions no longer find an app registered only in Clair's own NativeMessagingHosts folders. Clair uses Google Chrome's instead.</li>
+      <li>Changed: Websites and extensions that ask which browser you use are told Google Chrome as well as Chromium, so more of those made for Chrome accept Clair.</li>
+      <li>Changed: Duplicating a tab, a pinned tab, a favorite or a split now keeps the name you gave it, and its icon.</li>
+      <li>Changed: An import ends with a list of what couldn't be imported, such as an extension the Chrome Web Store no longer has.</li>
+      <li>Changed: The sidebar's reload button is a little smaller, to match the buttons beside it.</li>
+      <li>Changed: A download's name sits closer to its picture in the sidebar's list, and its button is highlighted only under the pointer.</li>
+      <li>Changed: The buttons in the site controls and in the protected media message look pressed while you hold them down.</li>
+      <li>Changed: A tab's mute button sits closer to its title, and its icon fades and shrinks from one state to the other.</li>
+      <li>Changed: In Dark Mode, the sidebar is a lighter grey, and the active, hovered and selected tabs stand out from it more.</li>
+      <li>Changed: The tip on the downloads button has a grey icon and a shorter message.</li>
+      <li>Changed: The copyright in the About window shows the current year.</li>
+      <li>Changed: The URL field in the sidebar looks pressed while you hold the mouse down on it.</li>
+      <li>Changed: In Dark Mode, the command bar, the Ctrl+Tab switcher and the plus menu are the same grey as the sidebar, and dialogs and the media player are lighter to match. The selected tab in the switcher shows more of your accent color.</li>
+      <li>Fixed: The page's card, a Peek and the hidden sidebar keep their shadows when macOS switches between Light and Dark Mode.</li>
+      <li>Fixed: Clicking the Site Control Center's button quickly opens and closes it with every click.</li>
+      <li>Fixed: With keyboard navigation on, the Site Control Center opens without a focus ring, and Tab moves through its controls.</li>
+      <li>Fixed: Esc closes the Site Control Center when keyboard navigation is off, as it is by default in macOS.</li>
+      <li>Fixed: Black website icons can be seen in Dark Mode, and white ones in Light Mode, on tabs and favorites, in the command bar, Ctrl+Tab's switcher and the media player, and in menus that list tabs, pages or bookmarks.</li>
+      <li>Fixed: Clair no longer crashes when you choose a page of a closed split view in a folder's popover.</li>
+      <li>Fixed: A split view made by dropping a tab on another tab's row stays where that row was.</li>
+      <li>Fixed: A click on a folder or a favorite in the sidebar works even if the pointer moves a little before you let go.</li>
+      <li>Fixed: A split view moved to a Space with another profile keeps the keyboard in the page you used last.</li>
+      <li>Fixed: Clicking a pinned tab right below an open folder no longer moves it into the folder if the pointer moves a little before you let go.</li>
+      <li>Fixed: Going back to a pinned tab's or favorite's pinned URL closes its Peek, which stayed open over the page.</li>
+      <li>Fixed: The hidden sidebar's tabs and buttons highlight under the pointer when you bring the sidebar out from beside the window.</li>
+      <li>Fixed: Extensions that work with an app on your Mac, such as company sign-in extensions, now find apps that are registered for Google Chrome. Some apps may still not accept Clair.</li>
+      <li>Fixed: Long labels in some languages no longer lose their padding or get cut short in the site panel, the + menu, Settings and Link Rules.</li>
+      <li>Fixed: Import from Another Browser… with no window open shows its dialog on the window it opens, not in the corner of the screen.</li>
+      <li>Fixed: While a favorite has a Peek open, the Peek's icon shows on a white badge over the favorite's corner, as in Arc.</li>
+      <li>Fixed: A Peek keeps its width. In some window sizes it opened as a thin strip, or wider than it should.</li>
+      <li>Fixed: The Copy URL and site controls buttons no longer slide across the sidebar's URL field when the pointer enters the sidebar over the media player.</li>
+      </ul>
+      ]]>
+      </description>
+    </item>
+
+    <item>
+      <title>New Version Available</title>
+      <link>https://github.com/clairbrowser/clair</link>
       <sparkle:version>554</sparkle:version>
       <sparkle:shortVersionString>0.12.0 (554)</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>

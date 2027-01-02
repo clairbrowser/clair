@@ -1,3 +1,0 @@
-kind: Changed
-body: Dragging a tab over a split view moves the ring to the page it would replace, instead of covering that page.
-time: 2026-12-28T18:23:15.430888-05:00

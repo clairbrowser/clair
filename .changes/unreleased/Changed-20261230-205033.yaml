@@ -1,3 +1,0 @@
-kind: Changed
-body: Extensions no longer find an app registered only in Clair's own NativeMessagingHosts folders. Clair uses Google Chrome's instead.
-time: 2026-12-30T20:50:33.72004-05:00
