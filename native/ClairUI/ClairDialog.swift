@@ -516,10 +516,10 @@ struct ClairDialogView: View {
 
   /// Arc tints its dialogs with the Space's colour: a near-white card in
   /// Light Mode, a deep navy one in Dark Mode. Clair tints with the accent
-  /// colour.
+  /// colour, in Dark Mode macOS's window background.
   static func background(_ scheme: ColorScheme) -> Color {
     scheme == .dark
-      ? Color(white: 0.07).mix(with: .accentColor, by: 0.14)
+      ? Color(nsColor: .windowBackgroundColor).mix(with: .accentColor, by: 0.14)
       : Color.white.mix(with: .accentColor, by: 0.02)
   }
 

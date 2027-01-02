@@ -59,6 +59,14 @@ enum SidebarFill {
       light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: hovered ? NSColor(white: 1, alpha: 0.135) : .systemFill)
   }
 
+  /// A card over the dark sidebar, such as the media player's: what a field
+  /// at rest looks like there, but opaque, since a card lies over others.
+  static let darkCardColor: NSColor = {
+    guard let dark = NSAppearance(named: .darkAqua) else { return SidebarTint.dark }
+    let fill = NSColor.systemFill.faded(1, in: dark)
+    return SidebarTint.dark.blended(withFraction: fill.alphaComponent, of: fill.withAlphaComponent(1)) ?? SidebarTint.dark
+  }()
+
   /// The active tab's pill and a showing split's, whether or not the window
   /// is key.
   static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: .unemphasizedSelectedContentBackgroundColor)

@@ -1,3 +1,3 @@
 kind: Changed
-body: In Dark Mode, the command bar and the Ctrl+Tab switcher are the same grey as the sidebar, and the selected tab in the switcher shows more of your accent color.
+body: In Dark Mode, the command bar, the Ctrl+Tab switcher and the plus menu are the same grey as the sidebar, and dialogs and the media player are lighter to match. The selected tab in the switcher shows more of your accent color.
 time: 2027-01-01T23:39:49.86636-05:00

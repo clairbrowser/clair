@@ -330,10 +330,9 @@ final class MediaPlayerCardView: ElementView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      // As in Arc: white, or in Dark Mode darker than the sidebar, with a
-      // light edge.
+      // White, or in Dark Mode as a favorite's tile, with a light edge.
       let isDark = effectiveAppearance.isDark
-      background.backgroundColor = (isDark ? NSColor(white: 0.09, alpha: 1) : NSColor.white).cgColor
+      background.backgroundColor = (isDark ? SidebarFill.darkCardColor : NSColor.white).cgColor
       background.borderColor = NSColor.primary(opacity: isDark ? 0.12 : 0).cgColor
       background.shadowColor = NSColor.black.cgColor
       background.shadowOpacity = isDark ? 0.3 : 0.06
@@ -691,6 +690,10 @@ final class MediaPlayerStackView: NSView {
       return
     }
     let wasExpanded = cards.map(\.isExpanded)
+    // What the sidebar still has to lay out isn't the fan's to animate: the
+    // pointer that came over the cards has just shown the URL field's buttons
+    // too, which would slide to their places.
+    layoutSidebar()
     animate(changes)
     for (card, was) in zip(cards, wasExpanded) where card.isExpanded != was { card.fadeTitleRow() }
   }

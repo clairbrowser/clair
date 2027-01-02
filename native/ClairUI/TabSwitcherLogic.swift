@@ -216,9 +216,9 @@ enum SwitcherLayout {
   static let thumbnailInset: CGFloat = 4
   static let thumbnailGap: CGFloat = 4
   static let thumbnailRadius: CGFloat = 4.5
-  /// The frame: #D1D1D1 in Light Mode and #161616 in Dark Mode.
+  /// The frame: #D1D1D1 in Light Mode, and the panel's own in Dark Mode.
   static let splitFrame = NSColor(name: "clair.tabSwitcherSplit") {
-    .sRGBGrey($0.isDark ? 0x16 / 255 : 0xD1 / 255)
+    $0.isDark ? .windowBackgroundColor : .sRGBGrey(0xD1 / 255)
   }
   /// The label's leading edge, from the preview's.
   static let labelInset: CGFloat = 2

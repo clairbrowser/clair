@@ -81,7 +81,7 @@ enum PlusMenuRelease: Equatable {
 enum PlusMenuFill {
   static let surface = NSColor(name: nil) {
     $0.isDark
-      ? NSColor(srgbRed: 0x24 / 255, green: 0x24 / 255, blue: 0x28 / 255, alpha: 1)
+      ? .windowBackgroundColor
       : NSColor(srgbRed: 0xFB / 255, green: 0xFB / 255, blue: 0xFD / 255, alpha: 1)
   }
   /// The accent colour's share of the highlight and the line, as Arc's.
