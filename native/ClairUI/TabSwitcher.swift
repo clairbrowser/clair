@@ -667,7 +667,7 @@ final class TabSwitcherCardView: ElementView {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
-      highlight.backgroundColor = NSColor.accent(opacity: 0.18).cgColor
+      highlight.backgroundColor = SwitcherLayout.highlightColor.cgColor
       highlight.isHidden = !isSelected
       previewShadow.shadowOpacity = SwitcherLayout.previewShadowOpacity(isDark: effectiveAppearance.isDark)
       CATransaction.commit()
