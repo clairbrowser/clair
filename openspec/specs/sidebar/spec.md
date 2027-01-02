@@ -505,7 +505,7 @@ The sidebar SHALL end in a footer, as in Arc, however short the tab list is: the
 - **THEN** the footer shows no switcher
 
 ### Requirement: Tab list
-Below the pinned section, the sidebar SHALL show a "New Tab" row and then every Today tab of the Space the window shows, from every window, in the Space's tab order, with its favicon and title. The active tab SHALL be highlighted, the same whether or not the window is key. A tab that plays sound or is muted SHALL show a speaker between its favicon and title, as in Arc, that mutes or unmutes it, with the tooltip "Mute this tab" or "Unmute this tab". It SHALL scroll when it doesn't fit.
+Below the pinned section, the sidebar SHALL show a "New Tab" row and then every Today tab of the Space the window shows, from every window, in the Space's tab order, with its favicon and title. The active tab SHALL be highlighted, the same whether or not the window is key. A tab that plays sound or is muted SHALL show a speaker between its favicon and title, as in Arc, that mutes or unmutes it, with the tooltip "Mute this tab" or "Unmute this tab"; as it changes, the old glyph SHALL shrink and fade out while the new one grows and fades in, in 0.15 seconds, or at once with Reduce Motion on. The section SHALL scroll when it doesn't fit.
 
 #### Scenario: Selecting a tab
 - **WHEN** the user clicks a tab row

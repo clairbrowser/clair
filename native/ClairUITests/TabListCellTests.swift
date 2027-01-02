@@ -72,11 +72,10 @@ struct TabListCellTests {
   @Test func theSpeakerMakesRoom() throws {
     let cell = cell(TabCell.self, tab(FakeTab(id: 1, title: "Song", isAudible: true)))
     let speaker = try #require(element("clair.tabSpeaker", in: cell) as? SpeakerButtonView)
-    // Between the favicon and the title: 4.5 pt from the favicon, 5.5 pt to
-    // the title.
+    // Between the favicon's frame and the title, 4.5 pt from each.
     #expect(nearly(frame(of: speaker, in: cell).minX, 31.5, in: cell))
     #expect(speaker.help == "Mute this tab")
-    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 63)
+    #expect(frame(of: try #require(element("clair.tabTitle", in: cell)), in: cell).minX == 62)
     // A row shown for another tab is there at once.
     cell.show(tab(FakeTab(id: 2, title: "Quiet")), id: "other", indent: 0)
     lay(out: cell)

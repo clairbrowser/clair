@@ -865,6 +865,32 @@ struct TabListRowLayoutTests {
     #expect(cell.box.accessibilityLabel() == "Inbox, Docs")
   }
 
+  /// The speaker's glyphs change places moving, or at once under Reduce
+  /// Motion, and one turned back on the way ends as it was.
+  @Test(arguments: [false, true])
+  func theSpeakersGlyphsSwap(reducesMotion: Bool) throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 26, height: 26), styleMask: .borderless, backing: .buffered, defer: true)
+    window.isReleasedWhenClosed = false
+    let speaker = SpeakerButtonView()
+    speaker.pressReducesMotion = { reducesMotion }
+    window.contentView = speaker
+    defer { window.close() }
+    let glyphs = speaker.subviewsOfType(NSImageView.self)
+    try #require(glyphs.count == 2)
+    func shown() -> [CGFloat] { glyphs.map(\.alphaValue) }
+    func moves() -> [Bool] { glyphs.map { $0.layer?.animationKeys()?.isEmpty == false } }
+    speaker.setMuted(false, animated: true)
+    #expect(shown() == [1, 0] && moves() == [false, false])
+    speaker.setMuted(true, animated: true)
+    #expect(shown() == [0, 1] && moves() == [!reducesMotion, !reducesMotion])
+    speaker.setMuted(false, animated: true)
+    #expect(shown() == [1, 0])
+    // A cell given another row's content shows it at once.
+    speaker.setMuted(true, animated: false)
+    #expect(shown() == [0, 1] && moves() == [false, false])
+  }
+
   /// Under Reduce Motion, the speaker comes at once.
   @Test func underReduceMotionTheSpeakerComesAtOnce() {
     let window = NSWindow(

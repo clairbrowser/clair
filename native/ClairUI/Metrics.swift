@@ -25,7 +25,7 @@ enum Metrics {
     /// The least room from the icon to the pill's trailing end.
     static let iconTrailing: CGFloat = 2
     static let speakerLeading: CGFloat = 4.5
-    static let speakerTrailing: CGFloat = 5.5
+    static let speakerTrailing: CGFloat = 4.5
     static let titleGap: CGFloat = 8
     /// Where the title ends: before the pill's end, or before the row's
     /// button while that shows.
