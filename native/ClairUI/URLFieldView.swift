@@ -125,6 +125,14 @@ final class URLFieldView: NSView {
   private var showsSiteControls = false
   /// Whether a press that began on the text may still open the command bar.
   private var isTracking = false
+  /// Whether letting go now would open the command bar: the fill and the text
+  /// dim meanwhile, as a pinned extension's do.
+  private(set) var isPressed = false {
+    didSet {
+      guard isPressed != oldValue else { return }
+      for view in [fill, text, magnifierGlyph] { view.alphaValue = isPressed ? IconButton.pressedOpacity : 1 }
+    }
+  }
   /// The system's Reduce Motion, which tests set.
   var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -447,11 +455,17 @@ final class URLFieldView: NSView {
       return
     }
     isTracking = opensCommandBar(event)
+    isPressed = isTracking
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    isPressed = isTracking && opensCommandBar(event)
   }
 
   override func mouseUp(with event: NSEvent) {
     let clicked = isTracking && opensCommandBar(event)
     isTracking = false
+    isPressed = false
     if clicked { actions?.editURL() }
   }
 

@@ -276,6 +276,28 @@ struct SidebarTopTests {
     #expect(try frame("clair.urlField").maxX == fieldFrame.maxX - URLFieldView.trailing)
   }
 
+  /// The field looks pressed while letting go would open the command bar.
+  @Test func theFieldLooksPressedUntilTheMouseLeavesIt() throws {
+    resize(to: 300)
+    let text = try #require(view("clair.urlField"))
+    let field = try #require(text.superview?.superview as? URLFieldView)
+    func mouse(_ type: NSEvent.EventType, dy: CGFloat = 0) throws -> NSEvent {
+      let point = text.convert(NSPoint(x: text.bounds.midX, y: text.bounds.midY + dy), to: nil)
+      return try #require(
+        NSEvent.mouseEvent(
+          with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+          eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    field.mouseDown(with: try mouse(.leftMouseDown))
+    #expect(field.isPressed && text.alphaValue == IconButton.pressedOpacity)
+    field.mouseDragged(with: try mouse(.leftMouseDragged, dy: 100))
+    #expect(!field.isPressed && text.alphaValue == 1)
+    field.mouseDragged(with: try mouse(.leftMouseDragged))
+    #expect(field.isPressed)
+    field.mouseUp(with: try mouse(.leftMouseUp))
+    #expect(!field.isPressed)
+  }
+
   /// The buttons fade out where they are: the trailing room they leave once
   /// they're gone came at the fade's start, and moved them to the left.
   @Test func theButtonsStayInPlaceAsTheyFadeOut() throws {

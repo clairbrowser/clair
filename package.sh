@@ -255,6 +255,17 @@ plist_set NSAppDataUsageDescription string "Clair reads data from your other bro
 # macOS 26 and later do that by default; on macOS 15 the key turns it on, so the
 # window behaves there as on the systems Clair is tested on.
 plist_set NSObservationTrackingEnabled bool true
+# The copyright's year, which the About window shows, in every language: Chromium
+# writes the year of its own last change, so a Clair packaged after New Year
+# would show last year's. CFBundleGetInfoString has it after the version and a
+# comma.
+year="$(date +%Y)"
+for strings in "$app/Contents/Resources"/*.lproj/InfoPlist.strings; do
+  [[ -f "$strings" ]] || continue
+  LC_ALL=C sed -i '' \
+    -e "/^NSHumanReadableCopyright = /s/20[0-9][0-9]/$year/" \
+    -e "/^CFBundleGetInfoString = /s/\(, .*\)20[0-9][0-9]/\1$year/" "$strings"
+done
 # The type ClairUI's sidebar rows and tiles carry while dragged
 # (SidebarDragItem.type), declared as an exported type must be, as text: a
 # list row dragged with a type that's only data carries a file promise, which

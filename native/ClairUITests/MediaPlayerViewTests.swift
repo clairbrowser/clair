@@ -576,6 +576,26 @@ struct MediaPlayerViewTests {
 
   // MARK: Motion
 
+  /// Bug: the pointer entering the sidebar over the cards showed the URL
+  /// field's buttons and fanned the cards out at once, and the fan's animation
+  /// took the buttons' places with it: they slid in from the field's start.
+  @Test func theURLFieldsButtonsDontMoveWithTheFan() throws {
+    sidebar.reducesMotion = { false }
+    controller.browserWindow.showOffScreen()
+    defer { controller.browserWindow.orderOut(nil) }
+    controller.model.isWindowKey = true
+    settle()
+    let top = try #require(first(SidebarTopView.self))
+    let copy = try #require(first(CopyURLButton.self, in: top))
+    #expect(copy.isHidden)
+    top.isSidebarHovered = true
+    players.setFanned(true, animated: true)
+    #expect(!copy.isHidden && copy.frame.minX > 0)
+    let keys = copy.layer?.animationKeys() ?? []
+    #expect(!keys.contains { $0.hasPrefix("position") || $0.hasPrefix("bounds") }, "\(keys)")
+    #expect(players.cards[0].layer?.animationKeys()?.isEmpty == false || players.layer?.animationKeys()?.isEmpty == false)
+  }
+
   /// In a window on screen, a card fades in and out and the fan opens; with
   /// Reduce Motion each is in place at once.
   @Test(arguments: [false, true])

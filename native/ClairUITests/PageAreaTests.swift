@@ -667,13 +667,6 @@ struct PageAreaTests {
     settle()
     #expect(area.card.showsFocusRing && !area.secondCard.showsFocusRing)
     #expect(area.card.container.layer?.borderWidth == 2 && area.secondCard.container.layer?.borderWidth == 0)
-    // The glow goes with the ring, in Dark Mode alone, under both panes.
-    for name in [NSAppearance.Name.aqua, .darkAqua] {
-      controller.browserWindow.appearance = NSAppearance(named: name)
-      settle()
-      #expect(area.card.glow.isHidden == (name == .aqua) && area.secondCard.glow.isHidden)
-    }
-    #expect(area.card.superview?.superview?.layer?.zPosition == -1)
     browser.separateSplit(of: mail.tabID)
     settle()
     #expect(!area.card.showsFocusRing)

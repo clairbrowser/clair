@@ -216,9 +216,9 @@ enum SwitcherLayout {
   static let thumbnailInset: CGFloat = 4
   static let thumbnailGap: CGFloat = 4
   static let thumbnailRadius: CGFloat = 4.5
-  /// The frame: #D1D1D1 in Light Mode and #161616 in Dark Mode.
+  /// The frame: #D1D1D1 in Light Mode, and the panel's own in Dark Mode.
   static let splitFrame = NSColor(name: "clair.tabSwitcherSplit") {
-    .sRGBGrey($0.isDark ? 0x16 / 255 : 0xD1 / 255)
+    $0.isDark ? .windowBackgroundColor : .sRGBGrey(0xD1 / 255)
   }
   /// The label's leading edge, from the preview's.
   static let labelInset: CGFloat = 2
@@ -230,9 +230,15 @@ enum SwitcherLayout {
   /// The recording dot's centre, from the preview's leading and top edges, as
   /// in Arc: the dot reaches 6 pt past them, inside the highlight.
   static let recordingDotInset: CGFloat = 4
-  /// Arc's: #FBFBFB in Light Mode and #171717 in Dark Mode.
+  /// Arc's #FBFBFB in Light Mode, and in Dark Mode macOS's window background,
+  /// as the sidebar and the command bar have.
   static let background = NSColor(name: "clair.tabSwitcher") { appearance in
-    .sRGBGrey(appearance.isDark ? 0x17 / 255 : 0xFB / 255)
+    appearance.isDark ? .windowBackgroundColor : .sRGBGrey(0xFB / 255)
+  }
+  /// The selected card's highlight: the accent colour, stronger in Dark Mode,
+  /// where a faint one is hard to tell from grey.
+  static let highlightColor = NSColor(name: "clair.tabSwitcherHighlight") { appearance in
+    .controlAccentColor.faded(appearance.isDark ? 0.4 : 0.18, in: appearance)
   }
 
   /// The sizes of a split's two thumbnails, leading first, each its pane's

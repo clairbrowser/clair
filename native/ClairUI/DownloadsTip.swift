@@ -31,7 +31,7 @@ struct DownloadsTip: Tip {
   }
   var message: Text? {
     Text(
-      "Point at this button to see your downloads. Click it to show the latest one in Finder.", bundle: #bundle,
+      "Hover for recent downloads. Click to reveal the latest file in Finder.", bundle: #bundle,
       comment: "Text of the tip on the sidebar's downloads button, which shows once, as the first download starts.")
   }
   var image: Image? { Image(systemName: "arrow.down.circle") }
@@ -65,6 +65,8 @@ final class DownloadsTipPresenter: NSObject, NSPopoverDelegate {
     guard !model.isDownloadsListOpen else { return }
     let tip = DownloadsTip()
     let popover = TipNSPopover(tip)
+    // Grey, where TipKit's own is the accent colour.
+    popover.imageStyle = .secondary
     // A click outside doesn't close it, as a page being used would at once.
     popover.behavior = .applicationDefined
     popover.appearance = button.window?.effectiveAppearance

@@ -1,3 +1,3 @@
 kind: Changed
-body: The sidebar's active and hovered rows, and in Dark Mode selected rows, the URL field and tiles, have lighter fills. The active tab's row looks the same when its window is in the background.
+body: In Light Mode, the sidebar's active and hovered rows have lighter fills. The active tab's row looks the same when its window is in the background.
 time: 2026-12-27T23:05:42.574014-05:00
