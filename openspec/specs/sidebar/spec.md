@@ -333,7 +333,7 @@ While the downloads list is open, the 24 points above its top row SHALL count as
 - **THEN** the list stays open, and it closes once the pointer goes 30 points above the row
 
 ### Requirement: Rows of the downloads list
-A finished download's row SHALL show a picture of its file, its name and how long ago it finished, kept up to date while the list is open. A click on it SHALL open the file, a drag SHALL take the file out of the window, and its button SHALL show the file in Finder. The row under the pointer SHALL have a fill.
+A finished download's row SHALL show a picture of its file, its name and how long ago it finished, kept up to date while the list is open. A click on it SHALL open the file, a drag SHALL take the file out of the window, and its button SHALL show the file in Finder. The row under the pointer SHALL have a fill, and its button one of its own only while the pointer is on the button.
 
 #### Scenario: Opening a finished download
 - **WHEN** the user clicks a finished download in the list

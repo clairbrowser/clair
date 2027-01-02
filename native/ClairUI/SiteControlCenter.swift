@@ -178,7 +178,7 @@ final class SiteControlCenterView: NSView {
   private let dismiss: () -> Void
 
   /// Above everything, as the row of buttons in Arc's is.
-  let capture = PopoverButton(symbol: "camera.viewfinder", title: PageCaptureLogic.title)
+  let capture = PopoverButton(symbol: "camera", title: PageCaptureLogic.title)
   let headingLabel = NSTextField.label(
     SiteControlCenterView.heading, font: SiteControlCenterView.headingFont, color: .labelColor)
   let grid = SiteControlCenterGridView()

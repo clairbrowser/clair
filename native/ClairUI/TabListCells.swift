@@ -842,18 +842,32 @@ final class SpeakerButtonView: FadingIconButton {
   }
 }
 
-/// The favicon of a tab's Peek, at the trailing end of the tab's row: the
-/// page's favicon on a small rounded tile.
+/// The favicon of a tab's Peek on a small rounded tile: a faint one at the
+/// trailing end of the tab's row, or a white one with a shadow over the corner
+/// of a favorite's tile, in Dark Mode too.
 final class PeekBadgeView: ElementView {
+  enum Place { case row, favorite }
+
   private let tile = PillView()
   private let icon = PageIconView()
+  private let size: CGFloat
 
-  /// As large as a row's own icon, unless told otherwise.
-  init(faviconSize: CGFloat = Metrics.PeekBadge.faviconSize) {
+  init(_ place: Place = .row) {
+    size = place == .row ? Metrics.PeekBadge.size : Metrics.FavoritePeekBadge.size
     super.init(identifier: "clair.peekBadge")
-    tile.cornerRadius = 7
-    tile.fill = SidebarFill.badgeColor
-    icon.faviconSize = faviconSize
+    switch place {
+    case .row:
+      tile.cornerRadius = 7
+      tile.fill = SidebarFill.badgeColor
+      icon.faviconSize = Metrics.PeekBadge.faviconSize
+    case .favorite:
+      tile.cornerRadius = Metrics.FavoritePeekBadge.cornerRadius
+      tile.fill = .white
+      tile.shadow(color: PinFill.peekBadgeShadowColor, radius: Metrics.FavoritePeekBadge.shadowRadius, y: 1)
+      icon.faviconSize = Metrics.FavoritePeekBadge.faviconSize
+      // The favicon, or the square that stands for one, is drawn for white.
+      appearance = NSAppearance(named: .aqua)
+    }
     for view in [tile, icon] {
       addSubview(constrained: view)
       NSLayoutConstraint.activate([
@@ -867,15 +881,9 @@ final class PeekBadgeView: ElementView {
     }
   }
 
-  override var intrinsicContentSize: NSSize { NSSize(width: Metrics.PeekBadge.size, height: Metrics.PeekBadge.size) }
+  override var intrinsicContentSize: NSSize { NSSize(width: size, height: size) }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-  /// Whether what's behind the badge is light in Dark Mode too.
-  var isOnLightFill: Bool {
-    get { icon.isOnLightFill }
-    set { icon.isOnLightFill = newValue }
-  }
 
   /// The title the label was last worded from.
   private var labelTitle: String?

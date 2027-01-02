@@ -82,7 +82,7 @@ enum SidebarFill {
   /// ink.
   static let splitSlotColor = NSColor(light: NSColor(white: 0, alpha: 0.35), dark: NSColor(white: 1, alpha: 0.35))
 
-  /// The tile behind a Peek's favicon.
+  /// The tile behind a Peek's favicon on a row.
   static let badgeColor = NSColor(light: .primary(opacity: 0.07), dark: .primary(opacity: 0.12))
 
   /// The line at an edge of the tab list that hides rows.
@@ -162,6 +162,9 @@ enum PinFill {
 
   /// That tile's shadow, just below it.
   static let shownTileShadowColor = NSColor.black.withAlphaComponent(0.1)
+
+  /// The shadow of the Peek's badge, as Arc's.
+  static let peekBadgeShadowColor = NSColor.black.withAlphaComponent(0.26)
 
   /// The divider's hairline, a little stronger than Arc's.
   static let dividerColor = NSColor.primary(opacity: 0.22)

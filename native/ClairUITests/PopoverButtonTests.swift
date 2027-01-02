@@ -17,14 +17,14 @@ struct PopoverButtonTests {
     let titled = PopoverButton(title: "Open in Safari")
     #expect(titled.intrinsicContentSize.height == PopoverButton.Metrics.tile.height)
     expectSoundLayout(of: titled, sizes: [titled.intrinsicContentSize, NSSize(width: 300, height: 32)])
-    let both = PopoverButton(symbol: "camera.viewfinder", title: "Capture Full Page")
+    let both = PopoverButton(symbol: "camera", title: "Capture Full Page")
     expectSoundLayout(of: both, sizes: [both.intrinsicContentSize, NSSize(width: 300, height: 32)])
   }
 
   /// A regression: in a row narrower than it asks for, a longer language's
   /// title reached the button's edges, its symbol first. It keeps its padding,
   /// and the title is cut short.
-  @Test(arguments: [nil, "camera.viewfinder"])
+  @Test(arguments: [nil, "camera"])
   func aTitleTooLongKeepsItsPadding(symbol: String?) throws {
     let title = String(repeating: "Lange Beschriftung ", count: 3)
     let button = symbol.map { PopoverButton(symbol: $0, title: title) } ?? PopoverButton(title: title)
@@ -37,23 +37,30 @@ struct PopoverButtonTests {
   }
 
   /// Under the pointer it lights and grows, a wide one's edges by as many
-  /// points as a tile's, and with Reduce Motion it only lights. Without the
-  /// pointer itself, whose tooltip is the app's one, which other suites read.
+  /// points as a tile's, pressed it sinks and shrinks, and with Reduce Motion
+  /// only its colours change. Without the pointer itself, whose tooltip is the
+  /// app's one, which other suites read.
   @Test func itAnswersThePointer() throws {
     let wide = PopoverButton(title: "Open in Safari")
     wide.setFrameSize(NSSize(width: 192, height: 32))
     wide.layoutSubtreeIfNeeded()
     wide.reducesMotion = { false }
-    wide.showHover(true)
-    #expect(wide.face.isLit && wide.face.isGrown)
+    wide.updateFace(isHovered: true)
+    #expect(wide.face.look == .hovered)
     let transform = try #require(wide.face.layer).sublayerTransform
     #expect(abs(transform.m11 - 1.005) < 0.0001 && abs(transform.m22 - 1.02) < 0.0001)
-    wide.showHover(false)
-    #expect(!wide.face.isLit && !wide.face.isGrown)
+    // The press, as the button's cell tracks it, and its release.
+    let cell = try #require(wide.cell)
+    cell.highlight(true, withFrame: wide.bounds, in: wide)
+    #expect(wide.face.look == .pressed && wide.face.scale < 1)
+    cell.highlight(false, withFrame: wide.bounds, in: wide)
+    #expect(wide.face.look == .rest)
     #expect(CATransform3DIsIdentity(try #require(wide.face.layer).sublayerTransform))
     wide.reducesMotion = { true }
-    wide.showHover(true)
-    #expect(wide.face.isLit && !wide.face.isGrown)
+    wide.updateFace(isHovered: true)
+    #expect(wide.face.look == .hovered && wide.face.scale == 1)
+    cell.highlight(true, withFrame: wide.bounds, in: wide)
+    #expect(wide.face.look == .pressed && wide.face.scale == 1)
   }
 
   /// VoiceOver reads each by its name, and only the tile, which shows no

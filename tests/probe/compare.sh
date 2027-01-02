@@ -123,6 +123,7 @@ panel-menu-new    LD  plus_menu
 menu-more         LD  menu_more
 menu-topRow       N   click_open clair.topRowMenu
 controls          LD  controls
+controls-press    LD  in_controls press clair.captureFullPage
 inactive          LD  inactive
 inactive-hover    LD  inactive_hover
 folder-closed     LD  folder_closed

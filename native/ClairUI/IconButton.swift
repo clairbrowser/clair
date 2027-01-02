@@ -110,11 +110,6 @@ class IconButton: NSButton {
       updateTooltip()
     }
   }
-  /// Whether its fill shows wherever the pointer is, as a row's button's while
-  /// the pointer is over the row.
-  var holdsFill = false {
-    didSet { if holdsFill != oldValue { updateFill(animated: false) } }
-  }
   /// The hover fill's colour.
   var hoverColor = SidebarFill.hoverColor
   /// Whether VoiceOver reads it as a pull-down.
@@ -306,7 +301,7 @@ class IconButton: NSButton {
   }
 
   private func updateFill(animated: Bool) {
-    let isShown = (hover.isHovered || isOpen || holdsFill) && isEnabled && hasHoverBackground
+    let isShown = (hover.isHovered || isOpen) && isEnabled && hasHoverBackground
     var color: CGColor?
     effectiveAppearance.performAsCurrentDrawingAppearance {
       // At alpha 0 otherwise, so the fade doesn't pass through grey.

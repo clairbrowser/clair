@@ -68,13 +68,7 @@ final class FavoriteTileView: TitledElementView {
   /// top and bottom.
   static let dividerInset: CGFloat = 10
   static let ringWidth: CGFloat = 2
-  /// The Peek badge, three quarters of a row's, its centre 6 pt in from the
-  /// tile's top-trailing corner.
-  static let badgeScale: CGFloat = 0.75
-  static let badgeInset: CGFloat = 6
-  /// The badge's favicon before it's scaled.
-  static let badgeIconSize: CGFloat = 14
-  /// The badge comes out of the tile's middle, a tenth of its size at first,
+  /// The Peek badge comes out of the tile's middle, a tenth of its size at first,
   /// and goes back into it.
   static let badgeStartScale: CGFloat = 0.1
   static let badgeSpring = SpringCurve(response: 0.4, dampingRatio: 0.6)
@@ -106,7 +100,7 @@ final class FavoriteTileView: TitledElementView {
   /// them, for the number of pages shown.
   private var segments: [NSLayoutGuide] = []
   private var segmentConstraints: [NSLayoutConstraint] = []
-  private let badge = PeekBadgeView(faviconSize: FavoriteTileView.badgeIconSize)
+  private let badge = PeekBadgeView(.favorite)
   /// Whether the tile has a Peek: its badge shows a moment longer, on its way
   /// out.
   private(set) var showsBadge = false
@@ -145,9 +139,6 @@ final class FavoriteTileView: TitledElementView {
     addSubview(constrained: recordingDot)
     notes.isHidden = true
     addSubview(constrained: notes)
-    // A row's badge, drawn smaller about its middle, its middle 6 pt in from
-    // the tile's top-trailing corner.
-    let size = Metrics.PeekBadge.size
     NSLayoutConstraint.activate([
       shownShadow.leadingAnchor.constraint(equalTo: leadingAnchor),
       shownShadow.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -156,9 +147,8 @@ final class FavoriteTileView: TitledElementView {
       fill.topAnchor.constraint(equalTo: topAnchor), fill.bottomAnchor.constraint(equalTo: bottomAnchor),
       ring.leadingAnchor.constraint(equalTo: leadingAnchor), ring.trailingAnchor.constraint(equalTo: trailingAnchor),
       ring.topAnchor.constraint(equalTo: topAnchor), ring.bottomAnchor.constraint(equalTo: bottomAnchor),
-      badge.centerXAnchor.constraint(equalTo: trailingAnchor, constant: Self.badgeInset - size / 2),
-      badge.centerYAnchor.constraint(equalTo: topAnchor, constant: size / 2 - Self.badgeInset),
-      badge.widthAnchor.constraint(equalToConstant: size), badge.heightAnchor.constraint(equalToConstant: size),
+      badge.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -Metrics.FavoritePeekBadge.trailing),
+      badge.centerYAnchor.constraint(equalTo: topAnchor, constant: Metrics.FavoritePeekBadge.top),
       recordingDot.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -Self.recordingDotInset),
       recordingDot.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -Self.recordingDotInset),
       notes.centerXAnchor.constraint(equalTo: centerXAnchor, constant: Self.notesOffset.x),
@@ -190,8 +180,6 @@ final class FavoriteTileView: TitledElementView {
     ring.isHidden = !content.showsActive
     shownShadow.isHidden = !content.showsActive
     if let peek = content.peek { badge.show(peek) }
-    // The badge lies on the tile, as its icons do.
-    badge.isOnLightFill = content.showsActive
     showBadge(content.peek != nil, animated: !isNew)
     let showsDot = content.indicators.isRecording && !content.isSplit
     recordingDot.isShared = content.indicators.contains(.shared)
@@ -306,12 +294,10 @@ final class FavoriteTileView: TitledElementView {
     fill.show(PinFill.shownTileColor(tint: IconColor.tint(of: icon?.image)), animated: animated)
   }
 
-  /// The press's scale about the tile's middle, and the badge drawn at a
-  /// row's badge's three quarters.
+  /// The press's scale, about the tile's middle.
   override func layout() {
     super.layout()
     updateScale(animated: false)
-    if let layer = badge.layer { layer.sublayerTransform = badgeTransform(of: layer) }
   }
 
   /// Whether what changes moves there: in a window that shows the tile,
@@ -349,7 +335,7 @@ final class FavoriteTileView: TitledElementView {
     }
     let presentation = badge.isHidden ? nil : layer.presentation()
     badge.isHidden = false
-    let place = badgeTransform(of: layer), start = badgeStartTransform(of: layer)
+    let place = CATransform3DIdentity, start = badgeStartTransform(of: layer)
     animateBadge(
       layer, "sublayerTransform", from: presentation?.sublayerTransform ?? (shows ? start : place),
       to: shows ? place : start)
@@ -383,18 +369,12 @@ final class FavoriteTileView: TitledElementView {
     layer.add(animation, forKey: "badge.\(keyPath)")
   }
 
-  /// The badge in its corner, at three quarters of a row's.
-  private func badgeTransform(of badge: CALayer) -> CATransform3D {
-    badge.scaling(Self.badgeScale, about: CGPoint(x: badge.bounds.midX, y: badge.bounds.midY))
-  }
-
   /// The badge in the tile's middle, where it comes from.
   private func badgeStartTransform(of badge: CALayer) -> CATransform3D {
-    guard let layer else { return badgeTransform(of: badge) }
+    guard let layer else { return CATransform3DIdentity }
     let middle = badge.convert(CGPoint(x: layer.bounds.midX, y: layer.bounds.midY), from: layer)
     return CATransform3DConcat(
-      badge.scaling(
-        Self.badgeScale * Self.badgeStartScale, about: CGPoint(x: badge.bounds.midX, y: badge.bounds.midY)),
+      badge.scaling(Self.badgeStartScale, about: CGPoint(x: badge.bounds.midX, y: badge.bounds.midY)),
       CATransform3DMakeTranslation(middle.x - badge.bounds.midX, middle.y - badge.bounds.midY, 0))
   }
 

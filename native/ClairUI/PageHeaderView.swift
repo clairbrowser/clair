@@ -169,7 +169,7 @@ final class PageHeaderView: TitleBarAreaView {
   let siteInfo = IconButton(
     glyph: .symbol("info", size: Metrics.IconButton.toolbarGlyph, weight: .bold), size: PageHeaderView.buttonSize)
   let developerLink = CopyURLButton(glyphSize: Metrics.IconButton.toolbarGlyph, size: PageHeaderView.buttonSize)
-  let capture = PageHeaderView.devToolsButton("camera.viewfinder")
+  let capture = PageHeaderView.devToolsButton("camera")
   let console = PageHeaderView.devToolsButton("apple.terminal")
   let network = PageHeaderView.devToolsButton("globe")
   let inspect = PageHeaderView.devToolsButton("scope")
