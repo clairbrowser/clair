@@ -17,7 +17,8 @@ struct AboutInfo: Equatable {
   let version: String
   /// The Chromium version websites see.
   let engine: String
-  /// Chromium writes it, localized, into InfoPlist.strings.
+  /// Chromium writes it, localized, into InfoPlist.strings, and `package.sh`
+  /// sets its year.
   let copyright: String?
 
   /// `value` looks up an Info.plist key, localized where the bundle localizes it.

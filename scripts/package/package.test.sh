@@ -96,6 +96,16 @@ make_engine() {
     mkdir -p "$app/Contents/Resources"
     cp "$workdir/app.icns" "$app/Contents/Resources/app.icns"
   fi
+  # As Chromium writes them, with the year of its last change.
+  mkdir -p "$app/Contents/Resources/en.lproj" "$app/Contents/Resources/fr.lproj"
+  cat >"$app/Contents/Resources/en.lproj/InfoPlist.strings" <<'EOF'
+CFBundleGetInfoString = "Clair 156.0.2024.73, Copyright 2025 The Clair Authors. All rights reserved.";
+NSHumanReadableCopyright = "Copyright 2025 The Clair Authors. All rights reserved.";
+EOF
+  cat >"$app/Contents/Resources/fr.lproj/InfoPlist.strings" <<'EOF'
+CFBundleGetInfoString = "Clair 156.0.2024.73, Copyright Auteurs de Clair 2025. Tous droits réservés.";
+NSHumanReadableCopyright = "Copyright Auteurs de Clair 2025. Tous droits réservés.";
+EOF
   local fw="$app/Contents/Frameworks/Clair Framework.framework"
   framework "$fw" "Clair Framework" com.clairbrowser.clair.framework lib
   local helpers="$fw/Versions/A/Helpers"
@@ -218,6 +228,15 @@ else
   check "says why the import reads other browsers' data" fail
 fi
 
+year="$(date +%Y)"
+strings="$(dirname "$info")/Resources"
+if [[ "$(plist_value "$strings/en.lproj/InfoPlist.strings" NSHumanReadableCopyright)" == "Copyright $year The Clair Authors. All rights reserved." &&
+  "$(plist_value "$strings/fr.lproj/InfoPlist.strings" NSHumanReadableCopyright)" == "Copyright Auteurs de Clair $year. Tous droits réservés." &&
+  "$(plist_value "$strings/en.lproj/InfoPlist.strings" CFBundleGetInfoString)" == "Clair 156.0.2024.73, Copyright $year The Clair Authors. All rights reserved." ]]; then
+  check "the copyright has the year it's packaged in, in each language" pass
+else
+  check "the copyright has the year it's packaged in, in each language" fail
+fi
 if [[ "$(plist_value "$info" NSObservationTrackingEnabled)" == true ]]; then
   check "turns on AppKit's observation tracking" pass
 else
