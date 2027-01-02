@@ -49,13 +49,14 @@ extension NSColor {
 }
 
 /// The sidebar's fills, in Light and Dark Mode. Dark Mode's fields and rows
-/// take macOS's own colours, as the dark sidebar does (`SidebarTint.dark`).
+/// take macOS's own colours, as the dark sidebar does (`SidebarTint.dark`), but
+/// a hovered field: no system fill is a little lighter than `systemFill`.
 enum SidebarFill {
   /// The URL field, the favorites, the pinned extensions and the Site Control
   /// Center's tiles: a flat fill, no border.
   static func fieldColor(hovered: Bool) -> NSColor {
     NSColor(
-      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: hovered ? .unemphasizedSelectedContentBackgroundColor : .systemFill)
+      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: hovered ? NSColor(white: 1, alpha: 0.135) : .systemFill)
   }
 
   /// The active tab's pill and a showing split's, whether or not the window
