@@ -59,7 +59,7 @@ enum SidebarFill {
 
   /// The active tab's pill and a showing split's, whether or not the window
   /// is key.
-  static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: NSColor(white: 1, alpha: 0.2))
+  static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: NSColor(white: 1, alpha: 0.18))
 
   /// That pill's shadow: none in Dark Mode.
   static let activeShadowColor = NSColor(light: NSColor(white: 0, alpha: 0.2), dark: .clear)
@@ -68,12 +68,12 @@ enum SidebarFill {
   static let iconSquareHoverColor = NSColor(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.18))
 
   /// A hovered row or icon button.
-  static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.1))
+  static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.09))
 
   /// A row selected with Cmd+click or Shift+click: about twice the hover's in
   /// Light Mode, and halfway between the hover's and the active tab's in Dark
   /// Mode, so the three can be told apart.
-  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.15))
+  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.135))
 
   /// A chip of the split that shows.
   static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.07))
