@@ -560,15 +560,43 @@ final class FadingFillView: NSView {
   /// `animated`.
   func show(_ color: NSColor, animated: Bool) {
     self.color = color
+    // What it shows now, even halfway through a fade.
+    let old = fill.presentation()?.backgroundColor ?? fill.backgroundColor
     CATransaction.begin()
-    if animated {
-      CATransaction.setAnimationDuration(IconButton.hoverFade)
-      CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-    } else {
-      CATransaction.setDisableActions(true)
-    }
+    CATransaction.setDisableActions(true)
     effectiveAppearance.performAsCurrentDrawingAppearance { fill.backgroundColor = color.cgColor }
+    fill.removeAnimation(forKey: Self.fadeKey)
+    if animated, let old, let new = fill.backgroundColor, old != new {
+      let fade = CAKeyframeAnimation(keyPath: "backgroundColor")
+      fade.values = Self.fade(from: old, to: new)
+      fade.duration = IconButton.hoverFade
+      fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      fill.add(fade, forKey: Self.fadeKey)
+    }
     CATransaction.commit()
+  }
+
+  private static let fadeKey = "fade"
+
+  /// The colours of a fade, in even steps, mixed with their alphas multiplied
+  /// in. Core Animation mixes the colour and the alpha each on its own: from
+  /// a faint white to an opaque grey, it passes a half opaque light grey,
+  /// which flashes, lighter than both.
+  static func fade(from old: CGColor, to new: CGColor) -> [CGColor] {
+    guard let space = CGColorSpace(name: CGColorSpace.extendedSRGB),
+      let a = old.converted(to: space, intent: .defaultIntent, options: nil)?.components, a.count == 4,
+      let b = new.converted(to: space, intent: .defaultIntent, options: nil)?.components, b.count == 4
+    else { return [old, new] }
+    let steps = 8
+    return (0...steps).compactMap { step in
+      let t = CGFloat(step) / CGFloat(steps)
+      let alpha = a[3] + (b[3] - a[3]) * t
+      // Clear at one end: the other end's colour, so that only the alpha
+      // changes.
+      guard alpha > 0 else { return step == 0 ? new.copy(alpha: 0) : old.copy(alpha: 0) }
+      let mixed = (0..<3).map { (a[$0] * a[3] + (b[$0] * b[3] - a[$0] * a[3]) * t) / alpha }
+      return CGColor(colorSpace: space, components: mixed + [alpha])
+    }
   }
 
   override func layout() {

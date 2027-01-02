@@ -18,7 +18,7 @@ A split SHALL show two tabs' pages side by side in the window's page area, each 
 - **THEN** both panes resize, keeping their share of the width as far as "Panes in a narrow window" says
 
 ### Requirement: The focused pane
-One pane of a split SHALL be focused. It SHALL have a 2-point ring in the accent colour, as in Arc, and in Dark Mode a soft white glow around the ring, on the window and not on the other pane. Clicking anywhere in the other pane, its header included, SHALL focus it. A newly made split SHALL focus the pane that was added.
+One pane of a split SHALL be focused. It SHALL have a 2-point ring in the accent colour, as in Arc, in Light and Dark Mode, with no glow around it. Clicking anywhere in the other pane, its header included, SHALL focus it. A newly made split SHALL focus the pane that was added.
 
 #### Scenario: Clicking the other pane
 - **WHEN** the leading pane is focused and the user clicks in the trailing pane's page
@@ -27,10 +27,6 @@ One pane of a split SHALL be focused. It SHALL have a 2-point ring in the accent
 #### Scenario: Clicking a blank part of the other pane's header
 - **WHEN** the leading pane is focused and the user presses on a part of the trailing pane's header that holds no control
 - **THEN** the trailing pane is focused and ringed, and a drag from that press still moves the window
-
-#### Scenario: Dark Mode
-- **WHEN** the Mac is in Dark Mode and the window shows a split
-- **THEN** the focused pane has a glow around its ring, and the other pane none
 
 ### Requirement: The window acts on the focused pane
 The URL field, back, forward, reload and stop, Copy URL, find in page, DevTools, Print, zoom, site controls, page info, pinned extensions and permission indicators SHALL act on the focused pane's tab. Find SHALL open at the focused pane's top-trailing corner, and DevTools SHALL dock inside its tab's pane.
@@ -181,7 +177,7 @@ While the dragged tab is the one the page shows, the page SHALL show in its plac
 - **THEN** no drop zone shows, and nothing changes
 
 ### Requirement: Dropping on a split page
-While the page is split, the pane under a dragged tab SHALL take the focused pane's ring, and its glow in Dark Mode, for as long as the tab is over it, with no drop zone. Dropping SHALL put the dropped tab in that pane, focused, and the tab it replaces SHALL leave the split with its page and become its own row directly below the split's row. Dropping a tab on the page where it already shows SHALL do nothing.
+While the page is split, the pane under a dragged tab SHALL take the focused pane's ring for as long as the tab is over it, with no drop zone. Dropping SHALL put the dropped tab in that pane, focused, and the tab it replaces SHALL leave the split with its page and become its own row directly below the split's row. Dropping a tab on the page where it already shows SHALL do nothing.
 
 #### Scenario: Replacing a pane
 - **WHEN** the window shows a split of "News" and "Docs" and the user drops the Today tab "Mail" on the trailing pane

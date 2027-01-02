@@ -48,18 +48,19 @@ extension NSColor {
   }
 }
 
-/// The sidebar's fills, in Light and Dark Mode.
+/// The sidebar's fills, in Light and Dark Mode. Dark Mode's fields and rows
+/// take macOS's own colours, as the dark sidebar does (`SidebarTint.dark`).
 enum SidebarFill {
   /// The URL field, the favorites, the pinned extensions and the Site Control
   /// Center's tiles: a flat fill, no border.
   static func fieldColor(hovered: Bool) -> NSColor {
     NSColor(
-      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: NSColor(white: 1, alpha: hovered ? 0.15 : 0.1))
+      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: hovered ? .unemphasizedSelectedContentBackgroundColor : .systemFill)
   }
 
   /// The active tab's pill and a showing split's, whether or not the window
   /// is key.
-  static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: NSColor(white: 1, alpha: 0.18))
+  static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: .unemphasizedSelectedContentBackgroundColor)
 
   /// That pill's shadow: none in Dark Mode.
   static let activeShadowColor = NSColor(light: NSColor(white: 0, alpha: 0.2), dark: .clear)
@@ -68,12 +69,12 @@ enum SidebarFill {
   static let iconSquareHoverColor = NSColor(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.18))
 
   /// A hovered row or icon button.
-  static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.09))
+  static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: .secondarySystemFill)
 
   /// A row selected with Cmd+click or Shift+click: about twice the hover's in
-  /// Light Mode, and halfway between the hover's and the active tab's in Dark
-  /// Mode, so the three can be told apart.
-  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.135))
+  /// Light Mode, and between the hover's and the active tab's in Dark Mode, so
+  /// the three can be told apart.
+  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: .systemFill)
 
   /// A chip of the split that shows.
   static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.07))

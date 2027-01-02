@@ -23,6 +23,21 @@ struct SharedControlsTests {
     #expect(!NSTextField.label("Inside a row", isElement: false).isAccessibilityElement())
   }
 
+  /// Bug: a hovered tile flashed lighter than it ends, as its fill went from
+  /// a faint white to an opaque grey. Halfway between two steps, Core
+  /// Animation mixes the colour and the alpha each on its own.
+  @Test func aFadingFillStaysBetweenItsColours() {
+    let faint = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.1)
+    let opaque = CGColor(srgbRed: 0.27, green: 0.27, blue: 0.27, alpha: 1)
+    func shown(_ white: CGFloat, _ alpha: CGFloat) -> CGFloat { white * alpha + 0.12 * (1 - alpha) }
+    let steps = FadingFillView.fade(from: faint, to: opaque).map { ($0.components![0], $0.alpha) }
+    #expect(steps.count > 2)
+    for (from, to) in zip(steps, steps.dropFirst()) {
+      #expect(shown(from.0, from.1) <= shown(to.0, to.1) + 0.001)
+      #expect(shown((from.0 + to.0) / 2, (from.1 + to.1) / 2) <= shown(0.27, 1) + 0.001)
+    }
+  }
+
   @Test func aSymbolHasItsOwnSize() {
     let symbol = NSImageView.symbol("plus", size: 18, weight: .medium)
     let size = symbol.intrinsicContentSize
