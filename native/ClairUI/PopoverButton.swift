@@ -22,6 +22,8 @@ final class PopoverButton: IconButton {
     static let gap: CGFloat = 8
     static let cornerRadius: CGFloat = 7
     static let symbolSize: CGFloat = 15
+    /// A symbol's before a title.
+    static let titledSymbolSize: CGFloat = 13
     static let titleFont = NSFont.systemFont(ofSize: 13)
     static let titlePadding: CGFloat = 12
     /// Between a symbol and the title after it.
@@ -61,7 +63,8 @@ final class PopoverButton: IconButton {
   /// A button with the symbol `symbol` before `title`, the two together in
   /// its middle, as wide as they need, or as its row is.
   init(symbol: String, title: String) {
-    let image = NSImageView.symbol(symbol, size: Metrics.symbolSize, weight: .regular, color: PopoverButtonFill.content)
+    let image = NSImageView.symbol(
+      symbol, size: Metrics.titledSymbolSize, weight: .regular, color: PopoverButtonFill.content)
     let label = NSTextField.label(
       title, font: Metrics.titleFont, color: PopoverButtonFill.content, isElement: false, takesClicks: false)
     let content = NSStackView(views: [image, label])
