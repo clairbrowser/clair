@@ -23,7 +23,7 @@ final class PopoverButton: IconButton {
     static let cornerRadius: CGFloat = 7
     static let symbolSize: CGFloat = 15
     /// A symbol's before a title.
-    static let titledSymbolSize: CGFloat = 13
+    static let titledSymbolSize: CGFloat = 14
     static let titleFont = NSFont.systemFont(ofSize: 13)
     static let titlePadding: CGFloat = 12
     /// Between a symbol and the title after it.
