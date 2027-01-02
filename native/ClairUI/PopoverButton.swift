@@ -27,7 +27,7 @@ final class PopoverButton: IconButton {
     static let titleFont = NSFont.systemFont(ofSize: 13)
     static let titlePadding: CGFloat = 12
     /// Between a symbol and the title after it.
-    static let symbolGap: CGFloat = 6
+    static let symbolGap: CGFloat = 4
     /// A tile's size under the pointer and pressed, and how fast it changes.
     static let hoverScale: CGFloat = 1.02
     static let pressedScale: CGFloat = 0.97
