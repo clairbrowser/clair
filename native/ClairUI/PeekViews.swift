@@ -43,14 +43,19 @@ enum PeekLayout {
     bounds.insetBy(dx: min(parentInset, bounds.width / 2), dy: min(parentInset, bounds.height / 2))
   }
 
+  /// The Peek's width in an area `width` wide: `widthFraction` of it, and no
+  /// wider than leaves its buttons room.
+  static func peekWidth(inWidth width: CGFloat) -> CGFloat {
+    max(0, min(width * widthFraction, width - 2 * (buttonGap + buttonSize.width)))
+  }
+
   /// Whether Confirm grows over the Peek in an area `width` wide: whether
   /// the room after the buttons' gap, beside a centred Peek as wide as its
   /// constraints make it, is less than Confirm needs, `confirm` points
   /// (Arc's room for it, or the pill's width where a longer language makes
-  /// it wider). The Peek is `widthFraction` of the area, and no wider than
-  /// leaves its buttons room (`PeekView`).
+  /// it wider).
   static func confirmGrowsTowardPeek(inWidth width: CGFloat, confirm: CGFloat = confirmWidth) -> Bool {
-    let peek = min(width * widthFraction, width - 2 * (buttonGap + buttonSize.width))
+    let peek = peekWidth(inWidth: width)
     return width - (width + peek) / 2 - buttonGap < max(confirmWidth, confirm)
   }
 
@@ -130,9 +135,10 @@ enum PeekLayout {
 /// The card is centred, `PeekLayout.widthFraction` of the area wide and 2
 /// points from its top and bottom, and narrower where that would leave its
 /// buttons no room in the area, so they never leave the window
-/// (`browser-window`, "Window contents follow the window's size"). The
-/// buttons sit 13 points after its trailing edge, or, with too little room
-/// there for Confirm, Confirm grows over the Peek instead.
+/// (`browser-window`, "Window contents follow the window's size"). `layout()`
+/// gives it that width from the area's, so nothing in the card or beside it
+/// has a say. The buttons sit 13 points after its trailing edge, or, with too
+/// little room there for Confirm, Confirm grows over the Peek instead.
 final class PeekView: NSView {
   /// The card: its shadow outside, the masked container inside.
   let card = PeekCardView()
@@ -153,6 +159,11 @@ final class PeekView: NSView {
   private var beside: [NSLayoutConstraint] = []
   private var towardPeek: [NSLayoutConstraint] = []
   private var controlsTop: NSLayoutConstraint?
+  /// The card's width, which `layout()` works out. Required: as a constraint
+  /// that could give way, AppKit could leave it unmet after the buttons'
+  /// constraints changed sides during a layout pass, and the card shrank to
+  /// its toolbar's insets or grew up to its buttons.
+  private var cardWidth: NSLayoutConstraint!
 
   /// Whether a Peek shows.
   var isShowing = false {
@@ -235,9 +246,9 @@ final class PeekView: NSView {
     }
   }
 
-  /// The buttons' hold on their room in the area: above the card's width,
-  /// and below the sidebar's, so that a page too narrow for the buttons alone
-  /// doesn't push the sidebar.
+  /// The buttons' hold on their room in the area: below the sidebar's
+  /// width, so that a page too narrow for the buttons alone doesn't push the
+  /// sidebar.
   private static let roomPriority = NSLayoutConstraint.Priority.pageContent + 10
 
   /// Called when Confirm should grow over the Peek (true) or beside the
@@ -267,21 +278,13 @@ final class PeekView: NSView {
     container.addSubview(constrained: toolbarLine)
     surfaceAtTop = surface.topAnchor.constraint(equalTo: container.topAnchor)
     let inset = PeekLayout.verticalInset
-    // Below the sidebar's chosen width: above it, the Peek would rather
-    // widen the page area than narrow, and push the sidebar.
-    let width = card.widthAnchor.constraint(equalTo: widthAnchor, multiplier: PeekLayout.widthFraction)
-    width.priority = .pageContent
-    // Its buttons stay in the area: a narrower card rather than buttons
-    // past the window's edge.
-    let room = card.trailingAnchor.constraint(
-      lessThanOrEqualTo: trailingAnchor, constant: -PeekLayout.buttonGap - PeekLayout.buttonSize.width)
-    room.priority = Self.roomPriority
+    cardWidth = card.widthAnchor.constraint(equalToConstant: 0)
     NSLayoutConstraint.activate(
       PageCardView.pin(container, to: card) + [
         card.centerXAnchor.constraint(equalTo: centerXAnchor),
         card.topAnchor.constraint(equalTo: topAnchor, constant: inset),
         card.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
-        width, room,
+        cardWidth,
         surfaceAtTop,
         surface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
         surface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
@@ -323,10 +326,13 @@ final class PeekView: NSView {
     }
   }
 
-  /// Confirm grows over the Peek once the room beside the buttons is less
-  /// than it needs, which the view's width decides: the buttons take their
-  /// place in the same pass.
+  /// The card's width is the view's share. Confirm grows over the Peek once
+  /// the room beside the buttons is less than it needs, which the view's
+  /// width decides too: the card and the buttons take their place in the
+  /// same pass.
   override func layout() {
+    let width = PeekLayout.peekWidth(inWidth: bounds.width)
+    if cardWidth.constant != width { cardWidth.constant = width }
     if isShowing, controls != nil {
       let toward = PeekLayout.confirmGrowsTowardPeek(
         inWidth: bounds.width, confirm: controls?.close.confirmWidth ?? PeekLayout.confirmWidth)

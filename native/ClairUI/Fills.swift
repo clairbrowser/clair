@@ -54,12 +54,12 @@ enum SidebarFill {
   /// Center's tiles: a flat fill, no border.
   static func fieldColor(hovered: Bool) -> NSColor {
     NSColor(
-      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: NSColor(white: 1, alpha: hovered ? 0.145 : 0.095))
+      light: NSColor(white: 0, alpha: hovered ? 0.09 : 0.045), dark: NSColor(white: 1, alpha: hovered ? 0.15 : 0.1))
   }
 
   /// The active tab's pill and a showing split's, whether or not the window
   /// is key.
-  static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: NSColor(white: 1, alpha: 0.13))
+  static let activePillColor = NSColor(light: NSColor(white: 1, alpha: 0.74), dark: NSColor(white: 1, alpha: 0.2))
 
   /// That pill's shadow: none in Dark Mode.
   static let activeShadowColor = NSColor(light: NSColor(white: 0, alpha: 0.2), dark: .clear)
@@ -68,12 +68,12 @@ enum SidebarFill {
   static let iconSquareHoverColor = NSColor(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.18))
 
   /// A hovered row or icon button.
-  static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.07))
+  static let hoverColor = NSColor(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.1))
 
   /// A row selected with Cmd+click or Shift+click: about twice the hover's in
   /// Light Mode, and halfway between the hover's and the active tab's in Dark
   /// Mode, so the three can be told apart.
-  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.1))
+  static let selectedColor = NSColor(light: .primary(opacity: 0.12), dark: NSColor(white: 1, alpha: 0.15))
 
   /// A chip of the split that shows.
   static let chipColor = NSColor(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.07))
@@ -121,15 +121,9 @@ enum GlyphInk {
   }
 }
 
-/// The round buttons' fill beside a Peek: white, or in Dark Mode black with a
-/// little of the accent colour.
+/// The round buttons' fill beside a Peek: white, or dark grey in Dark Mode.
 enum PeekFill {
-  static let buttonColor = NSColor(
-    light: { _ in .white },
-    dark: { appearance in
-      let accent = NSColor.controlAccentColor.faded(1, in: appearance)
-      return NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 1).blended(withFraction: 0.3, of: accent) ?? .black
-    })
+  static let buttonColor = NSColor(light: .white, dark: NSColor(srgbRed: 0.22, green: 0.22, blue: 0.22, alpha: 1))
 }
 
 /// The pinned section's fills, as contrasts against the sidebar

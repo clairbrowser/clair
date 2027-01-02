@@ -47,7 +47,7 @@ A column of round buttons SHALL sit outside the Peek's top-trailing corner, besi
 - **THEN** only Close and Expand show
 
 ### Requirement: How Peek buttons look
-The buttons beside a Peek SHALL be white in Light Mode, and black with a little of the accent colour in Dark Mode. Under the pointer a button SHALL rise by a point and its shadow deepen, and while pressed it SHALL shrink a little, both on a short spring, or at once with Reduce Motion on. Its fill SHALL stay the same.
+The buttons beside a Peek SHALL be white in Light Mode, and dark grey in Dark Mode, without the accent colour, which only their symbols take. Under the pointer a button SHALL rise by a point and its shadow deepen, and while pressed it SHALL shrink a little, both on a short spring, or at once with Reduce Motion on. Its fill SHALL stay the same.
 
 #### Scenario: Under the pointer
 - **WHEN** the pointer moves onto Expand

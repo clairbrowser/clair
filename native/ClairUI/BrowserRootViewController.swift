@@ -35,8 +35,8 @@ final class BrowserRootViewController: NSViewController {
   private var edgePressOffset: CGFloat?
   private(set) var reveal: SidebarRevealController?
   private let background = NSVisualEffectView()
-  /// Arc's near-black in Dark Mode over the window's material, which is grey
-  /// there; clear in Light Mode.
+  /// The dark sidebar's colour in Dark Mode over the window's material, which
+  /// is grey there; clear in Light Mode.
   private let backgroundTint = DynamicFillView(color: SidebarTint.window)
   /// The panel's leading edge from the window's, which slides it in and out.
   private var panelLeading: NSLayoutConstraint?
@@ -722,20 +722,19 @@ final class DynamicFillView: NSView {
 
 /// The fills over the sidebar's materials.
 enum SidebarTint {
-  /// Arc's dark sidebar, which measures (16, 19, 25) in a window capture.
-  /// Opaque: any translucency lets the desktop behind the window lighten it.
-  /// The window draws a colour about a quarter lighter than it's given, so
-  /// these values measure as Arc's.
-  static let dark = NSColor(srgbRed: 13 / 255, green: 14 / 255, blue: 19 / 255, alpha: 1)
+  /// The dark sidebar, lighter than Arc's, which measures (16, 19, 25) in a
+  /// window capture. Opaque: any translucency lets the desktop behind the
+  /// window lighten it.
+  static let dark = NSColor(srgbRed: 28 / 255, green: 29 / 255, blue: 35 / 255, alpha: 1)
 
-  /// Over the window's material: nothing in Light Mode, Arc's near-black in
-  /// Dark Mode, including incognito windows.
+  /// Over the window's material: nothing in Light Mode, `dark` in Dark
+  /// Mode, including incognito windows.
   static let window = NSColor(name: nil) { appearance in
     appearance.isDark ? dark : .clear
   }
 
-  /// Over the window's material in full screen: Arc's near-black in Dark
-  /// Mode, and in Light Mode the material's usual colour, (235, 236, 235) as
+  /// Over the window's material in full screen: `dark` in Dark Mode,
+  /// and in Light Mode the material's usual colour, (235, 236, 235) as
   /// measured, made opaque.
   static let fullScreen = NSColor(name: nil) { appearance in
     appearance.isDark ? dark : NSColor(srgbRed: 233 / 255, green: 234 / 255, blue: 233 / 255, alpha: 1)

@@ -214,6 +214,22 @@ struct PeekWindowTests {
     }
   }
 
+  /// Nothing but the page area's width decides the Peek's. It was a
+  /// constraint that could give way, and after a resize AppKit could leave it
+  /// unmet: the Peek came out 10 points wide, its toolbar's insets, or as
+  /// wide as its buttons let it. Here, something in the card pulls instead.
+  @Test func nothingInThePeekChangesItsWidth() {
+    _ = openPeek()
+    let peek = controller.pageArea.card.peek
+    let pull = peek.surface.widthAnchor.constraint(equalToConstant: 10)
+    pull.priority = .defaultHigh
+    pull.isActive = true
+    for width in [1900.0, 700, 1400] {
+      controller.resize(to: NSSize(width: width, height: 900))
+      #expect(abs(peek.card.frame.width - PeekLayout.peekWidth(inWidth: peek.bounds.width)) <= 1, "at \(width) pt")
+    }
+  }
+
   /// At the window's smallest size the Peek narrows, so its buttons stay
   /// beside it and in the window (`browser-window`, "Window contents follow
   /// the window's size").
