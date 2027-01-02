@@ -31,7 +31,7 @@ struct DownloadsTip: Tip {
   }
   var message: Text? {
     Text(
-      "Point at this button to see your downloads. Click it to show the latest one in Finder.", bundle: #bundle,
+      "Hover for recent downloads. Click to reveal the latest file in Finder.", bundle: #bundle,
       comment: "Text of the tip on the sidebar's downloads button, which shows once, as the first download starts.")
   }
   var image: Image? { Image(systemName: "arrow.down.circle") }

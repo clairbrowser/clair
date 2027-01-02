@@ -21691,6 +21691,9 @@
         }
       }
     },
+    "Hover for recent downloads. Click to reveal the latest file in Finder." : {
+      "comment" : "Text of the tip on the sidebar's downloads button, which shows once, as the first download starts."
+    },
     "iCloud already has a sidebar from another Mac. The one you don't choose is replaced, on every Mac that syncs. Each Mac backs up its sidebar first." : {
       "comment" : "Message of the dialog shown when iCloud sync is turned on and iCloud already has a sidebar.",
       "localizations" : {
@@ -30714,83 +30717,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "固定分頁"
-          }
-        }
-      }
-    },
-    "Point at this button to see your downloads. Click it to show the latest one in Finder." : {
-      "comment" : "Text of the tip on the sidebar's downloads button, which shows once, as the first download starts.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bewege den Mauszeiger auf diesen Button, um deine Downloads zu sehen. Klicke darauf, um den neuesten im Finder anzuzeigen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coloca el cursor sobre este botón para ver tus descargas. Haz clic en él para mostrar la última en Finder."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Placez le curseur sur ce bouton pour voir vos téléchargements. Cliquez dessus pour afficher le plus récent dans le Finder."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Posiziona il cursore su questo pulsante per vedere i tuoi download. Fai clic per mostrare l’ultimo nel Finder."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このボタンにカーソルを合わせると、ダウンロードを確認できます。クリックすると、最新のダウンロードが Finder で表示されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 버튼에 마우스를 가져가면 다운로드를 볼 수 있습니다. 클릭하면 최신 다운로드가 Finder에 표시됩니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plaats de cursor op deze knop om je downloads te zien. Klik erop om de laatste te tonen in Finder."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Najedź kursorem na ten przycisk, aby zobaczyć pobrane pliki. Kliknij go, aby pokazać najnowszy z nich w Finderze."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passe o cursor sobre este botão para ver seus downloads. Clique nele para mostrar o mais recente no Finder."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Наведите курсор на эту кнопку, чтобы увидеть скачанные файлы. Нажмите на нее, чтобы показать последний из них в Finder."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将光标移到此按钮上，即可查看您的下载内容。点击此按钮，即可在 Finder 中显示最新的下载内容。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將游標移到這個按鈕上，即可查看你的下載內容。按一下這個按鈕，即可在 Finder 中顯示最新的下載內容。"
           }
         }
       }
