@@ -189,30 +189,6 @@ struct DownloadsListHoverTests {
     #expect(!model.isDownloadsListOpen)
   }
 
-  /// A download that starts under a pointer resting on the button opens the list,
-  /// which had nothing to show as the pointer came.
-  @Test func aDownloadUnderARestingPointerOpensIt() async {
-    model.setDownloads([], progress: DownloadProgress())
-    hover.isOverButton = true
-    await pass()
-    #expect(!model.isDownloadsListOpen)
-    list(.complete)
-    runLoopTurn()
-    #expect(model.isDownloadsListOpen)
-  }
-
-  /// With every file gone, nothing opens, and the button is told there's nothing left
-  /// to mark.
-  @Test func withEveryFileGoneNothingOpens() async {
-    var isNothingLeft = false
-    hover.onNothingLeft = { isNothingLeft = true }
-    model.findDownloadFile = { _ in nil }
-    list(.complete)
-    hover.isOverButton = true
-    await pass()
-    #expect(!model.isDownloadsListOpen && isNothingLeft)
-  }
-
   /// Out of the footer, the longer wait there gives way to the short one.
   @Test func leavingTheFooterClosesItSooner() async {
     model.showDownloadsList(true)
@@ -253,14 +229,6 @@ struct DownloadsListHoverTests {
     #expect(!model.isDownloadsListOpen)
   }
 
-  /// With no download nothing opens, and an open list closes as its last goes.
-  @Test func withNoDownloadsNothingOpens() {
-    model.showDownloadsList(true)
-    model.setDownloads([], progress: DownloadProgress())
-    #expect(!model.isDownloadsListOpen)
-    model.showDownloadsList(true)
-    #expect(!model.isDownloadsListOpen)
-  }
 }
 
 /// The downloads list on the window's model, in a window of its own.
@@ -341,7 +309,7 @@ struct DownloadsListTests {
   @Test func itsLayoutIsSound() throws {
     show(everyKind)
     #expect(list.rows.map(\.downloadID) == ["block", "done", "fail", "run"])
-    let height = 4 * 48 + 3 * 8 + DownloadsListView.reach
+    let height = Metrics.DownloadsList.topReach + 4 * 48 + 3 * 8 + DownloadsListView.reach
     #expect(list.frame.height == height)
     for row in list.rows {
       let end = row.symbolButton.isHidden ? row.bounds.maxX : row.symbolButton.frame.minX
@@ -350,6 +318,30 @@ struct DownloadsListTests {
     let detached = DownloadsListView(model: w.model, actions: nil, pointer: pointer)
     expectSoundLayout(
       of: detached, sizes: [NSSize(width: 164, height: height), NSSize(width: 500, height: height)])
+  }
+
+  /// With nothing to list it says so, in a row's place: with no download, as the last
+  /// one goes, and with every file gone, which still counts as seen. A download that
+  /// starts takes the message's place.
+  @Test func withNothingToListItSaysSo() throws {
+    func saysSo() -> Bool { !list.isHidden && !list.message.isHiddenOrHasHiddenAncestor && list.rows.isEmpty }
+    show([])
+    #expect(saysSo())
+    let height = list.frame.height
+    show([FakeDownload(id: "a", fileName: "a.txt", received: 1, total: 10)])
+    #expect(list.rows.count == 1 && list.message.isHiddenOrHasHiddenAncestor)
+    #expect(list.frame.height == height)
+    show([])
+    #expect(saysSo())
+    w.model.showDownloadsList(false)
+    settle()
+    #expect(list.isHidden)
+    let seen = w.browser.commands.filter { $0 == "downloadsSeen" }.count
+    show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, finishedAt: .now)], gone: ["a"])
+    #expect(saysSo())
+    #expect(w.browser.commands.filter { $0 == "downloadsSeen" }.count > seen)
+    let detached = DownloadsListView(model: w.model, actions: nil, pointer: pointer)
+    expectSoundLayout(of: detached, sizes: [NSSize(width: 164, height: height), NSSize(width: 500, height: height)])
   }
 
   /// A download's progress and its end show with nothing telling the list, in the
@@ -390,8 +382,10 @@ struct DownloadsListTests {
     show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, finishedAt: .now)])
     #expect(!list.isHidden && list.clock != nil)
     #expect(w.browser.commands.contains("downloadsSeen"))
-    #expect(list.hitTest(list.convert(NSPoint(x: 70, y: 20), to: list.superview)) != nil)
-    // Under the rows, on the way to the button, it takes no clicks.
+    let top = Metrics.DownloadsList.topReach
+    #expect(list.hitTest(list.convert(NSPoint(x: 70, y: top + 20), to: list.superview)) != nil)
+    // Above the rows, and under them on the way to the button, it takes no clicks.
+    #expect(list.hitTest(list.convert(NSPoint(x: 70, y: top - 3), to: list.superview)) == nil)
     #expect(list.hitTest(list.convert(NSPoint(x: 70, y: list.bounds.maxY - 3), to: list.superview)) == nil)
     w.model.showDownloadsList(false)
     settle()
@@ -429,7 +423,7 @@ struct DownloadsListTests {
   }
 
   /// A file that goes while the list is open leaves it as something is done with it,
-  /// and nothing else happens. With the last one gone, the list closes.
+  /// and nothing else happens. With the last one gone, the list says so.
   @Test func aFileThatGoesMeanwhileLeavesTheList() throws {
     let downloads = ["a", "b"].map {
       FakeDownload(id: $0, fileName: "\($0).txt", state: .complete, seen: true, finishedAt: .now)
@@ -447,7 +441,8 @@ struct DownloadsListTests {
     w.browser.downloadedFiles = [:]
     #expect(b.menu(for: try mouse(.rightMouseDown, at: .zero, in: b)) == nil)
     #expect(w.browser.commands.count == commands)
-    #expect(!w.model.isDownloadsListOpen)
+    settle()
+    #expect(w.model.isDownloadsListOpen && list.rows.isEmpty)
   }
 
   /// The menu does what it says, and VoiceOver, which sees neither it nor a row's
@@ -494,7 +489,7 @@ struct DownloadsListTests {
     #expect(!pointer.isHeld)
   }
 
-  /// A file moved to the Trash leaves the list, which closes with its last.
+  /// A file moved to the Trash leaves the list.
   @Test func aTrashedFileLeavesTheList() throws {
     let finder = FakeFinder()
     finder.onTrash = { w.browser.downloadedFiles = [:] }
@@ -502,7 +497,8 @@ struct DownloadsListTests {
     show([FakeDownload(id: "a", fileName: "a.txt", state: .complete, finishedAt: .now)])
     w.controller.trashDownload("a")
     #expect(finder.log == ["trash /nowhere/a.txt"])
-    #expect(!w.model.isDownloadsListOpen)
+    settle()
+    #expect(list.rows.isEmpty)
   }
 
   @Test func eachStatesControlActs() throws {

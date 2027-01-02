@@ -374,6 +374,9 @@ enum Metrics {
     /// The rows' room from the sidebar's sides, and from the footer.
     static let inset: CGFloat = 4
     static let bottomInset: CGFloat = 2
+    /// How far above its rows an open list still has the pointer, so that one
+    /// that overshoots the top row doesn't close it.
+    static let topReach: CGFloat = 24
     /// The picture, in from the row's leading edge, and where the text starts.
     static let pictureSize: CGFloat = 40
     static let pictureInset: CGFloat = 4
@@ -487,6 +490,9 @@ enum Metrics {
     static let tab: CGFloat = 26
     static let cornerRadius: CGFloat = 6
     static let glyphSize: CGFloat = 16
+    /// The sidebar's reload arrow, whose ring looks larger than the arrows
+    /// beside it at their size. Stop keeps `glyphSize`.
+    static let reloadGlyphSize: CGFloat = 15
     /// The page toolbar's buttons' height, at `regular`'s width: Arc's toolbar
     /// buttons and their hover highlight are 32 × 24.
     static let toolbarHeight: CGFloat = 24

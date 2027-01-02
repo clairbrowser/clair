@@ -653,24 +653,23 @@ final class BrowserWindowModel {
   func setDownloads(_ downloads: [any ClairDownload], progress: DownloadProgress) {
     self.downloads = downloads
     setDownloadProgress(progress)
-    if isDownloadsListOpen { fillDownloadsList() }
+    if isDownloadsListOpen { findDownloadFiles() }
   }
 
-  /// Opens the downloads list, which with no download to show stays closed, or
-  /// closes it. Each time it opens, and not on a timer, it looks for the files again.
+  /// Opens the downloads list, which says so with no download to show, or closes
+  /// it. Each time it opens, and not on a timer, it looks for the files again.
   func showDownloadsList(_ shows: Bool) {
     guard shows != isDownloadsListOpen else { return }
-    guard shows else {
-      isDownloadsListOpen = false
-      return
+    if shows {
+      downloadFiles = [:]
+      findDownloadFiles()
     }
-    downloadFiles = [:]
-    fillDownloadsList()
+    isDownloadsListOpen = shows
   }
 
   /// Looks for the files of the finished downloads the list has room for, from the
-  /// newest back, and opens it, or closes it with none to show.
-  private func fillDownloadsList() {
+  /// newest back.
+  private func findDownloadFiles() {
     var rows = 0
     for download in downloads {
       guard rows < DownloadsLogic.maximumRows else { break }
@@ -680,8 +679,6 @@ final class BrowserWindowModel {
       }
       if downloadFiles[id] != .gone { rows += 1 }
     }
-    let isOpen = rows > 0
-    if isOpen != isDownloadsListOpen { isDownloadsListOpen = isOpen }
   }
 
   /// Where a listed download's file was when the list last looked.
@@ -697,7 +694,7 @@ final class BrowserWindowModel {
     if downloads.first(where: { $0.downloadID == downloadID })?.state == .complete {
       let file = url.map(DownloadFile.at) ?? .gone
       if downloadFiles[downloadID] != file { downloadFiles[downloadID] = file }
-      if isDownloadsListOpen { fillDownloadsList() }
+      if isDownloadsListOpen { findDownloadFiles() }
     }
     return url
   }

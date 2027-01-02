@@ -116,7 +116,7 @@ struct SidebarRootTests {
       controller.model.showDownloadsList(true)
       settle()
       #expect(list.rows.count == rows ?? list.rows.count)
-      let top = try #require(frame(of: list)).minY, footerTop = try #require(frame(of: footer)).minY
+      let top = try #require(frame(of: list.rows.first)).minY, footerTop = try #require(frame(of: footer)).minY
       let last = try #require(frame(of: list.rows.last)), tabs = try #require(frame(of: pager))
       #expect(last.maxY == footerTop - 2)
       #expect(list.rows.count == 1 || top >= tabs.minY)

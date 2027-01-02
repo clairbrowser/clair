@@ -64,7 +64,6 @@ final class SidebarFooterView: NSView {
     downloads.onHover = { [weak self] in self?.downloadsHover.isOverButton = $0 }
     downloads.hasLatest = { [weak self] in self?.actions?.hasLatestDownload() ?? false }
     downloads.onToggleList = { [weak self] in self?.downloadsHover.toggle() }
-    self.downloadsHover.onNothingLeft = { [weak self] in self?.actions?.downloadsListOpened() }
     // The plus menu (sidebar spec, "Plus menu"): Clair's own popover, which
     // opens on the press. Arc's also offers Easels, Boosts and Split View,
     // which Clair hasn't. No tooltip, as Arc's: "New" is what VoiceOver
@@ -143,7 +142,6 @@ final class SidebarFooterView: NSView {
       button.isHidden = creating
     }
     downloads.isListOpen = model.isDownloadsListOpen
-    downloads.hasList = !model.downloads.isEmpty
     switcher.isWindowKey = isWindowKey
   }
 
@@ -222,8 +220,6 @@ final class DownloadsButtonView: IconButton {
   /// Opens and closes the downloads list, for VoiceOver.
   var onToggleList: () -> Void = {}
   var isListOpen = false
-  /// Whether there's a download to list.
-  var hasList = false
 
   static let name = String(
     localized: "Downloads", bundle: #bundle,
@@ -259,7 +255,6 @@ final class DownloadsButtonView: IconButton {
 
   /// The list opens under a pointer, so VoiceOver gets an action that opens it.
   override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-    guard hasList else { return nil }
     let name =
       isListOpen
       ? String(
